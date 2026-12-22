@@ -6,6 +6,9 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { openBotSettings } from "@/components/bot-panel/panel-link";
 import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { LocaleKey } from "@/locales";
+import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
+import { lowerFirst } from "@/lib/lower-first";
+import { useOtherDevice } from "@/lib/other-device";
 import {
   placeRowView, placeView, type Place, type PlaceActionId, type PlaceFacts, type PlaceRow, type PlaceTranslate, type PlaceView, type ServerKind,
 } from "../../../../packages/shared/place-view";
@@ -132,7 +135,13 @@ export const SIMPLE_PLACE_LABEL = {
   off: "vm.dest.off",
 } as const satisfies Record<string, LocaleKey>;
 
-export function worksOnSimpleLabel(computer: Bot["computer"], platform: DesktopCapabilities["host"]["platform"]): string {
-  if (computer === "local") return t(platform === "darwin" ? "computer.simple.dest.thisMac" : platform === "win32" ? "computer.simple.dest.thisPc" : "computer.simple.dest.thisComputer");
+export function worksOnSimpleLabel(computer: Bot["computer"], platform: DesktopCapabilities["host"]["platform"], device?: { name: string } | null): string {
+  if (computer === "local") return device?.name ?? t(platform === "darwin" ? "computer.simple.dest.thisMac" : platform === "win32" ? "computer.simple.dest.thisPc" : "computer.simple.dest.thisComputer");
   return t(SIMPLE_PLACE_LABEL[computer ?? "auto"]);
+}
+
+export function useWorksOnInline(computer: Bot["computer"]): string {
+  const platform = useDesktopCapabilities().capabilities.host?.platform;
+  const device = useOtherDevice();
+  return device && computer === "local" ? device.name : lowerFirst(worksOnSimpleLabel(computer, platform));
 }

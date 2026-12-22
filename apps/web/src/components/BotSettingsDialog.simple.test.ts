@@ -181,7 +181,10 @@ const onClose = vi.fn();
 const derived = () => fixture.derived as never;
 const panel = (bot: Bot, linkedSection: BotSettingsSection | null = null) =>
   capture(() => BotPanel({ bot, derived: derived(), linkedSection, onClose }));
-const dialog = (bot: Bot) => capture(() => BotSettingsDialog({ bot }));
+const dialog = (bot: Bot) => capture(() => {
+  const panel = BotSettingsDialog({ bot }).props.children as ReactElement<{ bot: Bot }>;
+  return (panel.type as (props: { bot: Bot }) => ReactNode)(panel.props);
+});
 const botTab = (bot: Bot) => capture(() => DetailsTab({ bot, derived: derived(), onOpen }));
 const settingsPage = (bot: Bot) =>
   capture(() => SettingsPage({ bot, derived: derived(), onOpen }));
@@ -272,7 +275,7 @@ beforeEach(() => {
 });
 
 describe("the bot panel in Simple mode", () => {
-  it("has Share and a close button on top, the hero, three tabs: Details, Computer and Advanced", () => {
+  it("has Share and a close button on top, the hero, four tabs: Details, Computer, Designs and Advanced", () => {
     const bot = makeBot();
     const rendered = panel(bot);
     expect(ofType(rendered, PanelShareMenu)!.props.bot).toBe(bot);
@@ -283,7 +286,7 @@ describe("the bot panel in Simple mode", () => {
     expect(hero.props.bot).toBe(bot);
     expect(hero.props.patch).toBe(patch);
     const tabs = [...rendered.html.matchAll(/data-panel-tab="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((match) => [match[1], match[2]]);
-    expect(tabs).toEqual([["details", "Details"], ["computer", "Computer"], ["advanced", "Advanced"]]);
+    expect(tabs).toEqual([["details", "Details"], ["computer", "Computer"], ["designs", "Designs"], ["advanced", "Advanced"]]);
     expect(shown(rendered)).toEqual({ tab: "details", page: undefined });
     expect(ofType(rendered, DetailsTab)!.props.bot).toBe(bot);
     expect(rendered.html).toContain('id="bot-settings-title"');

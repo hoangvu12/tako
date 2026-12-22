@@ -4,10 +4,10 @@ import { botEngine, claudeUpdateTarget, signedInChatGpt } from "@/lib/failed-tur
 import { modelSelectionForPick } from "@/lib/model-choices";
 import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, failedReplyTitle, mostActionable, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
 import { statusActivity } from "@/lib/activity-runs";
-import { lowerFirst } from "@/lib/lower-first";
 import { resetTime } from "@/lib/limit-resets";
 import { providerName } from "@/lib/simple-model-menu";
-import { openPlaceAction, placeRowViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
+import { useOtherDevice } from "@/lib/other-device";
+import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
 import { useStore, type InstanceInfo, type Message, type ModelSelection } from "@/state/store";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import { failurePlan, type FailureAction } from "../../../../packages/shared/failure-plan";
@@ -90,6 +90,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
 }) {
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
+  const device = useOtherDevice();
   // a test or an older desktop may hand over no host facts
   const platform = capabilities.host?.platform;
   const seat = usePlaceSeat(state.config, platform);
@@ -114,6 +115,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const lead = mostActionable(items);
   const tool = lead?.message.tool;
   const leadBotId = lead?.bot?.id ?? ownBotId;
+  const worksOn = useWorksOnInline(lead?.bot?.computer);
   const resume = useLimitResetContinue(leadBotId, threadId, lead?.kind === "usage_limit" ? tool?.limitResetsAt : undefined);
   const signInNotice = notices.find((m) => m.tool?.setup === true || m.tool?.signIn === true);
   const screenAccessMissing = useScreenAccessMissing();
@@ -200,7 +202,9 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const cause = failedTurnCause(tool.name) ?? "";
   const ownKeys = ownKeyCommand(lead.engine);
   // a failure the server could not name, beside its AI's sign-out: being signed out is the reason
-  let detail: string | null = failedReplyDetail(lead.kind === "other" && signInNotice ? "signed_out" : lead.kind, engineName, onServer, ownKeys);
+  const shownKind = lead.kind === "other" && signInNotice ? "signed_out" : lead.kind;
+  let detail: string | null = device && shownKind === "signed_out"
+    ? t("failedReply.signedOutDevice", { engine: engineName, device: device.name }) : failedReplyDetail(shownKind, engineName, onServer, ownKeys);
   let did: string | null = null;
   const actions: CardAction[] = [];
   const retry = onRetry;
@@ -214,7 +218,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     if (retry) setTimeout(retry, 0);
   } : null;
   if (lead.kind === "place" && tool.place && leadBotId) {
-    const view = placeRowViewFor(tool.place, seat, lowerFirst(worksOnSimpleLabel(lead.bot?.computer, platform)));
+    const view = placeRowViewFor(tool.place, seat, worksOn);
     detail = currentFailureWords(view.line);
     const id = view.action?.id;
     if (id === "try-again") { if (retry) actions.push({ label: t("failedReply.tryAgain"), onClick: retry }); }

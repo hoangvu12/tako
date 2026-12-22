@@ -8,6 +8,8 @@ import { withoutCitationTraces } from "@/lib/citations";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { friendlyError } from "@/lib/plain-error";
+import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import { MissingDevicesLine } from "./MissingDevicesLine";
 
 export const MIN_QUERY = 2;
 const DEBOUNCE_MS = 250;
@@ -15,6 +17,7 @@ const DEBOUNCE_MS = 250;
 export function SearchResults({ query, onLanded }: { query: string; onLanded: () => void }) {
   const { state, dispatch } = useStore();
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [missing, setMissing] = useState<DeviceName[]>([]);
   const [error, setError] = useState<string | null>(null);
   const q = query.trim();
 
@@ -29,7 +32,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
     let alive = true;
     const timer = setTimeout(() => {
       api(`/api/search?q=${encodeURIComponent(q)}&limit=40`)
-        .then((r: { hits: SearchHit[] }) => alive && (setHits(r.hits), setError(null)))
+        .then((r: { hits: SearchHit[] } & MissingDevices) => alive && (setHits(r.hits), setMissing(r.missingDevices ?? []), setError(null)))
         .catch((e: unknown) => alive && setError(friendlyError(e)));
     }, DEBOUNCE_MS);
     return () => {
@@ -55,7 +58,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
         {t("search.messages")}{hits ? ` · ${hits.length}${hits.length === 40 ? "+" : ""}` : ""}
       </div>
       {error && <div role="alert" className="px-3 py-2 text-[13px] leading-[18px] text-danger">{t("search.unavailable")}</div>}
-      {hits && hits.length === 0 && !error && <div role="status" data-search-empty="" className="px-3 py-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
+      {hits && hits.length === 0 && !missing.length && !error && <div role="status" data-search-empty="" className="px-3 py-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink/[0.56]">{t("search.none", { query: q })}</div>}
       {hits?.map((hit) => {
         const bot = hit.botId ? state.bots.find((b) => b.id === hit.botId) : undefined;
         const before = withoutCitationTraces(hit.snippet.slice(0, hit.matchStart));
@@ -92,6 +95,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
           </button>
         );
       })}
+      {hits && !error && <MissingDevicesLine devices={missing} className="px-3" />}
     </div>
   );
 }

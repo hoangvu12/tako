@@ -101,6 +101,13 @@ export const SAMPLES: Record<string, Design> = {
     { height: 30, background: LINE, children: [{ flexGrow: 1, aspectRatio: 4, background: TINTS[3], children: [label("In a low row", { color: "#ffffff" })] }] },
     { width: 160, maxWidth: "50%", background: LINE, children: [label(LONG.slice(0, 60), { margin: "4px 8px", maxWidth: 120 })] },
   ] }),
+  ratios: designOf(
+    { width: 420, flexDirection: "column", gap: 12, padding: 16, background: PAPER, children: [
+      { height: 70, gap: 8, alignItems: "flex-start", background: LINE, children: [{ width: 80, height: 30, aspectRatio: 1, background: TINTS[0] }, { width: 80, height: "50%", aspectRatio: 1, background: TINTS[1] }, { width: 80, height: 30, aspectRatio: 1, background: TINTS[3], children: [{ width: 10, height: 10 }] }] },
+      { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, background: LINE, children: [{ width: 80, height: 30, aspectRatio: 1, background: TINTS[0] }, { width: 60, aspectRatio: 2, background: TINTS[1] }, { height: 40, aspectRatio: 2, background: TINTS[2] }] },
+    ] },
+    { left: 440, width: 80, height: 30, aspectRatio: 1, background: TINTS[4] },
+  ),
   asWideAsWords: designOf({ width: 360, flexDirection: "column", gap: 10, padding: 16, background: PAPER, children: [
     { flexDirection: "column", alignItems: "flex-start", gap: 6, children: [
       { padding: "8px 12px", borderRadius: 16, background: "#ffffff", children: [label(LONG)] },
@@ -182,6 +189,9 @@ export const SAMPLES: Record<string, Design> = {
     { gap: 16, children: [label("Read more", { textDecoration: "underline", fontSize: 18 }), label("49 euros", { textDecoration: "line-through", fontSize: 18 }), label("Plain", { textDecoration: "none", fontSize: 18 })] },
     { padding: 12, background: TINTS[3], children: [label("Over a picture", { fontSize: 24, color: "#ffffff", textShadow: "0px 2px 4px #00000099" })] },
     { width: 200, background: PAPER, children: [label(LONG, { lineHeight: "24px", textAlign: "right" })] },
+  ] }),
+  largeLetters: designOf({ width: 760, flexDirection: "column", alignItems: "flex-start", padding: 20, background: "#ffffff", children: [
+    label("1,400", { fontSize: 280, fontWeight: 700, lineHeight: 1 }), label("Ag", { fontSize: 440, letterSpacing: "-0.02em", lineHeight: 1 }), label("Two lines", { fontSize: 100, width: 300, fontFamily: "Geist" }),
   ] }),
   italics: designOf({ width: 460, flexDirection: "column", gap: 8, padding: 20, background: "#ffffff", children: [
     ...DESIGN_FONTS.flatMap((fontFamily) => [400, 700].map((fontWeight): SampleNode => ({ text: `${fontFamily} leaning affably, ${fontWeight}`, fontFamily, fontWeight, fontStyle: "italic", fontSize: 20 }))),

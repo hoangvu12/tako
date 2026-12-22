@@ -14,7 +14,7 @@ import type { Texts } from "./text.ts";
 import { turnOf } from "./turns.ts";
 import type { DesignValues } from "./values.ts";
 
-const zIndexOf = ({ node }: PlacedNode) => (node as DesignValues).zIndex ?? 0;
+export const zIndexOf = ({ node }: PlacedNode) => (node as DesignValues).zIndex ?? 0;
 
 export function drawScreen(CK: CanvasKit, canvas: Canvas, design: Design, screen: PlacedNode, texts: Texts): void {
   const pen = createPen(CK, canvas);

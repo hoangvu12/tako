@@ -39,7 +39,7 @@ const tab = (shiftKey = false) => {
 
 it("Tab stays inside the Archived bots dialog instead of reaching the sidebar behind it", async () => {
   opener.focus();
-  await act(async () => { root.render(createElement(ArchivedBotsPanel, { bots: [bot("waffle", "Waffle"), bot("crumpet", "Crumpet")], onClose: vi.fn(), onRestored: vi.fn() })); });
+  await act(async () => { root.render(createElement(ArchivedBotsPanel, { bots: [bot("waffle", "Waffle"), bot("crumpet", "Crumpet")], onClose: vi.fn(), onDone: vi.fn() })); });
   const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
   const controls = [...dialog.querySelectorAll<HTMLButtonElement>("button:not([disabled])")];
   controls.at(-1)!.focus();
@@ -53,7 +53,7 @@ it("Tab stays inside the Archived bots dialog instead of reaching the sidebar be
 
 it("closing the Archived bots dialog puts focus back where it was opened from", async () => {
   opener.focus();
-  await act(async () => { root.render(createElement(ArchivedBotsPanel, { bots: [bot("waffle", "Waffle")], onClose: vi.fn(), onRestored: vi.fn() })); });
+  await act(async () => { root.render(createElement(ArchivedBotsPanel, { bots: [bot("waffle", "Waffle")], onClose: vi.fn(), onDone: vi.fn() })); });
   expect(document.activeElement).not.toBe(opener);
   await act(async () => { root.render(createElement("div")); });
   expect(document.activeElement).toBe(opener);

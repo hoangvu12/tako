@@ -1,4 +1,4 @@
-import { lowerFirst } from "@/lib/lower-first";
+import { useOtherDevice, usePlaceName } from "@/lib/other-device";
 import { Check } from "../icons";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
@@ -6,7 +6,7 @@ import { useMenuMotion } from "./MenuMotion";
 import { MENU_HEADING, MENU_SHEET } from "./menu-recipe";
 import { t } from "@/lib/i18n";
 import { instanceSupportsLocalComputer, localComputerDisabledReason, localComputerSelectable } from "@/lib/local-computer";
-import { effectivePlace, personPin, PLACES, placeLabelKey, placeOffered, type Place } from "@/lib/place";
+import { effectivePlace, personPin, PLACES, placeOffered, type Place } from "@/lib/place";
 import { placeBlocked, placeFacts, placeHasIssue, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { useStore, type Bot, type Task } from "@/state/store";
 import type { PlaceView } from "../../../../packages/shared/place-view";
@@ -21,9 +21,10 @@ export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reacha
   const { capabilities } = useDesktopCapabilities();
   const seat = usePlaceSeat(state.config, capabilities.host.platform);
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
+  const device = useOtherDevice();
   const local = {
     ready: localComputerSelectable({ capabilities, providerSupportsLocal }),
-    reason: localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse }) ?? t("computer.unavailableLocal"),
+    reason: localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse, device }) ?? t("computer.unavailableLocal"),
   };
   const entry = (place: Place) => {
     const view = placeViewFor(placeFacts({ bot, place, seat, config: state.config, instances: state.instances, local }));
@@ -47,6 +48,7 @@ export function usePlaceMenuItem({ bot, task, disabled = false, onPin }: {
 }): SidebarMenuItem {
   const { state } = useStore();
   const places = usePlaceViews(bot);
+  const placeName = usePlaceName();
   const effective = effectivePlace(bot, task);
   const pin = personPin(task);
   const pinned = Boolean(pin);
@@ -58,7 +60,7 @@ export function usePlaceMenuItem({ bot, task, disabled = false, onPin }: {
   return {
     key: "place",
     label: t("computer.worksOn"),
-    subtitle: t(placeLabelKey(effective)),
+    subtitle: placeName(effective),
     icon: <PlaceIcon place={effective} size={16} aria-hidden="true" />,
     disabled: disabled || off,
     onSelect: () => {},
@@ -66,7 +68,7 @@ export function usePlaceMenuItem({ bot, task, disabled = false, onPin }: {
       {
         key: "place:follow",
         label: followsAuto ? t("place.auto") : t("place.followBot"),
-        note: followsAuto ? t("place.autoDetail") : t("place.followBotDetail", { place: lowerFirst(t(placeLabelKey(botDefault))) }),
+        note: followsAuto ? t("place.autoDetail") : t("place.followBotDetail", { place: placeName(botDefault, { inline: true }) }),
         icon: <PlaceIcon place={botDefault} size={16} aria-hidden="true" />,
         active: !pinned,
         trailing: !pinned ? check : undefined,
@@ -76,7 +78,7 @@ export function usePlaceMenuItem({ bot, task, disabled = false, onPin }: {
         const { view, reachable, offered } = places[place];
         return {
           key: `place:${place}`,
-          label: t(placeLabelKey(place)),
+          label: placeName(place),
           note: !offered ? t("place.unavailable") : placeHasIssue(view) ? view.short : t(DESCRIPTION[place]),
           icon: <PlaceIcon place={place} size={16} aria-hidden="true" />,
           active: pin === place,
@@ -105,11 +107,12 @@ export function PlaceChip({ bot, task, live, disabled = false, onPin }: {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const { state } = useStore();
   const places = usePlaceViews(bot);
+  const placeName = usePlaceName();
   const effective = effectivePlace(bot, task);
   const pin = personPin(task);
   const pinned = Boolean(pin);
   const off = effective === "off";
-  const label = t(placeLabelKey(effective));
+  const label = placeName(effective);
   const showLive = live && effective !== "off" && effective !== "auto";
   const title = off ? t("place.offHint") : disabled ? t("place.busy") : pinned ? t("place.pinnedHere") : t("place.fromBot");
 
@@ -161,7 +164,7 @@ export function PlaceChip({ bot, task, live, disabled = false, onPin }: {
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] leading-[18px] text-ink">{followsAuto ? t("place.auto") : t("place.followBot")}</span>
                 <span className="block text-[12px] leading-4 text-ink-secondary">
-                  {followsAuto ? t("place.autoDetail") : t("place.followBotDetail", { place: lowerFirst(t(placeLabelKey(botDefault))) })}
+                  {followsAuto ? t("place.autoDetail") : t("place.followBotDetail", { place: placeName(botDefault, { inline: true }) })}
                 </span>
               </span>
               {!pinned && <Check size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />}
@@ -183,7 +186,7 @@ export function PlaceChip({ bot, task, live, disabled = false, onPin }: {
                 >
                   <PlaceIcon place={place} size={16} className="mt-px shrink-0 text-ink-secondary" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] leading-[18px] text-ink">{t(placeLabelKey(place))}</span>
+                    <span className="block text-[14px] leading-[18px] text-ink">{placeName(place)}</span>
                     <span className="block text-[12px] leading-4 text-ink-secondary">{detail}</span>
                   </span>
                   {selected && <Check size={14} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />}

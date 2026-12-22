@@ -26,7 +26,7 @@ it("reads a bot on another Device from its Owner when its phone profile opens, s
   const seen: { state?: AppState } = {};
   function Probe() { seen.state = useStore().state; return null; }
   const root = createRoot(document.body.appendChild(document.createElement("div")));
-  const sheet = createElement(SheetHost, { sheet: { kind: "profile", id: "scout" }, open: true, onClose() {}, onOpenSheet() {}, onOpenChat() {} });
+  const sheet = createElement(SheetHost, { sheet: { kind: "profile", id: "scout" }, open: true, onClose() {}, onOwnerGone() {}, onOpenSheet() {}, onOpenChat() {} });
   await act(async () => root.render(createElement(StoreProvider, null, sheet, createElement(Probe))));
   await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
 

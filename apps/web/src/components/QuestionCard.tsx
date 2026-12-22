@@ -5,6 +5,7 @@ import { Check } from "../icons";
 import { useStore, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import {
   answerWithoutPreamble,
   formatQuestionAnswers,
@@ -103,8 +104,9 @@ export function QuestionCard({
   typedPast?: boolean;
 }) {
   const { dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
   const origin = useInboxOrigin(message);
-  const card = message.card;
+  const { card, id: requestMessage } = message;
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [active, setActive] = useState(0);
@@ -112,7 +114,7 @@ export function QuestionCard({
   const [failed, setFailed] = useState<string | null>(null);
 
   if (!card?.requestId || !questions.length) return null;
-  if (decidedByBot(card)) return <DecidedQuestion threadId={threadId} asker={asker} card={card} questions={questions} />;
+  if (decidedByBot(card)) return <DecidedQuestion threadId={threadId} messageId={requestMessage} asker={asker} card={card} questions={questions} />;
   if (card.answered || card.dismissed || card.expired || card.stopped) return <SettledQuestion card={card} questions={questions} asker={asker} />;
 
   const currentIndex = Math.min(active, questions.length - 1);
@@ -138,7 +140,8 @@ export function QuestionCard({
     setFailed(null);
     setSent({ answer: message, ...(label ? { label } : {}) });
     returnFocusToComposer();
-    dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior: "answer", message, onError: (reason) => setFailed(answerFailure(reason)) });
+    dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior: "answer", message,
+      onError: (reason) => answerFailed({ name: asker?.name, threadId, messageId: requestMessage }, () => setFailed(answerFailure(reason))) });
   }
 
   const choose = (label: string) => {
@@ -239,8 +242,9 @@ export function QuestionCard({
 export const decidedByBot = (card: NonNullable<Message["card"]>): boolean => !card.dismissed && !card.expired && !card.stopped
   && ((card.answered === undefined && card.decider !== undefined) || (card.answered === "answer" && card.answeredBy?.kind === "bot"));
 
-function DecidedQuestion({ threadId, asker, card, questions }: { threadId: string; asker?: Asker; card: NonNullable<Message["card"]>; questions: readonly AskQuestion[] }) {
+function DecidedQuestion({ threadId, messageId, asker, card, questions }: { threadId: string; messageId: string; asker?: Asker; card: NonNullable<Message["card"]>; questions: readonly AskQuestion[] }) {
   const { dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "failed">("idle");
@@ -251,7 +255,8 @@ function DecidedQuestion({ threadId, asker, card, questions }: { threadId: strin
     if (!card.requestId) return;
     setState("sending");
     returnFocusToComposer();
-    dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior: "answer", message: text, onError: () => setState("failed") });
+    dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior: "answer", message: text,
+      onError: () => answerFailed({ name: asker?.name, threadId, messageId }, () => setState("failed")) });
   };
   return (
     <div className="w-full max-w-[560px]">

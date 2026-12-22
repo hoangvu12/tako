@@ -9,7 +9,8 @@ import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("@/state/store", () => ({
+vi.mock("@/state/store", async (original) => ({
+  ...await original<typeof import("@/state/store")>(),
   useStore: () => ({
     state: { connected: true, notifications: [], bots: [], config: { profile: { name: "Karol" } } },
     dispatch: vi.fn(),

@@ -7,9 +7,10 @@ import { conversationLabel, type BotConversation } from "@/lib/bot-conversations
 import { t } from "@/lib/i18n";
 import { nextRename } from "@/lib/rename";
 import { useLongPress } from "@/mobile/ContextMenu";
-import { askConfirm } from "./ConfirmDialog";
+import type { Ask } from "./AskConfirm";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { useHeldMenuMotion } from "./MenuMotion";
+import { useCloseWhenOff } from "./OfflineDevice";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "./SidebarThreadRow"; import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
 
 interface ConversationRowsProps {
@@ -31,8 +32,8 @@ interface ConversationRowsProps {
 const ROW_MENU_WIDTH = 220;
 
 /** Asks before a conversation and its messages go; true once the person confirms. */
-export function confirmConversationDelete(conversation: Pick<BotConversation, "main" | "title">): Promise<boolean> {
-  return askConfirm({
+export function confirmConversationDelete(ask: Ask, conversation: Pick<BotConversation, "main" | "title">): Promise<boolean> {
+  return ask({
     title: t("chat.conversations.deleteConfirm"),
     body: t("confirm.threadDelete", { title: conversationLabel(conversation) }),
     confirmLabel: t("chat.conversations.delete"),
@@ -73,6 +74,7 @@ function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete,
   const archive = !conversation.main ? onArchive : undefined;
   const hasMenu = Boolean(onDelete || rename || archive);
   const rowMenuMotion = useHeldMenuMotion(rowMenu);
+  useCloseWhenOff(rowMenu !== null, () => setRowMenu(null));
   const label = conversationLabel(conversation);
   const stamped = stampClock(conversation.at, now);
   const ago = conversation.at > 0 ? threadUpdatedLabel(conversation.at, stamped ?? now) : "";

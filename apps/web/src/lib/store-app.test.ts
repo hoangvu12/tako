@@ -16,11 +16,21 @@ describe("store app", () => {
     }
   });
 
+  it("shows a bot's Designs on a computer only, and never a room's", () => {
+    expect(panelTabs()).toEqual(PANEL_TABS);
+    expect(panelTabs("room")).not.toContain("designs");
+    for (const kind of ["web", "android", "ios"]) {
+      document.documentElement.dataset.mobileApp = kind;
+      expect(panelTabs()).not.toContain("designs");
+    }
+  });
+
   it("keeps the computer tab, and with it the screen view, everywhere, the iPhone included", () => {
     for (const kind of ["web", "android", "ios"]) {
       document.documentElement.dataset.mobileApp = kind;
       expect(screenViewAllowed()).toBe(true);
-      expect(panelTabs()).toEqual(PANEL_TABS);
+      expect(panelTabs()).toContain("computer");
+      expect(panelTabs("room")).toContain("computer");
     }
   });
 });

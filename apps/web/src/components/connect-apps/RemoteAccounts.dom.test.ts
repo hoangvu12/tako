@@ -7,6 +7,7 @@ const fixture = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), api: fixture.api }));
 
 import { RemoteAccounts } from "./AppPage";
+import type { AccountChoices } from "./account-choices";
 import { needsReconnect } from "./use-remote-apps";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
 
@@ -19,12 +20,12 @@ const type = (input: HTMLInputElement, value: string) => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
-let choices = { defaults: {} as Record<string, string>, bots: {} as Record<string, Record<string, string>> };
+let choices: AccountChoices = { defaults: {}, bots: {} };
 const calls = { reconnect: [] as string[], add: [] as string[] };
 
-async function mount(accounts: Parameters<typeof RemoteAccounts>[0]["accounts"]) {
+async function mount(accounts: Parameters<typeof RemoteAccounts>[0]["accounts"], bots: NonNullable<Parameters<typeof RemoteAccounts>[0]["remote"]["bots"]> = [{ id: "nova", name: "Nova" }]) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  const remote = { open: false, busy: false, appId: "notion", accounts, bots: [{ id: "nova", name: "Nova" }],
+  const remote = { open: false, busy: false, appId: "notion", accounts, bots,
     onConnect: () => {}, onCancel: () => {}, onManage: () => {},
     onReconnect: (server: string) => calls.reconnect.push(server), onAddAccount: (account: string) => calls.add.push(account) };
   await act(async () => { root!.render(createElement(RemoteAccounts, { remote, name: "Notion", accounts })); });
@@ -83,5 +84,15 @@ describe("a vendor app's accounts", () => {
     await act(async () => { select.value = "notion-2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     await flush();
     expect(choices.bots).toEqual({ nova: { "mcp-notion": "notion-2" } });
+  });
+
+  it("names a device whose bots' picks it could not read, and turns off the pick of a bot that is offline", async () => {
+    choices = { defaults: { "mcp-notion": "notion" }, bots: {}, missingDevices: [{ id: "laptop-c", name: "laptop-c" }] };
+    await mount([{ name: "notion", signedIn: true, stale: false }, { name: "notion-2", account: "Work", signedIn: true, stale: false }],
+      [{ id: "nova", name: "Nova" }, { id: "juniper", name: "Juniper", offline: true }]);
+    await act(async () => { button("Make default")!.click(); });
+    await flush();
+    expect(document.body.textContent).toContain("laptop-c can't be reached, so this may be incomplete.");
+    expect([...document.querySelectorAll<HTMLSelectElement>("[data-account-bot] select")].map((pick) => pick.disabled)).toEqual([false, true]);
   });
 });

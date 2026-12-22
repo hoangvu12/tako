@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { useBehindWelcome } from "@/lib/onboarding";
 import { useStore } from "@/state/store";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
+import { SidebarToggle } from "./SidebarToggle";
 import { WindowPlaceTitle } from "./WindowPlaceTitle";
 
 /** A button in the frame's top bar: small, quiet, the bar's height and no more. */
@@ -14,7 +15,7 @@ export const FRAME_BAR_BUTTON = "flex size-[22px] shrink-0 items-center justify-
 
 /** The window frame's top bar (windowFramed), as thin as the traffic lights allow: they sit in it on macOS (main puts
  * them there: apps/desktop/window-chrome.mjs), the caption buttons on Windows (WindowCaptionButtons, drawn over its right
- * end). The place on screen is named in its middle; an update while one
+ * end). The sidebar's toggle opens the left end. The place on screen is named in its middle; an update while one
  * waits, and the app's settings, close the right end. The whole bar drags the window. It reaches under the window's
  * rail (the page starts --rail-beside in), so its middle is the window's middle. */
 export function WindowFrameBar() {
@@ -33,7 +34,9 @@ export function WindowFrameBar() {
       className="ml-[calc(-1*var(--rail-beside,0px))] grid h-7 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center bg-frame"
     >
       {/* macOS: the traffic lights span 12-72px of the window. */}
-      <div data-frame-bar-start className={cn("flex items-center gap-0.5", mac ? "pl-20" : "pl-[calc(var(--rail-beside,0px)+8px)]")} />
+      <div data-frame-bar-start {...behindWelcome} className={cn("flex items-center gap-0.5", mac ? "pl-20" : "pl-[calc(var(--rail-beside,0px)+8px)]")}>
+        <SidebarToggle iconSize={15} className={FRAME_BAR_BUTTON} />
+      </div>
       <WindowPlaceTitle />
       <div data-frame-bar-end {...behindWelcome} className={cn("flex items-center justify-end gap-0.5", mac ? "pr-2" : "pr-[140px]")}>
         <button

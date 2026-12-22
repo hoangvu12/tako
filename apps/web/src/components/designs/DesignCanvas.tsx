@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { leaveCaretInComposer } from "@/lib/composer-focus";
@@ -10,7 +10,10 @@ import { ELEVATED_FLOAT } from "../elevated";
 import { Icon } from "../Icon";
 import { roundButtonCls } from "../ListRows";
 import { WorkingDots } from "../WorkingIndicator";
+import { CanvasPicks } from "./CanvasPicks";
 import { useDesign } from "./design-data";
+import { DesignSwitcher } from "./DesignSwitcher";
+import { screenAt } from "./hit";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
 import { openRenderer, type DesignRenderer } from "./renderer";
 import { useCanvasView } from "./use-canvas-view";
@@ -20,8 +23,8 @@ const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center
 export function DesignCanvas({ target }: { target: CanvasTarget }) {
   const { state } = useStore();
   const { noDragStyle } = useCaptionChrome();
-  const messages = state.bots.find((bot) => bot.id === target.openedFromChatId)?.messages;
-  const { design, problem, retry } = useDesign(target.botId, target.designId, latestRevision(messages, target));
+  const chat = state.bots.find((bot) => bot.id === target.openedFromChatId);
+  const { design, problem, retry } = useDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
   const name = design?.name ?? target.name;
   return (
     <section
@@ -35,9 +38,9 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
         <button type="button" onClick={closeCanvas} aria-label={t("design.canvas.close")} title={t("design.canvas.close")} className={cn(roundButtonCls, "pointer-events-auto")}>
           <Icon name="close" size={16} />
         </button>
-        <span data-canvas-name dir="auto" title={name} className={cn("pointer-events-auto h-9 min-w-0 truncate rounded-full px-4 text-[14px] font-medium leading-9", ELEVATED_FLOAT)}>{name}</span>
+        <DesignSwitcher target={target} name={name} />
       </div>
-      <Surface design={problem === "gone" ? null : design} target={target} name={name} />
+      <Surface design={problem === "gone" ? null : design} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
       {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry} />}
       {!problem && !design && <Opening name={name} />}
@@ -49,13 +52,14 @@ function latestRevision(messages: Message[] | undefined, { designId, revision }:
   return Math.max(revision, ...(messages ?? []).map(({ design }) => (design?.designId === designId ? design.revision : 0)));
 }
 
-function Surface({ design, target, name }: { design: Design | null; target: CanvasTarget; name: string }) {
+function Surface({ design, target, name, picksGoTo }: { design: Design | null; target: CanvasTarget; name: string; picksGoTo: string | null }) {
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<HTMLCanvasElement>(null);
-  const { renderer, failed, retry } = useRenderer(drawing);
+  const [boxesRead, readBoxesAgain] = useReducer((times: number) => times + 1, 0);
+  const { renderer, failed, retry } = useRenderer(drawing, readBoxesAgain);
   const canvas = useCanvasView(surface);
   const { view } = canvas;
-  const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer]);
+  const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer, boxesRead]);
   const lookedAt = useRef<CanvasTarget | null>(null);
 
   useLayoutEffect(() => {
@@ -82,9 +86,9 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
     else if (!canvas.panByArrowKey(event)) return;
     event.preventDefault();
   };
-  const screenAt = (event: { clientX: number; clientY: number }) => {
-    const point = canvas.pointAt(event);
-    return point && [...boxes.values()].findLast((box) => point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h);
+  const goToScreenAt = (event: { clientX: number; clientY: number }) => {
+    const point = canvas.pointAt(event), box = point && boxes.get(screenAt(boxes, point) ?? "");
+    if (box) canvas.goTo(box);
   };
 
   return (
@@ -96,11 +100,12 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
         aria-label={t("design.canvas.surface", { name })}
         tabIndex={0}
         {...canvas.drag}
-        onDoubleClick={(event) => { const box = screenAt(event); if (box) canvas.goTo(box); }}
+        onDoubleClick={goToScreenAt}
         onKeyDown={onKeyDown}
         className={cn("absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", canvas.dragging ? "cursor-grabbing" : "cursor-grab")}
       >
         <canvas ref={drawing} aria-hidden="true" className="block size-full" />
+        {picksGoTo && design && renderer && view && <CanvasPicks surface={surface} design={design} renderer={renderer} boxes={boxes} view={view} pointAt={canvas.pointAt} threadId={picksGoTo} />}
         {view && design && [...boxes].map(([id, box]) => {
           const screen = design.nodes[id]?.name;
           return screen && (
@@ -133,14 +138,14 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
   );
 }
 
-function useRenderer(drawing: RefObject<HTMLCanvasElement | null>): { renderer: DesignRenderer | null; failed: boolean; retry: () => void } {
+function useRenderer(drawing: RefObject<HTMLCanvasElement | null>, onBoxesChanged: () => void): { renderer: DesignRenderer | null; failed: boolean; retry: () => void } {
   const [renderer, setRenderer] = useState<DesignRenderer | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let wanted = true;
     let opened: DesignRenderer | null = null;
-    openRenderer(drawing.current!).then((next) => {
+    openRenderer(drawing.current!, { onBoxesChanged }).then((next) => {
       if (!wanted) { next.close(); return; }
       opened = next;
       setRenderer(next);
@@ -150,7 +155,7 @@ function useRenderer(drawing: RefObject<HTMLCanvasElement | null>): { renderer: 
       opened?.close();
       setRenderer(null);
     };
-  }, [drawing, attempt]);
+  }, [drawing, attempt, onBoxesChanged]);
   return { renderer, failed, retry: () => { setFailed(false); setAttempt((count) => count + 1); } };
 }
 

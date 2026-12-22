@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-import { api } from "@/state/store";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import type { api } from "@/state/api";
 import { CLAUDE_CODE_MCP_PREFIX } from "../../../../packages/shared/app-settings";
 
 export interface McpServerSummary {
@@ -13,54 +15,48 @@ export interface McpServerSummary {
   claudeCode?: true;
 }
 
-let cached: { servers: McpServerSummary[] | null; claudeCode: string[]; error: boolean } = { servers: null, claudeCode: [], error: false };
-let inflight: Promise<McpServerSummary[]> | null = null;
-let generation = 0;
+interface Inventory { servers: McpServerSummary[] | null; claudeCode: string[]; error: boolean }
+
+const UNREAD: Inventory = { servers: null, claudeCode: [], error: false };
+const inventories = new Map<string, Inventory>();
+const reads = new Map<string, Promise<McpServerSummary[]>>();
 const listeners = new Set<() => void>();
-const snapshot = () => cached;
+const inventoryOf = (device: string) => inventories.get(device) ?? UNREAD;
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
 
-export function updateMcpServers(servers: McpServerSummary[]): void {
-  generation += 1;
-  inflight = null;
-  cached = { ...cached, servers: servers.map(({ name, enabled, bot, offFor }) => ({ name, enabled: Boolean(enabled), ...(bot ? { bot } : {}), ...(offFor?.length ? { offFor } : {}) })), error: false };
+function note(device: string, change: Partial<Inventory>): void {
+  inventories.set(device, { ...inventoryOf(device), ...change });
   for (const listener of listeners) listener();
 }
 
-export function loadMcpServers(force = false): Promise<McpServerSummary[]> {
-  if (!force && cached.servers && !cached.error) return Promise.resolve(cached.servers);
-  if (!force && inflight) return inflight;
-  const requestGeneration = ++generation;
-  inflight = api("/api/mcp/servers")
-    .then((result) => {
-      if (requestGeneration === generation) {
-        cached = { ...cached, claudeCode: result.claudeCode ?? [] };
-        updateMcpServers(result.servers ?? []);
-      }
-      return cached.servers ?? [];
-    })
-    .catch(() => {
-      if (requestGeneration === generation) {
-        cached = { ...cached, error: true };
-        for (const listener of listeners) listener();
-      }
-      return cached.servers ?? [];
-    })
-    .finally(() => {
-      if (requestGeneration === generation) inflight = null;
-    });
-  return inflight;
+export function updateMcpServers(servers: McpServerSummary[], device = THIS_DEVICE): void {
+  reads.delete(device);
+  note(device, { servers: servers.map(({ name, enabled, bot, offFor }) => ({ name, enabled: Boolean(enabled), ...(bot ? { bot } : {}), ...(offFor?.length ? { offFor } : {}) })), error: false });
 }
 
-export function useMcpServers(): { servers: McpServerSummary[] | null; claudeCode: string[]; error: boolean; refresh: () => Promise<McpServerSummary[]> } {
-  const current = useSyncExternalStore(subscribe, snapshot, snapshot);
-  useEffect(() => {
-    void loadMcpServers(true);
-  }, []);
-  return { ...current, refresh: () => loadMcpServers(true) };
+function loadMcpServers(request: typeof api, device: string): Promise<McpServerSummary[]> {
+  const read: Promise<McpServerSummary[]> = request("/api/mcp/servers").then(
+    (result) => {
+      if (reads.get(device) !== read) return;
+      note(device, { claudeCode: result.claudeCode ?? [] });
+      updateMcpServers(result.servers ?? [], device);
+    },
+    () => { if (reads.get(device) === read) note(device, { error: true }); },
+  ).then(() => inventoryOf(device).servers ?? []);
+  reads.set(device, read);
+  return read;
+}
+
+export function useMcpServers(): Inventory & { refresh: () => Promise<McpServerSummary[]> } {
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
+  const request = useDeviceApi();
+  const read = () => inventoryOf(device);
+  const current = useSyncExternalStore(subscribe, read, read);
+  useEffect(() => { void loadMcpServers(request, device); }, [request, device]);
+  return { ...current, refresh: () => loadMcpServers(request, device) };
 }
 
 export function mcpServersOfBot(all: McpServerSummary[], botId: string, claudeCode: readonly string[] = []): McpServerSummary[] {

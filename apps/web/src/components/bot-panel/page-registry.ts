@@ -2,12 +2,13 @@ import type { LocaleKey } from "@/locales";
 import type { BotSettingsSection } from "@/state/store";
 import { isModalPage, requestPanelModal, type SheetPage } from "./modals/panel-modal";
 
-export const PANEL_TABS = ["details", "computer", "advanced"] as const;
+export const PANEL_TABS = ["details", "computer", "designs", "advanced"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
 export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
   details: "botPanel.tab.details",
   computer: "botPanel.tab.computer",
+  designs: "botPanel.tab.designs",
   advanced: "botPanel.tab.advanced",
 };
 

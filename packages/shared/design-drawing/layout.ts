@@ -104,6 +104,14 @@ function styleOf(node: DesignNode, parent: DesignNode | undefined, change: Parti
   ));
 }
 
+/** taffy-layout 4.1.1 makes a box without children at least as high as its `aspectRatio` asks, whatever its own height. One that takes no room is enough. */
+function childForARatio(tree: TaffyTree): bigint {
+  const style = new Style({ position: Position.Absolute });
+  const child = tree.newLeaf(style);
+  style.free();
+  return child;
+}
+
 export function layOut(design: Design, screen: string, measureText: MeasureText): PlacedNode {
   const tree = new TaffyTree();
   const root = design.nodes[screen]!;
@@ -117,7 +125,8 @@ export function layOut(design: Design, screen: string, measureText: MeasureText)
     for (const child of children) add(child, node);
     const style = styleOf(node, parent);
     if (parent) parents.set(node, parent);
-    ids.set(node, node.type === "frame" ? tree.newWithChildren(style, children.map((child) => ids.get(child)!)) : tree.newLeafWithContext(style, node));
+    const inside = children.length || !("aspectRatio" in node) ? children.map((child) => ids.get(child)!) : [childForARatio(tree)];
+    ids.set(node, node.type === "frame" ? tree.newWithChildren(style, inside) : tree.newLeafWithContext(style, node));
     style.free();
   }
 

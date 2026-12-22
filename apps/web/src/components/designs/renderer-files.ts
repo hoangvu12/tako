@@ -1,67 +1,46 @@
-import type { Design, DesignNode } from "../../../../../packages/shared/design/design";
+import type { Design } from "../../../../../packages/shared/design/design";
 import { filesOf, type DrawingFiles } from "../../../../../packages/shared/design-drawing/files";
-import type { DesignRenderer, DesignView } from "./renderer";
 
-export type ReadFile = (botId: string, file: string) => Promise<Uint8Array>;
+type ReadFile = (botId: string, file: string) => Promise<Uint8Array>;
 
-function changedByEachArrival(node: DesignNode, files: DrawingFiles): DesignNode {
-  const waitsFor = filesOf(node).filter((file) => !files.has(file)).join(" ");
-  return waitsFor ? { ...node, waitsFor } as DesignNode : node;
-}
+export function bringFiles(files: DrawingFiles, read: ReadFile, onArrival: (arrived: ReadonlySet<string>) => void) {
+  const coming = new Set<string>();
+  let arrived = new Set<string>();
+  let shown: Design | undefined;
+  let next = 0;
+  let isClosed = false;
 
-export function drawnAsFilesArrive(renderer: Omit<DesignRenderer, "load">, files: DrawingFiles, read: ReadFile): DesignRenderer {
-  const coming = new Map<string, Promise<void>>();
-  let arrived = 0;
-  let shown: { of: Design; arrived: number; design: Design } | undefined;
-  let frame: { design: Design; view: DesignView } | undefined;
-  let repaint = 0;
-  let closed = false;
-
-  function withMarks(design: Design): Design {
-    if (shown?.of !== design || shown.arrived !== arrived) {
-      const nodes = Object.fromEntries(Object.entries(design.nodes).map(([id, node]) => [id, changedByEachArrival(node, files)]));
-      shown = { of: design, arrived, design: { ...design, nodes } };
-    }
-    return shown.design;
-  }
-
-  function paint(): void {
-    if (frame) renderer.draw(withMarks(frame.design), frame.view);
+  function tell(): void {
+    const now = arrived;
+    arrived = new Set();
+    onArrival(now);
   }
 
   async function bring(botId: string, file: string): Promise<void> {
-    const bytes = await read(botId, file);
-    if (closed) return;
-    if (!files.has(file)) files.add(file, bytes);
-    arrived += 1;
-    cancelAnimationFrame(repaint);
-    repaint = requestAnimationFrame(paint);
-  }
-
-  function load(design: Design): Promise<unknown> {
-    const missing = new Set(Object.values(design.nodes).flatMap(filesOf).filter((file) => !files.has(file)));
-    return Promise.all([...missing].map((file) => {
-      const arrival = coming.get(file) ?? bring(design.botId, file).finally(() => coming.delete(file));
-      coming.set(file, arrival);
-      return arrival;
-    }));
+    coming.add(file);
+    try {
+      const bytes = await read(botId, file);
+      if (isClosed) return;
+      if (!files.has(file)) files.add(file, bytes);
+      if (!arrived.size) next = requestAnimationFrame(tell);
+      arrived.add(file);
+    } catch (error) {
+      console.warn("[designs] an image or a font could not be loaded", error);
+    } finally {
+      coming.delete(file);
+    }
   }
 
   return {
-    async load(design) {
-      await load(design);
+    bringFor(design: Design): void {
+      if (design === shown) return;
+      shown = design;
+      const needed = new Set(Object.values(design.nodes).flatMap(filesOf));
+      for (const file of needed) if (!files.has(file) && !coming.has(file)) void bring(design.botId, file);
     },
-    screens: (design) => renderer.screens(withMarks(design)),
-    draw(design, view) {
-      const isNew = design !== frame?.design;
-      frame = { design, view };
-      paint();
-      if (isNew) load(design).catch((error: unknown) => console.warn("[designs] an image or a font could not be loaded", error));
-    },
-    close() {
-      closed = true;
-      cancelAnimationFrame(repaint);
-      renderer.close();
+    close(): void {
+      isClosed = true;
+      cancelAnimationFrame(next);
     },
   };
 }

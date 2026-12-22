@@ -1,6 +1,8 @@
-import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ admin: true as boolean | null, dispatch: vi.fn() }));
@@ -12,6 +14,8 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admi
 
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "./PendingApproval";
 
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 const commandAllowlist = { command: "git status --short", cwd: "/work/project", providerInstanceId: "claude" };
 const bot = { id: "bot-1", name: "Scout" } as Bot;
 function message(extra: Partial<NonNullable<Message["card"]>> = {}): Message {
@@ -21,19 +25,21 @@ function message(extra: Partial<NonNullable<Message["card"]>> = {}): Message {
       tool: "Bash", requestId: "request-1", allowSession: true, commandAllowlist, ...extra },
   };
 }
-type Node = ReactElement<{ children?: ReactNode; onClick?: () => void; "aria-label"?: string }>;
-function nodes(value: ReactNode): Node[] {
-  if (!isValidElement(value)) return [];
-  const node = value as Node;
-  return [node, ...Children.toArray(node.props.children).flatMap(nodes)];
-}
-function view(extra: Partial<NonNullable<Message["card"]>> = {}) {
-  const pending = pendingApprovals([message(extra)])[0]!;
-  const tree = PendingApprovalActions({ pending, bot, threadId: "thread-1", onCancelTurn: vi.fn() });
-  return { html: renderToStaticMarkup(tree), buttons: nodes(tree).filter((node) => node.type === "button") };
+let root: Root;
+const actions = (extra: Partial<NonNullable<Message["card"]>> = {}, part?: "primary" | "more") =>
+  createElement(PendingApprovalActions, { pending: pendingApprovals([message(extra)])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn(), part });
+function view(extra?: Partial<NonNullable<Message["card"]>>, part?: "primary" | "more") {
+  act(() => root.render(actions(extra, part)));
+  const buttons = [...document.querySelectorAll("button")];
+  return { html: document.body.innerHTML, buttons, press: (name: string) => buttons.find((button) => (button.getAttribute("aria-label") ?? button.textContent) === name)!.click() };
 }
 
-beforeEach(() => { fixture.admin = true; fixture.dispatch.mockReset(); });
+beforeEach(() => {
+  fixture.admin = true;
+  fixture.dispatch.mockReset();
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 
 describe("remembering exact command approvals", () => {
   it("shows the complete command being remembered even when the provider summary was truncated", () => {
@@ -63,7 +69,7 @@ describe("remembering exact command approvals", () => {
     expect(result.html).toContain("Always allow this command");
     expect(result.html).toContain("/work/project");
     expect(result.html).not.toContain("Always allow this session");
-    result.buttons.find((button) => button.props["aria-label"] === "Always allow this command")!.props.onClick!();
+    result.press("Always allow this command");
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       type: "decideRequest", threadId: "thread-1", requestId: "request-1", behavior: "allow", rememberCommand: true,
       alwaysAllow: undefined, always: undefined,
@@ -73,7 +79,7 @@ describe("remembering exact command approvals", () => {
   it("keeps Allow once and Deny from saving a grant", () => {
     for (const [label, behavior] of [["Allow once", "allow"], ["Deny", "deny"]]) {
       fixture.dispatch.mockClear();
-      view().buttons.find((button) => button.props.children === label)!.props.onClick!();
+      view().press(label!);
       expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         behavior, rememberCommand: undefined, alwaysAllow: undefined, always: undefined,
       }));
@@ -89,7 +95,7 @@ describe("remembering exact command approvals", () => {
   });
 
   it("preserves session approval for requests without an exact command", () => {
-    view({ commandAllowlist: undefined }).buttons.find((button) => button.props["aria-label"] === "Always allow this session")!.props.onClick!();
+    view({ commandAllowlist: undefined }).press("Always allow this session");
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       behavior: "allow", always: true, rememberCommand: undefined,
     }));
@@ -98,7 +104,7 @@ describe("remembering exact command approvals", () => {
   it("keeps peer grants separate from provider command rules", () => {
     const result = view({ allowKey: "peer:teammate" });
     expect(result.html).not.toContain("Always allow this command");
-    result.buttons.find((button) => button.props.children === "Always allow")!.props.onClick!();
+    result.press("Always allow");
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       alwaysAllow: { botId: bot.id, key: "peer:teammate" }, always: undefined, rememberCommand: undefined,
     }));
@@ -112,10 +118,8 @@ describe("remembering exact command approvals", () => {
 
   it("puts the decision on the same row and Cancel turn behind the chevron", () => {
     const pending = pendingApprovals([message()])[0]!;
-    const slot = (part: "primary" | "more") =>
-      PendingApprovalActions({ pending, bot, threadId: "thread-1", onCancelTurn: vi.fn(), part });
     const html = renderToStaticMarkup(createElement(PendingApprovalPanel, {
-      pending, count: 1, index: 0, botName: "Scout", actions: slot("primary"), more: slot("more"),
+      pending, count: 1, index: 0, botName: "Scout", actions: actions({}, "primary"), more: actions({}, "more"),
     }));
     const details = html.indexOf('id="approval-details-');
     const hidden = html.slice(details, html.indexOf("</div>", html.indexOf("Cancel turn")));
@@ -141,8 +145,7 @@ describe("remembering exact command approvals", () => {
   });
 
   it("keeps grok's three permission answers flat, 32px and 44 on touch: a bare Deny, a quiet Always allow, the ink primary", () => {
-    const tree = PendingApprovalActions({ pending: pendingApprovals([message()])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn(), part: "primary" });
-    const classes = nodes(tree).filter((node) => node.type === "button").map((node) => String((node.props as { className?: string }).className));
+    const classes = view({}, "primary").buttons.map((button) => button.className);
     expect(classes).toHaveLength(3);
     for (const name of classes) {
       expect(name).not.toMatch(/(^|\s)(border|shadow|ring-\d)/);

@@ -1,6 +1,6 @@
 import { parseChatCommand } from "../../../../packages/shared/chat-commands";
 import { parseCompactCommand } from "../../../../packages/shared/compaction";
-import { askConfirm } from "@/components/ConfirmDialog";
+import type { Ask } from "@/components/AskConfirm";
 import type { ComposerSlashCommand } from "./composer-commands";
 import { t } from "./i18n";
 import { friendlyError } from "./plain-error";
@@ -17,8 +17,8 @@ type Dispatch = (action: { type: "newGroupTask"; groupId: string } | { type: "er
 /** A bot's chat (`botId`) or a room's (`groupId`). */
 export type ChatTarget = { botId: string; groupId?: undefined } | { groupId: string; botId?: undefined };
 
-export async function resetConversation(botId: string, threadId: string, dispatch: Dispatch): Promise<void> {
-  if (!await askConfirm({ title: t("chat.reset.title"), body: t("chat.reset.body"), confirmLabel: t("chat.reset.confirm") })) return;
+export async function resetConversation(ask: Ask, botId: string, threadId: string, dispatch: Dispatch): Promise<void> {
+  if (!await ask({ title: t("chat.reset.title"), body: t("chat.reset.body"), confirmLabel: t("chat.reset.confirm") })) return;
   try {
     await api(`/api/bots/${botId}/clear`, { method: "POST", body: JSON.stringify({ threadId }) });
   } catch (cause) {
@@ -26,13 +26,13 @@ export async function resetConversation(botId: string, threadId: string, dispatc
   }
 }
 
-export function startChatOver(target: ChatTarget, threadId: string, dispatch: Dispatch, clear: () => void): void {
+export function startChatOver(ask: Ask, target: ChatTarget, threadId: string, dispatch: Dispatch, clear: () => void): void {
   clear();
   if (target.groupId) dispatch({ type: "newGroupTask", groupId: target.groupId });
-  else void resetConversation(target.botId!, threadId, dispatch);
+  else void resetConversation(ask, target.botId!, threadId, dispatch);
 }
 
-export function ranAsChatCommand(input: { text: string; target: ChatTarget; threadId: string; compactable: boolean; dispatch: Dispatch; clear(): void }): boolean {
+export function ranAsChatCommand(input: { ask: Ask; text: string; target: ChatTarget; threadId: string; compactable: boolean; dispatch: Dispatch; clear(): void }): boolean {
   const compact = input.compactable && input.target.botId ? parseCompactCommand(input.text) : null;
   if (compact) {
     input.clear();
@@ -40,6 +40,6 @@ export function ranAsChatCommand(input: { text: string; target: ChatTarget; thre
     return true;
   }
   if (!parseChatCommand(input.text)) return false;
-  startChatOver(input.target, input.threadId, input.dispatch, input.clear);
+  startChatOver(input.ask, input.target, input.threadId, input.dispatch, input.clear);
   return true;
 }

@@ -3,6 +3,7 @@ import { Folder, FolderOpen } from "../icons";
 import { api, type Group } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useThisComputerFolderPicker } from "@/lib/other-device";
 import { shortPath } from "@/lib/short-path";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { friendlyError } from "@/lib/plain-error";
@@ -17,7 +18,8 @@ export function RoomWorkingFolder({ group, heading = true }: { group: Group; hea
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const canPick = Boolean(window.duskDesktop?.pickFolder);
+  const pickFolder = useThisComputerFolderPicker();
+  const canPick = pickFolder !== undefined;
 
   const save = async (cwd: string | null) => {
     setSaving(true);
@@ -32,7 +34,7 @@ export function RoomWorkingFolder({ group, heading = true }: { group: Group; hea
     }
   };
   const pick = async () => {
-    const chosen = await window.duskDesktop?.pickFolder?.(group.cwd);
+    const chosen = await pickFolder?.(group.cwd);
     if (chosen) void save(chosen);
   };
 

@@ -2,6 +2,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OwnerRecordNotice } from "./FromOwner";
+import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
+import { OnBotDevice } from "./OnBotDevice";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import { type BotSettingsRow, type RoomSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
@@ -91,12 +93,13 @@ export function BotsPane() {
   const sub = useSubPage();
   const top = sub.stack?.[0]?.id;
   const record = useOwnerRecord(bot ? "bot" : "group", bot ?? group);
-  if (record !== "here") return <OwnerRecordNotice record={record} name={(bot ?? group)!.name} />;
-  if (bot && top?.startsWith("bot:")) return <BotPage key={top} bot={bot} page={top.slice(4) as SheetPage} onDone={sub.back} />;
-  if (group && top?.startsWith("room:")) return <RoomPage key={top} group={group} page={top.slice(5) as RoomSettingsRow} onDone={sub.back} />;
-  if (bot) return <BotRows key={scope} bot={bot} />;
-  if (group) return <RoomRows key={scope} group={group} />;
-  return <BotDefaultsRows />;
+  const shown = bot ?? group;
+  if (!shown) return <BotDefaultsRows />;
+  if (record !== "here") return <OwnerRecordNotice record={record} of={shown} />;
+  const page = bot
+    ? top?.startsWith("bot:") ? <BotPage key={top} bot={bot} page={top.slice(4) as SheetPage} onDone={sub.back} /> : <BotRows key={scope} bot={bot} />
+    : group && (top?.startsWith("room:") ? <RoomPage key={top} group={group} page={top.slice(5) as RoomSettingsRow} onDone={sub.back} /> : <RoomRows key={scope} group={group} />);
+  return <OnBotDevice of={shown}><OfflineLine name={shown.name} /><OffWhileOffline>{page}</OffWhileOffline></OnBotDevice>;
 }
 
 /** Defaults for new bots: on the Models pane, the only part of Bots that is not one bot's own. Just the model and how

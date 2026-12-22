@@ -151,7 +151,6 @@
   "apps/web/src/components/BrowserPartLine.retry.dom.test.ts": {"fake": 1},
   "apps/web/src/components/BrowserProfilesManager.test.ts": {"fake": 1},
   "apps/web/src/components/BrowserSettingsRows.test.ts": {"fake": 2},
-  "apps/web/src/components/BulkSelectBar.test.ts": {"fake": 2},
   "apps/web/src/components/CallRecordRow.memo.test.ts": {"fake": 1},
   "apps/web/src/components/CallRecordRow.test.ts": {"markup": 2},
   "apps/web/src/components/CallView.composer.test.ts": {"markup": 7, "fake": 6},

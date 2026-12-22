@@ -25,17 +25,23 @@ out: tell the person. Drawing doesn't work in a group room: offer to do it in yo
 
 Ask first only when you can't tell what they want drawn. Everything they left open is yours to decide.
 
-1. **Plan.** Settle what it is for and who will see it. Choose one look for the whole Design: colours, type sizes,
-   spacing. List the Screens with the real content of each.
+1. **Plan.** Settle what it is for, who looks at it and where. Open the guide for its kind. When they gave a reference
+   (a picture, a link, a Design), study it first and take its colours, letters, spacing and layout from it; what it
+   doesn't show, decide in its manner. Without one, choose one look for the whole Design that fits this subject and
+   no other: two or three colours with one accent, one or two fonts, four or five type sizes, one step for spacing.
+   List the Screens with the real content of each. A name, count, price or date that appears twice is written down
+   once in your plan, so it is the same on every Screen and a total is the sum of its parts.
 2. **Place.** In the first block, put every planned Screen on the Canvas as an empty frame, with its name, size and
    background, in rows about 100 pixels apart. The person sees the whole plan at once.
-3. **Draw.** Fill one Screen per block, or one section of a long one, so the person can follow. Write the actual
-   names, numbers and sentences, in the language they use. End the block with `TakeScreenshot` of what it drew, and
-   look at the picture.
-4. **Look at the whole.** Take a picture of the whole Design with `read_design`, then one of each part you can't judge at
-   that size, and compare the Screens with your plan and each other. The same part has the same size, colour and spacing
-   everywhere; every text fits its box and stands out from what is behind it; every warning from a block is dealt with.
-   Fix what you find and look again, until a full pass finds nothing. If you can't see pictures, go by the sizes.
+3. **Draw.** Fill one Screen per block, or one section of a long one, so the person can follow. A block starts fresh,
+   so keep the look where every block finds it. For one Screen, that is a few constants and small functions that every
+   block begins with. For several, put the colours and sizes in named values and what comes back on them in Shared
+   parts, as `shared-parts.md` says, before the second Screen. Write the actual names, numbers and sentences, in the
+   language they use. What they told you goes in as they said it. A fact the piece needs and they left out, such as a
+   place or a price, gets a believable one, which you name in your last message. End the block with `TakeScreenshot` of
+   what it drew, and look at the picture before the next block.
+4. **Look at the whole.** Open `checking.md` and go through the whole Design as it says, fix what you find and look
+   again, until a full pass finds nothing.
 5. **Say it is done**, in a sentence or two: what you drew and what you decided for them.
 
 For a change, read the part they mean, change only that, then look at the whole again.
@@ -45,7 +51,8 @@ For a change, read the part they mean, change only that, then look at the whole 
 Threads you open with `start_thread` can draw in your Designs, at the same time as you and as each other. What they
 draw shows on the card of the job. When a job has many Screens:
 
-1. Place all the Screens yourself, then finish one of them, so the look is settled.
+1. Place all the Screens yourself, then finish one of them, so the look is settled, with the named values and Shared
+   parts the threads are to use.
 2. Start a thread for each group of Screens that belong together. Its message has the Design's id, the names and ids of
    its Screens with the real content of each, the look, and the id of the finished Screen to go by. It changes no other
    Screen.
@@ -66,5 +73,10 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | File | Read it |
 |---|---|
 | `commands.md` | Before your first block: every command and property, what each accepts, and examples |
+| `app-screens.md` | For the screens of a phone, tablet or desktop app, a dashboard among them |
+| `websites.md` | For a web page or a whole site |
+| `slides.md` | For slides |
+| `posters-and-banners.md` | For a poster, a flyer, a banner, a cover or a picture for a post |
 | `shared-parts.md` | When a button, card, bar, colour or size comes back on several Screens: change it once, and it changes everywhere |
 | `images-and-fonts.md` | For images, icons, drawn shapes, or a font other than Inter |
+| `checking.md` | Before you say it is done |

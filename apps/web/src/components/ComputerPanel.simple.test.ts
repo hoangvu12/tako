@@ -209,7 +209,7 @@ describe("Simple Browser tab with the browser off", () => {
     (browserSwitch(rendered).props.onClick as () => void)();
     await vi.waitFor(() => expect(fixture.dispatch).toHaveBeenCalledWith({ type: "configStatus", config: { features: { browser: true } } }));
     expect(fixture.api).toHaveBeenCalledWith("/api/config", {
-      method: "PATCH",
+      method: "PUT",
       body: JSON.stringify({ features: { browser: true } }),
     });
   });

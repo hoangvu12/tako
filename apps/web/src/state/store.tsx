@@ -17,12 +17,13 @@ import { flushSync } from "react-dom";
 import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, GroupThreadUsage, SteerQueueReason, WireBot, WireGroup, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
 import { movesThreadToTop } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
+import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link"; import type { RoutinesAnswer } from "@/lib/routines"; import { missingDevicesText } from "@/lib/missing-devices";
 import type { SharedListGap } from "../../../../packages/shared/home";
 import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
-import { clearableSettings } from "./index-row";
+import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
@@ -65,7 +66,7 @@ import {
 } from "../../../../packages/shared/skill-request";
 import type { Routine, RoutineInput, RoutineRun } from "@/lib/routines";
 import type { WebhookAttempt, WebhookIngressStatus, WebhookTrigger } from "@/lib/webhooks";
-import { duplicateBotProfile, duplicateCreateRequest } from "@/lib/bot-duplicate";
+import { duplicateBot } from "@/lib/bot-duplicate";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { firstUnreadMessageId, threadOpensUnread, threadReadCursor } from "@/lib/unread-divider";
 import { botDividerPending, openedBot, reopensBot } from "./open-bot";
@@ -197,7 +198,7 @@ export interface Group extends Pick<WireGroup, "queue" | "speakers" | "busyBotId
   bulletin: string;
   description?: string;
   unread: boolean;
-  deviceOffline?: boolean; fromIndex?: true;
+  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true;
   lastReadMessageId?: string;
   createdAt: number;
   dm?: boolean;
@@ -321,7 +322,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" |
   avatarFocusX?: number;
   avatarFocusY?: number;
   unread: boolean;
-  deviceOffline?: boolean; fromIndex?: true;
+  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true;
   busy?: boolean;
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;
@@ -550,7 +551,7 @@ export interface AppState {
   activeView: "chat" | "files";
   routines: Routine[];
   routineRuns: RoutineRun[];
-  routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null;
+  routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null; routinesMissing: DeviceName[];
   /** The routine the bot panel opens next, and whether straight into its form. */
   routinesFocus: { routineId?: string; edit?: boolean; nonce: number };
   webhooks: WebhookTrigger[];
@@ -577,6 +578,7 @@ export interface AppState {
   computerStarts: Record<string, ComputerStart>;
   browserPart: BrowserPart | null;
   deletingBots: Record<string, true>;
+  lostRows: Record<string, LostRow | undefined>;
   computerControl: Record<string, ComputerControlState>;
   dataSheets: Record<string, DataSheet>;
   dataTables: Record<string, DataTable[]>;
@@ -615,6 +617,8 @@ export interface AppState {
 
 export type BotAnnouncement = Omit<Bot, "messages"> & { messages?: Message[] };
 
+type AnswerNotSent = (message: string, showBanner: () => void) => void;
+
 export type Action =
   | {
       type: "hydrate";
@@ -640,7 +644,7 @@ export type Action =
   | { type: "sectionDeleted"; section: string; sections: string[] }
   | { type: "openRoutine"; routineId: string; botId?: string; edit?: boolean }
   | { type: "showChat" }
-  | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number }
+  | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; missingDevices?: DeviceName[] }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
   | { type: "routinePatched"; routine: Routine }
   | { type: "routineDeleted"; routineId: string }
@@ -664,7 +668,7 @@ export type Action =
       since: AppState["transcriptGeneration"];
       heldAtStart: readonly Message[];
     }
-  | { type: "groupDeleted"; groupId: string }
+  | { type: "groupDeleted"; groupId: string; lost?: LostRow }
   | { type: "createGroup"; memberIds: string[]; name?: string; section?: string }
   | {
       type: "sendGroup";
@@ -694,7 +698,7 @@ export type Action =
   | { type: "interruptGroup"; groupId: string; threadId?: string; onError?: () => void }
   | { type: "setGroupHold"; groupId: string; botId: string; held: boolean }
   | { type: "instances"; instances: InstanceInfo[] }
-  | { type: "configStatus"; config: ConfigStatus }
+  | { type: "configStatus"; config: ConfigStatus; ofThisDevice?: true }
   | { type: "liveCall"; call: LiveCallState | null }
   /** Applied only if no live.call frame landed and no later lookup answered while it was out. */
   | { type: "liveCallLookup"; call: LiveCallState | null; since: number; seq: number }
@@ -707,7 +711,7 @@ export type Action =
       sendId?: string;
       replyToId?: string;
       threadId?: string;
-      dataContext?: import("../../../../packages/shared/data-context").DataContext; pointed?: import("../../../../packages/shared/app-frame/point").PointedElement[]; mode?: "chat" | "goal";
+      dataContext?: import("../../../../packages/shared/data-context").DataContext; pointed?: import("../../../../packages/shared/design/pick").Pointed[]; mode?: "chat" | "goal";
       followUp?: import("../../../../packages/shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../../../packages/shared/references").MessageRefInput[]; onError?: () => void; voiceCall?: { callId: string };
       /** The server answered the send, or it failed: the composer lets go of its Send button. */
       onSettled?: () => void;
@@ -724,7 +728,7 @@ export type Action =
   | { type: "threadActive"; threadId: string; activeLeafId: string }
   | { type: "loadOlderMessages"; threadId: string }
   | { type: "olderMessages"; threadId: string; generation: number; messages: Message[]; hasMore: boolean }
-  | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string }
+  | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string; onError?: AnswerNotSent }
   | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; groupId?: string }
   | { type: "dismissCard"; botId: string; messageId: string; threadId?: string; groupId?: string }
   | {
@@ -737,7 +741,7 @@ export type Action =
       alwaysAllow?: { botId: string; key: string };
       always?: boolean;
       rememberCommand?: boolean; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
-      onError?: (message: string) => void;
+      onError?: AnswerNotSent;
     }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; cached?: CachedTranscript }
@@ -758,7 +762,7 @@ export type Action =
   | { type: "deleteProject"; botId: string; projectId: string; onDeleted?: () => void; onError?: (message: string) => void }
   | { type: "reorderProjects"; botId: string; projectIds: string[]; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "botAdded"; bot: Bot; preserveSelection?: boolean }
-  | { type: "deleteBot"; botId: string }
+  | { type: "deleteBot"; botId: string; lost?: LostRow; onSettled?: (answer: SaveAnswer) => void }
   | { type: "botDeletionPending"; botId: string; on: boolean }
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
@@ -773,7 +777,8 @@ export type Action =
   | { type: "loadDataSheet"; botId: string; onError?: (message: string) => void }
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
   /** `nextTurn`: picked while the thread works, so the running reply keeps its model and the next message uses this one. */
-  | { type: "setModel"; botId: string; selection: ModelSelection; threadId?: string; updateBotDefault?: boolean; resetApprovalToAsk?: boolean; nextTurn?: boolean }
+  | ({ type: "setModel"; botId: string; selection: ModelSelection; updateBotDefault?: boolean; resetApprovalToAsk?: boolean; nextTurn?: boolean }
+    & ({ threadId?: string; onSettled?: undefined } | { threadId: string; onSettled: (answer: SaveAnswer) => void }))
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
   | { type: "connected"; value: boolean }
   | { type: "loadFailed" }
@@ -878,6 +883,13 @@ function dismissOnboardingCard(state: AppState, botId: string): AppState {
   return quiz ? patchCard(state, botId, quiz.id, { dismissed: true }) : state;
 }
 
+export type LostRow = { name: string; device: string };
+function closePanelAndSelectNext(state: AppState, id: string, bots: readonly Bot[]): Partial<AppState> {
+  return state.selectedId === id ? { selectedId: firstShownId(bots), settingsOpen: false } : {};
+}
+const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.hidden)?.id ?? "";
+const lostRow = (row: Bot | Group | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
+
 export function reducer(state: AppState, action: Action): AppState {
   if (action.type === "messageAdded" || action.type === "messagePatched" || action.type === "threadActive" || action.type === "optimisticMessageRemoved") {
     const owner = state.bots.find((bot) => (bot.threadId !== action.threadId || bot.awaitingThreadSnapshot) && bot.tasks?.some((task) => task.threadId === action.threadId));
@@ -896,7 +908,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const resume = action.resumeId;
       const resumed =
         resume && (action.bots.some((b) => b.id === resume && !b.hidden) || action.groups.some((g) => g.id === resume)) ? resume : "";
-      const selectedId = state.selectedId && known(state.selectedId) ? state.selectedId : resumed || (action.bots[0]?.id ?? "");
+      const selectedId = state.selectedId && known(state.selectedId) ? state.selectedId : resumed || firstShownId(action.bots);
       const hydrated = {
         ...state,
         bots: action.bots.map((sent) => {
@@ -917,8 +929,10 @@ export function reducer(state: AppState, action: Action): AppState {
         }),
         sections: action.sections ?? [],
         sharedList: action.sharedList ?? null,
+        lostRows: { ...state.lostRows, ...Object.fromEntries([...state.bots, ...state.groups].filter(({ id }) => !known(id) && !state.deletingBots[id]).map((row) => [row.id, lostRow(row)])) },
         computerControl: action.computerControl,
         selectedId,
+        settingsOpen: state.settingsOpen && (!state.selectedId || selectedId === state.selectedId),
         hydrated: true as const, source: "fresh" as const,
         loadFailed: undefined,
         loadWaking: undefined,
@@ -1034,7 +1048,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case "showChat":
       return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
     case "routinesHydrated":
-      return { ...state, routines: action.routines, routineRuns: trimRoutineRuns(action.runs), routineRunsSince: action.since ?? null, routinesLoadState: "ready" };
+      return { ...state, routines: action.routines, routineRuns: trimRoutineRuns(action.runs), routineRunsSince: action.since ?? null, routinesMissing: action.missingDevices ?? [], routinesLoadState: "ready" };
     case "routinesLoadFailed":
       return { ...state, routinesLoadState: "error" };
     case "routinePatched": {
@@ -1092,8 +1106,7 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case "groupDeleted": {
       const groups = state.groups.filter((g) => g.id !== action.groupId);
-      const selectedId = state.selectedId === action.groupId ? (state.bots[0]?.id ?? "") : state.selectedId;
-      return { ...state, groups, selectedId };
+      return { ...state, ...closePanelAndSelectNext(state, action.groupId, state.bots), lostRows: { ...state.lostRows, [action.groupId]: action.lost }, groups };
     }
     case "instances":
       return { ...state, instances: action.instances };
@@ -1182,10 +1195,8 @@ export function reducer(state: AppState, action: Action): AppState {
       }, action.bot.id, "arrive");
     case "deleteBot": {
       const bots = state.bots.filter((b) => b.id !== action.botId);
-      const selectedId =
-        state.selectedId === action.botId ? (bots.find((b) => !b.hidden)?.id ?? bots[0]?.id ?? "") : state.selectedId;
       const { [action.botId]: _deleted, ...deletingBots } = state.deletingBots;
-      return reconcileModelVariantSessions({ ...state, bots, selectedId, deletingBots });
+      return reconcileModelVariantSessions({ ...state, ...closePanelAndSelectNext(state, action.botId, bots), lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, deletingBots });
     }
     case "botDeletionPending": {
       if (action.on) {
@@ -1203,7 +1214,8 @@ export function reducer(state: AppState, action: Action): AppState {
       if (!before) {
         const added = {
           ...state,
-          bots: [{ ...action.bot, messages: action.bot.messages ?? [] }, ...state.bots],
+          selectedId: state.selectedId || (state.hydrated ? firstShownId([action.bot as Bot]) : ""),
+          bots: [{ ...action.bot, messages: action.bot.messages ?? [], ...(action.bot.device && !action.bot.messages ? { transcriptLoaded: false } : {}) }, ...state.bots],
         };
         return reconcileSnapshotQueues(added, [action.bot]);
       }
@@ -1865,7 +1877,7 @@ export const initialState: AppState = {
   selectedId: "",
   activeView: "chat",
   routines: [],
-  routineRuns: [], routineRunsSince: null,
+  routineRuns: [], routineRunsSince: null, routinesMissing: [],
   routinesLoadState: "loading",
   routinesFocus: { nonce: 0 },
   webhooks: [],
@@ -1890,6 +1902,7 @@ export const initialState: AppState = {
   computerStarts: {},
   browserPart: null,
   deletingBots: {},
+  lostRows: {},
   computerControl: {},
   dataSheets: {},
   dataTables: {},
@@ -2084,7 +2097,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const shelfScope = useContext(TranscriptShelfScope);
   const [[preread, transcriptCache]] = useState(() => { const read = takeSavedStart(shelfScope); return [read, createTranscriptCache(read?.shelf ?? indexedDbShelf(globalThis.indexedDB, shelfScope), { opensOn: (saved) => savedSelection(saved, readLastConversation()), started: read?.started })] as const; });
   const [state, rawDispatch] = useReducer(reducer, initialState, (first) => withSavedStart(withLastBotSection(first), preread?.value, reducer));
-  const stateRef = useRef(state), selectionRevision = useRef(0);
+  const stateRef = useRef(state), selectionRevision = useRef(0), groupsDeletedHere = useRef(new Set<string>());
   stateRef.current = state; const hostTts = state.config?.tts; useEffect(() => noteHostVoice(hostTts), [hostTts]); const sharedVoiceInput = state.config?.voiceInput; useEffect(() => noteServerVoiceInput(sharedVoiceInput), [sharedVoiceInput]);
   const invalidateTranscripts = useSelectedTranscript(state, rawDispatch, MESSAGE_PAGE_SIZE, transcriptCache);
   useTranscriptCache(state, rawDispatch, transcriptCache);
@@ -2205,7 +2218,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (threadId) await taskWrites.get(threadId)?.execution;
     };
 
-    const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch) => {
+    const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch, onSettled?: (answer: SaveAnswer) => void) => {
       const previous = taskWrites.get(threadId);
       const defaults = patch.updateBotDefault || patch.approvalMode !== undefined
         ? [...taskWrites.values()].filter((write) => write.botId === botId) : [];
@@ -2222,11 +2235,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const pending = { botId, updatesDefault: Boolean(patch.updateBotDefault || previous?.updatesDefault), patch: { ...previous?.patch, ...patch }, promise, execution };
       taskWrites.set(threadId, pending);
       void pending.promise.then((bot) => {
+        onSettled?.({ saved: true });
         if (taskWrites.get(threadId) !== pending) return;
         taskWrites.delete(threadId);
         if (bot) rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
       }).catch((error) => {
-        showError(error);
+        if (onSettled) onSettled({ saved: false, reason: friendlyError(error) });
+        else showError(error);
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
@@ -2384,7 +2399,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           api(`/api/routine-runs/${action.runId}/seen`, { method: "POST" }).catch(showError);
           break;
         case "markAllRoutineRunsSeen":
-          api("/api/routine-runs/seen-all", { method: "POST" }).catch(showError);
+          api<MissingDevices>("/api/routine-runs/seen-all", { method: "POST" })
+            .then(({ missingDevices }) => { if (missingDevices?.length) wrapped({ type: "notice", notice: { kind: "note", botName: null, text: missingDevicesText(missingDevices) } }); })
+            .catch(showError);
           break;
         case "cancelQueued":
           void api(`/api/bots/${action.botId}/queue/${action.queueId}`, { method: "DELETE", body: JSON.stringify({ threadId: action.threadId }) })
@@ -2538,15 +2555,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 }
               }
               const response = await respond();
-              if (response?.outcome === "unavailable") action.onError?.(t("ask.unavailable"));
+              if (response?.outcome === "unavailable") action.onError?.(t("ask.unavailable"), () => showError(new Error(t("ask.unavailable"))));
               else if (response?.settlementPending && typeof response.message === "string") {
                 showError(new Error(response.message));
               }
             })
             .catch((error) => {
               // A failed settings flush stops the response so work never resumes under a stale approval level.
-              showError(error);
-              action.onError?.(friendlyError(error));
+              if (action.onError) action.onError(friendlyError(error), () => showError(error));
+              else showError(error);
             });
           break;
         }
@@ -2580,7 +2597,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               if (card?.requestId && host) {
                 rawDispatch({ type: "answerCardFailed", botId: action.botId, messageId: action.messageId, answer: action.answer, groupId: action.groupId });
               }
-              showError(error);
+              if (action.onError) action.onError(friendlyError(error), () => showError(error));
+              else showError(error);
             });
           break;
         }
@@ -2615,21 +2633,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "duplicateBot": {
           const source = stateRef.current.bots.find((b) => b.id === action.botId);
           if (!source) break;
-          const duplicateProfile = duplicateBotProfile(source);
-          // A copy of a restricted bot is restricted from its first moment.
-          api("/api/bots", {
-            method: "POST",
-            body: JSON.stringify(duplicateCreateRequest(source)),
-          })
-            .then(({ bot }) =>
-              api(`/api/bots/${bot.id}`, {
-                method: "PATCH",
-                body: JSON.stringify(duplicateProfile),
-              }).then(({ bot: patched }) =>
-                rawDispatch({ type: "botAdded", bot: { ...bot, ...patched, messages: bot.messages } }),
-              ),
-            )
-            .catch(showError);
+          void duplicateBot(source, api).then((bot) => rawDispatch({ type: "botAdded", bot })).catch(showError);
           break;
         }
         case "deleteBot":
@@ -2647,7 +2651,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               if (answer?.notice) wrapped({ type: "notice", notice: { kind: "note", botName: null, text: answer.notice } });
             },
           )
-            .catch(showError)
+            .then(() => action.onSettled?.({ saved: true }), (error) => (action.onSettled ? action.onSettled({ saved: false, reason: friendlyError(error) }) : showError(error)))
             .finally(() => rawDispatch({ type: "botDeletionPending", botId: action.botId, on: false }));
           break;
         case "markUnread":
@@ -2723,7 +2727,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }).catch(showSavedState({ groupId: action.groupId }));
           break;
         case "deleteGroup":
-          api(`/api/groups/${action.groupId}`, { method: "DELETE" }).catch(showError);
+          groupsDeletedHere.current.add(action.groupId);
+          api(`/api/groups/${action.groupId}`, { method: "DELETE" }).catch((error) => { groupsDeletedHere.current.delete(action.groupId); showError(error); });
           break;
         case "setModel":
           if (action.threadId) {
@@ -2732,7 +2737,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(action.updateBotDefault ? { updateBotDefault: true } : {}),
               ...(action.resetApprovalToAsk ? { resetApprovalToAsk: true } : {}),
               ...(action.nextTurn ? { nextTurn: true } : {}),
-            });
+            }, action.onSettled);
             break;
           }
           if (botBeforeUpdate) {
@@ -2930,6 +2935,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     const lifecycle = new AbortController();
+    const sayOpenChatIsGone = (id: string, lost: LostRow | undefined) => {
+      if (lost && id === stateRef.current.selectedId) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("otherDevice.gone", lost) } });
+    };
     const readSnapshot = <T,>(path: string, signal = lifecycle.signal) => api<T>(path, { signal, timeoutMs: 30_000 });
     type PeripheralKey = "instances" | "config" | "routines" | "webhooks" | "notifications";
     type PartSource = { since: number; read: <T>(path: string) => Promise<T> };
@@ -2970,8 +2978,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {
         key: "routines",
         request: async ({ read, since }) => {
-          const { routines, runs } = snapshotArrays(await read<{ routines: Routine[]; runs: RoutineRun[] }>(`/api/routines?since=${since}`), "routines", "runs");
-          return () => rawDispatch({ type: "routinesHydrated", routines, runs, since });
+          const { routines, runs, missingDevices } = snapshotArrays(await read<RoutinesAnswer>(`/api/routines?since=${since}`), "routines", "runs");
+          return () => rawDispatch({ type: "routinesHydrated", routines, runs, since, missingDevices });
         },
       },
       {
@@ -3191,7 +3199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
           break;
         case "bot": {
-          const bot = frame.bot as BotAnnouncement;
+          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);
@@ -3224,9 +3232,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "notificationsRead", ids: frame.ids });
           withdrawNotifications(frame.ids);
           break;
-        case "group.deleted":
-          rawDispatch({ type: "groupDeleted", groupId: frame.groupId });
+        case "group.deleted": {
+          const lost = groupsDeletedHere.current.delete(frame.groupId) ? undefined : lostRow(stateRef.current.groups.find((group) => group.id === frame.groupId));
+          sayOpenChatIsGone(frame.groupId, lost);
+          rawDispatch({ type: "groupDeleted", groupId: frame.groupId, lost });
           break;
+        }
         case "lists.stale":
           for (const part of peripheralParts) if (part.key === "notifications") void loadPeripheral(part, true).catch((error) => schedulePeripheralRetry(part, error));
           void refreshInbox();
@@ -3286,10 +3297,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "data":
           rawDispatch({ type: "dataSheet", sheet: frame.sheet });
           break;
-        case "bot.deleted":
+        case "bot.deleted": {
           botPatchQueue.cancel(frame.botId);
-          rawDispatch({ type: "deleteBot", botId: frame.botId });
+          const lost = stateRef.current.deletingBots[frame.botId] ? undefined : lostRow(stateRef.current.bots.find((bot) => bot.id === frame.botId));
+          sayOpenChatIsGone(frame.botId, lost);
+          rawDispatch({ type: "deleteBot", botId: frame.botId, lost });
           break;
+        }
         case "live.call": {
           const framed = liveCallFromFrame(frame);
           // Rendered at once: the next bot frame decides auto-speak from stateRef.
@@ -3410,7 +3424,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [botPatchQueue],
   );
   const value = useMemo(
-    () => ({ state: withStartedWorkWaits(state), dispatch, flushBotPatches, refreshInstances, refreshModels }),
+    () => ({ state: withStartedWorkWaits(withoutOfflineWork(state)), dispatch, flushBotPatches, refreshInstances, refreshModels }),
     [state, dispatch, flushBotPatches, refreshInstances, refreshModels],
   );
   const ref = useMemo(() => ({ dispatch, state: () => stateRef.current }), [dispatch]);

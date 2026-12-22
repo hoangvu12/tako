@@ -1,32 +1,32 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { MacControlStatus } from "../../../../packages/shared/mac-control";
 import { t } from "@/lib/i18n";
+import { useDeviceApi } from "@/lib/other-device";
+import { ApiError } from "@/state/api";
 import { NoteRow, SwitchRow } from "./ListRows";
 
 const POLL_MS = 10_000;
 
-/** GET /api/mac, polled while mounted; null until it answers or when this server has none. */
-export function useMacControl(): [MacControlStatus | null, (next: MacControlStatus) => void] {
-  const [status, setStatus] = useState<MacControlStatus | null>(null);
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetch("/api/mac", { signal, cache: "no-store" });
-    if (response.ok) setStatus(await response.json() as MacControlStatus);
-  }, []);
+export function useMacControl(): [MacControlStatus | "notLoaded" | null, (next: MacControlStatus) => void] {
+  const [status, setStatus] = useState<MacControlStatus | "notLoaded" | null>(null);
+  const request = useDeviceApi();
   useEffect(() => {
     const abort = new AbortController();
-    const tick = () => void load(abort.signal).catch(() => {});
+    const tick = () => void request<MacControlStatus>("/api/mac", { signal: abort.signal, background: true }).then(setStatus, (error: unknown) => {
+      if (!abort.signal.aborted) setStatus(error instanceof ApiError && error.status === 404 ? null : "notLoaded");
+    });
     tick();
     const timer = window.setInterval(tick, POLL_MS);
     return () => { abort.abort(); window.clearInterval(timer); };
-  }, [load]);
+  }, [request]);
   return [status, setStatus];
 }
 
-/** Settings > Computer > Your computer: whether this linked VPS's bots may use the owner's Mac. Only once a Mac served it. */
 export function MacControlRow() {
   const [status, setStatus] = useMacControl();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (status === "notLoaded") return <NoteRow tone="danger">{t("macControl.notLoaded")}</NoteRow>;
   if (!status?.available) return null;
 
   const toggle = async () => {

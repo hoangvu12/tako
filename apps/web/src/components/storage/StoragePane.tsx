@@ -13,6 +13,8 @@ import { AdminOnly } from "../AdminOnly";
 import { BotAvatar } from "../Avatar";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
+import { MissingDevicesLine } from "../MissingDevicesLine";
+import { OffWhen } from "../OfflineDevice";
 import { ArtState } from "../ui/Art";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
 
@@ -119,7 +121,7 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
 
 function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: ReadonlySet<RowKey>; errors: Readonly<Record<RowKey, string>>; onClean: (target: Target) => void }) {
   const [all, setAll] = useState(false);
-  const reveal = revealBridge();
+  const reveal = bot.device ? undefined : revealBridge();
   const folds = !all && bot.chats.length > CHATS_SHOWN + 1;
   const top = folds ? bot.chats.slice(0, CHATS_SHOWN) : bot.chats;
   const rest = folds ? bot.chats.slice(CHATS_SHOWN) : [];
@@ -217,7 +219,8 @@ function BotFilesPage() {
       </RowsCard>
 
       <RowsCard label={t("storage.bots.title")}>
-        {report.bots.length === 0 ? <ArtState data-art-state="storage" art="mug" title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</ArtState> : (
+        <MissingDevicesLine devices={report.missingDevices} />
+        {report.bots.length === 0 ? !report.missingDevices?.length && <ArtState data-art-state="storage" art="mug" title={t("storage.empty.title")} className="py-6">{t("storage.empty.hint")}</ArtState> : (
           <ul className="contents">
             {report.bots.map((files) => {
               const bot = botOf(files);
@@ -229,7 +232,10 @@ function BotFilesPage() {
                     className={cn(rowShapeCls, rowButtonFocusCls, "grid min-h-[36px] w-full px-2.5 cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
                     <span className="flex min-w-0 items-center gap-2.5 text-ink">
                       {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : <span aria-hidden="true" className="size-5 shrink-0 rounded-full bg-ink/[0.08]" />}
-                      <span className="truncate">{files.name ?? t("storage.bot.removed")}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate">{files.name ?? t("storage.bot.removed")}</span>
+                        {files.device && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("room.members.onDevice", { device: files.device.name })}</span>}
+                      </span>
                     </span>
                     <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:invisible">
                       <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (botBytes(files) / biggest) * 100)}%`, background: inkOf(files), opacity: 0.85 }} />
@@ -239,7 +245,11 @@ function BotFilesPage() {
                       <span className={actionSlotCls}><Chevron size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" /></span>
                     </span>
                   </button>
-                  {expanded && <BotRows bot={files} cleaning={cleaning} errors={errors} onClean={(target) => setAsked({ target, open: true })} />}
+                  {expanded && (
+                    <OffWhen off={state.bots.some((one) => one.deviceOffline && one.device?.id === files.device?.id)}>
+                      <BotRows bot={files} cleaning={cleaning} errors={errors} onClean={(target) => setAsked({ target, open: true })} />
+                    </OffWhen>
+                  )}
                 </li>
               );
             })}

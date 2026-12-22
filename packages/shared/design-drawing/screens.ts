@@ -9,7 +9,7 @@ export interface DrawnScreen {
   drawing: SkPicture;
 }
 
-function nodesOf(design: Design, screen: string): DesignNode[] {
+export function nodesOf(design: Design, screen: string): DesignNode[] {
   const nodes = new Set<DesignNode>();
   function add(id: string): void {
     const node = design.nodes[id];
@@ -21,7 +21,7 @@ function nodesOf(design: Design, screen: string): DesignNode[] {
   return [...nodes];
 }
 
-function sameNode(a: DesignNode, b: DesignNode | undefined): boolean {
+export function sameNode(a: DesignNode, b: DesignNode | undefined): boolean {
   if (a === b) return true;
   const { children: before = [], ...was } = a, { children: after = [], ...is } = b ?? {} as DesignNode;
   const names = Object.keys(was) as (keyof typeof was)[];

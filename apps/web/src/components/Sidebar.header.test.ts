@@ -50,16 +50,14 @@ afterEach(() => {
 });
 
 describe("sidebar header", () => {
-  const collapse = /aria-label="(Collapse sidebar to avatars|Expand sidebar)"|data-sidebar-edge-toggle/;
-
-  it.each(["comfortable", "icons"] as const)("keeps add, no activity menu and no collapse button in Simple mode at %s density: its edge is dragged instead; open or as avatars it drops the Inbox, as grok has none", (density) => {
+  it.each(["comfortable", "icons"] as const)("keeps add, the button that collapses or expands it and no activity menu in Simple mode at %s density; open or as avatars it drops the Inbox", (density) => {
     fixture.advanced = false;
     fixture.density = density;
     const html = render();
     expect(html).not.toContain('aria-label="Inbox"');
     expect(html).not.toContain('aria-label="Active threads"');
     expect(html).toContain(density === "icons" ? 'aria-label="New or share"' : 'aria-label="New bot"');
-    expect(html).not.toMatch(collapse);
+    expect(html).toContain(density === "icons" ? 'aria-label="Expand sidebar" aria-expanded="false"' : 'aria-label="Collapse sidebar" aria-expanded="true"');
     expect(html, "the edge that is dragged, open or as avatars, so the avatars are never a dead end").toMatch(/role="separator" aria-label="Resize sidebar"/);
   });
 });

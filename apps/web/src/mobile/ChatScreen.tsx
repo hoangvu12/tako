@@ -10,6 +10,7 @@ import { ConversationSwitcher } from "@/components/ConversationSwitcher";
 import { t } from "@/lib/i18n";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { FromOwner } from "@/components/FromOwner";
+import { OnBotDevice } from "@/components/OnBotDevice";
 import { BackGlyph, RoundButton } from "./RoundButton";
 import { ConnectionPill, useLiveConnection } from "./connection/ConnectionProblem";
 import { useSteadyNotice } from "./connection/connection-notice";
@@ -66,7 +67,7 @@ export function ChatScreen({ bot, group, members, onBack, onProfile, onComputer,
   }, [glass]);
   return (
     <div ref={chatRef} data-mobile-chat className="relative flex h-full flex-col">
-      {group ? <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner> : bot ? <ChatView bot={bot} /> : null}
+      {group ? <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner> : bot ? <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice> : null}
       <div aria-hidden className="m-edge-top z-[29] h-[calc(var(--m-safe-top)+16px)]" />
       <nav
         aria-label={t("mobile.chat.nav", { name })}

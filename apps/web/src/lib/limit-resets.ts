@@ -8,7 +8,8 @@ import { t } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { unlessRefused } from "@/lib/admin-scope";
 import { shownShare, type UsageDisplay } from "@/lib/usage-display";
-import { api } from "@/state/store";
+import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { useOtherDevice } from "@/lib/other-device";
 import { listenLiveFrames } from "@/lib/live-events";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 
@@ -16,11 +17,21 @@ export { AFTER_RESET_MS, nearLimit, NEAR_LIMIT_PERCENT, isLimitResetSchedule, ty
 
 const POLL_MS = 60_000;
 const names = new Map<string, string>();
-let report: EngineLimitsReport | null = null;
-let loading: Promise<void> | null = null;
-let timer: ReturnType<typeof setInterval> | null = null;
+interface DeviceLimits {
+  report: EngineLimitsReport | null;
+  loading: Promise<void> | null;
+  timer: ReturnType<typeof setInterval> | null;
+  listeners: Set<(next: EngineLimitsReport) => void>;
+}
+const byDevice = new Map<string, DeviceLimits>();
 let unlisten: (() => void) | null = null;
-const listeners = new Set<(next: EngineLimitsReport) => void>();
+
+function limitsOf(deviceId: string): DeviceLimits {
+  let limits = byDevice.get(deviceId);
+  if (!limits) byDevice.set(deviceId, limits = { report: null, loading: null, timer: null, listeners: new Set() });
+  return limits;
+}
+const shownDevices = () => [...byDevice].filter(([, limits]) => limits.listeners.size > 0).map(([deviceId]) => deviceId);
 
 /** "Claude", "Codex", or the engine's own name; an engine the server has not named yet reads as its id, capitalised. */
 export function engineName(engine: string): string {
@@ -34,48 +45,55 @@ function displayName(engine: string, name: string | undefined): string {
 }
 
 /** A server that predates limit resets answers without engines: that reads as none. */
-export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined): void {
-  report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines : [] };
+export function rememberLimits(next: Partial<EngineLimitsReport> | null | undefined, deviceId = THIS_DEVICE): void {
+  const limits = limitsOf(deviceId);
+  const report = { checkedAt: next?.checkedAt ?? 0, engines: Array.isArray(next?.engines) ? next.engines : [] };
+  limits.report = report;
   for (const limit of report.engines) { limit.name = displayName(limit.engine, limit.name); names.set(limit.engine, limit.name); }
-  for (const listener of listeners) listener(report);
+  for (const listener of limits.listeners) listener(report);
 }
 
-function readLimits(request: () => Promise<EngineLimitsReport>): Promise<void> {
+function readLimits(deviceId: string, request: () => Promise<EngineLimitsReport>): Promise<void> {
   return unlessRefused("/api/limit-resets", request, null)
-    .then((next) => { if (next) rememberLimits(next); }, () => undefined);
+    .then((next) => { if (next) rememberLimits(next, deviceId); }, () => undefined);
 }
 
 /** A person's refresh always asks again; a background read joins the one already on its way. */
-export function loadLimits(refresh = false): Promise<void> {
-  if (refresh) return readLimits(() => api<EngineLimitsReport>("/api/limit-resets?refresh=1"));
-  loading ??= readLimits(() => api<EngineLimitsReport>("/api/limit-resets", { background: true })).finally(() => { loading = null; });
-  return loading;
+export function loadLimits(refresh = false, deviceId = THIS_DEVICE): Promise<void> {
+  const request = apiOf(deviceId);
+  if (refresh) return readLimits(deviceId, () => request<EngineLimitsReport>("/api/limit-resets?refresh=1"));
+  const limits = limitsOf(deviceId);
+  limits.loading ??= readLimits(deviceId, () => request<EngineLimitsReport>("/api/limit-resets", { background: true })).finally(() => { limits.loading = null; });
+  return limits.loading;
 }
 
 /** A limit refusal, or a turn that worked while an engine reads as blocked, changes what the server holds: ask again
  * now rather than leave the at-limit banner up until the next poll. */
 export function noteTurnForLimits(event: Pick<RuntimeEvent, "type"> & { ok?: boolean; limit?: string; limitResetsAt?: number }): void {
   const refused = event.type === "runtime.error" && (event.limit !== undefined || event.limitResetsAt !== undefined);
-  const workedWhileBlocked = event.type === "turn.completed" && event.ok === true && Boolean(report?.engines.some((limit) => limit.blocked));
-  if (refused || workedWhileBlocked) void loadLimits(true);
+  for (const deviceId of new Set([THIS_DEVICE, ...shownDevices()])) {
+    const workedWhileBlocked = event.type === "turn.completed" && event.ok === true && limitsOf(deviceId).report?.engines.some((limit) => limit.blocked);
+    if (refused || workedWhileBlocked) void loadLimits(true, deviceId);
+  }
 }
 
-/** Every engine's limit, kept fresh while something on screen shows it. */
 export function useEngineLimits(): EngineLimit[] {
-  const [engines, setEngines] = useState<EngineLimit[]>(() => report?.engines ?? []);
+  const deviceId = useOtherDevice()?.id ?? THIS_DEVICE;
+  const [engines, setEngines] = useState<EngineLimit[]>(() => limitsOf(deviceId).report?.engines ?? []);
   useEffect(() => {
+    const limits = limitsOf(deviceId);
     const listener = (next: EngineLimitsReport) => setEngines(next.engines);
-    listeners.add(listener);
-    if (report) setEngines(report.engines);
-    void loadLimits();
-    timer ??= setInterval(() => void loadLimits(), POLL_MS);
+    limits.listeners.add(listener);
+    setEngines(limits.report?.engines ?? []);
+    void loadLimits(false, deviceId);
+    limits.timer ??= setInterval(() => void loadLimits(false, deviceId), POLL_MS);
     unlisten ??= listenLiveFrames({ onFrame: (frame) => { if (frame.kind === "runtime") noteTurnForLimits(frame.event); } });
     return () => {
-      listeners.delete(listener);
-      if (!listeners.size && timer) { clearInterval(timer); timer = null; }
-      if (!listeners.size && unlisten) { unlisten(); unlisten = null; }
+      limits.listeners.delete(listener);
+      if (!limits.listeners.size && limits.timer) { clearInterval(limits.timer); limits.timer = null; }
+      if (!shownDevices().length && unlisten) { unlisten(); unlisten = null; }
     };
-  }, []);
+  }, [deviceId]);
   return engines;
 }
 

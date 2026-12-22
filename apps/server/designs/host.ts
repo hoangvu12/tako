@@ -11,6 +11,7 @@ import { DesignJobs, type DesignJobsDeps } from "./jobs.ts";
 import { KeptFiles } from "./kept-files.ts";
 import { createListPictures } from "./list-pictures.ts";
 import { createOtherBots, type OtherBotsDeps } from "./other-bots.ts";
+import { createPicks } from "./picks.ts";
 import { imageLook, pictureOf as drawPicture } from "./picture.ts";
 import { DesignStore } from "./store.ts";
 import { createTidying } from "./tidy.ts";
@@ -58,6 +59,7 @@ export function createDesigns(deps: DesignHostDeps) {
   });
   const filesRoute = createFilesRoute({ files, bot });
   return {
+    picks: createPicks(designs),
     internal,
     routes: (async (ctx) => (await filesRoute(ctx) === PASS ? routes(ctx) : undefined)) satisfies RouteHandler,
     onEvent(event: RuntimeEvent): void {

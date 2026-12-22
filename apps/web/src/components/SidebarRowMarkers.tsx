@@ -47,6 +47,6 @@ export function RowStatusText({ working = false, unread }: { working?: boolean; 
   return text ? <span className="sr-only">{text}</span> : null;
 }
 
-export function OfflineAvatarMark() {
-  return <span data-testid="offline-mark" title={t("sidebar.bot.offline")} className="absolute inset-0 rounded-full bg-[var(--row,var(--color-panel))] opacity-60" />;
+export function OfflineAvatarMark({ device }: { device?: { name: string } }) {
+  return <span data-testid="offline-mark" title={t("otherDevice.offline.row", { device: device?.name ?? "" })} className="absolute inset-0 rounded-full bg-[var(--row,var(--color-panel))] opacity-60" />;
 }

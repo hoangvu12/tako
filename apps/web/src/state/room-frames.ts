@@ -38,7 +38,7 @@ export function patchedGroups(groups: Group[], group: GroupPatch): Group[] {
   const patch = shown && !group.messages && typeof group.threadId === "string" && group.threadId !== shown.threadId
     ? roomFieldsOnly(group)
     : group;
-  if (!shown) return [{ ...(patch.description === null ? { ...patch, description: undefined } : patch) as Group, messages: patch.messages ?? [] }, ...groups];
+  if (!shown) return [{ ...(patch.description === null ? { ...patch, description: undefined } : patch) as Group, messages: patch.messages ?? [], ...(patch.device && !patch.messages ? { transcriptLoaded: false } : {}) }, ...groups];
   return groups.map((g) => (g.id === patch.id ? {
     ...g, ...patch,
     section: typeof patch.threadId === "string" || Object.hasOwn(patch, "section") ? patch.section : g.section,

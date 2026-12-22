@@ -20,6 +20,7 @@ const scout: Bot = {
   messages: [{ id: "b1", role: "bot", kind: "text", text: "Repos checked.", at: 1 }] as Bot["messages"],
 };
 
+const device = { id: "laptop-c", name: "laptop-c" };
 const preview = (text: string) => `>${text}<`;
 
 function rowAfter(...frames: Array<Partial<Bot>>): string {
@@ -30,10 +31,10 @@ function rowAfter(...frames: Array<Partial<Bot>>): string {
 
 describe("a bot on another Device", () => {
   it("stays listed, marked offline, while its Device does not answer", () => {
-    const row = rowAfter({ deviceOffline: true });
+    const row = rowAfter({ device, deviceOffline: true });
     expect(row).toContain("Scout");
     expect(row).toContain('data-testid="offline-mark"');
-    expect(row).toContain(preview("Offline"));
+    expect(row).toContain(preview("laptop-c is offline"));
   });
 
   it("shows its last reply again once its Device is back", () => {
@@ -45,13 +46,13 @@ describe("a bot on another Device", () => {
 
 describe("a group chat on another Device", () => {
   const scouts: Group = { id: "scouts", threadId: "thread-scouts", name: "Scouts", memberIds: [scout.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1, description: "Field notes" };
-  const groupRow = (deviceOffline: boolean) => renderToStaticMarkup(createElement(GroupListItem, { group: { ...scouts, deviceOffline }, density: "comfortable", onMenu: vi.fn() }));
+  const groupRow = (deviceOffline: boolean) => renderToStaticMarkup(createElement(GroupListItem, { group: { ...scouts, device, deviceOffline }, density: "comfortable", onMenu: vi.fn() }));
 
   it("stays listed, marked offline, while its Device does not answer", () => {
     const row = groupRow(true);
     expect(row).toContain("Scouts");
     expect(row).toContain('data-testid="offline-mark"');
-    expect(row).toMatch(/>Offline</);
+    expect(row).toMatch(/>laptop-c is offline</);
     expect(row).not.toContain("Field notes");
   });
 
