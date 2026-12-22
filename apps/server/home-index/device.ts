@@ -1,6 +1,6 @@
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import { indexOrder, indexRead, indexWrite, type IndexView, type OwnRows } from "./rows.ts";
+import { indexOrder, indexRead, indexWrite, withoutOwners, type IndexView, type OwnRows } from "./rows.ts";
 
 const WRITE_AFTER_MS = 150;
 const WATCH_WAIT_MS = 15_000;
@@ -29,6 +29,7 @@ export function startHomeIndex(deps: {
   changed(view: IndexView | null, before: IndexView | null): void;
 }): HomeIndex {
   const { link } = deps;
+  let fromHome: IndexView | null = null;
   let mirror: IndexView | null = null;
   let reachedHome: string | null = null;
   let written: { home: string; rows: string } | null = null;
@@ -37,9 +38,11 @@ export function startHomeIndex(deps: {
 
   const take = (view: IndexView | null) => {
     const before = mirror;
-    mirror = view;
-    if (JSON.stringify(before) !== JSON.stringify(view)) deps.changed(view, before);
+    fromHome = view;
+    mirror = view && withoutOwners(view, link.hasLeft);
+    if (JSON.stringify(before) !== JSON.stringify(mirror)) deps.changed(mirror, before);
   };
+  link.onLeftChanged(() => take(fromHome));
 
   async function write(): Promise<void> {
     const home = deps.home();
