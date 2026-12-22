@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check, KeyRound, Loader2 } from "../icons";
+import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
 
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, EngineSections, RefreshEngines, engineReady } from "./EngineLibrary";
@@ -17,7 +17,7 @@ import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
 import { CacheKeepWarmSettings } from "./CacheKeepWarmSettings";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
-import { Card, FormDialog, FormField, ItemRow, NavRow, NoteRow, useSubPage } from "./ListRows";
+import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { OtherOpenAiCompatServers } from "./OpenAiCompatServers";
@@ -390,6 +390,52 @@ function simpleStatus(instance: InstanceInfo, ready: boolean, disconnected: bool
 
 const CUSTOM_PROVIDER_PAGE = "custom-provider";
 
+type ModelsRefresh = { state: "running" } | { state: "done"; added: number } | { state: "failed"; reason: string };
+
+function modelIds(instances: readonly InstanceInfo[]): Set<string> {
+  return new Set(instances.flatMap((instance) => instance.models.options.map((option) => `${instance.instanceId}\n${option.id}`)));
+}
+
+function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
+  const { state, dispatch } = useStore();
+  const [refresh, setRefresh] = useState<ModelsRefresh | null>(null);
+  const run = async () => {
+    setRefresh({ state: "running" });
+    const before = modelIds(state.instances);
+    try {
+      const { instances, failed } = await api<{ instances: InstanceInfo[]; failed: string[] }>("/api/instances/refresh-models", {
+        method: "POST", body: JSON.stringify({ instanceIds: engines.map((engine) => engine.instanceId) }),
+      });
+      dispatch({ type: "instances", instances });
+      if (failed.length) {
+        const names = engines.filter((engine) => failed.includes(engine.instanceId)).map((engine) => engine.displayName);
+        setRefresh({ state: "failed", reason: t("models.refresh.failed", { names: new Intl.ListFormat(undefined, { type: "conjunction" }).format(names) }) });
+        return;
+      }
+      setRefresh({ state: "done", added: [...modelIds(instances)].filter((id) => !before.has(id)).length });
+    } catch (cause) {
+      setRefresh({ state: "failed", reason: friendlyError(cause) });
+    }
+  };
+  const running = refresh?.state === "running";
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {refresh?.state === "done" && (
+        <span role="status" data-models-refresh-result="" className="truncate text-[12px] leading-4 text-ink-tertiary">
+          {refresh.added === 0 ? t("models.refresh.upToDate") : refresh.added === 1 ? t("models.refresh.newOne") : t("models.refresh.newMany", { count: refresh.added })}
+        </span>
+      )}
+      {refresh?.state === "failed" && <span role="alert" className="truncate text-[12px] leading-4 text-danger" title={refresh.reason}>{refresh.reason}</span>}
+      <LabelAction data-panel-action="refresh-models" disabled={running || !engines.length} onClick={() => void run()}>
+        <span className="inline-flex items-center gap-1.5">
+          <RefreshCw size={13} aria-hidden="true" className={cn(running && "animate-spin")} />
+          {running ? t("models.refresh.running") : t("models.refresh")}
+        </span>
+      </LabelAction>
+    </div>
+  );
+}
+
 function SimpleEngines({ rows, isReady, renderEngine, more }: {
   rows: InstanceInfo[];
   isReady: (instance: InstanceInfo) => boolean;
@@ -426,7 +472,7 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
   void more;
   return (
     <>
-      <Card label={t("settings.simple.ai.yours")} action={<RefreshEngines />}>
+      <Card label={t("settings.simple.ai.yours")} action={<RefreshModels engines={featured.filter(isReady)} />}>
         {featured.map(row)}
         {others.length > 0 && (
           <NavRow data-panel-page="more-engines" title={t("settings.simple.ai.more", { count: String(others.length) })}

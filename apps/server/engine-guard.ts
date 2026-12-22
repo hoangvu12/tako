@@ -1,7 +1,7 @@
 // Security invariant: a server whose data folder is a temporary one (every test fixture's) never launches a real engine
 // CLI. One would sign in with the person's own account (the Claude CLI reads its macOS Keychain sign-in whatever HOME
 // says) and spend its usage. The first attempt ends the process, so a misconfigured fixture fails at once. Only the
-// read-only probes a fixture's engine list makes (its version, help or sign-in status) still run.
+// read-only probes a fixture's engine list makes (its version, help, sign-in status or listed models) still run.
 // DUSK_ALLOW_REAL_ENGINES=1 is for the live checks that mean to use one.
 import childProcess from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
@@ -9,6 +9,7 @@ import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, delimiter, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
+import { CLAUDE_MODEL_PROBE_ARGS } from "./drivers/claude-model-probe-args.ts";
 
 export const REAL_ENGINES = new Set(["claude", "codex", "cursor-agent", "gemini", "qwen", "hermes", "copilot", "opencode", "grok", "cline", "droid", "kimi", "agy"]);
 const PACKAGES = /@anthropic-ai[\\/](?:claude-code|claude-agent-sdk)|@openai[\\/]codex|@google[\\/]gemini-cli|@github[\\/]copilot|@qwen-code[\\/]|opencode-ai[\\/]/;
@@ -40,9 +41,10 @@ export function realEngine(command: unknown, args: readonly unknown[], fixtures:
   return null;
 }
 
-/** a read-only question to an engine's CLI: what version, what flags, signed in or not */
+/** a read-only question to an engine's CLI: what version, what flags, signed in or not, which models it lists */
 function probe(args: readonly string[]): boolean {
   const rest = args.filter((one) => !one.endsWith(".js") && !one.endsWith(".mjs"));
+  if (rest.length === CLAUDE_MODEL_PROBE_ARGS.length && rest.every((one, index) => one === CLAUDE_MODEL_PROBE_ARGS[index])) return true;
   if (rest.length === 1 && ["--version", "-v", "version", "--help", "-h"].includes(rest[0]!)) return true;
   return rest.length >= 2 && ["auth", "login"].includes(rest[0]!) && rest[1] === "status";
 }

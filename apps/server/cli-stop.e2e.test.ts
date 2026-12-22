@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { CLAUDE_MODEL_PROBE_ARGS } from "./drivers/claude-model-probe-args.ts";
 
 function alive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch { return false; }
@@ -30,7 +31,7 @@ describe.skipIf(process.platform === "win32")("Stop through the isolated server"
         "import { spawn } from 'node:child_process';",
         "import { once } from 'node:events';",
         "import { writeFileSync } from 'node:fs';",
-        "if (process.argv.includes('--input-format')) {",
+        `if (process.argv.includes('--input-format') && process.argv.slice(2).join(' ') !== ${JSON.stringify(CLAUDE_MODEL_PROBE_ARGS.join(" "))}) {`,
         stubbornRoot ? "process.on('SIGTERM', () => {});" : "",
         `const child = spawn(process.execPath, ['-e', ${JSON.stringify(helper)}], { stdio: ['ignore', 'pipe', 'ignore'] });`,
         "await once(child.stdout, 'data');",

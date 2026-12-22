@@ -22,6 +22,7 @@ import {
   readClaudeAuthSettings,
   claudeCostSnapshot,
   restoredCostBase,
+  STATIC_CLAUDE_MODELS,
   STEERED_CONTINUATION_GRACE_MS,
   sumNativeTurnResults,
   turnCostFromRunningTotal,
@@ -30,6 +31,7 @@ import {
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import { claudeLimitMessage } from "./claude-limits.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
+import { writeStartupModelCache } from "../startup-model-catalog.ts";
 import { rebuiltSessionNotice } from "../resume-recovery.ts";
 import { BASH_MAX_TIMEOUT_MS } from "../system-prompt.ts";
 import { ephemeralWorkspaceTokenPath } from "../workspace-backup-policy.ts";
@@ -287,6 +289,28 @@ describe("ClaudeDriver.decodeConfig", () => {
       await removeTempDir(home);
     }
   }, 60_000);
+
+  it("starts on the models Claude Code last listed without waiting for it to list them again", async () => {
+    const home = mkdtempSync(join(tmpdir(), "dusk-claude-model-probe-"));
+    const listed = join(home, "models.json");
+    writeFileSync(listed, JSON.stringify([{ value: "claude-haiku-9", resolvedModel: "claude-haiku-9", displayName: "Haiku 9" }]));
+    const lastRun = { ...STATIC_CLAUDE_MODELS, options: [{ id: "claude-opus-9", label: "Claude Opus 9" }, ...STATIC_CLAUDE_MODELS.options] };
+    writeStartupModelCache("claude-model-probe", lastRun, { checkedAt: 0 });
+    const instance = await ClaudeDriver.create({
+      instanceId: "claude-model-probe", displayName: "Fixture", enabled: true,
+      config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
+      environment: { HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, ".claude"), FAKE_CLAUDE_MODELS_FILE: listed, FAKE_CLAUDE_INITIALIZE_MS: "60000" },
+    });
+    try {
+      await instance.startupModelRefresh;
+      const ids = instance.models.options.map((option) => option.id);
+      expect(ids).toContain("claude-opus-9");
+      expect(ids).not.toContain("claude-haiku-9");
+    } finally {
+      await instance.dispose();
+      await removeTempDir(home);
+    }
+  });
 
   it("denies an ask whose listener throws, instead of taking the process down", async () => {
     const resolved: Array<{ source?: string }> = [];
