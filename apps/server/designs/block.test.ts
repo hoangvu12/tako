@@ -77,9 +77,9 @@ describe("commands", () => {
 
   it("lists the Screens row by row and from the left, however they were added", async () => {
     const at = (name: string, left: number | string, top: number, more = "") => `Insert("canvas", { type: "frame", name: "${name}", left: ${left}, top: ${top}, width: 390, ${more} });`;
-    const { said, design } = await drawn(`SetVariables({ "--next": 490 });
-      ${at("Fifth", 490, 950, "height: 844")} ${at("Third", 980, 0, "height: 844")} ${at("Fourth", -100, 800)}
-      ${at("Second", '"var(--next)"', 60)} ${at("First", 0, 0, "height: 700")}
+    const { said, design } = await drawn(`SetVariables({ "--far": 980 });
+      ${at("Fifth", 490, 950, "height: 844")} ${at("Third", '"var(--far)"', 0, "height: 844")} ${at("Fourth", -100, 800)}
+      ${at("Second", 490, 60)} ${at("First", 0, 0, "height: 700")}
       return Get().map((screen) => screen.name);`);
     expect(said).toBe('Returned: ["First","Second","Third","Fourth","Fifth"]');
     expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Fifth", "Third", "Fourth", "Second", "First"]);
