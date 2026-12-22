@@ -18,7 +18,7 @@ import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WA
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
 import { useOtherDevice, usePlaceName } from "@/lib/other-device";
-import { useConfigSaver } from "@/lib/config-saver";
+import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { effectivePlace, isComputerPlace, personPin, placeOffered } from "@/lib/place";
 import type { CloudBackend } from "../../../../packages/shared/wire";
 
@@ -171,7 +171,7 @@ export function ComputerPanel({
   [profileBot.id, profileBot.threadId]);
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const device = useOtherDevice();
-  const { save: saveConfig } = useConfigSaver(dispatch);
+  const { save: saveConfig } = useBotDeviceConfigSaver(dispatch);
   const placeName = usePlaceName();
   const pictureless = device !== null || capabilities.host.platform === "linux";
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);

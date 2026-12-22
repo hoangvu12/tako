@@ -23,7 +23,7 @@ const askPlatforms = () => api<DevicesView>("/api/devices", { background: true }
   for (const device of view.devices) if (!device.self) noteDeviceFacts(device.id, { platform: device.platform });
 }, () => {});
 
-export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" | "deviceOffline">; children: ReactNode }) {
+export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "id" | "device" | "deviceOffline">; children: ReactNode }) {
   const here = useStore();
   const hereRef = useContext(StoreRefContext);
   const editor = useBotEditor();
@@ -33,6 +33,12 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
   const facts = useDeviceFacts(id ?? THIS_DEVICE);
   const [connecting, setConnecting] = useState(false);
   const [settingsThere, setSettingsThere] = useState(false);
+  const [shown, setShown] = useState({ owner: of.id, device: id, moves: 0 });
+  if (shown.owner !== of.id || shown.device !== id) {
+    setShown({ owner: of.id, device: id, moves: shown.owner === of.id ? shown.moves + 1 : shown.moves });
+    setConnecting(false);
+    setSettingsThere(false);
+  }
   const request = apiOf(id ?? THIS_DEVICE);
 
   const refreshInstances = useCallback(async (options?: { reportErrors?: boolean; cached?: boolean }) => {
@@ -75,7 +81,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
         <StoreContext value={store}>
           <BotEditorContext value={bridge}>
             <DesktopContext value={capabilities}>
-              <AsksOnDevice of={of}>{children}</AsksOnDevice>
+              <AsksOnDevice key={shown.moves} of={of}>{children}</AsksOnDevice>
               {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
               {settingsThere && <Toast text={t("otherDevice.settings", { device: name! })} onDone={() => setSettingsThere(false)} data-notice-toast="other-device" />}
             </DesktopContext>

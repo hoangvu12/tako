@@ -8,6 +8,7 @@ import { replyToInboxRow, settleInboxRow } from "@/state/inbox";
 import { ASK_CARD_RING, ASK_QUIET_ANSWER, AskReply } from "../AskCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "../PendingApproval";
 import { ConnectorCard } from "../ConnectorCard";
+import { OnBotDevice } from "../OnBotDevice";
 import { QuestionCard } from "../QuestionCard";
 import { SecretRequestCard } from "../SecretRequestCard";
 import { SignInRequestCard } from "../SignInRequestCard";
@@ -49,8 +50,7 @@ function ReviewAnswer({ view, row }: AnswerProps) {
 }
 
 function PasswordAnswer({ row, threadId, asker }: AnswerProps) {
-  const botId = row.from.botId;
-  return botId && threadId ? <SecretRequestCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
+  return asker && threadId ? <SecretRequestCard botId={asker.id} color={asker.color} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
 function ConnectAnswer({ row, threadId, asker }: AnswerProps) {
@@ -105,5 +105,6 @@ const ANSWERS: Record<InboxAnswerKind, (props: AnswerProps) => ReactNode> = {
 
 export function InboxAnswer({ kind, view, row, asker }: { kind: InboxAnswerKind; view: InboxView; row: InboxRow; asker?: Bot }) {
   const Answer = ANSWERS[kind];
-  return <div data-inbox-answer-kind={kind}><Answer view={view} row={row} threadId={answerThread(view, row)} asker={asker} /></div>;
+  const content = <Answer view={view} row={row} threadId={answerThread(view, row)} asker={asker} />;
+  return <div data-inbox-answer-kind={kind}>{asker ? <OnBotDevice of={asker}>{content}</OnBotDevice> : content}</div>;
 }

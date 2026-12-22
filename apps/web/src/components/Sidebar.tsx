@@ -1190,7 +1190,7 @@ export function Sidebar({ open, onClose }: {
         <ArchivedBotsPanel
           bots={archivedBots}
           onClose={() => setArchivedBotsOpen(false)}
-          onRestored={(message) => setTeamFeedback({ error: false, text: message })}
+          onDone={(message) => setTeamFeedback({ error: false, text: message })}
         />
       )}
       {!remoteClient && teamLibraryOpen && (

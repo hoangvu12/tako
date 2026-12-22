@@ -3,12 +3,14 @@ import { act, createElement, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { useConfigSaver } from "@/lib/config-saver";
+import { useOwnConfigSaver } from "@/lib/config-saver";
 import { setLocale } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
-import { BotEditorStore, initialState, useStore, type Action, type AppState, type Bot, type Group, type Message } from "@/state/store";
-import { botConfirmProps } from "./ArchivedBotsPanel";
+import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type Group, type Message } from "@/state/store";
+import { configSecrets, sealKeySigningInput, type CardSealKey } from "../../../../packages/shared/saved-secrets";
+import { CREDENTIAL_TARGETS, credentialSaveRequest, desktopCredentialSlot, type CredentialTargetId } from "../../../../packages/shared/credential-request";
+import { ArchivedBotsPanel, botConfirmProps } from "./ArchivedBotsPanel";
 import { useAskOnBotDevice } from "./AskConfirm";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -27,6 +29,9 @@ import { SidebarThreadRow } from "./SidebarThreadRow";
 import { VoicePicker } from "./VoicePicker";
 import { PanelHero } from "./bot-panel/PanelHero";
 import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
+import { InboxAnswer } from "./inbox/InboxAnswer";
+import type { InboxRow } from "../../../../packages/shared/inbox";
+import { MacAccessCard } from "./bot-settings/MacAccessCard";
 import { useBotApps } from "./bot-settings/useBotApps";
 import { WebhookEditor } from "./WebhookTrigger";
 import { BotRoutines } from "./routines/BotRoutines";
@@ -115,23 +120,12 @@ describe("settings saved from a bot's screen", () => {
     expect(saves()).toEqual(["PUT /api/config?onDevice=laptop-c"]);
   });
 
-  it("a key the bot asks for in chat is sealed for the bot's device, and never kept in this computer's store", async () => {
-    const setCredential = vi.fn();
-    window.duskDesktop = { setCredential } as unknown as typeof window.duskDesktop;
-    const message = { id: "ask", role: "bot", kind: "secret", at: 1, text: "", secret: { target: "openaiImageApiKey", label: "OpenAI API key", description: "", placeholder: "", helpUrl: "", requestKey: "k" } } as unknown as Message;
-    await show(inScreen(createElement(SecretRequestCard, { botId: juniper.id, threadId: juniper.threadId, message })));
-    await type(document.querySelector<HTMLInputElement>("input[type=password]")!, "sk-test");
-    await press("Save securely");
-    expect(saves()).toEqual(["GET /api/seal-key?onDevice=laptop-c"]);
-    expect(setCredential).not.toHaveBeenCalled();
-  });
-
   it("the person's own voice is saved here, and the bot's device keeps the settings it had", async () => {
     answers["GET /api/config?onDevice=laptop-c"] = { imageGen: { provider: "xai" } };
     answers["PUT /api/config"] = { tts: { provider: "fish" }, imageGen: { provider: "openai" } };
     function Voice() {
       const { state, dispatch } = useStore();
-      const { save } = useConfigSaver(dispatch);
+      const { save } = useOwnConfigSaver(dispatch);
       return createElement("button", { onClick: () => void save({ tts: { provider: "fish" } }) }, state.config?.imageGen?.provider ?? "unread");
     }
     await show(inScreen(createElement(Voice)), { config: { tts: { provider: "openai" } } as AppState["config"] });
@@ -421,4 +415,212 @@ it.each<[string, () => ReactNode, string]>([
   await press("Try again");
   expect(text()).toContain("Friday report");
   expect(text()).not.toContain("Couldn't load routines");
+});
+
+describe("a key a bot asks for in chat", () => {
+  type Place = "here" | "laptop-c";
+  const sealKeys = { here: signedSealKey("here"), "laptop-c": signedSealKey("laptop-c") };
+  async function signedSealKey(keyId: Place): Promise<CardSealKey> {
+    const curve = { namedCurve: "P-256" };
+    const [signer, box] = await Promise.all([
+      crypto.subtle.generateKey({ name: "ECDSA", ...curve }, true, ["sign", "verify"]),
+      crypto.subtle.generateKey({ name: "ECDH", ...curve }, true, ["deriveBits"]),
+    ]);
+    const [who, to] = await Promise.all([crypto.subtle.exportKey("jwk", signer.publicKey), crypto.subtle.exportKey("jwk", box.publicKey)]);
+    const identity = `${who.x}.${who.y}`, key = { version: 1 as const, keyId, x: to.x!, y: to.y! };
+    const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signer.privateKey, sealKeySigningInput(key, identity));
+    return { ...key, identity, signature: Buffer.from(signature).toString("base64url") };
+  }
+  const targets = Object.keys(CREDENTIAL_TARGETS) as CredentialTargetId[];
+  let kept: Record<Place | "desktop", string[][]>;
+  let provided: string[];
+  let refuses: Place | undefined;
+
+  beforeEach(() => {
+    kept = { here: [], "laptop-c": [], desktop: [] };
+    provided = [];
+    refuses = undefined;
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(String(input), "http://dusk.test");
+      const place = (url.searchParams.get("onDevice") ?? "here") as Place;
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      if (url.pathname === "/api/seal-key") return new Response(JSON.stringify({ sealKey: await sealKeys[place] }));
+      if (url.pathname.endsWith("/provided")) provided.push(url.pathname);
+      if (url.pathname === "/api/config" && init?.method === "PUT" || url.pathname === "/api/logins/1password") {
+        if (place === refuses) return new Response('{"error":"The settings file is locked"}', { status: 503 });
+        kept[place].push([`sealed for ${body.sealed.keyId}`, url.pathname, ...(body.sealedPaths ?? [])]);
+        return new Response('{"onePassword":{}}');
+      }
+      return new Response(url.pathname === "/api/auth/session" ? '{"kind":"loopback"}' : url.pathname === "/api/devices" ? '{"devices":[]}' : "{}");
+    }));
+  });
+
+  async function answer(bot: Bot, target: CredentialTargetId) {
+    const message = { id: `ask-${target}`, role: "bot", kind: "secret", at: 1, text: "", secret: { target, ...CREDENTIAL_TARGETS[target], requestKey: "k" } } as unknown as Message;
+    await show(createElement(OnBotDevice, { key: `${bot.id}-${target}`, of: bot, children: createElement(SecretRequestCard, { botId: bot.id, threadId: bot.threadId, message }) }));
+    await type(document.querySelector<HTMLInputElement>("input[type=password]")!, `fake-${target}`);
+    await press("Save securely");
+  }
+  const withDesktop = () => {
+    window.duskDesktop = { setCredential: async (slot: string, value: string) => { kept.desktop.push([slot, value]); return {}; } } as unknown as typeof window.duskDesktop;
+  };
+  const sent = (target: CredentialTargetId, place: Place) => {
+    const { path, body } = credentialSaveRequest(target, `fake-${target}`);
+    return [`sealed for ${place}`, path, ...configSecrets(body).keys()];
+  };
+
+  for (const target of targets) {
+    for (const app of ["the desktop app", "a browser"]) {
+      it(`${target} goes to the device of the bot that asked, from ${app}`, async () => {
+        if (app === "the desktop app") withDesktop();
+        await answer(juniper, target);
+        await vi.waitFor(async () => { await settle(); expect(provided).toEqual([`/api/bots/juniper/secret-cards/ask-${target}/provided`]); });
+        expect(kept).toEqual({ here: [], "laptop-c": [sent(target, "laptop-c")], desktop: [] });
+
+        await answer(atlas, target);
+        await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(2); });
+        const slot = app === "the desktop app" ? desktopCredentialSlot(target) : null;
+        expect(kept).toEqual({ here: slot ? [] : [sent(target, "here")], "laptop-c": [sent(target, "laptop-c")], desktop: slot ? [[slot, `fake-${target}`]] : [] });
+      });
+    }
+  }
+
+  it("goes to that device from the inbox too", async () => {
+    withDesktop();
+    const secret = { target: "ttsKey", ...CREDENTIAL_TARGETS.ttsKey, requestKey: "k" };
+    const row = { id: "ask-inbox", kind: "ask", tab: "needs-you", unread: true, at: 1, text: "", secret, from: { name: juniper.name, botId: juniper.id }, origin: { botId: juniper.id, threadId: juniper.threadId, title: "", messageId: "ask-inbox" } } as unknown as InboxRow;
+    await show(createElement(InboxAnswer, { kind: "password", view: { botId: null, threadId: null, rows: [row], anchor: null }, row, asker: juniper }));
+    await type(document.querySelector<HTMLInputElement>("input[type=password]")!, "fake-ttsKey");
+    await press("Save securely");
+    await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });
+    expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")], desktop: [] });
+  });
+
+  it("isn't reported as provided when the bot's device refused it, and can be sent again", async () => {
+    withDesktop();
+    refuses = "laptop-c";
+    await answer(juniper, "ttsKey");
+    await vi.waitFor(async () => { await settle(); expect(document.querySelector("[role=alert]")).not.toBeNull(); });
+    expect(provided).toEqual([]);
+    refuses = undefined;
+    await press("Save securely");
+    await vi.waitFor(async () => { await settle(); expect(provided).toHaveLength(1); });
+    expect(kept).toEqual({ here: [], "laptop-c": [sent("ttsKey", "laptop-c")], desktop: [] });
+  });
+});
+
+describe("a question open in a bot's screen", () => {
+  const spare = { browserProfiles: [{ id: "work", name: "Work" }, { id: "spare", name: "Spare" }] };
+  const profiles = (bot: Bot) => createElement(OnBotDevice, { of: bot, children: createElement(BrowserProfilesManager, { bot }) });
+  const changes: [string, Bot, ReactNode][] = [
+    ["moves to another device", atlas, profiles({ ...atlas, device: LAPTOP })],
+    ["moves here", juniper, profiles({ ...juniper, device: undefined })],
+    ["moves between other devices", juniper, profiles({ ...juniper, device: SERVER })],
+    ["is deleted and another one is shown", atlas, profiles(sage)],
+    ["is deleted and nothing is shown", juniper, null],
+    ["on this device is deleted and nothing is shown", atlas, null],
+  ];
+  it.each(changes)("closes and saves nothing when the bot %s", async (_, bot, after) => {
+    answers["GET /api/config"] = spare;
+    const state = { config: spare as AppState["config"] };
+    await show(profiles(bot), state);
+    await press("Delete Spare");
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!;
+    await show(after, state);
+    expect(document.querySelector("[role=alertdialog]")).toBeNull();
+    await click(confirm);
+    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([]);
+  });
+
+  it("still does what was confirmed for a bot on this device", async () => {
+    answers["GET /api/config"] = answers["PUT /api/config"] = spare;
+    await show(profiles(atlas), { config: spare as AppState["config"] });
+    await press("Delete Spare");
+    await click([...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!);
+    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual(["PUT /api/config"]);
+  });
+});
+
+describe("the Mac access card", () => {
+  const card = (bot: Bot) => createElement(OnBotDevice, { of: bot, children: createElement(MacAccessCard, { bot, patch() {} }) });
+  beforeEach(() => { answers["GET /api/mac?onDevice=laptop-c"] = { available: true, enabled: true, online: true, name: "First Mac" }; });
+
+  it("forgets the Mac of the device the bot left, and says when the new device's can't be loaded", async () => {
+    answers["GET /api/mac?onDevice=server-a"] = "down";
+    await show(card(juniper));
+    expect(text()).toContain("First Mac");
+    await show(card({ ...juniper, device: SERVER }));
+    expect(text()).not.toContain("First Mac");
+    expect(text()).toContain("Couldn't load whether the Mac can be used.");
+    expect(document.querySelector("[role=switch]")).toBeNull();
+  });
+
+  it("stays away on a device without a Mac", async () => {
+    answers["GET /api/mac?onDevice=laptop-c"] = { available: false };
+    await show(card(juniper));
+    expect(text()).toBe("");
+  });
+});
+
+describe("deleting all archived bots", () => {
+  const seen: { store?: ReturnType<typeof useStore> } = {};
+  const onDone = vi.fn();
+  let deletes: string[];
+  const refused = { ...here("fern", "Fern"), hidden: true };
+  const archived = [{ ...atlas, hidden: true }, { ...juniper, hidden: true }, refused, { ...here("rowan", "Rowan"), hidden: true, device: SERVER, deviceOffline: true }];
+
+  async function open(bots: Bot[]) {
+    deletes = [];
+    onDone.mockClear();
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+      const path = String(input);
+      if (init?.method === "DELETE") {
+        deletes.push(path);
+        return path.includes(refused.id) ? new Response('{"error":"Fern is still working"}', { status: 409 }) : new Response("{}");
+      }
+      if (path === "/api/auth/session") return new Response('{"kind":"loopback"}');
+      if (path === "/api/devices") return new Response('{"devices":[]}');
+      return path.startsWith("/api/bots") || path.startsWith("/api/boot") ? new Promise<Response>(() => {}) : new Response("{}");
+    }));
+    function Panel() {
+      seen.store = useStore();
+      return createElement(ArchivedBotsPanel, { bots: seen.store.state.bots, onClose() {}, onDone });
+    }
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => root!.render(createElement(StoreProvider, null, createElement(Panel))));
+    await hydrate(bots);
+    await press("Delete all");
+  }
+  const hydrate = async (bots: Bot[]) => { await act(async () => { seen.store!.dispatch({ type: "hydrate", bots, groups: [], computerControl: {} }); }); await settle(); };
+  const question = () => document.querySelector("[role=alertdialog]")!;
+  const confirm = () => click([...question().querySelectorAll("button")].at(-1)!);
+
+  it("names what goes and what stays before the click, deletes only the first, and reports from the answers", async () => {
+    await open(archived);
+    expect(question().textContent).toContain("Delete 3 of 4 archived bots?");
+    expect(question().textContent).toContain("To be deleted: Atlas, Juniper, and Fern.");
+    expect(question().textContent).toContain("Not deleted, because server-a is offline: Rowan.");
+    await confirm();
+    expect(deletes.map((path) => path.split("?")[0])).toEqual(["/api/bots/atlas", "/api/bots/juniper", "/api/bots/fern"]);
+    await vi.waitFor(async () => { await settle(); expect(text()).toContain("Not deleted: Fern. Fern is still working"); });
+    expect(onDone.mock.calls).toEqual([["Deleted: Atlas and Juniper."]]);
+    expect(seen.store!.state.bots.map((bot) => bot.name)).toEqual(["Fern", "Rowan"]);
+  });
+
+  it("leaves out a bot whose device goes offline while the question is open", async () => {
+    await open([archived[0]!, archived[1]!]);
+    expect(question().textContent).toContain("Delete all archived bots?");
+    await hydrate([archived[0]!, { ...away, hidden: true }]);
+    expect(question().textContent).toContain("Not deleted, because laptop-c is offline: Juniper.");
+    await confirm();
+    expect(deletes.map((path) => path.split("?")[0])).toEqual(["/api/bots/atlas"]);
+  });
+
+  it("can't be confirmed when every device is offline", async () => {
+    await open([{ ...away, hidden: true }]);
+    expect(question().textContent).toContain("laptop-c is offline");
+    expect(usable([...question().querySelectorAll("button")].at(-1)!)).toBe(false);
+    await confirm();
+    expect(deletes).toEqual([]);
+  });
 });

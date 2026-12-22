@@ -16,7 +16,8 @@ import {
   type RemoteVoiceProvider,
 } from "@/lib/local-voice";
 import { t } from "@/lib/i18n";
-import { useConfigSaver } from "@/lib/config-saver";
+import { useOwnConfigSaver } from "@/lib/config-saver";
+import { useOtherDevice } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { voiceKeyDraftValue, type VoiceKeyDraft } from "@/lib/voice-key-draft";
 import { VoicePicker, type PickerVoice } from "./VoicePicker";
@@ -54,7 +55,8 @@ export function VoiceSettings({
   workspaceConfigurationLocked?: boolean;
 }) {
   const { state, dispatch } = useStore();
-  const { save: saveConfig, saveKey: saveConfigKey } = useConfigSaver(dispatch);
+  const { save: saveConfig, saveKey: saveConfigKey } = useOwnConfigSaver(dispatch);
+  const other = useOtherDevice();
   const tts = state.config?.tts;
 
   const [keyDraft, setKeyDraft] = useState<VoiceKeyDraft>({ provider: null, value: "" });
@@ -324,13 +326,16 @@ export function VoiceSettings({
           {!workspaceConfigurationLocked && cloudProvider && (
               <SettingRow
                 title={t("voice.providerKey", { provider: cloudProvider.name })}
-                subtitle={configured
-                  ? t("voice.connected")
-                  : (
-                    <a href={cloudProvider.keyUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                      {t("voice.getKey", { provider: cloudProvider.name })}
-                    </a>
-                  )}
+                subtitle={<>
+                  {configured
+                    ? t("voice.connected")
+                    : (
+                      <a href={cloudProvider.keyUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                        {t("voice.getKey", { provider: cloudProvider.name })}
+                      </a>
+                    )}
+                  {other && <span className="block">{t("voice.keyKeptHere", { device: other.name })}</span>}
+                </>}
               >
                 <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
                   <input

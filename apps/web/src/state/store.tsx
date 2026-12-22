@@ -760,7 +760,7 @@ export type Action =
   | { type: "deleteProject"; botId: string; projectId: string; onDeleted?: () => void; onError?: (message: string) => void }
   | { type: "reorderProjects"; botId: string; projectIds: string[]; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "botAdded"; bot: Bot; preserveSelection?: boolean }
-  | { type: "deleteBot"; botId: string; lost?: LostRow }
+  | { type: "deleteBot"; botId: string; lost?: LostRow; onSettled?: (answer: SaveAnswer) => void }
   | { type: "botDeletionPending"; botId: string; on: boolean }
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
@@ -2648,7 +2648,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               if (answer?.notice) wrapped({ type: "notice", notice: { kind: "note", botName: null, text: answer.notice } });
             },
           )
-            .catch(showError)
+            .then(() => action.onSettled?.({ saved: true }), (error) => (action.onSettled ? action.onSettled({ saved: false, reason: friendlyError(error) }) : showError(error)))
             .finally(() => rawDispatch({ type: "botDeletionPending", botId: action.botId, on: false }));
           break;
         case "markUnread":

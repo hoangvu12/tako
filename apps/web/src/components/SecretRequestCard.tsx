@@ -4,7 +4,7 @@ import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
-import { useConfigSaver } from "@/lib/config-saver";
+import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { api, ApiError, useStore, type Bot, type Message } from "@/state/store";
@@ -79,7 +79,7 @@ export function SecretRequestCardBody({
   threadId,
   message,
 }: SecretRequestCardProps) {
-  const { saveKey } = useConfigSaver(useStore().dispatch);
+  const { saveKey } = useBotDeviceConfigSaver(useStore().dispatch);
   const request = useDeviceApi();
   const secret = message.secret!;
   const [value, setValue] = useState("");

@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { Loader2, Trash2 } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { isTickable, summarizeDelete } from "@/lib/bulk-select";
-import { currentTaskBot, useStore, type Action, type Bot } from "@/state/store";
-import { bulkDeleteBody, bulkDeleteOutcome, deleteThreadsInBulk } from "./BulkSelectBar";
+import { chunkIds, isIdle, summarizeDelete, type DeleteResponse } from "@/lib/bulk-select";
+import { friendlyError } from "@/lib/plain-error";
+import { api, currentTaskBot, useStore, type Action, type Bot, type BotAnnouncement } from "@/state/store";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { apartThread } from "../../../../packages/shared/wire";
 
@@ -38,19 +38,43 @@ export function allThreadRows(bot: Bot) {
 
 type Dispatch = (action: Action) => void;
 
+async function deleteThreads(botId: string, threadIds: string[], dispatch: Dispatch): Promise<{ responses: DeleteResponse[]; error?: string }> {
+  const responses: DeleteResponse[] = [];
+  try {
+    for (const part of chunkIds(threadIds)) {
+      const response = await api<DeleteResponse & { bot?: BotAnnouncement }>(`/api/bots/${botId}/tasks/delete`, { method: "POST", body: JSON.stringify({ threadIds: part }) });
+      responses.push(response);
+      if (response.bot) dispatch({ type: "botPatched", bot: response.bot });
+    }
+    return { responses };
+  } catch (error) {
+    const message = friendlyError(error);
+    dispatch({ type: "error", message });
+    return { responses, error: message };
+  }
+}
+
+function keptOrFailedNotice({ responses, error }: Awaited<ReturnType<typeof deleteThreads>>): string | null {
+  const { deleted, busy, missing } = summarizeDelete(responses);
+  if (!busy && !missing && !error) return null;
+  return [
+    t("task.bulk.result", { count: deleted }),
+    busy > 0 ? t("task.bulk.resultBusy", { count: busy }) : null,
+    missing > 0 ? t("task.bulk.resultMissing", { count: missing }) : null,
+    error ? t("task.bulk.resultError", { message: error }) : null,
+  ].filter(Boolean).join(" ");
+}
+
 export async function deleteAllThreads(bot: Bot, dispatch: Dispatch): Promise<void> {
-  const outcome = await deleteThreadsInBulk({ botId: bot.id }, allThreadRows(bot).map((row) => row.threadId), dispatch);
-  // the rows vanishing says it all, as in grok; a note only when something was kept or failed
-  const done = summarizeDelete(outcome.responses);
-  if (done.busy || done.missing || outcome.error) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: bulkDeleteOutcome(outcome) } });
+  const text = keptOrFailedNotice(await deleteThreads(bot.id, allThreadRows(bot).map((row) => row.threadId), dispatch));
+  if (text) dispatch({ type: "notice", notice: { kind: "note", botName: null, text } });
 }
 
 export function deleteAllThreadsCopy(rows: ReturnType<typeof allThreadRows>, simple = false) {
-  const ids = new Set(rows.map((row) => row.threadId));
-  const startsFresh = rows.every(isTickable);
+  const startsFresh = rows.every(isIdle);
   return {
     title: t(simple ? "task.deleteAllConversationsConfirm" : "task.deleteAllConfirm", { count: rows.length }),
-    body: bulkDeleteBody(rows, ids, startsFresh),
+    body: t(rows.length > 0 && startsFresh ? "confirm.bulkDeleteFresh" : "confirm.bulkDelete"),
     confirmLabel: t("task.bulk.delete", { count: rows.length }),
   };
 }

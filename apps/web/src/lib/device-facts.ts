@@ -45,7 +45,6 @@ export function useDeviceFacts(deviceId: string): DeviceFacts {
 }
 
 const OWN_CHOICES = ["profile", "language", "onboarding", "team", "tts", "live", "voiceInput", "spokenProgress"] as const satisfies readonly (keyof ConfigStatus)[];
-export const isOwnChoice = (setting: string) => OWN_CHOICES.some((own) => own === setting);
 
 export function configWithOwnChoices(there: ConfigStatus | null, here: ConfigStatus | null): ConfigStatus | null {
   if (!there || !here) return there;

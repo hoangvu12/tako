@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { hintSeen, hintSeenPatch } from "@/lib/onboarding";
-import { useConfigSaver } from "@/lib/config-saver";
+import { useOwnConfigSaver } from "@/lib/config-saver";
 import { useStore } from "@/state/store";
 
 const COPY = { "spot.approval": "onboarding.hint.approval", "spot.connector": "onboarding.hint.connector" } as const;
@@ -20,7 +20,7 @@ function useStoreIfAny(): ReturnType<typeof useStore> | null {
 export function CardHint({ id }: { id: keyof typeof COPY }) {
   const store = useStoreIfAny();
   const dispatch = store?.dispatch;
-  const { save } = useConfigSaver(dispatch);
+  const { save } = useOwnConfigSaver(dispatch);
   const record = store?.state.config?.onboarding;
   const [show] = useState(() => Boolean(dispatch) && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
   useEffect(() => {

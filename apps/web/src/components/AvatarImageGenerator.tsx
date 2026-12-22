@@ -5,7 +5,7 @@ import { useStore } from "@/state/store";
 import { normalizeImageGenerationUrl, type AvatarImageProvider } from "../../../../packages/shared/image-generation";
 import { Select } from "./Select";
 import { t } from "@/lib/i18n";
-import { useConfigSaver } from "@/lib/config-saver";
+import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { fieldLabelCls, rowButtonCls, textFieldCls } from "./ui/GrokDialog";
@@ -34,7 +34,7 @@ export function AvatarImageGenerator({
   onSavingChange: (saving: boolean) => void;
 }) {
   const { state, dispatch } = useStore();
-  const { save: saveConfig, saveKey } = useConfigSaver(dispatch);
+  const { save: saveConfig, saveKey } = useBotDeviceConfigSaver(dispatch);
   const imageGen = state.config?.imageGen;
   const savedProvider = imageGen?.provider ?? "openai";
   const [providerDraft, setProviderDraft] = useState<AvatarImageProvider | null>(null);
