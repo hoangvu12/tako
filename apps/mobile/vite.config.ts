@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite-plus";
+import { defineConfig, normalizePath, type Plugin } from "vite-plus";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { licenseFiles } from "../../scripts/license-files.ts";
@@ -14,9 +14,17 @@ const allow = existsSync(modules) ? [repoRoot, realpathSync(modules)] : [repoRoo
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 const target = `http://127.0.0.1:${process.env.DUSK_PORT || 8799}`;
 
+const drawingRenderer = fileURLToPath(new URL("../web/src/components/designs/renderer.ts", import.meta.url));
+const pictureOnlyRenderer = fileURLToPath(new URL("./src/picture-only-renderer.ts", import.meta.url));
+const designsAsPictures: Plugin = {
+  name: "designs-as-pictures",
+  enforce: "pre",
+  load: (id) => (normalizePath(id) === normalizePath(drawingRenderer) ? `export * from ${JSON.stringify(normalizePath(pictureOnlyRenderer))};` : null),
+};
+
 export default defineConfig({
   root,
-  plugins: [react(), tailwindcss(), licenseFiles(repoRoot)],
+  plugins: [react(), tailwindcss(), licenseFiles(repoRoot), designsAsPictures],
   worker: { format: "es" },
   resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
   define: { __APP_VERSION__: JSON.stringify(version) },
