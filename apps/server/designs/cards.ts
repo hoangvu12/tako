@@ -24,6 +24,7 @@ export interface DesignCardDeps {
   patch(threadId: string, messageId: string, message: Pick<Message, "text" | "design">): void;
   cardsOf(designId: string): ReadonlyArray<{ threadId: string; message: Message }>;
   jobEnded(botId: string, designId: string): void;
+  during(botId: string, work: () => Promise<void>): Promise<void>;
   pictureOf: typeof pictureOf;
 }
 
@@ -78,6 +79,10 @@ export class DesignCards {
     }
   }
 
+  handOver(cards: ReadonlyArray<{ threadId: string; message: Message }>, toBotId: string): void {
+    for (const { threadId, message } of cards) this.#patch({ threadId, messageId: message.id, payload: message.design!, touched: new Set() }, { ...message.design!, botId: toBotId });
+  }
+
   stopLeftWorking(rows: ReadonlyArray<{ threadId: string; message: Message }>): void {
     for (const { threadId, message } of rows) {
       const payload: DesignCardPayload = { ...message.design!, state: "stopped" };
@@ -97,25 +102,29 @@ export class DesignCards {
     if (this.#drawing.has(card.messageId)) return;
     this.#drawing.set(card.messageId, card);
     try {
-      while (card.payload.picture?.file !== pictureFile(card)) {
-        const file = pictureFile(card);
-        const { botId, designId, screens, picture: before } = card.payload;
-        const design = this.#deps.store.design(botId, designId);
-        if (!design) return;
-        let picture: DesignCardPayload["picture"];
-        if (screens.length) {
-          const { bytes, w, h } = await this.#deps.pictureOf(design, { screens: screens.map((screen) => screen.id), maxSide: 2 * CARD_SIDE_IN_CHAT });
-          this.#deps.store.savePicture(botId, file, bytes);
-          picture = { file, w, h };
-        }
-        this.#patch(card, { ...card.payload, picture });
-        if (before) this.#deps.store.dropPicture(botId, before.file);
-        if (!picture) return;
-      }
+      await this.#deps.during(card.payload.botId, () => this.#drawLatest(card));
     } catch (error) {
       console.warn(`designs: no picture for the card ${card.messageId}: ${(error as Error).message}`);
     } finally {
       this.#drawing.delete(card.messageId);
+    }
+  }
+
+  async #drawLatest(card: Card): Promise<void> {
+    while (card.payload.picture?.file !== pictureFile(card)) {
+      const file = pictureFile(card);
+      const { botId, designId, screens, picture: before } = card.payload;
+      const design = this.#deps.store.design(botId, designId);
+      if (!design) return;
+      let picture: DesignCardPayload["picture"];
+      if (screens.length) {
+        const { bytes, w, h } = await this.#deps.pictureOf(design, { screens: screens.map((screen) => screen.id), maxSide: 2 * CARD_SIDE_IN_CHAT });
+        this.#deps.store.savePicture(botId, file, bytes);
+        picture = { file, w, h };
+      }
+      this.#patch(card, { ...card.payload, picture });
+      if (before) this.#deps.store.dropPicture(botId, before.file);
+      if (!picture) return;
     }
   }
 }

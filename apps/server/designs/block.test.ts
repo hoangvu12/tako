@@ -76,10 +76,10 @@ describe("commands", () => {
   });
 
   it("lists the Screens row by row and from the left, however they were added", async () => {
-    const at = (name: string, left: number, top: number, more = "") => `Insert("canvas", { type: "frame", name: "${name}", left: ${left}, top: ${top}, width: 390, ${more} });`;
-    const { said, design } = await drawn(`
+    const at = (name: string, left: number | string, top: number, more = "") => `Insert("canvas", { type: "frame", name: "${name}", left: ${left}, top: ${top}, width: 390, ${more} });`;
+    const { said, design } = await drawn(`SetVariables({ "--next": 490 });
       ${at("Fifth", 490, 950, "height: 844")} ${at("Third", 980, 0, "height: 844")} ${at("Fourth", -100, 800)}
-      ${at("Second", 490, 60)} ${at("First", 0, 0, "height: 700")}
+      ${at("Second", '"var(--next)"', 60)} ${at("First", 0, 0, "height: 700")}
       return Get().map((screen) => screen.name);`);
     expect(said).toBe('Returned: ["First","Second","Third","Fourth","Fifth"]');
     expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Fifth", "Third", "Fourth", "Second", "First"]);
@@ -223,7 +223,7 @@ describe("refusals", () => {
     ["a text without words", `{ type: "text" }`, `has no text.`],
     ["a text with words and parts", `{ type: "text", text: "Hi", children: [] }`, `has a text and children. Put all its words in the children, each a text.`],
     ["a child that is no node", `"Buy"`, `children[0] of frame "Home" is "Buy", not a node`],
-    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame", "text", "image", "icon" or "path".`],
+    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame", "text", "image", "icon", "path" or "part".`],
     ["an icon there isn't", `{ type: "icon", icon: "lucide:shoping-bag" }`, `Close to it: "lucide:shopping-bag"`],
     ["an icon without a name", `{ type: "icon" }`, `an icon without a name (children[0] of frame "Home") has no icon. It needs one.`],
     ["an image that holds a text", `{ type: "image", src: "sky.jpg", children: [{ type: "text", text: "Hi" }] }`, `has children. Only a frame and a text hold other nodes.`],

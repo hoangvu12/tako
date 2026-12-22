@@ -4,7 +4,7 @@
 // Listener discovery and the socket-owner walk are adapted from pingdotgg/t3code@00cdceb1
 // apps/server/src/preview/PortScanner.ts (procLocalAddress, parseProcNetTcp, findSocketOwners), MIT License,
 // Copyright (c) 2026 T3 Tools Inc. (full text in third_party/t3-code/LICENSE); modified: plain Node in place of
-// Effect, and an owner is a bot's when its session is one an engine started, not when a terminal registered it.
+// Effect, and an owner is a bot's when an engine or a job of a bot started it, not when a terminal registered it.
 import { readdir, readFile, readlink } from "node:fs/promises";
 
 /** `/proc/net/tcp` state for a listening socket. */
@@ -14,7 +14,7 @@ const PROC_FD_WALK_LIMIT = 50_000;
 /** Walks that may miss a socket's owner (another user's process, or one that exited) before it stays unknown. */
 const SOCKET_OWNER_ATTEMPTS = 3;
 const LISTENERS_TTL_MS = 5_000;
-/** A port missing from the snapshot is looked up again sooner: the bot may have just started its server. */
+/** A port that is not a bot's in the snapshot is looked up again sooner: the bot may have just started or restarted its server. */
 const MISS_RETRY_MS = 1_000;
 
 /**
@@ -52,10 +52,12 @@ export function sessionOfStat(stat: string): number | null {
   return Number.isInteger(session) && session > 0 ? session : null;
 }
 
-/** Engine processes start their own sessions; `ended` ones still name the servers their processes left running. */
+/** Engine processes start their own sessions; `ended` ones still name the servers their processes left running. `mark`
+ * is the `NAME=value` every bot's process has in its environment. */
 export interface EngineSessions {
   live: ReadonlySet<number>;
   ended: ReadonlySet<number>;
+  mark: string;
 }
 
 export interface ProcFiles {
@@ -86,21 +88,29 @@ export class ListenerOwnership {
     this.now = options.now ?? Date.now;
   }
 
-  /** Whether every listener on this loopback port belongs to a process in a bot engine's session. */
+  /** Whether every listener on this loopback port belongs to a bot's process. */
   async botOwned(port: number): Promise<boolean> {
     if (this.platform !== "linux") return false;
-    let inodes = (await this.snapshot(LISTENERS_TTL_MS)).get(port);
-    if (!inodes?.length) inodes = (await this.snapshot(MISS_RETRY_MS)).get(port);
+    return await this.ownedIn(await this.snapshot(LISTENERS_TTL_MS), port) || await this.ownedIn(await this.snapshot(MISS_RETRY_MS), port);
+  }
+
+  private async ownedIn(byPort: Map<number, string[]>, port: number): Promise<boolean> {
+    const inodes = byPort.get(port);
     if (!inodes?.length) return false;
     await this.findOwners(inodes.filter((inode) => !this.owners.has(inode)));
     const sessions = this.sessions();
     for (const inode of inodes) {
       const pid = this.owners.get(inode);
-      if (pid === undefined) return false;
-      const session = await this.proc.readFile(`/proc/${pid}/stat`).then(sessionOfStat, () => null);
-      if (session === null || !(await this.isBotSession(session, sessions))) return false;
+      if (pid === undefined || !(await this.isBotProcess(pid, sessions))) return false;
     }
     return true;
+  }
+
+  private async isBotProcess(pid: number, sessions: EngineSessions): Promise<boolean> {
+    const environment = await this.proc.readFile(`/proc/${pid}/environ`).catch(() => "");
+    if (environment.split("\0").includes(sessions.mark)) return true;
+    const session = await this.proc.readFile(`/proc/${pid}/stat`).then(sessionOfStat, () => null);
+    return session !== null && this.isBotSession(session, sessions);
   }
 
   /** An ended session counts only while its leader's pid is free: a live pid there is a reused one. */

@@ -1,6 +1,7 @@
 import type { AppPointedRef } from "../app.ts";
 import { clipped, POINT_LIMITS, type PointedElement } from "../app-frame/point.ts";
 import type { Design, DesignNode } from "./design.ts";
+import { plainDesign } from "./plain.ts";
 
 /** A Screen or a part of one the person pointed at, with enough about it to say what it was once it is gone. */
 export interface DesignPick {
@@ -35,7 +36,8 @@ export const isDesignPick = (pointed: Pointed | PointedRef): pointed is DesignPi
 const wordsIn = (design: Design, { type, text, children = [] }: DesignNode): string =>
   text ?? children.map((id) => wordsIn(design, design.nodes[id]!)).join(type === "text" ? "" : " ");
 
-export function pickOf(design: Design, id: string): DesignPick | null {
+export function pickOf(stored: Design, id: string): DesignPick | null {
+  const design = plainDesign(stored);
   if (!Object.hasOwn(design.nodes, id)) return null;
   const node = design.nodes[id]!;
   const parents = new Map(Object.values(design.nodes).flatMap((parent) => (parent.children ?? []).map((child) => [child, parent.id] as const)));

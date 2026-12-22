@@ -1,5 +1,6 @@
+import { plainDesign } from "../../../../../../packages/shared/design/plain";
 import { stepsOf, type DesignJob } from "../../../../../../scripts/testing/design-jobs";
-import { playIn, type Play } from "../playback";
+import { nodesToPlay, playIn, type Play } from "../playback";
 import type { DesignBox } from "../renderer";
 
 const TICK_MS = 120;
@@ -17,13 +18,14 @@ export interface JobMoment {
 export function* momentsOf(job: DesignJob, every = TICK_MS): Generator<JobMoment> {
   const steps = stepsOf(job), endsAt = steps.at(-1)!.at + TURN_ENDS_AFTER_MS;
   const touched = new Set<string>();
-  let play: Play = { design: job.design, parts: [], since: 0 };
+  let play: Play = { design: plainDesign(job.design), parts: [], since: 0 };
   for (let now = 0, next = 0; now < endsAt + WATCHED_AFTER_END_MS; now += every) {
     for (; next < steps.length && steps[next]!.at <= now; next += 1) {
       const { block, by } = steps[next]!;
       if (!block) continue;
       block.touched.forEach((screen) => touched.add(screen));
-      play = playIn(play, block.design, [{ worker: by, nodes: Object.keys(block.change.nodes) }], now, false);
+      const design = plainDesign(block.design);
+      play = playIn(play, design, [{ worker: by, nodes: nodesToPlay(play.design, design, Object.keys(block.change.nodes)) }], now, false);
     }
     const { screens, nodes } = play.design;
     const boxes = new Map(screens.filter((id) => touched.has(id)).map((id) => {

@@ -1,4 +1,7 @@
-import type { Design, DesignNode, DesignStyle } from "./design.ts";
+import type { Design } from "./design.ts";
+import type { DesignProperty } from "./properties.ts";
+import { cssValue } from "./values.ts";
+import { usesVariables, withVariables } from "./variables.ts";
 
 interface Placed { x: number; y: number; h: number }
 
@@ -19,13 +22,14 @@ export function inCanvasOrder<Screen extends Placed>(screens: readonly Screen[])
   return rows.flatMap((row) => row.toSorted((a, b) => a.x - b.x));
 }
 
-const numberOr = (value: string | number | undefined, otherwise: number) => (typeof value === "number" ? value : otherwise);
-
-export function inWrittenOrder({ screens, nodes }: Design): string[] {
+export function inWrittenOrder({ screens, nodes, variables = {} }: Design): string[] {
   const placed = screens.map((id) => {
-    const { left, top, width, height } = nodes[id]! as DesignNode & DesignStyle;
-    const guessedHeight = numberOr(width, 0);
-    return { id, x: numberOr(left, 0), y: numberOr(top, 0), h: numberOr(height, guessedHeight) };
+    const pixels = (property: DesignProperty): number => {
+      const value = nodes[id]![property], plain = usesVariables(value) ? cssValue(property, withVariables(value, variables)) : value;
+      return typeof plain === "number" ? plain : 0;
+    };
+    const guessedHeight = pixels("width");
+    return { id, x: pixels("left"), y: pixels("top"), h: pixels("height") || guessedHeight };
   });
   return inCanvasOrder(placed).map(({ id }) => id);
 }

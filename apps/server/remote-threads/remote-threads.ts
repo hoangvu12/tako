@@ -259,6 +259,11 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (changed) save();
   }
 
+  function owesResult(threadId: string): boolean {
+    settle();
+    return unsettled.has(threadId) || saved.hosted.some((record) => record.threadId === threadId && record.reported?.delivered === false);
+  }
+
   let settling = false;
   function settleSoon(): void {
     if (settling || !saved.hosted.length) return;
@@ -498,5 +503,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon };
+  return { internalRoutes, personas, routes, slotOwner, toolScope, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult };
 }

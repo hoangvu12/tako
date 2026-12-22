@@ -12,6 +12,7 @@ interface Pen {
   change(id: string, changes: Node): void;
   move(id: string, parent: string, index?: number): void;
   remove(id: string): void;
+  name(values: Node): void;
   ids: Record<string, string>;
 }
 
@@ -56,6 +57,7 @@ export function stepsOf({ design: first, steps }: DesignJob): PlayedStep[] {
         change: (id, changes) => edit.update(id, changes),
         move: (id, parent, index) => edit.move(id, parent, index ?? null),
         remove: (id) => edit.delete(id),
+        name: (values) => edit.setVariables(values),
         ids,
       });
     } catch (error) {
@@ -64,7 +66,7 @@ export function stepsOf({ design: first, steps }: DesignJob): PlayedStep[] {
     }
     const change = structuredClone(edit.change());
     design = { ...edit.design, revision: design.revision + 1 };
-    return { at, by, block: { by, design, change, touched: [...edit.touched] } };
+    return { at, by, block: { by, design, change, touched: edit.touchedScreens() } };
   });
 }
 
@@ -232,3 +234,21 @@ export const changeJob = (before: Design): DesignJob => {
     ],
   };
 };
+
+export const sharedPartsJob = (id: string, botId: string): DesignJob => ({
+  name: "shared parts",
+  design: emptyDesign(id, botId, "Ferry app"),
+  steps: [
+    { waits: 0, draws: ({ put, name, ids }) => {
+      name({ "--accent": SEA });
+      for (const [place, screen] of ["Today", "Tickets", "Map"].entries()) ids[screen] = put("canvas", phone(screen, place, {}, title(screen)));
+    } },
+    { waits: 1600, draws: ({ put, ids }) => {
+      ids.button = put("parts", { ...button("Go on", "var(--accent)"), name: "Button" });
+      ids.first = put(ids.Today!, { type: "part", part: "Button" });
+      ids.second = put(ids.Tickets!, { type: "part", part: "Button", borderRadius: 12 });
+    } },
+    { waits: 5000, draws: ({ change, ids }) => change(ids.button!, { height: 72 }) },
+    { waits: 5000, draws: ({ name }) => name({ "--accent": CORAL }) },
+  ],
+});

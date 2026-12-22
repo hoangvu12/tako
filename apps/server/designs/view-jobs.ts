@@ -1,6 +1,7 @@
 import type { CanvasKit } from "canvaskit-wasm";
 import { inCanvasOrder } from "../../../packages/shared/design/canvas-order.ts";
 import type { Design } from "../../../packages/shared/design/design.ts";
+import { plainDesign } from "../../../packages/shared/design/plain.ts";
 import type { PlacedNode } from "../../../packages/shared/design-drawing/layout.ts";
 import type { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
 import type { Texts } from "../../../packages/shared/design-drawing/text.ts";
@@ -54,7 +55,7 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
   }));
 
   return ({ view, stored, dir }) => {
-    const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
+    const { nodes, ...rest } = JSON.parse(new TextDecoder().decode(stored)) as Design, design = plainDesign({ ...rest, nodes });
     const load = (some: Design) => loadFiles(some, filesFolder(dir, design.botId));
     load(design);
     if (view.kind === "check") return { warnings: warningsFor(design, view.screens) };
@@ -64,6 +65,7 @@ export function createViews(CK: CanvasKit, screens: ReturnType<typeof createScre
       return { sizes: inCanvasOrder(design.screens.map((id) => sizesOf(design, id, id))).flatMap(({ lines }) => lines).join("\n"), warnings: warningsFor(design, design.screens) };
     }
     const id = view.node ?? design.screens[0]!, screenId = screenWith(design, id);
+    if (!screenId && Object.hasOwn(nodes, id)) return { problem: `${id} is in a Shared part, which lies nowhere on the Canvas. A placement of it has a picture and sizes.` };
     if (!screenId) return { problem: `There is no node with the id ${JSON.stringify(id)} in ${JSON.stringify(design.name)}.` };
     if (view.kind === "picture") return partOf(design, screenId, id);
     return { sizes: sizesOf(design, screenId, id).lines.join("\n"), warnings: warningsFor(design, [id]) };

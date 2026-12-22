@@ -401,6 +401,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const body = sent ? Readable.from(sent) : hasBody ? req : undefined;
       const answer = await sendStream(deviceId, method, `${url.pathname}${url.search}`, sent ? { ...req.headers, "content-length": String(sent.length) } : req.headers, body, deps.person(auth));
       if (hasBody) reads.changedThere(deviceId);
+      const older = answer.statusCode === 404 && policy?.to === "owner" && policy.whenNotFound ? await whyNotThere(deviceId, policy.whenNotFound) : null;
+      if (older) {
+        answer.resume();
+        return ctx.json(res, older.status, { error: older.error });
+      }
       if (answer.statusCode === 502) {
         const bytes = await buffer(answer);
         const lost = String(answer.headers["content-type"]).startsWith("application/json") && bytes.includes(APP_DID_NOT_ANSWER);

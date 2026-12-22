@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { Design, DesignNode } from "../../../packages/shared/design/design.ts";
 import { BUNDLED_FONTS } from "../../../packages/shared/design-drawing/fonts.ts";
 import { decodePng, encodePng } from "../../../scripts/testing/png.ts";
-import { createBlockMedia, IMAGE_BYTES, type BlockMediaDeps } from "./block-media.ts";
+import { createBlockMedia, IMAGE_BYTES, readChatFile, type BlockMediaDeps } from "./block-media.ts";
 import { DesignCards } from "./cards.ts";
 import type { DesignJob } from "./jobs.ts";
 import { KeptFiles } from "./kept-files.ts";
@@ -54,13 +54,15 @@ afterEach(async () => {
 
 const pictureOf: typeof drawPicture = (design, options) => drawPicture(design, { ...options, folder: files.folder(design.botId) });
 
+const during = <T>(_botId: string, work: () => Promise<T>) => work();
+
 function writerWith(deps: Partial<BlockMediaDeps> = { web: { allow: () => true }, fontsFrom: `${link}/npm/` }) {
-  const jobOf = (botId: string, threadId: string): DesignJob => ({ botId, chat: threadId, askedIn: undefined, drawing: new Set(), endsAs: "done" });
-  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, append: () => "m1", patch: () => undefined });
+  const jobOf = (botId: string, threadId: string): DesignJob => ({ botId, chat: threadId, askedIn: undefined, openedAt: 0, drawing: new Set(), endsAs: "done", over: () => undefined });
+  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, during, append: () => "m1", patch: () => undefined });
   return createDesignWriter({ store, cards, files, media: createBlockMedia({ files, imageLook, ...deps }), broadcast: () => undefined });
 }
 
-const CALL = { botId: "ada", threadId: "t1", active: () => true, sources: { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null } };
+const CALL = { botId: "ada", threadId: "t1", active: () => true, readFile: (path: string) => readChatFile(path, { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null }) };
 
 const draw = (code: string, designId?: string, writer = writerWith()): Promise<DrawResult> =>
   writer.draw({ ...CALL, designId, name: designId ? undefined : "Shop", code });
@@ -228,9 +230,8 @@ it("keeps the images and fonts of a Design that another bot copied, after the or
 
 it("removes copies that no Design has any more, and only those", async () => {
   const [HOUR, now] = [60 * 60, Date.now() / 1000];
-  const { tidy } = createTidying({ store, files });
-  const sources = [image(1, 1, RED), image(2, 2, RED), image(3, 3, RED), image(4, 4, RED)];
-  sources.forEach((body, i) => { answers[`/${i + 1}.png`] = { body }; });
+  const { tidy } = createTidying({ store, files, during });
+  for (const side of [1, 2, 3, 4, 7, 8]) answers[`/${side}.png`] = { body: image(side, side, RED) };
   const svg = (side: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><rect width="9" height="9" fill="#ff0000"/></svg>`;
   for (const side of [5, 6]) answers[`/${side}.svg`] = { body: svg(side) };
   offerFont("/lobster-two", { latin: "U+0-FF" });
@@ -238,13 +239,15 @@ it("removes copies that no Design has any more, and only those", async () => {
 
   const shop = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/2.png" }`, `{ type: "image", src: "${link}/5.svg" }`, `{ type: "text", text: "Hi", fontFamily: "Lobster Two" }`));
   const other = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/3.png" }`, `{ type: "image", src: "${link}/6.svg" }`));
-  await drawn(`const [one, two] = Get()[0].children; Delete(two.id);`, shop.id);
+  await drawn(`const [home] = Get(); Delete(home.children[1].id);
+    Insert("parts", { type: "frame", name: "Card", children: [{ type: "image", name: "Logo", src: "${link}/7.png" }] });
+    Insert(home.id, { type: "part", part: "Card", changes: { Logo: { src: "${link}/8.png" } } });`, shop.id);
   store.remove("ada", other.id);
   for (const name of keptNames()) utimesSync(join(files.folder("ada"), name), now, now - 2 * HOUR);
   await drawn(screen(`{ type: "image", src: "${link}/4.png" }`));
   store.remove("ada", store.list("ada").find(({ id }) => id !== shop.id)!.id);
 
   await tidy("ada");
-  expect(keptNames().map((name) => name.replace(/_[\da-f]{16}_/, " ")).sort()).toEqual(["img 1x1.png", "img 4x4.png", "img 5x5.png", "img 5x5.svg", "lobster-two.font.json", "lobster-two_5.9.1_400-normal_latin.woff2"]);
+  expect(keptNames().map((name) => name.replace(/_[\da-f]{16}_/, " ")).sort()).toEqual(["img 1x1.png", "img 4x4.png", "img 5x5.png", "img 5x5.svg", "img 7x7.png", "img 8x8.png", "lobster-two.font.json", "lobster-two_5.9.1_400-normal_latin.woff2"]);
   expect(readFileSync(join(files.folder("ada"), keptNames().find((name) => name.endsWith(".svg"))!), "utf8")).toBe(svg(5));
 });

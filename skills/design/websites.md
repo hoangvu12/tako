@@ -45,4 +45,4 @@ section. Draw one section per block. A picture of a whole page is small, so take
 - An e-mail is one column, 600 wide. Most mail programs show Arial, Georgia and the like instead of a web font, so draw
   it with `Arimo` or `Gelasio`. Many people see it without its pictures first, so the words can't be in them. A Design
   shows how it looks and doesn't become the e-mail itself.
-- Write as this business would: its services, prices, street and hours. A line that fits any business says nothing.
+- Write as this business would: what it does, for whom, at what price. A line that fits any business says nothing.

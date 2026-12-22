@@ -4,7 +4,8 @@ import type { Design } from "../../../packages/shared/design/design.ts";
 import { isDesignPick, PICK_NAME_CHARS, pickOf, type DesignInView, type DesignPick } from "../../../packages/shared/design/pick.ts";
 import { clean, recordsBlock } from "../records-block.ts";
 import type { Message } from "../store.ts";
-import { nested, revisionThatMade } from "./edit.ts";
+import { revisionThatMade } from "./edit.ts";
+import { nested } from "./parts.ts";
 import type { DesignStore } from "./store.ts";
 
 const nodeId = z.string().regex(/^[\w-]{1,40}$/);

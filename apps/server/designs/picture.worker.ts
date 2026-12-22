@@ -6,6 +6,7 @@ import type { Resvg as ResvgClass } from "@resvg/resvg-js";
 import type { CanvasKitInitOptions, CanvasKit } from "canvaskit-wasm";
 import { initSync } from "taffy-layout/wasm";
 import type { Design } from "../../../packages/shared/design/design.ts";
+import { plainDesign } from "../../../packages/shared/design/plain.ts";
 import { createFiles, filesOf } from "../../../packages/shared/design-drawing/files.ts";
 import { INTER, isBundled } from "../../../packages/shared/design-drawing/fonts.ts";
 import { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
@@ -79,8 +80,9 @@ function draw({ design, maxSide }: PictureJob): PictureReply {
 parentPort!.on("message", (job: PictureJob | LookJob | ViewJob) => {
   if ("view" in job) return parentPort!.postMessage(viewed(job) satisfies ViewReply);
   if (!("design" in job)) return parentPort!.postMessage(lookAt(job) satisfies ImageLook | null);
-  load(job.design, job.folder);
-  const picture = draw(job);
+  const design = plainDesign(job.design);
+  load(design, job.folder);
+  const picture = draw({ ...job, design });
   parentPort!.postMessage(picture satisfies PictureReply, [picture.bytes.buffer]);
 });
 parentPort!.postMessage({ ready: true });

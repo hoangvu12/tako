@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { changeJob, ferryJob, stepsOf, teamJob } from "../../../../../scripts/testing/design-jobs";
+import { changeJob, ferryJob, sharedPartsJob, stepsOf, teamJob } from "../../../../../scripts/testing/design-jobs";
 import { around, cameraOn, follow, showsAll, type Camera } from "./camera";
 import type { DesignBox } from "./renderer";
 import { momentsOf } from "./testing/played-job";
@@ -70,7 +70,7 @@ describe("the card's camera", () => {
   });
 
   const ferry = ferryJob("design", "bot");
-  it.each([ferry, teamJob("design", "bot"), changeJob(stepsOf(ferry).findLast(({ block }) => block)!.block!.design)])("never hurries on a recorded job, and ends on all its Screens: $name", (job) => {
+  it.each([ferry, teamJob("design", "bot"), sharedPartsJob("design", "bot"), changeJob(stepsOf(ferry).findLast(({ block }) => block)!.block!.design)])("never hurries on a recorded job, and ends on all its Screens: $name", (job) => {
     const movedAt: number[] = [];
     let camera: Camera | undefined, isWhole = false;
     for (const { now, play, boxes, isOver } of momentsOf(job)) {
