@@ -57,7 +57,11 @@ export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null>
   const openView = useRef<PhoneBridge["view"]>(() => {});
   openView.current = (view, onClose) => {
     window.clearTimeout(exit.current);
-    setShown((before) => { before?.onClose?.(); return { view, onClose, key: (before?.key ?? 0) + 1 }; });
+    setShown((before) => {
+      if (before && onClose && before.onClose === onClose) return { view, onClose, key: before.key };
+      before?.onClose?.();
+      return { view, onClose, key: (before?.key ?? 0) + 1 };
+    });
     setOpen(true);
   };
   const bridge = useMemo(() => bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), [platform]);

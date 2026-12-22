@@ -448,32 +448,27 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
     return result;
   }, [images, files, message, media]);
   if (!items.length) return null;
-  const simpleImages = beneath ? [] : items.filter((item) => item.kind === "image");
-  const listed = beneath ? items : items.filter((item) => item.kind !== "image");
-  const limit = beneath ? BENEATH_LIMIT : simpleImages.length ? 3 : 4;
+  const albumImages = items.flatMap((item) => item.kind === "image" ? [item.image] : []);
+  const listed = items.filter((item) => item.kind !== "image");
+  const limit = beneath ? BENEATH_LIMIT : albumImages.length ? 3 : 4;
   const shown = expanded ? listed : listed.slice(0, limit);
-  const mediaItems = shown.filter((item) => item.kind === "image" || item.kind === "video");
+  const videos = shown.filter((item) => item.kind === "video");
   const documents = shown.filter((item) => item.kind === "file" || item.kind === "audio");
   const label = items.length === 1 ? t("attach.gallerySingle") : t("attach.galleryCount", { count: items.length });
+  const album = albumImages.length > 0 && (
+    <ImageAlbum names={albumImages.map((image) => image.name)} tile={(index, slot) => {
+      const image = albumImages[index]!;
+      return slot.fills
+        ? <ViewerThumbnail key={image.src} image={image} eager={eager} label={slot.label} fit="cover" className="size-full rounded-none border-0 bg-transparent" />
+        : <SingleImage key={image.src} image={image} eager={eager} />;
+    }} />
+  );
 
   if (beneath) {
-    const thumbs = shown.filter((item) => item.kind === "image");
-    const folded = items.filter((item) => item.kind === "image" && !shown.includes(item));
-    const videos = shown.filter((item) => item.kind === "video");
-    const rest = shown.filter((item) => item.kind === "file" || item.kind === "audio");
     return (
       <MessageImageViewer>
         <section aria-label={label} className={cn("mt-2.5 flex max-w-full flex-col items-start gap-2 text-start whitespace-normal", className)}>
-          {thumbs.length > 0 && (
-            <div className="flex max-w-full flex-wrap gap-2">
-              {thumbs.map((item) => item.kind === "image" && (
-                <div key={item.key} className="min-w-0" title={item.image.name}>
-                  <ViewerThumbnail key={item.image.src} image={item.image} eager={eager} className="h-24 w-auto max-w-48 rounded-2xl border-0" />
-                </div>
-              ))}
-            </div>
-          )}
-          {folded.map((item) => item.kind === "image" && <FoldedImage key={item.key} image={item.image} />)}
+          {album}
           {videos.length > 0 && message && (
             <div className={cn("grid w-[min(34rem,70vw)] max-w-full gap-2", videos.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
               {videos.map((item) => item.kind === "video" && (
@@ -481,14 +476,14 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
               ))}
             </div>
           )}
-          {(rest.length > 0 || items.length > limit) && (
+          {(documents.length > 0 || listed.length > limit) && (
             <div className="flex max-w-full flex-wrap items-start gap-1.5">
-              {rest.map((item) => item.kind === "audio" && message
+              {documents.map((item) => item.kind === "audio" && message
                 ? <AudioAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} />
                 : item.kind === "file" && <AttachedFileChip key={item.key} file={item.file} linked={item.file.linked} message={message} compact />)}
-              {items.length > limit && (
+              {listed.length > limit && (
                 <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded} className="inline-flex h-7 items-center rounded-full px-2.5 text-[13px] leading-none text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                  {expanded ? t("attach.showLess") : t("attach.moreCount", { count: items.length - limit })}
+                  {expanded ? t("attach.showLess") : t("attach.moreCount", { count: listed.length - limit })}
                 </button>
               )}
             </div>
@@ -498,19 +493,11 @@ export function AttachmentGallery({ images = [], files = [], message, media, eag
     );
   }
 
-  const albumImages = simpleImages.flatMap((item) => item.kind === "image" ? [item.image] : []);
   return (
     <MessageImageViewer>
       <section aria-label={label} className={cn("flex w-full max-w-full flex-col gap-3 text-left whitespace-normal", align === "end" ? "items-end" : "items-start", className)}>
-        {albumImages.length > 0 && (
-          <ImageAlbum names={albumImages.map((image) => image.name)} tile={(index, slot) => {
-            const image = albumImages[index]!;
-            return slot.fills
-              ? <ViewerThumbnail key={image.src} image={image} eager={eager} label={slot.label} fit="cover" className="size-full rounded-none border-0 bg-transparent" />
-              : <SingleImage key={image.src} image={image} eager={eager} />;
-          }} />
-        )}
-        {mediaItems.map((item) => item.kind === "video" && message ? (
+        {album}
+        {videos.map((item) => item.kind === "video" && message ? (
           <div key={item.key} className="w-[min(34rem,70vw)] max-w-full"><VideoAttachment key={`${message.threadId}:${message.messageId}:${item.key}`} file={item.file} message={message} /></div>
         ) : null)}
         {documents.map((item) => item.kind === "audio" && message
@@ -538,9 +525,4 @@ function SingleImage({ image, eager }: { image: PreviewImage; eager: boolean }) 
       <ViewerThumbnail image={image} eager={eager} fit="cover" className="rounded-[12px] border-0" />
     </div>
   );
-}
-
-function FoldedImage({ image }: { image: PreviewImage }) {
-  const viewer = useViewerImage<HTMLSpanElement>(image);
-  return <span ref={viewer.ref} hidden />;
 }

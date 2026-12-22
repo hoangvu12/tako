@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
+import { followPicture } from "@/lib/follow-picture";
 import { phoneBridge } from "@/lib/phone-bridge";
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
 import type { PreviewImage } from "./AttachmentPreview";
@@ -85,13 +86,15 @@ interface PreviewDialogProps {
 
 export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   const phone = phoneBridge();
-  const opened = useRef(false);
+  const { image, images, initialIndex = 0 } = props;
+  const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
+  const onClose = useRef(props.onClose);
+  onClose.current = props.onClose;
+  const [closePhone] = useState(() => () => onClose.current());
+  const [firstIndex] = useState(initialIndex);
   useEffect(() => {
-    if (!phone || opened.current) return;
-    opened.current = true;
-    const items = props.images?.length ? props.images : [props.image];
-    phone.view({ kind: "images", images: items.map(({ src, name, openUrl }) => ({ src, name, openUrl })), index: props.initialIndex ?? 0 }, props.onClose);
-  }, []);
+    phone?.view({ kind: "images", images: items.map(({ src, name, openUrl }) => ({ src, name, openUrl })), index: firstIndex }, closePhone);
+  }, [phone, items, firstIndex, closePhone]);
   return phone ? null : <PreviewDialog {...props} />;
 }
 
@@ -102,17 +105,10 @@ function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
-function followPicture(place: { items: PreviewImage[]; index: number }, items: PreviewImage[]): { items: PreviewImage[]; index: number } {
-  const shown = place.items[place.index];
-  const same = shown ? items.indexOf(shown) : -1;
-  const found = same >= 0 ? same : items.findIndex((item) => item.src === shown?.src);
-  return { items, index: found >= 0 ? found : Math.min(place.index, items.length - 1) };
-}
-
 function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDialogProps) {
   const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
   const [place, setPlace] = useState(() => ({ items, index: Math.min(Math.max(initialIndex, 0), items.length - 1) }));
-  if (place.items !== items) setPlace(followPicture(place, items));
+  if (place.items !== items) setPlace({ items, index: followPicture(place.items, place.index, items) });
   const index = Math.min(place.index, items.length - 1);
   const setIndex = (next: number) => setPlace({ items, index: next });
   const current = items[index] ?? image;
@@ -591,7 +587,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
       </div>
       {strip && (
         <div style={aboveFoot(16)} className="absolute inset-x-0 flex justify-center">
-          <div data-viewer-strip="" className="flex max-w-[90vw] gap-2 overflow-x-auto [scrollbar-width:none]">
+          <div data-viewer-strip="" className="flex max-w-[90vw] gap-1 overflow-x-auto p-0.5 [scrollbar-width:none]">
             {items.map((item, itemIndex) => (
               <button
                 key={`${itemIndex}:${item.src}`}
@@ -600,11 +596,11 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
                 aria-label={t("attach.viewMedia", { index: itemIndex + 1, count: items.length })}
                 aria-current={itemIndex === index || undefined}
                 className={cn(
-                  "size-12 shrink-0 overflow-hidden rounded-[8px] transition-opacity duration-150 ease-[ease] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                  itemIndex === index ? "border-2 border-ink p-0.5" : "border border-transparent opacity-50 hover:opacity-80",
+                  "size-14 shrink-0 overflow-hidden rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  itemIndex === index && "outline-2 -outline-offset-2 outline-ink",
                 )}
               >
-                <img src={item.src} alt="" className={cn("size-full object-cover", itemIndex === index ? "rounded-[4px]" : "rounded-[7.5px]")} />
+                <img src={item.src} alt="" className="size-full object-cover" />
               </button>
             ))}
           </div>

@@ -596,6 +596,7 @@ export function messageNeedsKatex(text: string): boolean {
  */
 interface MessageScope {
   message?: MessageAttachmentContext;
+  sourceStart: number;
   imageOffsets?: Map<number, number>;
   threads: ThreadRefsValue["threads"];
   currentBotId?: string;
@@ -607,7 +608,7 @@ export type DeliveredFiles = Readonly<Record<string, string>>;
 
 const fileName = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
 
-const MessageScopeContext = createContext<MessageScope>({ threads: [] });
+const MessageScopeContext = createContext<MessageScope>({ sourceStart: 0, threads: [] });
 
 function MarkdownCode({ node, children }: BlockProps) {
   const child: any = Array.isArray(children) ? children[0] : children;
@@ -622,7 +623,7 @@ function MarkdownCode({ node, children }: BlockProps) {
   return <CodeBlock code={code} lang={lang} initialWrap={wrap} />;
 }
 
-function markdownImageProps({ message, imageOffsets, delivered }: MessageScope, src: string, alt: unknown, openUrl: unknown, offset: number | undefined): ComponentProps<typeof MarkdownImagePreview> {
+function markdownImageProps({ message, sourceStart, imageOffsets, delivered }: MessageScope, src: string, alt: unknown, openUrl: unknown, offset: number | undefined): ComponentProps<typeof MarkdownImagePreview> {
   const filePath = localFilePath(src) ?? undefined;
   const copy = filePath && delivered && Object.hasOwn(delivered, fileName(filePath)) ? delivered[fileName(filePath)] : undefined;
   return {
@@ -632,7 +633,7 @@ function markdownImageProps({ message, imageOffsets, delivered }: MessageScope, 
     openUrl: markdownImageOpenUrl(typeof openUrl === "string" ? openUrl : src),
     filePath,
     message: filePath ? message : undefined,
-    sourceOffset: offset === undefined ? undefined : imageOffsets?.get(offset) ?? offset,
+    sourceOffset: offset === undefined ? undefined : sourceStart + (imageOffsets?.get(offset) ?? offset),
   };
 }
 
@@ -850,8 +851,9 @@ export function clearChatMarkdownCache(): void {
   markdownCache.clear();
 }
 
-function ChatMarkdownComponent({ text, message, mentionPeers = NO_MENTION_PEERS, everyone = false, mentionPerson, delivered, reveal }: {
+function ChatMarkdownComponent({ text, sourceStart = 0, message, mentionPeers = NO_MENTION_PEERS, everyone = false, mentionPerson, delivered, reveal }: {
   text: string; message?: MessageAttachmentContext;
+  sourceStart?: number;
   mentionPeers?: readonly MentionPeer[]; everyone?: boolean; mentionPerson?: MentionPerson;
   delivered?: DeliveredFiles;
   /** Words from this index on fade in (`.md-rv`), a step apart. */
@@ -890,7 +892,7 @@ function ChatMarkdownComponent({ text, message, mentionPeers = NO_MENTION_PEERS,
   };
   const markdown = reveal ? draw() : markdownCache.render(text, variant, draw);
   return (
-    <MessageScopeContext.Provider value={{ message, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
+    <MessageScopeContext.Provider value={{ message, sourceStart, imageOffsets, threads, currentBotId, delivered, mentionPeers }}>
       <MessageImageViewer>
         <div className="chat-md min-w-0 [&>:where(:not(:first-child))]:mt-2" data-revealing={reveal ? "" : undefined} style={reveal ? { "--rv-step": `${reveal.step}ms` } as CSSProperties : undefined}>{markdown}</div>
       </MessageImageViewer>
@@ -908,7 +910,7 @@ export function samePeers(previous: readonly MentionPeer[], next: readonly Menti
 }
 
 export const ChatMarkdown = memo(ChatMarkdownComponent, (previous, next) => (
-  previous.text === next.text
+  previous.text === next.text && previous.sourceStart === next.sourceStart
   && previous.reveal?.from === next.reveal?.from && previous.reveal?.step === next.reveal?.step
   && samePeers(previous.mentionPeers ?? NO_MENTION_PEERS, next.mentionPeers ?? NO_MENTION_PEERS)
   && previous.everyone === next.everyone && sameMentionPerson(previous.mentionPerson, next.mentionPerson)

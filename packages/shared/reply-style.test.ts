@@ -2,9 +2,18 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { isConversational, splitConversationalReply } from "./reply-style.ts";
 
+const texts = (text: string) => splitConversationalReply(text).map((part) => part.text);
+
 describe("splitConversationalReply", () => {
+  it("gives each part as the reply's own text at its place in the reply", () => {
+    const text = "Look:\n\n\n![a](/workspace/a.png)\n\n- one\n\n\n- two ![b](/workspace/b.png)\n\n```\nx\n\ny\n```";
+    const parts = splitConversationalReply(text);
+    expect(parts.map((part) => part.text)).toEqual(["Look:", "![a](/workspace/a.png)", "- one\n\n\n- two ![b](/workspace/b.png)", "```\nx\n\ny\n```"]);
+    for (const part of parts) expect(text.slice(part.start, part.start + part.text.length)).toBe(part.text);
+  });
+
   it("splits short paragraphs into separate messages", () => {
-    expect(splitConversationalReply("Found it.\n\nThe file is in src.\n\n\nWant me to open it?")).toEqual([
+    expect(texts("Found it.\n\nThe file is in src.\n\n\nWant me to open it?")).toEqual([
       "Found it.",
       "The file is in src.",
       "Want me to open it?",
@@ -12,20 +21,20 @@ describe("splitConversationalReply", () => {
   });
 
   it("keeps a single paragraph as one message", () => {
-    expect(splitConversationalReply("Just one line\nand its second line")).toEqual(["Just one line\nand its second line"]);
+    expect(texts("Just one line\nand its second line")).toEqual(["Just one line\nand its second line"]);
   });
 
   it("never cuts a code fence that holds blank lines", () => {
     const code = "```ts\nconst a = 1;\n\nconst b = 2;\n```";
-    expect(splitConversationalReply(`Here you go.\n\n${code}\n\nThat is it.`)).toEqual(["Here you go.", code, "That is it."]);
+    expect(texts(`Here you go.\n\n${code}\n\nThat is it.`)).toEqual(["Here you go.", code, "That is it."]);
   });
 
   it("keeps a still streaming fence in the last part", () => {
-    expect(splitConversationalReply("Done.\n\n```py\nx = 1\n\ny = 2")).toEqual(["Done.", "```py\nx = 1\n\ny = 2"]);
+    expect(texts("Done.\n\n```py\nx = 1\n\ny = 2")).toEqual(["Done.", "```py\nx = 1\n\ny = 2"]);
   });
 
   it("keeps the blocks of one loose list together", () => {
-    expect(splitConversationalReply("Two options.\n\n- first\n\n- second\n\nPick one?")).toEqual([
+    expect(texts("Two options.\n\n- first\n\n- second\n\nPick one?")).toEqual([
       "Two options.",
       "- first\n\n- second",
       "Pick one?",
@@ -33,11 +42,11 @@ describe("splitConversationalReply", () => {
   });
 
   it("keeps the indentation of an indented code block", () => {
-    expect(splitConversationalReply("Run this:\n\n    npm test\n\nDone?")).toEqual(["Run this:", "    npm test", "Done?"]);
+    expect(texts("Run this:\n\n    npm test\n\nDone?")).toEqual(["Run this:", "    npm test", "Done?"]);
   });
 
   it("returns nothing for blank text", () => {
-    expect(splitConversationalReply("  \n\n ")).toEqual([]);
+    expect(texts("  \n\n ")).toEqual([]);
   });
 });
 

@@ -1,11 +1,15 @@
 // @vitest-environment happy-dom
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, createRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
+import { splitReplyBlocks } from "@/lib/formatted-reply";
+import { messageImageTargetAt } from "../../../server/message-file";
 import { MessageImageViewer } from "./MessageImages";
+import { PlatformContext, type MobilePlatform } from "@/mobile/platform";
+import { ViewerHost } from "@/mobile/viewers/ViewerHost";
 
 const message = { threadId: "thread-1", messageId: "message-1" };
 const pictures = (count: number, at = (index: number) => `/workspace/pic-${index}.png`) =>
@@ -46,7 +50,7 @@ async function show(element: ReactNode) {
 
 const reply = (text: string) => show(createElement(ChatMarkdown, { text, message }));
 
-const visible = (element: Element) => !element.closest("[hidden]");
+const visible = (element: Element) => !element.closest("[hidden], [inert]");
 const buttons = () => [...host.querySelectorAll<HTMLElement>("[role=button], button")].filter(visible);
 const tiles = () => buttons().map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
@@ -124,6 +128,13 @@ describe("pictures in a reply", () => {
     expect(shown()).toContain("only");
   });
 
+  it("open from +N at the first picture past the third that can be shown, even when the fourth cannot", async () => {
+    await reply(pictures(5, (index) => (index === 4 ? "ftp://example.com/four.png" : `/workspace/pic-${index}.png`)));
+    await click("Open the remaining 2 images full screen");
+    expect(shown()).toContain("pic 5");
+    expect(counter()).toBe("4 of 4");
+  });
+
   it("say a picture is unavailable inside the album when its address is refused", async () => {
     await reply(pictures(3, (index) => (index === 2 ? "ftp://example.com/two.png" : `/workspace/pic-${index}.png`)));
     expect(alerts()).toEqual(["Image unavailable"]);
@@ -148,6 +159,14 @@ describe("one viewer for a whole message", () => {
     expect(shown()).toContain("alpha");
   });
 
+  it("asks for each picture by its place in the whole message when the reply is drawn in blocks", async () => {
+    const text = "![first](/workspace/first.png)\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![second](/workspace/second.png)";
+    await show(createElement(MessageImageViewer, null, ...splitReplyBlocks(text).map((block) =>
+      createElement(ChatMarkdown, { key: block.start, text: block.text, sourceStart: block.start, message }))));
+    const asked = [...host.querySelectorAll("img")].map((picture) => new URL(picture.src, "http://app.test").searchParams.get("ref"));
+    expect(asked.map((ref) => messageImageTargetAt(text, Number(ref)))).toEqual(["/workspace/first.png", "/workspace/second.png"]);
+  });
+
   it("takes in pictures that stream in while it is open and lets go of ones an edit removes", async () => {
     await reply(pictures(2));
     await click("Preview pic 1");
@@ -155,10 +174,34 @@ describe("one viewer for a whole message", () => {
     await reply(pictures(3));
     expect(counter()).toBe("1 of 3");
     expect(shown()).toContain("pic 1");
-    await reply(pictures(1));
+    await press("ArrowRight");
+    await reply("![pic 2](/workspace/pic-2.png)\n\n![pic 3](/workspace/pic-3.png)");
+    expect(counter()).toBe("1 of 2");
+    expect(shown()).toContain("pic 2");
+    await reply("![pic 2](/workspace/pic-2.png)");
     expect(viewers()).toHaveLength(1);
     expect(counter()).toBeUndefined();
-    expect(shown()).toContain("pic 1");
+    expect(shown()).toContain("pic 2");
+  });
+
+  it("stays on the picture it shows by its file when two share a name and another arrives before them", async () => {
+    const shot = (path: string) => ({ path, name: "shot", private: true });
+    const gallery = (images: Array<ReturnType<typeof shot>>) => show(createElement(AttachmentGallery, { images, message }));
+    await gallery([shot("/workspace/first.png"), shot("/workspace/second.png")]);
+    await click("Preview shot");
+    await press("ArrowRight");
+    expect(counter()).toBe("2 of 2");
+    await gallery([shot("/workspace/new.png"), shot("/workspace/first.png"), shot("/workspace/second.png")]);
+    expect(counter()).toBe("3 of 3");
+  });
+
+  it("stays shut when pictures come back after an edit took every one away", async () => {
+    await reply(pictures(2));
+    await click("Preview pic 1");
+    await reply("No pictures after all.");
+    expect(viewers()).toHaveLength(0);
+    await reply(pictures(2));
+    expect(viewers()).toHaveLength(0);
   });
 
   it("keeps the first picture in place when a second one streams in", async () => {
@@ -169,12 +212,42 @@ describe("one viewer for a whole message", () => {
   });
 });
 
+describe("attached pictures under a reply's text", () => {
+  it("form the same album with +N instead of a row of thumbnails", async () => {
+    const images = Array.from({ length: 10 }, (_, index) => `/workspace/pic-${index + 1}.png`);
+    await show(createElement(AttachmentGallery, { images, message, beneath: true }));
+    expect(tiles()).toEqual(["Preview pic-1.png", "Preview pic-2.png", "Preview pic-3.png", "Open the remaining 7 images full screen"]);
+    expect(host.textContent).toContain("+6");
+    await click("Open the remaining 7 images full screen");
+    expect(counter()).toBe("4 of 10");
+  });
+});
+
+describe("the phone's full screen viewer", () => {
+  const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
+  const phoneCounter = () => [...document.querySelectorAll("[data-image-viewer] *")].map((node) => node.textContent).find((text) => /^\d+ of \d+$/.test(text ?? ""));
+  const phone = (text: string) => show(createElement(PlatformContext.Provider, { value: platform },
+    createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
+    createElement(ChatMarkdown, { text, message })));
+
+  it("takes in pictures that stream in and lets go of removed ones while it is open, staying on the one shown", async () => {
+    await phone(pictures(2));
+    await click("Preview pic 2");
+    expect(phoneCounter()).toBe("2 of 2");
+    await phone(pictures(3));
+    expect(phoneCounter()).toBe("2 of 3");
+    await phone("![pic 2](/workspace/pic-2.png)\n\n![pic 3](/workspace/pic-3.png)");
+    expect(phoneCounter()).toBe("1 of 2");
+    expect(shown()).toContain("pic 2");
+  });
+});
+
 describe("pictures from other sites", () => {
   const external = (tag: string) => (index: number) => `https://example.com/${tag}/${index}.png`;
 
   it("load together from the album, folded ones included, and stay loaded as the reply grows", async () => {
     await reply(pictures(6, external("album")));
-    expect(tiles()).toEqual(["Load images"]);
+    expect(tiles()).toEqual(["Open the remaining 3 images full screen", "Load images"]);
     await click("Load images");
     await loaded();
     expect(tiles()).toEqual(["Preview pic 1", "Preview pic 2", "Preview pic 3", "Open the remaining 3 images full screen"]);
