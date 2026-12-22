@@ -12,7 +12,7 @@ const design = (revision: number): Design => ({
 let isAway: boolean, asked: number, arrived: string[];
 function shown() {
   const held = new Set<string>();
-  const files = { has: (file: string) => held.has(file), add: (file: string) => { held.add(file); } } as DrawingFiles;
+  const files = { has: (file: string) => held.has(file), add: (file: string) => { held.add(file); } } as Partial<DrawingFiles> as DrawingFiles;
   return bringFiles(files, async () => {
     asked += 1;
     if (isAway) throw new Error("no connection");

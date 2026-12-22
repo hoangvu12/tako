@@ -387,6 +387,7 @@ export function holdTako(who: string, options: { state: MarkState; paint: TakoPa
         return;
       }
       live.asleep = true;
+      live.inBeat = false;
       live.leaving = setTimeout(() => {
         live.node.remove();
         lives.delete(who);

@@ -30,7 +30,6 @@ const READERS: Partial<Record<keyof typeof DESIGN_VALUE_KINDS, (text: string) =>
   viewBox,
 };
 
-/** The value as it is stored, `undefined` where CSS has a word for not setting it, and `null` when a Design doesn't support it. */
 function stored(property: DesignProperty, value: unknown): Stored | undefined | null {
   const kind: DesignValueKind = DESIGN_PROPERTIES[property], read = typeof kind === "string" ? READERS[kind] : undefined;
   if (!read) return cssValue(property, value);

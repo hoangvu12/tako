@@ -18,7 +18,7 @@ import { createUniqueNames, fileName, webName } from "./names.ts";
 import { STYLES_FILE, stylesFor } from "./page.ts";
 
 export interface ExportOrder { format: DesignExportFormat; scale: DesignExportScale; node?: string }
-export interface ExportedFile { name: string; bytes: Uint8Array | string; /** Only on the file a Screen became. */ screen?: { w?: number; h?: number } }
+export interface ExportedFile { name: string; bytes: Uint8Array | string; screen?: { w?: number; h?: number } }
 
 const SCREEN_MS = 120_000;
 const FILES = "files";

@@ -25,7 +25,6 @@ function NumberOrCrosshair({ number }: { number: number | null }) {
   );
 }
 
-/** The parts of a page or Design the person pointed at, waiting to go with their next message. */
 export function PointedChips({ threadId }: { threadId: string }) {
   const chips = usePointedChips(threadId);
   if (!chips.length) return null;

@@ -13,14 +13,12 @@ export function withDifference<Changed extends DesignDifference>(node: Changed, 
   return { ...node, ...values, ...(changes && { changes: together(node.changes, changes) }) };
 }
 
-/** What a placement draws outermost, under its own id. `changes` still has what looks different inside, and `children` the ids in the Shared part. */
 export function outermostOf(nodes: Nodes, node: DesignNode): DesignNode {
   if (node.type !== "part") return node;
   const { type: _type, part, ...own } = node;
   return withDifference(outermostOf(nodes, nodes[part!]!), own);
 }
 
-/** Every node a placement draws. One inside it has the id `b3-a6`: a6 of the Shared part, as it is in the placement b3. */
 export function nodesOfPlacement(nodes: Nodes, placement: DesignNode): DesignNode[] {
   const { changes = {}, ...outermost } = outermostOf(nodes, placement);
   const idHere = (id: string) => `${placement.id}-${id}`;
@@ -60,10 +58,6 @@ function madeOnce(node: DesignNode, from: readonly unknown[], make: () => readon
 const NO_VARIABLES: DesignVariables = {};
 const plainDesigns = new WeakMap<Design, Design>();
 
-/**
- * The same Design in nodes that can be laid out and drawn: every placement written out, every named value filled in, and no Shared parts.
- * Nodes that come out the same as for an earlier state of the Design are the same objects.
- */
 export function plainDesign(design: Design): Design {
   const { parts, variables = NO_VARIABLES, ...rest } = design;
   if (!parts && variables === NO_VARIABLES) return design;
@@ -94,5 +88,4 @@ export function plainDesign(design: Design): Design {
   return plain;
 }
 
-/** `plainDesign` with the nodes of the Shared parts in it too, under their own ids. */
 export const plainDesignWithParts = (design: Design): Design => plainDesign({ ...design, parts: [] });

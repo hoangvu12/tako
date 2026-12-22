@@ -9,10 +9,7 @@ export type ReachOf = (placed: PlacedNode) => Reach;
 const lookOf = ({ node }: PlacedNode) => node as DesignValues;
 const overlap = ([left, top, right, bottom]: Reach, [l, t, r, b]: Reach) => left < r && l < right && top < b && t < bottom;
 
-/**
- * A Design draws what comes later over what came before. A browser draws whatever is positioned, see-through, turned or blurred
- * over its plain neighbours, also later ones. This finds the few nodes that need a word more in CSS to come out as in the Design.
- */
+/** A browser draws whatever is positioned, see-through, turned or blurred over its plain neighbours, also later ones. */
 export function inPaintOrder(screen: PlacedNode, reachOf: ReachOf): ReadonlyMap<DesignNode, Declaration[]> {
   const more = new Map<DesignNode, Declaration[]>();
 

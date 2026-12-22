@@ -5,7 +5,7 @@ export interface Sheet extends Size {
   labelPlaces: Array<{ x: number; y: number; w: number }>;
 }
 
-/** Claude's API (2026) shrinks an image past 1568 pixels on its longer side or about 1.2 megapixels before the model sees it. */
+/** Every Claude model sees an image within these limits as it was sent. The newest ones take larger images, older ones get them shrunk. */
 const MOST_SIDE = 1568;
 const MOST_PIXELS = 1_200_000;
 const MOST_SCALE = 2;

@@ -27,7 +27,6 @@ export interface DesignDeletedFrame { kind: "design.deleted"; botId: string; des
 
 export type DesignFrame = DesignChangedFrame | DesignDeletedFrame;
 
-/** The Design after `frame`: the same object when the frame has nothing new for it, and `null` when a change in between is missing, so it has to be fetched again. Nodes that didn't change keep their identity. */
 export function designAfter(design: Design, { design: now, change }: DesignChangedFrame): Design | null {
   if (now.id !== design.id || now.revision <= design.revision) return design;
   if (now.revision > design.revision + 1 || !change) return null;

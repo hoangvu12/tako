@@ -1,4 +1,3 @@
-// The parts of a bot's page or Design the person pointed at, waiting in the composer for their next message.
 import { useSyncExternalStore } from "react";
 import { POINT_LIMITS, type PointedElement } from "../../../../packages/shared/app-frame/point";
 import { isDesignPick, type DesignPick, type Pointed } from "../../../../packages/shared/design/pick";
@@ -36,7 +35,6 @@ export function usePointedChips(threadId: string): readonly PointedChip[] {
 const highestIn = (list: readonly PointedChip[]) => Math.max(0, ...list.map(({ number }) => number));
 const partOf = (at: PointedAt) => (isDesignPick(at) ? `${at.designId} ${at.node}` : `${at.appId} ${at.selector}`);
 
-/** The same part picked twice stays one chip with its number; past the limit the oldest goes. */
 export function addPointedChip(threadId: string, at: PointedAt, replaces: (chip: PointedChip) => boolean = () => false): void {
   const list = pointedChips(threadId), same = list.find((each) => partOf(each) === partOf(at));
   const kept = list.filter((each) => each === same || !replaces(each));

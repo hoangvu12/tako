@@ -23,7 +23,6 @@ function backgroundOf(node: DesignNode, urlOf: UrlOf): Declaration[] {
   return layers.length ? [["background", layers.join(", ")]] : [];
 }
 
-/** What a node says about its look, in CSS. Its font files, and the shape of an icon or a path, are written elsewhere. */
 export function declarationsOf(node: DesignNode, urlOf: UrlOf): Declaration[] {
   const own = (Object.keys(DESIGN_PROPERTIES) as DesignProperty[]).filter((property) => node[property] !== undefined && !WRITTEN_ELSEWHERE.has(property));
   return [

@@ -16,7 +16,6 @@ import type { RendererPage } from "./testing/renderer-page";
 const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the design renderer e2e: no Chrome at DUSK_CDP_CHROME");
 const names = Object.keys(SAMPLES);
-/** A graphics card smooths their edges in its own way. */
 const CURVES = new Set(["icons", "paths", "placedMedia", "dressedMedia"]);
 const NO_SERVER = "http://127.0.0.1:1";
 const GEIST_MONO = join(import.meta.dirname, "../../../../../node_modules", BUNDLED_FONTS["geist-mono-latin"]!);

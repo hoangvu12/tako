@@ -53,7 +53,6 @@ export function drawInsetShadows(pen: Pen, { inner }: Box, shadows: readonly Sha
   });
 }
 
-/** Under a solid border it ends halfway, so its colour doesn't show around the edge. */
 export function backgroundShape({ isOpaque }: Pen, { outer, sides }: Box): Shape {
   const underBorder = sides.every((side) => side?.style === "solid" && isOpaque(side.color));
   return underBorder ? shrunk(outer, sides.map((side) => side!.width / 2) as Four) : outer;

@@ -125,8 +125,8 @@ export function useCanvasView(surface: RefObject<HTMLElement | null>) {
         const now = { x: event.clientX, y: event.clientY };
         const from = pressed.current;
         const other = [...fingers.current].find(([id]) => id !== event.pointerId)?.[1];
-        if (from && !other && Math.hypot(now.x - from.x, now.y - from.y) < DRAG_FROM) return;
-        // taken only once it is a drag, so a press on a Screen's name still clicks it
+        const isStillAPress = from && !other && Math.hypot(now.x - from.x, now.y - from.y) < DRAG_FROM;
+        if (isStillAPress) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         pressed.current = null;
         setDragging(true);

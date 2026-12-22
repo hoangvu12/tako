@@ -1,6 +1,3 @@
-// What the person pointed at in a bot's page or Design, handed to the bot with their message. Every field of a page's
-// part is the page's own word (its scripts can describe any element any way), so it reaches the model only inside a
-// records block.
 import { z } from "zod";
 
 import { numbersOf, POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";

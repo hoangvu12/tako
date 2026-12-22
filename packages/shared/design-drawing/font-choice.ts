@@ -135,7 +135,6 @@ export function chooseFonts(design: Design, sheetOf: SheetOf): { changed: string
     changed.push(id);
   }
 
-  /** Letters are in the innermost texts. The outermost one's own font is as high as its lines are at least. */
   function chooseIn(id: string, around?: Letters): void {
     const node = design.nodes[id]!, look = lettersOf(node, around);
     const words = node.children ? "" : wordsAsDrawn(node, look);

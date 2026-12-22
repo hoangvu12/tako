@@ -124,7 +124,7 @@ const page = {
   async open(withTiles = false): Promise<void> {
     document.body.replaceChildren();
     canvas = addCanvas(300, 150);
-    const options = { onBoxesChanged: () => { timesTold += 1; } };
+    const options = { onScreenBoxesChanged: () => { timesTold += 1; } };
     renderer = withTiles ? await openTunedRenderer(canvas, { tiled: () => true }, options) : await openRenderer(canvas, options);
   },
 

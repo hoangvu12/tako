@@ -9,7 +9,7 @@ export function useRenderer(drawing: RefObject<HTMLCanvasElement | null>): { ren
   useEffect(() => {
     let wanted = true;
     let opened: DesignRenderer | null = null;
-    openRenderer(drawing.current!, { onBoxesChanged: readBoxesAgain }).then((next) => {
+    openRenderer(drawing.current!, { onScreenBoxesChanged: readBoxesAgain }).then((next) => {
       if (!wanted) { next.close(); return; }
       opened = next;
       setRenderer(next);

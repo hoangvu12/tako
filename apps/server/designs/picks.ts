@@ -125,7 +125,7 @@ export function createPicks(designs: Pick<DesignStore, "design">) {
       inViewBySend.set(sendId, data);
       if (inViewBySend.size > MOST_REMEMBERED) inViewBySend.delete(inViewBySend.keys().next().value!);
     },
-    /** What the person pointed at or had in view with these lines, as it is now. Security invariant: a Design's words reach the model only through recordsBlock. */
+    /** Security invariant: a Design's words reach the model only through recordsBlock. */
     note(botId: string, lines: readonly Line[]): string {
       return lines.map((line) => {
         const note = noteOnLine(botId, line);

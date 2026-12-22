@@ -6,7 +6,7 @@ import { isKept, svgItWasDrawnFrom } from "../kept-files.ts";
 const LETTERS_ONLY_A_BROWSER_DRAWS = /<(?:text|foreignObject)[\s>]/i;
 const PNG_WIDTH_AT = 16;
 
-interface PageImage { bytes?: Buffer | string; extension: string; /** When it has more than its size says. */ pixelsAcross?: number }
+interface PageImage { bytes?: Buffer | string; extension: string; pixelsAcross?: number }
 
 /** Scales like a bitmap: a browser fits the drawing of a bare SVG into its box, and gives one without a size its own. */
 const sized = (svg: string, { w, h }: { w: number; h: number }) =>

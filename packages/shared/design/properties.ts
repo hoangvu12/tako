@@ -1,4 +1,3 @@
-/** What the values of a kind look like. Errors and the command guide say it in these words. */
 export const DESIGN_VALUE_KINDS = {
   size: 'a number of pixels, a percentage such as "50%", or "auto"',
   limit: 'a number of pixels, or a percentage such as "50%"',
@@ -42,7 +41,6 @@ export type DesignValueKind = keyof typeof DESIGN_VALUE_KINDS | readonly string[
 const ALONG = ["flex-start", "center", "flex-end", "space-between", "space-around", "space-evenly"] as const;
 const ACROSS = ["stretch", "flex-start", "center", "flex-end"] as const;
 
-/** Every CSS property a Design supports. The check, the layout, the drawing and the command guide all read this table. */
 export const DESIGN_PROPERTIES = {
   position: ["relative", "absolute"],
   left: "offset",
@@ -127,7 +125,6 @@ export type DesignProperty = keyof typeof DESIGN_PROPERTIES;
 
 export const isProperty = (name: string): name is DesignProperty => Object.hasOwn(DESIGN_PROPERTIES, name);
 
-/** Where a node is: a Screen lies on the Canvas, an inner text inside another text, and everything else inside a Screen. */
 export type DesignPlace = "screen" | "frame" | "text" | "innerText" | "image" | "icon" | "path";
 
 const places = <Property extends DesignProperty>(on: readonly DesignPlace[], ...properties: Property[]) =>
@@ -135,7 +132,6 @@ const places = <Property extends DesignProperty>(on: readonly DesignPlace[], ...
 
 const IN_A_FRAME = ["frame", "text", "image", "icon", "path"] as const;
 
-/** The places a property counts in, as CSS has it. Anywhere else it is an error. */
 export const DESIGN_PROPERTY_PLACES: Record<DesignProperty, readonly DesignPlace[]> = {
   ...places(["screen", ...IN_A_FRAME], "left", "top", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight", "position", "opacity"),
   ...places(IN_A_FRAME, "right", "bottom", "zIndex", "margin", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "justifySelf", "gridColumn", "gridRow", "filter", "transform"),
@@ -154,5 +150,4 @@ export const DESIGN_PROPERTY_PLACES: Record<DesignProperty, readonly DesignPlace
   ...places(["icon", "path"], "strokeWidth"),
 };
 
-/** What a node can't be drawn without. */
 export const NEEDED: Partial<Record<DesignPlace, readonly DesignProperty[]>> = { image: ["src"], icon: ["icon"], path: ["d", "viewBox"] };

@@ -89,7 +89,6 @@ const READERS: Partial<Record<keyof typeof DESIGN_VALUE_KINDS, Reader>> = {
 
 const SAME_WORDS = new Map([["start", ["flex-start", "left"]], ["end", ["flex-end", "right"]], ["dense", ["row dense"]]]);
 
-/** A CSS value in the one form a Design keeps, `undefined` where CSS has a word for not setting it, and `null` when a Design doesn't support it. */
 export function cssValue(property: DesignProperty, value: unknown): Stored | undefined | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const text = String(value).trim(), kind: DesignValueKind = DESIGN_PROPERTIES[property];

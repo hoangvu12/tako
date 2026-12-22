@@ -36,7 +36,6 @@ function componentIn(text: string): GridTemplateComponent | null {
 const fixed = (size: MaxTrackSizingFunction) => (typeof size === "number" || size.endsWith("%")) && parseFloat(String(size)) >= 1;
 const asManyAsFit = (track: GridTemplateComponent) => "count" in track && typeof track.count === "string";
 
-/** CSS takes one "auto-fill" or "auto-fit", and then only sizes it can count with: each at least 1 pixel or percent somewhere. */
 export function tracksIn(text: string): Tracks | null {
   const tracks = all(split(text, " ").map(componentIn));
   if (!tracks?.some(asManyAsFit)) return tracks;

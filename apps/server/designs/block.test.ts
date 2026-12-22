@@ -17,7 +17,7 @@ async function drawn(...blocks: string[]): Promise<{ design: Design; said: strin
     touched = result.change?.touched ?? [];
     screens = result.change?.screens.map(({ name }) => name) ?? [];
   }
-  return { design, said, touched };
+  return { design, said, touched, screens };
 }
 
 async function refused(code: string): Promise<string> {

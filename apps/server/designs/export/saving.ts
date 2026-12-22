@@ -5,7 +5,6 @@ import type { ExportedFile } from "./exporter.ts";
 export type ExportedFiles = AsyncIterable<ExportedFile> | Iterable<ExportedFile>;
 export interface SavedScreen { name: string; w?: number; h?: number }
 
-/** Null when it was no longer wanted before all of it was there. */
 export async function saveIn(folder: string, files: ExportedFiles, isWanted: () => boolean, saved?: (screens: number) => void): Promise<SavedScreen[] | null> {
   const screens: SavedScreen[] = [];
   for await (const { name, bytes, screen } of files) {

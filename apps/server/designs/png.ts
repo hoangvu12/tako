@@ -14,7 +14,6 @@ function drawn<Read>(CK: CanvasKit, { w, h }: { w: number; h: number }, draw: (c
   }
 }
 
-/** The ready-made CanvasKit has no encoder for anything but PNG. */
 export const pngOf = (CK: CanvasKit, size: { w: number; h: number }, draw: (canvas: Canvas) => void): Uint8Array<ArrayBuffer> =>
   drawn(CK, size, draw, (image) => Uint8Array.from(image.encodeToBytes()!));
 

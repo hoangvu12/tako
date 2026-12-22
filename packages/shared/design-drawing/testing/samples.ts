@@ -220,12 +220,6 @@ export const SAMPLES: Record<string, Design> = {
 };
 
 export const ALLOWED_DIFFERENCES: Record<"betweenDrawings" | "fromAWebPage", Record<string, number>> = {
-  /** Thin lines between two pixels: WebGL shades them a little differently. */
   betweenDrawings: { borders: 0.003, dashes: 0.004 },
-  /**
-   * Underlines: up to a pixel lower than a browser's, softer, and through the tails of letters.
-   * Images and borders that end between two pixels: a browser moves their edges to whole ones.
-   * Thin slanted lines of small letters: a browser smooths them a little more.
-   */
   fromAWebPage: { lettering: 0.001, spans: 0.001, placedMedia: 0.001, italics: 0.0002 },
 };

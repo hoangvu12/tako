@@ -13,19 +13,15 @@ export interface DesignView { x: number; y: number; zoom: number }
 
 export interface DesignBox { x: number; y: number; w: number; h: number }
 
-/** A Design is never changed in place: a changed one comes as another object. Its images and fonts come by themselves. */
 export interface DesignRenderer {
-  /** Where each Screen is on the Canvas, after layout. */
   screens(design: Design): Map<string, DesignBox>;
-  /** `view` is the Canvas point at the top left corner, and CSS pixels per Canvas pixel. */
   draw(design: Design, view: DesignView): void;
   parts(design: Design, screen: string): SeenPart;
   close(): void;
 }
 
 export interface RendererOptions {
-  /** A font that came late changed the box of a Screen: `screens` gives the new ones. */
-  onBoxesChanged?(): void;
+  onScreenBoxesChanged?(): void;
 }
 
 const NODE_MODULES = "../../../../../node_modules/";
@@ -81,12 +77,12 @@ function returnEngine(): void {
 
 export const openRenderer = (canvas: HTMLCanvasElement, options?: RendererOptions): Promise<DesignRenderer> => openTunedRenderer(canvas, {}, options);
 
-export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Partial<Tuning>, { onBoxesChanged }: RendererOptions = {}): Promise<DesignRenderer> {
+export async function openTunedRenderer(canvas: HTMLCanvasElement, tuning: Partial<Tuning>, { onScreenBoxesChanged }: RendererOptions = {}): Promise<DesignRenderer> {
   const { CK, texts, openFrames, TUNING, partsOf } = await borrowEngine().catch((error: unknown) => {
     returnEngine();
     throw error;
   });
-  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, onBoxesChanged);
+  const frames = openFrames(CK, texts, canvas, { ...TUNING, ...tuning }, onScreenBoxesChanged);
   const files = bringFiles(texts.files, readFile, frames.drawAgainWith);
   return {
     screens(design) {

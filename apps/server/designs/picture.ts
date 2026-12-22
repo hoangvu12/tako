@@ -11,7 +11,6 @@ export interface ImageLook { w: number; h: number; svgAsPng?: Uint8Array }
 
 export const paint = createPainter();
 
-/** One picture of the named Screens as they lie on the Canvas, its longer side at most `maxSide` pixels. */
 export async function pictureOf(design: Design, { screens, maxSide, folder = "" }: { screens: readonly string[]; maxSide: number; folder?: string }): Promise<DesignPicture> {
   const wanted = design.screens.filter((id) => screens.includes(id));
   if (!wanted.length) throw new Error("The Design has none of these Screens.");

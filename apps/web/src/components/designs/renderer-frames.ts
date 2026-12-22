@@ -56,7 +56,7 @@ export interface Frames extends Omit<DesignRenderer, "parts"> {
   drawAgainWith(files: ReadonlySet<string>): void;
 }
 
-export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, onBoxesChanged?: RendererOptions["onBoxesChanged"]): Frames {
+export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElement, tuning: Tuning, onScreenBoxesChanged?: RendererOptions["onScreenBoxesChanged"]): Frames {
   const shown = canvas.getContext("bitmaprenderer")!;
   const screens = createScreens(CK, texts);
   const tiles = createTiles(CK, screens.pictureOf);
@@ -138,7 +138,7 @@ export function openFrames(CK: CanvasKit, texts: Texts, canvas: HTMLCanvasElemen
       shown.transferFromImageBitmap(image);
     }
     if (!progress.isDone) next = requestAnimationFrame(goOn);
-    if (screens.takeBoxesChanged()) onBoxesChanged?.();
+    if (screens.takeBoxesChanged()) onScreenBoxesChanged?.();
   }
 
   function goOn(frameStart: number): void {

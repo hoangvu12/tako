@@ -9,6 +9,7 @@ import type { DesignValues } from "./values.ts";
 
 /** Chrome and Safari place lines in 64ths of a pixel, Skia rounds their height to a whole unit: paragraphs are 64 times as large. */
 const UNITS = 64;
+const ROUNDING_SLACK = 1;
 /** Skia draws no letters larger than this, it only sets them further apart. */
 const LARGEST_FONT_SIZE = 16384;
 const ANY_WIDTH = 1e9;
@@ -141,8 +142,7 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
     return text;
   }
 
-  /** A unit wider than asked, so a width that lost its last bits in the layout doesn't push a word to the next line. */
-  const breakLines = (paragraph: Paragraph, { units, wraps, widest }: SetText, width: number) => paragraph.layout((wraps ? width : Math.max(width, widest)) * units + 1);
+  const breakLines = (paragraph: Paragraph, { units, wraps, widest }: SetText, width: number) => paragraph.layout((wraps ? width : Math.max(width, widest)) * units + ROUNDING_SLACK);
 
   function heightOf({ paragraph, units, mostLines, evenLineHeight }: SetText): number {
     if (evenLineHeight !== undefined) return Math.min(paragraph.getNumberOfLines(), mostLines) * evenLineHeight;
@@ -159,7 +159,7 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       const cut = cutAfter(runs, kept);
       cut.push({ text: "…", letters: (cut.findLast((run) => run.text) ?? runs[0]!).letters });
       const shorter = setAgain(cut);
-      shorter.layout(width * units + 1);
+      shorter.layout(width * units + ROUNDING_SLACK);
       if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return shorter;
       kept -= 1;
     }
