@@ -41,7 +41,7 @@ The person watches while you draw, so:
   hours of a real place: look it up or leave it out. The same fact is the same on every Screen, and a total is the sum
   of its parts.
 - **Look at the whole** before you say it is done, with `checking.md`, and fix what is broken.
-- **Say it is done** in a sentence or two: what you drew and what you decided for them.
+- **Say it is done**: what you drew, what you decided for them and what you made up. The fixes on the way stay out of it.
 
 For a change, read the part they mean, change only that, then look at the whole again. If you see something else worth
 changing, say so and leave it.

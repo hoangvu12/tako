@@ -41,7 +41,7 @@ export const DESIGN_TOOL_DEFINITIONS = [
         bot: { type: "string", description: "Another bot, by name or id." },
         design: { type: "string", description: "A Design's id or name." },
         node: { type: "string", description: "A node's id." },
-        show: { type: "string", enum: ["nodes", "sizes", "picture"], description: "nodes if left out." },
+        show: { type: "string", enum: ["nodes", "sizes", "picture"], description: "nodes (if left out): every node with its properties; sizes: the place and size of each, with all warnings; picture: an image." },
       },
     },
   },
