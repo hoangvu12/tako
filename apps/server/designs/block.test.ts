@@ -133,6 +133,12 @@ describe("commands", () => {
     expect(JSON.parse(said.replace("Returned: ", ""))).toEqual(["lucide:arrow-right", "lucide:arrow-right", "phosphor:house-bold", "phosphor:github-logo"].map((icon) => ({ type: "icon", icon })));
   });
 
+  it("draws another icon once its name is changed", async () => {
+    const { design } = await drawn(`const id = Insert("canvas", { type: "frame", children: [{ type: "icon", icon: "lucide:x" }, { type: "icon", icon: "lucide:menu" }] }); Update(Get(id).children[0].id, { icon: "lucide:menu" });`);
+    const [changed, menu] = Object.values(design.nodes).filter(({ type }) => type === "icon");
+    expect(changed!.outline).toBe(menu!.outline);
+  });
+
   it("puts a gradient in the place of an image, and takes an image away with nothing in its place", async () => {
     const { said } = await drawn(`
       const id = Insert("canvas", { type: "frame", background: "white", backgroundImage: "url(sky.jpg)" });

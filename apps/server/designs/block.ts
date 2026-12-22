@@ -37,7 +37,11 @@ export interface BlockChange {
   keptFiles: string[];
 }
 
-export type BlockResult = { ok: false; error: string; uncopied?: Uncopied } | { ok: true; said: string; name: string; revision: number; change: BlockChange | null };
+export type NodeOrWholeDesign = string | null;
+
+export type BlockResult =
+  | { ok: false; error: string; uncopied?: Uncopied }
+  | { ok: true; said: string; name: string; revision: number; pictures: NodeOrWholeDesign[]; change: BlockChange | null };
 export type BlockReply = { ready: true } | BlockResult;
 
 let running = 0;

@@ -26,6 +26,8 @@ export function keptFilesOf(design: Design): Set<string> {
   return new Set([...files.filter(isKeptImage), ...fonts, ...fonts.map(sheetFileOfFont)]);
 }
 
+export const filesFolder = (dir: string, botId: string): string => join(dir, botId, "files");
+
 export class KeptFiles {
   readonly #dir: string;
 
@@ -34,7 +36,7 @@ export class KeptFiles {
   }
 
   folder(botId: string): string {
-    return join(this.#dir, botId, "files");
+    return filesFolder(this.#dir, botId);
   }
 
   botsWithFiles(): string[] {

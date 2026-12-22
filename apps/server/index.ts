@@ -9,7 +9,7 @@ import { existsSync, realpathSync, rmSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { rm as removeDirectory } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputBytes, savedOutputText, saveToolOutput } from "./tool-output.ts";
+import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savedOutputBytes, savedOutputText, savePictureOutput, saveToolOutput } from "./tool-output.ts";
 import { FILE_MAX_BYTES } from "./tool-output-file.ts";
 import { scratchRoot, touchScratchFolder, sweepScratchFolders } from "./scratch-folders.ts";
 import { basename, join } from "node:path";
@@ -5079,6 +5079,7 @@ const logDecided = ({ asked, ...row }: ActionDecision) => appendDecision(DATA_DI
 const designs = createDesigns({
   dataDir: DATA_DIR, store, busy: threadBusy, leftWorking: workingDesignCards(), hasWorkLeft: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId) || cutOffContinue.carryOnPending(threadId) || hasQueuedSteeredMessages(botId, threadId) || resultWakes.waiting(threadId) || threadResults.owed(threadId),
   stopped: (threadId, turnId) => personStops.stopped(threadId, turnId),
+  fileUnlessSeen: ({ botId, threadId }, png) => runningTurnInstance(store.bot(botId), threadId)?.adapter.capabilities.nativeImageInput ? null : savePictureOutput({ botId, threadId }, png),
   keepsDesigns: (botId) => movedOut.get(botId) !== null, otherDeviceOf: (botId) => runsHere(botId) ? null : teammateAway(botId)?.device ?? "another device", botsHere: () => botsHere(), botAnywhere: teammateWho, botNamed: async (from, raw) => (await botDirectory.resolver(from, placesElsewhere.explain, () => null))(raw),
   chat: (botId, threadId) => { const chat = connectorThread(botId, threadId); return chat && (chat.group ? "room" : "own"); },
   fromOutside: outsideDrivenThread, broadcast: (frame) => broadcast({ ...frame }), cardsOf: designCards, decided: logDecided,

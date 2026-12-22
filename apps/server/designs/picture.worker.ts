@@ -5,13 +5,16 @@ import { parentPort } from "node:worker_threads";
 import type { Resvg as ResvgClass } from "@resvg/resvg-js";
 import type { CanvasKitInitOptions, CanvasKit } from "canvaskit-wasm";
 import { initSync } from "taffy-layout/wasm";
+import type { Design } from "../../../packages/shared/design/design.ts";
 import { createFiles, filesOf } from "../../../packages/shared/design-drawing/files.ts";
 import { INTER, isBundled } from "../../../packages/shared/design-drawing/fonts.ts";
 import { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
 import { createTexts } from "../../../packages/shared/design-drawing/text.ts";
 import { drawingBytes, drawingFile } from "./drawing-files.ts";
 import { isKept } from "./kept-files.ts";
-import type { ImageLook, LookJob, PainterReply, PictureJob, PictureReply } from "./picture.ts";
+import type { ImageLook, LookJob, PictureJob, PictureReply } from "./picture.ts";
+import { pngOf } from "./png.ts";
+import { createViews, type ViewJob, type ViewReply } from "./view-jobs.ts";
 
 const SVG_SIDE = 2048;
 
@@ -21,9 +24,11 @@ const CK = await startCanvasKit({ locateFile: () => drawingFile("canvaskit-wasm/
 initSync({ module: drawingBytes("taffy-layout/pkg/taffy_wasm_bg.wasm") });
 const files = createFiles(CK);
 files.add(INTER, drawingBytes(INTER));
-const screens = createScreens(CK, createTexts(CK, files));
+const texts = createTexts(CK, files);
+const screens = createScreens(CK, texts);
+const viewed = createViews(CK, screens, texts, load);
 
-function load({ design, folder }: PictureJob): void {
+function load(design: Design, folder: string): void {
   const needed = new Set(Object.values(design.nodes).flatMap(filesOf));
   files.dropImagesExcept(needed);
   for (const file of needed) {
@@ -59,26 +64,23 @@ function draw({ design, maxSide }: PictureJob): PictureReply {
   const right = Math.max(...drawn.map(({ boxOnCanvas }) => boxOnCanvas.x + boxOnCanvas.w)), bottom = Math.max(...drawn.map(({ boxOnCanvas }) => boxOnCanvas.y + boxOnCanvas.h));
   const scale = maxSide / Math.max(1, right - left, bottom - top);
   const w = Math.max(1, Math.round((right - left) * scale)), h = Math.max(1, Math.round((bottom - top) * scale));
-  const surface = CK.MakeSurface(w, h)!;
-  const canvas = surface.getCanvas();
-  canvas.scale(scale, scale);
-  for (const { boxOnCanvas, drawing } of drawn) {
-    canvas.save();
-    canvas.translate(boxOnCanvas.x - left, boxOnCanvas.y - top);
-    canvas.drawPicture(drawing);
-    canvas.restore();
-  }
-  const image = surface.makeImageSnapshot();
-  const bytes = Uint8Array.from(image.encodeToBytes()!);
-  image.delete();
-  surface.dispose();
+  const bytes = pngOf(CK, { w, h }, (canvas) => {
+    canvas.scale(scale, scale);
+    for (const { boxOnCanvas, drawing } of drawn) {
+      canvas.save();
+      canvas.translate(boxOnCanvas.x - left, boxOnCanvas.y - top);
+      canvas.drawPicture(drawing);
+      canvas.restore();
+    }
+  });
   return { bytes, w, h };
 }
 
-parentPort!.on("message", (job: PictureJob | LookJob) => {
-  if (!("design" in job)) return parentPort!.postMessage({ look: lookAt(job) } satisfies PainterReply);
-  load(job);
+parentPort!.on("message", (job: PictureJob | LookJob | ViewJob) => {
+  if ("view" in job) return parentPort!.postMessage(viewed(job) satisfies ViewReply);
+  if (!("design" in job)) return parentPort!.postMessage(lookAt(job) satisfies ImageLook | null);
+  load(job.design, job.folder);
   const picture = draw(job);
-  parentPort!.postMessage({ picture } satisfies PainterReply, [picture.bytes.buffer]);
+  parentPort!.postMessage(picture satisfies PictureReply, [picture.bytes.buffer]);
 });
-parentPort!.postMessage({ ready: true } satisfies PainterReply);
+parentPort!.postMessage({ ready: true });

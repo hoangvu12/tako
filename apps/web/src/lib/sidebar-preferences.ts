@@ -43,10 +43,11 @@ export function saveSidebarDensity(
 }
 
 let densitySessionChoice: SidebarDensity | undefined;
+let borrowedDensity: SidebarDensity | undefined;
 const densityListeners = new Set<() => void>();
 
 function currentSidebarDensity(): SidebarDensity {
-  return densitySessionChoice ?? loadSidebarDensity();
+  return borrowedDensity ?? densitySessionChoice ?? loadSidebarDensity();
 }
 
 function notifyDensity() {
@@ -78,8 +79,16 @@ function subscribeDensity(listener: () => void): () => void {
 }
 
 export function setSidebarDensity(density: SidebarDensity): void {
-  densitySessionChoice = density;
-  saveSidebarDensity(density);
+  if (borrowedDensity) borrowedDensity = density;
+  else {
+    densitySessionChoice = density;
+    saveSidebarDensity(density);
+  }
+  notifyDensity();
+}
+
+export function borrowSidebarRoom(borrowed: boolean): void {
+  borrowedDensity = borrowed ? "icons" : undefined;
   notifyDensity();
 }
 

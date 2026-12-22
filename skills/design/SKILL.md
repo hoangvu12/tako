@@ -15,7 +15,8 @@ A Design shows how something looks. Nothing in it runs or can be clicked: a page
 ## Tools
 
 - `draw_design` runs a block of JavaScript you write against one Design, new or existing.
-- `read_design` lists your Designs or another bot's, or reads one back. It changes nothing.
+- `read_design` lists your Designs or another bot's, or shows one as its nodes, its sizes or a picture. It changes
+  nothing.
 
 If one isn't in your tool list, look it up by its name. If it isn't found either, this bot's tool selection leaves it
 out: tell the person. Drawing doesn't work in a group room: offer to do it in your own chat with them.
@@ -29,10 +30,12 @@ Ask first only when you can't tell what they want drawn. Everything they left op
 2. **Place.** In the first block, put every planned Screen on the Canvas as an empty frame, with its name, size and
    background, in rows about 100 pixels apart. The person sees the whole plan at once.
 3. **Draw.** Fill one Screen per block, or one section of a long one, so the person can follow. Write the actual
-   names, numbers and sentences, in the language they use.
-4. **Look at the whole.** Read the Design back with `read_design` and compare the Screens with your plan and each other. The same
-   part has the same size, colour and spacing everywhere; every text fits its box and stands out from what is behind
-   it; every warning from a block is dealt with. Fix what you find and look again, until a full pass finds nothing.
+   names, numbers and sentences, in the language they use. End the block with `TakeScreenshot` of what it drew, and
+   look at the picture.
+4. **Look at the whole.** Take a picture of the whole Design with `read_design`, then one of each part you can't judge at
+   that size, and compare the Screens with your plan and each other. The same part has the same size, colour and spacing
+   everywhere; every text fits its box and stands out from what is behind it; every warning from a block is dealt with.
+   Fix what you find and look again, until a full pass finds nothing. If you can't see pictures, go by the sizes.
 5. **Say it is done**, in a sentence or two: what you drew and what you decided for them.
 
 For a change, read the part they mean, change only that, then look at the whole again.

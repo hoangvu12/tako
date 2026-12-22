@@ -2,10 +2,12 @@
 
 `draw_design` takes `code`, the block, with `name` to start a new Design, `design`, the id of one of yours, to go on
 with it, or `copy`, the id of any Design you can read, to start a new one as its copy. The block runs on the copy, where
-every node has the id it has in the original. It answers with the Design's id, its revision, what the block returned or logged, and warnings.
+every node has the id it has in the original. It answers with the Design's id, its revision, what the block returned or
+logged, warnings, and the pictures the block asked for.
 
 `read_design` takes nothing to list your Designs, `design` to read one, by id or name, and `node` to read only the part
-under that id. With `bot`, a bot's name or id, it does the same with that bot's Designs.
+under that id. With `show: "picture"` you see it, and with `show: "sizes"` you get the place and size of every node in it.
+With `bot`, a bot's name or id, it does the same with that bot's Designs.
 
 `delete_design` deletes the Design with the id `design`, for good; the person may be asked first.
 
@@ -24,8 +26,19 @@ under that id. With `bot`, a bot's name or id, it does the same with that bot's 
 | `Move(id, parent, index?)` | Moves a node, with everything in it |
 | `Delete(id)` | Removes a node, with everything in it |
 | `Get(id?, depth?)` | Returns a node with its `children` nested in it; past `depth` levels they are only ids. Without an id, a list of the Screens |
+| `TakeScreenshot(id?)` | Adds a picture of a node to the answer, or of the whole Design without an id |
 
 `index` is the place among the parent's children, from 0. Without it the node goes last.
+
+## Pictures and warnings
+
+The pictures come after the whole block has run and show what it left, at most 4 in one answer. A picture of the whole
+Design has its Screens side by side, each under its id and name, and not in their places on the Canvas. Something large is
+shown smaller than it is, so for small text take a picture of one part.
+
+The warnings are about the Screens the block changed: a text with too little room, a part that goes past the edge of its
+frame or its Screen, and Screens that lie over each other. To cut something off on purpose, such as a row of cards that
+goes on past the edge, put it in a frame with `overflow: "hidden"`.
 
 ## A node
 

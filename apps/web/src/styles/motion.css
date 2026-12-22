@@ -98,7 +98,6 @@
 :root[data-reduced-motion="true"] :is(.dusk-press, .dusk-press-soft):active { scale: none; }
 /* the app's own reduced-motion switch: segmented pills and switch knobs jump, colours still fade */
 :root[data-reduced-motion="true"] :is([data-segmented-pill], [data-ui-toggle] > span) { transition: none; }
-:root[data-reduced-motion="true"] [data-panel-slot] { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.dusk-press, .dusk-press-soft):active { scale: none; }

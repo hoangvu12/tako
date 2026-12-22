@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { AppMessage } from "./app/AppMessage";
 import { GoalRunRow } from "./GoalRunCard";
 import { HelperKeySuggestion } from "./HelperKeySuggestion";
+import { DesignCard } from "./designs/DesignCard";
 import { MessageBoundary } from "./MessageBoundary";
 import { OfferCard } from "./OfferCard";
 import { WatchSuggestion } from "./WatchSuggestion";
@@ -19,6 +20,7 @@ export function richRowKind(message: Message): Message["kind"] {
   if (message.kind === "widget" && !message.widget) return "text";
   if (message.kind === "app" && !message.app) return "text";
   if (message.kind === "ui" && !message.ui) return "text";
+  if (message.kind === "design" && !message.design) return "text";
   return message.kind;
 }
 
@@ -33,6 +35,8 @@ export function RichMessageRow({ botId, botName, threadId, message }: { botId: s
         ? <WatchSuggestion threadId={threadId} message={message} />
         : message.setupSuggestion
         ? <HelperKeySuggestion threadId={threadId} message={message} />
+        : message.design
+        ? <DesignCard chatId={botId} design={message.design} />
         : message.kind === "goal.run"
           ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
           : message.kind === "app"

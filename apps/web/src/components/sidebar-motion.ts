@@ -1,13 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
-import { flushSync } from "react-dom";
-
-const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
-
-function reducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof document === "undefined") return false;
-  if (document.documentElement.dataset.reducedMotion === "true") return true;
-  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+import { motionReduced } from "@/lib/ghost-exit";
+import { glideColumns, joinColumnGlide } from "./column-glide";
+import { copyOf, EASE_OUT, GLIDE_MS, LEFTOVER_FADE_MS, morphLayer, opacityOf, type GlidePart } from "./glide";
 
 /** A bot that moves up on activity slides to its new place, and the rows it passes slide a slot to make room (FLIP over
  * 300ms on the out curve, the layout spring's feel with no bounce). Only lists that order themselves move this way:
@@ -29,7 +23,7 @@ export function useActivityReorder(root: RefObject<HTMLElement | null>, enabled:
     }
     const prev = last.current;
     last.current = next;
-    if (!enabled || reducedMotion()) return;
+    if (!enabled || motionReduced()) return;
     for (const [list, ids] of next) {
       const was = prev.get(list);
       if (!was || was.length !== ids.length || was.join("\n") === ids.join("\n") || ids.some((id) => !was.includes(id))) continue;
@@ -46,22 +40,11 @@ export function useActivityReorder(root: RefObject<HTMLElement | null>, enabled:
   });
 }
 
-/** Critically damped, response 0.3s: x(t) = 1 - (1 + wt)e^(-wt), 99% there by 0.34s, no overshoot. */
-export const RAIL_MORPH_MS = 340;
-const OMEGA = (2 * Math.PI) / 300;
-export const RAIL_MORPH_EASING = `linear(${Array.from({ length: 35 }, (_, step) => {
-  const t = (step / 34) * RAIL_MORPH_MS * OMEGA;
-  return step === 34 ? 1 : +(1 - (1 + t) * Math.exp(-t)).toFixed(4);
-}).join(", ")})`;
-const GHOST_FADE_MS = 140;
-
-type Morph = { animations: Animation[]; leftovers: HTMLElement[]; held: HTMLElement[]; mirror: MutationObserver };
-
-function morphKeys(root: ParentNode, skip?: Element): Map<string, HTMLElement> {
+function morphKeys(root: ParentNode): Map<string, HTMLElement> {
   const found = new Map<string, HTMLElement>();
   const twice = new Set<string>();
   for (const node of root.querySelectorAll<HTMLElement>("[data-morph]")) {
-    if (skip?.contains(node)) continue;
+    if (node.closest("[data-morph-layer]")) continue;
     const key = node.dataset.morph!;
     if (found.has(key)) twice.add(key);
     found.set(key, node);
@@ -70,30 +53,27 @@ function morphKeys(root: ParentNode, skip?: Element): Map<string, HTMLElement> {
   return found;
 }
 
-/** Everything new that has no counterpart to glide from fades in: the smallest boxes that hold no gliding element. */
-function fadeTargets(node: Element, out: Element[]) {
-  for (const child of node.children) {
-    if (child.hasAttribute("data-morph") || child.hasAttribute("data-morph-layer")) continue;
-    if (child.querySelector("[data-morph]")) fadeTargets(child, out);
-    else out.push(child);
-  }
+interface Arriving {
+  fadeInWhole: HTMLElement[];
+  fadeInFillOnly: HTMLElement[];
 }
+
+function arrivingIn(node: Element, found: Arriving = { fadeInWhole: [], fadeInFillOnly: [] }): Arriving {
+  for (const child of node.children) {
+    if (!(child instanceof HTMLElement) || child.hasAttribute("data-morph") || child.hasAttribute("data-morph-layer")) continue;
+    if (!child.querySelector("[data-morph]")) { found.fadeInWhole.push(child); continue; }
+    if (child.getAttribute("aria-current") === "page") found.fadeInFillOnly.push(child);
+    arrivingIn(child, found);
+  }
+  return found;
+}
+
+const fillAt = (el: HTMLElement, share: number) => `color-mix(in srgb, ${getComputedStyle(el).backgroundColor} ${share * 100}%, transparent)`;
 
 function sameScroll(from: Element, to: Element) {
   const source = [from, ...from.querySelectorAll("*")];
   const copy = [to, ...to.querySelectorAll("*")];
   source.forEach((node, index) => { if (node.scrollTop && copy[index]) copy[index]!.scrollTop = node.scrollTop; });
-}
-
-/** A copy that still shows the mascots: a cloned canvas comes out blank, so each is painted again from its original. */
-function copyOf<T extends HTMLElement>(node: T): T {
-  const copy = node.cloneNode(true) as T;
-  const painted = node.querySelectorAll("canvas");
-  copy.querySelectorAll("canvas").forEach((canvas, index) => {
-    const source = painted[index];
-    if (source?.width && source.height) canvas.getContext("2d")?.drawImage(source, 0, 0);
-  });
-  return copy;
 }
 
 const MARK_DRAWING = "[data-dusk-mark] > svg";
@@ -108,119 +88,107 @@ function mirrorMarks(mirror: MutationObserver, twins: Map<Node, Element>, from: 
   });
 }
 
-function overlay(z: number, style: Partial<CSSStyleDeclaration>): HTMLDivElement {
-  const node = document.createElement("div");
-  node.setAttribute("aria-hidden", "true");
-  node.setAttribute("data-morph-layer", "");
-  node.inert = true;
-  Object.assign(node.style, { position: "absolute", top: "0", pointerEvents: "none", zIndex: String(z) }, style);
-  return node;
+let fading: { leaving: HTMLElement | null; arriving: Arriving } | null = null;
+
+function frameNow(frame: HTMLElement, arriving: Arriving | undefined, reached: number): HTMLElement {
+  const held = [
+    ...(arriving?.fadeInWhole ?? []).map((node) => ({ node, name: "opacity" as const, now: String(reached) })),
+    ...(arriving?.fadeInFillOnly ?? []).map((node) => ({ node, name: "backgroundColor" as const, now: getComputedStyle(node).backgroundColor })),
+  ].map((one) => ({ ...one, own: one.node.style[one.name] }));
+  for (const { node, name, now } of held) node.style[name] = now;
+  const copy = copyOf(frame);
+  for (const { node, name, own } of held) node.style[name] = own;
+  copy.querySelectorAll("[data-morph-layer]").forEach((node) => node.remove());
+  copy.style.flex = "1 1 0%";
+  return copy;
 }
 
-/** The sidebar between names and avatars as one move on one clock: the chat column takes the width it ends at once and
- * only slides, the sidebar's edge rides with it, each avatar glides from where it was to its new place, the words it
- * leaves fade out where they stood and the new ones fade in at a width that never changes under them. A second toggle
- * mid-move starts from wherever everything is. Reduced motion swaps at once. */
-export function useRailMorph(root: RefObject<HTMLElement | null>) {
-  const running = useRef<Morph | null>(null);
-  return useCallback((commit: () => void) => {
-    const el = root.current;
-    const stop = () => {
-      const morph = running.current;
-      running.current = null;
-      morph?.animations.forEach((animation) => animation.cancel());
-      morph?.mirror.disconnect();
-      morph?.leftovers.forEach((node) => node.remove());
-      morph?.held.forEach((node) => { node.style.visibility = ""; });
-    };
-    if (!el || reducedMotion() || typeof el.animate !== "function") { stop(); commit(); return; }
-    const main = el.nextElementSibling instanceof HTMLElement ? el.nextElementSibling : null;
-    const frame = el.querySelector<HTMLElement>(":scope > [data-glass-frame]");
-    const box = el.getBoundingClientRect();
-    const edgeBefore = main ? main.getBoundingClientRect().left : box.right;
-    const before = new Map([...morphKeys(el)].map(([key, node]) => [key, node.getBoundingClientRect()]));
-    for (const flyer of el.querySelectorAll<HTMLElement>("[data-morph-fly]")) before.set(flyer.dataset.morphFly!, flyer.getBoundingClientRect());
-    const ghost = frame ? overlay(30, { left: "0", height: `${box.height}px`, width: `${edgeBefore - box.left}px`, display: "flex", flexDirection: "column" }) : null;
-    if (ghost && frame) {
-      const copy = copyOf(frame);
-      copy.querySelectorAll("[data-morph-layer]").forEach((node) => node.remove());
-      copy.style.flex = "1 1 0%";
-      ghost.append(copy);
-    }
-    stop();
-    el.style.transition = "none";
-    flushSync(commit);
-    const after = el.getBoundingClientRect();
-    const edgeAfter = main ? main.getBoundingClientRect().left : after.right;
-    const delta = edgeBefore - edgeAfter;
-    const timing: KeyframeAnimationOptions = { duration: RAIL_MORPH_MS, easing: RAIL_MORPH_EASING };
-    const animations: Animation[] = [];
-    const leftovers: HTMLElement[] = [];
-    const moved = morphKeys(el);
-    const fresh: Element[] = [];
-    const newFrame = el.querySelector(":scope > [data-glass-frame]");
-    if (newFrame) fadeTargets(newFrame, fresh);
-    if (ghost && frame) {
-      el.append(ghost);
-      leftovers.push(ghost);
-      sameScroll(frame, ghost.firstElementChild!);
-      for (const node of ghost.querySelectorAll<HTMLElement>("[data-morph]")) if (moved.has(node.dataset.morph!)) node.style.visibility = "hidden";
-      animations.push(ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: GHOST_FADE_MS, easing: EASE_OUT, fill: "forwards" }));
-      if (delta > 0) animations.push(ghost.animate([{ clipPath: "inset(0 0 0 0)" }, { clipPath: `inset(0 ${delta}px 0 0)` }], { ...timing, fill: "forwards" }));
-    }
-    if (main && delta !== 0) {
-      const covered = main.getBoundingClientRect().right < (main.parentElement?.getBoundingClientRect().right ?? Infinity) - 1;
-      animations.push(main.animate(covered && delta > 0
-        ? [{ transform: `translateX(${delta}px)`, clipPath: `inset(0 ${delta}px 0 0)` }, { transform: "none", clipPath: "inset(0 0 0 0)" }]
-        : [{ transform: `translateX(${delta}px)` }, { transform: "none" }], timing));
-    }
-    if (delta < 0) animations.push(el.animate([{ clipPath: `inset(0 ${-delta}px 0 0)` }, { clipPath: "inset(0 0 0 0)" }], timing));
-    if (delta > 0) {
-      const fill = overlay(29, { bottom: "0", left: "100%", width: `${delta}px`, background: getComputedStyle(el).backgroundColor, transformOrigin: "0 0" });
-      el.append(fill);
-      leftovers.push(fill);
-      animations.push(fill.animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { ...timing, fill: "forwards" }));
-    }
-    // each avatar flies as a copy above the lists, so neither list's scroll box clips it on the way
-    const flyers = overlay(31, { left: "0", width: "0", height: "0", overflow: "visible" });
-    const held: HTMLElement[] = [];
-    const twins = new Map<Node, Element>();
-    const mirror = new MutationObserver((changes) => {
-      for (const { target } of changes) {
-        const copy = twins.get(target);
-        if (copy) copy.innerHTML = (target as Element).innerHTML;
+function sidebarPart(el: HTMLElement): GlidePart {
+  const frameOf = () => el.querySelector<HTMLElement>(":scope > [data-glass-frame]");
+  const edge = () => document.querySelector("main")?.getBoundingClientRect().left ?? el.getBoundingClientRect().right;
+  const frame = frameOf();
+  const box = el.getBoundingClientRect();
+  const edgeBefore = edge();
+  const before = new Map([...morphKeys(el)].map(([key, node]) => [key, node.getBoundingClientRect()]));
+  for (const flyer of el.querySelectorAll<HTMLElement>("[data-morph-fly]")) before.set(flyer.dataset.morphFly!, flyer.getBoundingClientRect());
+  const interrupted = fading;
+  const arrivingNow = interrupted?.arriving.fadeInWhole.find((node) => node.isConnected);
+  const arrived = arrivingNow ? opacityOf(arrivingNow) : 1;
+  const left = interrupted?.leaving?.isConnected ? opacityOf(interrupted.leaving) : 0;
+  const shown = frame && frameNow(frame, interrupted?.arriving, arrived);
+
+  return {
+    beforeCommit(glide) {
+      el.style.transition = "none";
+      glide.onEnd(() => { el.style.transition = ""; });
+    },
+    afterCommit(glide) {
+      const after = el.getBoundingClientRect();
+      const turned = Math.abs(after.width - box.width) > 0.5;
+      if (!turned && !interrupted) return;
+      const delta = edgeBefore - edge();
+      const frameAfter = frameOf();
+      const arriving = frameAfter ? arrivingIn(frameAfter) : { fadeInWhole: [], fadeInFillOnly: [] };
+      const moved = morphKeys(el);
+
+      const leaving = turned && shown && frame
+        ? morphLayer({ zIndex: "30", left: "0", height: `${box.height}px`, width: `${box.width}px`, display: "flex", flexDirection: "column" })
+        : interrupted?.leaving ?? null;
+      if (leaving) {
+        if (turned && shown) leaving.append(shown);
+        glide.layer(el, leaving);
+        if (turned && frame) sameScroll(frame, leaving.firstElementChild!);
+        for (const node of leaving.querySelectorAll<HTMLElement>("[data-morph]")) if (moved.has(node.dataset.morph!)) node.style.visibility = "hidden";
+        glide.play(leaving, [{ opacity: turned ? 1 : left }, { opacity: 0 }], { duration: LEFTOVER_FADE_MS, easing: EASE_OUT, fill: "forwards" });
+        const hidden = box.left + parseFloat(leaving.style.width) - edgeBefore;
+        glide.play(leaving, [{ clipPath: `inset(0 ${hidden}px 0 0)` }, { clipPath: `inset(0 ${hidden + Math.max(0, delta)}px 0 0)` }], { fill: "forwards" });
       }
-    });
-    for (const [key, node] of moved) {
-      const from = before.get(key);
-      const to = node.getBoundingClientRect();
-      if (!from || !to.width || !from.width) continue;
-      const dx = from.left - to.left, dy = from.top - to.top, scale = from.width / to.width;
-      if (Math.abs(dy) > after.height || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(scale - 1) < 0.01)) continue;
-      const flyer = copyOf(node);
-      flyer.removeAttribute("data-morph");
-      flyer.dataset.morphFly = key;
-      Object.assign(flyer.style, { position: "absolute", margin: "0", left: `${to.left - after.left}px`, top: `${to.top - after.top}px`, width: `${to.width}px`, height: `${to.height}px` });
-      flyers.append(flyer);
-      mirrorMarks(mirror, twins, node, flyer);
-      node.style.visibility = "hidden";
-      held.push(node);
-      animations.push(flyer.animate([{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }], timing));
-    }
-    if (held.length) { el.append(flyers); leftovers.push(flyers); }
-    for (const node of fresh) animations.push(node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: RAIL_MORPH_MS * 0.7, delay: RAIL_MORPH_MS * 0.15, easing: EASE_OUT, fill: "backwards" }));
-    const morph = { animations, leftovers, held, mirror };
-    running.current = morph;
-    const settle = () => {
-      if (running.current !== morph) return;
-      running.current = null;
-      mirror.disconnect();
-      leftovers.forEach((node) => node.remove());
-      held.forEach((node) => { node.style.visibility = ""; });
-      animations.forEach((animation) => animation.cancel());
-      el.style.transition = "";
-    };
-    void Promise.all(animations.map((animation) => animation.finished)).then(settle, () => undefined);
-  }, [root]);
+      if (delta < 0) glide.play(el, [{ clipPath: `inset(0 ${-delta}px 0 0)` }, { clipPath: "inset(0 0 0 0)" }]);
+      if (delta > 0) {
+        const fill = morphLayer({ zIndex: "29", bottom: "0", left: "100%", width: `${delta}px`, background: getComputedStyle(el).backgroundColor, transformOrigin: "0 0" });
+        glide.layer(el, fill);
+        glide.play(fill, [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { fill: "forwards" });
+      }
+
+      const unclippedAvatarLayer = morphLayer({ zIndex: "31", left: "0", width: "0", height: "0", overflow: "visible" });
+      glide.layer(el, unclippedAvatarLayer);
+      const twins = new Map<Node, Element>();
+      const mirror = new MutationObserver((changes) => {
+        for (const { target } of changes) {
+          const copy = twins.get(target);
+          if (copy) copy.innerHTML = (target as Element).innerHTML;
+        }
+      });
+      glide.onEnd(() => mirror.disconnect());
+      for (const [key, node] of moved) {
+        const from = before.get(key);
+        const to = node.getBoundingClientRect();
+        if (!from || !to.width || !from.width) continue;
+        const dx = from.left - to.left, dy = from.top - to.top, scale = from.width / to.width;
+        if (Math.abs(dy) > after.height || (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(scale - 1) < 0.01)) continue;
+        const flyer = copyOf(node);
+        flyer.removeAttribute("data-morph");
+        flyer.dataset.morphFly = key;
+        Object.assign(flyer.style, { position: "absolute", margin: "0", left: `${to.left - after.left}px`, top: `${to.top - after.top}px`, width: `${to.width}px`, height: `${to.height}px` });
+        unclippedAvatarLayer.append(flyer);
+        mirrorMarks(mirror, twins, node, flyer);
+        node.style.visibility = "hidden";
+        glide.onEnd(() => { node.style.visibility = ""; });
+        glide.play(flyer, [{ transformOrigin: "0 0", transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }]);
+      }
+
+      const from = turned ? left : arrived;
+      const comeIn = { duration: GLIDE_MS * 0.7, delay: GLIDE_MS * 0.15, easing: EASE_OUT, fill: "backwards" } as const;
+      for (const node of arriving.fadeInWhole) glide.play(node, [{ opacity: from }, { opacity: 1 }], comeIn);
+      for (const node of arriving.fadeInFillOnly) glide.play(node, [{ backgroundColor: fillAt(node, from) }, { backgroundColor: fillAt(node, 1) }], comeIn);
+      const now = { leaving, arriving };
+      fading = now;
+      glide.onEnd(() => { if (fading === now) fading = null; });
+    },
+  };
 }
 
+export function useRailMorph(root: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => joinColumnGlide(() => root.current && sidebarPart(root.current)), [root]);
+  return useCallback((commit: () => void) => glideColumns(commit, { turnsSidebar: true }), []);
+}

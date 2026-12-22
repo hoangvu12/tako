@@ -2,7 +2,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import variant from "@jitl/quickjs-singlefile-mjs-release-sync";
 import { newQuickJSWASMModuleFromVariant, type QuickJSContext, type QuickJSHandle } from "quickjs-emscripten-core";
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { BLOCK_LIMITS, MAX_LIVE_CHANGE_CHARS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult } from "./block.ts";
+import { BLOCK_LIMITS, MAX_LIVE_CHANGE_CHARS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult, type NodeOrWholeDesign } from "./block.ts";
 import { DesignEdit, NotAllowed } from "./edit.ts";
 import { isKept, keptFilesOf, keptSheet } from "./kept-files.ts";
 import { isKeptFont } from "./web-fonts.ts";
@@ -17,6 +17,10 @@ const COMMANDS = {
   Move: (edit: DesignEdit, [id, parent, index]: unknown[]) => edit.move(id, parent, index ?? null),
   Delete: (edit: DesignEdit, [id]: unknown[]) => edit.delete(id),
   Get: (edit: DesignEdit, [id, depth]: unknown[]) => edit.get(id ?? null, depth ?? null),
+  TakeScreenshot(edit: DesignEdit, [id]: unknown[], pictures: Set<NodeOrWholeDesign>) {
+    const seen = edit.get(id ?? null, 0);
+    pictures.add(Array.isArray(seen) ? null : seen.id);
+  },
 };
 
 const PRELUDE = `(call, log, names) => {
@@ -70,6 +74,7 @@ async function run({ design: stored, copied, name, code, now, folder, copies }: 
   const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
   const edit = new DesignEdit(design, { folder, copies, uncopied: new Set() });
   const said = new Said();
+  const pictures = new Set<NodeOrWholeDesign>();
   const sandbox = await newQuickJSWASMModuleFromVariant(variant);
   const runtime = sandbox.newRuntime({ memoryLimitBytes: BLOCK_LIMITS.memoryMb * 1024 * 1024 });
   const context = runtime.newContext();
@@ -82,7 +87,7 @@ async function run({ design: stored, copied, name, code, now, folder, copies }: 
     try {
       given += args.length;
       if (given > BLOCK_LIMITS.designBytes) throw new NotAllowed(TOO_BIG);
-      return context.newString(JSON.stringify({ value: COMMANDS[command](edit, JSON.parse(args) as unknown[]) }));
+      return context.newString(JSON.stringify({ value: COMMANDS[command](edit, JSON.parse(args) as unknown[], pictures) }));
     } catch (error) {
       if (!(error instanceof NotAllowed)) throw error;
       survived = `${command}: ${error.message}`;
@@ -105,7 +110,7 @@ async function run({ design: stored, copied, name, code, now, folder, copies }: 
     said.add(`Returned: ${context.getString(returned.value)}`);
   }
   if (survived) said.add(`A command failed and the block went on: ${survived}`);
-  if (!copied && !edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, change: null };
+  if (!copied && !edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, pictures: [...pictures], change: null };
 
   const { unread } = edit.chooseFonts((family) => keptSheet(folder, family));
   const needed = [...keptFilesOf(design)];
@@ -125,7 +130,7 @@ async function run({ design: stored, copied, name, code, now, folder, copies }: 
     live: fits ? live : undefined,
     keptFiles: needed.filter((file) => isKept(folder, file)),
   };
-  return { ok: true, said: String(said), name: design.name, revision: design.revision, change };
+  return { ok: true, said: String(said), name: design.name, revision: design.revision, pictures: [...pictures], change };
 }
 
 parentPort!.postMessage(await run(workerData as BlockJob) satisfies BlockReply);

@@ -14,9 +14,10 @@ import { createOtherBots, type OtherBotsDeps } from "./other-bots.ts";
 import { imageLook, pictureOf as drawPicture } from "./picture.ts";
 import { DesignStore } from "./store.ts";
 import { createTidying } from "./tidy.ts";
+import { createViews, type ViewsDeps } from "./views.ts";
 import { createDesignWriter } from "./writer.ts";
 
-export interface DesignHostDeps extends Pick<DesignRouteDeps, "chat" | "fromOutside" | "decided">, Pick<DesignJobsDeps, "busy" | "hasWorkLeft">, Omit<OtherBotsDeps, "designs"> {
+export interface DesignHostDeps extends Pick<DesignRouteDeps, "chat" | "fromOutside" | "decided">, Pick<DesignJobsDeps, "busy" | "hasWorkLeft">, Omit<OtherBotsDeps, "designs">, Pick<ViewsDeps, "fileUnlessSeen"> {
   dataDir: string;
   store: DesignJobsDeps["store"] & Pick<Store, "appendMessage" | "patchMessage" | "onChange">;
   broadcast(frame: DesignFrame): void;
@@ -53,7 +54,7 @@ export function createDesigns(deps: DesignHostDeps) {
     media: { copy(botId, ...rest) { tidying.plan(botId); return media.copy(botId, ...rest); } },
   });
   const { internal, routes } = createDesignRoutes({
-    store: designs, writer, bot, otherBots: createOtherBots({ ...deps, designs }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
+    store: designs, writer, bot, otherBots: createOtherBots({ ...deps, designs }), views: createViews({ dir, fileUnlessSeen: deps.fileUnlessSeen }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
   });
   const filesRoute = createFilesRoute({ files, bot });
   return {

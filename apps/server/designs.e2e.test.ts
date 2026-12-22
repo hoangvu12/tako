@@ -348,7 +348,7 @@ it("shows a name the person gave a Design in the list, on its cards and to the b
   const { id } = await theDesign(bot);
   await whileLive(bot, async ({ blocks }) => {
     const open = await openTurn(bot, [draw({ design: id, code: CART })], "renamed");
-    const slow = withTools((drawNow) => drawNow({ design: id, code: `const until = Date.now() + 1500; while (Date.now() < until); ${CART}` }));
+    const slow = withTools((drawNow) => drawNow({ design: id, code: `const until = Date.now() + 1500; while (Date.now() < until); ${CART.replace("490", "980")}` }));
     await new Promise((resolve) => setTimeout(resolve, 500));
     const renamed = await api("PATCH", designPath(bot.id, id), { name: "  Corner\n shop " });
     expect(await slow).toBe(`"Draft" (${id}) is now at revision 3.`);

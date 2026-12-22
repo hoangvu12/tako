@@ -262,6 +262,9 @@
 [data-message-row]:has(> .chat-row-ts) {
   overflow-x: clip;
 }
+[data-rows-glide] [data-message-row] {
+  overflow-x: visible;
+}
 .chat-row-ts {
   position: absolute;
   inset-block: 0;

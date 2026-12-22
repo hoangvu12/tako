@@ -72,7 +72,7 @@
 /* the expanded browser: chat and panel move as snapshots on one spring (stiffness 300, damping ratio 0.82), each cut by its
    moving box instead of stretched, so nothing double-exposes and the live page never lays out mid-motion */
 :root.panel-widening [data-panel-slot] { view-transition-name: side-panel; }
-:root.panel-widening main:has(~ [data-panel-slot]) { view-transition-name: panel-chat; }
+:root.panel-widening:has([data-panel-slot]) main { view-transition-name: panel-chat; }
 :root.panel-widening::view-transition-group(side-panel),
 :root.panel-widening::view-transition-group(panel-chat) {
   animation-duration: 440ms;

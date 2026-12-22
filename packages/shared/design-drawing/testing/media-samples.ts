@@ -60,7 +60,7 @@ export const MEDIA_SAMPLES: Record<string, SampleNode> = {
     { gap: 8, flexWrap: "wrap", background: LINE, children: [{ src: PHOTO }, { src: PHOTO }, { src: LOGO }, { src: PHOTO }, { src: PHOTO, width: "20%" }] },
     { gap: 10, children: [
       { flexDirection: "column", width: 130, flexShrink: 0, alignItems: "center", background: LINE, children: [{ src: PHOTO, width: 60 }, { src: LOGO }, { ...heart, color: "#e4572e" }] },
-      { flexDirection: "column", width: 130, flexShrink: 0, padding: 8, background: LINE, children: [{ src: PHOTO, borderRadius: 8 }, { src: PHOTO, border: "2px solid #29335c" }] },
+      { flexDirection: "column", width: 130, flexShrink: 0, padding: 8, background: LINE, children: [{ src: PHOTO, borderRadius: 8 }, { src: PHOTO, border: "2px solid #29335c" }, { src: PHOTO, maxWidth: "50%", alignSelf: "flex-start" }] },
       { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, flexGrow: 1, flexBasis: "0%", background: LINE, children: [{ src: LOGO }, { src: PHOTO, width: "100%", height: "100%", objectFit: "cover" }, { ...arrow, justifySelf: "center", alignSelf: "center" }, { src: PHOTO, gridColumn: "1 / -1", width: "100%" }] },
     ] },
     { height: 90, position: "relative", background: LINE, children: [
