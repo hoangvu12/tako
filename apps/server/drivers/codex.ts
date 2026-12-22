@@ -400,12 +400,17 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       pid?: number;
     }
     const active = new Map<string, Turn>();
-    const appServers = new CodexAppServerPool({ label: instanceId });
+    const appServers = new CodexAppServerPool({ label: instanceId, compacted: (server, nativeThreadId, phase) => {
+      const duskThreadId = server.threads.get(nativeThreadId)?.duskThreadId;
+      if (!duskThreadId) return;
+      if (phase === "ended") forgetCodexVolatile(duskThreadId, nativeThreadId);
+      emit({ ...base(duskThreadId, active.get(duskThreadId)?.turnId), type: "context.compaction", phase });
+    } });
 
     const emit = (event: RuntimeEvent) => {
       for (const l of Array.from(listeners)) l(event);
     };
-    const base = (threadId: string, turnId: string) => ({
+    const base = (threadId: string, turnId: string | undefined) => ({
       eventId: newEventId(),
       provider: DRIVER_KIND,
       threadId,
@@ -1042,10 +1047,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         emit({ ...base(threadId, turnId), type: "runtime.error", message, ...(setup ? { setup: true } : {}), ...(errorCode ? { errorCode } : {}), ...codexLimitFacts(raw, route, error.codexErrorInfo),
           ...(nativeCompacted ? { nativeCompacted: true as const } : {}) });
       };
-      const threadCompacted = () => {
-        nativeCompacted = true;
-        if (codexThreadId) forgetCodexVolatile(threadId, codexThreadId);
-      };
       const toolStarted = (item: any, subagentId?: string) => {
         const runs = item.type === "mcpToolCall" && item.tool === CALL_TOOL && typeof item.server === "string" && directoryMounts.has(item.server)
           ? directoryCallTarget(CALL_TOOL, item.arguments) : undefined;
@@ -1188,10 +1189,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               subagentActivity(item);
               break;
             }
-            if (item.type === "contextCompaction") {
-              emit({ ...base(threadId, turnId), type: "context.compaction", phase: "started" });
-              break;
-            }
             toolStarted(item);
             break;
           }
@@ -1225,13 +1222,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             } else if (item.type === "reasoning") {
               emit({ ...base(threadId, turnId), type: "item.updated", itemType: "reasoning", tokens: null });
             } else if (item.type === "contextCompaction") {
-              emit({ ...base(threadId, turnId), type: "context.compaction", phase: "ended" });
-              threadCompacted();
+              nativeCompacted = true;
             }
             break;
           }
           case "thread/compacted":
-            threadCompacted();
+            nativeCompacted = true;
             break;
           case "thread/tokenUsage/updated": {
             // `total` covers this app-server process, `last` the latest model call; codex's inputTokens
@@ -1478,7 +1474,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const loaded = cursor ? server.threads.get(cursor) : undefined;
         if (loaded && loaded.contract !== contract) throw new StaleWarmThread();
         const remember = (id: string, path: unknown) => server.threads.set(id, {
-          contract, approval: approvalParams, ...(typeof path === "string" ? { rolloutPath: path } : {}), lastUsed: Date.now(),
+          duskThreadId: threadId, contract, approval: approvalParams, ...(typeof path === "string" ? { rolloutPath: path } : {}), lastUsed: Date.now(),
         });
         if (cursor && loaded) {
           // Still loaded here with these settings: resuming would only rejoin it.
