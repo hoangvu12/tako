@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# usage: browser-parts.sh find <part file name> <dir>   exit 0: downloaded into <dir>, 3: not published
-#        browser-parts.sh plan|publish <dist>
 set -euo pipefail
 shopt -s failglob
 tag=browser-parts

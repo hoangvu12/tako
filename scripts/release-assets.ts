@@ -1,8 +1,3 @@
-//   node scripts/release-assets.ts 0.2.32 --dir release/gh [--pack-cli] [--apk FILE] [--dry-run] [--json]
-//
-// --pack-cli builds duskbot-<version>.tgz and duskbot.tgz from dist-server/ and dist/ (pnpm build:server && pnpm exec
-// vite build first).
-// The APK's version comes from aapt2 (Android SDK build-tools), or --apk-version 1.2.12 --apk-code 13.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
