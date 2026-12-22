@@ -7474,7 +7474,7 @@ async function startOrQueueDirectMessage(botId: string, threadId: string, text: 
     const queued = queueSteeredMessage(botId, threadId, text, {
       replyToId: replyTo?.id, ...(relayed ? { relayed: true, origin: OUTSIDE } : {}), ...(recorded ? { rowId: recorded.id } : {}),
       sendId,
-      dataContext, fromApp: app?.fromApp, mentions, refs,
+      dataContext, fromApp: app?.fromApp, pointed: app?.pointed, mentions, refs,
       reason: decision.reason,
       prompt: (app?.context ?? "") + personPrompt(threadId, sender, promptWithReply(promptWithDataContext(text, dataContext), replyTo, userNameFor())),
       sender,
@@ -7629,7 +7629,7 @@ async function acceptDirectSend(
         });
         const chose = busyAdmission.action === "queue" ? busyAdmission.chose : undefined;
         if (busyAdmission.action === "steer" && instance?.adapter.steer) {
-          const prompt = refBlock + (app?.context ?? "") + personPrompt(threadId, sender, promptWithReply(promptWithDataContext(steerInput.text, dataContext), replyTo, userNameFor()));
+          const prompt = refBlock + designs.picks.note(botId, [{ pointed: app?.pointed }]) + (app?.context ?? "") + personPrompt(threadId, sender, promptWithReply(promptWithDataContext(steerInput.text, dataContext), replyTo, userNameFor()));
           steered = await (steerInput.images.length > 0
             ? instance.adapter.steer(threadId, prompt, steerInput.images)
             : instance.adapter.steer(threadId, prompt))
@@ -7658,7 +7658,7 @@ async function acceptDirectSend(
             text,
             replyToId: replyTo?.id,
             sendId,
-            ...(dataContext ? { dataContext } : {}), ...(app?.fromApp ? { fromApp: app.fromApp } : {}), ...(refs?.length ? { refs } : {}),
+            ...(dataContext ? { dataContext } : {}), ...(app?.fromApp ? { fromApp: app.fromApp } : {}), ...(app?.pointed ? { pointed: app.pointed } : {}), ...(refs?.length ? { refs } : {}),
             steered: true, ...(relayed ? { relayed: true } : {}),
             sender,
             ...spokenLineFields(via, callId),
@@ -7678,7 +7678,7 @@ async function acceptDirectSend(
         const queued = queueSteeredMessage(current.id, threadId, text, {
           replyToId: replyTo?.id, ...(relayed ? { relayed: true, origin: OUTSIDE } : {}),
           sendId,
-          dataContext, fromApp: app?.fromApp, mentions, refs,
+          dataContext, fromApp: app?.fromApp, pointed: app?.pointed, mentions, refs,
           prompt: queuedPrompt,
           sender,
           trigger,
@@ -8301,7 +8301,7 @@ async function beginTurn(
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind) || agentsMounted
         ? skillsHost.expandSkillCommand(bot, threadId, documents.text, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""))
         : documents.text; const setupText = agentsMounted ? expandSetupTurnText(skillCommandText) : skillCommandText;
-      const { text: userTurnText, images: quotedImages } = withQuotedImages(refBlock + (opts?.app?.context ?? "") + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + (personLine && routines ? routineChatNote(threadId, bot.id, botMainThread(bot.id), routines.listRoutines(), routines.runForThread(threadId), (routine, chat) => readableRoutineChat(routineChatGate, routine, chat)) : "") + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
+      const { text: userTurnText, images: quotedImages } = withQuotedImages(refBlock + designs.picks.note(bot.id, store.messagesFor(threadId).filter((line) => line.id === userMessage.id || turnLineIds.has(line.id))) + (opts?.app?.context ?? "") + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + (personLine && routines ? routineChatNote(threadId, bot.id, botMainThread(bot.id), routines.listRoutines(), routines.runForThread(threadId), (routine, chat) => readableRoutineChat(routineChatGate, routine, chat)) : "") + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
         skillAuthoring ? expandLearnTurnText(setupText) : setupText,
         opts?.replyTo,
         userNameFor(),
@@ -12293,7 +12293,7 @@ const deviceCommands = serveDeviceCommands(deviceLink, { commandDir: shellIntegr
   resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
   deliverLateQuestionAnswer, stopThreadForPerson, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
   cancelGroupTurnOperations, closeOpenApprovals, harnessCardOutcome, answeredIn: (threadId, requestId) => automationReports.answeredIn(teamMessages.inbox.answeredIn(threadId, requestId), requestId), pressRecords: proactive.brief.pressRecords, serverPress: proactive.brief.serverPress,
-  goals: oneOnOneGoals, referenceSources: references.forSend, inboxReply: teamMessages.replyIn, typedCardAnswer: askCards.typed,
+  goals: oneOnOneGoals, designPicks: designs.picks, referenceSources: references.forSend, inboxReply: teamMessages.replyIn, typedCardAnswer: askCards.typed,
   relayedReaction: (threadId, messageId, person, emoji) => void store.setReaction(threadId, messageId, relayedPersonKey(person),
     { emoji, name: person.name ?? person.email, at: Date.now() }),
 }));

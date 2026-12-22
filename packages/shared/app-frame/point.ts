@@ -49,7 +49,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const isControl = (code: number) => code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
 
-function clipped(value: unknown, limit: number): string {
+export function clipped(value: unknown, limit: number): string {
   if (typeof value !== "string") return "";
   const flat = Array.from(value, (char) => (isControl(char.codePointAt(0)!) ? " " : char)).join("").replace(/\s+/g, " ").trim();
   const points = Array.from(flat);

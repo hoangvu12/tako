@@ -711,7 +711,7 @@ export type Action =
       sendId?: string;
       replyToId?: string;
       threadId?: string;
-      dataContext?: import("../../../../packages/shared/data-context").DataContext; pointed?: import("../../../../packages/shared/app-frame/point").PointedElement[]; mode?: "chat" | "goal";
+      dataContext?: import("../../../../packages/shared/data-context").DataContext; pointed?: import("../../../../packages/shared/design/pick").Pointed[]; mode?: "chat" | "goal";
       followUp?: import("../../../../packages/shared/follow-up").FollowUp; mentions?: string[]; refs?: import("../../../../packages/shared/references").MessageRefInput[]; onError?: () => void; voiceCall?: { callId: string };
       /** The server answered the send, or it failed: the composer lets go of its Send button. */
       onSettled?: () => void;

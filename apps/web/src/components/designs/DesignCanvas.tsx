@@ -10,8 +10,10 @@ import { ELEVATED_FLOAT } from "../elevated";
 import { Icon } from "../Icon";
 import { roundButtonCls } from "../ListRows";
 import { WorkingDots } from "../WorkingIndicator";
+import { CanvasPicks } from "./CanvasPicks";
 import { useDesign } from "./design-data";
 import { DesignSwitcher } from "./DesignSwitcher";
+import { screenAt } from "./hit";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
 import { openRenderer, type DesignRenderer } from "./renderer";
 import { useCanvasView } from "./use-canvas-view";
@@ -21,8 +23,8 @@ const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center
 export function DesignCanvas({ target }: { target: CanvasTarget }) {
   const { state } = useStore();
   const { noDragStyle } = useCaptionChrome();
-  const messages = state.bots.find((bot) => bot.id === target.openedFromChatId)?.messages;
-  const { design, problem, retry } = useDesign(target.botId, target.designId, latestRevision(messages, target));
+  const chat = state.bots.find((bot) => bot.id === target.openedFromChatId);
+  const { design, problem, retry } = useDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
   const name = design?.name ?? target.name;
   return (
     <section
@@ -38,7 +40,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
         </button>
         <DesignSwitcher target={target} name={name} />
       </div>
-      <Surface design={problem === "gone" ? null : design} target={target} name={name} />
+      <Surface design={problem === "gone" ? null : design} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
       {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry} />}
       {!problem && !design && <Opening name={name} />}
@@ -50,7 +52,7 @@ function latestRevision(messages: Message[] | undefined, { designId, revision }:
   return Math.max(revision, ...(messages ?? []).map(({ design }) => (design?.designId === designId ? design.revision : 0)));
 }
 
-function Surface({ design, target, name }: { design: Design | null; target: CanvasTarget; name: string }) {
+function Surface({ design, target, name, picksGoTo }: { design: Design | null; target: CanvasTarget; name: string; picksGoTo: string | null }) {
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<HTMLCanvasElement>(null);
   const { renderer, failed, retry } = useRenderer(drawing);
@@ -83,9 +85,9 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
     else if (!canvas.panByArrowKey(event)) return;
     event.preventDefault();
   };
-  const screenAt = (event: { clientX: number; clientY: number }) => {
-    const point = canvas.pointAt(event);
-    return point && [...boxes.values()].findLast((box) => point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h);
+  const goToScreenAt = (event: { clientX: number; clientY: number }) => {
+    const point = canvas.pointAt(event), box = point && boxes.get(screenAt(boxes, point) ?? "");
+    if (box) canvas.goTo(box);
   };
 
   return (
@@ -97,11 +99,12 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
         aria-label={t("design.canvas.surface", { name })}
         tabIndex={0}
         {...canvas.drag}
-        onDoubleClick={(event) => { const box = screenAt(event); if (box) canvas.goTo(box); }}
+        onDoubleClick={goToScreenAt}
         onKeyDown={onKeyDown}
         className={cn("absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", canvas.dragging ? "cursor-grabbing" : "cursor-grab")}
       >
         <canvas ref={drawing} aria-hidden="true" className="block size-full" />
+        {picksGoTo && design && renderer && view && <CanvasPicks surface={surface} design={design} renderer={renderer} boxes={boxes} view={view} pointAt={canvas.pointAt} threadId={picksGoTo} />}
         {view && design && [...boxes].map(([id, box]) => {
           const screen = design.nodes[id]?.name;
           return screen && (

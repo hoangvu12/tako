@@ -308,7 +308,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           menuButtonRef.current?.focus();
         }}
       />
-      <CanvasStage chatId={group?.id ?? bot?.id}>
+      <CanvasStage chatId={group?.id ?? bot?.id} threadId={bot?.threadId}>
         {noEngines ? (
           <NoEngines />
         ) : group ? (
