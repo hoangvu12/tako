@@ -202,7 +202,9 @@ writeFileSync(pictureProbe, [
   'const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist", fonts: "geist-latin geist-vietnamese emoji" } } };',
   'const worker = new Worker(new URL("./designs/picture.worker.js", import.meta.url), { execArgv: [], env: {} });',
   'const timer = setTimeout(() => { void worker.terminate(); process.exitCode = 1; }, 30000);',
-  'worker.on("message", (reply) => { if (reply.ready) return worker.postMessage({ design, maxSide: 200, folder: "" }); console.log(JSON.stringify({ w: reply.w, h: reply.h, png: Buffer.from(reply.bytes).toString("latin1", 1, 4) })); clearTimeout(timer); void worker.terminate(); });',
+  'const jobs = [{ design, maxSide: 200, folder: "" }, ...["jpeg", "webp"].map((as) => ({ design, exports: { as, scale: 1, node: "s" }, folder: "" }))];',
+  'const report = { w: [], starts: [] };',
+  'worker.on("message", (reply) => { if (!reply.ready) { report.w.push(reply.w); report.starts.push(Buffer.from(reply.bytes).toString("latin1", 0, 12)); } if (jobs.length) return worker.postMessage(jobs.shift()); console.log(JSON.stringify(report)); clearTimeout(timer); void worker.terminate(); });',
   'worker.once("error", (error) => { clearTimeout(timer); console.error(error.message); process.exitCode = 1; });',
 ].join("\n"));
 let pictureReport = null;
@@ -447,8 +449,9 @@ if (searchReport?.status !== 200 || !Array.isArray(searchReport.body?.hits)) {
   process.exit(1);
 }
 
-if (pictureReport?.w !== 200 || pictureReport.png !== "PNG") {
-  console.error("The packaged picture worker drew nothing without node_modules:", pictureReport);
+const pictureStarts = [/^.PNG/, /^\xff\xd8\xff/, /^RIFF.{4}WEBP$/s];
+if (pictureReport?.w?.join() !== "200,200,200" || !pictureStarts.every((start, at) => start.test(pictureReport.starts[at]))) {
+  console.error("The packaged picture worker made no PNG, JPEG or WebP without node_modules:", pictureReport);
   process.exit(1);
 }
 

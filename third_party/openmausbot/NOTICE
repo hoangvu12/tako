@@ -103,10 +103,13 @@ Copyright 2020 Twitter, Inc and other contributors, used under CC-BY 4.0. Their
 icons are Lucide, Copyright (c) Lucide Icons and Contributors, used under the
 ISC License, with some from Feather, Copyright (c) Cole Bemis, used under the
 MIT License, and Phosphor, Copyright (c) Phosphor Icons, used under the MIT
-License. The full license texts, with those of the libraries inside the two
-WebAssembly files, are in third_party/canvaskit, third_party/taffy,
-third_party/design-fonts and third_party/design-icons (server/designs/licenses
-in a package).
+License. They are saved as JPEG and WebP with jSquash, Copyright Google Inc. and
+Jamie Sinclair, used under the Apache License 2.0, which contains MozJPEG and
+libwebp, used under their BSD-style licenses. This software is based in part on
+the work of the Independent JPEG Group. The full license texts, with those of
+the libraries inside the WebAssembly files, are in third_party/canvaskit,
+third_party/taffy, third_party/design-fonts, third_party/design-icons and
+third_party/image-encoders (server/designs/licenses in a package).
 
 The iOS companion app bundles a prebuilt WebRTC library for Live calls
 (stasel/WebRTC), built from the WebRTC project, Copyright (c) 2011, The WebRTC
