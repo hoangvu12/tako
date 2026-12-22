@@ -40,6 +40,7 @@
 //   FAKE_CLAUDE_TEXT_LOG  JSON-lines file every one-shot prompt is appended to
 //   FAKE_CLAUDE_STEERS  JSON-lines file every message steered into a running turn is appended to, as its text
 //   FAKE_CLAUDE_TEXT_HANG  set: the one-shot text mode never replies
+//   FAKE_CLAUDE_TEXT_HOLD  path: the one-shot text mode replies only once this file exists
 //   FAKE_CLAUDE_TEXT_RESULT  raw --output-format json one-shot response
 //   FAKE_CLAUDE_BEAT  the one-shot reply to a turn beat's prompt (default SKIP)
 //   FAKE_CLAUDE_CHECK_LOG  JSON-lines file every connection check is appended to (checks touch no other knob)
@@ -549,6 +550,8 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
     // An unsettled top-level await is fatal in Node; a repeating timer keeps the loop alive.
     await new Promise(() => setInterval(() => {}, 1 << 30));
   }
+  const hold = process.env.FAKE_CLAUDE_TEXT_HOLD;
+  if (hold) await new Promise<void>((resolve) => { const poll = setInterval(() => { if (existsSync(hold)) { clearInterval(poll); resolve(); } }, 50); });
   if (process.env.FAKE_CLAUDE_TEXT_ROUTES && existsSync(process.env.FAKE_CLAUDE_TEXT_ROUTES)) {
     try {
       const routes = JSON.parse(readFileSync(process.env.FAKE_CLAUDE_TEXT_ROUTES, "utf8")) as Record<string, string>;

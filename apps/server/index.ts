@@ -7256,8 +7256,10 @@ async function compactThread(botId: string, threadId: string, focus: string): Pr
     compactionRows.done(threadId, { tokensBefore: before, summary: latestCompaction(store.activePath(threadId))?.summary });
     return "checkpoint";
   } finally {
-    compactingTurns.delete(threadId);
-    checkpointStops.delete(threadId);
+    if (checkpointStops.get(threadId) === stop) {
+      checkpointStops.delete(threadId);
+      compactingTurns.delete(threadId);
+    }
     clearDirectTurnDispatch(threadId, claimId);
     drainQueuedSends();
   }
