@@ -124,9 +124,12 @@ describe("bundled data-dashboards skill", () => {
     }
   });
 
-  it("mounts for a page to look at, and its page guide names the shell's own building blocks and versions", () => {
-    for (const text of ["Make me a pricing page", "build a landing page for the bake sale", "Can you mock-up a signup form as a page?", "a quick prototype of the settings screen"]) {
+  it("mounts for a page to use, not for a request to see a design, and its page guide names the shell's own building blocks and versions", () => {
+    for (const text of ["Make me a page that splits a bill", "a web page to convert units", "Put the signup numbers on a webpage"]) {
       expect(ids(text), text).toContain("data-dashboards");
+    }
+    for (const text of ["Make a mockup of our sign-up screen", "Can you mock-up the settings?", "I need a landing page for the bake sale", "How should our pricing page look?", "a quick prototype of the settings screen"]) {
+      expect(ids(text), text).toEqual([]);
     }
     for (const module of JSX_PAGE_MODULES.filter((name) => !name.includes("/"))) expect(guide, module).toContain(`\`${module}\``);
     const minor = (version: string) => version.split(".").slice(0, 2).join(".");
