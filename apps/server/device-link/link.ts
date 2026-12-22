@@ -28,7 +28,7 @@ const identity = linkRoute("identity", z.object({}), deviceIdentity);
 const settings = linkRoute("device-settings", deviceSettings, deviceIdentity);
 
 const savedSchema = z.object({
-  self: z.object({ name: z.string().optional(), alwaysOn: z.boolean().optional() }).default({}),
+  self: z.object({ name: z.string().optional(), tailscaleName: z.string().optional(), alwaysOn: z.boolean().optional() }).default({}),
   peers: z.record(z.string(), z.object({ name: z.string(), alwaysOn: z.boolean(), address: z.string().optional(), platform: z.string().optional(), lastSeenAt: z.string().optional(), left: z.boolean().optional() })).default({}),
 });
 
@@ -106,7 +106,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   const listener = tailnetListener("device link", port, (req, res) => void serve(req, res));
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(saved, null, 2)}\n`);
-  const selfIdentity = () => ({ id, name: saved.self.name ?? tailnet?.self.hostName ?? hostname(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
+  const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? hostname(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
   const applySelf = (change: DeviceSettings) => {
     Object.assign(saved.self, change);
     save();
@@ -297,6 +297,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       missingSince.clear();
       return;
     }
+    saved.self.tailscaleName = next.self.hostName;
     noticeWhoLeft(next);
     listener.follow(next.self.address);
     deps.onTailnetAddress(next.self.address);

@@ -1,16 +1,14 @@
 import { join } from "node:path";
 import { z } from "zod";
 
-import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import type { BotRecord, Store } from "../store.ts";
+import { savedById } from "./saved-by-id.ts";
 
 const entrySchema = z.object({ name: z.string(), to: z.string().min(1), at: z.number(), held: z.array(z.string()) });
 export type MovedOut = z.infer<typeof entrySchema> & { botId: string };
 
 export function movedOutEntries(dataDir: string) {
-  const file = join(dataDir, "moved-out.json");
-  const entries = new Map(Object.entries(readSavedStateOrEmpty(file, z.record(z.string(), entrySchema), {})));
-  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(entries))}\n`, { mode: 0o600 });
+  const { entries, save } = savedById(join(dataDir, "moved-out.json"), entrySchema);
   return {
     get(botId: string): MovedOut | null {
       const entry = entries.get(botId);

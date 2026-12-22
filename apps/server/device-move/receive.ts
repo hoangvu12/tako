@@ -2,7 +2,6 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join } from "node:path";
 import { z } from "zod";
 
-import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { switchRoutineOn } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { DeviceLink } from "../device-link/link.ts";
@@ -19,6 +18,7 @@ import { takeInMainBot, unusedFolder } from "./join-main-bot.ts";
 import { mainBotParcelSchema } from "./main-bot-parcel.ts";
 import type { Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
+import { savedById } from "./saved-by-id.ts";
 
 export interface ReceiveDeps {
   link: Pick<DeviceLink, "id" | "devices" | "handle">;
@@ -35,7 +35,6 @@ export interface ReceiveDeps {
 }
 
 const arrivalSchema = z.object({ from: z.string(), state: z.enum(["arriving", "done"]), at: z.number(), joins: z.object({ into: z.string(), folder: z.string() }).optional() });
-const fileSchema = z.record(z.string(), arrivalSchema);
 type Arrival = z.infer<typeof arrivalSchema>;
 const REPEATED_DONE_ANSWERED_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -54,10 +53,8 @@ function refusal(bot: string, method: string, route: string): string | null {
 }
 
 export function startReceiving(deps: ReceiveDeps): void {
-  const file = join(deps.dataDir, "device-moves-in.json");
   const staging = join(deps.dataDir, "tmp", "device-move");
-  const arrivals = new Map(Object.entries(readSavedStateOrEmpty(file, fileSchema, {})));
-  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(arrivals))}\n`, { mode: 0o600 });
+  const { entries: arrivals, save } = savedById(join(deps.dataDir, "device-moves-in.json"), arrivalSchema);
   const apis = new Map<string, SelfApi>();
 
   const api = (bot: string) => {

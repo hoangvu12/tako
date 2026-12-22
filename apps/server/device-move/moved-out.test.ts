@@ -16,6 +16,8 @@ it("says no bot moved out while nothing did, whatever the bot's id, and keeps an
     expect(entries.get(id), id).toBeNull();
     expect(entries.bot(id), id).toBeNull();
   }
-  entries.add({ botId: "constructor", name: "Builder", to: "device-b", at: 1, held: [] });
-  expect(movedOutEntries(dir).get("constructor")).toEqual({ botId: "constructor", name: "Builder", to: "device-b", at: 1, held: [] });
+  for (const botId of ["constructor", "__proto__"]) {
+    entries.add({ botId, name: "Builder", to: "device-b", at: 1, held: [] });
+    expect(movedOutEntries(dir).get(botId), botId).toEqual({ botId, name: "Builder", to: "device-b", at: 1, held: [] });
+  }
 });

@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { z } from "zod";
 
-import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import type { HomeVault } from "../home/vault.ts";
 import type { Store } from "../store.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
+import { savedById } from "./saved-by-id.ts";
 
 const TICK_MS = 15_000;
 const ASK_MS = 10_000;
@@ -22,7 +22,6 @@ type Whereabouts = z.infer<typeof whereabouts.output>;
 
 const deletionSchema = z.object({ at: z.number(), on: z.string() });
 type Deletion = z.infer<typeof deletionSchema>;
-const fileSchema = z.record(z.string(), deletionSchema.extend({ homeTold: z.boolean() }));
 
 export interface DeletedBotsDeps {
   dataDir: string;
@@ -35,9 +34,7 @@ export interface DeletedBotsDeps {
 }
 
 export function startDeletedBots(deps: DeletedBotsDeps): void {
-  const file = join(deps.dataDir, "deleted-bots.json");
-  const deleted = new Map(Object.entries(readSavedStateOrEmpty(file, fileSchema, {})));
-  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(deleted))}\n`, { mode: 0o600 });
+  const { entries: deleted, save } = savedById(join(deps.dataDir, "deleted-bots.json"), deletionSchema.extend({ homeTold: z.boolean() }));
   let running = false;
 
   const livesOnAnotherDevice = (bot: string, deletedOn: string) => deps.otherDevicesListing(bot).some((device) => device !== deletedOn);

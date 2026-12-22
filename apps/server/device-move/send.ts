@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import type { StaysBehind } from "../../../packages/shared/device-move.ts";
 import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send.mjs";
-import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
@@ -19,6 +18,7 @@ import type { Parcels } from "./parcel.ts";
 import { leaveForGood, type LeaveDeps, type MovedOutEntries } from "./moved-out.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
+import { savedById } from "./saved-by-id.ts";
 
 export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor">;
@@ -43,16 +43,14 @@ const BUSY_WAIT_MS = 120_000;
 const RETRY_MS = 30_000;
 const DEVICE_SEEN_MS = 2_000;
 
-const journalSchema = z.record(z.string(), z.object({ to: z.string(), name: z.string(), phase: z.enum(["copy", "switch", "abandon"]), into: z.string().optional() }));
+const journalSchema = z.object({ to: z.string(), name: z.string(), phase: z.enum(["copy", "switch", "abandon"]), into: z.string().optional() });
 const moveSchema = z.object({ deviceId: z.string().min(1).max(128), confirm: z.string().max(64).optional() });
 export type MoveView = { state: "moving" | "moved" | "failed"; device: { id: string; name: string }; error?: string };
 
 const sentence = (error: unknown) => (error instanceof Error && error.message.trim() ? error.message.trim().slice(0, 300) : "The move stopped.");
 
 export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void } {
-  const file = join(deps.dataDir, "device-moves-out.json");
-  const journal = new Map(Object.entries(readSavedStateOrEmpty(file, journalSchema, {})));
-  const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(journal))}\n`, { mode: 0o600 });
+  const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
   const running = new Set<string>();
   const duskStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
