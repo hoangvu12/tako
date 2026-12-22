@@ -1481,6 +1481,8 @@
   "sidebar.archived.deleted": "Deleted: {names}.",
   "sidebar.archived.notDeleted": "Not deleted: {names}. {reason}",
   "sidebar.resize": "Resize sidebar",
+  "sidebar.collapse": "Collapse sidebar",
+  "sidebar.expand": "Expand sidebar",
   "sidebar.new": "New",
   "sidebar.newOrShare": "New or share",
   "sidebar.servers": "Servers",

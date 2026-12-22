@@ -104,6 +104,21 @@ describe.skipIf(!enabled)("the window's columns", () => {
     expect(opening.at(-1)!.marks).toEqual(closing[0]!.marks);
   }, 180_000);
 
+  it("follow the sidebar's own button, which stays under the pointer and keeps the keyboard's place", async () => {
+    await app.load();
+    const button = "[data-sidebar-toggle]";
+    const press = () => app.click(button);
+    const before = await app.box(button);
+    const closing = await film("button-to-avatars", [[0, press]]);
+    expect(at(closing.at(-1)!, "chat").x).toBe(80);
+    expect(await app.box(button)).toEqual(before);
+    expect(await app.evaluate(`document.activeElement === document.querySelector("${button}")`)).toBe(true);
+    const opening = await film("button-to-names", [[0, press]]);
+    for (const frames of [closing, opening]) expect(jumps(frames, frames).slice(0, 8)).toEqual([]);
+    expect(await app.box(button)).toEqual(before);
+    expect(opening.at(-1)!.marks).toEqual(closing[0]!.marks);
+  }, 180_000);
+
   it("turn around halfway from where they are, as often as asked", async () => {
     await app.load();
     await app.move(700, 400);
