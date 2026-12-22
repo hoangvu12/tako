@@ -7,7 +7,6 @@ export interface CompactionRowsDeps {
   contextTokens(threadId: string): number | undefined;
   append(threadId: string, compacted: Compacted): string | undefined;
   patch(threadId: string, id: string, compacted: Compacted): void;
-  running(threadId: string, id: string | undefined): void;
 }
 
 export function createCompactionRows(deps: CompactionRowsDeps) {
@@ -17,14 +16,11 @@ export function createCompactionRows(deps: CompactionRowsDeps) {
     const id = deps.append(threadId, row);
     if (id) latest.set(threadId, { id, row });
     else latest.delete(threadId);
-    if (id && row.state === "running") deps.running(threadId, id);
   };
   const patch = (threadId: string, change: Partial<Compacted>) => {
     const open = latest.get(threadId)!;
-    const wasRunning = open.row.state === "running";
     open.row = { ...open.row, ...change };
     deps.patch(threadId, open.id, open.row);
-    if (wasRunning && open.row.state !== "running") deps.running(threadId, undefined);
   };
   const sized = (sizes: { tokensBefore?: number; tokensAfter?: number }) => ({
     ...(sizes.tokensBefore !== undefined ? { tokensBefore: sizes.tokensBefore } : {}),

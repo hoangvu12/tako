@@ -5072,16 +5072,8 @@ const compactionRows = createCompactionRows({
   contextTokens: (threadId) => { const bot = store.botByThread(threadId); return bot ? store.taskByThread(bot.id, threadId)?.usage?.context?.tokens : undefined; },
   append: (threadId, compacted) => store.appendMessage(threadId, { role: "bot", kind: "compacted", compacted })?.id,
   patch: (threadId, id, compacted) => { store.patchMessage(threadId, id, { compacted }); },
-  running: (threadId, id) => { const bot = store.botByThread(threadId); if (bot) store.patchTask(bot.id, threadId, { compactingMessageId: id }); },
 });
-for (const bot of store.bots) {
-  for (const task of bot.tasks ?? []) {
-    if (!task.compactingMessageId) continue;
-    const row = store.messagesFor(task.threadId).find((message) => message.id === task.compactingMessageId);
-    if (row?.compacted?.state === "running") store.patchMessage(task.threadId, row.id, { compacted: { ...row.compacted, state: "stopped" } });
-    store.patchTask(bot.id, task.threadId, { compactingMessageId: undefined });
-  }
-}
+store.stopCompactionsLeftRunning();
 const idleCompaction = createIdleCompaction({
   now: () => Date.now(),
   ...(Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) > 0 ? { fireAfterRequestStartMs: Number(process.env.DUSK_IDLE_COMPACT_AFTER_MS) } : {}),

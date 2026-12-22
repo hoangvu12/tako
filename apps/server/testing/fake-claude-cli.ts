@@ -85,7 +85,7 @@
 //     (PreCompact, FAKE_CLAUDE_COMPACT_MS of nothing, compact_boundary, then SessionStart "compact"); with
 //     DISABLE_AUTO_COMPACT=1 or `autoCompactEnabled: false` in the --settings file the API refuses it instead as "Prompt is too
 //     long" (HTTP 400), before anything runs
-//   FAKE_CLAUDE_COMPACT_MS  how long that compaction takes
+//   FAKE_CLAUDE_COMPACT_MS  how long that compaction, or a `/compact`, takes
 //   a prompt of `/compact [instructions]` plays 2.1.328's own compaction: status "compacting", PreCompact, compact_boundary
 //     with pre_tokens and post_tokens, SessionStart "compact", then the synthetic user message carrying the summary
 //     ("This session is being continued…", quoting the instructions) and a result with no reply
@@ -1113,6 +1113,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   if (compactAsked && !late) {
     out({ type: "system", subtype: "status", status: "compacting", session_id: sessionId });
     runHooks("PreCompact", { trigger: "manual" });
+    compactionPause();
     const before = contextGrowth ? readContext(sessionId) : 250_000, after = compactedTokens();
     if (contextGrowth) writeContext(sessionId, after);
     out({ type: "system", subtype: "compact_boundary", session_id: sessionId, compact_metadata: { trigger: "manual", pre_tokens: before, post_tokens: after } });

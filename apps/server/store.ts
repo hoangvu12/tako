@@ -83,7 +83,6 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   appliedCompactionId?: string;
   contextFloor?: number;
   lastContextModel?: string;
-  compactingMessageId?: string;
   /** Absent (legacy) may be a person's choice: only an "auto" pin yields to a Works on change. */
   surfaceSource?: "user" | "auto";
   /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or a Slack relay. */
@@ -97,7 +96,7 @@ type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : ne
 type AssertSameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A] ? true : never) : never;
 export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask {
   const { resumeCursors: _resumeCursors, lastInstanceId: _lastInstanceId, handedMessages: _handedMessages,
-    appliedCompactionId: _appliedCompactionId, contextFloor: _contextFloor, lastContextModel: _lastContextModel, compactingMessageId: _compactingMessageId,
+    appliedCompactionId: _appliedCompactionId, contextFloor: _contextFloor, lastContextModel: _lastContextModel,
     surfaceSource, askedAt: _askedAt, modelChosen: _modelChosen, ...stored } = task;
   const wire: WireTask = { ...stored, modelSelection: structuredClone(task.modelSelection ?? botModel), followsBotModel: task.modelSelection === undefined };
   return surfaceSource === "auto" && wire.surface !== undefined ? { ...wire, surfaceAuto: true } : wire;
@@ -108,7 +107,7 @@ const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow:
 const TASK_PATCH_FIELDS = [
   "title", "projectId", "modelSelection", "fallback", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
-  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "outside", "compactIdle", "cacheExpiresAt", "compactingMessageId",
+  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "outside", "compactIdle", "cacheExpiresAt",
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 
@@ -181,7 +180,7 @@ export interface HostedThreads {
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 /** Task fields every turn rewrites (store.saveBotsLater). */
-const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "compactingMessageId"]);
+const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt"]);
 const GROUPS_FILE = join(DATA_DIR, "groups.json");
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
@@ -885,6 +884,12 @@ export class Store {
     }
     this.emit({ type: "group.deleted", groupId: id });
     return true;
+  }
+
+  stopCompactionsLeftRunning(): void {
+    for (const { threadId, message } of mdb.runningCompactionMessages()) {
+      this.patchMessage(threadId, message.id, { compacted: { ...message.compacted!, state: "stopped" } });
+    }
   }
 
   reconcileInterruptedGroupGoals(

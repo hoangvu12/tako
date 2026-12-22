@@ -1,8 +1,11 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
+import { launchVerificationServer, runControlDusk, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
+import { waitForExit } from "./testing/cleanup.ts";
 
 const POLL = { timeout: 30_000 };
 
@@ -88,6 +91,33 @@ it("the bot's own chat and its worker thread compact in their engine on /compact
   expect(f.prompts().filter((prompt) => prompt.includes("/compact"))).toEqual(['"content":"/compact"', '"content":"/compact the export path"'].map((frame) => expect.stringContaining(frame)));
   expect((await f.task(f.worker)).usage.context.tokens).toBe(30_000);
 }), 180_000);
+
+it("a compaction divider the server was killed under reads as stopped after the next start", async () => {
+  const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_COMPACT_MS: "20000" });
+  const { url, dataDir, logPath } = fixture.info;
+  let rebooted: ChildProcess | undefined;
+  try {
+    const call = async (method: string, path: string, body?: unknown) => (await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })).json() as Promise<any>;
+    const { bot } = await runControlDusk(["new-bot", "--name", "Builder", "--url", url]) as any;
+    const threadId = bot.activeTaskId as string;
+    const dividers = async () => (await call("GET", `/api/threads/${threadId}/messages?limit=200`)).messages.filter((m: any) => m.kind === "compacted").map((m: any) => m.compacted.state);
+    await runControlDusk(["send", "--bot", bot.id, "--task", threadId, "--text", "Hello.", "--url", url]);
+    await expect.poll(async () => (await call("GET", "/api/bots")).bots.find((one: any) => one.id === bot.id).tasks.some((task: any) => task.busy), POLL).toBe(false);
+    void call("POST", `/api/bots/${bot.id}/compact`, { threadId }).catch(() => {});
+    await expect.poll(dividers, { ...POLL, interval: 20 }).toEqual(["running"]);
+    await waitForExit(fixture.child, { signal: "SIGKILL" });
+
+    const log = openSync(logPath, "a", 0o600);
+    const env = verificationServerEnvironment({}, dataDir, Number(new URL(url).port));
+    rebooted = spawn(process.execPath, verificationServerArgs(env), { cwd: fileURLToPath(new URL("../..", import.meta.url)), env, stdio: ["ignore", log, log] });
+    closeSync(log);
+    await expect.poll(async () => { try { return (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; } }, POLL).toBe(true);
+    expect(await dividers()).toEqual(["stopped"]);
+  } finally {
+    await waitForExit(rebooted, { signal: "SIGTERM" });
+    await fixture.close();
+  }
+}, 120_000);
 
 it("an idle chat or worker thread over 200k compacts once before its cache expires, with no message of its own", () => withWorkerThread({ DUSK_IDLE_COMPACT_AFTER_MS: "6000" }, async (f) => {
   const userIdsBefore = { main: await f.userIds(f.main), worker: await f.userIds(f.worker) };
