@@ -5,7 +5,7 @@ import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { CardResponse } from "@/lib/card-answer";
-import { unsentWords } from "@/state/inbox";
+import { useAnswerWords } from "@/state/inbox";
 import { askPrimary, ASK_ICON_SHAPE, type Asker } from "../AskCard";
 import { cardAnswerFor } from "../bot-access/access-card";
 import { recommendedOf } from "./inbox-answer";
@@ -33,7 +33,7 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
   onAnswer(response: CardResponse, note: string): void;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
-  const [note, setNote] = useState(() => unsentWords(row.id));
+  const [note, setNote] = useAnswerWords(row.id);
   const multi = question.multiSelect === true;
   const freeText = question.custom !== false;
   const response = questionResponse(row, question, picked, note);
