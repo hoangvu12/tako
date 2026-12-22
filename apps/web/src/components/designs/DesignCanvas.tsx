@@ -136,7 +136,7 @@ function Surface({ played, target, name, picksGoTo }: { played: PlayedDesign; ta
       {failed && <Says title={t("design.canvas.undrawable")} onRetry={retry} />}
       {design && renderer && !boxes.size && <Says title={t("design.canvas.empty")} />}
       {view && boxes.size > 0 && (
-        <div className={cn("absolute bottom-4 right-3.5 flex h-9 items-center gap-0.5 rounded-full px-1 touch:h-11", ELEVATED_FLOAT, "animate-fade-in", ENDS_SOFTLY, isGone && "pointer-events-none opacity-0")}>
+        <div className={cn("absolute bottom-4 right-3.5 flex h-9 items-center gap-0.5 rounded-full px-1 touch:h-11", ELEVATED_FLOAT, ENDS_SOFTLY, isGone ? "pointer-events-none opacity-0" : "animate-fade-in")}>
           <button type="button" onClick={canvas.zoomOut} aria-label={t("design.canvas.zoomOut")} title={t("design.canvas.zoomOut")} className={ZOOM_BUTTON}><Icon name="minus" size={14} /></button>
           <button type="button" data-canvas-fit onClick={fitAll} aria-label={t("design.canvas.fitAll", { percent: Math.round(view.zoom * 100) })} title={t("design.canvas.fitAllShort")} className={cn(ZOOM_BUTTON, "min-w-[46px] tabular-nums")}>{Math.round(view.zoom * 100)}%</button>
           <button type="button" onClick={canvas.zoomIn} aria-label={t("design.canvas.zoomIn")} title={t("design.canvas.zoomIn")} className={ZOOM_BUTTON}><Icon name="plus" size={14} /></button>
