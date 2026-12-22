@@ -9,7 +9,12 @@ import type { DesignValues } from "./values.ts";
 
 /** Chrome and Safari place lines in 64ths of a pixel, Skia rounds their height to a whole unit: paragraphs are 64 times as large. */
 const UNITS = 64;
+/** Skia draws no letters larger than this, it only sets them further apart. */
+const LARGEST_FONT_SIZE = 16384;
 const ANY_WIDTH = 1e9;
+
+/** Skia's 32-bit numbers turn 29.5 into 29.499998. */
+const toWhole = (length: number) => Math.round(Math.round(length * 1000) / 1000);
 
 /** What the emoji variation selector asks for, such as ❤️: text fonts have some of these too, as plain signs. */
 const AS_EMOJI = /(.\uFE0F\u20E3?(?:\u200D.\uFE0F?)*)/su;
@@ -18,6 +23,7 @@ const HALF_A_LETTER = /[\uD800-\uDBFF]$/;
 
 interface SetText {
   paragraph: Paragraph;
+  units: number;
   runs: Run[];
   wraps: boolean;
   mostLines: number;
@@ -63,7 +69,7 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
     const { ascent, descent, leading } = font.getMetrics();
     font.delete();
     typeface.delete();
-    return Math.round(-ascent) + Math.round(descent) + Math.round(leading);
+    return toWhole(-ascent) + toWhole(descent) + toWhole(leading);
   }
 
   function set(design: Design, node: DesignNode): SetText {
@@ -71,6 +77,8 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
     const wraps = whiteSpace !== "nowrap";
     const outer = lettersOf(node);
     const runs = runsOf(design, node).map((run) => (wraps ? run : { ...run, text: run.text.replace(/\s+/g, " ") }));
+    const largest = Math.max(outer.fontSize, ...runs.map(({ letters }) => letters.fontSize));
+    const units = Math.min(UNITS, 2 ** Math.floor(Math.log2(LARGEST_FONT_SIZE / largest)));
     const linesAlike = runs.every(({ letters }) => letters.fontSize === outer.fontSize && letters.fontFamily === outer.fontFamily);
 
     function lineHeightOf(letters: Letters): number {
@@ -78,7 +86,7 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       return typeof asked === "string" ? parseFloat(asked) : Math.floor(asked * letters.fontSize * UNITS) / UNITS;
     }
     const lineOf = (letters: Letters) =>
-      ({ fontSize: letters.fontSize * UNITS, heightMultiplier: lineHeightOf(letters) / letters.fontSize, halfLeading: true }) satisfies TextStyle & StrutStyle;
+      ({ fontSize: letters.fontSize * units, heightMultiplier: lineHeightOf(letters) / letters.fontSize, halfLeading: true }) satisfies TextStyle & StrutStyle;
 
     function faded(color: string): Float32Array {
       const [red, green, blue, alpha] = CK.parseColorString(color);
@@ -91,7 +99,7 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       fontFamilies: stackOf(letters),
       fontStyle: { slant: SLANT[letters.fontStyle] },
       fontVariations: [{ axis: "wght", value: letters.fontWeight }],
-      letterSpacing: letters.letterSpacing * UNITS,
+      letterSpacing: letters.letterSpacing * units,
       decoration: DECORATION[letters.textDecoration],
       decorationColor: faded(letters.color),
     });
@@ -119,10 +127,10 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
 
     const paragraph = setAgain(runs);
     paragraph.layout(ANY_WIDTH);
-    const widest = Math.ceil(paragraph.getMaxIntrinsicWidth()) / UNITS;
+    const widest = Math.ceil(paragraph.getMaxIntrinsicWidth()) / units;
     return {
-      paragraph, runs, wraps, mostLines: lineClamp, setAgain, widest,
-      narrowest: wraps ? Math.ceil(paragraph.getMinIntrinsicWidth()) / UNITS : widest,
+      paragraph, units, runs, wraps, mostLines: lineClamp, setAgain, widest,
+      narrowest: wraps ? Math.ceil(paragraph.getMinIntrinsicWidth()) / units : widest,
       ...(linesAlike ? { evenLineHeight: lineHeightOf(outer) } : {}),
     };
   }
@@ -134,24 +142,24 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
   }
 
   /** A unit wider than asked, so a width that lost its last bits in the layout doesn't push a word to the next line. */
-  const breakLines = (paragraph: Paragraph, { wraps, widest }: SetText, width: number) => paragraph.layout((wraps ? width : Math.max(width, widest)) * UNITS + 1);
+  const breakLines = (paragraph: Paragraph, { units, wraps, widest }: SetText, width: number) => paragraph.layout((wraps ? width : Math.max(width, widest)) * units + 1);
 
-  function heightOf({ paragraph, mostLines, evenLineHeight }: SetText): number {
+  function heightOf({ paragraph, units, mostLines, evenLineHeight }: SetText): number {
     if (evenLineHeight !== undefined) return Math.min(paragraph.getNumberOfLines(), mostLines) * evenLineHeight;
-    return paragraph.getLineMetrics().slice(0, mostLines).reduce((height, line) => height + line.height, 0) / UNITS;
+    return paragraph.getLineMetrics().slice(0, mostLines).reduce((height, line) => height + line.height, 0) / units;
   }
 
   function clamped(text: SetText, width: number): Paragraph {
-    const { paragraph, runs, wraps, widest, mostLines, setAgain } = text;
+    const { paragraph, units, runs, wraps, widest, mostLines, setAgain } = text;
     const fits = paragraph.getNumberOfLines() <= mostLines && (wraps || widest <= width);
     if (fits) return paragraph;
     const lastLine = paragraph.getLineMetricsAt(mostLines - 1);
-    let kept = wraps ? lastLine!.endIndex : paragraph.getGlyphPositionAtCoordinate(width * UNITS, 0).pos;
+    let kept = wraps ? lastLine!.endIndex : paragraph.getGlyphPositionAtCoordinate(width * units, 0).pos;
     for (;;) {
       const cut = cutAfter(runs, kept);
       cut.push({ text: "…", letters: (cut.findLast((run) => run.text) ?? runs[0]!).letters });
       const shorter = setAgain(cut);
-      shorter.layout(width * UNITS + 1);
+      shorter.layout(width * units + 1);
       if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return shorter;
       kept -= 1;
     }
@@ -178,7 +186,7 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       canvas.save();
       // Skia puts half of the letter spacing before each letter, browsers put all of it after
       canvas.translate(xInScreen - lettersOf(node).letterSpacing / 2, yInScreen);
-      canvas.scale(1 / UNITS, 1 / UNITS);
+      canvas.scale(1 / text.units, 1 / text.units);
       canvas.drawParagraph(text.mostLines === Infinity ? text.paragraph : clamped(text, w), 0, 0);
       canvas.restore();
     },

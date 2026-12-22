@@ -190,6 +190,9 @@ export const SAMPLES: Record<string, Design> = {
     { padding: 12, background: TINTS[3], children: [label("Over a picture", { fontSize: 24, color: "#ffffff", textShadow: "0px 2px 4px #00000099" })] },
     { width: 200, background: PAPER, children: [label(LONG, { lineHeight: "24px", textAlign: "right" })] },
   ] }),
+  largeLetters: designOf({ width: 760, flexDirection: "column", alignItems: "flex-start", padding: 20, background: "#ffffff", children: [
+    label("1,400", { fontSize: 280, fontWeight: 700, lineHeight: 1 }), label("Ag", { fontSize: 440, letterSpacing: "-0.02em", lineHeight: 1 }), label("Two lines", { fontSize: 100, width: 300, fontFamily: "Geist" }),
+  ] }),
   italics: designOf({ width: 460, flexDirection: "column", gap: 8, padding: 20, background: "#ffffff", children: [
     ...DESIGN_FONTS.flatMap((fontFamily) => [400, 700].map((fontWeight): SampleNode => ({ text: `${fontFamily} leaning affably, ${fontWeight}`, fontFamily, fontWeight, fontStyle: "italic", fontSize: 20 }))),
     { text: "Tiếng Việt: Bữa sáng đã xong → 50.000₫", fontStyle: "italic", fontSize: 18 },
