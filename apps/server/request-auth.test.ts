@@ -19,6 +19,7 @@ import {
   isLoopbackHost,
   isProxied,
   isSameOrigin,
+  madeByPerson,
   provesSameOrigin,
   parseCookies,
   requestOrigin,
@@ -737,6 +738,17 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     expect(as("POST", "/api/auth/pairing", "d".repeat(43)).auth).toBeNull();
     expect(as("POST", "/api/auth/pairing", "", null).auth).toBeNull();
     expect(as("POST", "/api/auth/pairing", secret, null).auth).toBeNull();
+  });
+
+  it("counts a loopback request as the person's only when it carries this server's own link secret", () => {
+    const secret = "p".repeat(43);
+    const as = (header?: string) => resolveRequestAuth(request({ ...local, ...(header === undefined ? {} : { "x-dusk-link-person": header }) }, "POST"), {
+      sessions, cookieName, streamPath: "/api/events", url: new URL("/api/bots/b/messages", "http://x"), linkPersonToken: secret,
+    }).auth!;
+    expect(madeByPerson(as(secret), false)).toBe(true);
+    expect(madeByPerson(as(), false)).toBe(false);
+    expect(madeByPerson(as("1"), false)).toBe(false);
+    expect(madeByPerson(as("q".repeat(43)), false)).toBe(false);
   });
 });
 
