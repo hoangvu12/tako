@@ -84,6 +84,19 @@ describe("Ask about this", () => {
     });
     expect(onAsk).not.toHaveBeenCalled();
   });
+  it("takes the Escape that hides it, and leaves every other one to the rest of the app", async () => {
+    const isTaken = async () => {
+      const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      await act(async () => { window.dispatchEvent(escape); });
+      return escape.defaultPrevented;
+    };
+    expect(await isTaken()).toBe(false);
+    const text = page.querySelector("p")!.firstChild!;
+    await select(text, 0, text, 7);
+    expect(await isTaken()).toBe(true);
+    expect(shown()).toBe(false);
+    expect(await isTaken()).toBe(false);
+  });
   it("keeps its own solid colour on hover and carries no tooltip that repeats its label", async () => {
     const text = page.querySelector("p")!.firstChild!;
     await select(text, 0, text, 7);
