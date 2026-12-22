@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useBotPanel } from "@/hooks/use-bot-panel";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { threadPathAbove, type ThreadAncestor } from "@/lib/child-threads";
 import { botOpensTo, openThread, useStore, type Bot } from "@/state/store";
@@ -16,6 +17,8 @@ import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher, menuKeyDown } from "./ConversationSwitcher";
 import { MENU_LABEL, MENU_META, MENU_ROW, MENU_SHEET } from "./menu-recipe";
 import { useMenuMotion } from "./MenuMotion";
+
+export const HEAD_COLUMNS = "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]";
 
 /** The factory title a new conversation starts with. */
 const UNTITLED = "New thread";
@@ -60,7 +63,8 @@ interface ChatHeadPillProps {
  * its members' faces. */
 export function ChatHeadPill({ bot, avatar, privacy = null, room, onToggle }: ChatHeadPillProps) {
   const { state } = useStore();
-  const open = room ? room.expanded : state.settingsOpen;
+  const panel = useBotPanel();
+  const open = room ? room.expanded : panel.shown;
   const privacyLabel = privacyLabelOf(privacy);
   const PrivacyIcon = privacy ? PRIVACY_ICONS[privacy.kind] : Users;
   const shown = bot?.tasks?.find((task) => task.threadId === bot.threadId);

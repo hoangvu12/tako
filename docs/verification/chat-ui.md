@@ -283,6 +283,18 @@ The advisory renderer job runs both recipes. Runtime mounting, direct/channel
 turns, busy-state rejection and revoked-session imports are separately exercised
 by `apps/server/mcp-selection.e2e.test.ts` against disposable fake-engine servers.
 
+## The Design card, the Canvas and the columns' move
+
+```sh
+DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/design-canvas.e2e.test.ts scripts/testing/column-glide.e2e.test.ts
+```
+
+The first opens a Design from its card in the whole app and moves around in it
+by mouse and keyboard. The second records where the sidebar, the chat and the
+column beside it are drawn in every frame, ten times slower than a person sees
+it, and fails on a jump. With `DUSK_UI_EVIDENCE_DIR=<dir>` it also keeps a
+picture of every 20 ms there.
+
 ## Cleanup
 
 Interrupt `ui launch` with Ctrl-C. It closes the browser session (waiting

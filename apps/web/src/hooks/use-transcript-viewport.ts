@@ -12,6 +12,7 @@ import {
 } from "react";
 import { BOTTOM_FOLLOW_THRESHOLD, shouldResumeBottomFollow, useBottomFollowResize } from "@/lib/bottom-follow";
 import { useFocusMessage } from "@/lib/focus-message";
+import { onTranscriptSettle, layoutBoxOf } from "@/lib/transcript-place";
 import {
   PAGE_SHARE,
   PHONE_TRANSCRIPT_WINDOW_SIZE,
@@ -38,7 +39,7 @@ const UNREAD_LINE_GAP = 12;
 /** A row's drawn box: a `display: contents` row has none of its own, so its last drawn child stands for it, the
  * message itself rather than a day line or stamp above it, which a page landing above can take away. */
 function rowBox(row: Element, depth = 0): DOMRect | null {
-  const box = row.getBoundingClientRect();
+  const box = layoutBoxOf(row);
   if (box.height > 0 || box.width > 0) return box;
   if (depth >= 3) return null;
   for (let child = row.lastElementChild; child; child = child.previousElementSibling) {
@@ -323,6 +324,16 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
     scrollBy(el, shift, held);
     anchorRef.current = scrollAnchor(el, transcriptKey, held.edge, lift.current);
   };
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    onTranscriptSettle(el, () => {
+      if (!followRef.current) { holdAnchorRow(); return; }
+      if (glide.current !== undefined) return;
+      el.scrollTop = el.scrollHeight;
+      previousScrollTop.current = el.scrollTop;
+    });
+  });
   useBottomFollowResize(scrollRef, transcriptRef, followRef, transcriptShown ? transcriptKey : null, holdAtReply, holdAnchorRow, glide,
     phoneApp() ? (from) => glideToEnd(from) : undefined);
 
