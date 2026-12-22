@@ -16,9 +16,14 @@ export function reloadFrom(contents, fromContents) {
 
 /** Watch every web contents the app makes; `fromContents` is BrowserWindow.fromWebContents. */
 export function installReloadKeys({ app, fromContents, platform = process.platform }) {
-  app.on("web-contents-created", (_event, contents) => contents.on("before-input-event", (event, input) => {
-    if (!isReloadKey(input, platform)) return;
-    event.preventDefault();
-    if (!input.isAutoRepeat) reloadFrom(contents, fromContents);
-  }));
+  app.on("web-contents-created", (_event, contents) => {
+    let held = false;
+    contents.on("ipc-message", (_message, channel, on) => { if (channel === "keys:hold") held = on; });
+    contents.on("did-navigate", () => { held = false; });
+    contents.on("before-input-event", (event, input) => {
+      if (held || !isReloadKey(input, platform)) return;
+      event.preventDefault();
+      if (!input.isAutoRepeat) reloadFrom(contents, fromContents);
+    });
+  });
 }

@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Takodachi</title>
+<style>
+:root { color-scheme: dark light; --bar: #1b1b1b; --ink: #fcfcfc; --fill: #ffffff1f; --hover: #ffffff33; }
+@media (prefers-color-scheme: light) { :root { --bar: #ffffff; --ink: #0d0d0d; --fill: #0000000f; --hover: #0000001f; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bar); color: var(--ink); font: 13px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+#bar { display: flex; width: max-content; max-width: 480px; height: 100%; align-items: center; gap: 12px; padding: 0 6px 0 14px; white-space: nowrap; }
+#who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+button { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--fill); color: inherit; font: inherit; cursor: pointer; }
+button:hover { background: var(--hover); }
+</style>
+<div id="bar"><span id="who" role="status"></span><button id="stop" type="button">Stop</button></div>
+<script type="module" src="bar.js"></script>
