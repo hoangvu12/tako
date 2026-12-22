@@ -13,7 +13,7 @@ import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "../team-move-in.ts";
 import { workspaceDir } from "../workspace.ts";
-import { moveAbandon, moveBegin, moveDone, moveJoin, movePart, moveRequest, nameHere, PARCEL_UPLOAD } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveDone, moveJoin, movePart, moveRequest, nameHere, PARCEL_UPLOAD, updateFirst } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
 import { takeInMainBot, unusedFolder } from "./join-main-bot.ts";
 import { mainBotParcelSchema } from "./main-bot-parcel.ts";
@@ -99,8 +99,11 @@ export function startReceiving(deps: ReceiveDeps): void {
   mkdirSync(staging, { recursive: true, mode: 0o700 });
   discardUnfinishedArrivals();
 
+  const nameOf = (deviceId: string) => deps.link.devices().find((device) => device.id === deviceId)?.name ?? deviceId;
+
   const ready = { acceptsParcel: true, joinsMainBot: true } as const;
-  deps.link.handle(moveBegin, async ({ bot }, caller) => {
+  deps.link.handle(moveBegin, async ({ bot, sendsParcel }, caller) => {
+    if (!sendsParcel) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
     const arrival = arrivals.get(bot);
     if (arrival?.state === "arriving" && arrival.from === caller.id) return ready;
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);
@@ -180,7 +183,7 @@ export function startReceiving(deps: ReceiveDeps): void {
     const main = deps.store.ownBot(into);
     const routines = deps.routines();
     if (!main?.defaultBot || main.movedTo || !routines) throw new DeviceLinkError(accepted || !routines ? 503 : 409, `The main bot on ${nameHere(deps.link)} can't take this in now.`);
-    const device = deps.link.devices().find((one) => one.id === from)?.name ?? from;
+    const device = nameOf(from);
     const joins = arrivals.get(bot)!.joins ?? { into, folder: unusedFolder(into, device) };
     arrivals.set(bot, { ...arrivals.get(bot)!, joins });
     save();

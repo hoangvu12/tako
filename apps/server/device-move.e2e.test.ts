@@ -196,4 +196,47 @@ describe("moving a bot to another device", () => {
     expect(await move(bot.id)).toBeNull();
     await desktopF.start();
   }, 120_000);
+
+  it("holds a bot to its weekly cap wherever it spent, counts each turn once there and back, and each device reports only its own", async () => {
+    const bot = (await api(laptopC, "POST", "/api/bots", { name: "Wren" })).body.bot as { id: string; threadId: string };
+    const spentOn = async (server: LinkedServer) =>
+      ((await api(server, "GET", "/api/usage/battery", undefined, OWN_ONLY)).body.rows as any[]).find((row) => row.kind === "bot" && row.id === bot.id)?.usd ?? 0;
+    const spends = async (server: LinkedServer, usd: number) => expect(await until(30_000, () => spentOn(server), (spent) => spent > usd - 0.005)).toBeCloseTo(usd);
+    const idle = (server: LinkedServer) => until(30_000, () => botOn(server, bot.id, OWN_ONLY), (held) => !held.busy);
+    const capAt = async (server: LinkedServer, usd: number) => expect((await api(server, "PUT", "/api/usage/caps", { kind: "bot", id: bot.id, usd }, OWN_ONLY)).status).toBe(200);
+    const moves = async (from: LinkedServer, to: LinkedServer) => {
+      expect((await api(from, "POST", `/api/device-moves/${bot.id}`, { deviceId: to.id })).status).toBe(202);
+      expect(await until(60_000, async () => (await api(from, "GET", `/api/device-moves/${bot.id}`)).body.move, (view) => view?.state !== "moving")).toMatchObject({ state: "moved" });
+    };
+    const scheduledRun = async (server: LinkedServer, name: string) => {
+      const { routine } = (await api(server, "POST", "/api/routines", { name, prompt: name, botId: bot.id, schedule: { type: "once", at: Date.now() + 2_000 } }, OWN_ONLY)).body;
+      const { runs } = await until(40_000, () => routinesOn(server), (state) => state.runs.some((run) => run.routineId === routine.id && run.finishedAt));
+      await idle(server);
+      const { status, error } = runs.find((run) => run.routineId === routine.id);
+      return error ?? status;
+    };
+    const HELD = "Not started: its bot reached its weekly cap";
+
+    await capAt(laptopC, 0.02);
+    expect((await api(laptopC, "POST", `/api/bots/${bot.id}/messages`, { text: "Hello" })).status).toBe(202);
+    const THE_TURN_AND_THE_CHATS_TITLE = 0.02;
+    await spends(laptopC, THE_TURN_AND_THE_CHATS_TITLE);
+    await idle(laptopC);
+
+    await moves(laptopC, desktopF);
+    expect(await scheduledRun(desktopF, "Water the beds")).toBe(HELD);
+    expect(await spentOn(desktopF)).toBe(0);
+    await capAt(desktopF, 0.03);
+    expect(await scheduledRun(desktopF, "Rake the path")).toBe("completed");
+    await spends(desktopF, 0.01);
+    expect(await scheduledRun(desktopF, "Trim the hedge")).toBe(HELD);
+
+    await moves(desktopF, laptopC);
+    expect(await scheduledRun(laptopC, "Sweep the shed")).toBe(HELD);
+    await capAt(laptopC, 0.04);
+    expect(await scheduledRun(laptopC, "Oil the gate")).toBe("completed");
+    await spends(laptopC, 0.03);
+    expect(await scheduledRun(laptopC, "Feed the birds")).toBe(HELD);
+    await spends(desktopF, 0.01);
+  }, 240_000);
 });

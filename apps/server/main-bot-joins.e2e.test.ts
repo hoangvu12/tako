@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { appendUsage } from "./usage-ledger.ts";
 
 const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
 const POLL = { timeout: 60_000, interval: 250 };
@@ -51,10 +52,17 @@ afterAll(async () => {
   else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
+const seedsOn = async (server: LinkedServer) => ((await ok(server, "GET", "/api/routines")).routines as any[]).find((one) => one.name === "Seeds on");
+
 it("hands an old main bot's routines, waits and memory to the main bot on Home once, and keeps the old bot as it was until Home has all of it", async () => {
   const schedule = { type: "daily", time: "09:00", weekdays: [1] };
   await ok(serverA, "POST", "/api/routines", { name: "Seeds on", prompt: `Read ${inFolder(serverA, old.id, "plans/beds.txt")}`, botId: old.id, schedule });
   await ok(serverA, "POST", "/api/routines", { name: "Seeds off", prompt: "Rest.", botId: old.id, schedule, enabled: false });
+  const { id: seeds } = await seedsOn(serverA);
+  await ok(serverA, "PUT", "/api/usage/caps", { kind: "routine", id: seeds, usd: 0.02 });
+  await serverA.stop();
+  await appendUsage(serverA.dataDir, { botId: old.id, botName: "Old main bot", threadId: old.threadId, instanceId: "claude", driverKind: "claude", model: "m", input: 1, output: 1, costUsd: 0.02, trigger: { kind: "routine", routineId: seeds, runId: "earlier" } });
+  await serverA.start();
   await ok(serverA, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: old.id });
   await ok(serverA, "PATCH", `/api/bots/${old.id}`, { soul: "Always talk about tomatoes." });
   await ok(serverA, "POST", `/api/bots/${old.id}/library/facts`, { type: "world", fact: "Sam drinks green tea.", meta: { kind: "person", name: "Sam" } });
@@ -114,6 +122,11 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
     facts: expect.arrayContaining(["Sam drinks green tea."]),
   });
   expect(await told()).toEqual([expect.stringContaining("Webhooks (Garden sensor)")]);
+
+  await ok(home, "PATCH", `/api/routines/${seeds}`, { schedule: { type: "once", at: Date.now() + 2_000 } });
+  const seedsRun = async () => ((await ok(home, "GET", "/api/routines")).runs as any[]).find((run) => run.routineId === seeds && run.finishedAt);
+  await expect.poll(seedsRun, POLL).toMatchObject({ status: "missed", error: "Not started: this routine reached its weekly cap" });
+  expect(((await ok(home, "GET", "/api/usage/battery")).rows as any[]).filter((row) => row.id === seeds)).toEqual([]);
 
   const saidLunch = async () => (await chat(home, main.threadId)).filter((message) => message.wait?.status === "fired").length;
   await expect.poll(saidLunch, { ...POLL, timeout: 130_000 }).toBe(1);

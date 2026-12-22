@@ -82,8 +82,8 @@ export async function stageMainBot(deps: {
   };
   const files: MainBotParcel["files"] = [];
   const ledger = exportBotLedger(bot.id);
-  const settings = { ...Object.fromEntries(SETTINGS.map((name) => [name, bot[name as keyof BotRecord]])), spendingCapUsd: packed.cap ?? undefined, appAccounts: packed.accounts };
-  for (const [path, text] of [["Instructions.md", bot.soul], ["Tasks.md", ledger && tasksText(ledger)], ["Settings.json", hasOwnSettings(bot, packed.cap) && JSON.stringify(settings, null, 2)]] as const) {
+  const settings = { ...Object.fromEntries(SETTINGS.map((name) => [name, bot[name as keyof BotRecord]])), spendingCapUsd: packed.cap.usd ?? undefined, appAccounts: packed.accounts };
+  for (const [path, text] of [["Instructions.md", bot.soul], ["Tasks.md", ledger && tasksText(ledger)], ["Settings.json", hasOwnSettings(bot, packed.cap.usd) && JSON.stringify(settings, null, 2)]] as const) {
     if (text) files.push({ path, upload: await staged(Buffer.from(text)) });
   }
   for (const { path, from } of ownFiles(bot.id)) files.push({ path, upload: await staged(createReadStream(from)) });

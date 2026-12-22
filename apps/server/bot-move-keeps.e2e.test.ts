@@ -67,7 +67,7 @@ async function moved(bot: Bot, from: LinkedServer, to: LinkedServer, confirm?: s
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true });
+  linked = await launchLinkedServers(["laptop-c", "desktop-f"], { scripted: true, wires: true });
   [laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer];
   for (const server of linked.servers) capProbeBots.set(server, (await ok(server, "POST", "/api/bots", { name: "Cap probe" })).bot.id);
 }, 120_000);
@@ -126,6 +126,28 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await waitsOn(desktopF, bot)).toEqual([]);
     expect(await hook()).toBe(true);
   }, 240_000);
+
+  it("refuses a bot from a device whose version cannot send all of it, before anything changes on either one", async () => {
+    const bot = await made("Siskin");
+    const { routine } = await ok(laptopC, "POST", "/api/routines", { name: "Morning", prompt: "Hi", botId: bot.id, schedule: { type: "once", at: Date.now() + 3_600_000 } });
+    const asItWas = async () => {
+      const { name, threadId, movedTo } = await recordOn(laptopC, bot);
+      const { routines } = await ok(laptopC, "GET", "/api/routines", undefined, OWN_ONLY);
+      return { name, threadId, movedTo, routineOn: (routines as any[]).find((one) => one.id === routine.id).enabled };
+    };
+    const before = await asItWas();
+    const senderIsCurrentAgain = linked.wires[1]!.replaceInput(({ route }) => route === "bot-move-begin", ({ bot: id }) => ({ bot: id }));
+    try {
+      await ok(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
+      await expect.poll(async () => (await moveOf(laptopC, bot)).state, POLL).not.toBe("moving");
+      expect(await moveOf(laptopC, bot)).toMatchObject({ state: "failed", error: "Update Takodachi on laptop-c first. Its version would lose some of what this bot has." });
+      expect(await recordOn(desktopF, bot)).toBeUndefined();
+      expect(await asItWas()).toEqual(before);
+    } finally {
+      senderIsCurrentAgain();
+    }
+    await moved(bot, laptopC, desktopF);
+  }, 120_000);
 
   it("keeps every wait on the device it was leaving when the move stops halfway, they still fire there, and the person hears why it did not move", async () => {
     const bot = await made("Osprey");

@@ -4,12 +4,14 @@ import { buffer } from "node:stream/consumers";
 export interface LinkRequest { route: string; method?: string; path?: string }
 export interface Answer { status: number; error: string }
 type Matches = (sent: LinkRequest) => boolean;
-interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer }; released: Promise<void> }
+type Rewrites = (input: any) => object;
+interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer } | { sendInstead: Rewrites }; released: Promise<void> }
 
 export interface LinkWire {
   hold(matches: Matches): () => void;
   answerInstead(matches: Matches, answer: Answer): () => void;
   replaceAnswer(matches: Matches, answer: Answer): () => void;
+  replaceInput(matches: Matches, rewrites: Rewrites): () => void;
 }
 
 export const appTraffic: Matches = ({ route }) => route.startsWith("app-");
@@ -43,20 +45,22 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     if (rule && typeof rule.apply === "object" && "answerInstead" in rule.apply) return reply(res, sent, rule.apply.answerInstead);
     if (res.destroyed) return;
     const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
-    const out = request({ host: options.server, port: options.port, path: req.url, method: req.method, headers: req.headers, localAddress: req.socket.remoteAddress }, (answer) => {
+    const passedOn = rule && typeof rule.apply === "object" && "sendInstead" in rule.apply ? Buffer.from(JSON.stringify(rule.apply.sendInstead(JSON.parse(body.toString("utf8"))))) : body;
+    const out = request({ host: options.server, port: options.port, path: req.url, method: req.method, headers: { ...req.headers, "content-length": passedOn.length }, localAddress: req.socket.remoteAddress }, (answer) => {
       if (instead) return void answer.resume().on("end", () => reply(res, sent, instead));
       res.writeHead(answer.statusCode!, answer.headers);
       answer.pipe(res);
     });
     out.on("error", () => res.destroy());
     res.on("close", () => out.destroy());
-    out.end(body);
+    out.end(passedOn);
   });
   await new Promise<void>((resolve, reject) => proxy.once("error", reject).listen(options.port, options.listenOn, resolve));
   return {
     hold: (matches) => add(matches, "hold"),
     answerInstead: (matches, answer) => add(matches, { answerInstead: answer }),
     replaceAnswer: (matches, answer) => add(matches, { answerAfterwards: answer }),
+    replaceInput: (matches, rewrites) => add(matches, { sendInstead: rewrites }),
     close: async () => {
       proxy.closeAllConnections();
       await new Promise<void>((resolve) => proxy.close(() => resolve()));

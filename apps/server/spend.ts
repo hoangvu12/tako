@@ -3,6 +3,7 @@
 // cap, so a bot on an engine that reports no price is never paused by one.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 
 import {
   COSTLY_SHARE,
@@ -44,11 +45,21 @@ export interface Entry {
   tokens: number;
 }
 
+export const carriedCapSchema = z.object({
+  usd: z.number().positive().nullable(),
+  countedTurns: z.array(z.object({ bookedOn: z.string(), at: z.number(), usd: z.number().positive() })),
+  toldAt: z.number().nullable(),
+});
+export type CarriedCap = z.infer<typeof carriedCapSchema>;
+const toldSchema = z.record(z.string(), z.number());
+const otherDevicesTurnsSchema = z.record(z.string(), carriedCapSchema.shape.countedTurns);
+
 interface CapsFile {
   bots: Record<string, number>;
   routines: Record<string, number>;
   /** When each cap's one notice went out, keyed "bot:<id>" or "routine:<id>"; cleared once spend falls back under. */
   told: Record<string, number>;
+  capOnlyTurnsFromOtherDevices: z.infer<typeof otherDevicesTurnsSchema>;
 }
 
 export interface CapHit {
@@ -142,9 +153,9 @@ export function createSpend(deps: SpendDeps) {
   function load(): CapsFile {
     try {
       const value = JSON.parse(readFileSync(file, "utf8")) as Partial<CapsFile>;
-      return { bots: record(value.bots), routines: record(value.routines), told: record(value.told) };
+      return { bots: record(value.bots), routines: record(value.routines), told: toldSchema.catch({}).parse(value.told), capOnlyTurnsFromOtherDevices: otherDevicesTurnsSchema.catch({}).parse(value.capOnlyTurnsFromOtherDevices) };
     } catch {
-      return { bots: {}, routines: {}, told: {} };
+      return { bots: {}, routines: {}, told: {}, capOnlyTurnsFromOtherDevices: {} };
     }
   }
 
@@ -203,7 +214,8 @@ export function createSpend(deps: SpendDeps) {
   }
 
   const of = (kind: "bot" | "routine", id: string) => window().filter((entry) => (kind === "bot" ? entry.botId : entry.routineId) === id);
-  const spent = (kind: "bot" | "routine", id: string) => of(kind, id).reduce((sum, entry) => sum + entry.usd, 0);
+  const elsewhere = (kind: "bot" | "routine", id: string) => (caps.capOnlyTurnsFromOtherDevices[`${kind}:${id}`] ?? []).filter((turn) => turn.at >= now() - WEEK_MS);
+  const spent = (kind: "bot" | "routine", id: string) => [...of(kind, id), ...elsewhere(kind, id)].reduce((sum, turn) => sum + turn.usd, 0);
   const capOf = (kind: "bot" | "routine", id: string): number | undefined => (kind === "bot" ? caps.bots : caps.routines)[id];
 
   function hitOf(kind: "bot" | "routine", id: string, botId: string, name: string): CapHit | null {
@@ -273,6 +285,22 @@ export function createSpend(deps: SpendDeps) {
       if (input.usd === null) delete list[input.id];
       else list[input.id] = input.usd;
       delete caps.told[`${input.kind}:${input.id}`];
+      save();
+    },
+
+    carriedCap(kind: "bot" | "routine", id: string, thisDeviceId: string): CarriedCap {
+      const here = of(kind, id).filter((entry) => entry.usd > 0).map(({ at, usd }) => ({ bookedOn: thisDeviceId, at, usd }));
+      return { usd: capOf(kind, id) ?? null, countedTurns: [...here, ...elsewhere(kind, id)], toldAt: caps.told[`${kind}:${id}`] ?? null };
+    },
+
+    keepCarriedCap(kind: "bot" | "routine", id: string, { usd, countedTurns, toldAt }: CarriedCap, thisDeviceId: string): void {
+      const key = `${kind}:${id}`;
+      const list = kind === "bot" ? caps.bots : caps.routines;
+      if (usd === null) delete list[id];
+      else list[id] = usd;
+      if (toldAt === null) delete caps.told[key];
+      else caps.told[key] = toldAt;
+      caps.capOnlyTurnsFromOtherDevices[key] = countedTurns.filter((turn) => turn.bookedOn !== thisDeviceId);
       save();
     },
 
