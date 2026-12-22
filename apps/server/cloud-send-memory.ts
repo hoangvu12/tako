@@ -12,7 +12,7 @@ import { adoptLearned, learnedState, type LearnedFact } from "./profile-learned.
 import type { RequestAuth } from "./request-auth.ts";
 import type { RouteContext } from "./routes/table.ts";
 import type { BotRecord } from "./store.ts";
-import { readMemoryFile } from "./workspace.ts";
+import { memoryOverBudget, readMemoryFile } from "./workspace.ts";
 
 const MEMORY_BODY_MAX = 16 * 1024 * 1024;
 const JOURNAL_ROWS = 500;
@@ -27,18 +27,18 @@ export interface MoveMemoryDeps {
 }
 
 /** One piece of a memory file as a merge compares it: a dated entry with the lines it runs over, or any other line. */
-function blocks(text: string): Array<{ text: string; identity: string }> {
+function blocks(text: string): Array<{ text: string; identity: string; dated: boolean }> {
   const lines = text.split("\n");
   const entries = new Map(parseMemoryEntries(text).map((entry) => [entry.line, entry]));
-  const out: Array<{ text: string; identity: string }> = [];
+  const out: ReturnType<typeof blocks> = [];
   for (let line = 0; line < lines.length;) {
     const entry = entries.get(line);
     if (entry) {
-      out.push({ text: lines.slice(entry.line, entry.end).join("\n"), identity: `e:${factIdentity(entry.body)}` });
+      out.push({ text: lines.slice(entry.line, entry.end).join("\n"), identity: `e:${factIdentity(entry.body)}`, dated: true });
       line = entry.end;
       continue;
     }
-    if (lines[line]!.trim()) out.push({ text: lines[line]!, identity: `l:${factIdentity(lines[line]!.replace(/~~/gu, ""))}` });
+    if (lines[line]!.trim()) out.push({ text: lines[line]!, identity: `l:${factIdentity(lines[line]!.replace(/~~/gu, ""))}`, dated: false });
     line += 1;
   }
   return out;
@@ -64,6 +64,11 @@ export function mergeMemoryText(theirs: string, mine: string): string {
   }
   const base = !FRONTMATTER.test(theirs) && front ? `${front}${theirs}` : theirs;
   return adding.length ? `${base.replace(/\s*$/u, "")}\n${adding.join("\n")}\n` : base;
+}
+
+export function addsOnlyDatedEntriesWithinBudget(theirs: string, mine: string): boolean {
+  const known = new Set(blocks(theirs.replace(FRONTMATTER, "")).map((block) => block.identity));
+  return blocks(mine.replace(FRONTMATTER, "")).every(({ identity, dated }) => dated || known.has(identity)) && !memoryOverBudget(mergeMemoryText(theirs, mine));
 }
 
 /** A bot's memory files with words in them, its index unless it is only the starter text. */

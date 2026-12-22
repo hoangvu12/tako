@@ -1,56 +1,100 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
+import type { StaysBehind } from "../../../packages/shared/device-move.ts";
 import { createCloudSend, type CloudSendSession } from "../../desktop/cloud-send.mjs";
-import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { botMoveRefusal, createBotMoves, type BotMovesDeps } from "../bot-moves.ts";
+import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
+import { ATTACHMENTS_DIR } from "../attachments.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
+import type { MovingBot } from "../device-bots/moving-bots.ts";
+import { deviceSupports, MOVES_WHOLE_BOTS } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
-import { moveAbandon, moveBegin, moveDone, movePart, moveRequest } from "./link-routes.ts";
+import type { BotRecord, Store } from "../store.ts";
+import { conversationLanguage, serverLine } from "../server-lines.ts";
+import { moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
+import { chatsToCarry, pagesShown } from "./chats.ts";
+import { stageMainBot } from "./main-bot-parcel.ts";
+import { memoryRowsOf } from "./memory-rows.ts";
+import type { Parcels } from "./parcel.ts";
 import { leaveForGood, type LeaveDeps, type MovedOutEntries } from "./moved-out.ts";
-import { openSelfApi, type SelfSessions } from "./self-api.ts";
+import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
+import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
+import { savedById } from "./saved-by-id.ts";
+import { asideFolder, asideName, asideNotNeeded, removeOldAsides, setFoldersAside, writeAside } from "./set-aside.ts";
+import { bytesOf, wholeFolder } from "./whole-folder.ts";
+import { documentsFolder, foldersBesideChats, foldersOf, hasSavedData, savedDataFolder, singleFilesOf } from "./places.ts";
 
-export interface SendDeps extends Omit<BotMovesDeps, "now" | "store"> {
-  store: BotMovesDeps["store"] & LeaveDeps["store"];
+export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
+  store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
   movedOut: MovedOutEntries;
   link: Pick<DeviceLink, "id" | "devices" | "call">;
   sessions: SelfSessions;
   loopbackUrl: string;
   dataDir: string;
   autoChoice(botId: string): AutoChoice | undefined;
+  parcels: Pick<Parcels, "pack">;
+  staysBehind(bot: BotRecord, deviceId: string, joinsMainBot?: boolean): Promise<StaysBehind[]>;
+  closeFiles(botId: string): Promise<void>;
+  stopUsing(botId: string): Promise<void>;
+  joined(botId: string, main: { ownerDeviceId: string; botId: string }): Promise<void>;
+  tell(botId: string, text: string): void;
+  notify(bot: { id: string; name: string; threadId: string }, text: string): void;
 }
 
+const VERSION_MS = 10_000;
 const PART_BYTES = 512 * 1024;
 const REQUEST_MS = 120_000;
+const FILES_MS = 15 * 60_000;
+const ANSWER_MS = Math.min(60_000, UNANSWERED_MS);
+const ANSWER_POLL_MS = 1_000;
 const CHECK_PASSES = 3;
 const BUSY_POLL_MS = 2_000;
 const BUSY_WAIT_MS = 120_000;
 const RETRY_MS = 30_000;
 const DEVICE_SEEN_MS = 2_000;
 
-const journalSchema = z.record(z.string(), z.object({ to: z.string(), name: z.string(), phase: z.enum(["copy", "switch", "abandon"]) }));
-type Journal = z.infer<typeof journalSchema>;
+const going = { to: z.string(), name: z.string(), into: z.string().optional() };
+const journalSchema = z.discriminatedUnion("phase", [
+  z.object({ ...going, phase: z.literal("copy") }),
+  z.object({ ...going, phase: z.literal("left"), at: z.number(), bot: z.object({ id: z.string(), name: z.string(), threadId: z.string() }), things: z.array(z.string()), aside: z.string(), told: z.literal(true).optional() }),
+  z.object({ ...going, phase: z.literal("abandon"), bot: z.string() }),
+]);
+const abandonKey = (bot: string, to: string) => `${bot}@${to}`;
+const moveSchema = z.object({ deviceId: z.string().min(1).max(128), confirm: z.string().max(64).optional() });
 export type MoveView = { state: "moving" | "moved" | "failed"; device: { id: string; name: string }; error?: string };
 
 const sentence = (error: unknown) => (error instanceof Error && error.message.trim() ? error.message.trim().slice(0, 300) : "The move stopped.");
 
-export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string): void } {
-  const file = join(deps.dataDir, "device-moves-out.json");
-  const journal: Journal = readSavedStateOrEmpty(file, journalSchema, {});
-  const save = () => writeFileAtomic(file, `${JSON.stringify(journal)}\n`, { mode: 0o600 });
+export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveDuskTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
+  const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
   const running = new Set<string>();
-  const duskFailedTo = new Map<string, string>();
-  const moves = createBotMoves({ ...deps, duskMoves: true });
+  const duskStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
+  const moves = createBotMoves({ ...deps, waits: () => null, duskMoves: true });
 
-  function failFastSession(to: string, bot: string): CloudSendSession & { lost(): DeviceLinkError | null } {
+  const whileThere: typeof deps.link.call = async (to, route, input, options) => {
+    let watch: ReturnType<typeof setInterval> | undefined;
+    let lastSeen = Date.now();
+    const stayedAway = new Promise<never>((_resolve, reject) => {
+      watch = setInterval(() => {
+        if (deps.link.devices().some((device) => device.id === to && device.online)) lastSeen = Date.now();
+        else if (Date.now() - lastSeen >= ANSWER_MS) reject(new DeviceLinkError(504, "The device stayed offline."));
+      }, ANSWER_POLL_MS);
+    });
+    try { return await Promise.race([deps.link.call(to, route, input, options), stayedAway]); } finally { clearInterval(watch); }
+  };
+
+  function failFastSession(to: string, bot: string): CloudSendSession & { lost(): DeviceLinkError | null; stage(upload: string, data: Buffer | AsyncIterable<Buffer>): Promise<void> } {
     let lost: DeviceLinkError | null = null;
     const call: typeof deps.link.call = async (...args) => {
       if (lost) throw lost;
-      try { return await deps.link.call(...args); } catch (error) {
+      try { return await whileThere(...args); } catch (error) {
         if (error instanceof DeviceLinkError && error.status === 504) lost = error;
         throw error;
       }
@@ -59,14 +103,23 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       const answer = await call(to, moveRequest, { bot, ...input, method: input.method as "GET" }, { timeoutMs: REQUEST_MS });
       return { status: answer.status, ok: answer.status >= 200 && answer.status < 300, body: answer.body as any };
     };
+    const stage = async (upload: string, data: Buffer | AsyncIterable<Buffer>) => {
+      let offset = 0;
+      const send = async (part: Buffer) => {
+        await call(to, movePart, { bot, upload, offset, data: part.toString("base64") }, { timeoutMs: REQUEST_MS });
+        offset += part.length;
+      };
+      if (Buffer.isBuffer(data)) while (offset < data.length) await send(data.subarray(offset, offset + PART_BYTES));
+      else for await (const part of data) await send(part);
+      if (!offset) await send(Buffer.alloc(0));
+    };
     const staged = async (method: string, route: string, data: Buffer, type: string) => {
       const upload = randomUUID();
-      for (let offset = 0; offset < data.length; offset += PART_BYTES) {
-        await call(to, movePart, { bot, upload, offset, data: data.subarray(offset, offset + PART_BYTES).toString("base64") }, { timeoutMs: REQUEST_MS });
-      }
+      await stage(upload, data);
       return request({ method, route, upload, type });
     };
     return {
+      stage,
       lost: () => lost,
       call: (method, route, body) => {
         if (body === undefined) return request({ method, route });
@@ -90,87 +143,208 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     }
   }
 
-  function settle(bot: string, view: MoveView): void {
-    delete journal[bot];
-    save();
-    outcomes.set(bot, view);
-  }
-
-  async function abandon(bot: string): Promise<void> {
-    const move = journal[bot]!;
+  async function abandon(key: string, bot: string, to: string): Promise<void> {
     try {
-      await deps.link.call(move.to, moveAbandon, { bot }, { timeoutMs: REQUEST_MS });
-      delete journal[bot];
-      save();
-    } catch {
-      journal[bot] = { ...move, phase: "abandon" };
-      save();
+      await deps.link.call(to, moveAbandon, { bot }, { timeoutMs: REQUEST_MS });
+    } catch (error) {
+      if (!(error instanceof DeviceLinkError && error.status === 409)) return;
     }
+    journal.delete(key);
+    save();
   }
 
   async function failed(bot: string, error: unknown): Promise<void> {
-    const move = journal[bot]!;
+    const move = journal.get(bot)!;
     await moves.release(bot);
     console.warn(`device move: ${bot} did not move to ${move.name}: ${sentence(error)}`);
     outcomes.set(bot, { state: "failed", device: { id: move.to, name: move.name }, error: sentence(error) });
-    await abandon(bot);
-  }
-
-  async function finish(bot: string): Promise<void> {
-    const move = journal[bot]!;
-    const team = { id: move.to, name: move.name };
     const record = deps.store.bot(bot);
-    const on = (record?.movedTo?.held ?? []).filter((key) => key.startsWith("routine:"));
-    const computer = { computer: record?.computer, vpsAlias: record?.vpsAlias, auto: deps.autoChoice(bot) };
-    try {
-      await deps.link.call(move.to, moveDone, { bot, on, computer }, { timeoutMs: REQUEST_MS });
-    } catch (error) {
-      const arrivalGone = error instanceof DeviceLinkError && error.status === 409;
-      if (arrivalGone) return failed(bot, error);
-      return;
+    if (record) {
+      const language = conversationLanguage(record.threadId);
+      const unanswered = error instanceof DeviceLinkError && (error.status === 503 || error.status === 504);
+      const why = unanswered ? serverLine(language, "server.moves.unanswered", { device: move.name }) : sentence(error);
+      deps.tell(bot, serverLine(language, "server.moves.failed", { bot: record.name, device: move.name, here: nameHere(deps.link), why }));
     }
-    if (record) leaveForGood(deps, record, move.to, Date.now());
-    settle(bot, { state: "moved", device: team });
+    const key = abandonKey(bot, move.to);
+    journal.set(key, { to: move.to, name: move.name, phase: "abandon", bot });
+    journal.delete(bot);
+    save();
+    await abandon(key, bot, move.to);
   }
 
-  async function run(bot: string): Promise<void> {
-    const move = journal[bot]!;
+  async function answered(call: () => Promise<unknown>): Promise<void> {
+    for (const deadline = Date.now() + ANSWER_MS; ;) {
+      try { return void await call(); } catch (error) {
+        const mayComeBack = error instanceof DeviceLinkError && (error.status === 503 || error.status === 504);
+        if (!mayComeBack || Date.now() > deadline) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, ANSWER_POLL_MS));
+    }
+  }
+
+  async function handOver(bot: string, folder: string, parcel: { waits: ReadonlyArray<{ id: string }> }): Promise<void> {
+    const move = journal.get(bot)!;
+    const record = deps.store.bot(bot)!;
+    const list = record.defaultBot ? await deps.staysBehind(record, move.to, move.into !== undefined) : [];
+    const stayedBehind = staysBehindText(list, conversationLanguage(record.threadId));
+    const on = (record.movedTo?.held ?? []).filter((key) => key.startsWith("routine:"));
+    const computer = { computer: record.computer, vpsAlias: record.vpsAlias, auto: deps.autoChoice(bot) };
+    await answered(() => (move.into
+      ? whileThere(move.to, moveJoin, { bot, into: move.into, folder, stayedBehind }, { timeoutMs: REQUEST_MS })
+      : whileThere(move.to, moveDone, { bot, folder, on, computer, stayedBehind }, { timeoutMs: REQUEST_MS })));
+    const { id, name, threadId } = record;
+    const routines = (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot);
+    const aside = asideName(name);
+    writeAside(deps.dataDir, aside, {
+      bot: record,
+      chats: (record.tasks ?? []).map((chat) => ({ threadId: chat.threadId, title: chat.title, messages: deps.store.messagesFor(chat.threadId) })),
+      routines,
+      memory: memoryRowsOf(bot),
+      rest: parcel,
+    });
+    journal.set(bot, { ...move, phase: "left", at: Date.now(), bot: { id, name, threadId }, things: [...(record.tasks ?? []).map((chat) => chat.threadId), ...[...parcel.waits, ...routines].map((one) => one.id)], aside });
+    save();
+  }
+
+  async function leave(bot: string): Promise<void> {
+    const move = journal.get(bot);
+    if (move?.phase !== "left") return;
+    const team = { id: move.to, name: move.name };
+    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost" | "server.moves.dataStays") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
+    const settle = (view: MoveView) => { journal.delete(bot); save(); outcomes.set(bot, view); };
+    try {
+      const record = deps.store.bot(bot);
+      if (record?.movedTo?.team.id === move.to) {
+        await deps.stopUsing(bot);
+        setFoldersAside(deps.dataDir, move.aside, [...(move.into ? foldersBesideChats(bot) : foldersOf(bot)), ...singleFilesOf(bot)]);
+        if (move.into) await deps.joined(bot, { ownerDeviceId: move.to, botId: move.into }).catch((error: unknown) => { throw new Error(sentence(error)); });
+        else leaveForGood(deps, record, move.to, Date.now());
+      }
+      await deps.link.call(move.to, moveLive, { bot }, { timeoutMs: REQUEST_MS });
+    } catch (error) {
+      if (error instanceof DeviceLinkError && error.status === 409) {
+        say("server.moves.leftLost");
+        return settle({ state: "failed", device: team, error: sentence(error) });
+      }
+      if (move.told || Date.now() - move.at < UNANSWERED_MS) return;
+      say("server.moves.leftUnanswered");
+      journal.set(bot, { ...move, told: true });
+      return save();
+    }
+    const onlyCopyOfItsData = move.into && hasSavedData(asideFolder(deps.dataDir, move.aside), bot);
+    if (!onlyCopyOfItsData) asideNotNeeded(deps.dataDir, move.aside);
+    settle({ state: "moved", device: team });
+    if (onlyCopyOfItsData) say("server.moves.dataStays");
+    else if (move.told) say("server.moves.leftConfirmed");
+  }
+
+  type Team = { id: string; name: string };
+  async function refuseOlder(team: Team): Promise<void> {
+    if (!await deviceSupports(deps.link, team.id, MOVES_WHOLE_BOTS, VERSION_MS)) throw new Error(updateFirst(team.name));
+  }
+
+  type MoveSession = ReturnType<typeof failFastSession>;
+
+  async function refuseNews(bot: string, team: Team, told: readonly StaysBehind[], joinsMainBot: boolean): Promise<void> {
+    const news = notYetTold(await deps.staysBehind(deps.store.bot(bot)!, team.id, joinsMainBot), told);
+    if (news.length) throw new Error(`Something new would not move along. Start the move again to see the whole list. ${staysBehindText(news)}`);
+  }
+
+  async function sendFolder(bot: string, team: Team, link: MoveSession, folders: readonly string[], besides: readonly string[] = []): Promise<string> {
+    const list = await wholeFolder(deps.dataDir, folders, besides);
+    const folder = randomUUID();
+    await link.stage(folder, Buffer.from(JSON.stringify(list)));
+    const arrivedOnce = new Set<number>();
+    for (let sent: { upload: string; files: number[] } | undefined; ;) {
+      const { missing } = await whileThere(team.id, moveFiles, { bot, folder, sent }, { timeoutMs: FILES_MS });
+      if (!missing.length) return folder;
+      if (missing.some((index) => arrivedOnce.has(index))) throw new Error(`Some of the bot's files did not reach ${team.name}.`);
+      for (const index of missing) arrivedOnce.add(index);
+      sent = { upload: randomUUID(), files: missing };
+      await link.stage(sent.upload, bytesOf(deps.dataDir, missing.map((index) => list.files[index]!), PART_BYTES));
+    }
+  }
+
+  async function sendChats(bot: string, team: Team, link: MoveSession): Promise<void> {
+    const list = await chatsToCarry(deps.store, deps.store.bot(bot)!, deps.dataDir);
+    const chats = randomUUID();
+    await link.stage(chats, Buffer.from(JSON.stringify(list)));
+    const send = (sent?: Array<{ threadId: string; upload: string }>) => whileThere(team.id, moveChats, { bot, chats, sent }, { timeoutMs: FILES_MS });
+    const { differ, attachments } = await send();
+    if (!differ.length && !attachments.length) return;
+    for (const name of attachments) await link.upload(`${CHAT_ATTACHMENT}${name}`, await readFile(join(ATTACHMENTS_DIR, name)), "application/octet-stream");
+    const sent = [];
+    for (const threadId of differ) {
+      const upload = randomUUID();
+      await link.stage(upload, Buffer.from(JSON.stringify(deps.store.messagesFor(threadId))));
+      sent.push({ threadId, upload });
+    }
+    const still = await send(sent);
+    if (still.differ.length || still.attachments.length) throw new Error(`Some of the bot's chats did not reach ${team.name} as they are.`);
+  }
+
+  async function copiedParcel(bot: string, team: Team, link: MoveSession, self: SelfApi, told: readonly StaysBehind[]) {
+    const engine = createCloudSend({
+      local: (route, init) => self.fetch(init?.method ?? "GET", route),
+      cloud: {
+        origin: () => `http://${team.id}`,
+        asleep: () => false,
+        read: async (route) => { const answer = await link.call("GET", route); return Response.json(answer.body, { status: answer.status }); },
+        open: async () => link,
+      },
+      handoff: async () => { throw new Error("A bot moving between devices carries no secrets."); },
+      store: { read: () => null, write: () => {} },
+      bot,
+    });
+    await engine.send({ reason: "move" });
+    const gone = link.lost();
+    if (gone) throw gone;
+    await sendFolder(bot, team, link, foldersOf(bot).filter((folder) => folder !== savedDataFolder(bot))).catch((error: unknown) => {
+      if (error instanceof DeviceLinkError) throw error;
+      console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
+    });
+    await hold(bot, team);
+    await refuseNews(bot, team, told, false);
+    await engine.send({ reason: "move", final: true });
+    let report = await engine.check();
+    for (let pass = 1; !report.ok && pass < CHECK_PASSES; pass++) {
+      await engine.send({ reason: "move", final: true });
+      report = await engine.check();
+    }
+    if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
+    await sendChats(bot, team, link);
+    const parcel = await deps.parcels.pack(bot, team.id);
+    await deps.closeFiles(bot);
+    const singleFiles = singleFilesOf(bot).filter((path) => existsSync(join(deps.dataDir, path)));
+    return { parcel, folder: await sendFolder(bot, team, link, foldersOf(bot), [...singleFiles, ...pagesShown(deps.store, deps.store.bot(bot)!, deps.dataDir)]) };
+  }
+
+  async function joinedParcel(bot: string, team: Team, link: MoveSession, self: SelfApi, told: readonly StaysBehind[]) {
+    await hold(bot, team);
+    await refuseNews(bot, team, told, true);
+    const routines = (deps.routines()?.listRoutines() ?? []).filter((routine) => routine.botId === bot && routine.target === "bot");
+    const folder = await sendFolder(bot, team, link, [`workspaces/${bot}`, documentsFolder(bot)]);
+    const parcel = await stageMainBot({ bot: deps.store.bot(bot)!, to: team.id, dataDir: deps.dataDir, routines, parcels: deps.parcels, self, stage: link.stage });
+    return { parcel, folder };
+  }
+
+  async function run(bot: string, told: readonly StaysBehind[]): Promise<void> {
+    const move = journal.get(bot)!;
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
-      await deps.link.call(move.to, moveBegin, { bot }, { timeoutMs: REQUEST_MS });
+      await refuseOlder(team);
+      await whileThere(move.to, moveBegin, { bot, into: move.into, sendsAllPlaces: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
-      const engine = createCloudSend({
-        local: (route, init) => self.fetch(init?.method ?? "GET", route),
-        cloud: {
-          origin: () => `http://${move.to}`,
-          asleep: () => false,
-          read: async (route) => { const answer = await link.call("GET", route); return Response.json(answer.body, { status: answer.status }); },
-          open: async () => link,
-        },
-        handoff: async () => { throw new Error("A bot moving between devices carries no secrets."); },
-        store: { read: () => null, write: () => {} },
-        bot,
-      });
-      await engine.send({ reason: "move" });
-      const gone = link.lost();
-      if (gone) throw gone;
-      await hold(bot, team);
-      await engine.send({ reason: "move", final: true });
-      let report = await engine.check();
-      for (let pass = 1; !report.ok && pass < CHECK_PASSES; pass++) {
-        await engine.send({ reason: "move", final: true });
-        report = await engine.check();
-      }
-      if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
+      const { parcel, folder } = move.into ? await joinedParcel(bot, team, link, self, told) : await copiedParcel(bot, team, link, self, told);
+      await link.stage(PARCEL_UPLOAD, Buffer.from(JSON.stringify(parcel)));
+      await handOver(bot, folder, parcel);
     } catch (error) {
       return failed(bot, error);
     } finally {
       self.close();
     }
-    journal[bot] = { ...move, phase: "switch" };
-    save();
-    await finish(bot);
+    await leave(bot);
   }
 
   const go = (bot: string, work: () => Promise<void>) => {
@@ -179,56 +353,89 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     void work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot));
   };
 
-  for (const [bot, move] of Object.entries(journal)) {
-    if (move.phase !== "copy") continue;
-    go(bot, async () => { await moves.release(bot); await abandon(bot); });
-  }
+  const start = () => {
+    for (const [bot, move] of journal) if (move.phase === "copy") go(bot, () => failed(bot, new Error("This device restarted during the move.")));
+  };
   setInterval(() => {
-    for (const [bot, deviceId] of duskFailedTo) if (!deps.link.devices().some((device) => device.id === deviceId && device.online)) duskFailedTo.delete(bot);
+    for (const [bot, { deviceId }] of duskStopped) if (!deps.link.devices().some((device) => device.id === deviceId && device.online)) duskStopped.delete(bot);
   }, DEVICE_SEEN_MS).unref();
   setInterval(() => {
-    for (const [bot, move] of Object.entries(journal)) {
-      if (move.phase === "abandon") go(bot, () => abandon(bot));
-      else if (move.phase === "switch") go(bot, () => finish(bot));
+    removeOldAsides(deps.dataDir);
+    for (const [key, move] of journal) {
+      if (move.phase === "abandon") go(key, () => abandon(key, move.bot, move.to));
+      else if (move.phase === "left") go(key, () => leave(key));
     }
-  }, RETRY_MS).unref();
+  }, Math.min(RETRY_MS, UNANSWERED_MS)).unref();
 
   const view = (bot: string): MoveView | null => {
-    const move = journal[bot];
-    return move && move.phase !== "abandon" ? { state: "moving", device: { id: move.to, name: move.name } } : outcomes.get(bot) ?? null;
+    const move = journal.get(bot);
+    return move ? { state: "moving", device: { id: move.to, name: move.name } } : outcomes.get(bot) ?? null;
   };
 
-  const begin = (bot: string, device: { id: string; name: string }, after = () => {}) => {
-    journal[bot] = { to: device.id, name: device.name, phase: "copy" };
+  const begin = (bot: string, device: Team, into?: string) => {
+    journal.delete(abandonKey(bot, device.id));
+    journal.set(bot, { to: device.id, name: device.name, phase: "copy", into });
     save();
     outcomes.delete(bot);
-    go(bot, async () => { await run(bot); after(); });
   };
 
-  const moveDuskTo = (bot: string, deviceId: string) => {
-    if (duskFailedTo.get(bot) === deviceId) return;
+  function askAgain(record: BotRecord, device: Team, list: readonly StaysBehind[]): void {
+    const language = conversationLanguage(record.threadId);
+    const text = serverLine(language, "server.moves.asksAgain", { bot: record.name, device: device.name, list: staysBehindText(list, language) });
+    if (!deps.store.messagesFor(record.threadId).some((message) => message.tool?.name === `notice: ${text}`)) deps.tell(record.id, text);
+  }
+
+  const moveDuskTo = (bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string) => {
+    const stopped = duskStopped.get(bot);
+    if (stopped?.deviceId === deviceId && stopped.approvedAt === approved.at && Date.now() < stopped.until) return;
     const device = deps.link.devices().find((candidate) => candidate.id === deviceId && candidate.online);
-    if (device && !journal[bot] && !running.has(bot)) begin(bot, device, () => { if (outcomes.get(bot)?.state === "failed") duskFailedTo.set(bot, deviceId); });
+    if (!device || journal.has(bot) || deps.busy(bot)) return;
+    go(bot, async () => {
+      const stopFor = (ms: number) => duskStopped.set(bot, { deviceId, approvedAt: approved.at, until: Date.now() + ms });
+      stopFor(RETRY_MS);
+      const record = deps.store.bot(bot)!;
+      const list = await deps.staysBehind(record, deviceId, into !== undefined);
+      if (notYetTold(list, approved.list).length) return askAgain(record, device, list);
+      begin(bot, device, into);
+      await run(bot, approved.list);
+      if (outcomes.get(bot)?.state === "failed") stopFor(Infinity);
+    });
   };
 
-  const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {
-    const bot = /^\/api\/device-moves\/([\w-]{1,128})$/u.exec(path)?.[1];
+  const routes: RouteHandler = async ({ req, res, url, path, method, json, readBody }) => {
+    const [, bot, plans] = /^\/api\/device-moves\/([\w-]{1,128})(\/plan)?$/u.exec(path) ?? [];
     if (!bot) return PASS;
-    if (method === "GET") return json(res, 200, { move: view(bot) });
-    if (method !== "POST") return json(res, 405, { error: "method not allowed" });
-    const asked = z.object({ deviceId: z.string().min(1).max(128) }).safeParse(await readBody(req, 4_096));
+    if (method === "GET" && !plans) return json(res, 200, { move: view(bot) });
+    if (plans ? method !== "GET" : method !== "POST") return json(res, 405, { error: "method not allowed" });
+    const asked = moveSchema.safeParse(plans ? { deviceId: url.searchParams.get("deviceId") } : await readBody(req, 4_096));
     if (!asked.success) return json(res, 400, { error: "send { deviceId }" });
-    const record = deps.store.bot(bot);
-    if (!record) return json(res, 404, { error: "No such bot." });
-    const device = deps.link.devices().find((candidate) => candidate.id === asked.data.deviceId);
-    if (!device) return json(res, 404, { error: "No such device." });
-    if (device.self) return json(res, 400, { error: `${record.name} is on ${device.name} already.` });
-    if (!device.online) return json(res, 409, { error: `${whyNotOnline(device)} A bot moves only to a device dusk can reach.` });
-    if (record.defaultBot) return json(res, 409, { error: `${record.name} is this device's own bot, so it stays here.` });
-    const refusal = journal[bot] && journal[bot].phase !== "abandon" ? `${record.name} is moving to ${journal[bot].name}.` : botMoveRefusal(record);
-    if (refusal) return json(res, 409, { error: refusal });
-    begin(bot, device);
+    const { deviceId, confirm } = asked.data;
+    const refusal = (): { status: number; error: string } | null => {
+      const record = deps.store.bot(bot);
+      if (!record) return { status: 404, error: "No such bot." };
+      const device = deps.link.devices().find((candidate) => candidate.id === deviceId);
+      if (!device) return { status: 404, error: "No such device." };
+      if (device.self) return { status: 400, error: `${record.name} is on ${device.name} already.` };
+      if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device dusk can reach.` };
+      if (record.defaultBot) return { status: 409, error: `${record.name} is this device's own bot, so it stays here.` };
+      const under = journal.get(bot);
+      const moving = under ? `${record.name} is moving to ${under.name}.` : botMoveRefusal(record);
+      return moving ? { status: 409, error: moving } : null;
+    };
+    const early = refusal();
+    if (early) return json(res, early.status, { error: early.error });
+    try { await refuseOlder(deps.link.devices().find((candidate) => candidate.id === deviceId)!); } catch (error) { return json(res, 409, { error: sentence(error) }); }
+    const plan = movePlan(await deps.staysBehind(deps.store.bot(bot)!, deviceId));
+    if (plans) return json(res, 200, plan);
+    const late = refusal();
+    if (late) return json(res, late.status, { error: late.error });
+    if (plan.staysBehind.length && confirm !== plan.confirm) return json(res, 409, { error: `Some things can't move along: ${staysBehindText(plan.staysBehind)}`, ...plan });
+    begin(bot, deps.link.devices().find((candidate) => candidate.id === deviceId)!);
+    go(bot, () => run(bot, plan.staysBehind));
     return json(res, 202, { move: view(bot) });
   };
-  return { routes, moveDuskTo };
+  const leaving = (): MovingBot[] => [...journal.values()].flatMap((move) => (move.phase === "left"
+    ? [{ id: move.bot.id, name: move.bot.name, things: move.things, movedTo: { state: "moving" as const, team: { id: move.to, name: move.name }, at: move.at } }] : []));
+
+  return { routes, moveDuskTo, start, leaving };
 }

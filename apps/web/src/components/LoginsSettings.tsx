@@ -330,7 +330,7 @@ export function LoginsSettings() {
             {editingLogin.hasTotp && <div className="-mx-2"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
             <ExactHostChoice checked={editExact} onChange={setEditExact}
               label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
-            <LoginBotPicker value={editBots} onChange={setEditBots} bots={bots} />
+            <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
           </LoginForm>
           <div className="mt-3 flex justify-start">
             <button type="button" className={cn(mdSecondaryCls, deleting === editingLogin.id && "bg-danger text-danger-ink enabled:hover:bg-danger")} disabled={busy}

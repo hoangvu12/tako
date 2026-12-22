@@ -27,7 +27,7 @@ function fakeStore() {
   let ids = 0;
   const listeners: Array<(change: { type: string; botId: string }) => void> = [];
   const store = {
-    bot: (id: string) => bots.get(id) as never,
+    ownBot: (id: string) => bots.get(id) as never,
     taskByThread: (botId: string, threadId: string) => bots.get(botId)?.tasks.find((task) => task.threadId === threadId) as never,
     createTask: (botId: string, title?: string, _activate?: boolean, _project?: string, _openedBy?: unknown, approvalMode?: string) => {
       const bot = bots.get(botId);
