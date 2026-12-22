@@ -15,6 +15,7 @@ const MIME: Record<string, string> = {
   ".json": "application/json",
   ".webmanifest": "application/manifest+json",
   ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
 };
 
 /** Never framed (a hidden frame could act on a pair or sign-in page unseen), and no Referer. */
@@ -23,7 +24,7 @@ const PAGE_HEADERS = { "content-security-policy": "frame-ancestors 'none'", "x-f
 /** Pages with an entry of their own: the app, and the desktop window's rail of places. */
 const PAGES: Record<string, string> = { "/": "/index.html", "/rail": "/rail.html" };
 
-const COMPRESSIBLE = new Set(["text/javascript", "text/css", "image/svg+xml", "application/json", "application/manifest+json", "text/plain; charset=utf-8"]);
+const COMPRESSIBLE = new Set(["text/javascript", "text/css", "image/svg+xml", "application/json", "application/manifest+json", "text/plain; charset=utf-8", "application/wasm"]);
 const COMPRESS_MIN_BYTES = 1024;
 type Encoding = "br" | "gzip";
 const encoded = new Map<string, Promise<Buffer>>();

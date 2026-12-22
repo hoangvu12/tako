@@ -14,6 +14,7 @@ mkdirSync(join(dir, "assets"));
 writeFileSync(join(dir, "assets", "rail-1a2b.js"), "js");
 const big = "export const x = 1;\n".repeat(400);
 writeFileSync(join(dir, "assets", "app-9f8e.js"), big);
+writeFileSync(join(dir, "assets", "canvaskit-3c4d.wasm"), big);
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 function get(path: string, staticDir: string = dir, reqHeaders?: Record<string, string>) {
@@ -58,6 +59,13 @@ describe("serveStatic", () => {
     await gz.done;
     expect(gz.headers["content-encoding"]).toBe("gzip");
     expect(gunzipSync(gz.raw!).toString()).toBe(big);
+  });
+
+  it("answers WebAssembly with the type a browser needs to compile it while it loads, encoded like the scripts", async () => {
+    const wasm = get("/assets/canvaskit-3c4d.wasm", dir, { "accept-encoding": "br", "x-forwarded-for": "192.0.2.10" });
+    await wasm.done;
+    expect(wasm.headers).toMatchObject({ "content-type": "application/wasm", "content-encoding": "br" });
+    expect(brotliDecompressSync(wasm.raw!).toString()).toBe(big);
   });
 
   it("leaves pages, tiny files and refused codings alone", async () => {
