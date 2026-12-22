@@ -101,6 +101,13 @@ export const SAMPLES: Record<string, Design> = {
     { height: 30, background: LINE, children: [{ flexGrow: 1, aspectRatio: 4, background: TINTS[3], children: [label("In a low row", { color: "#ffffff" })] }] },
     { width: 160, maxWidth: "50%", background: LINE, children: [label(LONG.slice(0, 60), { margin: "4px 8px", maxWidth: 120 })] },
   ] }),
+  ratios: designOf(
+    { width: 420, flexDirection: "column", gap: 12, padding: 16, background: PAPER, children: [
+      { height: 70, gap: 8, alignItems: "flex-start", background: LINE, children: [{ width: 80, height: 30, aspectRatio: 1, background: TINTS[0] }, { width: 80, height: "50%", aspectRatio: 1, background: TINTS[1] }, { width: 80, height: 30, aspectRatio: 1, background: TINTS[3], children: [{ width: 10, height: 10 }] }] },
+      { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, background: LINE, children: [{ width: 80, height: 30, aspectRatio: 1, background: TINTS[0] }, { width: 60, aspectRatio: 2, background: TINTS[1] }, { height: 40, aspectRatio: 2, background: TINTS[2] }] },
+    ] },
+    { left: 440, width: 80, height: 30, aspectRatio: 1, background: TINTS[4] },
+  ),
   asWideAsWords: designOf({ width: 360, flexDirection: "column", gap: 10, padding: 16, background: PAPER, children: [
     { flexDirection: "column", alignItems: "flex-start", gap: 6, children: [
       { padding: "8px 12px", borderRadius: 16, background: "#ffffff", children: [label(LONG)] },
