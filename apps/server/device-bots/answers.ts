@@ -27,14 +27,19 @@ async function bodyOf(ctx: RouteContext, limit?: number): Promise<Json> {
 export function createAnswers(deps: {
   self(): DeviceName;
   others(): WireDevice[];
-  /** The Device a bot lives on: null for this one, undefined for a bot no list has. */
-  botHolder(botId: string): string | null | undefined;
+  botHolder(botId: string): string | undefined;
   threadHolder(threadId: string): string | undefined;
   ask(deviceId: string, method: string, path: string, body?: Buffer): Promise<DeviceAnswer>;
   own(ctx: RouteContext, method: string, path: string, body?: Buffer): Promise<DeviceAnswer>;
   forward(deviceId: string, ctx: RouteContext): Promise<void>;
 }) {
-  const moveAskedOf = new Map<string, string | null>();
+  const moveAskedOf = new Map<string, string>();
+  const holderOrSelf = (botId: string) => deps.botHolder(botId) ?? deps.self().id;
+  const deviceFollowingMove = (botId: string, starts: boolean) => {
+    const device = (starts ? undefined : moveAskedOf.get(botId)) ?? holderOrSelf(botId);
+    if (starts) moveAskedOf.set(botId, device);
+    return device;
+  };
 
   async function fromOthers<T>(read: (deviceId: string) => Promise<T | null>): Promise<{ answers: Array<From<T>>; missing: DeviceName[] }> {
     const all = await Promise.all(deps.others().map(async (device) => ({ device, answer: device.online ? await read(device.id).catch(() => null) : null })));
@@ -50,11 +55,12 @@ export function createAnswers(deps: {
   };
 
   const merged = <T>(merge: (all: Array<From<T>>, ctx: RouteContext) => object): Handler => async (ctx) => {
+    if (!deps.others().length) return PASS;
     const { answers, missing } = await fromOthers(readJson<T>(`${ctx.path}${ctx.url.search}`));
     onJsonBody(ctx.res, (body) => ("error" in (body as object) ? body : { ...merge([{ device: deps.self(), answer: body as T }, ...answers], ctx), missingDevices: missing }));
     return PASS;
   };
-  const accountChoices = merged<Parameters<typeof mergeAccountChoices>[0][number]["answer"]>((all) => mergeAccountChoices(all, (botId) => deps.botHolder(botId) ?? null));
+  const accountChoices = merged<Parameters<typeof mergeAccountChoices>[0][number]["answer"]>((all) => mergeAccountChoices(all, holderOrSelf));
 
   async function firstRoots(read: (path: string) => Promise<DeviceAnswer>, query: URLSearchParams, count: number): Promise<TraceList | DeviceAnswer> {
     let list: TraceList | null = null;
@@ -84,8 +90,8 @@ export function createAnswers(deps: {
 
     "account-choice": async (ctx) => {
       const { botId } = await bodyOf(ctx);
-      const holder = typeof botId === "string" ? deps.botHolder(botId) : null;
-      if (!holder) return accountChoicesAfter(ctx);
+      const holder = typeof botId === "string" ? holderOrSelf(botId) : deps.self().id;
+      if (holder === deps.self().id) return accountChoicesAfter(ctx);
       const device = deps.others().find((one) => one.id === holder);
       if (!device?.online) return deps.forward(holder, ctx);
       const saved = await deps.ask(holder, ctx.method, ctx.path, await peekBody(ctx.req)).catch(() => null);
@@ -130,12 +136,10 @@ export function createAnswers(deps: {
       return ctx.json(ctx.res, 404, { error: `No device that answered has this trace. ${deps.others().filter((device) => missing.some(({ id }) => id === device.id)).map(whyNotOnline).join(" ")}` });
     },
 
-    /** The Device the move was asked of keeps answering for it once the bot lives elsewhere. */
     "device-move": async (ctx) => {
       const botId = decodeURIComponent(ctx.path.split("/").at(-1)!);
-      const holder = ctx.method === "GET" && moveAskedOf.has(botId) ? moveAskedOf.get(botId)! : deps.botHolder(botId) ?? null;
-      if (ctx.method === "POST") moveAskedOf.set(botId, holder);
-      return holder ? deps.forward(holder, ctx) : PASS;
+      const device = deviceFollowingMove(botId, ctx.method === "POST");
+      return device === deps.self().id ? PASS : deps.forward(device, ctx);
     },
 
     presence: async (ctx) => {
@@ -148,9 +152,9 @@ export function createAnswers(deps: {
     "team-export": async (ctx) => {
       const body = await bodyOf(ctx, EXPORT_BYTES);
       if (body.kind === "library") return PASS;
-      const holders = [...new Set(ids(body.botIds).map((id) => deps.botHolder(id) ?? null))];
+      const holders = [...new Set(ids(body.botIds).map(holderOrSelf))];
       if (holders.length > 1) return ctx.json(ctx.res, 409, { error: "Those bots live on different devices. Export each device's bots on their own." });
-      if (holders[0]) return deps.forward(holders[0], ctx);
+      if (holders[0] && holders[0] !== deps.self().id) return deps.forward(holders[0], ctx);
       const leftOut = holders.length ? [] : names(deps.others());
       onJsonBody(ctx.res, (answer) => (leftOut.length && !("error" in (answer as object)) ? { ...answer as object, missingDevices: leftOut } : answer));
       return PASS;
@@ -159,20 +163,22 @@ export function createAnswers(deps: {
     sections: async (ctx) => {
       const body = await bodyOf(ctx);
       const fields = ctx.method === "POST" ? ["botIds"] : ["addBotIds", "removeBotIds"];
-      const holders = new Set(fields.flatMap((field) => ids(body[field])).map((id) => deps.botHolder(id) ?? null));
-      if (![...holders].some(Boolean)) return PASS;
+      const holders = new Set(fields.flatMap((field) => ids(body[field])).map(holderOrSelf));
+      const self = deps.self().id;
+      if ([...holders].every((holder) => holder === self)) return PASS;
       const away = deps.others().find((device) => holders.has(device.id) && !device.online);
       if (away) return ctx.json(ctx.res, 503, { error: `${whyNotOnline(away).slice(0, -1)}, so nothing was changed.` });
       const path = `${ctx.path}${ctx.url.search}`;
       const done: string[] = [];
       const bots: unknown[] = [];
       let last: Json = {};
-      for (const holder of [...holders].sort((a, b) => Number(a !== null) - Number(b !== null))) {
-        const part = Buffer.from(JSON.stringify({ ...body, ...Object.fromEntries(fields.map((field) => [field, ids(body[field]).filter((id) => (deps.botHolder(id) ?? null) === holder)])) }));
-        const name = holder ? deps.others().find((device) => device.id === holder)?.name ?? "another device" : deps.self().name;
-        const answer = await (holder ? deps.ask(holder, ctx.method, path, part) : deps.own(ctx, ctx.method, path, part)).catch(() => null);
+      for (const holder of [...holders].sort((a, b) => Number(a !== self) - Number(b !== self))) {
+        const part = Buffer.from(JSON.stringify({ ...body, ...Object.fromEntries(fields.map((field) => [field, ids(body[field]).filter((id) => holderOrSelf(id) === holder)])) }));
+        const elsewhere = holder !== self;
+        const name = elsewhere ? deps.others().find((device) => device.id === holder)?.name ?? "another device" : deps.self().name;
+        const answer = await (elsewhere ? deps.ask(holder, ctx.method, path, part) : deps.own(ctx, ctx.method, path, part)).catch(() => null);
         if (answer && answer.status < 300) {
-          last = holder && done.length ? last : parsed(answer);
+          last = elsewhere && done.length ? last : parsed(answer);
           bots.push(...(parsed(answer).bots as unknown[]));
           done.push(name);
           continue;

@@ -72,7 +72,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const elsewhere = (bot: Wire, owner: string): Wire => bot.defaultBot && owner !== deps.chosenHome() ? { ...bot, defaultBot: undefined, sidebarHidden: true } : bot;
 
   const automations = createRemoteAutomations({
-    here: deps.automations, devices: () => link.devices().filter((device) => !device.self), read: askJson,
+    selfId: link.id, here: deps.automations, devices: () => link.devices().filter((device) => !device.self), read: askJson,
     hasBots: (deviceId) => remoteBots(index.lastRead()).some((bot) => bot.owner === deviceId),
   });
   const automationsStale = (deviceId: string) => {
@@ -202,7 +202,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   function relay(deviceId: string, payload: Record<string, unknown>): void {
     const kind = String(payload.kind);
     const automation = automations.relayed(deviceId, payload);
-    if (automation !== undefined) return void (automation && broadcast({ ...automation, [RELAYED_FIELD]: deviceId }));
+    if (automation === "drop") return;
+    if (automation !== "not-an-automation") return broadcast({ ...automation, [RELAYED_FIELD]: deviceId });
     if (listGap()) return;
     if (kind === "notify") return relayNotify(deviceId, payload);
     if (!RELAYED_KINDS.has(kind)) return;
@@ -491,11 +492,12 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return owner ? forward(owner, ctx) : answerHere(ctx, `${ctx.path}${ctx.url.search}`, body);
   }
 
-  const NOT_HERE = Symbol("not here");
-  async function holderOf({ subject }: Named, id: string): Promise<string | null | typeof NOT_HERE | { notAsked: Array<{ id: string }> }> {
-    if (subject === "bot") return here(id) ? null : owners.bots.get(id) ?? movedAway(id)?.to ?? NOT_HERE;
-    if (subject === "room") return owners.groups.get(id) ?? NOT_HERE;
-    if (subject === "thread") return here(threadBots.get(id) ?? id) ? null : owners.threads.get(id) ?? NOT_HERE;
+  const UNKNOWN = Symbol("no Device lists it");
+  const botHolder = (id: string) => (here(id) ? link.id : owners.bots.get(id) ?? movedAway(id)?.to);
+  async function holderOf({ subject }: Named, id: string): Promise<string | typeof UNKNOWN | { notAsked: Array<{ id: string }> }> {
+    if (subject === "bot") return botHolder(id) ?? UNKNOWN;
+    if (subject === "room") return owners.groups.get(id) ?? UNKNOWN;
+    if (subject === "thread") return here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id) ?? UNKNOWN;
     return automations.holderOf(subject, id);
   }
 
@@ -506,7 +508,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
     return fields.flatMap((field) => {
       const id = field.in === "path" ? decodeURIComponent(params[field.field]!) : field.in === "query" ? ctx.url.searchParams.get(field.field) : body[field.field];
-      if (field.when && body[field.when.field] !== field.when.is) return [];
+      if (field.onlyWhenBody && body[field.onlyWhenBody.field] !== field.onlyWhenBody.is) return [];
       return typeof id === "string" && id.trim() ? [{ field, id: id.trim() }] : [];
     });
   }
@@ -518,25 +520,25 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     for (const { field, id } of asked) {
       if (chosen && !["bot", "room", "thread"].includes(field.subject)) break;
       const holder = await holderOf(field, id);
-      if (holder === NOT_HERE) continue;
-      if (typeof holder === "object" && holder) {
+      if (holder === UNKNOWN) continue;
+      if (typeof holder === "object") {
         const away = link.devices().filter((device) => holder.notAsked.some((one) => one.id === device.id));
         return away.length ? ctx.json(ctx.res, 404, { error: `No device that answered has this ${field.subject}. ${away.map(whyNotOnline).join(" ")}` }) : PASS;
       }
-      const [next] = await namedIn(policy.staysWith ?? [], ctx, params);
+      const [next] = await namedIn(policy.mustShareHolderWith ?? [], ctx, params);
       const goesTo = next ? await holderOf(next.field, next.id) : holder;
-      if ((goesTo === null || typeof goesTo === "string") && goesTo !== holder) {
-        const name = (deviceId: string | null) => link.devices().find((device) => device.id === (deviceId ?? link.id))?.name ?? "another device";
+      if (typeof goesTo === "string" && goesTo !== holder) {
+        const name = (deviceId: string) => link.devices().find((device) => device.id === deviceId)?.name ?? "another device";
         return ctx.json(ctx.res, 409, { error: `This ${field.subject} is on ${name(holder)}, and that ${next!.field.subject} is on ${name(goesTo)}. Make a new one there instead; nothing was changed.` });
       }
-      if (holder && holder !== link.id) return forward(holder, ctx);
+      if (holder !== link.id) return forward(holder, ctx);
       break;
     }
     return chosen && chosen !== link.id ? forward(chosen, ctx) : PASS;
   }
 
   async function seenAll(ctx: RouteContext): Promise<typeof PASS> {
-    const answers = await Promise.all(automations.others().map(async (device) => {
+    const answers = await Promise.all(automations.onlineOrHolding().map(async (device) => {
       const answer = device.online ? await ask(device.id, "POST", ctx.path).catch(() => null) : null;
       return { device, runs: answer?.status === 200 ? (JSON.parse(answer.bytes.toString("utf8")) as { runs: unknown[] }).runs : null };
     }));
@@ -553,8 +555,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   const answers = createAnswers({
     self: () => ({ id: link.id, name: link.devices().find((device) => device.self)?.name ?? "this device" }),
-    others: automations.others,
-    botHolder: (id) => (here(id) ? null : owners.bots.get(id) ?? movedAway(id)?.to),
+    others: automations.onlineOrHolding,
+    botHolder,
     threadHolder: (id) => owners.threads.get(id),
     async ask(deviceId, method, path, body) {
       const { status, type, bytes } = await ask(deviceId, method, path, undefined, body);
@@ -604,7 +606,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   function shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null {
     if (!payload[RELAYED_FIELD]) {
-      if (automations.heldElsewhere(payload)) return null;
+      if (automations.isDeletionOfMovedAutomation(payload)) return null;
       if (payload.kind === "bot.queued") return { ...payload, queues: automations.queued() };
     }
     if (payload.kind === "bot.deleted" && !payload[RELAYED_FIELD] && movedAway(String(payload.botId))) {

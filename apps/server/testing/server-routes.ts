@@ -15,7 +15,6 @@ const escape = (text: string) => text.replace(/[.*+?^()|[\]\\{}$]/g, "\\$&");
 
 export interface SourceRoute { shown: string; matches: RegExp }
 
-/** Every public or internal route path the server's source names. */
 export function serverRoutes(): SourceRoute[] {
   const found = new Map<string, RegExp>();
   for (const file of sourceFiles(SERVER)) {

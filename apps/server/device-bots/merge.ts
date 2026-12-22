@@ -66,14 +66,13 @@ export function mergeDaily(all: Array<From<DailyUsageReport>>): DailyUsageReport
   return { days, basis, total: sum(totals), totals, series };
 }
 
-/** `all` holds every device's roots from the first to the end of the page asked for. */
-export function mergeTraces(all: Array<From<TraceList>>, { offset, limit }: { offset: number; limit: number }): TraceList {
+export function mergeTraces(firstRootToPageEnd: Array<From<TraceList>>, { offset, limit }: { offset: number; limit: number }): TraceList {
   const totals = emptyTotals();
-  for (const { answer } of all) addTotals(totals, answer.totals);
-  const roots = all.flatMap(({ answer }) => answer.roots).sort((a, b) => b.startedAt - a.startedAt);
+  for (const { answer } of firstRootToPageEnd) addTotals(totals, answer.totals);
+  const roots = firstRootToPageEnd.flatMap(({ answer }) => answer.roots).sort((a, b) => b.startedAt - a.startedAt);
   const end = offset + limit;
-  const { from, to } = all[0]!.answer;
-  return { from, to, totals, roots: roots.slice(offset, end), ...(roots.length > end || all.some(({ answer }) => answer.next !== undefined) ? { next: end } : {}) };
+  const { from, to } = firstRootToPageEnd[0]!.answer;
+  return { from, to, totals, roots: roots.slice(offset, end), ...(roots.length > end || firstRootToPageEnd.some(({ answer }) => answer.next !== undefined) ? { next: end } : {}) };
 }
 
 export function mergeSearch(all: Array<From<{ hits: Array<{ messageId: string; at: number }> }>>, limit: number) {
@@ -89,10 +88,9 @@ export function mergeBotFiles([own, ...others]: Array<From<BotFilesReport>>) {
   };
 }
 
-/** Each Device keeps the picks of its own bots; the defaults are the ones here. */
-export function mergeAccountChoices([own, ...others]: Array<From<AccountChoices>>, livesOn: (botId: string) => string | null): AccountChoices {
+export function mergeAccountChoices([own, ...others]: Array<From<AccountChoices>>, livesOn: (botId: string) => string): AccountChoices {
   const theirs = others.flatMap(({ device, answer }) => Object.entries(answer.bots).filter(([botId]) => livesOn(botId) === device.id));
-  return { defaults: own!.answer.defaults, bots: Object.fromEntries([...Object.entries(own!.answer.bots).filter(([botId]) => livesOn(botId) === null), ...theirs]) };
+  return { defaults: own!.answer.defaults, bots: Object.fromEntries([...Object.entries(own!.answer.bots).filter(([botId]) => livesOn(botId) === own!.device.id), ...theirs]) };
 }
 
 export function mergeCsv(all: Array<From<string>>): string {
