@@ -10,6 +10,7 @@ export const QUIET_MS = 3200;
 const RECENT_MS = 1800;
 const SOON_MS = 1500;
 const FRESH_MS = 500;
+const STILL_ALONG_MS = 8000;
 const WORTH_MOVING = 1.6;
 const MARGIN = 16;
 
@@ -22,7 +23,7 @@ export interface Camera {
 }
 
 export interface Scene {
-  parts: readonly Pick<PlayedPart, "screen" | "at">[];
+  parts: readonly Pick<PlayedPart, "worker" | "screen" | "at">[];
   boxes: ReadonlyMap<string, DesignBox>;
   isOver: boolean;
   stage: StageSize;
@@ -60,7 +61,9 @@ export function follow(camera: Camera, { parts, boxes, isOver, stage }: Scene, n
   const quietFor = now - Math.min(now, Math.max(-Infinity, ...started.map(({ at }) => at)));
   if (isOver || quietFor > QUIET_MS) return goTo(around(boxes.values()));
   if (quietFor > FRESH_MS) return camera;
-  const busy = new Set(started.filter(({ at }) => at > now - RECENT_MS && at < now + SOON_MS).map(({ screen }) => screen));
+  const close = started.filter(({ at }) => at > now - STILL_ALONG_MS && at < now + SOON_MS);
+  const lastPlaces = new Map(close.map(({ worker, screen }) => [worker, screen]));
+  const busy = new Set([...close.filter(({ at }) => at > now - RECENT_MS).map(({ screen }) => screen), ...lastPlaces.values()]);
   const want = around([...busy].map((screen) => boxes.get(screen)!));
   const isCloseEnough = zoomOn(want, stage) / zoomOn(camera.box, stage) < WORTH_MOVING;
   return isInView(want, viewOf(camera.box, stage), stage) && isCloseEnough ? camera : goTo(want);

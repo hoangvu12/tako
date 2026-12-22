@@ -16,7 +16,6 @@ export interface DesignRenderer {
   screens(design: Design): Map<string, DesignBox>;
   /** `view` is the Canvas point at the top left corner, and CSS pixels per Canvas pixel. */
   draw(design: Design, view: DesignView): void;
-  /** A Screen with its parts as they are seen. Lays the Screen out each time. */
   parts(design: Design, screen: string): SeenPart;
   close(): void;
 }

@@ -10,11 +10,9 @@ export interface Point { x: number; y: number }
 
 export interface SeenPart {
   node: DesignNode;
-  /** On the Canvas, after its own `transform` and those around it. */
-  corners: Point[];
+  cornersOnCanvas: Point[];
   cutsOff: boolean;
-  /** Back to front. */
-  children: SeenPart[];
+  childrenBackToFront: SeenPart[];
 }
 
 export function partsOf(CK: CanvasKit, texts: Texts, design: Design, screen: string): SeenPart {
@@ -29,9 +27,9 @@ export function partsOf(CK: CanvasKit, texts: Texts, design: Design, screen: str
     };
     return {
       node,
-      corners: [corner(x, y), corner(x + w, y), corner(x + w, y + h), corner(x, y + h)],
+      cornersOnCanvas: [corner(x, y), corner(x + w, y), corner(x + w, y + h), corner(x, y + h)],
       cutsOff: node.id === screen || (node as DesignValues).overflow === "hidden",
-      children: children.filter((child) => (child.node as DesignValues).opacity !== 0).toSorted((a, b) => zIndexOf(a) - zIndexOf(b)).map((child) => see(child, matrix)),
+      childrenBackToFront: children.filter((child) => (child.node as DesignValues).opacity !== 0).toSorted((a, b) => zIndexOf(a) - zIndexOf(b)).map((child) => see(child, matrix)),
     };
   }
 

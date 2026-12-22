@@ -78,6 +78,7 @@ function CardLook({ design }: { design: DesignCardPayload }) {
     if (covers) setWaitsForStage(false);
   }, []);
   const onOver = useCallback(() => setLive(false), []);
+  const said: Word = word ?? { says: state };
   const isBehindTheStage = isLive && (waitsForStage || (isCovered && isWorking));
   return (
     <>
@@ -97,7 +98,7 @@ function CardLook({ design }: { design: DesignCardPayload }) {
       </span>
       <span className="flex h-11 items-center justify-between gap-4 px-3.5">
         <span dir="auto" className="min-w-0 truncate text-[15px] font-medium leading-5">{name}</span>
-        <CardWord says={wordsFor(word ?? { says: state }, screens)} state={state} isBusy={word ? word.says !== state : isWorking} />
+        <CardWord says={wordsFor(said, screens)} state={state} isBusy={said.says !== "done" && said.says !== "stopped"} />
       </span>
     </>
   );

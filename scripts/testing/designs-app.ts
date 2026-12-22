@@ -32,10 +32,13 @@ const ANSWER: Said = { role: "bot", text: "Here is a first version with three Sc
 
 export interface Mark { x: number; y: number; w: number; inView: boolean }
 export interface Frame { at: number; marks: Record<string, Mark> }
-export interface Look { width?: number; height?: number; skin?: string; sidebar?: "comfortable" | "avatars"; reducedMotion?: boolean; phone?: boolean }
+export interface Look { width?: number; height?: number; skin?: string; sidebar?: "comfortable" | "avatars"; reducedMotion?: boolean; phone?: boolean; graphics?: boolean; talk?: "asked" | "answered" }
 
 export interface DesignsApp {
   design: Design | null;
+  moreDesigns: Map<string, Design>;
+  pictures: Map<string, Buffer>;
+  bot: { id: string; threadId: string };
   unreadable: boolean;
   readonly request: GalleryTab["request"];
   evaluate(expression: string): Promise<any>;
@@ -44,6 +47,8 @@ export interface DesignsApp {
   reload(): Promise<void>;
   resize(width: number, height: number): Promise<void>;
   change(changes: Partial<DesignCardPayload>): Promise<void>;
+  send(frame: object): Promise<void>;
+  say(id: string, message: object): Promise<object>;
   box(selector: string): Promise<{ x: number; y: number; width: number; height: number }>;
   move(x: number, y: number): Promise<void>;
   click(selector: string): Promise<void>;
@@ -88,10 +93,17 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       entry: "/scripts/testing/designs-preview.tsx", route: "/__designs.html", title: "Designs", logLevel: "warn", hmr: false,
       extraRoutes: [
         await tripsPictureRoute(),
-        { path: `/api/bots/${pepper.id}/designs/${DESIGN_ID}`, method: "GET", handler: (_req, res) => {
-          res.statusCode = app.unreadable ? 500 : app.design ? 200 : 404;
+        { path: new RegExp(`^/api/bots/${pepper.id}/designs/([\\w-]+)$`), method: "GET", handler: (_req, res, match) => {
+          const id = match![1]!, design = id === DESIGN_ID ? app.design : app.moreDesigns.get(id);
+          res.statusCode = app.unreadable ? 500 : design ? 200 : 404;
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify(res.statusCode === 200 ? app.design : { error: "no Design" }));
+          res.end(JSON.stringify(res.statusCode === 200 ? design : { error: "no Design" }));
+        } },
+        { path: new RegExp(`^/api/bots/${pepper.id}/designs/pictures/([\\w.-]+)$`), method: "GET", handler: (_req, res, match) => {
+          const picture = app.pictures.get(match![1]!);
+          res.statusCode = picture ? 200 : 404;
+          res.setHeader("content-type", "image/png");
+          res.end(picture);
         } },
       ],
     });
@@ -103,6 +115,8 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     let card = { id: "design", design: tripsCard(pepper.id, "done") };
     const errors: string[] = [];
     let requests: string[] = [];
+    let talked: "asked" | "answered" = "answered";
+    let lastSaid: string | null = null;
     await request("Network.enable");
     tab.on((method, params) => {
       if (method === "Network.requestWillBeSent") requests.push(params.request.url);
@@ -129,17 +143,16 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       await until(`document.querySelector('[data-sidebar-bot-row="${pepper.id}"]') && !document.querySelector("[data-boot-cover]")`, "the bot list");
       await evaluate(`document.querySelector('[data-sidebar-bot-row="${pepper.id}"]').click()`);
       await until(`document.querySelector('${COMPOSER}')`, "the message box");
-      let parentId = pepper.messages.at(-1)?.id ?? null;
+      lastSaid = pepper.messages.at(-1)?.id ?? null;
       let at = Date.now() - 600_000;
       const text = (said: Said, index: number) => ({ id: `said-${index}`, kind: "text", ...said, ...(said.role === "bot" ? { turnTerminal: true } : {}) });
       const design = { role: "bot", kind: "design", design: tripsCard(pepper.id, "done"), id: "design" };
-      for (const row of [...TALK.map(text), design, text(ANSWER, TALK.length)]) {
-        const message = { ...row, at: (at += 30_000), parentId };
-        if (row === design) card = { ...message, design: design.design };
-        await frame({ kind: "message", threadId: pepper.threadId, message });
-        parentId = row.id;
+      const isAnswered = talked === "answered";
+      for (const row of [...TALK.map(text), ...(isAnswered ? [design, text(ANSWER, TALK.length)] : [])]) {
+        const message = await app.say(row.id, { ...row, at: (at += 30_000) });
+        if (row === design) card = { ...message, id: row.id, design: design.design };
       }
-      await until(`document.querySelector('${CARD}') && document.body.innerText.includes("Here is a first version")`, "the conversation");
+      await until(isAnswered ? `document.querySelector('${CARD}') && document.body.innerText.includes("Here is a first version")` : `document.body.innerText.includes(${JSON.stringify(TALK.at(-1)!.text)})`, "the conversation");
       await evaluate("document.fonts.ready");
       await delay(700);
     };
@@ -153,15 +166,19 @@ export async function openDesignsApp(): Promise<DesignsApp> {
 
     const app: DesignsApp = {
       design: tripsDesign(pepper.id),
+      moreDesigns: new Map(),
+      pictures: new Map(),
+      bot: { id: pepper.id, threadId: pepper.threadId },
       unreadable: false,
       request, evaluate, until, box, reload, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
-      async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false } = {}) {
+      async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false, graphics = false, talk: said = "answered" } = {}) {
         reduced = reducedMotion;
+        talked = said;
         app.design = tripsDesign(pepper.id);
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
-        await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}` });
+        await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });
         await until("window.__frame", "the page");
         await evaluate(`localStorage.clear(); localStorage.setItem(${JSON.stringify(SIDEBAR_DENSITY_KEY)}, "${sidebar}")`);
         await reload();
@@ -171,6 +188,13 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       async resize(width, height) {
         await request("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
         await delay(300);
+      },
+      send: (value) => frame(value),
+      async say(id, said) {
+        const message = { id, at: Date.now(), parentId: lastSaid, ...said };
+        lastSaid = id;
+        await frame({ kind: "message", threadId: pepper.threadId, message });
+        return message;
       },
       async change(changes) {
         card = { ...card, design: { ...card.design, ...changes } };

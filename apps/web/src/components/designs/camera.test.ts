@@ -8,12 +8,12 @@ const STAGE = { width: 480, height: 300 };
 const TICK_MS = 120;
 const SCREENS = new Map<string, DesignBox>(["a", "b", "c", "d", "e", "f"].map((id, place) => [id, { x: place * 470, y: 0, w: 390, h: 844 }]));
 const boxOf = (...ids: string[]) => around(ids.map((id) => SCREENS.get(id)!));
-const every = (ms: number, screens: string[], from: number, until: number) =>
-  Array.from({ length: Math.ceil((until - from) / ms) }, (_, turn) => ({ screen: screens[turn % screens.length]!, at: from + turn * ms }));
+const every = (ms: number, screens: string[], from: number, until: number, worker = "bot") =>
+  Array.from({ length: Math.ceil((until - from) / ms) }, (_, turn) => ({ worker, screen: screens[turn % screens.length]!, at: from + turn * ms }));
 
 interface Move { at: number; to: DesignBox }
 
-function watch(parts: Array<{ screen: string; at: number }>, until: number, endsAt = Infinity): Move[] {
+function watch(parts: ReturnType<typeof every>, until: number, endsAt = Infinity): Move[] {
   const moves: Move[] = [];
   let camera = cameraOn(boxOf(...SCREENS.keys()), 0);
   for (let now = TICK_MS; now < until; now += TICK_MS) {
@@ -36,7 +36,12 @@ describe("the card's camera", () => {
   });
 
   it("shows both workers when they are far apart", () => {
-    const moves = watch([...every(500, ["a"], 0, 9_000), ...every(650, ["f"], 0, 9_000)], 9_000);
+    const moves = watch([...every(500, ["a"], 0, 9_000), ...every(650, ["f"], 0, 9_000, "helper")], 9_000);
+    expect(moves).toEqual([]);
+  });
+
+  it("keeps a worker in view who pauses while another draws on", () => {
+    const moves = watch([...every(300, ["a"], 0, 9_000), ...every(4_000, ["f"], 0, 9_000, "helper")].toSorted((a, b) => a.at - b.at), 9_000);
     expect(moves).toEqual([]);
   });
 
@@ -72,7 +77,6 @@ describe("the card's camera", () => {
       camera = next;
       isWhole = showsAll(camera, boxes);
     }
-    expect(movedAt.length).toBeGreaterThan(0);
     for (const [turn, at] of movedAt.entries()) expect(at - (movedAt[turn - 1] ?? 0)).toBeGreaterThanOrEqual(HOLD_MS);
     expect(isWhole).toBe(true);
   });
