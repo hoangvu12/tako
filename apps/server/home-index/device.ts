@@ -36,7 +36,8 @@ export function startHomeIndex(deps: {
   let written: { home: string; rows: string } | null = null;
   let writing = false;
   let writeAgain = false;
-  let readingNow: Promise<unknown> | null = null;
+  const waitingForRead: Array<() => void> = [];
+  let retryNow = () => {};
 
   const take = (view: IndexView | null) => {
     const before = mirror;
@@ -111,7 +112,12 @@ export function startHomeIndex(deps: {
       const home = deps.home();
       if (home && written?.home !== home) writeOwnRowsSoon();
       const view = home ? await untilHomeMoves(home, read(home, mirror && reachedHome === home ? mirror.version : 0, WATCH_WAIT_MS)) : null;
-      if (view === null) await untilHomeMoves(home, new Promise((resolve) => setTimeout(resolve, RETRY_MS)));
+      if (view === "moved") continue;
+      for (const goOn of waitingForRead.splice(0)) goOn();
+      if (view === null) await untilHomeMoves(home, new Promise<void>((resolve) => {
+        retryNow = resolve;
+        setTimeout(resolve, RETRY_MS);
+      }));
     }
   }
   void watch();
@@ -122,12 +128,11 @@ export function startHomeIndex(deps: {
       const home = deps.home();
       return !home || reachedHome === home ? null : "home-unreachable";
     },
-    async readNow() {
-      const home = deps.home();
-      if (!home) return;
-      readingNow ??= read(home, 0, 0).finally(() => { readingNow = null; });
-      await readingNow;
-    },
+    readNow: () => new Promise<void>((resolve) => {
+      waitingForRead.push(resolve);
+      setTimeout(resolve, READ_TIMEOUT_MS);
+      retryNow();
+    }),
     writeOwnRowsSoon,
     async placeBotsKeepingOthers(botIds) {
       const home = deps.home();
