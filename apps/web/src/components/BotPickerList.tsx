@@ -15,15 +15,14 @@ export function BotPickerList({
   onToggle,
   emptyHint,
   inline = false,
-  device,
+  roomDevice,
 }: {
   bots: Bot[];
   picked: Set<string>;
   onToggle: (id: string) => void;
   emptyHint: string;
   inline?: boolean;
-  /** the device the room runs on; undefined is this one. Every bot in a room lives on the room's device. */
-  device?: Bot["device"];
+  roomDevice?: Bot["device"];
 }) {
   const team = useTeamPeople();
   const list = useRef<HTMLDivElement>(null);
@@ -46,15 +45,15 @@ export function BotPickerList({
           aria-label={teamBotName(b, team)}
           leading={<BotAvatar bot={b} size={20} animated={false} />}
           title={<span className="block truncate">{teamBotName(b, team)}</span>}
-          hint={b.device?.id === device?.id ? undefined : b.device ? t("room.members.onDevice", { device: b.device.name }) : t("room.members.onThisDevice")}
-          disabled={b.device?.id !== device?.id && !picked.has(b.id)}
+          hint={b.device?.id === roomDevice?.id ? undefined : b.device ? t("room.members.onDevice", { device: b.device.name }) : t("room.members.onThisDevice")}
+          disabled={b.device?.id !== roomDevice?.id && !picked.has(b.id)}
           checked={picked.has(b.id)}
           onClick={() => onToggle(b.id)}
         />
       ))}
     </>
   );
-  const note = bots.some((b) => b.device?.id !== device?.id) && <p className={`px-2 pt-1.5 ${rowHintCls}`}>{t("room.members.oneDevice")}</p>;
+  const note = bots.some((b) => b.device?.id !== roomDevice?.id) && <p className={`px-2 pt-1.5 ${rowHintCls}`}>{t("room.members.oneDevice")}</p>;
   if (inline) return <>{rows}{note}</>;
   return (
     <>

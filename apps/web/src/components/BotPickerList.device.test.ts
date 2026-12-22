@@ -18,7 +18,7 @@ function pick(device?: Bot["device"]) {
   const onToggle = vi.fn();
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(createElement(BotPickerList, { bots: [bot("here", "Atlas"), bot("away", "Juniper", laptop)], picked: new Set<string>(), onToggle, emptyHint: "", ...(device ? { device } : {}) })));
+  act(() => root!.render(createElement(BotPickerList, { bots: [bot("here", "Atlas"), bot("away", "Juniper", laptop)], picked: new Set<string>(), onToggle, emptyHint: "", ...(device ? { roomDevice: device } : {}) })));
   for (const row of host.querySelectorAll<HTMLElement>("[role=checkbox]")) act(() => row.click());
   return { picked: onToggle.mock.calls.map(([id]) => id), text: host.textContent };
 }

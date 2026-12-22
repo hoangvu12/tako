@@ -111,3 +111,20 @@ it("stops showing a bot as working when its device goes offline mid-reply, and s
   await act(async () => seen.store!.dispatch({ type: "botPatched", bot: { ...working, deviceOffline: false } }));
   expect(busy()).toEqual([true, true]);
 });
+
+it("leaves an offline device's chat unread without an error, and reads it once the device is back", async () => {
+  const reads: string[] = [];
+  vi.stubGlobal("fetch", (input: string) => { if (input.startsWith("/api/threads/thread/messages")) reads.push(input); return new Promise(() => {}); });
+  const seen: { store?: ReturnType<typeof useStore> } = {};
+  function Probe() { seen.store = useStore(); return null; }
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(createElement(StoreProvider, null, createElement(Probe))));
+  const away = { ...juniper, deviceOffline: true, transcriptLoaded: false } as Bot;
+  await act(async () => seen.store!.dispatch({ type: "hydrate", bots: [away], groups: [], computerControl: {} }));
+  await act(async () => seen.store!.dispatch({ type: "select", id: away.id }));
+  await settle();
+  expect(reads).toEqual([]);
+  await act(async () => seen.store!.dispatch({ type: "botPatched", bot: { ...away, deviceOffline: false } }));
+  await settle();
+  expect(reads).toHaveLength(1);
+});

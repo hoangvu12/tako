@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BotAvatar } from "@/components/Avatar";
 import { WorkingDots } from "@/components/WorkingIndicator";
-import { followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { EVERY_BOT, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { t } from "@/lib/i18n";
 import { systemDialogs } from "@/lib/system-dialog";
 import { friendlyError } from "@/lib/plain-error";
@@ -33,7 +33,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const selected = state.routines.find((routine) => routine.id === selectedId);
   const bot = state.bots.find((entry) => entry.id === sheet.botId);
   const routines = state.routines.filter((routine) => !sheet.botId || routine.botId === sheet.botId);
-  const { followUps, cancel } = useBotFollowUps(sheet.botId, state.routineRuns);
+  const { followUps, cancel } = useBotFollowUps(sheet.botId ?? EVERY_BOT, state.routineRuns);
   const cancelFollowUp = async (item: FollowUp) => {
     if (pending.current.has(item.id)) return;
     pending.current.add(item.id);

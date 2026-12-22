@@ -77,7 +77,7 @@ export function ManageMembersPanel({
       </>}
     >
       <div className="-mx-2 flex min-h-0 flex-col">
-        <BotPickerList bots={bots} device={group.device} picked={picked} onToggle={toggle} emptyHint={t("sheet.rows.members.empty")} />
+        <BotPickerList bots={bots} roomDevice={group.device} picked={picked} onToggle={toggle} emptyHint={t("sheet.rows.members.empty")} />
       </div>
       {(!memberIds.length || saveError) && (
         <p role={saveError ? "alert" : undefined} className={cn(footnoteCls, "pl-0 pt-2", saveError && "text-danger")}>
@@ -100,7 +100,7 @@ export function ManageMembersPage({ group, onClose }: { group: Group; onClose: (
   return (
     <div data-panel-modal="members" className="flex flex-col gap-5 px-4 pb-8 pt-2">
       <Card label={group.name} footnote={note}>
-        <BotPickerList inline bots={bots} device={group.device} picked={picked} onToggle={toggle} emptyHint={t("sheet.rows.members.empty")} />
+        <BotPickerList inline bots={bots} roomDevice={group.device} picked={picked} onToggle={toggle} emptyHint={t("sheet.rows.members.empty")} />
       </Card>
       <button type="button" onClick={save} disabled={!memberIds.length} className={cn(dialogPrimaryCls, "h-12 w-full text-[16px] font-medium")}>
         {t("sheet.rows.members.save")}

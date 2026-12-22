@@ -16,7 +16,6 @@ export function OfflineLine({ name }: { name: string }) {
   );
 }
 
-/** Turns off every control inside while the device that would save it is offline. */
 export function OffWhileOffline({ children }: { children: ReactNode }) {
   const offline = useOtherDevice()?.offline;
   return <fieldset disabled={offline} className={cn(offline ? "m-0 min-w-0 border-0 p-0 opacity-50" : "contents")}>{children}</fieldset>;

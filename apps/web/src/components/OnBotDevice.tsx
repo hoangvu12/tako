@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { apiOf, configForScreens, noteDeviceFacts, readDeviceInstances, useDeviceFacts } from "@/lib/device-facts";
+import { apiOf, configWithOwnChoices, noteDeviceFacts, readDeviceInstances, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
 import { t } from "@/lib/i18n";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { api, StoreContext, useStore, type Action, type AppState, type Bot, type Group } from "@/state/store";
@@ -22,7 +22,6 @@ const askPlatforms = () => api<DevicesView>("/api/devices", { background: true }
   for (const device of view.devices) if (!device.self) noteDeviceFacts(device.id, { platform: device.platform });
 }, () => {});
 
-/** The screens of one bot or room, reading and changing the engines, settings and tools of the device it lives on. */
 export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" | "deviceOffline">; children: ReactNode }) {
   const here = useStore();
   const hereRef = useContext(StoreRefContext);
@@ -30,13 +29,13 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
   const desktop = useDesktopCapabilities();
   const { id, name } = of.device ?? {};
   const offline = of.deviceOffline === true;
-  const facts = useDeviceFacts(id);
+  const facts = useDeviceFacts(id ?? THIS_DEVICE);
   const [connecting, setConnecting] = useState(false);
   const [settingsThere, setSettingsThere] = useState(false);
-  const request = apiOf(id);
+  const request = apiOf(id ?? THIS_DEVICE);
 
   const refreshInstances = useCallback(async (options?: { reportErrors?: boolean; cached?: boolean }) => {
-    await readDeviceInstances(id, { fresh: !options?.cached }).catch((error) => { if (options?.reportErrors) throw error; });
+    await readDeviceInstances(id ?? THIS_DEVICE, { fresh: !options?.cached }).catch((error) => { if (options?.reportErrors) throw error; });
   }, [id]);
   const refreshModels = useCallback(async (instanceId: string) => {
     const { instances } = await request(`/api/instances/${encodeURIComponent(instanceId)}/refresh-models`, { method: "POST" });
@@ -60,7 +59,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
   }, [id, hereDispatch]);
 
   const state = useMemo<AppState>(() => (id
-    ? { ...here.state, instances: facts.instances, config: configForScreens(facts.config, here.state.config) } : here.state), [id, here.state, facts]);
+    ? { ...here.state, instances: facts.instances, config: configWithOwnChoices(facts.config, here.state.config) } : here.state), [id, here.state, facts]);
   const latest = useRef(state);
   latest.current = state;
   const store = useMemo(() => (id ? { ...here, state, dispatch, refreshInstances, refreshModels } : here), [id, here, state, dispatch, refreshInstances, refreshModels]);
@@ -86,13 +85,13 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
   );
 }
 
+const LEFT_TO_ITS_SERVER: DesktopCapabilities["localComputer"] = { available: true, support: "supported", enabled: true, status: "ready" };
 const PLATFORMS = ["darwin", "win32", "linux"] as const;
 
-/** This window with the other device's computer: whether that computer can be used is its own server's answer. */
 function capabilitiesThere(here: DesktopCapabilities, platform: string | undefined): DesktopCapabilities {
   return {
     ...here,
     host: { ...here.host, platform: PLATFORMS.find((known) => known === platform) ?? "other", homeDir: undefined },
-    localComputer: { available: true, support: "supported", enabled: true, status: "ready" },
+    localComputer: LEFT_TO_ITS_SERVER,
   };
 }

@@ -140,7 +140,6 @@ export function worksOnSimpleLabel(computer: Bot["computer"], platform: DesktopC
   return t(SIMPLE_PLACE_LABEL[computer ?? "auto"]);
 }
 
-/** Where a bot works, as it reads inside a sentence. */
 export function useWorksOnInline(computer: Bot["computer"]): string {
   const platform = useDesktopCapabilities().capabilities.host?.platform;
   const device = useOtherDevice();

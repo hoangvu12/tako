@@ -20,7 +20,7 @@ import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
-import { clearableSettings, fromDevice } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
+import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
@@ -3173,7 +3173,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
           break;
         case "bot": {
-          const bot = fromDevice(frame.bot as BotAnnouncement);
+          const bot = clearDeviceOfOwnBot(frame.bot as BotAnnouncement);
           const selected = stateRef.current.bots.find((candidate) => candidate.id === bot.id);
           const shown = selected?.switchingTo ?? selected?.threadId;
           const selectedTask = bot.tasks?.find((task) => task.threadId === shown);

@@ -61,11 +61,14 @@ export function duplicateBotProfile(source: Bot) {
   };
 }
 
-/** Copies a bot onto the device it lives on. One listed from another device carries only its row, so its settings are read there first. */
+async function fullSettings(listed: Bot, request: typeof api): Promise<Bot> {
+  return listed.fromIndex ? { ...listed, ...(await request<{ bot: Bot }>(`/api/bots/${listed.id}`)).bot } : listed;
+}
+
 export async function duplicateBot(listed: Bot, here: typeof api): Promise<Bot> {
   const { device } = listed;
   const request = device ? onDevice(here, device.id) : here;
-  const source = listed.fromIndex ? { ...listed, ...(await request<{ bot: Bot }>(`/api/bots/${listed.id}`)).bot } : listed;
+  const source = await fullSettings(listed, request);
   const { bot } = await request<{ bot: Bot }>("/api/bots", { method: "POST", body: JSON.stringify(duplicateCreateRequest(source)) });
   const { bot: patched } = await request<{ bot: Bot }>(`/api/bots/${bot.id}`, { method: "PATCH", body: JSON.stringify(duplicateBotProfile(source)) });
   return { ...bot, ...patched, messages: bot.messages, ...(device ? { device, deviceOffline: false } : {}) };

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
+import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { api } from "@/state/api";
 import { CLAUDE_CODE_MCP_PREFIX } from "../../../../packages/shared/app-settings";
@@ -17,7 +18,6 @@ export interface McpServerSummary {
 interface Inventory { servers: McpServerSummary[] | null; claudeCode: string[]; error: boolean }
 
 const UNREAD: Inventory = { servers: null, claudeCode: [], error: false };
-const HERE = "";
 const inventories = new Map<string, Inventory>();
 const reads = new Map<string, Promise<McpServerSummary[]>>();
 const listeners = new Set<() => void>();
@@ -32,7 +32,7 @@ function note(device: string, change: Partial<Inventory>): void {
   for (const listener of listeners) listener();
 }
 
-export function updateMcpServers(servers: McpServerSummary[], device = HERE): void {
+export function updateMcpServers(servers: McpServerSummary[], device = THIS_DEVICE): void {
   reads.delete(device);
   note(device, { servers: servers.map(({ name, enabled, bot, offFor }) => ({ name, enabled: Boolean(enabled), ...(bot ? { bot } : {}), ...(offFor?.length ? { offFor } : {}) })), error: false });
 }
@@ -50,9 +50,8 @@ function loadMcpServers(request: typeof api, device: string): Promise<McpServerS
   return read;
 }
 
-/** The tool servers of the device the shown bot lives on. */
 export function useMcpServers(): Inventory & { refresh: () => Promise<McpServerSummary[]> } {
-  const device = useOtherDevice()?.id ?? HERE;
+  const device = useOtherDevice()?.id ?? THIS_DEVICE;
   const request = useDeviceApi();
   const read = () => inventoryOf(device);
   const current = useSyncExternalStore(subscribe, read, read);

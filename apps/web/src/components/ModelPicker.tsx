@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, X } from "../icons";
-import { apiOf, deviceOffers, readDeviceInstances } from "@/lib/device-facts";
+import { apiOf, deviceOffers, readDeviceInstances, THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi } from "@/lib/other-device";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";
 import { useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
@@ -258,10 +258,10 @@ export function ModelPicker({
     /** every bot at once: the pick, applied to each when confirmed */
     all?: { instance: InstanceInfo; model: string; variant?: string } } | null>(null);
   const request = useDeviceApi();
-  const otherDevices = JSON.stringify([...new Set(state.bots.filter((one) => one.device?.id !== bot.device?.id && !one.deviceOffline).map((one) => one.device?.id ?? null))]);
+  const otherDevices = JSON.stringify([...new Set(state.bots.filter((one) => one.device?.id !== bot.device?.id && !one.deviceOffline).map((one) => one.device?.id ?? THIS_DEVICE))]);
   useEffect(() => {
     if (scope !== "all") return;
-    for (const device of JSON.parse(otherDevices) as Array<string | null>) void readDeviceInstances(device ?? undefined, { fresh: false }).catch(() => {});
+    for (const device of JSON.parse(otherDevices) as string[]) void readDeviceInstances(device, { fresh: false }).catch(() => {});
   }, [scope, otherDevices]);
   const [handoff, setHandoff] = useState<{ tile: AiTileId; scope: PickerScope } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "done" | "error" } | null>(null);
@@ -451,7 +451,7 @@ export function ModelPicker({
   /** Every bot on the pick, and new bots too; a bot with its own different model changes as well, since that's the ask. */
   const applyAll = (instance: InstanceInfo, model: string, variant: string | undefined, confirmed: boolean): "applied" | "asked" => {
     const everyBot = state.bots.length > 0 ? state.bots : [profile];
-    const bots = everyBot.filter((one) => one.device?.id === bot.device?.id || (!one.deviceOffline && deviceOffers(one.device?.id, instance.instanceId, model)));
+    const bots = everyBot.filter((one) => one.device?.id === bot.device?.id || (!one.deviceOffline && deviceOffers(one.device?.id ?? THIS_DEVICE, instance.instanceId, model)));
     const kept = everyBot.filter((one) => !bots.includes(one));
     const plan = bots.map((one) => {
       const thread = one.id === bot.id ? threadId ?? bot.threadId : one.threadId;
@@ -472,7 +472,7 @@ export function ModelPicker({
         ...(ask ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
     }
     const fresh: ModelSelection = { instanceId: instance.instanceId, model, ...(variant !== undefined ? { variant } : {}) };
-    const devices = [...new Set([bot.device?.id, ...bots.map((one) => one.device?.id)])];
+    const devices = [...new Set([bot, ...bots].map((one) => one.device?.id ?? THIS_DEVICE))];
     void Promise.all(devices.map((device) => apiOf(device)("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: fresh }) })))
       .then(() => setToast({ text, tone: "done" }), () => setToast({ text: t("model.picker.allFailed"), tone: "error" }));
     return "applied";

@@ -6,7 +6,7 @@ export function clearableSettings(incoming: BotAnnouncement, current: Bot): Part
   return { browserProfile, computer, toolScope, vpsAlias, phoneApps, onlyPeopleAdded, fromIndex: undefined };
 }
 
-/** A frame without `deviceOffline` is about a bot of this device, so a bot that moved here stops naming its old one. */
-export function fromDevice(frame: BotAnnouncement): BotAnnouncement {
-  return "deviceOffline" in frame ? frame : { ...frame, device: undefined, deviceOffline: undefined };
+export function clearDeviceOfOwnBot(frame: BotAnnouncement): BotAnnouncement {
+  const livesElsewhere = "deviceOffline" in frame;
+  return livesElsewhere ? frame : { ...frame, device: undefined, deviceOffline: undefined };
 }

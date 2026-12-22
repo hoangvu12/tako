@@ -20,7 +20,6 @@ function remembered<T extends { deviceOffline?: boolean }>(atRest: (row: T) => T
 const botsAtRest = remembered(botAtRest);
 const roomsAtRest = remembered(roomAtRest);
 
-/** Nobody hears whether a bot still works once its device is offline, so it shows as not working. */
 export function withoutOfflineWork<S extends { bots: Bot[]; groups: Group[] }>(state: S): S {
   const bots = botsAtRest(state.bots), groups = roomsAtRest(state.groups);
   return bots === state.bots && groups === state.groups ? state : { ...state, bots, groups };

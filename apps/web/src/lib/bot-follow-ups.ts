@@ -47,12 +47,13 @@ const subscribe = (listener: () => void) => {
 };
 const current = () => waits;
 
-/** The follow-ups still to come, soonest first: one bot's, or every bot's. */
-export function followUpsFor(botId: string | undefined, open: readonly BotWaitView[], runs: readonly RoutineRun[]): FollowUp[] {
+export const EVERY_BOT = Symbol("every bot");
+
+export function followUpsFor(whose: string | typeof EVERY_BOT, open: readonly BotWaitView[], runs: readonly RoutineRun[]): FollowUp[] {
   const items: FollowUp[] = [
-    ...open.filter((wait) => !botId || wait.botId === botId)
+    ...open.filter((wait) => whose === EVERY_BOT || wait.botId === whose)
       .map((wait): FollowUp => ({ kind: "wait", id: wait.id, botId: wait.botId, name: wait.label, ...(wait.at !== undefined ? { at: wait.at } : {}), until: wait.until })),
-    ...runs.filter((run) => (!botId || run.botId === botId) && run.status === "queued" && run.againOf)
+    ...runs.filter((run) => (whose === EVERY_BOT || run.botId === whose) && run.status === "queued" && run.againOf)
       .map((run): FollowUp => ({ kind: "again", id: run.id, botId: run.botId, name: run.routineName, at: run.scheduledFor })),
   ];
   const when = (item: FollowUp) => item.at ?? (item.kind === "wait" ? item.until : 0);
@@ -63,11 +64,11 @@ export function followUpWhen(item: FollowUp): string {
   return upperFirst(item.kind === "wait" && item.at === undefined ? t("botPanel.followUp.until", { when: nextWhen(item.until) }) : nextWhen(item.at!));
 }
 
-export function useBotFollowUps(botId: string | undefined, runs: readonly RoutineRun[]): { followUps: FollowUp[]; cancel: (item: FollowUp) => Promise<void> } {
+export function useBotFollowUps(whose: string | typeof EVERY_BOT, runs: readonly RoutineRun[]): { followUps: FollowUp[]; cancel: (item: FollowUp) => Promise<void> } {
   const open = useSyncExternalStore(subscribe, current, current);
   const cancel = useCallback(async (item: FollowUp) => {
     await api(item.kind === "wait" ? `/api/waits/${item.id}/cancel` : `/api/routine-runs/${item.id}/cancel`, { method: "POST" });
     if (item.kind === "wait") await load();
   }, []);
-  return { followUps: followUpsFor(botId, open, runs), cancel };
+  return { followUps: followUpsFor(whose, open, runs), cancel };
 }
