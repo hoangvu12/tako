@@ -291,6 +291,8 @@ jobs:
     if: needs.prepare.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -305,28 +307,27 @@ jobs:
         run: |
           node .github/nightly/skip-static-gates.mjs
           pnpm package:linux
-      - name: start the AppImage
+      - name: start the AppImage as a person would
         working-directory: src
-        env:
-          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
+          echo "fusermount3: $(command -v fusermount3 || echo missing); unprivileged userns restricted: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)"
           HOME="$RUNNER_TEMP/home" bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" \
-            xvfb-run -a "release/Takodachi-${{ needs.prepare.outputs.version }}-x86_64.AppImage" --no-sandbox
+            xvfb-run -a "release/Takodachi-$VERSION-x86_64.AppImage"
       - name: verify the packages
         working-directory: src
         run: |
           sudo apt-get install -y --no-install-recommends desktop-file-utils > /dev/null
           python3 .github/nightly/check-license.py --license LICENSE release/linux-unpacked
           node scripts/verify-linux-package.mjs
-          dpkg-deb -f "release/Takodachi-${{ needs.prepare.outputs.version }}-amd64.deb" Package Version Maintainer Description
-          du -sh release/linux-unpacked release/*.AppImage release/*.deb
+          dpkg-deb -f "release/Takodachi-$VERSION-amd64.deb" Package Version Maintainer Description
+          du -sh release/linux-unpacked "release/Takodachi-$VERSION-x86_64.AppImage" "release/Takodachi-$VERSION-amd64.deb"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-desktop
           compression-level: 0
           path: |
-            src/release/Takodachi-*-x86_64.AppImage
-            src/release/Takodachi-*-amd64.deb
+            src/release/Takodachi-${{ needs.prepare.outputs.version }}-x86_64.AppImage
+            src/release/Takodachi-${{ needs.prepare.outputs.version }}-amd64.deb
           if-no-files-found: error
 
   mac-desktop:
@@ -348,6 +349,8 @@ jobs:
         env:
           ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           DUSK_CUA_ARCHES: arm64
           DUSK_CUA_ARCHES_PARTIAL: "1"
         run: |
@@ -356,7 +359,14 @@ jobs:
           node scripts/prepare-browser.mjs --target darwin-arm64
           pnpm build:speech
           pnpm build:cua
-          node scripts/pack-browser-part.mjs --target darwin-arm64 --version "$VERSION"
+          part=$(node --input-type=module -e 'import { partFileName } from "./scripts/pack-browser-part.mjs"; console.log(partFileName("darwin-arm64"))')
+          if gh release view browser-parts --json assets --jq '.assets[].name' | grep -qxF "$part"; then
+            gh release download browser-parts --pattern "$part" --dir release
+            node scripts/pack-browser-part.mjs --target darwin-arm64 --reuse
+          else
+            node scripts/pack-browser-part.mjs --target darwin-arm64
+          fi
+          echo "PART=$part" >> "$GITHUB_ENV"
           pnpm exec electron-builder --config build/electron-builder.yml --mac dmg:arm64 zip:arm64 --publish never \
             -c.mac.identity=- -c.dmg.sign=false
       - name: install from the dmg and start the app
@@ -373,15 +383,15 @@ jobs:
         working-directory: src
         run: |
           python3 .github/nightly/check-license.py --license LICENSE release/mac-arm64/Takodachi.app
-          du -sh release/mac-arm64/Takodachi.app release/*.dmg release/*.zip
+          du -sh release/mac-arm64/Takodachi.app "release/Takodachi-$VERSION-arm64.dmg" "release/Takodachi-$VERSION-arm64.zip" "release/$PART"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mac-desktop
           compression-level: 0
           path: |
-            src/release/Takodachi-*-arm64.dmg
-            src/release/Takodachi-*-arm64.zip
-            src/release/Takodachi-*-browser-darwin-arm64.zip
+            src/release/Takodachi-${{ needs.prepare.outputs.version }}-arm64.dmg
+            src/release/Takodachi-${{ needs.prepare.outputs.version }}-arm64.zip
+            src/release/${{ env.PART }}
           if-no-files-found: error
 
   # Upstream's release.yml "Android APK builds", signed with our key when the run
@@ -491,6 +501,9 @@ jobs:
     if: ${{ !(github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -501,6 +514,7 @@ jobs:
           merge-multiple: true
       - name: the files a release would upload
         run: |
+          bash src/.github/nightly/browser-parts.sh dist plan
           bash src/.github/nightly/write-sums-list-uploads.sh dist src/LICENSE | xargs ls -l
           echo "plus dist/latest.json"
           cat dist/SHA256SUMS
@@ -512,6 +526,7 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -525,6 +540,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: publish the Mac browser part before any app points at it
+        run: bash src/.github/nightly/browser-parts.sh dist publish
       - name: release
         env:
           DUSK_RELEASE_SIGNING_KEY: ${{ secrets.DUSK_RELEASE_SIGNING_KEY }}

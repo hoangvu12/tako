@@ -44,30 +44,25 @@ Get the newest build from the [releases page](https://github.com/hoangvu12/takod
   tako pair    # prints a code to link your desktop app
   ```
 
-- **Mac with Apple silicon.** Open `Takodachi-<version>-arm64.dmg` and drag Takodachi to Applications. The app is not signed, so the first time, right-click it and choose **Open**. If macOS says it is damaged, run:
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/Takodachi.app
-  ```
-
+- **Mac with Apple silicon.** Open `Takodachi-<version>-arm64.dmg` and drag Takodachi to Applications. Apple has not checked this build, so macOS stops it the first time: open it once, click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** next to Takodachi, and confirm.
 - **Linux desktop (x64).** On Ubuntu or Debian, install the `.deb`:
 
   ```sh
-  sudo apt install ./Takodachi-<version>-amd64.deb
+  sudo apt install ./Takodachi-*-amd64.deb
   ```
 
-  Or run the AppImage without installing. If it closes right away on Ubuntu 24.04, add `--no-sandbox`:
+  Or run the AppImage without installing. It needs FUSE 3; if it says no `fusermount` was found, run `sudo apt install fuse3`.
 
   ```sh
-  chmod +x Takodachi-<version>-x86_64.AppImage
-  ./Takodachi-<version>-x86_64.AppImage
+  chmod +x Takodachi-*-x86_64.AppImage
+  ./Takodachi-*-x86_64.AppImage
   ```
 
 ## About this fork
 
 Takodachi is a personal, noncommercial fork of [dusk bot](https://github.com/DuskBotAI/duskbot). It is not the official app, and the dusk bot team does not support it.
 
-It has no account and no hosted services. Long jobs run in threads you can open and watch. A new build comes out every night, and the app updates itself.
+It has no account and no hosted services. Long jobs run in threads you can open and watch. A new build comes out every night. On Windows and with the Linux AppImage, the app updates itself. On a Mac or with the `.deb`, it tells you a new build is out and you install it by hand.
 
 The name and mascot are a fan tribute to Ninomae Ina'nis's takodachi. This project is not affiliated with her or with COVER Corp.
 

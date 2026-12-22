@@ -1,7 +1,7 @@
 //   node scripts/release-assets.ts 0.2.32 --dir release/gh [--pack-cli] [--apk FILE | --carry-apk] [--dry-run] [--json]
 //
 // --pack-cli builds duskbot-<version>.tgz and duskbot.tgz from dist-server/ and dist/ (pnpm build:server && pnpm exec
-// vite build first). --carry-apk takes DuskBot.apk from the downloads repo's latest release when this release built none.
+// vite build first). --carry-apk takes Takodachi.apk from the downloads repo's latest release when this release built none.
 // The APK's version comes from aapt2 (Android SDK build-tools), or --apk-version 1.2.12 --apk-code 13.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -33,23 +33,21 @@ export interface Asset {
 export function releaseAssets(version: string): Asset[] {
   const v = version;
   return [
-    { name: "DuskBot.dmg", kind: "mac", label: "Mac, Apple silicon", stable: true, public: true },
-    { name: "DuskBot-intel.dmg", kind: "mac", label: "Mac, Intel", stable: true, public: true },
-    { name: `DuskBot-${v}-arm64.dmg`, kind: "mac", label: "Mac, Apple silicon", public: false },
-    { name: `DuskBot-${v}-x64.dmg`, kind: "mac", label: "Mac, Intel", public: false },
-    { name: `DuskBot-${v}-arm64.zip`, kind: "mac", label: "Mac update, Apple silicon", public: true },
-    { name: `DuskBot-${v}-x64.zip`, kind: "mac", label: "Mac update, Intel", public: true },
-    { name: `DuskBot-${v}-browser-darwin-arm64.zip`, kind: "mac", label: "Mac bots' browser, Apple silicon", public: true },
-    { name: `DuskBot-${v}-browser-darwin-x64.zip`, kind: "mac", label: "Mac bots' browser, Intel", public: true },
-    { name: "DuskBot-setup.exe", kind: "windows", label: "Windows 10 and 11, installer", stable: true, public: true },
-    { name: `DuskBot-${v}-setup.exe`, kind: "windows", label: "Windows installer", public: false },
-    { name: "DuskBot-windows.zip", kind: "windows", label: "Windows, portable", stable: true, public: true },
-    { name: `DuskBot-${v}-win-x64.zip`, kind: "windows", label: "Windows, portable", public: false },
-    { name: "DuskBot-amd64.deb", kind: "linux", label: "Linux x64, Ubuntu and Debian", stable: true, public: true },
-    { name: "DuskBot.AppImage", kind: "linux", label: "Linux x64, other distros", stable: true, public: true },
-    { name: `DuskBot-${v}-amd64.deb`, kind: "linux", label: "Linux .deb", public: false },
-    { name: `DuskBot-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage", public: false },
-    { name: "DuskBot.apk", kind: "android", label: "Android phone", stable: true, public: true },
+    { name: "Takodachi.dmg", kind: "mac", label: "Mac, Apple silicon", stable: true, public: true },
+    { name: "Takodachi-intel.dmg", kind: "mac", label: "Mac, Intel", stable: true, public: true },
+    { name: `Takodachi-${v}-arm64.dmg`, kind: "mac", label: "Mac, Apple silicon", public: false },
+    { name: `Takodachi-${v}-x64.dmg`, kind: "mac", label: "Mac, Intel", public: false },
+    { name: `Takodachi-${v}-arm64.zip`, kind: "mac", label: "Mac update, Apple silicon", public: true },
+    { name: `Takodachi-${v}-x64.zip`, kind: "mac", label: "Mac update, Intel", public: true },
+    { name: "Takodachi-setup.exe", kind: "windows", label: "Windows 10 and 11, installer", stable: true, public: true },
+    { name: `Takodachi-${v}-setup.exe`, kind: "windows", label: "Windows installer", public: false },
+    { name: "Takodachi-windows.zip", kind: "windows", label: "Windows, portable", stable: true, public: true },
+    { name: `Takodachi-${v}-win-x64.zip`, kind: "windows", label: "Windows, portable", public: false },
+    { name: "Takodachi-amd64.deb", kind: "linux", label: "Linux x64, Ubuntu and Debian", stable: true, public: true },
+    { name: "Takodachi.AppImage", kind: "linux", label: "Linux x64, other distros", stable: true, public: true },
+    { name: `Takodachi-${v}-amd64.deb`, kind: "linux", label: "Linux .deb", public: false },
+    { name: `Takodachi-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage", public: false },
+    { name: "Takodachi.apk", kind: "android", label: "Android phone", stable: true, public: true },
     { name: "duskbot.tgz", kind: "cli", label: "Server and CLI (Node 24+, any OS)", stable: true, public: true },
     { name: `duskbot-${v}.tgz`, kind: "cli", label: "Server and CLI", public: true },
     ...updateFiles(v).map((name): Asset => ({ name: blocksName(name), kind: "blocks", label: "Block map for delta updates", public: true })),
@@ -59,7 +57,7 @@ export function releaseAssets(version: string): Asset[] {
 }
 
 /** the files the apps update themselves from, each with a block map beside it */
-export const updateFiles = (v: string) => [`DuskBot-${v}-arm64.zip`, `DuskBot-${v}-x64.zip`, `DuskBot-${v}-setup.exe`, `DuskBot-${v}-x86_64.AppImage`];
+export const updateFiles = (v: string) => [`Takodachi-${v}-arm64.zip`, `Takodachi-${v}-x64.zip`, `Takodachi-${v}-setup.exe`, `Takodachi-${v}-x86_64.AppImage`];
 
 /** writes `<file>.blocks` beside each of `version`'s update files in `dir`; returns the maps written */
 export async function writeBlockMaps(dir: string, version: string): Promise<string[]> {
@@ -117,7 +115,7 @@ export interface Extras {
 export function releaseExtras(dir: string, version: string, apk?: { version: string; code: number }): Extras {
   const url = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${version}/${name}`;
   const out: Extras = { docker: `${SERVER_IMAGE}:v${version}` };
-  if (apk && existsSync(join(dir, "DuskBot.apk"))) out.android = { ...apk, url: url("DuskBot.apk"), sha256: sha256File(join(dir, "DuskBot.apk")) };
+  if (apk && existsSync(join(dir, "Takodachi.apk"))) out.android = { ...apk, url: url("Takodachi.apk"), sha256: sha256File(join(dir, "Takodachi.apk")) };
   const cli = `duskbot-${version}.tgz`;
   if (existsSync(join(dir, cli))) out.cli = { version, url: url(cli), sha256: sha256File(join(dir, cli)) };
   return out;
@@ -161,13 +159,13 @@ async function main() {
   const dir = values.dir, dryRun = values["dry-run"] === true, log = values.json ? (line: string) => console.error(line) : (line: string) => console.log(line);
   mkdirSync(dir, { recursive: true });
   if (values["pack-cli"]) log(`packed ${packCli(dir, version)}`);
-  if (values.apk) copyFileSync(values.apk, join(dir, "DuskBot.apk"));
-  else if (values["carry-apk"] && !existsSync(join(dir, "DuskBot.apk"))) {
-    execFileSync("gh", ["release", "download", "--repo", DOWNLOADS_REPO, "--pattern", "DuskBot.apk", "--dir", dir, "--clobber"], { stdio: "inherit" });
-    log(`carried DuskBot.apk forward from ${DOWNLOADS_REPO}'s latest release`);
+  if (values.apk) copyFileSync(values.apk, join(dir, "Takodachi.apk"));
+  else if (values["carry-apk"] && !existsSync(join(dir, "Takodachi.apk"))) {
+    execFileSync("gh", ["release", "download", "--repo", DOWNLOADS_REPO, "--pattern", "Takodachi.apk", "--dir", dir, "--clobber"], { stdio: "inherit" });
+    log(`carried Takodachi.apk forward from ${DOWNLOADS_REPO}'s latest release`);
   }
-  const apk = existsSync(join(dir, "DuskBot.apk"))
-    ? apkVersion(join(dir, "DuskBot.apk"), { version: values["apk-version"], code: values["apk-code"] ? Number(values["apk-code"]) : undefined })
+  const apk = existsSync(join(dir, "Takodachi.apk"))
+    ? apkVersion(join(dir, "Takodachi.apk"), { version: values["apk-version"], code: values["apk-code"] ? Number(values["apk-code"]) : undefined })
     : undefined;
   for (const name of await writeBlockMaps(dir, version)) log(`wrote ${name}`);
   const { sha256sums, releaseManifest } = await import("./release-manifest.ts");

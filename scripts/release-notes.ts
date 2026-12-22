@@ -131,7 +131,7 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
     "## Updating",
     "",
     "- **Mac, Windows and Linux apps** update themselves; Settings > Updates checks now.",
-    "- **Android**: install the new DuskBot.apk over the old one; your pairing stays. **iPhone**: the App Store.",
+    "- **Android**: install the new Takodachi.apk over the old one; your pairing stays. **iPhone**: the App Store.",
     "- **Server installed with the app's one line** (systemd): it updates itself within about 15 minutes, once no bot is working. `tako update` shows what's new and starts it now.",
     `- **Server or CLI installed with npm**: \`tako update\`, or \`npm install -g ${dl(`duskbot-${v}.tgz`)}\`.`,
     "- **Docker**: `docker compose pull dusk && docker compose up -d`.",
