@@ -6,6 +6,7 @@ import type { Design } from "../../../../packages/shared/design/design.ts";
 import type { DesignPictureFormat } from "../../../../packages/shared/design/export.ts";
 import { designOf, type SampleNode } from "../../../../packages/shared/design-drawing/testing/samples.ts";
 import { decodePng, type DecodedPng } from "../../../../scripts/testing/png.ts";
+import { runBlock } from "../block.ts";
 import { filesFolder } from "../kept-files.ts";
 import { createExporter, type Exported, type ExportOrder } from "./exporter.ts";
 
@@ -38,6 +39,12 @@ async function onARedPage({ path, w, h }: { path: string; w?: number; h?: number
 }
 
 const named = (...names: string[]) => designOf(...names.map((name): SampleNode => ({ name, width: 20, height: 20, background: "#ffffff" })));
+
+async function drawn(code: string): Promise<Design> {
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(designOf())), code, now: 2, folder: "", copies: {}, seed: 1 });
+  if (!result.ok) throw new Error(result.error);
+  return JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
+}
 
 describe("a Design exported as pictures", () => {
   it.each([1, 2, 3] as const)("has %i pixels for each of the Design's, with sharp edges", async (scale) => {
@@ -75,6 +82,32 @@ describe("a Design exported as pictures", () => {
       "sign-in-sign-up@3x.webp", "party-day-1@3x.webp", "thoi-quen-cua-dat@3x.webp", "ホーム@3x.webp", "screen-5@3x.webp", "screen-6-con@3x.webp", "etc@3x.webp", "home@3x.webp", "home-2@3x.webp", `${"x".repeat(60)}@3x.webp`,
     ]);
     expect(readdirSync(join(files[0]!.path, "..")).sort()).toEqual(files.map(({ name }) => name).sort());
+  });
+
+  it("shows a Shared part in each place with what is different there, and named values filled in, also as a web page", async () => {
+    const design = await drawn(`
+      SetVariables({ "--accent": "#ff0000" });
+      Insert("parts", { type: "frame", name: "Button", width: 90, height: 20, background: "var(--accent)", children: [{ type: "text", name: "Label", text: "Buy" }] });
+      Insert("canvas", { type: "frame", name: "Shop", width: 100, height: 60, flexDirection: "column", gap: 20, background: "#ffffff", children: [
+        { type: "part", part: "Button" },
+        { type: "part", part: "Button", name: "Later", background: "#0000ff", changes: { Label: { text: "Not now" } } },
+      ] });`);
+    const [screen] = design.screens, [buy, later] = design.nodes[screen!]!.children!, [button] = design.parts!, [label] = design.nodes[button!]!.children!;
+
+    const [shop] = await filesOf(design, { format: "png", scale: 1 });
+    const { pixel } = decodePng(readFileSync(shop!.path));
+    expect([pixel(88, 2), pixel(88, 30), pixel(88, 58)]).toEqual([RED, WHITE, [0, 0, 255]]);
+
+    const labelIn = async (placement: string) => (await filesOf(design, { format: "png", scale: 1, node: `${placement}-${label}` }))[0]!;
+    const [short, long] = [await labelIn(buy!), await labelIn(later!)];
+    expect([short.name, long.name]).toEqual(["label.png", "label.png"]);
+    expect(long.w).toBeGreaterThan(short.w!);
+    expect((await exported(design, { format: "png", scale: 1, node: label })).made).toEqual({ problem: `${label} is in a Shared part, which lies nowhere on the Canvas. Export a placement of it.` });
+
+    const [page] = await filesOf(design, { format: "html", scale: 1 });
+    const html = readFileSync(page!.path, "utf8");
+    for (const shown of [">Buy<", ">Not now<", "#ff0000", "#0000ff"]) expect(html).toContain(shown);
+    expect(html).not.toContain("var(");
   });
 
   it("says why it can't, and makes nothing after it is cancelled", async () => {

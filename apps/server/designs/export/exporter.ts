@@ -3,6 +3,7 @@ import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { Design, DesignNode } from "../../../../packages/shared/design/design.ts";
 import type { DesignExportFormat, DesignExportScale, DesignPictureFormat } from "../../../../packages/shared/design/export.ts";
+import { plainDesign } from "../../../../packages/shared/design/plain.ts";
 import { filesOf } from "../../../../packages/shared/design-drawing/files.ts";
 import { isBundled } from "../../../../packages/shared/design-drawing/fonts.ts";
 import { drawingFile } from "../drawing-files.ts";
@@ -90,11 +91,13 @@ export function createExporter(dir: string) {
   }
 
   return {
-    async export(design: Design, { format, scale, node }: ExportOrder, progress: Progress): Promise<Exported> {
-      const name = JSON.stringify(design.name);
+    async export(stored: Design, { format, scale, node }: ExportOrder, progress: Progress): Promise<Exported> {
+      const design = plainDesign(stored), name = JSON.stringify(design.name);
       if (!design.screens.length) return { problem: `${name} has no Screens yet.` };
-      const screen = node === undefined ? undefined : Object.hasOwn(design.nodes, node) && screenWith(design, node);
-      if (screen === false) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${name}.` };
+      const screen = node === undefined ? undefined : screenWith(design, node);
+      if (node !== undefined && !screen) {
+        return { problem: Object.hasOwn(stored.nodes, node) ? `${node} is in a Shared part, which lies nowhere on the Canvas. Export a placement of it.` : `There is no node with the id ${JSON.stringify(node)} in ${name}.` };
+      }
       const screens = screen === undefined ? design.screens : [screen];
       if (format !== "html") return pictures(design, screens, { format, scale, node }, progress);
       if (screen !== node) return { problem: `HTML is made of whole Screens, and ${JSON.stringify(node)} is a part of ${JSON.stringify(screen)}. Export that one, or this part as a picture.` };

@@ -25,6 +25,7 @@ Each Screen is a page of its own, named after it, with the styles they share in 
 
 - Rows, columns and grids stay what they are in the Design, and text stays text. Class names, landmarks and headings
   come from the names of the nodes: `Header`, `Footer`, `Nav`, `Tab bar`, `Primary button`, `Page title`.
+- Named values are filled in and Shared parts written out in each place: the CSS has no variables.
 - An image that came as an SVG is an SVG here too, unless it has letters in it: then it is a PNG.
 - A page is as wide as its Screen. It has no links, no scripts and no second layout for a phone: those you write.
 - Printed, a page is one sheet of its Screen's size, 96 pixels to the inch, in its colours.
