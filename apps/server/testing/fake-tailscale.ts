@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string }
+export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string }
 
 const [command, ...rest] = process.argv.slice(2);
 const nodes = (JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "tailnet.json"), "utf8")) as { nodes: FakeNode[] }).nodes;
 const dataDir = process.env.DUSK_DATA_DIR ?? "";
-const view = (node: FakeNode) => ({ HostName: node.host, UserID: node.user, TailscaleIPs: [node.ip], Online: node.online !== false });
+const view = (node: FakeNode, ip = node.ip) => ({ HostName: node.host, UserID: node.user, TailscaleIPs: [ip], Online: node.online !== false });
 
 if (command === "status" && rest.includes("--json")) {
   const self = nodes.find((node) => node.dataDirRoot && dataDir.startsWith(node.dataDirRoot));
@@ -17,7 +17,7 @@ if (command === "status" && rest.includes("--json")) {
     process.exit(0);
   }
   const peers = nodes.filter((node) => node !== self);
-  console.log(JSON.stringify({ BackendState: "Running", Self: view(self), Peer: Object.fromEntries(peers.map((node) => [`nodekey:${node.ip}`, view(node)])) }));
+  console.log(JSON.stringify({ BackendState: "Running", Self: view(self), Peer: Object.fromEntries(peers.map((node) => [`nodekey:${node.ip}`, view(node, node.peersReachItAt)])) }));
   process.exit(0);
 }
 if (command === "whois" && rest[0] === "--json") {

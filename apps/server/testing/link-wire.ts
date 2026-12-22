@@ -1,0 +1,65 @@
+import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
+import { buffer } from "node:stream/consumers";
+
+export interface LinkRequest { route: string; method?: string; path?: string }
+export interface Answer { status: number; error: string }
+type Matches = (sent: LinkRequest) => boolean;
+interface Rule { matches: Matches; apply: "hold" | { answerInstead: Answer } | { answerAfterwards: Answer }; released: Promise<void> }
+
+export interface LinkWire {
+  hold(matches: Matches): () => void;
+  answerInstead(matches: Matches, answer: Answer): () => void;
+  replaceAnswer(matches: Matches, answer: Answer): () => void;
+}
+
+export const appTraffic: Matches = ({ route }) => route.startsWith("app-");
+
+function sentBy(req: IncomingMessage, body: Buffer): LinkRequest {
+  const route = (req.url ?? "").split("/").at(-1)!;
+  if (route === "app-request") return { route, ...JSON.parse(body.toString("utf8")) as { method: string; path: string } };
+  return { route, method: req.headers["x-dusk-method"] as string | undefined, path: req.headers["x-dusk-path"] as string | undefined };
+}
+
+export async function startLinkWire(options: { listenOn: string; server: string; port: number }): Promise<LinkWire & { close(): Promise<void> }> {
+  const rules = new Set<Rule>();
+  const add = (matches: Matches, apply: Rule["apply"]) => {
+    let release = () => {};
+    const rule: Rule = { matches, apply, released: new Promise<void>((resolve) => { release = resolve; }) };
+    rules.add(rule);
+    return () => { rules.delete(rule); release(); };
+  };
+  const reply = (res: ServerResponse, { route }: LinkRequest, { status, error }: Answer) => {
+    const body = JSON.stringify({ error });
+    const type = "application/json";
+    if (route !== "app-request") return void res.writeHead(status, { "content-type": type }).end(body);
+    res.writeHead(200, { "content-type": type }).end(JSON.stringify({ status, type, body: Buffer.from(body).toString("base64") }));
+  };
+
+  const proxy = createServer(async (req, res) => {
+    const body = await buffer(req);
+    const sent = sentBy(req, body);
+    const rule = [...rules].find((one) => one.matches(sent));
+    if (rule?.apply === "hold") await rule.released;
+    if (rule && typeof rule.apply === "object" && "answerInstead" in rule.apply) return reply(res, sent, rule.apply.answerInstead);
+    if (res.destroyed) return;
+    const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
+    const out = request({ host: options.server, port: options.port, path: req.url, method: req.method, headers: req.headers, localAddress: req.socket.remoteAddress }, (answer) => {
+      if (instead) return void answer.resume().on("end", () => reply(res, sent, instead));
+      res.writeHead(answer.statusCode!, answer.headers);
+      answer.pipe(res);
+    });
+    out.on("error", () => res.destroy());
+    res.on("close", () => out.destroy());
+    out.end(body);
+  });
+  await new Promise<void>((resolve, reject) => proxy.once("error", reject).listen(options.port, options.listenOn, resolve));
+  return {
+    hold: (matches) => add(matches, "hold"),
+    answerInstead: (matches, answer) => add(matches, { answerInstead: answer }),
+    replaceAnswer: (matches, answer) => add(matches, { answerAfterwards: answer }),
+    close: async () => {
+      proxy.closeAllConnections();
+      await new Promise<void>((resolve) => proxy.close(() => resolve()));
+    },
+  };
+}

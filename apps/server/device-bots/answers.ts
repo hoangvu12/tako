@@ -1,6 +1,9 @@
 import type { IncomingMessage } from "node:http";
 
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
+import { EXPORTS_CHOSEN_BOTS } from "./serve.ts";
+import { READ_MS, within } from "./reads.ts";
+import { changeSections } from "./sections.ts";
 import { whyNotOnline } from "../device-link/link.ts";
 import { onJsonBody, peekBody } from "../harness/http.ts";
 import { PASS, type RouteContext } from "../routes/table.ts";
@@ -15,7 +18,9 @@ const TRACES_PER_READ = 100;
 const EXPORT_BYTES = 8 * 1024 * 1024;
 const names = (devices: readonly DeviceName[]) => devices.map(({ id, name }) => ({ id, name }));
 const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
-const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
+export const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
+
+export const mayHaveGoneThrough = (name: string) => `${name} did not answer, so this may or may not have gone through. Check before trying again.`;
 
 export async function bodyOf(req: IncomingMessage, limit?: number): Promise<Json> {
   try {
@@ -32,6 +37,8 @@ export function createAnswers(deps: {
   botHolder(botId: string): string | undefined;
   threadHolder(threadId: string): string | undefined;
   ask(deviceId: string, method: string, path: string, body?: Buffer): Promise<DeviceAnswer>;
+  supports(deviceId: string, feature: string): Promise<boolean>;
+  changedThere(deviceId: string): void;
   own(ctx: RouteContext, method: string, path: string, body?: Buffer): Promise<DeviceAnswer>;
   forward(deviceId: string, ctx: RouteContext): Promise<void>;
 }) {
@@ -44,8 +51,8 @@ export function createAnswers(deps: {
   };
 
   async function fromOthers<T>(read: (deviceId: string) => Promise<T | null>): Promise<{ answers: Array<From<T>>; missing: DeviceName[] }> {
-    const all = await Promise.all(deps.others().map(async (device) => ({ device, answer: device.online ? await read(device.id).catch(() => null) : null })));
-    return { answers: all.flatMap(({ device, answer }) => (answer === null ? [] : [{ device: { id: device.id, name: device.name }, answer }])), missing: names(all.filter(({ answer }) => answer === null).map(({ device }) => device)) };
+    const all = await Promise.all(deps.others().map(async (device) => ({ device, answer: device.online ? await within(read(device.id).catch(() => null), READ_MS) : null })));
+    return { answers: all.flatMap(({ device, answer }) => (answer === null || answer === "late" ? [] : [{ device: { id: device.id, name: device.name }, answer }])), missing: names(all.filter(({ answer }) => answer === null || answer === "late").map(({ device }) => device)) };
   }
   const readJson = <T>(path: string) => async (deviceId: string): Promise<T | null> => {
     const answer = await deps.ask(deviceId, "GET", path);
@@ -97,12 +104,13 @@ export function createAnswers(deps: {
       const device = deps.others().find((one) => one.id === holder);
       if (!device?.online) return deps.forward(holder, ctx);
       const saved = await deps.ask(holder, ctx.method, ctx.path, await peekBody(ctx.req)).catch(() => null);
-      if (!saved) return ctx.json(ctx.res, 503, { error: `${device.name} did not answer, so this may or may not have gone through. Check before trying again.` });
+      if (!saved) return ctx.json(ctx.res, 503, { error: mayHaveGoneThrough(device.name) });
       if (saved.status !== 200) return relay(ctx, saved);
       return accountChoicesAfter(ctx, await deps.own(ctx, "GET", "/api/connectors/account-choices"));
     },
 
     "usage-csv": async (ctx) => {
+      if (!deps.others().length) return PASS;
       const path = `${ctx.path}${ctx.url.search}`;
       const own = await deps.own(ctx, "GET", path);
       if (own.status !== 200) return relay(ctx, own);
@@ -117,6 +125,7 @@ export function createAnswers(deps: {
     },
 
     traces: async (ctx) => {
+      if (!deps.others().length) return PASS;
       const offset = Number(ctx.url.searchParams.get("offset") ?? 0), limit = Number(ctx.url.searchParams.get("limit") ?? 50);
       if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > TRACES_PER_READ) return PASS;
       const own = await firstRoots((path) => deps.own(ctx, "GET", path), ctx.url.searchParams, offset + limit);
@@ -129,6 +138,7 @@ export function createAnswers(deps: {
     },
 
     trace: async (ctx) => {
+      if (!deps.others().length) return PASS;
       const path = `${ctx.path}${ctx.url.search}`;
       const own = await deps.own(ctx, "GET", path);
       if (own.status !== 404) return relay(ctx, own);
@@ -140,6 +150,10 @@ export function createAnswers(deps: {
 
     "device-move": async (ctx) => {
       const botId = decodeURIComponent(ctx.path.split("/").at(-1)!);
+      if (ctx.method === "GET" && !moveAskedOf.has(botId) && holderOrSelf(botId) !== deps.self().id) {
+        const own = await deps.own(ctx, "GET", ctx.path);
+        if (own.status !== 200 || parsed(own).move) return relay(ctx, own);
+      }
       const device = deviceFollowingMove(botId, ctx.method === "POST");
       return device === deps.self().id ? PASS : deps.forward(device, ctx);
     },
@@ -156,40 +170,20 @@ export function createAnswers(deps: {
       if (body.kind === "library") return PASS;
       const holders = [...new Set(ids(body.botIds).map(holderOrSelf))];
       if (holders.length > 1) return ctx.json(ctx.res, 409, { error: "Those bots live on different devices. Export each device's bots on their own." });
-      if (holders[0] && holders[0] !== deps.self().id) return deps.forward(holders[0], ctx);
+      if (holders[0] && holders[0] !== deps.self().id) {
+        const device = deps.others().find((one) => one.id === holders[0]);
+        const name = device?.name ?? "That device";
+        const supported = await deps.supports(holders[0], EXPORTS_CHOSEN_BOTS).catch(() => null);
+        if (supported === null) return ctx.json(ctx.res, 503, { error: device && !device.online ? whyNotOnline(device) : `${name} did not answer, so nothing was exported.` });
+        if (!supported) return ctx.json(ctx.res, 409, { error: `${name} runs an older Takodachi that can only export all of its bots. Update it, then export again.` });
+        return deps.forward(holders[0], ctx);
+      }
       const leftOut = holders.length ? [] : names(deps.others());
       onJsonBody(ctx.res, (answer) => (leftOut.length && !("error" in (answer as object)) ? { ...answer as object, missingDevices: leftOut } : answer));
       return PASS;
     },
 
-    sections: async (ctx) => {
-      const body = await bodyOf(ctx.req);
-      const fields = ctx.method === "POST" ? ["botIds"] : ["addBotIds", "removeBotIds"];
-      const holders = new Set(fields.flatMap((field) => ids(body[field])).map(holderOrSelf));
-      const self = deps.self().id;
-      if ([...holders].every((holder) => holder === self)) return PASS;
-      const away = deps.others().find((device) => holders.has(device.id) && !device.online);
-      if (away) return ctx.json(ctx.res, 503, { error: `${whyNotOnline(away).slice(0, -1)}, so nothing was changed.` });
-      const path = `${ctx.path}${ctx.url.search}`;
-      const done: string[] = [];
-      const bots: unknown[] = [];
-      let last: Json = {};
-      for (const holder of [...holders].sort((a, b) => Number(a !== self) - Number(b !== self))) {
-        const part = Buffer.from(JSON.stringify({ ...body, ...Object.fromEntries(fields.map((field) => [field, ids(body[field]).filter((id) => holderOrSelf(id) === holder)])) }));
-        const elsewhere = holder !== self;
-        const name = elsewhere ? deps.others().find((device) => device.id === holder)?.name ?? "another device" : deps.self().name;
-        const answer = await (elsewhere ? deps.ask(holder, ctx.method, path, part) : deps.own(ctx, ctx.method, path, part)).catch(() => null);
-        if (answer && answer.status < 300) {
-          last = elsewhere && done.length ? last : parsed(answer);
-          bots.push(...(parsed(answer).bots as unknown[]));
-          done.push(name);
-          continue;
-        }
-        const why = answer ? String(parsed(answer).error ?? `it answered ${answer.status}`) : "it did not answer, so its bots may or may not have moved";
-        return ctx.json(ctx.res, answer?.status ?? 503, { error: `${name}: ${why}${done.length ? ` The bots on ${done.join(" and ")} were already changed.` : ""}` });
-      }
-      return ctx.json(ctx.res, 200, { ...last, bots });
-    },
+    sections: async (ctx) => changeSections(ctx, await bodyOf(ctx.req), { ...deps, holderOf: holderOrSelf }),
   } satisfies Record<string, Handler>;
 
   async function accountChoicesAfter(ctx: RouteContext, own?: DeviceAnswer): Promise<typeof PASS | void> {

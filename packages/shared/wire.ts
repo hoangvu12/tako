@@ -1034,6 +1034,8 @@ export type ServerFrame =
   | { kind: "webhook.deleted"; webhookId: string }
   /** Another Device's routines and webhooks may have changed unseen: read the lists again. */
   | { kind: "automations.stale" }
+  /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again. */
+  | { kind: "lists.stale" }
   | { kind: "runtime"; event: RuntimeEvent }
   /** An MCP server was added, changed or removed: a list of them is stale. */
   | { kind: "mcp.changed" }
