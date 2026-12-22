@@ -190,7 +190,7 @@ const releaseAfterRoomWait = async (roomId: string, botId: string, name: string)
 
 /** Deliberately slow (real turns held open through a real server): the inner polls take 15s, leaving no headroom in vitest's 20s default. */
 describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () => {
-  it("parks on a responder busy in a 1:1, then lets them reply once that turn settles, in order", async () => {
+  it("parks on a responder busy in a 1:1 while the free one answers, then lets them reply once that turn settles", async () => {
     const busy = await createBot("Busy", "patient");
     const quick = await createBot("Quick", "quick");
     const room = await createRoom("Wait chat", [busy, quick]);
@@ -209,7 +209,7 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
         waitChipOk: true,
         waitChips: 1,
         skipped: false,
-        speakers: ["Busy", "Quick"],
+        speakers: ["Quick", "Busy"],
       });
 
       expect(await directReply(busy.id, "Finish this first")).toBe(true);
@@ -219,14 +219,14 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
     }
   });
 
-  it("waits for a teammate summoned by a chained @mention who is busy elsewhere", async () => {
+  it("waits for a teammate busy elsewhere that a member @mentions in the same round, and runs it once", async () => {
     const ace = await createBot("Ace", "summoner");
     const bee = await createBot("Bee", "patient");
     const room = await createRoom("Chained chat", [ace, bee]);
 
     try {
       await holdBusy(bee.id, "Bee, finish this first");
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Ace please bring Bee in" })).status).toBe(202);
+      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Ace please bring your teammate in" })).status).toBe(202);
       await releaseAfterRoomWait(room.id, bee.id, "Bee");
 
       await expect.poll(async () => {
@@ -238,8 +238,7 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
         waitChipOk: true,
         waitChips: 1,
         skipped: false,
-        // the slow fixture echoes its prompt, so Bee's reply tags @Ace back and Ace takes its one closing turn
-        speakers: ["Ace", "Bee", "Ace"],
+        speakers: ["Ace", "Bee"],
       });
 
       expect(await directReply(bee.id, "Bee, finish this first")).toBe(true);

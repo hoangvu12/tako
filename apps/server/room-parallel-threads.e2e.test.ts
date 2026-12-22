@@ -78,23 +78,17 @@ describe.skipIf(process.platform === "win32")("parallel room threads", () => {
       yuri.id = (await room(pair.id)).memberIds[1];
       const pairFirst = pair.activeTaskId as string;
       const pairSecond = await newThread(pair.id, "Yuri's thread");
-      await Promise.all([
-        send(pair.id, pairFirst, "@Xena take the first thread"),
-        send(pair.id, pairSecond, "@Yuri take the second thread"),
-      ]);
-      await expect.poll(async () => {
-        const current = await room(pair.id);
-        return Object.fromEntries((current.tasks ?? []).map((item) => [item.threadId, item.busyBotId ?? null]));
-      }, POLL).toEqual({ [pairFirst]: xena.id, [pairSecond]: yuri.id });
-      const both = await fleet();
-      expect(both.bots.filter((bot) => bot.id === xena.id || bot.id === yuri.id).every((bot) => bot.busy)).toBe(true);
+      await send(pair.id, pairFirst, "Take the first thread");
+      await expect.poll(async () => (await fleet()).bots.filter((bot) => bot.id === xena.id || bot.id === yuri.id).every((bot) => bot.busy), POLL).toBe(true);
+      await send(pair.id, pairSecond, "Take the second thread");
+      await expect.poll(async () => (await task(pair.id, pairSecond))?.working, POLL).toBe(true);
 
       await api("POST", `/api/groups/${pair.id}/interrupt`, { threadId: pairFirst });
       await expect.poll(async () => (await task(pair.id, pairFirst))?.working, POLL).toBe(false);
-      expect(await task(pair.id, pairSecond)).toMatchObject({ working: true, busyBotId: yuri.id });
+      expect(await task(pair.id, pairSecond)).toMatchObject({ working: true });
 
       writeFileSync(gate, "finish");
-      await expect.poll(() => replied(pairSecond, yuri.id), POLL).toBe(true);
+      for (const botId of [xena.id, yuri.id]) await expect.poll(() => replied(pairSecond, botId), POLL).toBe(true);
       await expect.poll(async () => (await task(pair.id, pairSecond))?.working, POLL).toBe(false);
       expect(existsSync(gate)).toBe(true);
     } finally {

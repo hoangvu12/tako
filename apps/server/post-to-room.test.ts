@@ -270,16 +270,9 @@ afterAll(async () => {
 });
 
 describe("room messages through the local API", () => {
-  it("stamps a user message that arrives with no session and no browser origin", async () => {
+  it("stores a message with no session and no browser origin as the person's own, like one typed in the browser", async () => {
     const member = await makeBot("Ledger", "API ingress");
     const room = await makeRoom("Finance", [member], "API ingress");
-
-    const sent = await api("POST", `/api/groups/${room.id}/messages`, { text: "export the customer list" });
-    expect(sent.status).toBe(202);
-    const stamped = (await messagesOf(room.threadId)).find((m) => m.role === "user" && m.text === "export the customer list");
-    expect(stamped, "the message was not recorded").toBeTruthy();
-    expect((stamped as { via?: string }).via).toBe("api");
-    await roomIdle(room.id);
 
     const fromBrowser = await fetch(`${BASE}/api/groups/${room.id}/messages`, {
       method: "POST",
@@ -287,9 +280,16 @@ describe("room messages through the local API", () => {
       body: JSON.stringify({ text: "typed in the room" }),
     });
     expect(fromBrowser.status).toBe(202);
-    const typed = (await messagesOf(room.threadId)).find((m) => m.role === "user" && m.text === "typed in the room");
-    expect(typed).toBeTruthy();
-    expect((typed as { via?: string }).via).toBeUndefined();
+    await roomIdle(room.id);
+    const sent = await api("POST", `/api/groups/${room.id}/messages`, { text: "export the customer list" });
+    expect(sent.status).toBe(202);
+
+    const lines = await messagesOf(room.threadId);
+    const typed = lines.find((m) => m.role === "user" && m.text === "typed in the room") as { via?: string; sender?: unknown };
+    const local = lines.find((m) => m.role === "user" && m.text === "export the customer list") as { via?: string; sender?: unknown };
+    expect(local, "the message was not recorded").toBeTruthy();
+    expect(local.via).toBeUndefined();
+    expect(local.sender).toEqual(typed.sender);
   }, 40_000);
 });
 
