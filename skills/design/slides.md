@@ -1,9 +1,9 @@
 # Slides
 
 Each slide is a Screen, 1920 x 1080, in a row in the order they are shown. People read a slide from the back of a
-room while someone talks, so it holds one thought and few words.
+room while someone talks.
 
-## Sizes
+## Usual sizes
 
 | Part | Size |
 |---|---|
@@ -29,24 +29,10 @@ return slide("2 Roofs", 1, [
 ]);
 ```
 
-## What makes it a good deck
+## Worth knowing
 
-- **Write the story first**, one sentence per slide: what the listener should think after it. That sentence, cut
-  short, is the slide's title. "Honey from one roof pays for the hive in a year" is a title; "Economics" is a label.
-- **About 25 words on a slide.** What the speaker will say stays out. A list has at most four lines, each a few
-  words.
-- **Change the kind of slide** from one to the next: an opening with the name of the talk, one sentence alone, one
-  huge number with what it counts, a picture that fills the slide with a few words on it, two things side by side, a
-  simple chart with its one point marked in the accent, steps in a row, a closing ask. A deck of title-plus-bullets
-  six times is the thing to avoid.
-- **Keep what repeats in place.** Titles start at the same corner, the small line stays where it is, the colours and
-  the font are the same. Two or three slides may turn the colours round (light letters on ink or on the accent) to
-  mark the opening, a turn in the story and the end.
-- **Fill the slide.** The content reaches from the top edge to the bottom edge: a title at the top with a large
-  number or picture below it, or one sentence set large in the middle of the height. A title with two lines under it
-  and an empty lower half needs a bigger thought or a picture.
-- **Left, large and few.** Titles and text start at the left edge. Only a single sentence or number alone on its
-  slide may stand in the middle.
-- **Numbers are real and have a source** in the small line when the person gave them. Numbers you make up for the
-  shape of the story are named in your last message.
-- **A picture fills** the whole slide or a whole half, to the edges. Small pictures in a corner look pasted on.
+- What the speaker will say stays off the slide.
+- A title that says the point ("Honey from one roof pays for the hive in a year") tells more than a label
+  ("Economics").
+- What repeats, such as the page number, stays at the same place.
+- Numbers have a source when the person gave them. Numbers you make up are named in your last message.

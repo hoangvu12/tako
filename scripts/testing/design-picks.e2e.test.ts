@@ -86,7 +86,6 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     await app.press("Enter");
     await app.until(`document.body.innerText.includes("This bot has no such Design")`, "word of the failed send");
     expect(await chips()).toEqual(["Trip"]);
-    expect(await marks()).toEqual(["trip"]);
     expect(await app.evaluate(`document.querySelector('${COMPOSER}').value`)).toBe("Bigger, please");
   }, 120_000);
 

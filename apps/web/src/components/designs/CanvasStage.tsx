@@ -36,7 +36,7 @@ export function CanvasStage({ chatId, threadId, children }: { chatId: string | u
           inert={!open}
           className={cn("z-[35] flex h-full", !open ? PAST_THE_EDGE : beside ? "relative min-w-0 flex-1" : "absolute inset-0")}
         >
-          <DesignCanvas key={canvas.target.designId} target={canvas.target} />
+          <DesignCanvas target={canvas.target} />
         </div>
       )}
     </div>

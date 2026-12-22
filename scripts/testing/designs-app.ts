@@ -32,10 +32,12 @@ const ANSWER: Said = { role: "bot", text: "Here is a first version with three Sc
 
 export interface Mark { x: number; y: number; w: number; inView: boolean }
 export interface Frame { at: number; marks: Record<string, Mark> }
-export interface Look { width?: number; height?: number; skin?: string; sidebar?: "comfortable" | "avatars"; reducedMotion?: boolean; phone?: boolean }
+export interface Look { width?: number; height?: number; skin?: string; sidebar?: "comfortable" | "avatars"; reducedMotion?: boolean; phone?: boolean; graphics?: boolean; talk?: "asked" | "answered" }
 
 export interface DesignsApp {
   design: Design | null;
+  readonly threadId: string;
+  readonly page: number;
   unreadable: boolean;
   readonly botId: string;
   readonly dataDir: string;
@@ -48,6 +50,7 @@ export interface DesignsApp {
   resize(width: number, height: number): Promise<void>;
   change(changes: Partial<DesignCardPayload>): Promise<void>;
   frame(value: object): Promise<void>;
+  say(id: string, message: object): Promise<object>;
   box(selector: string): Promise<{ x: number; y: number; width: number; height: number }>;
   move(x: number, y: number): Promise<void>;
   click(selector: string): Promise<void>;
@@ -110,10 +113,13 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const { request, evaluate } = tab;
     await request("Animation.enable");
     let rate = 1;
+    let page = 0;
     let reduced = false;
     let card = { id: "design", design: tripsCard(pepper.id, "done") };
     const errors: string[] = [];
     let requests: string[] = [];
+    let talked: "asked" | "answered" = "answered";
+    let lastSaid: string | null = null;
     await request("Network.enable");
     tab.on((method, params) => {
       if (method === "Network.requestWillBeSent") requests.push(params.request.url);
@@ -131,6 +137,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const frame = (value: object) => evaluate(`window.__frame(${JSON.stringify(value)})`);
     const reload = async () => {
       requests = [];
+      page += 1;
       await evaluate("window.__leaving = true");
       await request("Page.reload");
       await until("window.__frame && !window.__leaving", "the reloaded page");
@@ -140,17 +147,16 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       await until(`document.querySelector('[data-sidebar-bot-row="${pepper.id}"]') && !document.querySelector("[data-boot-cover]")`, "the bot list");
       await evaluate(`document.querySelector('[data-sidebar-bot-row="${pepper.id}"]').click()`);
       await until(`document.querySelector('${COMPOSER}')`, "the message box");
-      let parentId = (await everyBot()).find((bot) => bot.id === pepper.id)!.messages.at(-1)?.id ?? null;
+      lastSaid = (await everyBot()).find((bot) => bot.id === pepper.id)!.messages.at(-1)?.id ?? null;
       let at = Date.now() - 600_000;
       const text = (said: Said, index: number) => ({ id: `said-${index}`, kind: "text", ...said, ...(said.role === "bot" ? { turnTerminal: true } : {}) });
       const design = { role: "bot", kind: "design", design: tripsCard(pepper.id, "done"), id: "design" };
-      for (const row of [...TALK.map(text), design, text(ANSWER, TALK.length)]) {
-        const message = { ...row, at: (at += 30_000), parentId };
-        if (row === design) card = { ...message, design: design.design };
-        await frame({ kind: "message", threadId: pepper.threadId, message });
-        parentId = row.id;
+      const isAnswered = talked === "answered";
+      for (const row of [...TALK.map(text), ...(isAnswered ? [design, text(ANSWER, TALK.length)] : [])]) {
+        const message = await app.say(row.id, { ...row, at: (at += 30_000) });
+        if (row === design) card = { ...message, id: row.id, design: design.design };
       }
-      await until(`document.querySelector('${CARD}') && document.body.innerText.includes("Here is a first version")`, "the conversation");
+      await until(isAnswered ? `document.querySelector('${CARD}') && document.body.innerText.includes("Here is a first version")` : `document.body.innerText.includes(${JSON.stringify(TALK.at(-1)!.text)})`, "the conversation");
       await evaluate("document.fonts.ready");
       await delay(700);
     };
@@ -165,18 +171,22 @@ export async function openDesignsApp(): Promise<DesignsApp> {
 
     const app: DesignsApp = {
       design: tripsDesign(pepper.id),
+      threadId: pepper.threadId,
+      get page() { return page; },
       unreadable: false,
       botId: pepper.id,
       dataDir,
       files: new Map(),
       request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
-      async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false } = {}) {
+      async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false, graphics = false, talk: said = "answered" } = {}) {
         reduced = reducedMotion;
+        talked = said;
         app.design = tripsDesign(pepper.id);
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
-        await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}` });
+        page += 1;
+        await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });
         await until("window.__frame", "the page");
         await evaluate(`localStorage.clear(); localStorage.setItem(${JSON.stringify(SIDEBAR_DENSITY_KEY)}, "${sidebar}")`);
         await reload();
@@ -186,6 +196,12 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       async resize(width, height) {
         await request("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
         await delay(300);
+      },
+      async say(id, said) {
+        const message = { id, at: Date.now(), parentId: lastSaid, ...said };
+        lastSaid = id;
+        await frame({ kind: "message", threadId: pepper.threadId, message });
+        return message;
       },
       async change(changes) {
         card = { ...card, design: { ...card.design, ...changes } };

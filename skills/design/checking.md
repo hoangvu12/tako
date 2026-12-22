@@ -1,17 +1,17 @@
 # Checking the work
 
-You are done when one full pass over every Screen finds nothing to fix. A pass has three looks.
+This is for what is broken, not for taste: something odd that you meant stays. You are done when one full pass over
+every Screen finds nothing to fix. A pass has three looks.
 
 ## 1. The whole
 
 Take a picture of the whole Design with `read_design` and `show: "picture"`. At that size you see what a person sees
 first.
 
-- Does your eye land on the most important thing of each Screen? If two things fight or nothing leads, make one
-  larger or the others quieter.
-- Do the Screens belong together: the same colours, fonts, edges, and the same part looking the same everywhere?
-- Is any Screen emptier, fuller or greyer than the others? Is a lower half empty?
-- Does it look like this subject, or would it fit any other with the words swapped?
+- Is everything there that they asked for?
+- Does it look like this subject, or would it fit any other with the words swapped? Would someone remember it?
+- Do the Screens belong together, and does the same part look the same everywhere?
+- Is any part empty that you didn't mean to leave empty?
 
 ## 2. Each Screen, close
 
@@ -20,12 +20,7 @@ word in the picture.
 
 | You see | It means | Do |
 |---|---|---|
-| Everything stands in the middle | No layout was chosen | Start text at the left edge, split the width unevenly, let one thing be large |
-| The same card three or more times in a row, section after section | A habit, not a choice | Hold the content another way: rows with lines, one large and two small, a picture beside text |
-| A violet or blue gradient behind white letters, glow, glass on everything | The look fits no subject | Take the colours from the subject: its food, its place, its material, its brand |
-| Small grey text on white, or text on a picture you have to search for | Too little contrast or size | Darker and larger: body text near the ink colour; a dark layer under letters on a picture |
-| Many sizes and weights close to each other | No steps | Keep four or five sizes, each at least 1.25 times the next |
-| Space inside a group as large as the space between groups | Nothing is grouped | Halve the space inside, double it between |
+| Text you have to search for or can't read | Too little contrast or size | More of either, or a layer between a picture and its letters |
 | Edges that nearly line up | Parts placed by eye | Put them in one column or grid with one `gap` and one `padding` |
 | A sentence that could stand on any site, or words such as "seamless", "elevate", "unlock" | Filler | Write the fact: a name, a number, a time, a price |
 | A headline that breaks at other places than you wrote, or a line that wraps by one word | The box is narrower than the words | A smaller size or a wider box, until the lines are the ones you meant |

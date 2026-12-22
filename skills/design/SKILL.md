@@ -23,36 +23,45 @@ out: tell the person. Drawing doesn't work in a group room: offer to do it in yo
 
 ## How to work
 
-Ask first only when you can't tell what they want drawn. Everything they left open is yours to decide.
+How it looks and how you get there is up to you, unless they say: then do it their way. The guides hold sizes, facts and
+mistakes to look for, not a style or a recipe. Ask first only when you can't tell what they want drawn. Everything they
+left open is yours to decide, so decide something worth looking at.
 
-1. **Plan.** Settle what it is for, who looks at it and where. Open the guide for its kind. When they gave a reference
-   (a picture, a link, a Design), study it first and take its colours, letters, spacing and layout from it; what it
-   doesn't show, decide in its manner. Without one, choose one look for the whole Design that fits this subject and
-   no other: two or three colours with one accent, one or two fonts, four or five type sizes, one step for spacing.
-   List the Screens with the real content of each. A name, count, price or date that appears twice is written down
-   once in your plan, so it is the same on every Screen and a total is the sum of its parts.
-2. **Place.** In the first block, put every planned Screen on the Canvas as an empty frame, with its name, size and
-   background, in rows about 100 pixels apart. The person sees the whole plan at once.
-3. **Draw.** Fill one Screen per block, or one section of a long one, so the person can follow. A block starts fresh,
-   so keep the look where every block finds it. For one Screen, that is a few constants and small functions that every
-   block begins with. For several, put the colours and sizes in named values and what comes back on them in Shared
-   parts, as `shared-parts.md` says, before the second Screen. Write the actual names, numbers and sentences, in the
-   language they use. What they told you goes in as they said it. A fact the piece needs and they left out, such as a
-   place or a price, gets a believable one, which you name in your last message. End the block with `TakeScreenshot` of
-   what it drew, and look at the picture before the next block.
-4. **Look at the whole.** Open `checking.md` and go through the whole Design as it says, fix what you find and look
-   again, until a full pass finds nothing.
-5. **Say it is done**, in a sentence or two: what you drew and what you decided for them.
+The person watches while you draw, so:
 
-For a change, read the part they mean, change only that, then look at the whole again.
+- **Place first.** The first block puts the Screens you know of on the Canvas as empty frames, with name, size and
+  background, about 100 pixels apart. The person sees what is coming.
+- **Draw in pieces**, a Screen or a section per block, and end each with `TakeScreenshot` of what it drew. Look at the
+  picture before you go on. A block starts fresh: what several blocks share, such as colours and small functions, goes
+  at the top of each, or stays in the Design as named values and Shared parts.
+- **Real content.** Write the actual names, numbers and sentences, in the language they use. What they told you goes in
+  as they said it. A fact the piece needs and they left out, such as a place or a price, gets a believable one, which
+  you name in your last message. The same fact is the same on every Screen, and a total is the sum of its parts.
+- **Look at the whole** before you say it is done, with `checking.md`, and fix what is broken.
+- **Say it is done** in a sentence or two: what you drew and what you decided for them.
+
+For a change, read the part they mean, change only that, then look at the whole again. If you see something else worth
+changing, say so and leave it.
+
+You start without a memory of your other Designs, so an idea that feels new may be the one you have every time. When
+nothing else decides a colour, a font or a layout, write down some that are far apart and let `Math.random()` pick.
+
+When they ask for options, put them side by side, each with a short name they can say back, such as 1a and 1b, and make
+them differ in more than colour. The next round gets new names, and the options from before stay where they are.
+
+## References
+
+A reference is a picture, a link or a Design they gave you, or one they asked you to find with the skills and tools you
+have. Look at each as a picture before you draw; its title or description isn't enough. What you take from them is up to
+you, unless they said. The words, names, logo and photos are those of the person's own product. When you found the
+references yourself, say at the end which you used.
 
 ## Sharing the work
 
 Threads you open with `start_thread` can draw in your Designs, at the same time as you and as each other. What they
 draw shows on the card of the job. When a job has many Screens:
 
-1. Place all the Screens yourself, then finish one of them, so the look is settled, with the named values and Shared
-   parts the threads are to use.
+1. Place all the Screens yourself, then finish one of them, so the others can go by it.
 2. Start a thread for each group of Screens that belong together. Its message has the Design's id, the names and ids of
    its Screens with the real content of each, the look, and the id of the finished Screen to go by. It changes no other
    Screen.
@@ -77,6 +86,24 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | `websites.md` | For a web page or a whole site |
 | `slides.md` | For slides |
 | `posters-and-banners.md` | For a poster, a flyer, a banner, a cover or a picture for a post |
-| `shared-parts.md` | When a button, card, bar, colour or size comes back on several Screens: change it once, and it changes everywhere |
+| `shared-parts.md` | For colours, sizes and pieces kept once in the Design, which change everywhere when you change them there |
 | `images-and-fonts.md` | For images, icons, drawn shapes, or a font other than Inter |
 | `checking.md` | Before you say it is done |
+
+## Looks
+
+Ten ready styles. You don't need one: open one when the person names it, or when you want a starting point to change as
+you like.
+
+| File | Fits |
+|---|---|
+| `looks/clean.md` | tools people use every day, services that must be trusted at once, and anything where the content is the point |
+| `looks/bold.md` | launches, events, sport, music, campaigns and brands that want to be noticed from across the street |
+| `looks/elegant.md` | restaurants, hotels, fashion, jewellery, weddings, wine and anything sold on care and calm |
+| `looks/playful.md` | things for children and families, games, snacks, parties, learning apps and brands that joke |
+| `looks/technical.md` | developer tools, instruments, engineering, science, logistics, finance data and makers who are proud of how |
+| `looks/editorial.md` | stories, reports, magazines, portfolios, food and travel, and brands that have something to say at length |
+| `looks/dark.md` | night-time and premium things: music, film, games, bars, cars, cameras, and apps used in the dark |
+| `looks/hand-drawn.md` | small makers, cafés, markets, schools, community notices, early ideas and anything that should feel made by a person |
+| `looks/retro.md` | food and drink, record shops, barbers, diners, festivals, clothing and anything that trades on good old days |
+| `looks/soft.md` | wellbeing, sleep, skin care, babies, therapy, journals, gentle finance and anything that should lower the pulse |

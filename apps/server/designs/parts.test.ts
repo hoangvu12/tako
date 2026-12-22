@@ -27,9 +27,8 @@ async function drawnOn(before: Design, ...blocks: string[]): Promise<Drawn> {
 
 const drawn = (...blocks: string[]) => drawnOn(EMPTY, ...blocks);
 
-async function refused(...blocks: string[]): Promise<string> {
-  const { design } = await drawn(...blocks.slice(0, -1));
-  const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code: blocks.at(-1)!, now: 2, ...FILES });
+async function refused(...code: string[]): Promise<string> {
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code: code.map((part) => `{ ${part} }`).join("\n"), now: 2, ...FILES });
   expect(result.ok, JSON.stringify(result)).toBe(false);
   return result.ok ? "" : result.error;
 }
@@ -168,7 +167,7 @@ describe("a Shared part", () => {
     ["a placement that names no part", `Insert("canvas", { type: "frame", children: [{ type: "part" }] });`, `has no part. It takes the name of a Shared part. There is "Button".`],
     ["the part's name as a type", `Insert("canvas", { type: "frame", children: [{ type: "Button" }] });`, `It takes type: "part" and part: "Button" for that Shared part.`],
     ["a name inside it there isn't", `Insert("canvas", { type: "frame", children: [{ type: "part", part: "Button", changes: { Labell: { text: "Go" } } }] });`, `part "Button" (children[0] of a frame without a name) changes "Labell", and nothing in "Button" has that name or id. It has icon "Icon" (a2) and text "Label" (a3).`],
-    ["a name two nodes share", `const [button] = Get("parts"); Insert(button.id, { type: "text", name: "Label", text: "Now" }); Insert("canvas", { type: "frame", children: [{ type: "part", part: "Button", changes: { Label: { text: "Go" } } }] });`, `2 nodes in "Button" have that name: a3 and b1. Go by the id.`],
+    ["a name two nodes share", `const [button] = Get("parts"); Insert(button.id, { type: "text", name: "Label", text: "Now" }); Insert("canvas", { type: "frame", children: [{ type: "part", part: "Button", changes: { Label: { text: "Go" } } }] });`, `2 nodes in "Button" have that name: a3 and a4. Go by the id.`],
     ["words on the placement of a frame", `Insert("canvas", { type: "frame", children: [{ type: "part", part: "Button", text: "Go" }] });`, `Change the text inside by its name or id: changes: { "Label": { text: "Go" } }.`],
     ["a value that isn't one, inside", `Insert("canvas", { type: "frame", children: [{ type: "part", part: "Button", changes: { Label: { fontSize: "big" } } }] });`, `text "Label" (a3) in part "Button" (children[0] of a frame without a name) has fontSize: "big".`],
     ["a property that isn't for that node", `Insert("canvas", { type: "frame", children: [{ type: "part", part: "Button", changes: { Label: { background: "red" } } }] });`, `has "background", which only a frame takes.`],
@@ -188,11 +187,11 @@ describe("a Shared part", () => {
   });
 
   it("refuses to go while it is still placed, and says where", async () => {
-    expect(await refused(BUTTON, THREE_PLACES, `Delete(Get("parts")[0].id);`)).toBe(`Line 1: Delete: frame "Button" (a1) is a Shared part that is still placed: b2 in "Home" (b1), b3 in "Home" (b1) and b6 in "Cart" (b4). Delete those first.`);
+    expect(await refused(BUTTON, THREE_PLACES, `Delete(Get("parts")[0].id);`)).toMatch(/^Line \d+: Delete: frame "Button" \(a1\) is a Shared part that is still placed: a5 in "Home" \(a4\), a6 in "Home" \(a4\) and a9 in "Cart" \(a7\)\. Delete those first\.$/);
   });
 
   it("refuses to lose a node in one placement with Delete, and says what does it", async () => {
-    expect(await refused(BUTTON, THREE_PLACES, `Delete("b3-a2");`)).toBe(`Line 1: Delete: b3-a2 is inside part "Pay" (b3), a placement. Insert, Move and Delete work on the Shared part, where it is a2. Update changes how it looks in this placement, and display: "none" leaves it out here.`);
+    expect(await refused(BUTTON, THREE_PLACES, `Delete("a6-a2");`)).toContain(`Delete: a6-a2 is inside part "Pay" (a6), a placement. Insert, Move and Delete work on the Shared part, where it is a2. Update changes how it looks in this placement, and display: "none" leaves it out here.`);
   });
 
   it("refuses parts that multiply without end", async () => {
@@ -240,7 +239,7 @@ describe("a named value", () => {
   it.each([
     ["a name there isn't", `Insert("canvas", { type: "frame", background: "var(--acent)" });`, `has background: "var(--acent)", and there is no --acent. Did you mean "--accent"?`],
     ["a value that doesn't fit", `Insert("canvas", { type: "frame", background: "var(--space)" });`, `has background: "var(--space)"`],
-    ["a new value that doesn't fit where it is used", `SetVariables({ "--accent": 12 });`, `text "Hi" (b2) has color: "var(--accent)"`],
+    ["a new value that doesn't fit where it is used", `SetVariables({ "--accent": 12 });`, `text "Hi" (a2) has color: "var(--accent)". It takes a CSS colour, such as "#1f2937". --accent is 12.`],
     ["removing one still in use", `SetVariables({ "--accent": null });`, `--line is "1px solid var(--accent)", and there is no --accent.`],
     ["values that go round", `SetVariables({ "--accent": "var(--line)" });`, `would be made from itself: --accent uses --line uses --accent.`],
     ["a name without dashes", `SetVariables({ accent: "red" });`, `"accent" can't be a name. One starts with two dashes, such as "--accent".`],

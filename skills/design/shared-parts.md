@@ -1,8 +1,9 @@
 # Shared parts and named values
 
 What comes back in many places can be kept once in the Design: a colour or a size as a named value, a button or a bar as
-a Shared part. Change it there, and it changes on every Screen. A later block, a thread that helps and a copy of the
-Design all have them. For what only one block repeats, a constant or a function in the block is enough.
+a Shared part. A change there shows in every place, on every Screen. Constants and functions are gone when their block
+ends. These stay, so a later block, a thread that helps and a copy of the Design have them too. A Design can do without
+either.
 
 ## Named values
 
@@ -31,7 +32,7 @@ Insert("parts", {
 });
 ```
 
-Place it wherever a node goes, as often as you like, with what is different there:
+A placement goes wherever a node goes, any number of times, with what is different there:
 
 ```js
 Insert("canvas", {
@@ -61,10 +62,9 @@ const pay = Get().find((screen) => screen.name === "Cart").children.find((node) 
 Update(pay.id, { changes: { Label: { text: "Pay 52 euros" }, Icon: null } });
 ```
 
-- The person sees only what is drawn. When they want a button to look different, say whether you changed that one or all
-  of them.
-- To change every placement, update the nodes of the part. To change one placement, update that placement: `changes`
-  adds to what it had, and `null` makes a property, or a whole node in it, follow the part again.
+- An update of the part's nodes changes every placement. An update of a placement changes that one: `changes` adds to
+  what it had, and `null` makes a property, or a whole node in it, follow the part again.
+- The person sees the placements, not the part. A button they point at can change alone or everywhere.
 - `Get` returns a placement with its part's name and what is different there. `Get("parts")` has what is inside.
 - A node inside a placement has an id made of two: `b3-a6` is the part's `a6` in the placement `b3`. You see such ids in
   sizes and warnings. `Get`, `Update` and `TakeScreenshot` take them, and `Update("b3-a6", ...)` changes that placement
