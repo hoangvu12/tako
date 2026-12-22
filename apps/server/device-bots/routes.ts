@@ -82,6 +82,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   const reads = createDeviceReads({ ask: askJson, changedSinceServed: listsStale });
   const automations = createRemoteAutomations({
     selfId: link.id, reads, here: deps.automations, devices: () => link.devices().filter((device) => !device.self), read: askJson,
+    botOwner: (botId) => owners.bots.get(botId),
     hasBots: (deviceId) => remoteBots(index.lastRead()).some((bot) => bot.owner === deviceId),
   });
   function listsStale(deviceId: string): void {

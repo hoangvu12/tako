@@ -125,7 +125,7 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
             writeTailnet();
           },
           unlink: async () => {
-            linked.signInToTailscale(STRANGER_USER);
+            linked.signInToTailscale(STRANGER_USER + 1 + index);
             const lists = (view: DevicesView) => view.devices.some((device) => device.id === id);
             for (const until = Date.now() + 20_000; ;) {
               const views = await Promise.all(launched.map(devices));

@@ -6,7 +6,7 @@ import type { RoutineRun } from "../routines.ts";
 
 export type AutomationKind = "routine" | "run" | "wait" | "webhook";
 type RowKind = AutomationKind | "attempt";
-type Row = { id: string };
+type Row = { id: string; botId?: unknown };
 type Known = Record<RowKind, Map<string, Row>>;
 type Lists = Partial<Record<"routines" | "runs" | "waits" | "webhooks" | "attempts", Row[]>>;
 
@@ -29,6 +29,7 @@ export function createRemoteAutomations(deps: {
   read<T>(deviceId: string, path: string): Promise<T>;
   reads: DeviceReads;
   hasBots(deviceId: string): boolean;
+  botOwner(botId: string): string | undefined;
 }) {
   const known = new Map<string, Known>();
   const isHere = (kind: AutomationKind, id: string) => deps.here.ids(kind).includes(id);
@@ -69,7 +70,10 @@ export function createRemoteAutomations(deps: {
       }
     };
   };
-  const holder = (kind: AutomationKind, id: string) => linked(known).find(([, rows]) => rows[kind].has(id))?.[0];
+  const holder = (kind: AutomationKind, id: string) => {
+    const listing = linked(known).flatMap(([deviceId, rows]) => { const row = rows[kind].get(id); return row ? [{ deviceId, row }] : []; });
+    return (listing.find(({ deviceId, row }) => deps.botOwner(String(row.botId)) === deviceId) ?? listing[0])?.deviceId;
+  };
 
   const lastKnownOf = (deviceId: string, path: string, query: URLSearchParams): Lists => {
     const rows = rowsOf(deviceId);

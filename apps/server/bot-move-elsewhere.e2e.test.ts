@@ -60,7 +60,7 @@ describe.skipIf(process.platform === "win32")("moving a bot from a device it is 
       atFullSpeed();
       const { bots } = await ok(to, "GET", "bots?messages=0", undefined, OWN_ONLY);
       expect((bots as any[]).some((one) => one.id === bot.id)).toBe(true);
-      await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.deviceId, POLL).toBe(to.id);
+      await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.device?.id, POLL).toBe(to.id);
     };
 
     const own = await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
