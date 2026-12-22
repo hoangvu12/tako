@@ -1,13 +1,14 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { AGENT_TOOLS_DIR, DELETED_CHATS_DIR, formatted, plainDir, PREVIEW_BYTES, READ_FILE_TOOL, saveOutputIn, type SaveOptions, type ToolOutput, utf8Prefix } from "./tool-output-file.ts";
+import { AGENT_TOOLS_DIR, DELETED_CHATS_DIR, formatted, plainDir, PREVIEW_BYTES, publish, READ_FILE_TOOL, saveOutputIn, type SaveOptions, type ToolOutput, utf8Prefix } from "./tool-output-file.ts";
 import { TASK_WORKSPACES_DIR } from "./workspace.ts";
 
 export interface Owner { botId: string; threadId: string }
 
 const OWNER_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const FILE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$/;
+const PICTURE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/;
 const MANAGED_PATH = /(?:^|[\\/])agent-tools[\\/]([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt)$/;
 
 export function agentToolsDir(owner: Owner): string {
@@ -18,6 +19,8 @@ export function agentToolsDir(owner: Owner): string {
 export function saveToolOutput(owner: Owner, text: string, options: SaveOptions = {}): ToolOutput {
   return saveOutputIn(() => agentToolsDir(owner), text, options);
 }
+
+export const savePictureOutput = (owner: Owner, png: Uint8Array): string => publish(agentToolsDir(owner), png, "png");
 
 export function managedOutputPath(owner: Owner, path: string): string | null {
   const name = MANAGED_PATH.exec(path.trim())?.[1] ?? (FILE_NAME.test(path.trim()) ? path.trim() : null);
@@ -97,7 +100,7 @@ function removeThreadOutputs(threadId: string): void {
       if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
     } catch { continue; }
     for (const name of readdirSync(dir)) {
-      if (FILE_NAME.test(name) || /^\.[0-9a-f-]{36}\.tmp$/.test(name)) {
+      if (FILE_NAME.test(name) || PICTURE_NAME.test(name) || /^\.[0-9a-f-]{36}\.tmp$/.test(name)) {
         try { unlinkSync(join(dir, name)); } catch {}
       }
     }

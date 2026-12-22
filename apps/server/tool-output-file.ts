@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
@@ -49,17 +49,17 @@ export function plainDir(dir: string): string {
   return dir;
 }
 
-function publish(folder: string, text: string): string {
+export function publish(folder: string, body: string | Uint8Array, extension: "txt" | "png" = "txt"): string {
   const deleted = deletedChatMarker(folder);
   if (existsSync(deleted)) throw new Error("The chat was deleted.");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const dir = plainDir(folder);
   const id = randomUUID();
   const temp = join(dir, `.${id}.tmp`);
-  const path = join(dir, `${id}.txt`);
+  const path = join(dir, `${id}.${extension}`);
   const fd = openSync(temp, "wx", 0o600);
   try {
-    writeSync(fd, text);
+    writeFileSync(fd, body);
     closeSync(fd);
     renameSync(temp, path);
     if (existsSync(deleted)) {

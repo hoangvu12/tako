@@ -2,7 +2,7 @@ import { chmodSync, existsSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
-import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, saveToolOutput } from "./tool-output.ts";
+import { agentToolsDir, deleteThreadToolOutputs, expireDeletedChatMarkers, readToolOutput, resumeChatDeletions, savePictureOutput, saveToolOutput } from "./tool-output.ts";
 import { FILE_MAX_BYTES, SPILL_BYTES } from "./tool-output-file.ts";
 import { ensureTaskWorkspace } from "./workspace.ts";
 
@@ -95,11 +95,13 @@ it("deletes every bot's saved outputs in a deleted chat and nothing else", () =>
   const room = "thread-room";
   const one = saveToolOutput({ botId: "bot-a", threadId: room }, "a".repeat(30_000)).saved!.path;
   const two = saveToolOutput({ botId: "bot-b", threadId: room }, "b".repeat(30_000)).saved!.path;
+  const picture = savePictureOutput({ botId: "bot-b", threadId: room }, Buffer.from("a picture"));
   const kept = saveToolOutput(owner, "c".repeat(30_000)).saved!.path;
   const note = join(dirname(one), "notes.md");
   writeFileSync(note, "mine");
+  expect(readFileSync(picture, "utf8")).toBe("a picture");
   deleteThreadToolOutputs(room);
-  expect([existsSync(one), existsSync(two), existsSync(kept), existsSync(note)]).toEqual([false, false, true, true]);
+  expect([one, two, picture, kept, note].map((path) => existsSync(path))).toEqual([false, false, false, true, true]);
   expect(readdirSync(dirname(one))).toEqual(["notes.md"]);
 });
 
