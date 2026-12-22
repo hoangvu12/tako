@@ -10897,7 +10897,6 @@ type StartGroupTurnOptions = {
   threadId?: string;
   mentions?: string[];
   remoteParent?: string;
-  via?: "api";
   sender?: ResolvedSender;
   trigger?: UsageTrigger;
   queuedGroup?: ChannelQueueItem[]; refs?: MessageRef[];
@@ -10938,7 +10937,6 @@ function startGroupTurn(
             reaction: item.reaction,
             sendId: item.sendId,
             queueId: item.id,
-            via: item.via,
             sender: item.sender, ...(item.refs ? { refs: item.refs } : {}),
           });
         }
@@ -10951,7 +10949,6 @@ function startGroupTurn(
           reaction: last.reaction,
           sendId: last.sendId,
           queueId: last.id,
-          via: last.via,
           sender: last.sender, ...(last.refs ? { refs: last.refs } : {}),
         });
       })()
@@ -10963,7 +10960,7 @@ function startGroupTurn(
         reaction: replyTo?.reactedWith,
         sendId,
         queueId,
-        via: options.via, ...(options.remoteParent ? { relayed: true } : {}),
+        ...(options.remoteParent ? { relayed: true } : {}),
         sender: options.sender, ...(options.refs?.length ? { refs: options.refs } : {}),
       });
   if (options.trigger) turnTriggers.set(threadId, options.trigger);
@@ -11127,7 +11124,7 @@ function drainQueuedChannelSendsNow(): void {
       } catch (error) {
         for (const item of items) {
           if (!store.messagesFor(threadId).some((message) => message.queueId === item.id && message.role === "user")) {
-            store.appendMessage(threadId, { role: "user", kind: "text", text: item.text, replyToId: item.replyToId, sendId: item.sendId, queueId: item.id, via: item.via, sender: item.sender });
+            store.appendMessage(threadId, { role: "user", kind: "text", text: item.text, replyToId: item.replyToId, sendId: item.sendId, queueId: item.id, sender: item.sender });
           }
         }
         store.appendMessage(threadId, {
@@ -12228,7 +12225,6 @@ ROUTES.push(createChannelRoutes({
   personMarkRoom: personRooms.personMarkRoom,
   groupFor: personRooms.groupForAuth,
   userName: userNameFor,
-  desktopManaged: DESKTOP_MANAGED,
   broadcast,
   actorKey,
   threadStarters,
@@ -15390,7 +15386,6 @@ for (const row of chatFollowups()) {
   const recovered = messages.find((message) => message.queueId === row.id && message.role === "user") ?? store.appendMessage(row.threadId, {
     role: "user", kind: "text", text: row.payload.text, replyToId: row.payload.replyToId,
     sendId: row.payload.sendId, queueId: row.id, sender: row.payload.sender,
-    ...(row.kind === "channel" ? { via: row.payload.via } : {}),
     ...(row.kind === "bot" ? spokenLineFields(row.payload.via, row.payload.callId) : {}),
   });
   const recoveredTask = row.kind !== "channel" ? store.taskByThread(row.ownerId, row.threadId) : undefined;

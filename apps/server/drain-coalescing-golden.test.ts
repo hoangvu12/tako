@@ -211,20 +211,6 @@ describe("drain coalescing golden (M2)", () => {
     expect(_queuedChannelCount(thread)).toBe(0);
   });
 
-  it("rooms never merge an API send into anyone's burst", () => {
-    const group = "gd-group-kinds";
-    const thread = "gd-room-kinds";
-    queueChannelMessage(group, thread, "typed words");
-    queueChannelMessage(group, thread, "programmatic words", { via: "api" });
-    const run = vi.fn();
-
-    for (let drains = 0; drains < 2; drains += 1) drainChannelMessages(() => false, run);
-    expect(run).toHaveBeenCalledTimes(2);
-    expect(run.mock.calls.map((call) => call[0].items.map((item: { text: string }) => item.text)))
-      .toEqual([["typed words"], ["programmatic words"]]);
-    expect(_queuedChannelCount(thread)).toBe(0);
-  });
-
   it("a regressed queuedAt never joins the head group", () => {
     const item = (id: string, text: string, queuedAt: number): ChannelQueueItem => ({ id, text, queuedAt });
     // Clock skew or a rewritten row: an earlier timestamp after a later one is not "within the window".

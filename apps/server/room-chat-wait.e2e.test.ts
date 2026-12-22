@@ -71,6 +71,16 @@ beforeAll(async () => {
         FAKE_CLAUDE_REPLIES: JSON.stringify(["Let me pull in @Bee for this."]),
         FAKE_CLAUDE_REPLY_STATE: join(home, "summoner-replies.txt"),
       }),
+      follower: fixture("Following-up fixture", {
+        FAKE_CLAUDE_MODE: "happy",
+        FAKE_CLAUDE_REPLIES: JSON.stringify(["@Dov one more thing: which file?"]),
+        FAKE_CLAUDE_REPLY_STATE: join(home, "follower-replies.txt"),
+      }),
+      passer: fixture("Passing fixture", {
+        FAKE_CLAUDE_MODE: "happy",
+        FAKE_CLAUDE_REPLIES: JSON.stringify(["", "The main config file."]),
+        FAKE_CLAUDE_REPLY_STATE: join(home, "passer-replies.txt"),
+      }),
     },
   }));
   const port = await freePortBlock([0, 1]);
@@ -190,7 +200,7 @@ const releaseAfterRoomWait = async (roomId: string, botId: string, name: string)
 
 /** Deliberately slow (real turns held open through a real server): the inner polls take 15s, leaving no headroom in vitest's 20s default. */
 describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () => {
-  it("parks on a responder busy in a 1:1, then lets them reply once that turn settles, in order", async () => {
+  it("parks on a responder busy in a 1:1 while the free one answers, then lets them reply once that turn settles", async () => {
     const busy = await createBot("Busy", "patient");
     const quick = await createBot("Quick", "quick");
     const room = await createRoom("Wait chat", [busy, quick]);
@@ -209,7 +219,7 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
         waitChipOk: true,
         waitChips: 1,
         skipped: false,
-        speakers: ["Busy", "Quick"],
+        speakers: ["Quick", "Busy"],
       });
 
       expect(await directReply(busy.id, "Finish this first")).toBe(true);
@@ -219,14 +229,14 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
     }
   });
 
-  it("waits for a teammate summoned by a chained @mention who is busy elsewhere", async () => {
+  it("waits for a teammate busy elsewhere that a member @mentions in the same round, and runs it once", async () => {
     const ace = await createBot("Ace", "summoner");
     const bee = await createBot("Bee", "patient");
     const room = await createRoom("Chained chat", [ace, bee]);
 
     try {
       await holdBusy(bee.id, "Bee, finish this first");
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Ace please bring Bee in" })).status).toBe(202);
+      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Ace please bring your teammate in" })).status).toBe(202);
       await releaseAfterRoomWait(room.id, bee.id, "Bee");
 
       await expect.poll(async () => {
@@ -238,13 +248,28 @@ describe("chat rooms wait for a member busy elsewhere", { timeout: 45_000 }, () 
         waitChipOk: true,
         waitChips: 1,
         skipped: false,
-        // the slow fixture echoes its prompt, so Bee's reply tags @Ace back and Ace takes its one closing turn
-        speakers: ["Ace", "Bee", "Ace"],
+        speakers: ["Ace", "Bee"],
       });
 
       expect(await directReply(bee.id, "Bee, finish this first")).toBe(true);
     } finally {
       await cleanup(room?.id, [ace.id, bee.id]);
+    }
+  });
+
+  it("gives a member that passed one more turn when a teammate's reply @mentions it", async () => {
+    const cleo = await createBot("Cleo", "follower");
+    const dov = await createBot("Dov", "passer");
+    const room = await createRoom("Follow-up chat", [cleo, dov]);
+
+    try {
+      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "@Dov say hi, then @Cleo ask Dov what you need" })).status).toBe(202);
+      await expect.poll(async () => {
+        const { room: current, messages } = await snapshot(room.id);
+        return { working: current?.working, speakers: roundSummary(messages, dov.id).speakers };
+      }, { timeout: 15_000 }).toEqual({ working: false, speakers: ["Cleo", "Dov"] });
+    } finally {
+      await cleanup(room?.id, [cleo.id, dov.id]);
     }
   });
 });

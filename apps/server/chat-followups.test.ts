@@ -83,11 +83,11 @@ describe("durable accepted follow-ups", () => {
     expect(journal.chatFollowups()[0].payload).toEqual({ text: "" });
   });
 
-  it("restores channel target and API provenance without reviving cancelled messages", async () => {
+  it("restores a channel message's target, reply and trigger without reviving cancelled messages", async () => {
     const first = queueChannelMessage("group", "old-thread", "continue goal", {
-      via: "api", replyToId: "reply", sendId: "first", trigger: { kind: "user", label: "Ada's phone" },
+      replyToId: "reply", sendId: "first", trigger: { kind: "user", label: "Ada's phone" },
     });
-    const second = queueChannelMessage("group", "old-thread", "next", { sendId: "second" });
+    const second = queueChannelMessage("group", "old-thread", "next", { sendId: "second", sender: { name: "Priya", id: "p_priya" } });
     const cancelled = queueChannelMessage("group", "old-thread", "drop", { sendId: "cancelled" });
     expect(cancelChannelMessage("group", cancelled.id)).toBe(true);
     journal.closeMessageDb();
@@ -98,7 +98,7 @@ describe("durable accepted follow-ups", () => {
       groupId: "group", threadId: "old-thread",
       items: [expect.objectContaining({
         id: first.id, text: "continue goal",
-        via: "api", replyToId: "reply", sendId: "first", trigger: { kind: "user", label: "Ada's phone" },
+        replyToId: "reply", sendId: "first", trigger: { kind: "user", label: "Ada's phone" },
         queuedAt: expect.any(Number),
       })],
     }));
