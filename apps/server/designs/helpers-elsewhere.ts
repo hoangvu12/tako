@@ -40,25 +40,23 @@ export function createHelpersElsewhere({ link, store, families, owesResult }: He
   const online = (deviceId: string) => link().devices().some((device) => device.id === deviceId && device.online);
 
   function hostedAbove(threadId: string): HostedHelper | undefined {
-    for (let at: string | undefined = threadId; at;) {
-      const found = hosted(at);
-      if (found) return found;
-      const bot = store.botByThread(at);
-      const task = bot && store.taskByThread(bot.id, at);
-      at = task ? openedOnItself(bot, task) : undefined;
-    }
-    return undefined;
+    const found = hosted(threadId);
+    if (found) return found;
+    const bot = store.botByThread(threadId);
+    const task = bot && store.taskByThread(bot.id, threadId);
+    const opener = task && openedOnItself(bot, task);
+    return opener ? hostedAbove(opener) : undefined;
   }
 
   async function working(helpers: readonly StartedHelper[]): Promise<Set<string>> {
-    const byDevice = Map.groupBy(helpers.filter(({ deviceId }) => online(deviceId)), ({ deviceId }) => deviceId);
-    const answers = await Promise.all([...byDevice].map(async ([deviceId, theirs]) => {
-      const threadIds = theirs.map(({ threadId }) => threadId);
+    const devices = new Set(helpers.map(({ deviceId }) => deviceId).filter(online));
+    const answers = await Promise.all([...devices].map(async (device) => {
+      const threadIds = helpers.filter(({ deviceId }) => deviceId === device).map(({ threadId }) => threadId);
       try {
-        return (await link().call(deviceId, designHelpersWorking, { threadIds }, { timeoutMs: ANSWER_MS })).working;
+        return (await link().call(device, designHelpersWorking, { threadIds }, { timeoutMs: ANSWER_MS })).working;
       } catch (error) {
         if (!(error instanceof DeviceLinkError)) throw error;
-        return online(deviceId) && error.status !== 404 ? threadIds : [];
+        return online(device) && error.status !== 404 ? threadIds : [];
       }
     }));
     return new Set(answers.flat());

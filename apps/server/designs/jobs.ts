@@ -55,9 +55,10 @@ export class DesignJobs {
   }
 
   #start(place: Place): DesignJob {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    void this.#deps.during(place.botId, () => promise);
-    const job: DesignJob = { ...place, openedAt: Date.now(), drawing: new Set(), endsAs: "done", over: resolve };
+    let over!: () => void;
+    const whole = new Promise<void>((resolve) => { over = resolve; });
+    void this.#deps.during(place.botId, () => whole);
+    const job: DesignJob = { ...place, openedAt: Date.now(), drawing: new Set(), endsAs: "done", over };
     this.#open.set(keyOf(place), job);
     return job;
   }

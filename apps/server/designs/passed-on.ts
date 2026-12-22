@@ -27,6 +27,7 @@ const designCall = linkRoute("design-call",
 const designCallFile = linkRoute("design-call-file", z.object({ callId: z.string().min(1), path: z.string() }), z.object({ base64: z.string() }));
 
 export type DesignAnswer = z.infer<typeof answerSchema>;
+type Answered = z.infer<typeof designCall.output>;
 
 export interface DesignCall extends Caller {
   helper?: string;
@@ -68,7 +69,7 @@ export function createPassedOn({ link, helpers, store, movedOut, chat, during, a
     return gone ? livesOn(gone, device(gone.to)?.name ?? gone.to) : "That bot is no longer on its device.";
   }
 
-  async function pass(to: string, input: z.infer<typeof designCall.input>, readFile: ReadFile): Promise<z.infer<typeof designCall.output>> {
+  async function pass(to: string, input: z.infer<typeof designCall.input>, readFile: ReadFile): Promise<Answered> {
     underWay.set(input.callId, { to, readFile });
     try {
       return await link().call(to, designCall, input, { timeoutMs: CALL_MS });
@@ -125,7 +126,7 @@ export function createPassedOn({ link, helpers, store, movedOut, chat, during, a
           throw error instanceof NotCopied ? new DeviceLinkError(400, error.message) : error;
         }
       });
-      link().handle(designCall, async (input, caller) => {
+      link().handle(designCall, async (input, caller): Promise<Answered> => {
         const { callId, botId, helper, threadId, body, asked } = input;
         const started = helpers.started(helper);
         if (started?.deviceId !== caller.id) throw new DeviceLinkError(403, "This thread wasn't started from there.");
