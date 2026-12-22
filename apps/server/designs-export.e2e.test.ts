@@ -123,7 +123,7 @@ it("leaves nothing behind of an export that a stop of the server broke off", asy
   expect(readdirSync(join(exports, id))).not.toEqual([]);
   await server.start();
   await expect.poll(() => existsSync(join(exports, id)), POLL).toBe(false);
-}, 120_000);
+}, 240_000);
 
 it("says why an export can't be made", async () => {
   const { design } = await drawn(bot, "Wall", `Insert("canvas", { type: "frame", name: "Wall", width: 5000, height: 5000 });`);

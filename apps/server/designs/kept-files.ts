@@ -8,7 +8,8 @@ import type { FontSheet } from "../../../packages/shared/design-drawing/font-cho
 import { writeFileAtomic } from "../atomic.ts";
 import { isKeptFont, sheetFile, sheetFileOfFont } from "./web-fonts.ts";
 
-const KEPT_IMAGE = /^img_[\da-f]{16}_\d+x\d+\.(?:png|jpg|gif|webp)$/;
+const IMAGE = String.raw`img_[\da-f]{16}_\d+x\d+\.(?:png|jpg|gif|webp)`;
+const KEPT_IMAGE = new RegExp(`^${IMAGE}$`), KEPT_IMAGES = new RegExp(IMAGE, "g");
 
 export const isKeptImage = (name: string): boolean => KEPT_IMAGE.test(name);
 
@@ -24,9 +25,8 @@ export function keptSheet(folder: string, family: string): FontSheet | undefined
 }
 
 export function keptFilesOf(design: Design): Set<string> {
-  const files = Object.values(plainDesignWithParts(design).nodes).flatMap(filesOf);
-  const fonts = files.filter(isKeptFont);
-  const images = files.filter(isKeptImage);
+  const fonts = Object.values(plainDesignWithParts(design).nodes).flatMap(filesOf).filter(isKeptFont);
+  const images = JSON.stringify(design).match(KEPT_IMAGES) ?? [];
   return new Set([...images, ...images.map(svgItWasDrawnFrom), ...fonts, ...fonts.map(sheetFileOfFont)]);
 }
 

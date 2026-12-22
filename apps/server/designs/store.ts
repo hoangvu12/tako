@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Design, DesignPictureFile, DesignSummary } from "../../../packages/shared/design/design.ts";
 import { writeFileAtomic } from "../atomic.ts";
+import { isDiskFull } from "../sqlite-rollback.ts";
 
 const DESIGN_FILE = /^(dsg_[0-9a-f]{8})\.json$/;
 const PICTURE_FILE = /^[\w-]+\.png$/;
@@ -49,7 +50,7 @@ export class DesignStore {
     if (designFileMtimeMs === null) return null;
     const kept = this.#keptSummary(botId, designId);
     if (kept?.designFileMtimeMs === designFileMtimeMs) return kept.summary;
-    return this.#keepSummary(botId, { ...summaryOf(this.design(botId, designId)!), picture: kept?.summary.picture });
+    return this.#keepSummaryIfItFits(botId, { ...summaryOf(this.design(botId, designId)!), picture: kept?.summary.picture });
   }
 
   design(botId: string, designId: string): Design | null {
@@ -65,7 +66,7 @@ export class DesignStore {
   save(botId: string, design: Uint8Array, summary: Omit<DesignSummary, "picture">): DesignSummary {
     mkdirSync(join(this.#dir, botId, "pictures"), { recursive: true, mode: 0o700 });
     writeFileAtomic(this.#file(botId, summary.id), design, { mode: 0o600 });
-    return this.#keepSummary(botId, { ...summary, picture: this.#keptSummary(botId, summary.id)?.summary.picture });
+    return this.#keepSummaryIfItFits(botId, { ...summary, picture: this.#keptSummary(botId, summary.id)?.summary.picture });
   }
 
   remove(botId: string, designId: string): boolean {
@@ -115,6 +116,13 @@ export class DesignStore {
 
   #keptSummary(botId: string, designId: string): SummaryFile | null {
     try { return JSON.parse(readFileSync(this.#summaryFile(botId, designId), "utf8")) as SummaryFile; } catch (error) { return missing(error); }
+  }
+
+  #keepSummaryIfItFits(botId: string, summary: DesignSummary): DesignSummary {
+    try { return this.#keepSummary(botId, summary); } catch (error) {
+      if (!isDiskFull(error)) throw error;
+      return summary;
+    }
   }
 
   #keepSummary(botId: string, summary: DesignSummary): DesignSummary {

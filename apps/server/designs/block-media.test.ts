@@ -231,7 +231,7 @@ it("keeps the images and fonts of a Design that another bot copied, after the or
 it("removes copies that no Design has any more, and only those", async () => {
   const [HOUR, now] = [60 * 60, Date.now() / 1000];
   const { tidy } = createTidying({ store, files, during });
-  for (const side of [1, 2, 3, 4, 7, 8]) answers[`/${side}.png`] = { body: image(side, side, RED) };
+  for (const side of [1, 2, 3, 4, 7, 8, 9]) answers[`/${side}.png`] = { body: image(side, side, RED) };
   const svg = (side: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><rect width="9" height="9" fill="#ff0000"/></svg>`;
   for (const side of [5, 6]) answers[`/${side}.svg`] = { body: svg(side) };
   offerFont("/lobster-two", { latin: "U+0-FF" });
@@ -241,13 +241,13 @@ it("removes copies that no Design has any more, and only those", async () => {
   const other = await drawn(screen(`{ type: "image", src: "${link}/1.png" }`, `{ type: "image", src: "${link}/3.png" }`, `{ type: "image", src: "${link}/6.svg" }`));
   await drawn(`const [home] = Get(); Delete(home.children[1].id);
     Insert("parts", { type: "frame", name: "Card", children: [{ type: "image", name: "Logo", src: "${link}/7.png" }] });
-    Insert(home.id, { type: "part", part: "Card", changes: { Logo: { src: "${link}/8.png" } } });`, shop.id);
+    for (const Logo of [{ src: "${link}/8.png" }, { src: "${link}/9.png", display: "none" }]) Insert(home.id, { type: "part", part: "Card", changes: { Logo } });`, shop.id);
   store.remove("ada", other.id);
   for (const name of keptNames()) utimesSync(join(files.folder("ada"), name), now, now - 2 * HOUR);
   await drawn(screen(`{ type: "image", src: "${link}/4.png" }`));
   store.remove("ada", store.list("ada").find(({ id }) => id !== shop.id)!.id);
 
   await tidy("ada");
-  expect(keptNames().map((name) => name.replace(/_[\da-f]{16}_/, " ")).sort()).toEqual(["img 1x1.png", "img 4x4.png", "img 5x5.png", "img 5x5.svg", "img 7x7.png", "img 8x8.png", "lobster-two.font.json", "lobster-two_5.9.1_400-normal_latin.woff2"]);
+  expect(keptNames().map((name) => name.replace(/_[\da-f]{16}_/, " ")).sort()).toEqual(["img 1x1.png", "img 4x4.png", "img 5x5.png", "img 5x5.svg", "img 7x7.png", "img 8x8.png", "img 9x9.png", "lobster-two.font.json", "lobster-two_5.9.1_400-normal_latin.woff2"]);
   expect(readFileSync(join(files.folder("ada"), keptNames().find((name) => name.endsWith(".svg"))!), "utf8")).toBe(svg(5));
 });

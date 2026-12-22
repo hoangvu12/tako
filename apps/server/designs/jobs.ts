@@ -65,7 +65,7 @@ export class DesignJobs {
 
   #end(job: DesignJob): void {
     this.#open.delete(keyOf(job));
-    this.#deps.ended(job);
+    try { this.#deps.ended(job); } catch (error) { console.warn(`designs: the cards in ${job.chat} weren't ended: ${(error as Error).message}`); }
     job.over();
   }
 

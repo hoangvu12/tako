@@ -16,6 +16,7 @@ import type { Views } from "../designs/views.ts";
 import type { DesignWriter } from "../designs/writer.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import type { ActionDecision } from "../host/dusk-actions.ts";
+import { recordsText } from "../records-block.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const DESIGNS_INTERNAL = "/api/internal/designs";
@@ -93,8 +94,9 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
       if ("error" in whose) return refused(403, whose.error);
       const owner = "name" in whose && whose.id !== botId ? whose.name : null;
       const has = owner ? `${owner} has` : "You have";
+      const shown = (words: string) => (owner && words ? recordsText(`${owner}'s Designs`, words, Infinity) : words);
       const all = store.list(whose.id);
-      if (!designId) return answered({ text: all.length ? `${owner ? `Designs of ${owner}, newest` : "Newest"} first ${COLUMNS}\n${all.map(listLine).join("\n")}` : `${has} no Designs yet.` });
+      if (!designId) return answered({ text: all.length ? `${owner ? `Designs of ${owner}, newest` : "Newest"} first ${COLUMNS}\n${shown(all.map(listLine).join("\n"))}` : `${has} no Designs yet.` });
       const [meant, ...others] = meantBy(designId, all);
       if (!meant) return refused(404, `${has} no Design with the id or name ${JSON.stringify(designId)}. Without design, read_design lists ${owner ? "them" : "yours"}.`);
       if (others.length) return refused(409, `${has} ${others.length + 1} Designs named ${JSON.stringify(meant.name)}. Read the one you mean by its id ${COLUMNS}\n${[meant, ...others].map(listLine).join("\n")}`);
@@ -103,11 +105,11 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
       const node = text(body.node);
       if (body.show === "picture") {
         const seen = await views.pictures(call, store.bytes(whose.id, meant.id)!, [node ?? null]);
-        return answered({ text: `${about}\n${seen.text}`, images: seen.images });
+        return answered({ text: `${about}\n${shown(seen.text)}`, images: seen.images });
       }
       const read = body.show === "sizes" ? await views.sizes(store.bytes(whose.id, meant.id)!, node) : nodesIn(store.design(whose.id, meant.id)!, node);
       if ("problem" in read) return refused(404, read.problem);
-      return answered({ text: `${about}${body.show === "sizes" ? `; ${SIZES_KEY}` : ""}\n${read.text}` });
+      return answered({ text: `${about}${body.show === "sizes" ? `; ${SIZES_KEY}` : ""}\n${shown(read.text)}` });
     }
 
     if (call.where === "room") return refused(409, "Drawing doesn't work in a room. Offer to do it in your own chat with the person.");
