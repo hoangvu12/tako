@@ -82,3 +82,12 @@ it("in a group chat whose device is offline, keeps the messages, turns the quest
   expect(lines.map((line) => line.textContent)).toEqual(["laptop-c is offline. You can write to Field desk once it's back."]);
   expect([...host.querySelectorAll("textarea")].filter((field) => !field.closest("fieldset:disabled"))).toEqual([]);
 });
+
+it.each([[false, true], [true, false]])("in a paired desktop's chat header, offline %s: the model can be changed and the reply stopped: %s", async (deviceOffline, works) => {
+  vi.stubGlobal("duskDesktop", { remoteClient: { active: true } });
+  const bot: Bot = { id: "bot", threadId: "thread", name: "Juniper", title: "", description: "", color: "green", ...away, deviceOffline, busy: true,
+    modelSelection: { instanceId: "fake", model: "fake" }, notifications: true, unread: false, messages: [] };
+  const host = await draw(createElement(OnBotDevice, { of: bot, children: createElement(ChatView, { bot }) }), { bots: [bot], selectedId: bot.id });
+  expect(usable(host.querySelector<HTMLButtonElement>("[data-tour=model]")!)).toBe(works);
+  expect(host.querySelector('[title="Stop this turn"]') !== null).toBe(works);
+});

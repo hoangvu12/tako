@@ -19,7 +19,8 @@ import { friendlyError } from "@/lib/plain-error";
 export function useLimitResetContinue(botId: string | undefined, threadId: string | undefined, resetsAt: number | undefined) {
   const { dispatch } = useStore();
   const [state, setState] = useState<"idle" | "working" | "set">("idle");
-  if (!botId || !threadId || !resetsAt || resetsAt <= Date.now() || state === "set") return undefined;
+  const offline = useOtherDevice()?.offline;
+  if (offline || !botId || !threadId || !resetsAt || resetsAt <= Date.now() || state === "set") return undefined;
   return {
     label: t("chat.limit.continueAt", { time: resetTime(resetsAt) }),
     onClick: () => {

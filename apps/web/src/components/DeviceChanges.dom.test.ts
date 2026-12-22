@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { useConfigSaver } from "@/lib/config-saver";
 import { setLocale } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
-import { BotEditorStore, initialState, type Action, type AppState, type Bot, type Group } from "@/state/store";
+import { BotEditorStore, initialState, useStore, type Action, type AppState, type Bot, type Group, type Message } from "@/state/store";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FromOwner } from "./FromOwner";
@@ -14,7 +15,15 @@ import { GroupView } from "./GroupView";
 import { ManageMembersPanel } from "./ManageMembersPanel";
 import { OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
+import { AvatarImageGenerator } from "./AvatarImageGenerator";
+import { SecretRequestCard } from "./SecretRequestCard";
+import { BotContextMenu } from "./SidebarBotMenu";
 import { NewRoomPanel } from "./SidebarNewRoomPanel";
+import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
+import { RoomContextMenu } from "./SidebarRoomMenu";
+import { SidebarThreadRow } from "./SidebarThreadRow";
+import { VoicePicker } from "./VoicePicker";
+import { PanelHero } from "./bot-panel/PanelHero";
 import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
 import { useBotApps } from "./bot-settings/useBotApps";
 import { WebhookEditor } from "./WebhookTrigger";
@@ -77,18 +86,58 @@ async function type(field: HTMLInputElement, value: string) {
 
 it("saves a shared browser profile, and reads its sign-ins, on the device of the bot it was opened from", async () => {
   answers["GET /api/config"] = { browserProfiles: [{ id: "work", name: "Work" }] };
-  answers["PATCH /api/config"] = answers["GET /api/config"];
+  answers["PUT /api/config"] = answers["GET /api/config"];
   answers["GET /api/browser-sites"] = { running: false, sites: [] };
   await show(createElement(OnBotDevice, { of: juniper, children: createElement(BrowserProfilesManager, { bot: { ...juniper, browserProfile: "work" } }) }), { bots: [{ ...juniper, browserProfile: "work" }] });
   asked = [];
   await type(document.querySelector<HTMLInputElement>("form input")!, "Research");
   await press("Create profile");
-  expect(asked.filter((ask) => ask.startsWith("PATCH"))).toEqual(["PATCH /api/config?onDevice=laptop-c"]);
+  expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual(["PUT /api/config?onDevice=laptop-c"]);
   await act(async () => { for (const one of document.querySelectorAll("details")) { one.open = true; one.dispatchEvent(new Event("toggle")); } });
   await settle();
   const sites = asked.filter((ask) => ask.includes("/api/browser-sites"));
   expect(sites.length).toBeGreaterThan(0);
   for (const ask of sites) expect(ask).toContain("onDevice=laptop-c");
+});
+
+describe("settings saved from a bot's screen", () => {
+  const inScreen = (children: ReactNode) => createElement(OnBotDevice, { of: juniper, children });
+  const saves = () => asked.filter((ask) => /^(PUT|PATCH) |seal-key/.test(ask));
+
+  it("a picture generator is chosen on the bot's device", async () => {
+    answers["GET /api/config"] = answers["PUT /api/config"] = { imageGen: { provider: "openai", configured: true } };
+    await show(inScreen(createElement(AvatarImageGenerator, { botLabel: "Juniper", disabled: false, generating: false, onGenerate: async () => {}, onSavingChange() {} })));
+    const choice = document.querySelector("select")!;
+    await act(async () => { choice.value = "xai"; choice.dispatchEvent(new Event("change", { bubbles: true })); });
+    await settle();
+    expect(saves()).toEqual(["PUT /api/config?onDevice=laptop-c"]);
+  });
+
+  it("a key the bot asks for in chat is sealed for the bot's device, and never kept in this computer's store", async () => {
+    const setCredential = vi.fn();
+    window.duskDesktop = { setCredential } as unknown as typeof window.duskDesktop;
+    const message = { id: "ask", role: "bot", kind: "secret", at: 1, text: "", secret: { target: "openaiImageApiKey", label: "OpenAI API key", description: "", placeholder: "", helpUrl: "", requestKey: "k" } } as unknown as Message;
+    await show(inScreen(createElement(SecretRequestCard, { botId: juniper.id, threadId: juniper.threadId, message })));
+    await type(document.querySelector<HTMLInputElement>("input[type=password]")!, "sk-test");
+    await press("Save securely");
+    expect(saves()).toEqual(["GET /api/seal-key?onDevice=laptop-c"]);
+    expect(setCredential).not.toHaveBeenCalled();
+  });
+
+  it("the person's own voice is saved here, and the bot's device keeps the settings it had", async () => {
+    answers["GET /api/config?onDevice=laptop-c"] = { imageGen: { provider: "xai" } };
+    answers["PUT /api/config"] = { tts: { provider: "fish" }, imageGen: { provider: "openai" } };
+    function Voice() {
+      const { state, dispatch } = useStore();
+      const { save } = useConfigSaver(dispatch);
+      return createElement("button", { onClick: () => void save({ tts: { provider: "fish" } }) }, state.config?.imageGen?.provider ?? "unread");
+    }
+    await show(inScreen(createElement(Voice)), { config: { tts: { provider: "openai" } } as AppState["config"] });
+    await press("xai");
+    expect(saves()).toEqual(["PUT /api/config"]);
+    expect(text()).toBe("xai");
+    expect(dispatched).toContainEqual(expect.objectContaining({ type: "configStatus", config: answers["PUT /api/config"] }));
+  });
 });
 
 describe("what was open in a bot's screen when its device went offline", () => {
@@ -168,6 +217,60 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(document.querySelector("[role=listbox]")).not.toBeNull();
     await show(inScreen(away, menu));
     await vi.waitFor(async () => { await settle(50); expect(document.querySelector("[role=listbox]")).toBeNull(); });
+  });
+
+  const thread = { threadId: "thread", title: "Plans", createdAt: 1 };
+  it.each<[string, () => ReactNode, string]>([
+    ["a thread's menu", () => createElement(SidebarThreadRow, { task: thread, ownerId: juniper.id, current: true, now: "", locale: "en", onSelect() {}, onRename() {}, onDelete() {} } as unknown as Parameters<typeof SidebarThreadRow>[0]), "[data-thread-overlay]"],
+    ["a … menu", () => createElement(SidebarPopoverMenu, { items: [{ key: "a", label: "Remove", onSelect() {} }], ariaLabel: "More", renderTrigger: () => "More" }), "[role=menu]"],
+    ["a list of voices", () => createElement(VoicePicker, { value: "a", voices: [{ id: "a", label: "First" }, { id: "b", label: "Second" }], loading: false, query: "", onQuery() {}, onPick() {}, defaultLabel: "Default", ariaLabel: "Voice" }), "[role=listbox]"],
+  ])("%s closes", async (_name, menu, opened) => {
+    await show(inScreen(juniper, menu()));
+    await click(document.querySelector<HTMLElement>("button[aria-expanded]")!);
+    expect(document.querySelector(opened)).not.toBeNull();
+    await show(inScreen(away, menu()));
+    await vi.waitFor(async () => { await settle(50); expect(document.querySelector(opened)).toBeNull(); });
+  });
+
+  it("the avatar editor closes, and doesn't open until the device is back", async () => {
+    function Hero({ bot }: { bot: Bot }) {
+      const [open, setOpen] = useState(false);
+      return createElement(PanelHero, { bot, patch() {}, editorOpen: open, onToggleEditor: () => setOpen((was) => !was) });
+    }
+    const editor = () => button("Edit bot avatar");
+    await show(inScreen(juniper, createElement(Hero, { bot: juniper })));
+    await click(editor());
+    expect(editor().getAttribute("aria-expanded")).toBe("true");
+    await show(inScreen(away, createElement(Hero, { bot: away })));
+    expect(editor().getAttribute("aria-expanded")).toBe("false");
+    await click(editor());
+    expect(editor().getAttribute("aria-expanded")).toBe("false");
+    await show(inScreen(juniper, createElement(Hero, { bot: juniper })));
+    await click(editor());
+    expect(editor().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("a bot's sidebar menu says why, and keeps only what works without its device", async () => {
+    const menu = createElement(BotContextMenu, { menu: { botId: juniper.id, x: 0, y: 0 } as Parameters<typeof BotContextMenu>[0]["menu"], onClose() {}, onArchive() {}, onDelete() {}, onRename() {} });
+    const names = ["Pin", "Rename", "Delete", "Copy conversation ID", "Bot settings"];
+    const works = () => names.filter((name) => { const one = [...document.querySelectorAll("[data-bot-menu] button")].find((item) => item.textContent?.trim().startsWith(name)); return one && usable(one); });
+    await show(menu);
+    expect(works()).toEqual(names);
+    await show(menu, { bots: [atlas, away] });
+    expect(works()).toEqual(["Copy conversation ID", "Bot settings"]);
+    expect(text()).toContain("laptop-c is offline");
+  });
+
+  it("a group chat's sidebar menu says why, and still copies its ID", async () => {
+    const room = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], device: LAPTOP } as unknown as Group;
+    const menu = createElement(RoomContextMenu, { menu: { groupId: room.id, x: 0, y: 0 }, onClose() {}, onMoveToSection() {}, onDelete() {} });
+    const works = () => [...document.querySelectorAll("[data-room-menu] button")].filter(usable).length;
+    await show(menu, { groups: [room] });
+    expect(works()).toBe(5);
+    await show(menu, { groups: [{ ...room, deviceOffline: true }] });
+    expect(works()).toBe(1);
+    expect(usable(button("Copy conversation ID"))).toBe(true);
+    expect(text()).toContain("laptop-c is offline");
   });
 
   it("a routine on the phone can't be run or copied", async () => {

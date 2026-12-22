@@ -40,6 +40,15 @@ it("marks a bot whose device is offline the way the sidebar does, and names the 
   expect(home.row("Atlas")?.querySelector("[data-testid=offline-mark]")).toBeNull();
 });
 
+it("holds back what a bot's offline device would have to save, and still opens its profile", async () => {
+  const home = mountHome([bot("here", "Atlas"), bot("away", "Juniper", { device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: true, fromIndex: true })]);
+  const usable = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menu] button")].filter((one) => !one.disabled).map((one) => one.textContent);
+  await act(async () => { home.row("Juniper")!.querySelector("button")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  await vi.waitFor(() => expect(usable()).toContain("Profile"));
+  expect(usable()).not.toContain("Pin");
+  expect(usable()).not.toContain("Mark as unread");
+});
+
 it("says once at the top that Home can't be reached while the shared list has a gap, and stops when it closes", () => {
   const home = mountHome([bot("here", "Atlas")]);
   const notice = () => home.host.querySelector("[role=status][data-home-shared-list]");

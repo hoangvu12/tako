@@ -1315,7 +1315,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           data-chathead-controls
           className={cn("flex shrink-0 items-center gap-2", !phone && HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].controls)}
         >
-          {!simpleHead && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
+          {!simpleHead && !bot.deviceOffline && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
             <button
               onClick={() => dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId })}
               className={cn(
@@ -1330,7 +1330,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           )}
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
           {/* Simple mode chooses the model in the bot panel's Details, as its header is the bot's pill alone. */}
-          {!phone && !simpleHead && <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} />}
+          {!phone && !simpleHead && <OffWhileOffline><ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} /></OffWhileOffline>}
           {liveCallEnabled() && <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)} />}
           {/* Grok's header is the bot's pill alone: the pill opens the panel, whose Computer tab shows the bot's screen. */}
           {!phoneMenu && !simpleHead && <button

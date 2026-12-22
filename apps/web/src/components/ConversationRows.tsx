@@ -10,6 +10,7 @@ import { useLongPress } from "@/mobile/ContextMenu";
 import { askConfirm } from "./ConfirmDialog";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { useHeldMenuMotion } from "./MenuMotion";
+import { useCloseWhenOff } from "./OfflineDevice";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "./SidebarThreadRow"; import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
 
 interface ConversationRowsProps {
@@ -73,6 +74,7 @@ function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete,
   const archive = !conversation.main ? onArchive : undefined;
   const hasMenu = Boolean(onDelete || rename || archive);
   const rowMenuMotion = useHeldMenuMotion(rowMenu);
+  useCloseWhenOff(rowMenu !== null, () => setRowMenu(null));
   const label = conversationLabel(conversation);
   const stamped = stampClock(conversation.at, now);
   const ago = conversation.at > 0 ? threadUpdatedLabel(conversation.at, stamped ?? now) : "";

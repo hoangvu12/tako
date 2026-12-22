@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, type Rea
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
-import type { Message } from "@/state/store";
+import type { Bot, Group, Message } from "@/state/store";
 import { CloudOff } from "../icons";
 
 export function OfflineLine({ name }: { name: string }) {
@@ -19,6 +19,10 @@ export function OfflineText({ name, device }: { name: string; device: string }) 
       <span className="min-w-0">{t("otherDevice.offline.settings", { name, device })}</span>
     </p>
   );
+}
+
+export function OfflineInMenu({ of }: { of: Pick<Bot | Group, "device"> }) {
+  return <p role="status" className="m-0 px-2 py-1.5 text-[12px] leading-4 text-ink-secondary">{t("otherDevice.offline.row", { device: of.device?.name ?? "" })}</p>;
 }
 
 const ASKS: ReadonlySet<Message["kind"]> = new Set(["options", "secret", "signin", "connector", "ui"]);

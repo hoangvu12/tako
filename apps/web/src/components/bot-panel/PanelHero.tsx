@@ -7,6 +7,7 @@ import { BOT_PROFILE_LIMITS } from "../../../../../packages/shared/bot-profile";
 import { BotAvatar } from "../Avatar";
 import { useBotMarkState } from "../mascot-presence";
 import { Icon } from "../Icon";
+import { useCloseWhenOff } from "../OfflineDevice";
 import type { BotPatch } from "../bot-settings/useBotSettingsDerived";
 
 /** Grok's inline fields: no frame of their own, a 10% ink wash on hover, a 1px focus border while focused or editing. */
@@ -65,6 +66,7 @@ export function PanelHero({ bot, patch, editorOpen, onToggleEditor }: {
     const next = value.trim();
     if (next && next !== bot.name) patch({ name: next });
   });
+  useCloseWhenOff(editorOpen, onToggleEditor);
   // grok's mascot looks at the pointer, so while the avatar is hovered its eyes sit low and centred, clear of the pencil
   const [hovered, setHovered] = useState(false);
   const markState = useBotMarkState(bot);

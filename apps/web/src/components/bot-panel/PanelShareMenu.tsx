@@ -100,6 +100,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
               <span className="absolute bottom-0.5 left-0.5 flex"><BotAvatar bot={bot} size={20} animated={false} trackPointer={false} /></span>
             </span>
           ),
+          disabled: bot.deviceOffline,
           onSelect: () => dispatch({ type: "duplicateBot", botId: bot.id }),
         },
     ...items.filter((item) => SHARE_KEYS.includes(item.key)).map((item): Entry => ({

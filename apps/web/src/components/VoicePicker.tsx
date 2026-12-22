@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
+import { useCloseWhenOff } from "./OfflineDevice";
 
 export interface PickerVoice {
   id: string;
@@ -124,6 +125,7 @@ export function VoicePicker({
     onQuery("");
     if (refocus) triggerRef.current?.focus();
   };
+  useCloseWhenOff(open, close);
   const pick = (voice: PickerVoice | undefined) => {
     if (!voice || loading) return;
     onPick(voice);
