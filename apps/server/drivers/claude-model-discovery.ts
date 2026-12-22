@@ -66,6 +66,10 @@ async function probeClaudeModels(cli: string, env: NodeJS.ProcessEnv): Promise<C
 
 const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : undefined;
 const isAlias = (id: string) => ALIASES.has(id.replace(/\[1m\]$/i, ""));
+const concreteId = (entry: ClaudeListedModel) => {
+  const named = text(entry.resolvedModel) ?? text(entry.value);
+  return named && !isAlias(named) ? named : undefined;
+};
 const snapshotBase = (id: string) => /^(.+)-\d{8}$/.exec(id)?.[1];
 const family = (id: string) => id.split("-").find((token) => FAMILIES.includes(token));
 const claudeLabel = (label: string) => /^claude\b/i.test(label) ? label : `Claude ${label}`;
@@ -84,8 +88,8 @@ function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeLi
   const options = [...catalog.options];
   const has = (id: string) => options.some((option) => option.id === id);
   for (const entry of listed) {
-    const named = text(entry.resolvedModel) ?? text(entry.value);
-    if (!named || isAlias(named)) continue;
+    const named = concreteId(entry);
+    if (!named) continue;
     const base = snapshotBase(named);
     const id = base && has(base) ? base : named;
     if (has(id)) continue;
@@ -112,7 +116,8 @@ export function claudeModelList(cli: string, env: NodeJS.ProcessEnv, configured:
     read,
     remember(catalog: ModelCatalog): void { lastListed ??= listedClaudeModelsOf(catalog); },
     async probe(): Promise<{ catalog: ModelCatalog | null; listed: boolean }> {
-      const listed = await probeClaudeModels(cli, env);
+      const answer = await probeClaudeModels(cli, env);
+      const listed = answer?.some((entry) => concreteId(entry)) ? answer : null;
       if (listed) lastListed = listed;
       return { catalog: await read(), listed: listed !== null };
     },
