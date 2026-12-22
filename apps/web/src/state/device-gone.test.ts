@@ -26,6 +26,7 @@ class FixtureEventSource {
 let store: ReturnType<typeof useStore>;
 let root: Root;
 let frames: number;
+let listed: { bots: object[]; groups: object[] };
 let answerDelete: (response: Response) => void;
 const closed = vi.fn(), ownerGone = vi.fn();
 
@@ -49,12 +50,13 @@ beforeEach(() => {
   setLocale("en");
   localStorage.clear();
   frames = 0;
+  listed = { bots, groups };
   closed.mockClear();
   ownerGone.mockClear();
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => init?.method === "DELETE"
     ? new Promise<Response>((resolve) => { answerDelete = resolve; })
-    : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/threads/") ? page : path.startsWith("/api/transcripts") ? { threads: [...bots, ...groups].map(({ threadId }) => ({ threadId, ...page })) } : path.startsWith("/api/bots?") ? { bots, groups } : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {}))));
+    : Promise.resolve(new Response(JSON.stringify(path.startsWith("/api/threads/") ? page : path.startsWith("/api/transcripts") ? { threads: [...bots, ...groups].map(({ threadId }) => ({ threadId, ...page })) } : path.startsWith("/api/bots?") ? listed : path.startsWith("/api/routines") ? { routines: [], runs: [] } : path.startsWith("/api/webhooks") ? { webhooks: [], attempts: [] } : path.startsWith("/api/instances") ? { instances: [] } : {}))));
 });
 afterEach(async () => { await act(async () => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
@@ -78,6 +80,46 @@ it.each([
   await send(back);
   const messages = () => [...store.state.bots, ...store.state.groups].find((one) => one.id === id)!.messages;
   await vi.waitFor(async () => { await settle(); expect(messages()).toMatchObject([{ text: "Kept on the laptop" }]); });
+});
+
+it.each([
+  ["bot", "away", { kind: "bot.deleted", botId: "away" }],
+  ["group", "desk", { kind: "group.deleted", groupId: "desk" }],
+])("closes the open panel of a %s whose device is gone instead of showing the next bot's", async (_kind, id, frame) => {
+  await start();
+  await dispatch({ type: "select", id });
+  await dispatch({ type: "toggleSettings", open: true });
+  await send(frame);
+  expect(store.state.settingsOpen).toBe(false);
+});
+
+it("closes the panel of a bot that was gone when the app came back", async () => {
+  await start();
+  await dispatch({ type: "select", id: "away" });
+  await dispatch({ type: "toggleSettings", open: true });
+  listed = { bots: bots.slice(1), groups: [] };
+  await send({ kind: "hello", resumed: false, cursor: "run:0" });
+  await vi.waitFor(async () => { await settle(); expect(store.state.selectedId).toBe("here"); });
+  expect(store.state.settingsOpen).toBe(false);
+});
+
+it("keeps the panel of another bot open", async () => {
+  await start();
+  await dispatch({ type: "select", id: "here" });
+  await dispatch({ type: "toggleSettings", open: true });
+  await send({ kind: "bot.deleted", botId: "away" });
+  expect(store.state).toMatchObject({ selectedId: "here", settingsOpen: true });
+});
+
+it("opens no chat when only a hidden bot is left, and the next one that comes back", async () => {
+  await start();
+  await dispatch({ type: "select", id: "here" });
+  await send({ kind: "bot.deleted", botId: "away" });
+  await send({ kind: "bot.deleted", botId: "here" });
+  expect(store.state.bots.map((bot) => bot.id)).toEqual(["hidden"]);
+  expect(store.state.selectedId).toBe("");
+  await send({ kind: "bot", bot: bots[0] });
+  expect(store.state.selectedId).toBe("away");
 });
 
 it("does not land on a hidden bot", async () => {

@@ -4,7 +4,7 @@ import { copyMessage } from "@/lib/message-copy";
 import type { ConfigStatus, Group, Message, useStore } from "@/state/store";
 import { ACTION_ICON, type MessageMenuItem } from "@/components/MessageActions";
 import { useSpeakAction } from "@/components/SpeakButton";
-import { askConfirm } from "./ConfirmDialog";
+import { useAskOnBotDevice } from "./AskConfirm";
 
 export type PinAction = { pinned: boolean; onToggle: () => void; hint?: string };
 
@@ -42,14 +42,17 @@ function truncateItem(onTruncate: (() => void) | undefined): MessageMenuItem[] {
     label: t("chat.deleteFromHere"),
     title: t("chat.deleteFromHereHint"),
     idleOnly: true,
-    onSelect: () => {
-      void askConfirm({
-        title: t("chat.deleteFromHereConfirmTitle"),
-        body: t("chat.deleteFromHereConfirmBody"),
-        confirmLabel: t("common.delete"),
-      }).then((ok) => { if (ok) onTruncate(); });
-    },
+    onSelect: onTruncate,
   }];
+}
+
+export function useAskedTruncate(truncate: (() => void) | undefined): (() => void) | undefined {
+  const askConfirm = useAskOnBotDevice();
+  return truncate && (() => void askConfirm({
+    title: t("chat.deleteFromHereConfirmTitle"),
+    body: t("chat.deleteFromHereConfirmBody"),
+    confirmLabel: t("common.delete"),
+  }).then((confirmed) => { if (confirmed) truncate(); }));
 }
 
 export function useBotMessageMenu({

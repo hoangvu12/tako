@@ -1165,7 +1165,7 @@ export function Sidebar({ open, onClose }: {
           }}
         />
       <ConfirmDialog
-        open={deletingRoom !== undefined}
+        open={deletingRoom !== undefined} offWithDeviceOf={deletingRoom}
         {...roomDeleteCopy(deletingRoom ?? { name: "" })}
         returnFocusRef={sidebarRef}
         onCancel={() => setDeletingRoomId(null)}

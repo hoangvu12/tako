@@ -882,6 +882,10 @@ function dismissOnboardingCard(state: AppState, botId: string): AppState {
 }
 
 export type LostRow = { name: string; device: string };
+function closePanelAndSelectNext(state: AppState, id: string, bots: readonly Bot[]): Partial<AppState> {
+  return state.selectedId === id ? { selectedId: firstShownId(bots), settingsOpen: false } : {};
+}
+const firstShownId = (bots: readonly Bot[]): string => bots.find((bot) => !bot.hidden)?.id ?? "";
 const lostRow = (row: Bot | Group | undefined): LostRow | undefined => row?.device && { name: row.name, device: row.device.name };
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -902,7 +906,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const resume = action.resumeId;
       const resumed =
         resume && (action.bots.some((b) => b.id === resume && !b.hidden) || action.groups.some((g) => g.id === resume)) ? resume : "";
-      const selectedId = state.selectedId && known(state.selectedId) ? state.selectedId : resumed || (action.bots[0]?.id ?? "");
+      const selectedId = state.selectedId && known(state.selectedId) ? state.selectedId : resumed || firstShownId(action.bots);
       const hydrated = {
         ...state,
         bots: action.bots.map((sent) => {
@@ -926,6 +930,7 @@ export function reducer(state: AppState, action: Action): AppState {
         lostRows: { ...state.lostRows, ...Object.fromEntries([...state.bots, ...state.groups].filter(({ id }) => !known(id) && !state.deletingBots[id]).map((row) => [row.id, lostRow(row)])) },
         computerControl: action.computerControl,
         selectedId,
+        settingsOpen: state.settingsOpen && (!state.selectedId || selectedId === state.selectedId),
         hydrated: true as const, source: "fresh" as const,
         loadFailed: undefined,
         loadWaking: undefined,
@@ -1099,8 +1104,7 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case "groupDeleted": {
       const groups = state.groups.filter((g) => g.id !== action.groupId);
-      const selectedId = state.selectedId === action.groupId ? ((state.bots.find((b) => !b.hidden) ?? state.bots[0])?.id ?? "") : state.selectedId;
-      return { ...state, lostRows: { ...state.lostRows, [action.groupId]: action.lost }, groups, selectedId };
+      return { ...state, ...closePanelAndSelectNext(state, action.groupId, state.bots), lostRows: { ...state.lostRows, [action.groupId]: action.lost }, groups };
     }
     case "instances":
       return { ...state, instances: action.instances };
@@ -1189,10 +1193,8 @@ export function reducer(state: AppState, action: Action): AppState {
       }, action.bot.id, "arrive");
     case "deleteBot": {
       const bots = state.bots.filter((b) => b.id !== action.botId);
-      const selectedId =
-        state.selectedId === action.botId ? (bots.find((b) => !b.hidden)?.id ?? bots[0]?.id ?? "") : state.selectedId;
       const { [action.botId]: _deleted, ...deletingBots } = state.deletingBots;
-      return reconcileModelVariantSessions({ ...state, lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, selectedId, deletingBots });
+      return reconcileModelVariantSessions({ ...state, ...closePanelAndSelectNext(state, action.botId, bots), lostRows: { ...state.lostRows, [action.botId]: action.lost }, bots, deletingBots });
     }
     case "botDeletionPending": {
       if (action.on) {
@@ -1210,6 +1212,7 @@ export function reducer(state: AppState, action: Action): AppState {
       if (!before) {
         const added = {
           ...state,
+          selectedId: state.selectedId || (state.hydrated ? firstShownId([action.bot as Bot]) : ""),
           bots: [{ ...action.bot, messages: action.bot.messages ?? [], ...(action.bot.device && !action.bot.messages ? { transcriptLoaded: false } : {}) }, ...state.bots],
         };
         return reconcileSnapshotQueues(added, [action.bot]);

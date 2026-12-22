@@ -146,7 +146,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useNoteConnectedAis(state.instances);
   const loading = loadingLine({ connected: state.connected, hydrated: state.hydrated === true, developer: import.meta.env.DEV, unreachable });
   const group = state.groups.find((g) => g.id === state.selectedId);
-  const bot = group ? undefined : (state.bots.find((b) => b.id === state.selectedId) ?? state.bots[0]);
+  const bot = group ? undefined : (state.bots.find((b) => b.id === state.selectedId) ?? state.bots.find((b) => !b.hidden));
   useOwnerRecord("bot", bot);
   const macFrom = useMacEmpty();
   const [macPrompt, dismissMacPrompt] = useMacEmptyPrompt(macFrom);

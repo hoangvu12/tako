@@ -8,6 +8,8 @@ import { setLocale } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
 import { BotEditorStore, initialState, useStore, type Action, type AppState, type Bot, type Group, type Message } from "@/state/store";
+import { botConfirmProps } from "./ArchivedBotsPanel";
+import { useAskOnBotDevice } from "./AskConfirm";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FromOwner } from "./FromOwner";
@@ -208,6 +210,54 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(onConfirm).not.toHaveBeenCalled();
     await press("Cancel");
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("deleting a shared browser profile can be called off but not confirmed", async () => {
+    answers["GET /api/config"] = { browserProfiles: [{ id: "work", name: "Work" }, { id: "spare", name: "Spare" }] };
+    const profiles = (bot: Bot) => createElement(OnBotDevice, { of: bot, children: createElement(OffWhileOffline, { children: createElement(BrowserProfilesManager, { bot }) }) });
+    await show(profiles(juniper));
+    await press("Delete Spare");
+    await show(profiles(away), { bots: [away] });
+    asked = [];
+    const question = document.querySelector("[role=alertdialog]")!;
+    const [cancel, confirm] = question.querySelectorAll("button");
+    expect(question.textContent).toContain("laptop-c is offline");
+    await click(confirm!);
+    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([]);
+    await click(cancel!);
+    await vi.waitFor(async () => { await settle(50); expect(document.querySelector("[role=alertdialog]")).toBeNull(); });
+    expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual([]);
+  });
+
+  it("a question is called off when the screen moves to another device's bot", async () => {
+    const heard = vi.fn();
+    function Asks() {
+      const ask = useAskOnBotDevice();
+      return createElement("button", { onClick: () => void ask({ title: "Start over?", confirmLabel: "Start over" }).then(heard) }, "Ask");
+    }
+    const screen = (of: Bot) => createElement(OnBotDevice, { of, children: createElement(Asks) });
+    await show(screen(juniper));
+    await press("Ask");
+    expect(text()).toContain("Start over?");
+    await show(screen({ ...juniper, id: "rowan", device: SERVER }));
+    expect(heard.mock.calls).toEqual([[false]]);
+    expect(text()).not.toContain("Start over?");
+    await press("Ask");
+    await press("Start over");
+    expect(heard.mock.calls).toEqual([[false], [true]]);
+  });
+
+  it("deleting the bot from the list can't be confirmed", async () => {
+    const remove = vi.fn();
+    const question = (bots: Bot[]) => createElement(ConfirmDialog, { ...botConfirmProps({ kind: "delete", bot: juniper }, bots, { archive() {}, remove, archiveInstead() {} }), onCancel() {} });
+    await show(question([atlas, away]));
+    expect(text()).toContain("laptop-c is offline");
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!;
+    await click(confirm);
+    expect(remove).not.toHaveBeenCalled();
+    await show(question([atlas, juniper]));
+    await click(confirm);
+    expect(remove).toHaveBeenCalledOnce();
   });
 
   it("a menu closes", async () => {

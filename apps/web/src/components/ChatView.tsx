@@ -7,7 +7,7 @@ import { ChevronRight, Monitor, RefreshCw, Square, Webhook } from "../icons";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { ChatBusyContext, MESSAGE_ROW, MessageActions, messageActionClass, ReplyAction } from "@/components/MessageActions";
 import { ReactAction, ReactionChips } from "@/components/Reactions";
-import { copyItem, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
+import { copyItem, useAskedTruncate, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { localSystemVoiceActive } from "@/lib/local-voice";
 import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
@@ -390,8 +390,8 @@ const Bubble = memo(function Bubble({
   const speaking = speech.messageId === message.id && speech.status !== "idle";
   const rawText = peer ? peer.body : (message.text ?? "");
   const text = user ? rawText : botTextForDisplay(rawText);
-  const truncate = canReact && message.kind === "text" && message.parentId && !message.id.startsWith("optimistic-")
-    ? () => dispatch({ type: "truncateFrom", botId, threadId, messageId: message.id }) : undefined;
+  const truncate = useAskedTruncate(canReact && message.kind === "text" && message.parentId && !message.id.startsWith("optimistic-")
+    ? () => dispatch({ type: "truncateFrom", botId, threadId, messageId: message.id }) : undefined);
   const botMenu = useBotMessageMenu({
     text,
     botId,

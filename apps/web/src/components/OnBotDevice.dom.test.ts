@@ -155,10 +155,10 @@ describe("a model for all bots", () => {
     expect(writes.some((write) => write.includes("moss") || write.includes("server-a"))).toBe(false);
   });
 
-  it("shows the pressed model as busy until a slow device answers, and takes no second pick meanwhile", async () => {
+  it("shows the pressed model as busy until a slow device answers, and turns the other choices off meanwhile", async () => {
     await pickForAll([atlas, near]);
     expect(row("new-model")!.getAttribute("aria-busy")).toBe("true");
-    await press("newer-model");
+    expect(row("newer-model")!.closest("fieldset:disabled")).not.toBeNull();
     expect(models()).toEqual({ Atlas: "old-model", Juniper: "old-model" });
     laptopAnswers();
     await vi.waitFor(async () => { await settle(); expect(models()).toEqual({ Atlas: "new-model", Juniper: "new-model" }); });
@@ -196,6 +196,15 @@ describe("a model for all bots", () => {
     await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Not changed: Atlas, Juniper. Still working on something."); });
     expect(document.body.textContent).not.toMatch(/now uses? |Every bot/);
     expect(document.body.textContent!.includes("New bots don't start on it.")).toBe(settings.length > 0);
+  });
+
+  it("carries on after the menu is closed with Escape, and still says what changed", async () => {
+    await pickForAll([atlas, near]);
+    await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    await vi.waitFor(async () => { await settle(); expect(row("new-model")).toBeUndefined(); });
+    laptopAnswers();
+    await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toMatch(/2 bots|Every bot|All 2 bots/); });
+    expect(models()).toEqual({ Atlas: "new-model", Juniper: "new-model" });
   });
 
   it("sends nothing once the bot it was opened from is deleted", async () => {

@@ -15,7 +15,7 @@ import { inputCls } from "./field";
 import { WriteCommandCard } from "./WriteCommandCard";
 import { Select } from "../Select";
 import { friendlyError } from "@/lib/plain-error";
-import { askConfirm } from "../ConfirmDialog";
+import { useAskOnBotDevice } from "../AskConfirm";
 
 export interface ManagedSkill {
   name: string;
@@ -366,6 +366,7 @@ export function SkillReviewSheet({
 }
 
 export function SkillsSection({ bot }: { bot: Bot }) {
+  const askConfirm = useAskOnBotDevice();
   const { request: api } = useBotEditor();
   const { state } = useStore();
   const featureEnabled = skillAuthoringEnabled(state.config);

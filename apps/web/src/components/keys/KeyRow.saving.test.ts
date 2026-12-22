@@ -11,6 +11,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock("../ConfirmDialog", () => ({ askConfirm: fixture.ask }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
+  useContext: () => null,
   useState: (initial: unknown) => {
     const index = fixture.index++;
     if (!(index in fixture.values)) fixture.values[index] = initial;

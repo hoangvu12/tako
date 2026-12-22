@@ -47,6 +47,7 @@ export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | nu
   const chief = confirm?.kind === "delete" ? archivableChief(bots, confirm.bot.id) : undefined;
   return {
     open: confirm !== null,
+    offWithDeviceOf: bots.find((bot) => bot.id === confirm?.bot.id),
     ...(confirm ? botConfirmCopy(confirm.kind, confirm.bot.name, Boolean(chief)) : botConfirmCopy("archive", "")),
     alternative: chief ? { label: t("sidebar.confirm.archiveInstead"), onClick: () => act.archiveInstead(chief) } : undefined,
     onConfirm: () => {
@@ -267,6 +268,7 @@ export function ArchivedBotsPanel({
       </div>
       <ConfirmDialog
         open={pendingDelete !== null}
+        offWithDeviceOf={bots.find((bot) => pendingDelete !== "all" && bot.id === pendingDelete?.id)}
         {...(pendingDelete === "all"
           ? archivedDeleteAllCopy()
           : botConfirmCopy("delete", pendingDelete?.name ?? ""))}

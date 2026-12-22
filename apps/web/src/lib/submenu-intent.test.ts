@@ -28,7 +28,7 @@ describe("submenu hover intent", () => {
     const { intent, events } = setup();
     intent.enterRow("support", true, { x: 200, y: 150 });
     vi.advanceTimersByTime(90);
-    intent.leaveRow("support");
+    intent.closePanelAndSelectNext("support");
     intent.enterRow("settings", false, { x: 200, y: 184 });
     vi.advanceTimersByTime(1000);
     expect(events).toEqual([]);
@@ -113,7 +113,7 @@ describe("a slow diagonal path", () => {
     const { intent, events, dwellOpen } = setup();
     dwellOpen();
     intent.move({ x: 200, y: 150 }, true);
-    intent.leaveRow("support");
+    intent.closePanelAndSelectNext("support");
     intent.enterRow("settings", false, { x: 215, y: 170 });
     for (let i = 0; i < 6; i++) {
       vi.advanceTimersByTime(SUBMENU_GRACE_MS - 50);

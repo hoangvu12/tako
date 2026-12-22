@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
 import { useDeviceApi } from "@/lib/other-device";
 import { api, useStore, type Bot } from "@/state/store";
-import { askConfirm } from "./ConfirmDialog";
+import { useAskOnBotDevice } from "./AskConfirm";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ChromeRow, type BrowserNav, type BrowserTab } from "./browser/ChromeRow";
 import { MoreMenu } from "./browser/MoreMenu";
@@ -41,6 +41,7 @@ function tabsOf(value: unknown): BrowserTab[] {
  * hold: one of the same person's, when none of their views uses it or when they take it over here.
  */
 export function LiveBrowser({ bot, signIn }: { bot: Bot; signIn?: BrowserSignIn }) {
+  const askConfirm = useAskOnBotDevice();
   const { state } = useStore();
   const [fallback, setFallback] = useState(false);
   const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;

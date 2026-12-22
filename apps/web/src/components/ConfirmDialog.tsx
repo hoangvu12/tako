@@ -11,7 +11,8 @@ import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
 import { closesOnBack } from "@/mobile/Sheet";
 import { rowButtonCls, rowDangerCls, rowHintCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
-import { useOff } from "./OfflineDevice";
+import type { Bot, Group } from "@/state/store";
+import { useOff, useOffReason } from "./OfflineDevice";
 
 export type ConfirmTone = "danger" | "neutral";
 
@@ -28,6 +29,7 @@ export interface ConfirmDialogProps {
   /** A gentler way to the same end, offered beside the confirm button ("Archive instead"). */
   alternative?: { label: string; onClick: () => void };
   pending?: boolean;
+  offWithDeviceOf?: Pick<Bot | Group, "device" | "deviceOffline">;
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** Where it sits among open dialogs, when another one above the usual layer asked it. */
   layer?: string;
@@ -35,6 +37,12 @@ export interface ConfirmDialogProps {
   art?: ReactNode;
   /** Its way out has finished playing after `open` turned false. */
   onClosed?: () => void;
+}
+
+function useOffFor(of: ConfirmDialogProps["offWithDeviceOf"]): { off: boolean; reason: string | null } {
+  const around = useOff();
+  const reason = useOffReason();
+  return of?.deviceOffline ? { off: true, reason: t("otherDevice.offline.row", { device: of.device?.name ?? "" }) } : { off: around, reason };
 }
 
 /**
@@ -57,7 +65,7 @@ function NativeConfirmDialog(props: ConfirmDialogProps & { message: string }) {
   latest.current = props;
   const presented = useRef(false);
   const off = useRef(false);
-  off.current = useOff();
+  off.current = useOffFor(props.offWithDeviceOf).off;
 
   useEffect(() => {
     if (!open) {
@@ -102,7 +110,7 @@ function ConfirmDialogInner(props: ConfirmDialogProps) {
   const { open, onCancel, returnFocusRef } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
   const opensOn = useRef<HTMLButtonElement>(null);
-  const off = useOff();
+  const { off } = useOffFor(props.offWithDeviceOf);
   const opensOnCancel = (props.tone ?? "danger") === "danger";
   const cancelAction = useRef(onCancel);
   cancelAction.current = onCancel;
@@ -212,6 +220,7 @@ export function ConfirmDialogCard({
   animated = false,
   enter,
   art,
+  offWithDeviceOf,
 }: ConfirmDialogProps & {
   ref?: React.Ref<HTMLDivElement>;
   confirmRef?: React.Ref<HTMLButtonElement>;
@@ -221,7 +230,7 @@ export function ConfirmDialogCard({
   /** the way in and out it plays, in place of the stylesheet's way in */
   enter?: HTMLMotionProps<"div">;
 }) {
-  const off = useOff();
+  const { off, reason } = useOffFor(offWithDeviceOf);
   const danger = tone === "danger";
   const Root = animated ? SheetMotion : "div";
   const played = animated && enter ? { ...enter, "data-raw-dialog": "" } : {};
@@ -249,6 +258,7 @@ export function ConfirmDialogCard({
             {body}
           </div>
         )}
+        {reason && <p role="status" className={`m-0 ${rowHintCls}`}>{reason}</p>}
       </div>
       <div className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-3">
         <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={`${rowButtonCls} flex-1`}>

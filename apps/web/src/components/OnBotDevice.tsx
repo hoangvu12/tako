@@ -6,6 +6,7 @@ import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { api, StoreContext, useStore, type Action, type AppState, type Bot, type Group } from "@/state/store";
 import { StoreRefContext, type StoreRef } from "@/state/store-ref-context";
 import type { DevicesView } from "../../../../packages/shared/device-link";
+import { AsksOnDevice } from "./AskConfirm";
 import { BotEditorContext, useBotEditor } from "./bot-settings/BotEditorContext";
 import { DesktopContext, useDesktopCapabilities } from "./DesktopCapabilities";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
@@ -74,7 +75,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
         <StoreContext value={store}>
           <BotEditorContext value={bridge}>
             <DesktopContext value={capabilities}>
-              {children}
+              <AsksOnDevice of={of}>{children}</AsksOnDevice>
               {connecting && <ConnectAiDialog tested={null} onClose={() => setConnecting(false)} />}
               {settingsThere && <Toast text={t("otherDevice.settings", { device: name! })} onDone={() => setSettingsThere(false)} data-notice-toast="other-device" />}
             </DesktopContext>

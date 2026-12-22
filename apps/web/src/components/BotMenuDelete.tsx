@@ -65,7 +65,7 @@ export function useDeleteAllThreads(simple = false) {
     setPending(true);
     void deleteAllThreads(bot, dispatch).finally(() => { setPending(false); setBotId(null); });
   };
-  const dialog = <ConfirmDialog open={bot !== undefined} {...deleteAllThreadsCopy(bot ? allThreadRows(bot) : [], simple)}
+  const dialog = <ConfirmDialog open={bot !== undefined} offWithDeviceOf={bot} {...deleteAllThreadsCopy(bot ? allThreadRows(bot) : [], simple)}
     pending={pending} onCancel={() => { if (!pending) setBotId(null); }} onConfirm={run} />;
   return { ask: setBotId, dialog };
 }

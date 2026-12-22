@@ -275,6 +275,7 @@ export function ModelPicker({
     (JSON.parse(otherDevices) as string[]).forEach(readModels);
   }, [scope, otherDevices]);
   const [waitingStarKey, setWaitingStarKey] = useState<string | null>(null);
+  useLayoutEffect(() => { if (waitingStarKey !== null) menuRef.current?.focus({ preventScroll: true }); }, [waitingStarKey]);
   const storeRef = useContext(StoreRefContext);
   const latestBots = useRef(() => state.bots);
   latestBots.current = () => storeRef?.state().bots ?? state.bots;
@@ -527,7 +528,6 @@ export function ModelPicker({
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
-    if (waitingStarKey !== null) return;
     const to = mayChangeBot ? scope : "bot";
     const was = selection.instanceId ? [starKey(selection.instanceId, selection.model, selection.variant)] : [];
     commit(instance, model, variant, to, (outcome) => {
@@ -690,7 +690,7 @@ export function ModelPicker({
   };
 
   const menuBody = (
-    <SimpleModelMenu
+    <fieldset disabled={waitingStarKey !== null} className="contents [&_button:disabled]:opacity-50 [&_button[aria-busy=true]]:opacity-100"><SimpleModelMenu
       menu={simpleMenu}
       query={query}
       bot={profile}
@@ -723,7 +723,7 @@ export function ModelPicker({
       waitingStarKey={waitingStarKey}
       where={state.config?.cloudHome ? t("model.picker.onCloud") : undefined}
       notConnected={connectRows.length > 0 ? { rows: connectRows, onConnect: connect } : undefined}
-    />
+    /></fieldset>
   );
 
   const menu = !asRow && motion.shown && (

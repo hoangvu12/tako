@@ -422,7 +422,7 @@ export function SidebarPopoverMenu({
           if (item.submenu) rowsByKey.current.set(item.key, row);
           intent.enterRow(item.key, Boolean(item.submenu), point);
         }}
-        onRowLeave={(item) => intent.leaveRow(item.key)}
+        onRowLeave={(item) => intent.closePanelAndSelectNext(item.key)}
       />
     </div>
   );

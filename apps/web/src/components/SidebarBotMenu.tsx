@@ -293,7 +293,7 @@ export function BotContextMenu({
         const row = event.target instanceof Element ? event.target.closest('[role^="menuitem"]') : null;
         if (row === hoveredRow.current) return;
         const left = rowFlyout(hoveredRow.current);
-        if (left) more.leaveRow(left);
+        if (left) more.closePanelAndSelectNext(left);
         hoveredRow.current = row;
         if (!row) return;
         const key = rowFlyout(row);
@@ -302,7 +302,7 @@ export function BotContextMenu({
       onPointerMove={(event) => more.move({ x: event.clientX, y: event.clientY }, flyoutRow(flyout)?.contains(event.target as Node) === true)}
       onPointerLeave={(event) => {
         const left = rowFlyout(hoveredRow.current);
-        if (left) more.leaveRow(left);
+        if (left) more.closePanelAndSelectNext(left);
         hoveredRow.current = null;
         const to = event.relatedTarget;
         if (to instanceof Node && (flyoutRef.current?.contains(to) || bridgeRef.current?.contains(to))) return;

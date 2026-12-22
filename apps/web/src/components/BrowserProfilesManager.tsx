@@ -5,7 +5,7 @@ import { ApiError, useStore, type Bot, type BotAnnouncement, type BrowserProfile
 import { browserProfileDeletionBlockReason, browserProfilesMutation, newBrowserProfileId } from "@/lib/browser-profiles";
 import { isOwnerOrAdmin, readSessionState } from "@/lib/session";
 import { t } from "@/lib/i18n";
-import { askConfirm } from "./ConfirmDialog";
+import { useAskOnBotDevice } from "./AskConfirm";
 import { SignedInSites } from "./SignedInSites";
 import { Select } from "./Select";
 import { useConfigSaver } from "@/lib/config-saver";
@@ -27,6 +27,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
   folded?: boolean;
 }) {
   const { state, dispatch, flushBotPatches } = useStore();
+  const askConfirm = useAskOnBotDevice();
   const api = useDeviceApi();
   const { save: saveConfig } = useConfigSaver(dispatch);
   const profiles = state.config?.browserProfiles ?? [];
