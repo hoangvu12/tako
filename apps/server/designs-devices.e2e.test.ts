@@ -22,6 +22,11 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   return answer;
 }
 
+type ScriptedTurn = { botId: string; evidence: Array<{ step?: unknown; response?: { result: { content: Array<{ text: string }> } } }> };
+const toolAnswers = (server: LinkedServer, botId: string): string[] => (existsSync(`${server.planPath}.evidence.jsonl`) ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n") : [])
+  .map((line) => JSON.parse(line) as ScriptedTurn).filter((turn) => turn.botId === botId)
+  .flatMap((turn) => turn.evidence.filter((entry) => entry.step).map((entry) => entry.response!.result.content[0]!.text));
+
 beforeAll(async () => {
   linked = await launchLinkedServers(["home-a", "laptop-c"], { scripted: true });
   [home, laptop] = linked.servers as [LinkedServer, LinkedServer];
@@ -81,11 +86,16 @@ it("refuses Designs to a helper on another Device, and starts none there", async
     { key: "back", match: ["#Cart"], repeat: true, reply: "It couldn't." },
   ] } }));
   await api(laptop, "POST", `/api/bots/${bot.id}/messages`, { text: "Draw it over there.", threadId: bot.threadId });
-  const evidence = `${home.planPath}.evidence.jsonl`;
-  await expect.poll(() => existsSync(evidence), POLL).toBe(true);
-  const turn = JSON.parse(readFileSync(evidence, "utf8").split("\n")[0]!) as { evidence: Array<{ step?: unknown; response?: { result: { content: Array<{ text: string }> } } }> };
-  const said = turn.evidence.filter((entry) => entry.step).map((entry) => entry.response!.result.content[0]!.text);
-  expect(said).toHaveLength(3);
-  for (const refusal of said) expect(refusal).toContain("This thread runs on another device than Ada's Designs, which are on laptop-c, and can't reach them yet.");
+  await expect.poll(() => toolAnswers(home, bot.id).length, POLL).toBe(3);
+  for (const refusal of toolAnswers(home, bot.id)) expect(refusal).toContain("This thread runs on another device than Ada's Designs, which are on laptop-c, and can't reach them yet.");
   expect(existsSync(join(home.dataDir, "designs"))).toBe(false);
+}, 120_000);
+
+it("says so when the bot whose Designs are asked for lives on another Device", async () => {
+  const { bot: reader } = await api(home, "POST", "/api/bots", { name: "Bea" });
+  const steps = [{ tool: "read_design", arguments: { bot: "Ada" }, expectError: true }];
+  writeFileSync(home.planPath, JSON.stringify({ [reader.id]: { script: [{ key: "read", match: ["Read Ada's shop."], steps, reply: "Couldn't." }] } }));
+  await api(home, "POST", `/api/bots/${reader.id}/messages`, { text: "Read Ada's shop.", threadId: reader.threadId });
+  await expect.poll(() => toolAnswers(home, reader.id).length, POLL).toBe(1);
+  expect(toolAnswers(home, reader.id)[0]).toBe("Ada lives on laptop-c, and Designs there can't be read from this device yet. Ask Ada for what you need, with coordinate_bots.");
 }, 120_000);

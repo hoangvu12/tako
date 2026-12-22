@@ -20,6 +20,7 @@ const AT_ONCE = 4;
 
 export interface BlockJob {
   design: Uint8Array;
+  copied?: boolean;
   name?: string;
   code: string;
   now: number;

@@ -15,7 +15,7 @@ A Design shows how something looks. Nothing in it runs or can be clicked: a page
 ## Tools
 
 - `draw_design` runs a block of JavaScript you write against one Design, new or existing.
-- `read_design` lists your Designs, or reads one back. It changes nothing.
+- `read_design` lists your Designs or another bot's, or reads one back. It changes nothing.
 
 If one isn't in your tool list, look it up by its name. If it isn't found either, this bot's tool selection leaves it
 out: tell the person. Drawing doesn't work in a group room: offer to do it in your own chat with them.
@@ -49,6 +49,12 @@ draw shows on the card of the job. When a job has many Screens:
 3. End your turn. Their results wake you. Look at the whole then, and fix where the parts differ.
 
 Start them without `device`: a thread on another device can't reach your Designs yet.
+
+## Another bot's Design
+
+To build, write or draw from a Design another bot made, read it: `read_design` with `bot`, and the Design's name or id.
+Only its own bot can change it, so send a wish for a change to that bot. To go on from it yourself, start a copy:
+`draw_design` with its id as `copy`. The copy is a Design of yours, and neither follows the other.
 
 ## Guides
 

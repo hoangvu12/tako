@@ -12,6 +12,7 @@ export interface DrawCall {
   botId: string;
   threadId: string;
   designId?: string;
+  copyOf?: Design;
   name?: string;
   code: string;
   active(): boolean;
@@ -38,7 +39,7 @@ export function createDesignWriter({ store, cards, broadcast }: DesignWriterDeps
   async function run(call: DrawCall, id: string, design: Uint8Array, name?: string): Promise<DrawResult> {
     const { botId, threadId } = call;
     const now = Date.now();
-    const result = await runBlock({ design, name, code: call.code, now });
+    const result = await runBlock({ design, copied: Boolean(call.copyOf), name, code: call.code, now });
     if (!result.ok) return refused(400, `Nothing was changed. ${result.error}`);
     if (!call.active()) return refused(401, "Nothing was changed: the turn this block came from is over.");
     const { change, ...drawn } = result;
@@ -53,7 +54,7 @@ export function createDesignWriter({ store, cards, broadcast }: DesignWriterDeps
   }
 
   async function draw(call: DrawCall): Promise<DrawResult> {
-    const { botId, designId } = call;
+    const { botId, designId, copyOf } = call;
     const name = tidied(call.name ?? "") || undefined;
     if (name && name.length > NAME_MAX) return refused(400, NAME_TOO_LONG);
     if (designId) {
@@ -63,9 +64,9 @@ export function createDesignWriter({ store, cards, broadcast }: DesignWriterDeps
           : refused(404, `You have no Design with the id ${JSON.stringify(designId)}. read_design lists yours; without design, a block starts a new one.`);
       });
     }
-    if (!name) return refused(400, "A new Design needs a name. To go on with one you have, give its id as design; read_design lists yours.");
+    if (!name && !copyOf) return refused(400, "A new Design needs a name. To go on with one you have, give its id as design; read_design lists yours.");
     const at = Date.now();
-    const design: Design = { v: 1, id: newDesignId(), botId, name, revision: 0, createdAt: at, updatedAt: at, screens: [], nodes: {} };
+    const design: Design = { v: 1, revision: 0, screens: [], nodes: {}, ...copyOf, id: newDesignId(), botId, name: name ?? copyOf!.name, createdAt: at, updatedAt: at };
     return run(call, design.id, Buffer.from(JSON.stringify(design)));
   }
 

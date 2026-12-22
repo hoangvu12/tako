@@ -212,7 +212,8 @@ it("keeps a bot's Designs from other bots, and deletes them with the bot", async
     { tool: "delete_design", arguments: { design: design.id }, expectError: true },
     { tool: "read_design", arguments: {} },
   ]);
-  for (const refusal of said.slice(0, 3)) expect(refusal).toContain(`You have no Design with the id "${design.id}".`);
+  for (const refusal of [said[0], said[2]]) expect(refusal).toContain(`You have no Design with the id "${design.id}".`);
+  expect(said[1]).toContain(`You have no Design with the id or name "${design.id}".`);
   expect(said[3]).toBe("You have no Designs yet.");
   expect(await theDesign(owner)).toEqual(design);
   await api("GET", designPath(other.id, design.id), undefined, 404);

@@ -178,3 +178,120 @@ it("lets the later of two helpers win on one Screen, and tells it when the other
   expect(answers(turnOf(bot, "two"))[1]).toContain("Nothing was changed. Line 1: Update: ");
   expect(texts(await designOf(bot, "Shop app"))).toEqual(["Two"]);
 }, 120_000);
+
+const read = (args: Record<string, unknown>, more: Partial<Step> = {}): Step => ({ tool: "read_design", arguments: args, ...more });
+const REFUSED = { expectError: true };
+let turns = 0;
+async function turn(bot: Bot, steps: Step[]): Promise<string[]> {
+  const key = `turn-${turns += 1}`;
+  script([[bot, [{ key, match: ["Go on."], steps, reply: "Done." }]]]);
+  await say(bot, "Go on.");
+  return answers(await turnEnded(bot, key));
+}
+
+it("lets a bot find another bot's Design by name or id and read it, and never change it", async () => {
+  const [owner, reader] = [await newBot("Flo"), await newBot("Gus")];
+  await turn(owner, [newDesign("Shop app"), write("Corner shop")]);
+  const design = await designOf(owner, "Shop app");
+  const line = `${design.id} | Shop app | 1 Screen | revision 2 | changed `;
+  const [listed, listedById, whole, part, own, ...refused] = await turn(reader, [
+    read({ bot: "flo" }),
+    read({ bot: owner.id }),
+    read({ bot: "Flo", design: " shop  APP" }),
+    read({ bot: "Flo", design: design.id, node: design.nodes[design.screens[0]!]!.children![0] }),
+    read({ bot: reader.id }),
+    draw({ design: design.id, code: `Delete(Get()[0].id);` }, REFUSED),
+    draw({ design: design.id, name: "Mine now", code: `return 1;` }, REFUSED),
+    { tool: "delete_design", arguments: { design: design.id }, ...REFUSED },
+    { internal: "/api/internal/designs", arguments: { action: "draw", bot: "Flo", design: design.id, code: `Delete(Get()[0].id);` }, ...REFUSED },
+  ]);
+  for (const list of [listed, listedById]) expect(list).toContain(`Designs of Flo, newest first (id | name | Screens | revision | changed):\n${line}`);
+  expect(whole).toContain(`"Shop app" (${design.id}) of Flo, revision 2, 1 Screen\n`);
+  expect(JSON.parse(whole!.split("\n")[1]!)).toMatchObject({ name: "Home", children: [{ type: "text", text: "Corner shop" }] });
+  expect(JSON.parse(part!.split("\n")[1]!)).toMatchObject({ type: "text", text: "Corner shop" });
+  expect(own).toBe("You have no Designs yet.");
+  expect(refused).toHaveLength(4);
+  for (const refusal of refused) expect(refusal).toMatch(new RegExp(`You have no Design with the id \\W*${design.id}`));
+  expect(await designOf(owner, "Shop app")).toEqual(design);
+}, 120_000);
+
+it("gives a list to choose from when a name fits several bots or several Designs", async () => {
+  const [one, two, reader] = [await newBot("Hal"), await newBot("Hugo"), await newBot("Ida")];
+  await api("PATCH", `/api/bots/${two.id}`, { name: "Hal" });
+  await turn(one, [newDesign("Poster"), newDesign("poster")]);
+  const posters = await designsOf(one);
+  const [bots, designs, nothing, nobody] = await turn(reader, [
+    read({ bot: "Hal" }, REFUSED),
+    read({ bot: one.id, design: "Poster" }, REFUSED),
+    read({ bot: one.id, design: "Leaflet" }, REFUSED),
+    read({ bot: "Zed" }, REFUSED),
+  ]);
+  for (const { id } of [one, two]) expect(bots).toContain(`(id ${id})`);
+  expect(designs).toContain("Hal has 2 Designs named ");
+  for (const { id, name } of posters) expect(designs).toContain(`${id} | ${name} | 1 Screen | revision 1`);
+  expect(nothing).toBe('Hal has no Design with the id or name "Leaflet". Without design, read_design lists them.');
+  expect(nobody).toContain('No bot with id or name "Zed"');
+}, 120_000);
+
+it("reads another bot's Design in work a bot handed over, and not when the reader may not talk to its owner or outsiders started the work", async () => {
+  const [owner, lead, builder] = [await newBot("Jo"), await newBot("Kim"), await newBot("Lou")];
+  await turn(owner, [newDesign("Shop app"), write("Corner shop")]);
+  const { id } = await designOf(owner, "Shop app");
+  script([
+    [lead, [
+      { key: "ask", match: ["Get the shop built."], steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [builder.id], message: "Build Jo's shop.", request_key: "build-shop" } }], reply: "Lou is on it." },
+      { key: "back", match: ["Built it."], repeat: true, reply: "The shop is built." },
+    ]],
+    [builder, [{ key: "build", match: ["Build Jo's shop."], steps: [read({ bot: "Jo", design: "Shop app" })], reply: "Built it." }]],
+  ]);
+  await say(lead, "Get the shop built.");
+  expect(answers(await turnEnded(builder, "build"))[0]).toContain("Corner shop");
+
+  const attempts = [read({ bot: "Jo" }, REFUSED), read({ bot: owner.id, design: id }, REFUSED), draw({ copy: id, code: "return 1;" }, REFUSED)];
+  await api("PATCH", `/api/bots/${builder.id}`, { peers: [lead.id] });
+  const [byName, byId, copied] = await turn(builder, attempts);
+  for (const refusal of [byName, byId]) expect(refusal).toContain("Jo is not one of the bots Lou is set to talk to");
+  expect(copied).toContain(`There is no Design with the id "${id}" to copy.`);
+
+  script([[lead, [{ key: "outside", match: ["Read the lead."], steps: attempts, reply: "Couldn't." }]]]);
+  const { credential } = await api("POST", "/api/webhooks", { name: "Leads", prompt: "Read the lead.", botId: lead.id }, 201);
+  expect((await fetch(credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lead: "Ada" }) })).status).toBe(202);
+  await expect.poll(() => Boolean(turnOf(lead, "outside")), POLL).toBe(true);
+  for (const refusal of answers(turnOf(lead, "outside"))) expect(refusal).toContain("aren't available for work that came in from outside");
+  for (const bot of [lead, builder]) expect(await designsOf(bot)).toEqual([]);
+}, 120_000);
+
+it("copies another bot's Design into one of the bot's own, which then goes its own way", async () => {
+  const [owner, copier] = [await newBot("Max"), await newBot("Ned")];
+  await turn(owner, [newDesign("Shop app"), write("one"), write("two")]);
+  const original = await designOf(owner, "Shop app");
+  const live = await openSse(`${server.url}/api/events`);
+  try {
+    const [plain, both] = await turn(copier, [
+      draw({ copy: original.id, code: "return Get().length;" }),
+      draw({ copy: original.id, design: original.id, code: "return 1;" }, REFUSED),
+    ]);
+    expect(plain).toMatch(/^"Shop app" \(dsg_\w{8}\) is now at revision \d+\.\nReturned: 1$/);
+    expect(both).toContain("not both");
+    const copy = await designOf(copier, "Shop app");
+    expect(copy.id).not.toBe(original.id);
+    expect(plain).toContain(`(${copy.id}) is now at revision ${copy.revision}.`);
+    expect(copy).toMatchObject({ botId: copier.id, screens: original.screens, nodes: original.nodes });
+    expect((await cards(copier.threadId)).map(({ text, design }) => [text, design.designId])).toEqual([["[Design] Shop app: Home", copy.id]]);
+    await expect.poll(() => live.frames.find((frame): frame is DesignChangedFrame => frame.kind === "design.changed" && frame.design.id === copy.id))
+      .toMatchObject({ botId: copier.id, change: { nodes: original.nodes, screens: original.screens }, by: { threadId: copier.threadId } });
+  } finally {
+    live.close();
+  }
+
+  const [renamed] = await turn(copier, [draw({ copy: original.id, name: "Market", code: `Insert(Get()[0].id, { type: "text", text: "three" }); Insert(Get()[0].id, { type: "text", text: "four" });` })]);
+  expect(renamed).toMatch(/^"Market" \(dsg_\w{8}\) is now at revision /);
+  expect(texts(await designOf(copier, "Market"))).toEqual(["four", "one", "three", "two"]);
+  expect(await designsOf(copier)).toHaveLength(2);
+  expect(await designOf(owner, "Shop app")).toEqual(original);
+
+  await turn(owner, [draw({ design: original.id, code: `Delete(Get()[0].id);` })]);
+  await api("DELETE", designPath(owner.id, original.id));
+  expect(texts(await designOf(copier, "Shop app"))).toEqual(["one", "two"]);
+  expect(texts(await designOf(copier, "Market"))).toEqual(["four", "one", "three", "two"]);
+}, 120_000);

@@ -1,9 +1,11 @@
 # Commands and properties
 
-`draw_design` takes `code`, the block, with `name` to start a new Design or `design`, the id of one of yours, to go on
-with it. It answers with the Design's id, its revision, what the block returned or logged, and warnings.
+`draw_design` takes `code`, the block, with `name` to start a new Design, `design`, the id of one of yours, to go on
+with it, or `copy`, the id of any Design you can read, to start a new one as its copy. The block runs on the copy, where
+every node has the id it has in the original. It answers with the Design's id, its revision, what the block returned or logged, and warnings.
 
-`read_design` takes nothing to list your Designs, `design` to read one, and `node` to read only the part under that id.
+`read_design` takes nothing to list your Designs, `design` to read one, by id or name, and `node` to read only the part
+under that id. With `bot`, a bot's name or id, it does the same with that bot's Designs.
 
 `delete_design` deletes the Design with the id `design`, for good; the person may be asked first.
 
