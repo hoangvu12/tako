@@ -135,7 +135,7 @@ export type StoreChange =
   | { type: "thread"; threadId: string; activeLeafId: string }
   | { type: "thread.deleted"; threadId: string }
   | { type: "bot"; botId: string }
-  | { type: "bot.deleted"; botId: string }
+  | { type: "bot.deleted" | "bot.left"; botId: string }
   /** The fleet was reordered as a whole; the broadcast carries every id in its new place. */
   | { type: "bots.order" }
   | { type: "group"; groupId: string }
@@ -208,12 +208,13 @@ export function pruneRoomHolds(group: Pick<GroupRecord, "memberIds" | "holds" | 
   }
 }
 
-function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true }): boolean {
+export function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; background?: true }): boolean {
   return Boolean(task.unread) && !apartThread(task);
 }
 
 export class Store {
   bots: BotRecord[] = [];
+  readonly arriving = new Map<string, BotMovedTo>();
   groups: GroupRecord[] = [];
   private threads = new ThreadCache(() => this.busyThreadIds());
   private defaultSelection: () => ModelSelection;
@@ -1366,7 +1367,7 @@ export class Store {
       unread: false,
       modelSelection: this.newBotSelection(profile.modelSelection),
       resumeCursors: {},
-      createdAt: Date.now(), cloudBackend: "vps",
+      createdAt: Date.now(), cloudBackend: "vps", movedTo: opts.id ? this.arriving.get(opts.id) : undefined,
     };
     if (section) bot.section = section;
     if (profile.createdBy?.trim()) bot.createdBy = ownerEmail(profile.createdBy);
@@ -1495,7 +1496,7 @@ export class Store {
     return next;
   }
 
-  deleteBot(id: string, setupRequest?: TeamSetupRequest): boolean {
+  deleteBot(id: string, { setupRequest, livesElsewhere = false }: { setupRequest?: TeamSetupRequest; livesElsewhere?: boolean } = {}): boolean {
     const bot = this.ownBot(id);
     if (!bot) return false;
     const kept = defaultBotRefusal(bot, this.bots);
@@ -1539,11 +1540,11 @@ export class Store {
       rmSync(join(DATA_DIR, "skill-state", id), { recursive: true, force: true });
     } catch {}
     removeBotFolder(id);
-    this.emit({ type: "bot.deleted", botId: id });
+    this.emit({ type: livesElsewhere ? "bot.left" : "bot.deleted", botId: id });
     for (const g of rooms) this.emit({ type: "group", groupId: g.id });
     return true;
   }
-
+  deletedElsewhere(botId: string): void { this.emit({ type: "bot.deleted", botId }); }
   patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null {
     const bot = this.bot(id);
     if (!bot) return null;

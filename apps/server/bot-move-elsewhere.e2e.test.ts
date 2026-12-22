@@ -1,0 +1,74 @@
+import { writeFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+
+import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
+import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+
+const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
+const POLL = { timeout: 60_000, interval: 250 };
+
+let linked: LinkedServers;
+let deskA: LinkedServer;
+let laptopC: LinkedServer;
+let desktopF: LinkedServer;
+
+async function api(server: LinkedServer, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
+  const response = await fetch(`${server.url}/api/${path}`, { method, headers: { ...headers, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return { status: response.status, body: await response.json() };
+}
+async function ok(...asked: Parameters<typeof api>): Promise<any> {
+  const answer = await api(...asked);
+  expect(answer.status, `${asked[1]} ${asked[2]}: ${JSON.stringify(answer.body)}`).toBeLessThan(300);
+  return answer.body;
+}
+
+const LISTS = ["routines", "waits", "webhooks"] as const;
+const listed = async (server: LinkedServer, list: (typeof LISTS)[number], botId: string) =>
+  ((await ok(server, "GET", list))[list] as any[]).filter((row) => row.botId === botId).map((row) => row.name ?? row.label);
+const listedEverywhere = (botId: string) => Promise.all(linked.servers.flatMap((server) => LISTS.map(async (list) => `${server.host} ${list}: ${(await listed(server, list, botId)).join(", ")}`)));
+
+beforeAll(async () => {
+  linked = await launchLinkedServers(["desk-a", "laptop-c", "desktop-f"], { scripted: true, wires: true });
+  [deskA, laptopC, desktopF] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
+  await ok(deskA, "PUT", "home", { home: deskA.id });
+}, 120_000);
+
+afterAll(async () => { await linked?.close(); }, 60_000);
+
+describe.skipIf(process.platform === "win32")("moving a bot from a device it is not on", () => {
+  it("names what stays, takes the answer back, and lists its routine, wait and webhook once on every device all along", async () => {
+    const { bot } = await ok(laptopC, "POST", "bots", { name: "Kestrel" });
+    await ok(laptopC, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: bot.id, enabled: true, schedule: { type: "daily", time: "09:00", weekdays: [0, 1, 2, 3, 4, 5, 6], timezone: "UTC" } });
+    await ok(laptopC, "POST", "webhooks", { name: "Sales form", prompt: "Read it.", botId: bot.id });
+    writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "wait", match: ["Remind me"], steps: [{ tool: "wait_until", arguments: { label: "lunch", kind: "time", minutes: 600, follow_up: "Say it is lunch." } }], reply: "Done." }] } }));
+    await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Remind me about lunch." });
+    const once = linked.servers.flatMap(({ host }) => [`${host} routines: Morning note`, `${host} waits: lunch`, `${host} webhooks: Sales form`]);
+    await expect.poll(() => listedEverywhere(bot.id), POLL).toEqual(once);
+
+    const moved = async (to: LinkedServer, confirm?: string) => {
+      const atFullSpeed = linked.wires[linked.servers.indexOf(to)]!.slowDown(({ path }) => LISTS.some((list) => path === `/api/${list}`), 600);
+      const start = await api(deskA, "POST", `device-moves/${bot.id}`, { deviceId: to.id, confirm });
+      expect(start, JSON.stringify(start.body)).toMatchObject({ status: 202, body: { move: { state: "moving", device: { id: to.id } } } });
+      const seen: string[][] = [];
+      for (let state = "moving"; state === "moving";) {
+        seen.push(await listedEverywhere(bot.id));
+        state = (await ok(deskA, "GET", `device-moves/${bot.id}`)).move?.state;
+      }
+      expect((await ok(deskA, "GET", `device-moves/${bot.id}`)).move).toEqual({ state: "moved", device: { id: to.id, name: to.host } });
+      for (let more = 0; more < 5; more++) seen.push(await listedEverywhere(bot.id));
+      for (const lists of seen) expect(lists).toEqual(once);
+      atFullSpeed();
+      const { bots } = await ok(to, "GET", "bots?messages=0", undefined, OWN_ONLY);
+      expect((bots as any[]).some((one) => one.id === bot.id)).toBe(true);
+      await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.device?.id, POLL).toBe(to.id);
+    };
+
+    const own = await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id });
+    expect(own).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "webhook", names: ["Sales form"] }] } });
+    expect(await api(deskA, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).toEqual(own);
+    expect(await ok(deskA, "GET", `device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual({ staysBehind: own.body.staysBehind, confirm: own.body.confirm });
+    expect((await api(deskA, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id, confirm: "0".repeat(32) })).status).toBe(409);
+    await moved(desktopF, own.body.confirm);
+    await moved(laptopC);
+  }, 240_000);
+});

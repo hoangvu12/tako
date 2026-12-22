@@ -64,10 +64,11 @@ export function parseLoginFields(body: Record<string, unknown>, options: { passw
   return { ok: true, value: { ...(username === undefined ? {} : { username: username.trim() }), ...(password === undefined ? {} : { password }) } };
 }
 
-function parseBots(value: unknown, exists: (id: string) => boolean): Parsed<LoginBots | undefined> {
+function parseBots(value: unknown, exists: (id: string) => boolean, saved: LoginBots = "all"): Parsed<LoginBots | undefined> {
   if (value === undefined) return { ok: true, value: undefined };
   if (value === "all") return { ok: true, value: "all" };
-  if (!Array.isArray(value) || value.length > 500 || !value.every((id) => typeof id === "string" && ID.test(id) && exists(id))) {
+  const alreadyNamed = saved === "all" ? [] : saved;
+  if (!Array.isArray(value) || value.length > 500 || !value.every((id) => typeof id === "string" && ID.test(id) && (exists(id) || alreadyNamed.includes(id)))) {
     return { ok: false, error: LOGIN_ERRORS.bots };
   }
   return { ok: true, value: [...new Set(value as string[])] };
@@ -106,7 +107,8 @@ export function createLoginRoutes(deps: LoginRouteDeps, sealer: CardSealer): Rou
     const vault = VAULT.exec(path);
     if (vault && method === "PATCH") {
       const body = await readBody(req, 16_384);
-      const bots = parseBots(body && typeof body === "object" ? body.bots : undefined, deps.botExists);
+      const bots = parseBots(body && typeof body === "object" ? body.bots : undefined, deps.botExists,
+        (await deps.onePassword.status()).vaults?.find((one) => one.id === vault[1])?.bots);
       if (!bots.ok || bots.value === undefined) return json(res, 400, { error: bots.ok ? LOGIN_ERRORS.bots : bots.error });
       const status = await deps.onePassword.grant(vault[1]!, bots.value);
       return status ? json(res, 200, { onePassword: status }) : json(res, 404, { error: "no such vault" });
@@ -149,7 +151,7 @@ export function createLoginRoutes(deps: LoginRouteDeps, sealer: CardSealer): Rou
     if (!fields.ok) return json(res, 400, { error: fields.error });
     const totp = parseTotpField(body.totp);
     if (!totp.ok) return json(res, 400, { error: totp.error });
-    const bots = parseBots(body.bots, deps.botExists);
+    const bots = parseBots(body.bots, deps.botExists, (await deps.list()).find((login) => login.id === id)?.bots);
     if (!bots.ok) return json(res, 400, { error: bots.error });
     if (body.exactHost !== undefined && typeof body.exactHost !== "boolean") return json(res, 400, { error: LOGIN_ERRORS.exactHost });
     const login = await deps.update(id, {

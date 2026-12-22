@@ -81,6 +81,49 @@ describe("spend", () => {
     expect(spend.over("inbox", "r2")).toBeNull();
   });
 
+  it("counts what a bot and its routine spent on another device until each turn is a week old, says so once, and reports only its own", async () => {
+    const [laptop, desktop] = [dir(), dir()];
+    const hits: CapHit[] = [];
+    let now = NOW;
+    const on = (dataDir: string) => createSpend({ dataDir, now: () => now, onHit: (hit) => hits.push(hit) });
+    const carry = (from: string, to: string) => {
+      const [sender, receiver] = [on(from), on(to)];
+      receiver.keepCarriedCap("bot", "inbox", sender.carriedCap("bot", "inbox", from), to);
+      receiver.keepCarriedCap("routine", "r1", sender.carriedCap("routine", "r1", from), to);
+    };
+    const spends = async (dataDir: string, costUsd: number) => {
+      const turn = row({ botId: "inbox", costUsd, at: new Date(now).toISOString(), trigger: { kind: "routine", routineId: "r1" } });
+      const spend = on(dataDir);
+      spend.booked(turn);
+      await appendUsage(dataDir, turn);
+    };
+    const total = (dataDir: string) => on(dataDir).battery({ bot: () => undefined, routine: () => undefined }).totalUsd;
+
+    on(laptop).setCap({ kind: "bot", id: "inbox", usd: 1 });
+    on(laptop).setCap({ kind: "routine", id: "r1", usd: 2 });
+    await spends(laptop, 1);
+    carry(laptop, desktop);
+    carry(laptop, desktop);
+    expect(on(desktop).over("inbox")).toMatchObject({ capUsd: 1, spentUsd: 1 });
+    now += 24 * HOUR;
+    await spends(desktop, 0.5);
+    expect(hits).toHaveLength(1);
+    expect(on(desktop).over("inbox", "r1")).toMatchObject({ kind: "bot", spentUsd: 1.5 });
+
+    carry(desktop, laptop);
+    expect(on(laptop).over("inbox")).toMatchObject({ spentUsd: 1.5 });
+    expect([total(laptop), total(desktop)]).toEqual([1, 0.5]);
+    await spends(laptop, 0.5);
+    expect(on(laptop).over("inbox", "r1")).toMatchObject({ kind: "routine", spentUsd: 2 });
+    carry(laptop, desktop);
+    expect(on(desktop).over("inbox", "r1")).toMatchObject({ kind: "routine", spentUsd: 2 });
+
+    now = NOW + 7 * 24 * HOUR + 1;
+    expect(on(desktop).over("inbox", "r1")).toMatchObject({ kind: "bot", spentUsd: 1 });
+    now = NOW + 8 * 24 * HOUR + 1;
+    expect([on(laptop).over("inbox"), on(desktop).over("inbox")]).toEqual([null, null]);
+  });
+
   it("forecasts a routine from its schedule and its last priced runs", () => {
     const spend = createSpend({ dataDir: dir(), now: () => NOW });
     spend.booked(row({ botId: "x", costUsd: 9 }));

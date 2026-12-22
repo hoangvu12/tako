@@ -56,6 +56,7 @@ export interface WaitProbes { page(url: string): Promise<PageResult>; stamp(path
 export interface WaitManagerOptions {
   file?: string; now?: () => number; probes?: Partial<WaitProbes>;
   sourceAlive(botId: string, threadId: string): boolean;
+  onItsWayElsewhere?(botId: string): boolean;
   /** Undefined once that bot no longer exists. */
   botBusy(botId: string): boolean | undefined;
   /** False while a turn runs in the chat: try again next tick. */
@@ -77,7 +78,7 @@ const conditionSchema = z.union([
   z.object({ kind: z.literal("bot_idle"), botId: z.string(), botName: z.string(), sawBusy: z.boolean() }),
   z.object({ kind: z.literal("time"), at: z.number() }),
 ]);
-const recordSchema = z.object({
+export const waitRecordSchema = z.object({
   id: z.string(),
   botId: z.string(),
   threadId: z.string(),
@@ -177,7 +178,7 @@ export class WaitManager {
       const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, "utf8")));
       this.waits = parsed.success
         ? parsed.data.waits.flatMap((candidate) => {
-            const record = recordSchema.safeParse(candidate);
+            const record = waitRecordSchema.safeParse(candidate);
             return record.success ? [record.data as WaitRecord] : [];
           })
         : [];
@@ -266,8 +267,22 @@ export class WaitManager {
     const wait = this.waits.find((w) => w.id === id && w.botId === botId);
     if (!wait) return null;
     this.commit(() => { this.waits = this.waits.filter((w) => w !== wait); });
-    if (wait.cardMessageId) this.safely(() => this.options.settleCard(wait, "cancelled"));
+    this.closeCardAsCancelled(wait);
     return cloneWait(wait);
+  }
+
+  adoptArrived(arriving: readonly WaitRecord[]): void {
+    if (!arriving.length) return;
+    const ids = new Set(arriving.map((wait) => wait.id));
+    this.commit(() => { this.waits = [...this.waits.filter((w) => !ids.has(w.id)), ...arriving.map(cloneWait)]; });
+  }
+
+  closeCardAsCancelled(wait: WaitRecord): void {
+    if (wait.cardMessageId) this.safely(() => this.options.settleCard(wait, "cancelled"));
+  }
+
+  private get awake(): WaitRecord[] {
+    return this.waits.filter((w) => !this.options.onItsWayElsewhere?.(w.botId));
   }
 
   owners(): string[] {
@@ -297,7 +312,7 @@ export class WaitManager {
     if (this.timer) return;
     this.timer = startDueTimer({
       run: () => this.tick(),
-      next: () => this.waits.reduce<number | null>((at, w) => Math.min(at ?? Infinity, w.ending ? this.now() : Math.min(w.nextCheckAt, w.expiresAt)), null),
+      next: () => this.awake.reduce<number | null>((at, w) => Math.min(at ?? Infinity, w.ending ? this.now() : Math.min(w.nextCheckAt, w.expiresAt)), null),
       now: this.now,
       retryMs: WAIT_TICK_MS,
       onError: (error) => console.error("wait tick failed", error),
@@ -320,7 +335,7 @@ export class WaitManager {
         this.save();
       }
       const now = this.now();
-      const due = this.waits.filter((w) => !w.ending && now >= w.nextCheckAt);
+      const due = this.awake.filter((w) => !w.ending && now >= w.nextCheckAt);
       const verdicts = new Map<WaitRecord, Verdict>();
       let processes: Promise<ProcessEntry[]> | undefined;
       const readProcesses = () => (processes ??= this.probes.processes());
@@ -332,17 +347,17 @@ export class WaitManager {
         chain(),
         ...due.filter((w) => !isPage(w.condition)).map(async (w) => { verdicts.set(w, await this.probe(w.condition, readProcesses)); }),
       ]);
-      if (!this.stopped) this.settle(now, verdicts);
+      if (!this.stopped) this.decide(now, verdicts);
     } finally {
       this.running = false;
     }
   }
 
-  private settle(now: number, verdicts: ReadonlyMap<WaitRecord, Verdict>): void {
+  private decide(now: number, verdicts: ReadonlyMap<WaitRecord, Verdict>): void {
     this.ticking = true;
     try {
       let decided = false;
-      for (const wait of this.waits.slice()) {
+      for (const wait of this.awake) {
         if (wait.ending) continue;
         const verdict = verdicts.get(wait);
         const expired = now >= wait.expiresAt;
@@ -366,7 +381,7 @@ export class WaitManager {
       }
       if (decided) this.save();
 
-      for (const wait of this.waits.slice()) {
+      for (const wait of this.awake) {
         if (!wait.ending) continue;
         let posted = wait.ending.status === "fired" && wait.condition.kind === "time" && Boolean(wait.followUp);
         if (!posted) try { posted = this.options.post(wait, wait.ending); } catch (error) { console.error(`wait ${wait.id}: could not post`, error); }

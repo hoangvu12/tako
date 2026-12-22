@@ -1,5 +1,5 @@
 // Cards keep their SQL and chart spec, never their rows: rows live in DuckDB, so the file is small enough to send whole.
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { DATA_LIMITS, type DataBroadcast, type DataCard, type DataSheet, type DataSource } from "../../../packages/shared/data-surface.ts";
@@ -196,11 +196,5 @@ export class DataSheetRegistry {
 
   forget(botId: string): void {
     this.stores.delete(botId);
-  }
-
-  delete(botId: string): void {
-    const dir = this.deps.dir?.(botId) ?? botFolder(botId);
-    this.stores.delete(botId);
-    rmSync(join(dir, SHEET_FILE), { force: true });
   }
 }

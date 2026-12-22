@@ -79,6 +79,11 @@ export function deviceEngineRoutes(deps: { engines(): Promise<DeviceEngine[]>; c
   };
 }
 
+export async function enginesOn(link: Pick<DeviceLink, "call">, deviceId: string): Promise<EngineRow[]> {
+  const read = await link.call(deviceId, appRequest, { method: "GET", path: "/api/engines" });
+  return (JSON.parse(Buffer.from(read.body, "base64").toString("utf8")) as Answer["body"]).engines ?? [];
+}
+
 function whyNot(row: EngineRow): string {
   if (!row.installed) return row.reason ? `not installed (${row.reason})` : "not installed";
   if (!row.enabled) return "switched off";

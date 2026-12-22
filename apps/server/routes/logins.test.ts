@@ -95,6 +95,33 @@ describe("Settings → Logins routes", () => {
     expect((await call("DELETE", `/api/logins/${id}`)).status).toBe(404);
   });
 
+  it("refuses a bot that does not exist for a login or a vault every bot may use", async () => {
+    const { store, call } = await serve();
+    const { id } = store.create({ site: "example.com", hosts: ["example.com"], exactHost: false, username: "a", password: PASSWORD, totp: null, source: "settings", bots: "all" });
+    await call("POST", "/api/logins/1password", { token: TOKEN });
+    for (const path of [`/api/logins/${id}`, "/api/logins/1password/vaults/v1"]) for (const bots of [["al"], ["a"], ["pepper", "ll"]]) {
+      expect(await call("PATCH", path, { bots })).toMatchObject({ status: 400, body: { error: LOGIN_ERRORS.bots } });
+    }
+    const { logins, onePassword } = (await call("GET", "/api/logins")).body;
+    expect([logins.map((login: { bots: unknown }) => login.bots), onePassword.vaults[0].bots]).toEqual([["all", "all"], "all"]);
+    expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper"] })).body.login.bots).toEqual(["pepper"]);
+  });
+
+  it("saves a login and a vault that still name a bot no device lists, keeps that bot, and lets it be taken off, but never added", async () => {
+    const { store, call } = await serve();
+    const { id } = store.create({ site: "example.com", hosts: ["example.com"], exactHost: false, username: "a", password: PASSWORD, totp: null, source: "settings", bots: ["pepper", "ghost"] });
+    expect(await call("PATCH", `/api/logins/${id}`, { password: NEW_PASSWORD, bots: ["pepper", "ghost"] })).toMatchObject({ status: 200, body: { login: { bots: ["pepper", "ghost"] } } });
+    expect(store.get(id)?.password).toBe(NEW_PASSWORD);
+    expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper", "stranger"] })).body).toEqual({ error: LOGIN_ERRORS.bots });
+    expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper"] })).body.login.bots).toEqual(["pepper"]);
+    expect((await call("PATCH", `/api/logins/${id}`, { bots: ["pepper", "ghost"] })).body).toEqual({ error: LOGIN_ERRORS.bots });
+
+    await call("POST", "/api/logins/1password", { token: TOKEN });
+    store.setOnePasswordGrant("v1", ["ghost"]);
+    expect((await call("PATCH", "/api/logins/1password/vaults/v1", { bots: ["ghost", "quill"] })).body.onePassword.vaults).toMatchObject([{ id: "v1", bots: ["ghost", "quill"] }]);
+    expect((await call("PATCH", "/api/logins/1password/vaults/v1", { bots: ["stranger"] })).status).toBe(400);
+  });
+
   it.each([
     [{ site: "not a site", username: "a", password: PASSWORD }, LOGIN_ERRORS.site],
     [{ site: "javascript:alert(1)", username: "a", password: PASSWORD }, LOGIN_ERRORS.site],

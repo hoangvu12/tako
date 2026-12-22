@@ -31,6 +31,25 @@ const previousRelease = z.object({
 });
 
 describe("the saved logins store", () => {
+  it("takes a deleted bot off only what it could use when it was deleted", () => {
+    let now = 1_000;
+    const store = new LoginStore({ dataDir: dir, now: () => now });
+    const login = (host: string, bots: string[]) => store.create({ ...at(host), username: "a", password: PASSWORD, source: "settings", bots }).id;
+    const [before, again, added] = [login("before.example", ["heron", "egret"]), login("again.example", ["heron"]), login("added.example", ["egret"])];
+    store.setOnePasswordGrant("old", ["heron"]);
+    store.setOnePasswordGrant("new", ["egret"]);
+    now = 3_000;
+    login("again.example", ["heron"]);
+    store.update(added, { bots: ["egret", "heron"] });
+    store.update(before, { bots: ["heron", "egret"], password: "fake-changed" });
+    store.setOnePasswordGrant("new", ["egret", "heron"]);
+    const after = login("after.example", ["heron"]);
+    new LoginStore({ dataDir: dir, now: () => 4_000 }).revokeBot("heron", 2_000);
+    const reopened = new LoginStore({ dataDir: dir });
+    expect([before, again, added, after].map((id) => reopened.get(id)?.bots)).toEqual([["egret"], ["heron"], ["egret", "heron"], ["heron"]]);
+    expect(reopened.onePasswordGrants()).toEqual({ old: [], new: ["egret", "heron"] });
+  });
+
   it("round-trips a login and keeps nothing readable on disk", () => {
     const store = new LoginStore({ dataDir: dir, now: () => 1_000 });
     const saved = store.create({ ...at("accounts.example.com"), username: "alice@example.com", password: PASSWORD, totp: TOTP, source: "settings", bots: "all" });

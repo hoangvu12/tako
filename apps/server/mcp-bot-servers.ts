@@ -180,11 +180,19 @@ export function claimBotMcpServers(raw: Record<string, unknown> | undefined, dat
   return Object.keys(claimed).length ? { next, claimed } : null;
 }
 
+const isOwnServer = (name: string, raw: unknown, botId: string): boolean => {
+  const parsed = parseStoredMcpServer(name, raw);
+  return parsed.ok && parsed.server.bot === botId;
+};
+
 /** Without the servers that were this deleted bot's own; null when it had none. */
 export function withoutBotMcpServers(raw: Record<string, unknown> | undefined, botId: string): Record<string, unknown> | null {
-  const kept = Object.entries(raw ?? {}).filter(([name, value]) => {
-    const parsed = parseStoredMcpServer(name, value);
-    return !(parsed.ok && parsed.server.bot === botId);
-  });
+  const kept = Object.entries(raw ?? {}).filter(([name, value]) => !isOwnServer(name, value, botId));
   return kept.length === Object.keys(raw ?? {}).length ? null : Object.fromEntries(kept);
+}
+
+export function withBotMcpServersOff(raw: Record<string, unknown> | undefined, botId: string): Record<string, unknown> | null {
+  const servers = Object.entries(raw ?? {});
+  if (!servers.some(([name, value]) => isOwnServer(name, value, botId))) return null;
+  return Object.fromEntries(servers.map(([name, value]) => [name, isOwnServer(name, value, botId) ? { ...value as object, enabled: false } : value]));
 }

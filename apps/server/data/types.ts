@@ -73,6 +73,7 @@ export interface BotDatabase {
 export interface DataEngine {
   unavailable(): string | null;
   forBot(botId: string): Promise<BotDatabase>;
+  closeBot(botId: string): Promise<void>;
   deleteBot(botId: string): Promise<void>;
   closeAll(): Promise<void>;
 }

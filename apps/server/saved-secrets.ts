@@ -13,6 +13,7 @@ import { z } from "zod";
 import { vaultLabelKey, type SavedSecretSummary } from "../../packages/shared/saved-secrets.ts";
 import { LEGACY } from "../desktop/legacy-names.mjs";
 import { writeFileAtomic } from "./atomic.ts";
+import { grantedBy, grantTimes, grantTimesSchema } from "./bot-grants.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 
 export const SAVED_SECRETS_FILE = "saved-secrets.json.enc";
@@ -24,6 +25,7 @@ const recordSchema = z.object({
   id: z.string().uuid(),
   label: z.string().min(1).max(80),
   bots: z.array(z.string().min(1).max(128)).min(1).max(200),
+  grantedAt: grantTimesSchema.optional(),
   value: z.string().min(1).max(4_096),
   createdAt: z.number(),
   updatedAt: z.number(),
@@ -259,12 +261,13 @@ export class SavedSecretStore {
     const same = data.secrets.find((record) => sameLabel(record.label, input.label));
     if (same) {
       const { needsCheck: _checked, ...rest } = same;
-      const next: SavedRecord = { ...rest, value: input.value, bots: [...new Set([...same.bots, input.botId])], updatedAt: at };
+      const bots = [...new Set([...same.bots, input.botId])];
+      const next: SavedRecord = { ...rest, value: input.value, bots, grantedAt: grantTimes(bots, same.grantedAt, [input.botId], at), updatedAt: at };
       this.write({ ...data, secrets: data.secrets.map((record) => record.id === same.id ? next : record) });
       return summarizeSavedSecret(next);
     }
     if (data.secrets.length >= SAVED_LIMIT) throw new Error(`The Vault holds at most ${SAVED_LIMIT} secrets. Remove one in Settings first.`);
-    const record: SavedRecord = { id: randomUUID(), label: input.label.trim(), bots: [input.botId], value: input.value, createdAt: at, updatedAt: at };
+    const record: SavedRecord = { id: randomUUID(), label: input.label.trim(), bots: [input.botId], grantedAt: { [input.botId]: at }, value: input.value, createdAt: at, updatedAt: at };
     this.write({ ...data, secrets: [...data.secrets, record] });
     return summarizeSavedSecret(record);
   }
@@ -273,16 +276,17 @@ export class SavedSecretStore {
   adopt(input: { label: string; bots: readonly string[]; value: string }): SavedSecretSummary {
     const data = this.read();
     const at = this.now();
-    const bots = [...new Set(input.bots)].slice(0, 200);
+    const given = [...new Set(input.bots)].slice(0, 200);
     const same = data.secrets.find((record) => sameLabel(record.label, input.label));
     if (same) {
       const { needsCheck: _checked, ...rest } = same;
-      const next: SavedRecord = { ...rest, value: input.value, bots: [...new Set([...same.bots, ...bots])].slice(0, 200), updatedAt: at };
+      const bots = [...new Set([...same.bots, ...given])].slice(0, 200);
+      const next: SavedRecord = { ...rest, value: input.value, bots, grantedAt: grantTimes(bots, same.grantedAt, given, at), updatedAt: at };
       this.write({ ...data, secrets: data.secrets.map((record) => record.id === same.id ? next : record) });
       return summarizeSavedSecret(next);
     }
     if (data.secrets.length >= SAVED_LIMIT) throw new Error(`The Vault holds at most ${SAVED_LIMIT} secrets.`);
-    const record: SavedRecord = { id: randomUUID(), label: input.label.trim(), bots, value: input.value, createdAt: at, updatedAt: at };
+    const record: SavedRecord = { id: randomUUID(), label: input.label.trim(), bots: given, grantedAt: grantTimes(given, undefined, given, at), value: input.value, createdAt: at, updatedAt: at };
     this.write({ ...data, secrets: [...data.secrets, record] });
     return summarizeSavedSecret(record);
   }
@@ -326,11 +330,11 @@ export class SavedSecretStore {
   }
 
   /** A deleted bot loses its access; a secret no bot may use any more goes with it. */
-  forgetBot(botId: string): void {
-    if (!this.ready()) return;
+  revokeBot(botId: string, deletedAt: number): void {
     const data = this.read();
-    if (!data.secrets.some((record) => record.bots.includes(botId))) return;
-    const secrets = data.secrets.map((record) => ({ ...record, bots: record.bots.filter((bot) => bot !== botId) })).filter((record) => record.bots.length > 0);
+    const revoked = (record: SavedRecord) => record.bots.includes(botId) && grantedBy(record.grantedAt, botId, deletedAt, record.createdAt);
+    if (!data.secrets.some(revoked)) return;
+    const secrets = data.secrets.map((record) => revoked(record) ? { ...record, bots: record.bots.filter((bot) => bot !== botId) } : record).filter((record) => record.bots.length > 0);
     this.write({ ...data, secrets });
   }
 
@@ -339,8 +343,12 @@ export class SavedSecretStore {
     const data = this.read();
     if (!data.secrets.some((record) => record.bots.includes(from))) return;
     const at = this.now();
+    const handedOver = (record: SavedRecord): SavedRecord => {
+      const bots = [...new Set(record.bots.map((bot) => bot === from ? to : bot))];
+      return { ...record, bots, grantedAt: grantTimes(bots, record.grantedAt, [to], at), updatedAt: at };
+    };
     this.write({ ...data, secrets: data.secrets.map((record) => record.bots.includes(from)
-      ? { ...record, bots: [...new Set(record.bots.map((bot) => bot === from ? to : bot))], updatedAt: at } : record) });
+      ? handedOver(record) : record) });
   }
 
   /** Every value, for held-secret redaction; nothing while the key is unknown. */

@@ -216,6 +216,13 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       return why ? { pausedFor: why } : {};
     },
 
+    pauseOf: (id: string): RoutinePause | null => pauses[id] ?? null,
+
+    keepPause(id: string, why: RoutinePause): void {
+      pauses[id] = why;
+      save();
+    },
+
     /** A reconnect card from `signedOutPause` connected its app: the routine it paused runs again. */
     reconnected(resumeKey: string, connected: boolean): boolean {
       if (!resumeKey.startsWith(RECONNECT_KEY)) return false;

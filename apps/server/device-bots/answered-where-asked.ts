@@ -105,6 +105,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/cloud-send/arrived", "GET /api/cloud-send/chats", "POST /api/cloud-send/chats", "PUT /api/cloud-send/chats(?:/(?:settings|owner|verify))?",
       "POST /api/cloud-send/chats(?:/(?:settings|owner|verify))?", "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
       "POST /api/cloud-send/chats/(?:attachments|settings|owner|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
+      "GET /api/cloud-send/chats/attachment/", "POST /api/cloud-send/chats/attachment/", "PUT /api/cloud-send/chats/attachment/", "PATCH /api/cloud-send/chats/attachment/", "DELETE /api/cloud-send/chats/attachment/",
       "POST /api/cloud-send/chats/attachment/[A-Za-z0-9-]{1,80}\\.[A-Za-z0-9]{1,10}", "POST /api/cloud-send/chats/attachments", "GET /api/cloud-send/chats/ids",
       "POST /api/cloud-send/chats/owner", "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
       "GET /api/cloud-send/files", "POST /api/cloud-send/files", "POST /api/cloud-send/home", "GET /api/cloud-send/kind", "PUT /api/cloud-send/kind",
@@ -203,7 +204,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "which device is Home",
     routes: [
-      "GET /api/home", "PUT /api/home",
+      "GET /api/home", "PUT /api/home", "GET /api/home/plan",
     ],
   },
   {
