@@ -2224,7 +2224,6 @@
   "model.picker.nowUses": "{name} verwendet jetzt {model}",
   "model.picker.allNowUseOne": "Dein Bot verwendet jetzt {model}",
   "model.picker.connectedName": "{name} ist verbunden",
-  "model.picker.allFailed": "Alle Bots verwenden es jetzt, aber für neue Bots konnte es nicht festgelegt werden. Versuche es erneut.",
   "model.picker.nextMessage": "Die nächste Nachricht verwendet {model}",
   "model.picker.nextMessageHint": "Ein jetzt gewähltes Modell wird ab der nächsten Nachricht verwendet",
   "model.picker.stopFirst": "Stoppe zuerst die Antwort, um zu {model} zu wechseln",

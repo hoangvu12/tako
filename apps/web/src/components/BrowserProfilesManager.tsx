@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { askConfirm } from "./ConfirmDialog";
 import { SignedInSites } from "./SignedInSites";
 import { Select } from "./Select";
+import { useConfigSaver } from "@/lib/config-saver";
 import { useDeviceApi } from "@/lib/other-device";
 import { browserScope } from "@/lib/team-browser";
 import { Card as RowsCard, FormDialog, FormField, ItemRow, NavRow, NoteRow, useSubPage } from "./ListRows";
@@ -27,6 +28,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
 }) {
   const { state, dispatch, flushBotPatches } = useStore();
   const api = useDeviceApi();
+  const { save: saveConfig } = useConfigSaver(dispatch);
   const profiles = state.config?.browserProfiles ?? [];
   const myChrome = state.config?.browserEngine?.myChrome === true;
   const bots = state.bots ?? [];
@@ -64,11 +66,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
 
   const save = async (next: BrowserProfile[]): Promise<boolean> => {
     try {
-      const config: ConfigStatus = await api("/api/config", {
-        method: "PATCH",
-        body: JSON.stringify(browserProfilesMutation(profiles, next)),
-      });
-      dispatch({ type: "configStatus", config });
+      await saveConfig(browserProfilesMutation(profiles, next));
       return true;
     } catch (cause) {
       await failed(cause);

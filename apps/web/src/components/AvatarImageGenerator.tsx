@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "../icons";
 
-import { api, useStore, type ConfigStatus } from "@/state/store";
+import { useStore } from "@/state/store";
 import { normalizeImageGenerationUrl, type AvatarImageProvider } from "../../../../packages/shared/image-generation";
 import { Select } from "./Select";
 import { t } from "@/lib/i18n";
-import { putConfig } from "@/lib/sealed-send";
+import { useConfigSaver } from "@/lib/config-saver";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { fieldLabelCls, rowButtonCls, textFieldCls } from "./ui/GrokDialog";
@@ -34,6 +34,7 @@ export function AvatarImageGenerator({
   onSavingChange: (saving: boolean) => void;
 }) {
   const { state, dispatch } = useStore();
+  const { save: saveConfig, saveKey } = useConfigSaver(dispatch);
   const imageGen = state.config?.imageGen;
   const savedProvider = imageGen?.provider ?? "openai";
   const [providerDraft, setProviderDraft] = useState<AvatarImageProvider | null>(null);
@@ -69,21 +70,10 @@ export function AvatarImageGenerator({
     onSavingChange(pending);
   };
 
-  const saveConfig = async (patch: object) => {
-    const status: ConfigStatus = await api("/api/config", {
-      method: "PUT",
-      body: JSON.stringify(patch),
-    });
-    dispatch({ type: "configStatus", config: status });
-  };
-
   const saveCredential = async (key: string) => {
-    const status: ConfigStatus = window.duskDesktop?.setCredential
-      ? await window.duskDesktop.setCredential(providerInfo.credential, key)
-      : await putConfig(provider === "xai"
-          ? { xai: { key } }
-          : { imageGen: provider === "custom" ? { customApiKey: key } : { key } });
-    dispatch({ type: "configStatus", config: status });
+    await saveKey(providerInfo.credential, key, provider === "xai"
+      ? { xai: { key } }
+      : { imageGen: provider === "custom" ? { customApiKey: key } : { key } });
     setImageKey("");
   };
 

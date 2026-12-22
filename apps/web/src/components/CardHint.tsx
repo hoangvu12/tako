@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { hintSeen, hintSeenPatch } from "@/lib/onboarding";
-import { api, useStore } from "@/state/store";
+import { useConfigSaver } from "@/lib/config-saver";
+import { useStore } from "@/state/store";
 
 const COPY = { "spot.approval": "onboarding.hint.approval", "spot.connector": "onboarding.hint.connector" } as const;
 const shownHere = new Set<string>();
@@ -19,6 +20,7 @@ function useStoreIfAny(): ReturnType<typeof useStore> | null {
 export function CardHint({ id }: { id: keyof typeof COPY }) {
   const store = useStoreIfAny();
   const dispatch = store?.dispatch;
+  const { save } = useConfigSaver(dispatch);
   const record = store?.state.config?.onboarding;
   const [show] = useState(() => Boolean(dispatch) && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
   useEffect(() => {
@@ -26,9 +28,7 @@ export function CardHint({ id }: { id: keyof typeof COPY }) {
     shownHere.add(id);
     const patch = hintSeenPatch(record, id);
     if (!patch) return;
-    void api("/api/config", { method: "PUT", body: JSON.stringify(patch) })
-      .then((config) => dispatch?.({ type: "configStatus", config }))
-      .catch(() => {});
+    void save(patch).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show]);
   if (!show) return null;

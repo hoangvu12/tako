@@ -113,7 +113,7 @@ describe("a model for all bots", () => {
   let laptopAnswers = () => {};
   let writes: string[];
 
-  async function pickForAll(bots: Bot[], lists: Record<string, Response> = {}) {
+  async function pickForAll(bots: Bot[], answers: Record<string, Response> = {}, { pickedFor = atlas, slow = "/api/instances?onDevice=laptop-c" } = {}) {
     writes = [];
     const laptopReads = new Promise<void>((resolve) => { laptopAnswers = resolve; });
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
@@ -121,15 +121,15 @@ describe("a model for all bots", () => {
       if (init?.method === "PATCH") writes.push(`${path} ${String(init.body)}`);
       if (path === "/api/auth/session") return new Response('{"kind":"loopback"}');
       if (path === "/api/devices") return new Response('{"devices":[]}');
-      if (path === "/api/instances?onDevice=laptop-c") await laptopReads;
-      if (path in lists) return lists[path]!.clone();
+      if (path === slow) await laptopReads;
+      if (path in answers) return answers[path]!.clone();
       if (path.startsWith("/api/instances")) return new Response(JSON.stringify({ instances: [shared] }));
       if (init?.method === "PATCH") return new Response("{}");
       return path.startsWith("/api/bots") || path.startsWith("/api/boot") ? new Promise<Response>(() => {}) : new Response("{}");
     }));
     function Picker() {
       seen.store = useStore();
-      const bot = seen.store.state.bots.find((one) => one.id === atlas.id);
+      const bot = seen.store.state.bots.find((one) => one.id === pickedFor.id);
       return bot ? createElement(OnBotDevice, { of: bot, children: createElement(ModelPicker, { bot, threadId: bot.threadId }) }) : null;
     }
     root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -148,7 +148,7 @@ describe("a model for all bots", () => {
     laptopAnswers();
     await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Kept their model"); });
 
-    expect(document.body.textContent).toMatch(/All 2 bots now use .*new-model: Atlas, Juniper\./);
+    expect(document.body.textContent).toMatch(/2 bots now use .*new-model: Atlas, Juniper\./);
     expect(document.body.textContent).toMatch(/Kept their model, because their device is offline or doesn't have this one: Moss\./);
     expect(models()).toEqual({ Atlas: "new-model", Juniper: "new-model", Moss: "old-model" });
     expect(writes.filter((write) => write.startsWith("/api/config")).map((write) => write.split(" ")[0]).sort()).toEqual(["/api/config", "/api/config?onDevice=laptop-c"]);
@@ -180,6 +180,35 @@ describe("a model for all bots", () => {
     await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Not changed: Juniper."); });
     expect(document.body.textContent).not.toContain("Kept their model");
     expect(models()).toEqual({ Atlas: "new-model", Juniper: "old-model" });
+  });
+
+  it("names a bot whose own save was refused, with the server's reason, and doesn't count it", async () => {
+    await pickForAll([atlas, near], { "/api/bots/juniper/tasks/thread": new Response('{"error":"laptop-c is offline, so nothing was changed."}', { status: 503 }) });
+    laptopAnswers();
+    await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toMatch(/Atlas now uses .*new-model\. Not changed: Juniper\. laptop-c is offline, so nothing was changed\./); });
+    expect(document.body.textContent).not.toContain("All 2 bots");
+  });
+
+  it("sends nothing once the bot it was opened from is deleted", async () => {
+    await pickForAll([atlas, near]);
+    await hydrate([near]);
+    laptopAnswers();
+    await settle();
+    await settle();
+    expect(writes).toEqual([]);
+    expect(models()).toEqual({ Juniper: "old-model" });
+  });
+
+  it("sends nothing once the device of the bot it was opened from goes offline, even if it comes back before the answer, and says so", async () => {
+    await pickForAll([near, atlas], {}, { pickedFor: near, slow: "/api/instances" });
+    await hydrate([{ ...near, deviceOffline: true }, atlas]);
+    await settle();
+    await hydrate([near, atlas]);
+    laptopAnswers();
+    await settle();
+    await settle();
+    expect(writes).toEqual([]);
+    expect(models()).toEqual({ Juniper: "old-model", Atlas: "old-model" });
   });
 });
 

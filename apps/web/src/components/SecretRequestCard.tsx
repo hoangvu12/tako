@@ -4,9 +4,10 @@ import { ExternalLink, Loader2, LockKeyhole, RefreshCw } from "../icons";
 import { CUSTOM_SECRET_TARGET, credentialConfigPatch, credentialResumeOutcome, desktopCredentialSlot, isConfigCredentialTarget, isCredentialTargetId } from "../../../../packages/shared/credential-request";
 import { cn } from "@/lib/cn";
 import { connectOnePassword } from "@/lib/logins";
-import { putConfig } from "@/lib/sealed-send";
+import { useConfigSaver } from "@/lib/config-saver";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
-import { api, ApiError, useStore, type Bot, type ConfigStatus, type Message } from "@/state/store";
+import { api, ApiError, useStore, type Bot, type Message } from "@/state/store";
 import { friendlyError, plainErrorLine } from "@/lib/plain-error";
 import { ASK_QUIET_BUTTON, AskCard, CARD_FIELD, CardSettledRow, cardPrimary, returnFocusToComposer } from "./AskCard";
 import { EmailServerInputs } from "./EmailCard";
@@ -78,7 +79,8 @@ export function SecretRequestCardBody({
   threadId,
   message,
 }: SecretRequestCardProps) {
-  const { dispatch } = useStore();
+  const { saveKey } = useConfigSaver(useStore().dispatch);
+  const request = useDeviceApi();
   const secret = message.secret!;
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -187,13 +189,8 @@ export function SecretRequestCardBody({
         const next = value.trim();
         const target = secret.target;
         // The 1Password token goes to this server's Logins, which checks it with 1Password first, never the settings file.
-        const slot = desktopCredentialSlot(target);
-        if (isConfigCredentialTarget(target)) {
-          const status: ConfigStatus = slot && window.duskDesktop?.setCredential
-            ? await window.duskDesktop.setCredential(slot, next)
-            : await putConfig(credentialConfigPatch(target, next) as Record<string, unknown>);
-          dispatch({ type: "configStatus", config: status });
-        } else await connectOnePassword(next);
+        if (isConfigCredentialTarget(target)) await saveKey(desktopCredentialSlot(target), next, credentialConfigPatch(target, next) as Record<string, unknown>);
+        else await connectOnePassword(next, request);
         setValue("");
         setSavedLocally(true);
       }

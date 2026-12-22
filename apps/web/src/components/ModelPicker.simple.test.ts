@@ -706,24 +706,22 @@ describe("the model picker in Simple mode", () => {
     const pepper: Bot = { ...bot(undefined, "claude", "claude-haiku-4-5-20251001"), id: "pepper", threadId: "thread-pepper", name: "Pepper" };
     const scoutBot = bot();
     fixture.bots = [scoutBot, pepper];
+    fixture.dispatch = vi.fn((...[action]: unknown[]) => { (action as { onSettled?: (refusal: string | null) => void }).onSettled?.(null); });
     fixture.instances = [claude(), cursor];
     const opened = open(scoutBot);
     pane(opened)!.props.scope!.onChange("all");
     const all = render(scoutBot);
     expect(region(menu(all.html), "data-picker-scope")).toMatch(/aria-pressed="true"[^>]*>All bots<\/button>/);
     pane(all)!.props.onPick(instance("claude"), "claude-sonnet-5-5");
+    await vi.waitFor(() => expect(render(scoutBot).html).toContain(">All 2 bots now use Sonnet 5.5: Scout, Pepper.</div>"));
     const calls = (fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls.map(([action]) => action);
     expect(calls).toEqual([
-      { type: "setModel", botId: "scout", threadId: "thread-scout", updateBotDefault: true, selection: { instanceId: "claude", model: "claude-sonnet-5-5" } },
-      { type: "setModel", botId: "pepper", threadId: "thread-pepper", updateBotDefault: true, selection: { instanceId: "claude", model: "claude-sonnet-5-5" } },
+      { type: "setModel", botId: "scout", threadId: "thread-scout", updateBotDefault: true, selection: { instanceId: "claude", model: "claude-sonnet-5-5" }, onSettled: expect.any(Function) },
+      { type: "setModel", botId: "pepper", threadId: "thread-pepper", updateBotDefault: true, selection: { instanceId: "claude", model: "claude-sonnet-5-5" }, onSettled: expect.any(Function) },
     ]);
     expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/config", { method: "PATCH",
       body: JSON.stringify({ defaultModelSelection: { instanceId: "claude", model: "claude-sonnet-5-5" } }) });
-    await Promise.resolve();
-    await Promise.resolve();
-    const after = render(scoutBot);
-    expect(after.html).not.toContain("data-model-picker-content");
-    expect(after.html).toContain(">All 2 bots now use Sonnet 5.5: Scout, Pepper.</div>");
+    expect(render(scoutBot).html).not.toContain("data-model-picker-content");
   });
 
   it("starts over, with the scope back on This bot, the next time it opens", () => {

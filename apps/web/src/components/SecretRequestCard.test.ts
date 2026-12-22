@@ -1,4 +1,4 @@
-import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Children, createElement, isValidElement, type Context, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, type Message } from "@/state/store";
@@ -9,6 +9,7 @@ vi.mock("react", async (original) => {
   const react = await original<typeof import("react")>();
   return {
     ...react,
+    useContext: <T>(context: Context<T>) => fixture.counting ? null as T : react.useContext(context),
     useState: (initial: unknown) => {
       if (!fixture.counting) return react.useState(initial);
       const index = fixture.index++;

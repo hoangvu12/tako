@@ -52,7 +52,7 @@ export function OnBotDevice({ of, children }: { of: Pick<Bot | Group, "device" |
   const hereDispatch = here.dispatch;
   const dispatch = useCallback((action: Action) => {
     if (action.type === "instances") noteDeviceFacts(id!, { instances: action.instances });
-    else if (action.type === "configStatus") noteDeviceFacts(id!, { config: action.config });
+    else if (action.type === "configStatus" && !action.ofThisDevice) noteDeviceFacts(id!, { config: action.config });
     else if (action.type === "toggleAppSettings" && action.open && action.section === "engines") setConnecting(true);
     else if (opensDeviceSettings(action)) setSettingsThere(true);
     else hereDispatch(action);

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MacControlStatus } from "../../../../packages/shared/mac-control";
 import { t } from "@/lib/i18n";
+import { useDeviceApi } from "@/lib/other-device";
 import { NoteRow, SwitchRow } from "./ListRows";
 
 const POLL_MS = 10_000;
 
-/** GET /api/mac, polled while mounted; null until it answers or when this server has none. */
+/** GET /api/mac of the bot's device, polled while mounted; null until it answers or when this server has none. */
 export function useMacControl(): [MacControlStatus | null, (next: MacControlStatus) => void] {
   const [status, setStatus] = useState<MacControlStatus | null>(null);
+  const request = useDeviceApi();
   const load = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetch("/api/mac", { signal, cache: "no-store" });
-    if (response.ok) setStatus(await response.json() as MacControlStatus);
-  }, []);
+    setStatus(await request<MacControlStatus>("/api/mac", { signal, background: true }));
+  }, [request]);
   useEffect(() => {
     const abort = new AbortController();
     const tick = () => void load(abort.signal).catch(() => {});

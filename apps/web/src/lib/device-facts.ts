@@ -44,13 +44,15 @@ export function useDeviceFacts(deviceId: string): DeviceFacts {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+const OWN_CHOICES = ["profile", "language", "onboarding", "team", "tts", "live", "voiceInput", "spokenProgress"] as const satisfies readonly (keyof ConfigStatus)[];
+export const isOwnChoice = (setting: string) => OWN_CHOICES.some((own) => own === setting);
+
 export function configWithOwnChoices(there: ConfigStatus | null, here: ConfigStatus | null): ConfigStatus | null {
   if (!there || !here) return there;
   const { skillAuthoring = false, skillsLibrary, skillReview, browser } = there.features ?? {};
   return {
     ...there,
-    profile: here.profile, language: here.language, onboarding: here.onboarding, team: here.team,
-    tts: here.tts, live: here.live, voiceInput: here.voiceInput, spokenProgress: here.spokenProgress,
+    ...Object.fromEntries(OWN_CHOICES.map((own) => [own, here[own]])),
     features: { ...here.features, skillAuthoring, skillsLibrary, skillReview, browser },
   };
 }

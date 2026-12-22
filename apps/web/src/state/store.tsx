@@ -695,7 +695,7 @@ export type Action =
   | { type: "interruptGroup"; groupId: string; threadId?: string; onError?: () => void }
   | { type: "setGroupHold"; groupId: string; botId: string; held: boolean }
   | { type: "instances"; instances: InstanceInfo[] }
-  | { type: "configStatus"; config: ConfigStatus }
+  | { type: "configStatus"; config: ConfigStatus; ofThisDevice?: true }
   | { type: "liveCall"; call: LiveCallState | null }
   /** Applied only if no live.call frame landed and no later lookup answered while it was out. */
   | { type: "liveCallLookup"; call: LiveCallState | null; since: number; seq: number }
@@ -774,7 +774,8 @@ export type Action =
   | { type: "loadDataSheet"; botId: string; onError?: (message: string) => void }
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
   /** `nextTurn`: picked while the thread works, so the running reply keeps its model and the next message uses this one. */
-  | { type: "setModel"; botId: string; selection: ModelSelection; threadId?: string; updateBotDefault?: boolean; resetApprovalToAsk?: boolean; nextTurn?: boolean }
+  | ({ type: "setModel"; botId: string; selection: ModelSelection; updateBotDefault?: boolean; resetApprovalToAsk?: boolean; nextTurn?: boolean }
+    & ({ threadId?: string; onSettled?: undefined } | { threadId: string; onSettled: (refusal: string | null) => void }))
   | { type: "interrupt"; botId: string; threadId?: string; onError?: () => void }
   | { type: "connected"; value: boolean }
   | { type: "loadFailed" }
@@ -2206,7 +2207,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (threadId) await taskWrites.get(threadId)?.execution;
     };
 
-    const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch) => {
+    const persistTaskPatch = (botId: string, threadId: string, patch: TaskUpdatePatch, onSettled?: (refusal: string | null) => void) => {
       const previous = taskWrites.get(threadId);
       const defaults = patch.updateBotDefault || patch.approvalMode !== undefined
         ? [...taskWrites.values()].filter((write) => write.botId === botId) : [];
@@ -2223,11 +2224,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const pending = { botId, updatesDefault: Boolean(patch.updateBotDefault || previous?.updatesDefault), patch: { ...previous?.patch, ...patch }, promise, execution };
       taskWrites.set(threadId, pending);
       void pending.promise.then((bot) => {
+        onSettled?.(null);
         if (taskWrites.get(threadId) !== pending) return;
         taskWrites.delete(threadId);
         if (bot) rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
       }).catch((error) => {
-        showError(error);
+        if (onSettled) onSettled(friendlyError(error));
+        else showError(error);
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
@@ -2722,7 +2725,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(action.updateBotDefault ? { updateBotDefault: true } : {}),
               ...(action.resetApprovalToAsk ? { resetApprovalToAsk: true } : {}),
               ...(action.nextTurn ? { nextTurn: true } : {}),
-            });
+            }, action.onSettled);
             break;
           }
           if (botBeforeUpdate) {

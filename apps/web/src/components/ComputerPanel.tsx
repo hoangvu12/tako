@@ -11,13 +11,14 @@ import { confirmWithSystem } from "@/lib/system-dialog";
 import { z } from "zod";
 import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
 import { Globe, Hand, Loader2, Maximize2, Monitor, Moon, Power, X } from "../icons";
-import { api, ApiError, currentTaskBot, useStore, type Bot, type ConfigStatus } from "@/state/store";
+import { api, ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
 import { ComputerFullscreen, ComputerFullscreenNote, fullscreenActionCls, type ScreenControl } from "./ComputerFullscreen";
 import { MausAvatar } from "./Avatar";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./bot-panel/ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
-import { useDeviceApi, useOtherDevice, usePlaceName } from "@/lib/other-device";
+import { useOtherDevice, usePlaceName } from "@/lib/other-device";
+import { useConfigSaver } from "@/lib/config-saver";
 import { effectivePlace, isComputerPlace, personPin, placeOffered } from "@/lib/place";
 import type { CloudBackend } from "../../../../packages/shared/wire";
 
@@ -170,7 +171,7 @@ export function ComputerPanel({
   [profileBot.id, profileBot.threadId]);
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const device = useOtherDevice();
-  const request = useDeviceApi();
+  const { save: saveConfig } = useConfigSaver(dispatch);
   const placeName = usePlaceName();
   const pictureless = device !== null || capabilities.host.platform === "linux";
   const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
@@ -1060,11 +1061,7 @@ export function ComputerPanel({
     setError(null);
     try {
       if (!builtInBrowserEnabled(state.config)) {
-        const config: ConfigStatus = await request("/api/config", {
-          method: "PATCH",
-          body: JSON.stringify({ features: { browser: true } }),
-        });
-        dispatch({ type: "configStatus", config });
+        await saveConfig({ features: { browser: true } });
       }
       if (profileBot.browser === false) dispatch({ type: "updateBot", botId: profileBot.id, patch: { browser: true } });
     } catch (cause) {
