@@ -45,24 +45,37 @@ function TextViewer({ text, open, onClose }: { text: string; open: boolean; onCl
   );
 }
 
+interface Shown {
+  view: PhoneView;
+  onClose?: () => void;
+  key: number;
+  open: boolean;
+}
+
 /** Registers the phone's answers to shared chat components and draws what they open full screen: code,
  * pictures, a message's text to select, and any other page a component hands over. Web links tapped anywhere in the
  * app open in the in-app browser. */
 export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null> }) {
   const platform = usePlatform();
-  const [shown, setShown] = useState<{ view: PhoneView; onClose?: () => void; key: number; open: boolean } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const latest = useRef<Shown | null>(null);
+  const show = (next: Shown | null) => {
+    latest.current = next;
+    setShown(next);
+  };
   const exit = useRef(0);
 
   const openView = useRef<PhoneBridge["view"]>(() => {});
   openView.current = (view, onClose) => {
     window.clearTimeout(exit.current);
-    setShown((before) => {
-      if (before && onClose && before.onClose === onClose) return { view, onClose, key: before.key, open: true };
-      before?.onClose?.();
-      return { view, onClose, key: (before?.key ?? 0) + 1, open: true };
-    });
+    const before = latest.current;
+    const same = Boolean(before && onClose && before.onClose === onClose);
+    show({ view, onClose, key: same ? before!.key : (before?.key ?? 0) + 1, open: true });
+    if (!same) before?.onClose?.();
   };
-  const dismiss = (onClose: () => void) => setShown((now) => (now?.onClose === onClose ? null : now));
+  const dismiss = (onClose: () => void) => {
+    if (latest.current?.onClose === onClose) show(null);
+  };
   const bridge = useMemo(() => ({ ...bridgeFor(platform, (view, onClose) => openView.current(view, onClose)), dismiss }), [platform]);
   useLayoutEffect(() => setPhoneBridge(bridge), [bridge]);
 
@@ -84,10 +97,13 @@ export function ViewerHost({ rootRef }: { rootRef: RefObject<HTMLElement | null>
 
   const close = () => {
     const done = shown;
-    const closing = (now: typeof shown) => now !== null && now.key === done?.key;
-    setShown((now) => (closing(now) ? { ...now!, open: false } : now));
+    const closing = () => latest.current !== null && latest.current.key === done?.key;
+    if (closing()) show({ ...latest.current!, open: false });
     window.clearTimeout(exit.current);
-    exit.current = window.setTimeout(() => { setShown((now) => (closing(now) && !now!.open ? null : now)); done?.onClose?.(); }, done?.view.kind === "images" ? 0 : SHEET_EXIT_MS);
+    exit.current = window.setTimeout(() => {
+      if (closing() && !latest.current!.open) show(null);
+      done?.onClose?.();
+    }, done?.view.kind === "images" ? 0 : SHEET_EXIT_MS);
   };
   useEffect(() => () => window.clearTimeout(exit.current), []);
 
