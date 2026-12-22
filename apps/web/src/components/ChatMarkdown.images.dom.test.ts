@@ -224,7 +224,7 @@ describe("one viewer for a whole message", () => {
 
 describe("one viewer for the whole conversation", () => {
   const picture = (name: string) => `![${name}](/workspace/${name}.png)`;
-  const conversation = (messages: Record<string, string>, id = "chat-1") => createElement(ConversationImageViewer, { conversation: id, children: Object.entries(messages).map(([messageId, text]) =>
+  const conversation = (messages: Record<string, string>, id = "chat-1", loaded = Object.keys(messages)) => createElement(ConversationImageViewer, { conversation: id, messages: loaded.map((messageId) => ({ id: messageId })), children: Object.entries(messages).map(([messageId, text]) =>
     createElement("div", { key: messageId, "data-mid": messageId }, createElement(MessageImageViewer, null, createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId } })))) });
   const thumbs = () => document.querySelectorAll("[role=dialog] button[aria-label^='View media']").length;
 
@@ -265,6 +265,51 @@ describe("one viewer for the whole conversation", () => {
     expect(shownMessage()).toBe("one");
     await show(conversation({ one: edited, two: shot("second"), three: shot("third") }));
     expect(shownMessage()).toBe("one");
+    expect(thumbs()).toBe(3);
+  });
+
+  it("leaves out another message's picture that failed until a retry loads it", async () => {
+    await show(conversation({ one: picture("a"), two: picture("b") }));
+    const failing = host.querySelector<HTMLImageElement>("[data-mid=two] img")!;
+    const source = failing.src;
+    await act(async () => { failing.dispatchEvent(new Event("error")); });
+    await act(async () => buttons()[0]!.click());
+    expect([...viewers()[0]!.querySelectorAll("img")].map((image) => image.src)).not.toContain(source);
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview a");
+    await press("Escape");
+    await click("Retry loading b");
+    await loaded();
+    await act(async () => buttons()[0]!.click());
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview b");
+  });
+
+  it("keeps a deleted message's picture in its place until the person moves off it", async () => {
+    const chat = { one: picture("a"), two: picture("b"), three: picture("c") };
+    for (const [key, next] of [["ArrowLeft", "Preview a"], ["ArrowRight", "Preview c"]] as const) {
+      await show(conversation(chat));
+      await act(async () => buttons()[1]!.click());
+      await show(conversation({ one: chat.one, three: chat.three }));
+      expect(shown()).toBe("Preview b");
+      expect(thumbs()).toBe(3);
+      await press(key);
+      expect(shown()).toBe(next);
+      expect(thumbs()).toBe(2);
+      await press("Escape");
+    }
+  });
+
+  it("keeps the order of messages that are loaded but no longer drawn", async () => {
+    const chat = { one: picture("a"), two: picture("b"), three: picture("c") };
+    await show(conversation(chat));
+    await act(async () => buttons()[2]!.click());
+    await show(conversation({ three: chat.three, four: picture("d") }, "chat-1", ["one", "two", "three", "four"]));
+    expect(thumbs()).toBe(4);
+    await press("ArrowLeft");
+    expect(shown()).toBe("Preview b");
+    await press("ArrowLeft");
+    expect(shown()).toBe("Preview a");
     expect(thumbs()).toBe(4);
   });
 
@@ -287,6 +332,50 @@ describe("one viewer for the whole conversation", () => {
     expect(shown()).toBe("Preview c");
     await act(async () => document.querySelector<HTMLElement>("[aria-label='View media 1 of 3']")!.click());
     expect(shown()).toBe("Preview a");
+  });
+
+  it("keeps a deleted message's picture in its place in the phone's viewer until the person moves off it", async () => {
+    const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
+    const phone = (messages: Record<string, string>) => show(createElement(PlatformContext.Provider, { value: platform },
+      createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }), conversation(messages)));
+    await phone({ one: picture("a"), two: picture("b"), three: picture("c") });
+    await act(async () => host.querySelector<HTMLElement>("[data-mid=two] [role=button]")!.click());
+    await phone({ one: picture("a"), three: picture("c") });
+    expect(shown()).toBe("Preview b");
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview c");
+    expect(thumbs()).toBe(2);
+  });
+
+  it("settles the next picture in the phone's viewer when a thumbnail is tapped as a pulled one springs back", async () => {
+    const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
+    await show(createElement(PlatformContext.Provider, { value: platform },
+      createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
+      conversation({ one: picture("a"), two: picture("b") })));
+    await act(async () => host.querySelector<HTMLElement>("[data-mid=one] [role=button]")!.click());
+    const pause = (ms: number) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+    const displaced = () => {
+      const offsets: string[] = [];
+      for (let element = viewers()[0]!.querySelector<HTMLElement>("img[alt=b]"); element; element = element.parentElement) {
+        const y = /translate3d\([^,]+, ([-\d.]+)px/.exec(element.style.transform)?.[1];
+        if (y && Math.abs(Number(y)) > 0.5) offsets.push(y);
+      }
+      return offsets;
+    };
+    const picturePointer = async (type: string, y: number) => act(async () => { viewers()[0]!.querySelector("img[alt=a]")!.dispatchEvent(new PointerEvent(type, { pointerId: 5, pointerType: "touch", clientX: 200, clientY: y, bubbles: true })); });
+    await pause(400);
+    await picturePointer("pointerdown", 300);
+    await picturePointer("pointermove", 340);
+    await picturePointer("pointermove", 380);
+    await pause(150);
+    await picturePointer("pointermove", 380);
+    await picturePointer("pointerup", 380);
+    await pause(30);
+    expect(displaced()).not.toEqual([]);
+    await act(async () => document.querySelector<HTMLElement>("[aria-label='View media 2 of 2']")!.click());
+    await pause(700);
+    expect(shown()).toBe("Preview b");
+    expect(displaced()).toEqual([]);
   });
 });
 

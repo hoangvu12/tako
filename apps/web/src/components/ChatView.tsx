@@ -1402,7 +1402,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             <div ref={topSentinelRef} className="h-2 w-full pointer-events-none" aria-hidden="true" />
           ) : null}
           {(windowedMessages.length === 0 || (latestVisibleIndex === -1 && hiddenCount === 0 && !hasMore)) && !bot.busy && !transcriptPending && !greetingWritten && <EmptyChat bot={bot} />}
-          <ChatRowsContext.Provider value={rows}><LiveToolsContext value={liveTools}><ChatBusyContext value={busy}><FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey}>
+          <ChatRowsContext.Provider value={rows}><LiveToolsContext value={liveTools}><ChatBusyContext value={busy}><FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={messages}>
             <MessagesList
               messages={paintedMessages}
               transcript={messages}

@@ -911,7 +911,7 @@ export function GroupView({ group: room }: { group: Group }) {
           ) : hiddenCount > 0 || group.hasMore ? (
             <div ref={topSentinelRef} className="h-2 w-full pointer-events-none" aria-hidden="true" />
           ) : null}
-          <FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey}><Transcript
+          <FoldedNoticesContext value={folded}><ConversationImageViewer conversation={transcriptKey} messages={group.messages}><Transcript
             group={group}
             members={members}
             locale={activeLocale()}

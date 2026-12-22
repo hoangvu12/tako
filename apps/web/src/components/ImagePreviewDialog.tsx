@@ -82,20 +82,21 @@ interface PreviewDialogProps {
   image: ViewerImage;
   images?: ViewerImage[];
   initialIndex?: number;
+  onShow?: (id: string) => void;
   onClose: () => void;
 }
 
 export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   const phone = phoneBridge();
-  const { image, images, initialIndex = 0 } = props;
+  const { image, images, initialIndex = 0, onShow } = props;
   const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
   const onClose = useRef(props.onClose);
   onClose.current = props.onClose;
   const [closePhone] = useState(() => () => onClose.current());
   const [firstIndex] = useState(initialIndex);
   useEffect(() => {
-    phone?.view({ kind: "images", images: items.map(({ id, src, name, messageId, openUrl }) => ({ id, src, name, messageId, openUrl })), index: firstIndex }, closePhone);
-  }, [phone, items, firstIndex, closePhone]);
+    phone?.view({ kind: "images", images: items.map(({ id, src, name, messageId, openUrl }) => ({ id, src, name, messageId, openUrl })), index: firstIndex, onShow }, closePhone);
+  }, [phone, items, firstIndex, onShow, closePhone]);
   useEffect(() => () => phone?.dismiss?.(closePhone), [phone, closePhone]);
   return phone ? null : <PreviewDialog {...props} />;
 }
@@ -107,13 +108,14 @@ function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
-function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDialogProps) {
+function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: PreviewDialogProps) {
   const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
   const [place, setPlace] = useState(() => ({ items, index: Math.min(Math.max(initialIndex, 0), items.length - 1) }));
   if (place.items !== items) setPlace({ items, index: followPicture(place.items, place.index, items) });
   const index = Math.min(place.index, items.length - 1);
   const setIndex = (next: number) => setPlace({ items, index: next });
   const current = items[index] ?? image;
+  useEffect(() => { if (current.id) onShow?.(current.id); }, [current.id, onShow]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -139,6 +141,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   const loaded = Boolean(natural);
   const failed = failedSource === current.src;
   const strip = items.length > 1;
+  const roomy = strip && "max-sm:hidden";
   const inMessage = placeInMessage(items, index);
   const fitted: View = { scale: natural ? fitScale(natural, { w: stage.w - FIT_MARGIN * 2, h: stage.h - FIT_MARGIN * 2 }) : 1, centreOffset: { x: 0, y: 0 } };
   const view = chosen && natural ? clampView(chosen, natural, stage) : fitted;
@@ -547,10 +550,10 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
           controlsHidden ? "opacity-0 hover:opacity-100 focus-within:opacity-100" : "opacity-100",
         )}
       >
-        <span dir="auto" title={current.name} className="min-w-0 max-w-[16rem] truncate px-2.5 text-[13px] leading-5 [unicode-bidi:isolate]">{current.name}</span>
+        <span dir="auto" title={current.name} className={cn("min-w-0 max-w-[16rem] truncate px-2.5 text-[13px] leading-5 [unicode-bidi:isolate]", roomy)}>{current.name}</span>
         {strip && (
           <>
-            <ToolbarDivider />
+            <span className="contents max-sm:hidden"><ToolbarDivider /></span>
             <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={TOOLBAR_BUTTON} aria-label={t("attach.previous")} title={t("attach.previous")}>
               <ChevronLeft size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
             </button>
@@ -561,14 +564,14 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
           </>
         )}
         <ToolbarDivider />
-        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, -1), undefined, true)} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.zoomOut")} title={t("attach.zoomOut")}>
+        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, -1), undefined, true)} disabled={!loaded} className={cn(TOOLBAR_BUTTON, roomy)} aria-label={t("attach.zoomOut")} title={t("attach.zoomOut")}>
           <Minus size={16} strokeWidth={1.75} />
         </button>
         <button type="button" onClick={() => toggleActual()} disabled={!loaded} aria-label={t("attach.zoomToggle")} title={t("attach.zoomToggle")}
           className="h-8 min-w-14 shrink-0 rounded-full px-1.5 text-[13px] leading-5 tabular-nums text-ink transition-colors duration-[120ms] ease-out hover:bg-ink/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-35">
           {percent}
         </button>
-        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, 1), undefined, true)} disabled={!loaded} className={TOOLBAR_BUTTON} aria-label={t("attach.zoomIn")} title={t("attach.zoomIn")}>
+        <button type="button" onClick={() => zoomTo(zoomStep(view.scale, 1), undefined, true)} disabled={!loaded} className={cn(TOOLBAR_BUTTON, roomy)} aria-label={t("attach.zoomIn")} title={t("attach.zoomIn")}>
           <Plus size={16} strokeWidth={1.75} />
         </button>
         <ToolbarDivider />

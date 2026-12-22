@@ -15,7 +15,7 @@ export interface PhoneImage {
 /** What the phone shows full screen in place of the desktop's dialogs. */
 export type PhoneView =
   | { kind: "code"; code: string; lang: string }
-  | { kind: "images"; images: PhoneImage[]; index: number }
+  | { kind: "images"; images: PhoneImage[]; index: number; onShow?: (id: string) => void }
   | { kind: "text"; text: string }
   | { kind: "table"; columns: TableColumn[]; rows: TableCell[][]; name: string; direction?: "rtl" | "ltr" }
   | { kind: "page"; title: string; body: ReactNode; actions?: ReactNode };

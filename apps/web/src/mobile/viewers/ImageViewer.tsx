@@ -59,11 +59,13 @@ function Slide({ image, index, width, scale, panX, panY, current, neighbours, on
   );
 }
 
-export function ImageViewer({ images, initialIndex, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; bridge: PhoneBridge; onClose: () => void }) {
+export function ImageViewer({ images, initialIndex, onShow, bridge, onClose }: { images: PhoneImage[]; initialIndex: number; onShow?: (id: string) => void; bridge: PhoneBridge; onClose: () => void }) {
   const [place, setPlace] = useState(() => ({ list: images, index: Math.max(0, Math.min(images.length - 1, initialIndex)) }));
   const index = place.list === images ? place.index : followPicture(place.list, place.index, images);
   if (place.list !== images) setPlace({ list: images, index });
   const setIndex = (next: number) => setPlace({ list: images, index: next });
+  const shownId = images[index]?.id;
+  useEffect(() => { if (shownId) onShow?.(shownId); }, [shownId, onShow]);
   const [chrome, setChrome] = useState(true);
   const [note, setNote] = useState<{ text: string; failed: boolean } | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -90,11 +92,9 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
   const neighbours = useTransform(dragY, (y) => Math.max(0, 1 - Math.abs(y) / 24));
   const runs = useRef<AnimationPlaybackControls[]>([]);
   const stopAll = () => { for (const run of runs.current) run.stop(); runs.current = []; };
-  const to = (value: MotionValue<number>, target: number, options: Parameters<typeof animate>[2] = SPRING) => {
-    const run = animate(value, target, reduced ? { duration: dur.fast, ease: ease.out } : options as never);
-    runs.current.push(run);
-    return run;
-  };
+  const spring = (value: MotionValue<number>, target: number, options: Parameters<typeof animate>[2] = SPRING) =>
+    animate(value, target, reduced ? { duration: dur.fast, ease: ease.out } : options as never);
+  const to = (...run: Parameters<typeof spring>) => { runs.current.push(spring(...run)); };
 
   const closing = useRef(false);
   const close = useCallback((velocity = 0) => {
@@ -116,7 +116,7 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
     window.addEventListener("resize", onResize);
     return () => { back(); window.removeEventListener("resize", onResize); };
   }, []);
-  useLayoutEffect(() => { track.set(-index * stage.w); }, [stage.w, images]);
+  useLayoutEffect(() => { track.jump(-index * stage.w); }, [stage.w, images]);
 
   const picture = () => fitted(naturals.current.get(images[index]!.src) ?? stage, stage);
   const resetZoom = () => { to(scale, 1); to(panX, 0); to(panY, 0); };
@@ -197,8 +197,8 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
       const edge = (index === 0 && dx > 0) || (index === images.length - 1 && dx < 0);
       track.set(-index * stage.w + (edge ? rubber(dx) : dx));
     } else {
-      dragX.set(dx * 0.6);
-      dragY.set(dy);
+      dragX.jump(dx * 0.6);
+      dragY.jump(dy);
     }
   };
 
@@ -230,8 +230,8 @@ export function ImageViewer({ images, initialIndex, bridge, onClose }: { images:
       close(velocity.y);
     } else {
       setChrome(true);
-      to(dragX, 0);
-      to(dragY, 0, { ...SPRING, velocity: velocity.y });
+      spring(dragX, 0);
+      spring(dragY, 0, { ...SPRING, velocity: velocity.y });
     }
   };
 
