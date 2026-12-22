@@ -22,14 +22,16 @@ a much shorter answer than the nodes.
 
 | Command | Does |
 |---|---|
-| `Insert(parent, node, index?)` | Adds a node with its children and returns its id. `parent` is an id, or `"canvas"` for a Screen |
+| `Insert(parent, node, index?)` | Adds a node with its children and returns its id. `parent` is an id, `"canvas"` for a Screen, or `"parts"` for a Shared part |
 | `Update(id, changes)` | Changes properties, `text` or `name`. `null` removes a property |
 | `Move(id, parent, index?)` | Moves a node, with everything in it |
 | `Delete(id)` | Removes a node, with everything in it |
-| `Get(id?, depth?)` | Returns a node with its `children` nested in it; past `depth` levels they are only ids. Without an id, a list of the Screens |
+| `Get(id?, depth?)` | Returns a node with its `children` nested in it; past `depth` levels they are only ids. Without an id, a list of the Screens; `"parts"` lists the Shared parts and `"variables"` the named values |
+| `SetVariables(values)` | Sets named values, such as `{ "--accent": "#0000ff" }`, that properties use as `var(--accent)` |
 | `TakeScreenshot(id?)` | Adds a picture of a node to the answer, or of the whole Design without an id |
 
-`index` is the place among the parent's children, from 0. Without it the node goes last.
+`index` is the place among the parent's children, from 0. Without it the node goes last. Shared parts and named values
+keep what repeats in one place: read `shared-parts.md`.
 
 A node keeps its id through `Update` and `Move`, and what the person points at is remembered by that id. `Insert` always
 gives new ids, so `Insert("canvas", { ...Get(id), name: "Second", left: 490 })` makes a copy of a Screen. There is no undo:
@@ -54,7 +56,7 @@ goes on past the edge, put it in a frame with `overflow: "hidden"`.
 ```
 
 - `type` is `"frame"`, a box that holds other nodes, or `"text"`. There are also `"image"`, `"icon"` and `"path"`: read
-  `images-and-fonts.md` for them.
+  `images-and-fonts.md` for them. `"part"` is a place of a Shared part.
 - `name` says what the part is. The person sees the names of Screens, and names help you find a part again.
 - `text` is what a text node says. `children` are the nodes in a frame, in order, or the parts of a text.
 - Every other key is a property from the table below, on the node itself. There is no `style` object.
@@ -103,7 +105,7 @@ What a property accepts:
 - **font**: the name of a web font, such as "Playfair Display"
 - otherwise, one of the words listed
 
-Pixels are written as `12` or `"12px"`, and `rem` is 16 of them. There is no `calc()`, `vw`, `vh` or `var()`: work a
+Pixels are written as `12` or `"12px"`, and `rem` is 16 of them. There is no `calc()`, `vw` or `vh`: work a
 number out in the block. Colours are hex, a CSS name, `rgb()`, `hsl()`, `oklch()`, `oklab()`, `lch()`, `lab()` or
 `color(srgb ...)`, and are kept as hex.
 

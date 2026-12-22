@@ -1,16 +1,15 @@
 import type { DesignStyle } from "../../../packages/shared/design/design.ts";
 import type { DesignProperty } from "../../../packages/shared/design/properties.ts";
-import { backgroundIn, backgroundText, type Background } from "../../../packages/shared/design-drawing/css/background.ts";
-import { cssColor } from "../../../packages/shared/design-drawing/css/color.ts";
+import type { Stored } from "../../../packages/shared/design/values.ts";
 import { four, split } from "../../../packages/shared/design-drawing/css/lengths.ts";
-import { stored, type Stored } from "./values.ts";
+import type { StoredValue } from "./values.ts";
 
 export type Changes = Partial<Record<DesignProperty, Stored | undefined>>;
 
 export interface Shorthand {
   storedAs: readonly DesignProperty[];
   takes: string;
-  changes(value: unknown, node: DesignStyle): Changes | null;
+  changes(value: unknown, node: DesignStyle, stored: StoredValue): Changes | null;
 }
 
 const isNothing = (value: unknown) => value === null || value === undefined;
@@ -22,12 +21,13 @@ function partOf(property: "padding" | "margin" | "borderRadius" | "gap", index: 
   return {
     storedAs: [property],
     takes,
-    changes(value, node) {
+    changes(value, node, stored) {
       const part = isNothing(value) ? 0 : stored(property, value);
       if (isNothing(part) || listOf(part!).length > 1) return null;
       const parts = four(listOf(node[property] ?? 0)).slice(0, property === "gap" ? 2 : 4);
       parts[index] = String(part);
-      return { [property]: stored(property, parts.join(" "))! };
+      const whole = stored(property, parts.join(" "));
+      return isNothing(whole) ? null : { [property]: whole! };
     },
   };
 }
@@ -38,7 +38,7 @@ const BORDER = 'a width, a style and a colour, such as "1px solid #e5e7eb"';
 const allBorders: Shorthand = {
   storedAs: ["border"],
   takes: BORDER,
-  changes(value) {
+  changes(value, _node, stored) {
     const border = isNothing(value) ? undefined : stored("border", value);
     return border === null ? null : { ...without(...BORDERS), border };
   },
@@ -47,7 +47,7 @@ const allBorders: Shorthand = {
 const oneBorder = (side: (typeof BORDERS)[number]): Shorthand => ({
   storedAs: [side],
   takes: BORDER,
-  changes(value, node) {
+  changes(value, node, stored) {
     const border = isNothing(value) ? undefined : stored(side, value);
     if (border === null) return null;
     const sides = BORDERS.map((each) => (each === side ? border : node[each] ?? node.border));
@@ -61,7 +61,7 @@ const FLEX_WORDS = new Map<string, Changes>([["none", { flexGrow: undefined, fle
 const flex: Shorthand = {
   storedAs: ["flexGrow", "flexShrink", "flexBasis"],
   takes: 'a number such as 1, "none", "auto", or grow, shrink and basis such as "0 0 240px"',
-  changes(value) {
+  changes(value, _node, stored) {
     if (isNothing(value)) return without("flexGrow", "flexShrink", "flexBasis");
     const [first, second = "1", third = "0%", ...more] = split(String(value), " ");
     const word = FLEX_WORDS.get(String(value).trim());
@@ -73,7 +73,7 @@ const flex: Shorthand = {
 const inset: Shorthand = {
   storedAs: ["top", "right", "bottom", "left"],
   takes: 'one to four numbers of pixels or percentages, such as 0 or "auto 0 0 0"',
-  changes(value) {
+  changes(value, _node, stored) {
     if (isNothing(value)) return without("top", "right", "bottom", "left");
     const edges = stored("margin", value);
     if (isNothing(edges)) return null;
@@ -85,7 +85,7 @@ const inset: Shorthand = {
 const placeItems: Shorthand = {
   storedAs: ["alignItems", "justifyItems"],
   takes: '"stretch", "flex-start", "center" or "flex-end", or two of them',
-  changes(value) {
+  changes(value, _node, stored) {
     if (isNothing(value)) return without("alignItems", "justifyItems");
     const [across, along = across, ...more] = split(String(value), " ");
     const [alignItems, justifyItems] = [stored("alignItems", across), stored("justifyItems", along)];
@@ -93,28 +93,45 @@ const placeItems: Shorthand = {
   },
 };
 
-const oneOfTheBackgrounds = (takes: string, change: (before: Background, value: string) => Background | null): Shorthand => ({
-  storedAs: ["background"],
-  takes,
-  changes(value, node) {
-    const before = node.background === undefined ? { gradients: [] } : backgroundIn(String(node.background))!;
-    const after = change(before, isNothing(value) ? "none" : String(value));
-    return after && { background: backgroundText(after) || undefined };
-  },
-});
+type Layers = { gradients: Stored[]; color?: Stored };
 
-const gradients = oneOfTheBackgrounds("", (before, value) => {
-  const image = value === "none" ? { gradients: [] } : backgroundIn(value);
-  return image && !image.color ? { ...before, gradients: image.gradients } : null;
-});
+function layersIn(background: Stored | undefined, stored: StoredValue): Layers {
+  const layers = background === undefined ? [] : split(String(background), ",");
+  const isColor = (layer: string) => stored("color", layer) !== null;
+  return { gradients: layers.filter((layer) => !isColor(layer)), color: layers.find(isColor) };
+}
+
+function withLayers({ gradients, color }: Layers, stored: StoredValue): Changes | null {
+  const layers = [...gradients, ...(color === undefined ? [] : [color])];
+  const background = layers.length ? stored("background", layers.join(", ")) : undefined;
+  return background === null ? null : { background };
+}
+
+const isNone = (value: unknown) => isNothing(value) || value === "none";
+
+function withGradients(value: unknown, node: DesignStyle, stored: StoredValue): Changes | null {
+  const background = isNone(value) ? undefined : stored("background", value);
+  if (background === null) return null;
+  const { gradients, color } = layersIn(background, stored);
+  return color === undefined ? withLayers({ ...layersIn(node.background, stored), gradients }, stored) : null;
+}
+
+const backgroundColor: Shorthand = {
+  storedAs: ["background"],
+  takes: 'a CSS colour, such as "#1f2937"',
+  changes(value, node, stored) {
+    const color = isNone(value) ? undefined : stored("color", value);
+    return color === null ? null : withLayers({ ...layersIn(node.background, stored), color }, stored);
+  },
+};
 
 const backgroundImage: Shorthand = {
   storedAs: ["backgroundImage", "background"],
   takes: 'one image such as url("https://example.com/sky.jpg"), or gradients such as "linear-gradient(135deg, #f97316, #db2777)"',
-  changes(value, node) {
+  changes(value, node, stored) {
     const image = isNothing(value) ? null : stored("backgroundImage", value);
     if (image) return { backgroundImage: image };
-    const changes = gradients.changes(value, node);
+    const changes = withGradients(value, node, stored);
     return changes && { ...changes, backgroundImage: undefined };
   },
 };
@@ -132,9 +149,6 @@ export const SHORTHANDS: ReadonlyMap<string, Shorthand> = new Map(Object.entries
   borderTop: oneBorder("borderTop"), borderRight: oneBorder("borderRight"), borderBottom: oneBorder("borderBottom"), borderLeft: oneBorder("borderLeft"),
   borderTopLeftRadius: partOf("borderRadius", 0, CORNER), borderTopRightRadius: partOf("borderRadius", 1, CORNER),
   borderBottomRightRadius: partOf("borderRadius", 2, CORNER), borderBottomLeftRadius: partOf("borderRadius", 3, CORNER),
-  backgroundColor: oneOfTheBackgrounds('a CSS colour, such as "#1f2937"', (before, value) => {
-    const color = value === "none" ? undefined : cssColor(value);
-    return color === null ? null : { gradients: before.gradients, ...(color ? { color } : {}) };
-  }),
+  backgroundColor,
   backgroundImage,
 }));

@@ -33,7 +33,7 @@ The person watches while you draw, so:
   background, about 100 pixels apart. The person sees what is coming.
 - **Draw in pieces**, a Screen or a section per block, and end each with `TakeScreenshot` of what it drew. Look at the
   picture before you go on. A block starts fresh: what several blocks share, such as colours and small functions, goes
-  at the top of each.
+  at the top of each, or stays in the Design as named values and Shared parts.
 - **Real content.** Write the actual names, numbers and sentences, in the language they use. What they told you goes in
   as they said it. A fact the piece needs and they left out, such as a price or a customer's name, gets a believable
   one, which you name in your last message. Not a phone number, a web address or an account: those can be somebody's,
@@ -41,7 +41,7 @@ The person watches while you draw, so:
   hours of a real place: look it up or leave it out. The same fact is the same on every Screen, and a total is the sum
   of its parts.
 - **Look at the whole** before you say it is done, with `checking.md`, and fix what is broken.
-- **Say it is done** in a sentence or two: what you drew and what you decided for them.
+- **Say it is done**: what you drew, what you decided for them and what you made up. The fixes on the way stay out of it.
 
 For a change, read the part they mean, change only that, then look at the whole again. If you see something else worth
 changing, say so and leave it.
@@ -105,6 +105,7 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | `websites.md` | For a web page or a whole site |
 | `slides.md` | For slides |
 | `posters-and-banners.md` | For anything on paper, a banner, a cover, a picture for a post, a logo, an avatar or an app icon |
+| `shared-parts.md` | For colours, sizes and pieces kept once in the Design, which change everywhere when you change them there |
 | `images-and-fonts.md` | For images, maps, icons, drawn shapes, arrows, or a font other than Inter |
 | `checking.md` | Before you say it is done |
 

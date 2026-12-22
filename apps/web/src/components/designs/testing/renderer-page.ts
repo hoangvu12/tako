@@ -6,6 +6,7 @@ import { designOf, SAMPLES as DRAWN_SAMPLES, type SampleNode } from "../../../..
 import { openRenderer, openTunedRenderer, type DesignBox, type DesignRenderer, type DesignView } from "../renderer";
 import { lateDesign } from "./late-files";
 import { bigDesign, withNewText } from "./renderer-big-design";
+import { SHARED_PART_SAMPLES } from "./shared-parts";
 
 document.body.style.cssText = "margin: 0; background: #ffffff;";
 
@@ -16,6 +17,7 @@ const STRIPES = Array.from({ length: 40 }, (_, i): SampleNode => ({ position: "a
 const LARGE = { width: 900, height: 900 };
 const SAMPLES: Record<string, Design> = {
   ...DRAWN_SAMPLES,
+  ...SHARED_PART_SAMPLES,
   late: lateDesign,
   glass: designOf({ width: 800, height: 600, background: "#ffffff", children: [
     ...STRIPES, { position: "absolute", left: 100, top: 200, width: 600, height: 260, borderRadius: 40, background: "#ffffff40", backdropFilter: "blur(12px)" },

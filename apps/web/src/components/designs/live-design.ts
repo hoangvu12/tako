@@ -5,9 +5,10 @@ import { friendlyError } from "@/lib/plain-error";
 import { api, ApiError } from "@/state/store";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { designAfter, type DesignChangedFrame } from "../../../../../packages/shared/design/live";
+import { plainDesign } from "../../../../../packages/shared/design/plain";
 import { designPath } from "../../../../../packages/shared/design/routes";
 import type { RuntimeEvent } from "../../../../../packages/shared/runtime-events";
-import { changedNodes, designWithout, playIn, type Play } from "./playback";
+import { designWithout, nodesToPlay, playIn, type Play } from "./playback";
 
 export type DesignProblem = "gone" | "unread";
 
@@ -25,6 +26,7 @@ interface Followed {
   botId: string;
   designId: string;
   now: LiveDesign;
+  stored: Design | null;
   followers: Set<() => void>;
   isReading: boolean;
   unapplied: DesignChangedFrame[];
@@ -50,15 +52,20 @@ function withWorker({ workers }: LiveDesign, frame: DesignChangedFrame | undefin
 
 const workerOf = (frame: DesignChangedFrame | undefined): string | null => frame?.by?.threadId ?? null;
 
+function playOn(play: Play, stored: Design, frame: DesignChangedFrame | undefined, drawn: readonly string[]): Play {
+  const design = plainDesign(stored);
+  return playIn(play, design, [{ worker: workerOf(frame), nodes: nodesToPlay(play.design, design, drawn) }], performance.now(), motionReduced());
+}
+
 function take(one: Followed, frame: DesignChangedFrame): void {
-  const { play } = one.now;
-  const after = play && !one.isReading ? designAfter(play.design, frame) : null;
+  const { stored, now: { play } } = one;
+  const after = stored && !one.isReading ? designAfter(stored, frame) : null;
   if (!after) {
     one.unapplied.push(frame);
     void read(one);
-  } else if (after !== play!.design) {
-    const work = [{ worker: workerOf(frame), nodes: Object.keys(frame.change!.nodes) }];
-    update(one, { play: playIn(play!, after, work, performance.now(), motionReduced()), ...withWorker(one.now, frame) });
+  } else if (after !== stored) {
+    one.stored = after;
+    update(one, { play: playOn(play!, after, frame, Object.keys(frame.change!.nodes)), ...withWorker(one.now, frame) });
   }
 }
 
@@ -77,10 +84,10 @@ async function read(one: Followed): Promise<void> {
 function readAs(one: Followed, design: Design): void {
   if (one.now.name === null) update(one, { name: design.name });
   const { play } = one.now, last = one.unapplied.findLast((frame) => frame.design.revision <= design.revision);
-  if (!play) return update(one, { play: { design, parts: [], since: performance.now() }, problem: null, ...withWorker(one.now, last) });
-  if (design.revision <= play.design.revision) return update(one, { problem: null });
-  const work = [{ worker: workerOf(last), nodes: changedNodes(play.design, design) }];
-  update(one, { play: playIn(play, design, work, performance.now(), motionReduced()), problem: null, ...withWorker(one.now, last) });
+  if (play && design.revision <= play.design.revision) return update(one, { problem: null });
+  one.stored = design;
+  if (!play) return update(one, { play: { design: plainDesign(design), parts: [], since: performance.now() }, problem: null, ...withWorker(one.now, last) });
+  update(one, { play: playOn(play, design, last, []), problem: null, ...withWorker(one.now, last) });
 }
 
 function noteCheck(event: RuntimeEvent): void {
@@ -119,7 +126,7 @@ listenLiveFrames({
 });
 
 function follow(botId: string, designId: string, follower: () => void): () => void {
-  const one = followed.get(designId) ?? { botId, designId, now: NOT_READ_YET, followers: new Set(), isReading: false, unapplied: [], checks: new Set() };
+  const one = followed.get(designId) ?? { botId, designId, now: NOT_READ_YET, stored: null, followers: new Set(), isReading: false, unapplied: [], checks: new Set() };
   one.followers.add(follower);
   if (!followed.has(designId)) {
     followed.set(designId, one);

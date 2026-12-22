@@ -325,6 +325,49 @@ it("lets an app that has the Design keep up with a long job, and tells it when i
   });
 }, 120_000);
 
+it("keeps an app up with Shared parts and named values, reads them back, and gives them to a copy", async () => {
+  const [bot, other] = [await newBot("Kit"), await newBot("Lee")];
+  await whileLive(bot, async ({ blocks }) => {
+    const open = await openTurn(bot, [draw({ name: "Shop app", code: `${HOME.replace("return ", "")} ${CART}` })], "shared-parts");
+    const opened = await theDesign(bot);
+    const [, , shown, tooEarly] = await withTools(async (drawNow) => {
+      const answers: string[] = [];
+      for (const code of [
+        `SetVariables({ "--accent": "#e4572e" }); Insert("parts", { type: "frame", name: "Button", background: "var(--accent)", children: [{ type: "text", name: "Label", text: "Add" }] });
+          for (const { id } of Get()) Insert(id, { type: "part", part: "Button", changes: { Label: { text: "Buy" } } });`,
+        `SetVariables({ "--accent": "#15803d" }); Update(Get("parts")[0].id, { borderRadius: 8 });`,
+        `return Get()[1].children[0];`,
+        `Delete(Get("parts")[0].id);`,
+      ]) answers.push(await drawNow({ design: opened.id, code }));
+      return answers;
+    });
+    await open.finish();
+    const design = await theDesign(bot), [placement] = design.nodes[design.screens[1]!]!.children!;
+    expect(JSON.parse(/Returned: (.*)/.exec(shown!)![1]!)).toEqual({ id: placement, type: "part", part: "Button", changes: { Label: { text: "Buy" } } });
+    expect(tooEarly).toMatch(/Nothing was changed\..*Shared part that is still placed: \w+ in "Home" \(\w+\) and \w+ in "Cart"/s);
+    expect(blocks().map(({ design: { revision } }) => revision)).toEqual([1, 2, 3]);
+    expect(follow(opened, blocks())).toEqual(design);
+    expect(design).toMatchObject({ variables: { "--accent": "#15803d" }, parts: [expect.any(String)] });
+
+    const label = `${placement}-${design.nodes[design.parts![0]!]!.children![0]}`;
+    const [whole, part, sizes, onNoScreen, copied] = await turn(other, [
+      { tool: "read_design", arguments: { bot: "Kit", design: design.id } },
+      { tool: "read_design", arguments: { bot: "Kit", design: design.id, node: label } },
+      { tool: "read_design", arguments: { bot: "Kit", design: design.id, node: placement, show: "sizes" } },
+      { tool: "read_design", arguments: { bot: "Kit", design: design.id, node: design.parts![0], show: "sizes" }, expectError: true },
+      draw({ copy: design.id, code: `SetVariables({ "--accent": "blue" }); return Get("parts").map((part) => part.name);` }),
+    ]);
+    const lines = whole!.split("\n").slice(1);
+    expect(lines).toEqual([`variables: {"--accent":"#15803d"}`, "parts:", expect.stringContaining(`"name":"Button"`), "canvas:", expect.stringContaining(`"name":"Home"`), expect.stringContaining(`"name":"Cart"`)]);
+    expect(JSON.parse(part!.split("\n")[1]!)).toEqual({ id: label, type: "text", name: "Label", text: "Buy" });
+    expect(sizes).toContain(`${label} text "Label" "Buy"`);
+    expect(onNoScreen).toContain(`${design.parts![0]} is in a Shared part, which lies nowhere on the Canvas.`);
+    expect(copied).toContain(`Returned: ["Button"]`);
+    expect(await theDesign(other)).toMatchObject({ variables: { "--accent": "blue" }, parts: design.parts });
+    expect(await theDesign(bot)).toEqual(design);
+  });
+}, 120_000);
+
 it("tells an app to fetch the Design again after a block that changed more than an event carries", async () => {
   const bot = await newBot("Kim");
   await whileLive(bot, async ({ frames, blocks }) => {

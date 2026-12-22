@@ -212,7 +212,7 @@ describe("refusals", () => {
     ["a text without words", `{ type: "text" }`, `has no text.`],
     ["a text with words and parts", `{ type: "text", text: "Hi", children: [] }`, `has a text and children. Put all its words in the children, each a text.`],
     ["a child that is no node", `"Buy"`, `children[0] of frame "Home" is "Buy", not a node`],
-    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame", "text", "image", "icon" or "path".`],
+    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame", "text", "image", "icon", "path" or "part".`],
     ["an icon there isn't", `{ type: "icon", icon: "lucide:shoping-bag" }`, `Close to it: "lucide:shopping-bag"`],
     ["an icon without a name", `{ type: "icon" }`, `an icon without a name (children[0] of frame "Home") has no icon. It needs one.`],
     ["an image that holds a text", `{ type: "image", src: "sky.jpg", children: [{ type: "text", text: "Hi" }] }`, `has children. Only a frame and a text hold other nodes.`],

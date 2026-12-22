@@ -89,7 +89,10 @@ function photoIn(server: LinkedServer, bot: Bot): { path: string; bytes: Buffer 
   writeFileSync(path, bytes);
   return { path, bytes };
 }
-const drawsPhoto = (path: string) => draw({ design: "{{design}}", code: `TakeScreenshot(Insert(Get()[0].id, { type: "image", src: ${JSON.stringify(path)} }));` });
+const pictureOfImage = (path: string) => `TakeScreenshot(Insert(Get()[0].id, { type: "image", src: ${JSON.stringify(path)} }));`;
+const A_SHARED_BUTTON = `SetVariables({ "--accent": "#e4572e" });
+  Insert("parts", { type: "frame", name: "Button", width: 120, height: 40, background: "var(--accent)" });
+  Insert(Get()[0].id, { type: "part", part: "Button", borderRadius: 8 });`;
 
 function callAs(caller: LinkedServer, to: LinkedServer, route: string, input: unknown): Promise<{ status: number; body: any }> {
   const body = JSON.stringify(input);
@@ -148,14 +151,14 @@ it("keeps an app on another Device up with a Design, and lets it rename and dele
   }
 }, 180_000);
 
-it("lets a helper on another Device draw in the Design, with an image from there, and shows it on the card of the chat that asked", async () => {
+it("lets a helper on another Device draw in the Design, with a Shared part, a named value and an image from there, and shows it on the card of the chat that asked", async () => {
   const bot = await newBot(laptop, "Bea");
   const photo = photoIn(home, bot);
   script(laptop, bot, [
     { key: "job", match: ["Draw the shop."], steps: [newDesign("Shop app"), start("Cart", home)], reply: "A helper is on it." },
     { key: "back", match: ["#Cart"], reply: "All drawn." },
   ]);
-  script(home, bot, [{ key: "cart", match: ["Do Cart."], steps: [FIND, drawsPhoto(photo.path)], ...held(home, "bea-cart"), reply: "The cart is drawn." }]);
+  script(home, bot, [{ key: "cart", match: ["Do Cart."], steps: [FIND, draw({ design: "{{design}}", code: `${A_SHARED_BUTTON}${pictureOfImage(photo.path)}` })], ...held(home, "bea-cart"), reply: "The cart is drawn." }]);
   const live = await openSse(`${desktop.url}/api/events`);
   try {
     await say(bot, "Draw the shop.");
@@ -171,15 +174,19 @@ it("lets a helper on another Device draw in the Design, with an image from there
     const cart = await turnOf(home, bot, "cart");
     expect(cart.threadId).not.toBe(bot.threadId);
     expect(await cards(home, cart.threadId)).toEqual([]);
-    const drawnBy = live.frames.filter((frame) => frame.kind === "design.changed" && frame.botId === bot.id && Boolean(frame.change)).map((frame) => (frame as DesignChangedFrame).by?.threadId);
-    expect(drawnBy).toEqual([bot.threadId, cart.threadId]);
+    const blocks = live.frames.filter((frame): frame is DesignChangedFrame => frame.kind === "design.changed" && frame.botId === bot.id && Boolean(frame.change));
+    expect(blocks.map(({ by }) => by?.threadId)).toEqual([bot.threadId, cart.threadId]);
 
     const [, drawn] = contentOf(cart);
     expect(drawn![0]!.text).toContain("is now at revision 2.");
     expect(drawn!.filter(({ type }) => type === "image").map(({ data }) => Buffer.from(data!, "base64").subarray(1, 4).toString())).toEqual(["PNG"]);
 
     const [summary] = await listed(desktop, bot);
-    const { nodes }: Design = await api(desktop, "GET", designPath(bot.id, summary!.id));
+    const design: Design = await api(desktop, "GET", designPath(bot.id, summary!.id)), { nodes } = design;
+    expect(design.variables).toEqual({ "--accent": "#e4572e" });
+    expect(Object.values(nodes).filter(({ type }) => type === "part")).toMatchObject([{ part: design.parts![0], borderRadius: 8 }]);
+    const { parts: _parts, variables: _variables, ...rest } = design;
+    expect(blocks.reduce<Design | null>((now, frame) => now && designAfter(now, frame), { ...rest, revision: 0, screens: [], nodes: {} })).toEqual(design);
     const [image] = Object.values(nodes).filter(({ type }) => type === "image");
     expect(await bytesAt(desktop, designFilePath(bot.id, String(image!.src)))).toEqual(photo.bytes);
     expect(existsSync(join(home.dataDir, "designs", bot.id))).toBe(false);
@@ -334,7 +341,7 @@ it("moves every Design, image and card picture with its bot, loses nothing when 
   const logo = join(laptop.dataDir, "workspaces", bot.id, "logo.svg");
   mkdirSync(dirname(logo), { recursive: true });
   writeFileSync(logo, `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path fill="#16302b" d="M0 0h40v20H0z"/></svg>`);
-  script(laptop, bot, [{ key: "job", match: ["Draw both."], steps: [newDesign("Shop app"), drawsPhoto(logo), newDesign("Poster")], reply: "Both are drawn." }]);
+  script(laptop, bot, [{ key: "job", match: ["Draw both."], steps: [newDesign("Shop app"), draw({ design: "{{design}}", code: pictureOfImage(logo) }), newDesign("Poster")], reply: "Both are drawn." }]);
   await say(bot, "Draw both.");
   await expect.poll(() => states(bot), POLL).toEqual([["Shop app", 2, "done"], ["Poster", 1, "done"]]);
   await pictured(bot);

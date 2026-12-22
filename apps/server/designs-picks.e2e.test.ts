@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { Design } from "../../packages/shared/design/design.ts";
 import { pickOf, type DesignPick } from "../../packages/shared/design/pick.ts";
+import { plainDesign } from "../../packages/shared/design/plain.ts";
 import { designPath, designsPath } from "../../packages/shared/design/routes.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
@@ -89,6 +90,21 @@ it("tells the bot which part the person pointed at, and the bot changes exactly 
   expect(now.revision).toBe(2);
   expect(now.nodes).toEqual({ ...design.nodes, [button.node]: { ...design.nodes[button.node], background: "#ff0000" } });
   expect((await rowsSaying(bot, "Make this red"))[0].pointed).toEqual([button, home]);
+}, 120_000);
+
+it("tells the bot about a node inside a Shared part's placement, and the bot changes it in that placement alone", async () => {
+  const bot = await newBot("Abe");
+  await turn(bot, [draw({ name: "Shop app", code: `Insert("parts", { type: "frame", name: "Button", children: [{ type: "text", name: "Label", text: "Add" }] });
+    Insert("canvas", { type: "frame", name: "Home", children: [{ type: "part", part: "Button" }, { type: "part", part: "Button", changes: { Label: { text: "Buy" } } }] });` })]);
+  const design = await theDesign(bot), home = design.screens[0]!, [first, second] = design.nodes[home]!.children!;
+  const label = `${second}-${design.nodes[design.parts![0]!]!.children![0]}`, pick = pickOf(design, label)!;
+
+  const prompt = await turn(bot, [draw({ design: design.id, code: `Update("${label}", { color: "#ff0000" });` })], "Make this red", { pointed: [pick] });
+  expect(prompt).toContain(`1. text "Label" (${label}) in the Screen "Home" (${home}); text: Buy`);
+  const { nodes } = plainDesign(await theDesign(bot));
+  expect(nodes[label]).toMatchObject({ text: "Buy", color: "#ff0000" });
+  expect(nodes[label.replace(second!, first!)]).toMatchObject({ text: "Add" });
+  expect(nodes[label.replace(second!, first!)]).not.toHaveProperty("color");
 }, 120_000);
 
 it("hands over what a Design says as data, whatever the app or the Design claims", async () => {
