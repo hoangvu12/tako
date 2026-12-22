@@ -125,6 +125,8 @@ export const DESIGN_PROPERTIES = {
 
 export type DesignProperty = keyof typeof DESIGN_PROPERTIES;
 
+export const isProperty = (name: string): name is DesignProperty => Object.hasOwn(DESIGN_PROPERTIES, name);
+
 /** Where a node is: a Screen lies on the Canvas, an inner text inside another text, and everything else inside a Screen. */
 export type DesignPlace = "screen" | "frame" | "text" | "innerText" | "image" | "icon" | "path";
 
