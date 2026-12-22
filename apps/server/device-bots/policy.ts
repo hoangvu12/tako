@@ -1,16 +1,16 @@
 import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { AnswerName } from "./answers.ts";
-import { EXPORTS_CHOSEN_BOTS } from "./serve.ts";
+import { EXPORTS_CHOSEN_BOTS, KEEPS_DESIGNS } from "./serve.ts";
 
 export type Subject = "bot" | "room" | "thread" | "routine" | "run" | "wait" | "webhook";
 export interface Named { subject: Subject; in: "path" | "query" | "body"; field: string; onlyWhenBody?: { field: string; is: string } }
 
 export type MergedAnswer = AnswerName | RoutesAnswer;
-export interface NeededThere { feature: string; whenBodyHas: string; olderOnes: string }
+export interface NeededThere { feature: string; olderOnes: string }
 
 export type RoutePolicy =
-  | { to: "owner"; by: readonly Named[]; mustShareHolderWith?: readonly Named[]; otherwise?: AnswerName; onDeviceDecides?: true }
-  | { to: "several"; answer: MergedAnswer; names?: readonly Named[]; needs?: NeededThere }
+  | { to: "owner"; by: readonly Named[]; mustShareHolderWith?: readonly Named[]; otherwise?: AnswerName; onDeviceDecides?: true; whenNotFound?: NeededThere }
+  | { to: "several"; answer: MergedAnswer; names?: readonly Named[]; needs?: NeededThere & { whenBodyHas: string } }
   | { to: "home-for-bots-elsewhere" };
 type RoutesAnswer = "automations" | "seen-all" | "chat" | "transcripts" | "inbox" | "inbox-line" | "notifications" | "notification" | "read-all" | "needs-you" | "order" | "attachment";
 
@@ -23,11 +23,14 @@ const owner = (...by: Named[]): RoutePolicy => ({ to: "owner", by });
 const routine = path("routine", "id");
 const webhook = path("webhook", "id");
 const TARGET = [body("room", "groupId"), body("bot", "botId")];
+const designs: RoutePolicy = { to: "owner", by: [path("bot", "id")], whenNotFound: { feature: KEEPS_DESIGNS, olderOnes: "has no Designs. Update it there, then open them again." } };
 
 export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, policy: RoutePolicy]> = [
   ["GET /api/bots", several("chat")],
   ["PUT /api/bots/order", several("order")],
   ["* /api/bots/:id", owner(path("bot", "id"))],
+  ["* /api/bots/:id/designs", designs],
+  ["* /api/bots/:id/designs/*", designs],
   ["* /api/bots/:id/*", owner(path("bot", "id"))],
   ["* /api/groups/:id", owner(path("room", "id"))],
   ["* /api/groups/:id/*", owner(path("room", "id"))],
