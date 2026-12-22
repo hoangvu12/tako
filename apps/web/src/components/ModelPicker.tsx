@@ -452,7 +452,7 @@ export function ModelPicker({
   const applyAll = (instance: InstanceInfo, model: string, variant: string | undefined, confirmed: boolean): "applied" | "asked" => {
     const everyBot = state.bots.length > 0 ? state.bots : [profile];
     const bots = everyBot.filter((one) => one.device?.id === bot.device?.id || (!one.deviceOffline && deviceOffers(one.device?.id ?? THIS_DEVICE, instance.instanceId, model)));
-    const kept = everyBot.filter((one) => !bots.includes(one));
+    const kept = everyBot.filter((one) => !bots.includes(one) && !one.teamBot);
     const plan = bots.map((one) => {
       const thread = one.id === bot.id ? threadId ?? bot.threadId : one.threadId;
       const next = modelSelectionForPick(one.modelSelection, instance, model);

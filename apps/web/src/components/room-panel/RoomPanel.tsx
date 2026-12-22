@@ -220,7 +220,7 @@ function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomP
           <OffWhileOffline><RoomHero group={group} members={members} /></OffWhileOffline>
           <OfflineLine name={group.name} />
         </div>
-        <div
+        {(record === "here" || !group.deviceOffline) && <div
           data-panel-tabs
           className="sticky top-0 z-[1] -mx-4 flex justify-center bg-app px-4 pb-2.5 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-app after:to-transparent"
         >
@@ -232,7 +232,7 @@ function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomP
             tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
             slide={phone ? (reduced ? null : feel.soft) : undefined}
           />
-        </div>
+        </div>}
       </div>
       {phone ? (
         <AnimatePresence initial={false} mode="popLayout" custom={tabMove.current}>

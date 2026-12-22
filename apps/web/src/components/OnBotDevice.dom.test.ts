@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "@/lib/i18n";
+import { useEngineLimits } from "@/lib/limit-resets";
 import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, type Bot, type Group, type InstanceInfo } from "@/state/store";
 import { ModelPicker } from "./ModelPicker";
 import { OnBotDevice } from "./OnBotDevice";
@@ -12,6 +13,7 @@ import { RoomWorkingFolder } from "./RoomWorkingFolder";
 import { RoomComposer } from "./bot-access/RoomComposer";
 import { ComputerLingerHost } from "./bot-panel/computer-linger";
 import { ComputerTab } from "./bot-panel/ComputerTab";
+import { useBotApps } from "./bot-settings/useBotApps";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -94,6 +96,70 @@ describe("the screens of a bot on another device", () => {
     expect(host.querySelector("[role=status]")?.textContent).toBe("laptop-c is offline. You can write to Desk once it's back.");
     expect(host.querySelector("textarea")).toBeNull();
   });
+});
+
+describe("a model for all bots", () => {
+  const atlas: Bot = { ...juniper, id: "atlas", threadId: "atlas-thread", name: "Atlas", device: undefined, deviceOffline: undefined, modelSelection: { instanceId: "shared", model: "old-model" } };
+  const away: Bot = { ...atlas, id: "moss", threadId: "moss-thread", name: "Moss", device: { id: "server-a", name: "server-a" }, deviceOffline: true };
+  const near: Bot = { ...atlas, id: "juniper", threadId: "thread", name: "Juniper", device: laptop, deviceOffline: false };
+  const shared = engine("shared", "Shared AI", "old-model");
+  shared.models.options.push({ id: "new-model", label: "new-model" });
+
+  it("changes the bots of every device that answers, each on its own device, and names the ones that kept theirs", async () => {
+    const writes: string[] = [];
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+      const path = String(input);
+      if (init?.method === "PATCH") writes.push(`${path} ${String(init.body)}`);
+      if (path === "/api/auth/session") return new Response('{"kind":"loopback"}');
+      if (path === "/api/devices") return new Response('{"devices":[]}');
+      if (path.startsWith("/api/instances")) return new Response(JSON.stringify({ instances: [shared] }));
+      if (init?.method === "PATCH") return new Response("{}");
+      return path.startsWith("/api/bots") || path.startsWith("/api/boot") ? new Promise<Response>(() => {}) : new Response("{}");
+    }));
+    const seen: { store?: ReturnType<typeof useStore> } = {};
+    function Picker() {
+      seen.store = useStore();
+      const bot = seen.store.state.bots.find((one) => one.id === atlas.id);
+      return bot ? createElement(OnBotDevice, { of: bot, children: createElement(ModelPicker, { bot, threadId: bot.threadId }) }) : null;
+    }
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => root!.render(createElement(StoreProvider, null, createElement(Picker))));
+    await act(async () => { seen.store!.dispatch({ type: "instances", instances: [shared] }); seen.store!.dispatch({ type: "hydrate", bots: [atlas, near, away], groups: [], computerControl: {} }); });
+    await settle();
+    await act(async () => document.querySelector<HTMLButtonElement>("[data-tour=model]")!.click());
+    await settle();
+    const press = async (name: string) => {
+      const button = [...document.querySelectorAll<HTMLButtonElement>("[data-model-picker-content] button")].find((one) => one.textContent?.trim() === name);
+      await act(async () => button!.click());
+      await settle();
+    };
+    await press("All bots");
+    await press("new-model");
+    await vi.waitFor(async () => { await settle(); expect(document.body.textContent).toContain("Kept their model"); });
+
+    expect(document.body.textContent).toMatch(/All 2 bots now use .*new-model: Atlas, Juniper\./);
+    expect(document.body.textContent).toMatch(/Kept their model, because their device is offline or doesn't have this one: Moss\./);
+    const model = seen.store!.state.bots.map((bot) => [bot.name, (bot.tasks?.find((task) => task.threadId === bot.threadId)?.modelSelection ?? bot.modelSelection).model]);
+    expect(Object.fromEntries(model)).toEqual({ Atlas: "new-model", Juniper: "new-model", Moss: "old-model" });
+    expect(writes.filter((write) => write.startsWith("/api/config")).map((write) => write.split(" ")[0]).sort()).toEqual(["/api/config", "/api/config?onDevice=laptop-c"]);
+    expect(writes.some((write) => write.includes("moss") || write.includes("server-a"))).toBe(false);
+  });
+});
+
+it("shows the usage limits of the bot's own device", async () => {
+  function Limits() { return createElement("p", null, useEngineLimits().map((limit) => limit.name).join()); }
+  const limit = (name: string) => new Response(JSON.stringify({ checkedAt: 1, engines: [{ engine: name, name, driver: "x", window: null, usedPercent: 10, resetsAt: null, blocked: false }] }));
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => (String(input).startsWith("/api/limit-resets") ? limit(String(input).includes("onDevice=laptop-c") ? "Ledger AI" : "Desk AI") : new Response('{"devices":[]}'))));
+  const host = await show(juniper, createElement(Limits), {}, createElement(Limits));
+  expect([...host.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["Ledger AI", "Desk AI"]);
+});
+
+it("lists the apps connected on the bot's own device", async () => {
+  function Apps() { return createElement("p", null, useBotApps(juniper).apps.map((app) => app.label).join()); }
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => new Response(JSON.stringify(String(input).startsWith("/api/connectors/connected")
+    ? { services: { [String(input).includes("onDevice=laptop-c") ? "slack" : "gmail"]: { connected: true } } } : { devices: [] }))));
+  const host = await show(juniper, createElement(Apps));
+  expect(host.querySelector("p")!.textContent).toBe("Slack");
 });
 
 it("stops showing a bot as working when its device goes offline mid-reply, and shows it again when the device is back", async () => {

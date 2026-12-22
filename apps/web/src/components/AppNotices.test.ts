@@ -132,6 +132,13 @@ describe("a routine on this computer while it sleeps", () => {
     expect(keepAwakePluggedIn).toHaveBeenCalledWith(true);
   });
 
+  it("stays quiet about routines another device runs", async () => {
+    returning(); f.state.routines = [{ id: "r", botId: "away", enabled: true, runOn: "maus" }];
+    f.state.bots = [...f.state.bots, { id: "away", device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: false }];
+    (window.duskDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn: async () => {} };
+    expect(await launch()).not.toContain("while this Mac sleeps");
+  });
+
   it("waits for the first conversation after meeting the Chief to have a reply", async () => {
     f.state.routines = [{ id: "r", enabled: true, runOn: "maus" }];
     (window.duskDesktop as Record<string, unknown>).routines = { wakeState: async () => ({ pluggedIn: false, sleptAt: NOW }), keepAwakePluggedIn: vi.fn(async () => {}) };

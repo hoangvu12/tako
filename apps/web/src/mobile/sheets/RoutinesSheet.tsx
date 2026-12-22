@@ -35,7 +35,8 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const bot = state.bots.find((entry) => entry.id === sheet.botId);
   const routines = state.routines.filter((routine) => !sheet.botId || routine.botId === sheet.botId);
   const { followUps, missing: missingFollowUps, cancel } = useBotFollowUps(sheet.botId ?? EVERY_BOT, state.routineRuns);
-  const unread = [...new Map([...state.routinesMissing, ...missingFollowUps, ...(bot?.deviceOffline && bot.device ? [bot.device] : [])].map((device) => [device.id, device])).values()];
+  const offline = state.bots.flatMap((entry) => (entry.deviceOffline && entry.device ? [entry.device] : []));
+  const unread = [...new Map([...state.routinesMissing, ...missingFollowUps, ...offline].map((device) => [device.id, device])).values()];
   const missing = sheet.botId ? unread.filter((device) => device.id === bot?.device?.id) : unread;
   const cancelFollowUp = async (item: FollowUp) => {
     if (pending.current.has(item.id)) return;

@@ -77,7 +77,6 @@ export function noteTurnForLimits(event: Pick<RuntimeEvent, "type"> & { ok?: boo
   }
 }
 
-/** Every engine's limit on the bot's own device, kept fresh while something on screen shows it. */
 export function useEngineLimits(): EngineLimit[] {
   const deviceId = useOtherDevice()?.id ?? THIS_DEVICE;
   const [engines, setEngines] = useState<EngineLimit[]>(() => limitsOf(deviceId).report?.engines ?? []);

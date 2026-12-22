@@ -152,7 +152,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
         ))}
         {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onCancel={() => cancelFollowUp(item)} />)}
         {add}
-        <MissingDevicesLine devices={missing} />
+        {!bot.deviceOffline && <MissingDevicesLine devices={missing} />}
       </Card>
       {phonePush}
     </>
