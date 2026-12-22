@@ -44,20 +44,25 @@ Get the newest build from the [releases page](https://github.com/hoangvu12/takod
   tako pair    # prints a code to link your desktop app
   ```
 
-- **Mac or Linux desktop.** There are no builds yet, so run it from source:
+- **Mac with Apple silicon.** Open `Takodachi-<version>-arm64.dmg` and drag Takodachi to Applications. Apple has not checked this build, so macOS stops it the first time: open it once, click **Done**, then go to **System Settings → Privacy & Security**, click **Open Anyway** next to Takodachi, and confirm.
+- **Linux desktop (x64).** On Ubuntu or Debian, install the `.deb`:
 
   ```sh
-  git clone https://github.com/hoangvu12/takodachi.git
-  cd takodachi && pnpm install && pnpm dev:app
+  sudo apt install ./Takodachi-*-amd64.deb
   ```
 
-  You need Node 24 or newer, pnpm 10 and one AI tool signed in, such as [Claude Code](https://claude.com/claude-code) or [Codex](https://github.com/openai/codex).
+  Or run the AppImage without installing. It needs FUSE 3; if it says no `fusermount` was found, run `sudo apt install fuse3`.
+
+  ```sh
+  chmod +x Takodachi-*-x86_64.AppImage
+  ./Takodachi-*-x86_64.AppImage
+  ```
 
 ## About this fork
 
 Takodachi is a personal, noncommercial fork of [dusk bot](https://github.com/DuskBotAI/duskbot). It is not the official app, and the dusk bot team does not support it.
 
-It has no account and no hosted services. Long jobs run in threads you can open and watch. A new build comes out every night, and the app updates itself.
+It has no account and no hosted services. Long jobs run in threads you can open and watch. A new build comes out every night. On Windows and with the Linux AppImage, the app updates itself. On a Mac or with the `.deb`, it tells you a new build is out and you install it by hand.
 
 The name and mascot are a fan tribute to Ninomae Ina'nis's takodachi. This project is not affiliated with her or with COVER Corp.
 

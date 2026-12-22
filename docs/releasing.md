@@ -44,11 +44,11 @@ copy `duskbot.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `
 lacks one. For a release assembled by hand:
 
 ```sh
-node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli --carry-apk   # or --apk ~/Desktop/dusk-android/dusk-bot-1.2.13.apk
+node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli
 gh release upload v0.2.32 release/gh/* --repo DuskBotAI/duskbot --clobber
 ```
 
-It reads the APK's version with aapt2 (Android build-tools), writes `SHA256SUMS` and `latest.json` (signed with
+It writes `SHA256SUMS` and `latest.json` (signed with
 `DUSK_RELEASE_SIGNING_KEY`, else marked unsigned) and prints every file as ok or MISSING.
 
 ### What latest.json says
@@ -121,22 +121,27 @@ announces an older one. It never moves a file backwards and stops the deploy whe
 ### The Mac browser part
 
 The Mac installers leave out the bots' browser (agent-browser and Chromium's headless shell, about 92 MB zipped).
-`pnpm package:mac` runs `scripts/pack-browser-part.mjs`, which signs it with the release's Developer ID (hardened
-runtime), zips it as `DuskBot-<version>-browser-darwin-<arch>.zip` in `release/`, and writes the `parts.json` the app
-ships, pinning the zip's size and SHA-256 and the signing team. Both release paths notarize the zip and upload it with
-the installers; `publish-downloads.sh` copies it to the public downloads release, where the app fetches it on its first
-open (`apps/server/app-parts.ts`) and uses it only after the size, SHA-256 and every Mach-O's signature check out. A release
-without these zips leaves new Mac installs without a browser. Windows and Linux still bundle the browser (Linux's
-AppArmor profile is bound to its install path).
+`scripts/pack-browser-part.mjs` signs it (ad hoc in the nightly), zips it as `<part id>.zip`
+(`agent-browser-<engine>_chrome-<version>_darwin-arm64.zip`) and writes the `parts.json` the app ships, pinning the
+zip's URL, size and SHA-256. The zip lives on the `browser-parts` release, not on each nightly, so the nightly cleanup
+never takes it away from apps that have not fetched it yet: the app downloads it on its first open
+(`apps/server/app-parts.ts`) from `https://github.com/hoangvu12/takodachi/releases/download/browser-parts/<part id>.zip`
+and uses it only after the size, SHA-256 and every Mach-O's signature check out.
+
+The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
+(`pack-browser-part.mjs --reuse`), and packs a new one otherwise. `publish` uploads a new part before it creates the
+nightly release (`.github/nightly/browser-parts.sh`), and stops when the release already holds different bytes under
+that name, since shipped apps pin its SHA-256. Windows and Linux still bundle the browser (Linux's AppArmor profile is
+bound to its install path).
 
 ### How the Mac app updates itself
 
 `apps/desktop/app-update.mjs`, packaged Mac builds only:
 
-1. Every 30 minutes (plus up to 10 minutes of jitter, the first 20 seconds after start, and 30 seconds after a wake), reads `latest.json`, checks its signature, and when the version is newer reads
-   `https://dusk.bot/releases/<version>/SHA256SUMS` and checks it against the sha256 the signature vouches for.
-2. Downloads `DuskBot-<version>-<arch>.zip` from the public downloads release
-   (`https://github.com/DuskBotAI/duskbot-releases/releases/download/v<version>/...`) into
+1. Every 30 minutes (plus up to 10 minutes of jitter, the first 20 seconds after start, and 30 seconds after a wake), reads `latest.json` from the `feed` release, checks its signature, and when the version is newer reads
+   that version's `SHA256SUMS` and checks it against the sha256 the signature vouches for.
+2. Downloads `Takodachi-<version>-<arch>.zip` from the version's release
+   (`https://github.com/hoangvu12/takodachi/releases/download/v<version>/...`) into
    `~/Library/Application Support/<app>/app-update/` and checks it against `SHA256SUMS`.
 3. Hands the zip to Electron's `autoUpdater` (Squirrel.Mac) through a feed on `127.0.0.1` at a random path, open only
    for that one download. Squirrel.Mac unpacks it and refuses it unless it is signed with the same Developer ID as the
@@ -147,7 +152,7 @@ AppArmor profile is bound to its install path).
 
 Anything that fails on the way, and every build that is not Developer ID signed (`codesign -dv` names no
 `Developer ID Application` authority and team), falls back to the old behaviour: one notification per version that
-opens dusk.bot/download (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
+opens that version's release on https://github.com/hoangvu12/takodachi/releases (`apps/desktop/update-notice.mjs`). A Windows install and an AppImage install their own updates
 the same way (`apps/desktop/app-update-windows.mjs`, `apps/desktop/app-update-linux.mjs`); a .deb keeps that notification.
 Every self-installing platform fetches its update as a delta when it can (see "Block maps and delta updates").
 
@@ -221,9 +226,8 @@ The Mac signing secrets, exactly these names (the Mac job signs, notarizes and s
 
 The Developer ID Application certificate (team `S85QBF7KWC`). Its private key never left this Mac: it is
 `~/.config/duskbot/apple/developer-id.key`, the certificate Apple issued for its CSR is `developer_id.cer` beside it,
-and the first run of `scripts/release-mac-local.sh` (any mode but `--dry-run`) joins them into `developer-id.p12` with a
-generated password saved as `APPLE_DEVELOPER_ID_P12_PASSWORD` in `dusk.env`. To hand it to Actions without printing
-either:
+and `developer-id.p12` joins them, with its password saved as `APPLE_DEVELOPER_ID_P12_PASSWORD` in `dusk.env`. To hand
+it to Actions without printing either:
 
 ```sh
 base64 -i ~/.config/duskbot/apple/developer-id.p12 | gh secret set MAC_CERT_P12_BASE64 -R DuskBotAI/duskbot
@@ -255,27 +259,6 @@ The Ed25519 release key (`kid:<pkcs8 base64url>`) whose public half is pinned in
 signs `latest.json` with it; without it the release still builds but apps never hear about it. A new key:
 `node scripts/release-keygen.mjs rel-2027-01 ~/.config/duskbot/keys`, pin the printed public key in both
 files, ship an app with it, and only then switch the secret.
-
-### Releasing the Mac app from this Mac (no Actions)
-
-`scripts/release-mac-local.sh` does the whole Mac job locally: build both arches, sign with the Developer ID from a
-throwaway keychain (deleted on exit; the login keychain is never used, so nothing prompts), check every nested
-Mach-O (hardened runtime, team, secure timestamp, no unsigned code inside zips or jars, the expected entitlements),
-notarize the apps with `notarytool` and staple them, put each stapled app into its dmg
-(`scripts/mac-dmg-swap-app.sh`, which keeps the dmg layout), notarize and staple the dmgs, re-zip the stapled apps for
-the updater, then run Gatekeeper the way a downloaded copy meets it (`spctl` on the app and the dmg, `stapler
-validate`, the same again with the quarantine flag set, and `syspolicy_check distribution`). On success it sets
-`"macNotarized": true` in the site's `releases.json`; commit that with the release.
-
-```sh
-scripts/release-mac-local.sh --check         # what is present, what is missing, and where to get it
-scripts/release-mac-local.sh --dry-run       # ad-hoc signed, every check that needs no Apple credentials
-scripts/release-mac-local.sh --no-notarize   # Developer ID signed, not notarized (no API key needed)
-scripts/release-mac-local.sh                 # signed, notarized, stapled: release/DuskBot-<v>-{arm64,x64}.{dmg,zip}
-```
-
-Output lands in `release/` (plus `release/notary/*.json`, Apple's notarization logs, and `release/SHA256SUMS-mac`).
-Nothing is uploaded; attach the dmgs, zips and the stable `DuskBot.dmg` / `DuskBot-intel.dmg` copies to the release.
 
 ### Entitlements
 

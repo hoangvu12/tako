@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { applyEntry, areaOf, buildEntry, curatedFor, draftLine, inRange, releaseBody, settleRefs, type Gathered } from "./release-notes.ts";
-import { checkAssets, parseBadging, releaseAssets } from "./release-assets.ts";
+import { checkAssets, releaseAssets } from "./release-assets.ts";
 
 const commit = (subject: string, files: string[]) => ({ sha: "x", subject, files });
 
@@ -49,7 +49,7 @@ describe("release notes", () => {
     const body = releaseBody({ entry, drafts: [], g: { commits: [], prs: [], issues: [] }, since: "v0.2.31" });
     expect(body).toContain("### Phone app\n\n- B. ([#353](https://github.com/DuskBotAI/duskbot/issues/353))");
     expect(body.indexOf("### Phone app")).toBeLessThan(body.indexOf("### CLI"));
-    expect(body).toContain("| Android phone | [DuskBot.apk]");
+    expect(body).toContain("| Android phone | [Takodachi.apk]");
     expect(body).toContain("[duskbot.tgz](https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.32/duskbot.tgz)");
     expect(body).toContain("docker pull ghcr.io/duskbotai/duskbot:v0.2.32");
     expect(body).toContain("`tako update`");
@@ -65,15 +65,10 @@ describe("release notes", () => {
 describe("release assets", () => {
   it("lists the CLI package, the APK and every desktop installer, and names what a folder lacks", () => {
     const names = releaseAssets("0.2.32").map(a => a.name);
-    expect(names).toEqual(expect.arrayContaining(["duskbot-0.2.32.tgz", "duskbot.tgz", "DuskBot.apk", "DuskBot.dmg", "DuskBot-setup.exe", "DuskBot.AppImage", "SHA256SUMS", "latest.json"]));
+    expect(names).toEqual(expect.arrayContaining(["duskbot-0.2.32.tgz", "duskbot.tgz", "Takodachi.apk", "Takodachi.dmg", "Takodachi-setup.exe", "Takodachi.AppImage", "SHA256SUMS", "latest.json"]));
     const check = checkAssets("0.2.32", names.filter(n => !n.startsWith("duskbot")).concat("stray.txt"));
     expect(check.missing.map(a => a.name)).toEqual(["duskbot.tgz", "duskbot-0.2.32.tgz"]);
     expect(check.extra).toEqual(["stray.txt"]);
-  });
-
-  it("reads an APK's version from aapt2's badging", () => {
-    expect(parseBadging("package: name='bot.dusk.mobile' versionCode='13' versionName='1.2.12' platformBuildVersionName='16'\n")).toEqual({ version: "1.2.12", code: 13 });
-    expect(parseBadging("nothing")).toBeNull();
   });
 });
 
