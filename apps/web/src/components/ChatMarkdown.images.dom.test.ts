@@ -8,7 +8,7 @@ import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import { splitReplyBlocks } from "@/lib/formatted-reply";
 import { splitConversationalReply } from "../../../../packages/shared/reply-style";
 import { messageImageTargetAt } from "../../../server/message-file";
-import { MessageImageViewer } from "./MessageImages";
+import { ConversationImageViewer, MessageImageViewer } from "./MessageImages";
 import { PlatformContext, type MobilePlatform } from "@/mobile/platform";
 import { ViewerHost } from "@/mobile/viewers/ViewerHost";
 
@@ -219,6 +219,74 @@ describe("one viewer for a whole message", () => {
     buttons()[0]!.focus();
     await reply(`${pictures(2)}`);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Preview pic 1");
+  });
+});
+
+describe("one viewer for the whole conversation", () => {
+  const picture = (name: string) => `![${name}](/workspace/${name}.png)`;
+  const conversation = (messages: Record<string, string>, id = "chat-1") => createElement(ConversationImageViewer, { conversation: id, children: Object.entries(messages).map(([messageId, text]) =>
+    createElement("div", { key: messageId, "data-mid": messageId }, createElement(MessageImageViewer, null, createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId } })))) });
+  const thumbs = () => document.querySelectorAll("[role=dialog] button[aria-label^='View media']").length;
+
+  it("moves across messages in chat order and counts within the message on screen", async () => {
+    await show(conversation({ one: picture("a"), two: `${picture("b")}\n\n${picture("c")}`, three: picture("d") }));
+    await click("Preview b");
+    expect(thumbs()).toBe(4);
+    expect(counter()).toBe("1 of 2");
+    await press("ArrowRight");
+    expect(counter()).toBe("2 of 2");
+    await press("ArrowRight");
+    expect(shown()).toContain("d");
+    expect(counter()).toBeUndefined();
+    for (let step = 0; step < 5; step++) await press("ArrowLeft");
+    expect(shown()).toBe("Preview a");
+  });
+
+  it("leaves out other messages' pictures that wait for consent, were refused or sit under a spoiler", async () => {
+    const waiting = "https://example.com/conversation/waiting.png";
+    await show(conversation({ one: picture("a"), two: `![waiting](${waiting})`, three: "![refused](ftp://example.com/refused.png)", four: `~~${picture("secret")}~~`, five: picture("b") }));
+    await act(async () => buttons()[0]!.click());
+    expect(thumbs()).toBe(2);
+    expect([...document.querySelectorAll("img")].some((image) => image.src === waiting)).toBe(false);
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview b");
+  });
+
+  it("stays on its picture when same-named ones arrive and its message leaves the drawn rows", async () => {
+    const shot = (path: string) => `![shot](/workspace/${path}.png)`;
+    await show(conversation({ one: shot("first"), two: shot("second") }));
+    await act(async () => buttons()[0]!.click());
+    const shownMessage = () => /messages\/(\w+)\//.exec(viewers()[0]!.querySelector("img")!.src)?.[1];
+    expect(shownMessage()).toBe("one");
+    const edited = `Edited: ${shot("first")}`;
+    await show(conversation({ zero: shot("older"), one: edited, two: shot("second"), three: shot("third") }));
+    expect(shownMessage()).toBe("one");
+    await show(conversation({ two: shot("second"), three: shot("third") }));
+    expect(shownMessage()).toBe("one");
+    await show(conversation({ one: edited, two: shot("second"), three: shot("third") }));
+    expect(shownMessage()).toBe("one");
+    expect(thumbs()).toBe(4);
+  });
+
+  it("closes when another conversation opens", async () => {
+    await show(conversation({ one: picture("a"), two: picture("b") }));
+    await act(async () => buttons()[0]!.click());
+    expect(viewers()).toHaveLength(1);
+    await show(conversation({ three: picture("c") }, "chat-2"));
+    expect(viewers()).toHaveLength(0);
+  });
+
+  it("moves across messages in the phone's viewer, by arrow and by thumbnail", async () => {
+    const platform = { openExternal: async () => {} } as unknown as MobilePlatform;
+    await show(createElement(PlatformContext.Provider, { value: platform },
+      createElement(ViewerHost, { rootRef: createRef<HTMLElement>() }),
+      conversation({ one: picture("a"), two: picture("b"), three: picture("c") })));
+    await act(async () => host.querySelector<HTMLElement>("[data-mid=two] [role=button]")!.click());
+    expect(shown()).toBe("Preview b");
+    await press("ArrowRight");
+    expect(shown()).toBe("Preview c");
+    await act(async () => document.querySelector<HTMLElement>("[aria-label='View media 1 of 3']")!.click());
+    expect(shown()).toBe("Preview a");
   });
 });
 

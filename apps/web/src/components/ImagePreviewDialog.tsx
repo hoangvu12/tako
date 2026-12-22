@@ -5,15 +5,16 @@ import { cn } from "@/lib/cn";
 import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { canonicalDownloadFilename } from "@/lib/download-filename";
 import { t } from "@/lib/i18n";
-import { followPicture } from "@/lib/follow-picture";
+import { followPicture, placeInMessage } from "@/lib/follow-picture";
 import { phoneBridge } from "@/lib/phone-bridge";
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
-import type { PreviewImage } from "./AttachmentPreview";
 import { Icon } from "./Icon";
 import { clampView, fitScale, pannable, wheelGesture, zoomAbout, zoomStep, type View } from "./image-zoom";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
+import type { ViewerImage } from "./MessageImages";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
 import { TOAST_MS } from "./ui/Toast";
+import { ViewerStrip } from "./ViewerStrip";
 
 type PreviewKeyAction = "close" | "previous" | "next" | "zoomIn" | "zoomOut" | "fit" | "actual" | "copy" | null;
 
@@ -78,8 +79,8 @@ const SWIPE_EDGE = 0.2;
 const aboveFoot = (px: number): React.CSSProperties => ({ bottom: `calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + ${px}px)` });
 
 interface PreviewDialogProps {
-  image: PreviewImage;
-  images?: PreviewImage[];
+  image: ViewerImage;
+  images?: ViewerImage[];
   initialIndex?: number;
   onClose: () => void;
 }
@@ -93,7 +94,7 @@ export function AttachmentPreviewDialog(props: PreviewDialogProps) {
   const [closePhone] = useState(() => () => onClose.current());
   const [firstIndex] = useState(initialIndex);
   useEffect(() => {
-    phone?.view({ kind: "images", images: items.map(({ src, name, openUrl }) => ({ src, name, openUrl })), index: firstIndex }, closePhone);
+    phone?.view({ kind: "images", images: items.map(({ id, src, name, messageId, openUrl }) => ({ id, src, name, messageId, openUrl })), index: firstIndex }, closePhone);
   }, [phone, items, firstIndex, closePhone]);
   useEffect(() => () => phone?.dismiss?.(closePhone), [phone, closePhone]);
   return phone ? null : <PreviewDialog {...props} />;
@@ -138,6 +139,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
   const loaded = Boolean(natural);
   const failed = failedSource === current.src;
   const strip = items.length > 1;
+  const inMessage = placeInMessage(items, index);
   const fitted: View = { scale: natural ? fitScale(natural, { w: stage.w - FIT_MARGIN * 2, h: stage.h - FIT_MARGIN * 2 }) : 1, centreOffset: { x: 0, y: 0 } };
   const view = chosen && natural ? clampView(chosen, natural, stage) : fitted;
   const canPan = natural ? pannable(view, natural, stage) : false;
@@ -215,6 +217,9 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     setChosen(null);
     setMenu(null);
   };
+  const latestGo = useRef(go);
+  latestGo.current = go;
+  const pick = useCallback((next: number) => latestGo.current(next), []);
 
   const swipeOffset = (event: React.PointerEvent<HTMLImageElement>) => {
     const start = swipe.current!;
@@ -321,7 +326,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     const dialog = dialogRef.current;
     if (!dialog) return;
     const focusable = [...dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      'button:not([disabled]):not([tabindex="-1"]), [href], [tabindex]:not([tabindex="-1"])',
     )];
     if (focusable.length === 0) {
       event.preventDefault();
@@ -362,7 +367,13 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
     const wheel = (event: WheelEvent) => {
       event.stopPropagation();
       const gesture = wheelGesture(event);
-      if (!("zoom" in gesture) && event.target instanceof Element && event.target.closest("[data-viewer-strip]")) return;
+      const strip = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-viewer-strip]") : null;
+      if (!("zoom" in gesture) && strip) {
+        if (event.deltaX) return;
+        event.preventDefault();
+        strip.scrollLeft -= gesture.pan.y * (strip.matches(":dir(rtl)") ? -1 : 1);
+        return;
+      }
       event.preventDefault();
       const { view: from, natural: size, stage: box, fit: floor } = live.current;
       if (!size) return;
@@ -543,7 +554,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
             <button type="button" onClick={() => go(index - 1)} disabled={index === 0} className={TOOLBAR_BUTTON} aria-label={t("attach.previous")} title={t("attach.previous")}>
               <ChevronLeft size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
             </button>
-            <span className="min-w-12 shrink-0 text-center text-[13px] leading-5 tabular-nums text-ink-secondary">{t("attach.position", { index: index + 1, count: items.length })}</span>
+            <span className="min-w-12 shrink-0 text-center text-[13px] leading-5 tabular-nums text-ink-secondary">{inMessage.count > 1 && t("attach.position", inMessage)}</span>
             <button type="button" onClick={() => go(index + 1)} disabled={index === items.length - 1} className={TOOLBAR_BUTTON} aria-label={t("attach.next")} title={t("attach.next")}>
               <ChevronRight size={16} strokeWidth={1.75} className="rtl:-scale-x-100" />
             </button>
@@ -587,24 +598,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onClose }: PreviewDial
         <span role="status" className="sr-only">{feedback ? t(feedback.key) : ""}</span>
       </div>
       {strip && (
-        <div style={aboveFoot(16)} className="absolute inset-x-0 flex justify-center">
-          <div data-viewer-strip="" className="flex max-w-[90vw] gap-1 overflow-x-auto p-0.5 [scrollbar-width:none]">
-            {items.map((item, itemIndex) => (
-              <button
-                key={`${itemIndex}:${item.src}`}
-                type="button"
-                onClick={() => go(itemIndex)}
-                aria-label={t("attach.viewMedia", { index: itemIndex + 1, count: items.length })}
-                aria-current={itemIndex === index || undefined}
-                className={cn(
-                  "size-14 shrink-0 overflow-hidden rounded-[6px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
-                  itemIndex === index && "outline-2 -outline-offset-2 outline-ink",
-                )}
-              >
-                <img src={item.src} alt="" className="size-full object-cover" />
-              </button>
-            ))}
-          </div>
+        <div style={aboveFoot(16)} className="absolute inset-x-0 flex justify-center text-ink">
+          <div className="max-w-[90vw]"><ViewerStrip images={items} index={index} onPick={pick} /></div>
         </div>
       )}
       {menu && (

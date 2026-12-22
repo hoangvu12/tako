@@ -4,8 +4,10 @@ import type { TableCell, TableColumn } from "@/components/RichTable";
 export type PhoneHaptic = "light" | "soft" | "medium" | "selection" | "error" | "success";
 
 export interface PhoneImage {
+  id?: string;
   src: string;
   name: string;
+  messageId?: string;
   /** the picture's own address on the web, when it has one */
   openUrl?: string;
 }
