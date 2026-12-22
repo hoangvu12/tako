@@ -1,4 +1,5 @@
 import { ModalLayer } from "../ui/ModalLayer";
+import { OffReason, StaysOff } from "../OfflineDevice";
 import "../../styles/settings.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Art } from "../ui/Art";
@@ -9,7 +10,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { prefetchProviders } from "@/lib/model-providers";
 import { aiWorks } from "@/lib/onboarding";
-import { api, useStore } from "@/state/store";
+import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
+import { useStore } from "@/state/store";
 import { freeFallback } from "../../../../../packages/shared/ai-ranking";
 import { AiCards, bringBackAi } from "./AiCards";
 import { StageSwap } from "./ConnectMotion";
@@ -19,6 +21,7 @@ import type { AiTileId } from "./funnel";
 export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNow | null; onMore?: () => void;
   onConnected?: (tile: AiTileId) => void }) {
   const { state, dispatch, refreshInstances } = useStore();
+  const api = useDeviceApi();
   const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const latestRequest = useRef(0);
@@ -39,7 +42,7 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
     } finally {
       if (request === latestRequest.current) setChecking(false);
     }
-  }, [dispatch]);
+  }, [api, dispatch]);
 
   useEffect(() => {
     void refresh(false);
@@ -96,7 +99,7 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
       {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
 
       <AiCards tested={tested} onMore={onMore} onConnected={onConnected} className={connected || tested ? "mt-4" : undefined}
-        onMissing={(id) => bringBackAi(id, refreshInstances, () => onMore?.())} />
+        onMissing={(id) => bringBackAi(id, refreshInstances, () => onMore?.(), api)} />
 
       {failed && <button
         type="button"
@@ -120,6 +123,7 @@ export const DIALOG_LEAVE_MS = 120;
  * model picker's Connect). */
 export function ConnectAiDialog({ tested, directory = false, onClose, start, onConnected }: { tested: WelcomeAiNow | null; directory?: boolean;
   onClose: () => void; start?: AiTileId; onConnected?: (tile: AiTileId) => void }) {
+  const device = useOtherDevice();
   const [more, setMore] = useState(directory);
   const box = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
@@ -168,18 +172,20 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
             </button>
           )}
           <h2 id="connect-ai-title" className="settings-pane-title min-w-0 truncate">
-            {more ? t("connectAi.more") : t("onboarding.meet.connectAi")}
+            {more ? t("connectAi.more") : device ? t("connectAi.onDevice", { device: device.name }) : t("onboarding.meet.connectAi")}
           </h2>
         </div>
         <div data-art-hover="" className="settings-scroll p-4 pt-2">
-          <StageSwap stage={more ? "directory" : "grid"}>
+          <OffReason />
+          <StaysOff><StageSwap stage={more ? "directory" : "grid"}>
             {more
               ? <div data-connect-ai-directory=""><ModelDirectory /></div>
               : <>
                   <Art name="plug" className="mx-auto mb-4 block" />
-                  <ConnectAi tested={tested} onMore={() => setMore(true)} onConnected={onConnected} />
+                  <ConnectAi tested={tested} onMore={device ? undefined : () => setMore(true)} onConnected={onConnected} />
+                  {device && <p className="mt-3 text-center text-[13px] leading-[18px] text-ink-secondary">{t("connectAi.restThere", { device: device.name })}</p>}
                 </>}
-          </StageSwap>
+          </StageSwap></StaysOff>
         </div>
       </div>
     </div></ModalLayer>

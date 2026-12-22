@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { createPortal } from "react-dom";
 import { Check, Copy } from "../../icons";
 
-import { useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
+import { followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { automationSentence, automationsFrom, automationStatus, AUTOMATION_FIX_LABEL, lastWhen, nextWhen, plainWhen, runLine, runUnderway, type Automation, type AutomationFix } from "@/lib/automations";
 import { botAccentScope } from "@/lib/bot-accent";
 import { cn } from "@/lib/cn";
@@ -14,7 +14,7 @@ import { routineRunsOn } from "@/lib/routine-display";
 import { fetchForecast, forecastLine, forecastWarning, lessOften, pauseLine, periodLine, useLoaded, useLoadedState } from "@/lib/spend";
 import { phoneApp } from "@/lib/store-app";
 import { formatCost } from "@/lib/usage-trace";
-import { isRoutineProblemRun, isPassedOnceRoutine, type Routine, type RoutineRun, type RoutineRunOn } from "@/lib/routines";
+import { isRoutineProblemRun, isPassedOnceRoutine, type Routine, type RoutineRunOn, type RoutinesAnswer } from "@/lib/routines";
 import { hoursLine, probeLine } from "@/lib/routine-display";
 import { saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-credentials";
 import { recentDeliveries } from "@/lib/webhooks";
@@ -24,9 +24,11 @@ import { ROUTINE_RUNS_WINDOW_MS } from "@/state/routine-runs";
 import { useAutomationActions } from "../automations/actions";
 import { WebhookEditor } from "../WebhookTrigger";
 import { BotSwitch, buttonCls, Card, PanelEmpty, rowCls, RowText } from "../bot-panel/rows";
+import { MissingDevicesLine } from "../MissingDevicesLine";
 import { RoutineForm } from "./RoutineForm";
 import { SpendCap } from "../usage/SpendCap";
 import { GrokDialog } from "../ui/GrokDialog";
+import { StaysOff } from "../OfflineDevice";
 
 const termCls = "text-[12px] leading-4 tracking-[0.01em] text-ink-secondary";
 const valueCls = "mt-0.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink";
@@ -52,7 +54,8 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
     webhooks: remote ? [] : state.webhooks.filter((webhook) => webhook.botId === bot.id),
     runs: state.routineRuns,
   }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
-  const { followUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
+  const { followUps, missing: missingFollowUps, failed: followUpsFailed, retry: readFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
+  const missing = !bot.deviceOffline && bot.device && [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id) ? [bot.device] : [];
 
   // a chat card, a notice or a run's chat names a routine: open it here, or straight into its form
   const focus = state.routinesFocus;
@@ -104,6 +107,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
           onClose={() => setEditing(null)}
           title={t("automations.edit")}
           pageId="routine-edit"
+          childrenHandleOffline
         >
           <div {...botAccentScope(bot.color)} className="px-4 pb-8 pt-2">
             <RoutineForm bot={bot} routine={shown.routine} onDone={() => setEditing(null)} {...routineFormMore(shown.automation, shown.routine, actions)} />
@@ -116,14 +120,14 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
     </SheetPush>
   ) : null;
 
-  const loadFailed = state.routinesLoadState === "error";
+  const loadFailed = state.routinesLoadState === "error" || (followUpsFailed && !bot.deviceOffline);
   if (automations.length === 0 && followUps.length === 0 && editing !== "new") {
     return (
       <>
         {loadFailed
-          ? <RoutinesLoadFailed />
+          ? <RoutinesLoadFailed readFollowUps={readFollowUps} />
           : state.routinesLoadState === "ready"
-            ? <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
+            ? bot.deviceOffline ? null : missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
             : <PanelEmpty data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</PanelEmpty>}
         {phonePush}
       </>
@@ -132,7 +136,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
   return (
     <>
       <Card label={label ? t("botPanel.ui.botSettingsSimpleRoutines") : undefined} anchor="routines">
-        {loadFailed && <RoutinesLoadFailed />}
+        {loadFailed && <RoutinesLoadFailed readFollowUps={readFollowUps} />}
         {automations.map((automation) => (
           <AutomationRow
             key={automation.id}
@@ -150,6 +154,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
         ))}
         {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onCancel={() => cancelFollowUp(item)} />)}
         {add}
+        <MissingDevicesLine devices={missing} />
       </Card>
       {phonePush}
     </>
@@ -160,7 +165,6 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
 function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["color"]; onCancel: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hint = upperFirst(item.at !== undefined ? nextWhen(item.at) : t("botPanel.followUp.until", { when: nextWhen(item.kind === "wait" ? item.until : item.at) }));
   const cancel = () => {
     setBusy(true);
     setError(null);
@@ -169,7 +173,7 @@ function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["co
   return (
     <div data-panel-follow-up={item.id} className="rounded-lg">
       <div className={rowCls}>
-        <RowText title={<span className="block truncate">{item.name}</span>} hint={<span className="block truncate">{hint}</span>} />
+        <RowText title={<span className="block truncate">{item.name}</span>} hint={<span className="block truncate">{followUpWhen(item)}</span>} />
         <BotSwitch color={color} checked={!busy} disabled={busy} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={cancel} />
       </div>
       {error && <p role="alert" className="m-0 px-2 pb-1.5 text-[12px] leading-4 text-danger">{error}</p>}
@@ -177,15 +181,15 @@ function FollowUpRow({ item, color, onCancel }: { item: FollowUp; color: Bot["co
   );
 }
 
-function RoutinesLoadFailed() {
+function RoutinesLoadFailed({ readFollowUps }: { readFollowUps: () => Promise<void> }) {
   const { dispatch } = useStore();
   const [trying, setTrying] = useState(false);
   const retry = () => {
     const since = Date.now() - ROUTINE_RUNS_WINDOW_MS;
     setTrying(true);
-    void api<{ routines: Routine[]; runs: RoutineRun[] }>(`/api/routines?since=${since}`)
-      .then(({ routines, runs }) => dispatch({ type: "routinesHydrated", routines, runs, since }), () => {})
-      .finally(() => setTrying(false));
+    const routines = api<RoutinesAnswer>(`/api/routines?since=${since}`)
+      .then(({ routines, runs, missingDevices }) => dispatch({ type: "routinesHydrated", routines, runs, since, missingDevices }), () => {});
+    void Promise.all([routines, readFollowUps()]).finally(() => setTrying(false));
   };
   return (
     <div role="alert" data-panel-empty="routines-error" className="flex flex-col items-center gap-2.5 px-4 py-4">
@@ -252,10 +256,10 @@ function AutomationRow({ bot, automation, routine, open, editing, phone, onOpen,
       {!phone && (
         <>
           <AnimatePresence>{open && !(editing && automation.kind !== "schedule") && (
-            <GrokDialog key="routine" data-panel-modal="routine" title={name} onClose={() => { setBackFromForm(false); onClose(); }}>
+            <GrokDialog key="routine" data-panel-modal="routine" title={name} childrenHandleOffline onClose={() => { setBackFromForm(false); onClose(); }}>
               {editing && routine
                 ? <RoutineForm bot={bot} routine={routine} onDone={() => { setBackFromForm(true); onEdit(false); }} {...routineFormMore(automation, routine, actions)} />
-                : <AutomationDetail id={detailId} bot={bot} automation={automation} routine={routine} actions={actions} focusEdit={backFromForm} onEdit={() => onEdit(true)} onDuplicated={(copy) => { setBackFromForm(false); onDuplicated(copy); }} />}
+                : <StaysOff><AutomationDetail id={detailId} bot={bot} automation={automation} routine={routine} actions={actions} focusEdit={backFromForm} onEdit={() => onEdit(true)} onDuplicated={(copy) => { setBackFromForm(false); onDuplicated(copy); }} /></StaysOff>}
             </GrokDialog>
           )}</AnimatePresence>
           {editing && automation.kind !== "schedule" && <ForeignEditor automation={automation} onClose={() => onEdit(false)} />}

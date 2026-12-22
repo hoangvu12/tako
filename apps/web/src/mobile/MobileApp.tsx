@@ -2,10 +2,12 @@ import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { PhoneUpdatedLine } from "./PhoneUpdatedLine";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { MotionConfig } from "motion/react";
-import { openBot, openBotThread, openRoomThread, rereadWithoutStream, StoreProvider, useStore } from "@/state/store";
+import { openBot, openBotThread, openRoomThread, rereadWithoutStream, StoreProvider, useStore, type LostRow } from "@/state/store";
 import { useTeamChats } from "@/state/team-chats";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
+import { FailedAnswerToast } from "@/components/FailedAnswerToast";
+import { Toast } from "@/components/ui/Toast";
 import { DesktopCapabilitiesProvider } from "@/components/DesktopCapabilities";
 import { LiveCallHost } from "@/components/LiveCallHost";
 import { liveCallEnabled } from "@/lib/feature-flags";
@@ -53,6 +55,7 @@ import { PanelDetailsTab } from "@/components/bot-panel/PanelShell";
 import { loadLimits } from "@/lib/limit-resets";
 
 const SHEET_WARM_MS = 600;
+const GONE_MS = 20_000;
 /** While the live stream is down the open chat is read again this often, so a reply still shows without a reopen. */
 export const STREAM_DOWN_READ_MS = 4000;
 
@@ -327,7 +330,9 @@ function Shell() {
   const group = chatId ? state.groups.find((g) => g.id === chatId) : undefined;
   const bot = chatId && !group ? state.bots.find((b) => b.id === chatId) : undefined;
   const members = useMemo(() => group ? state.bots.filter((b) => group.memberIds.includes(b.id)) : [], [group, state.bots]);
-  useEffect(() => { if (chatId && state.hydrated && !group && !bot) setChat(null); }, [chatId, state.hydrated, group, bot]);
+  const [lost, setLost] = useState<LostRow | null>(null);
+  const sayWhyClosed = useCallback((id: string) => setLost(latest.current.lostRows[id] ?? null), []);
+  useEffect(() => { if (chatId && state.hydrated && !group && !bot) { setChat(null); sayWhyClosed(chatId); } }, [chatId, state.hydrated, group, bot, sayWhyClosed]);
 
   // the native chrome stays with a chat until its page has slid away, so the page never draws its own on the way out
   const [glassHeld, setGlassHeld] = useState(false);
@@ -339,8 +344,10 @@ function Shell() {
 
   const takeoverBot = browserTakeover ? state.bots.find((b) => b.id === browserTakeover.botId) : undefined;
   useEffect(() => {
-    if (browserTakeover && state.hydrated && !takeoverBot) setBrowserTakeover(null);
-  }, [browserTakeover, state.hydrated, takeoverBot]);
+    if (!browserTakeover || !state.hydrated || takeoverBot) return;
+    setBrowserTakeover(null);
+    sayWhyClosed(browserTakeover.botId);
+  }, [browserTakeover, state.hydrated, takeoverBot, sayWhyClosed]);
 
   const page = bot || group ? (
     <ChatScreen
@@ -379,7 +386,9 @@ function Shell() {
           onLeave={leaveChat}
         />
       )}
-      <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
+      <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
+      {lost && <Toast text={t("otherDevice.gone", lost)} tone="error" timeoutMs={GONE_MS} onDone={() => setLost(null)} data-notice-toast="device-gone" />}
+      <FailedAnswerToast onOpen={(place) => { closeSheet(); openTarget(place); }} />
       <ConnectAppsHost />
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />

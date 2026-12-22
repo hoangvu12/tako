@@ -6,7 +6,7 @@ import { ChevronRight, Monitor, RefreshCw, Square, Webhook } from "../icons";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { ChatBusyContext, MESSAGE_ROW, MessageActions, messageActionClass, ReplyAction } from "@/components/MessageActions";
 import { ReactAction, ReactionChips } from "@/components/Reactions";
-import { copyItem, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
+import { copyItem, useAskedTruncate, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { localSystemVoiceActive } from "@/lib/local-voice";
 import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
@@ -43,7 +43,7 @@ import { resetTime } from "@/lib/limit-resets";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { providerName } from "@/lib/simple-model-menu";
 import { lowerFirst } from "@/lib/lower-first";
-import { openPlaceAction, placeRowViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
+import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
 import type { PlaceRow } from "../../../../packages/shared/place-view";
 import { PartlyDoneRow } from "./PartlyDoneRow";
 import { botTextForDisplay, isPureLeakedBotText } from "../../../../packages/shared/system-message-guard.ts";
@@ -87,7 +87,7 @@ import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
 import { ThreadChip } from "./ThreadChip";
 import { HandoffChip } from "./HandoffReply"; import { TeammateChip } from "./TeammateChip"; import { useTeammates } from "@/state/team-people"; import type { MentionPeer } from "@/lib/mentions";
-import { DeviceOfflineInstead, NewConversationInstead } from "./NewConversationInstead";
+import { DeviceOfflineInstead, NewConversationInstead } from "./NewConversationInstead"; import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOtherDevice } from "@/lib/other-device";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
@@ -294,7 +294,7 @@ function PlaceFailedRow({ place, botId, threadId, onRetry }: {
   const { capabilities } = useDesktopCapabilities();
   const seat = usePlaceSeat(state.config, capabilities.host.platform);
   const bot = state.bots.find((candidate) => candidate.id === botId);
-  const view = placeRowViewFor(place, seat, lowerFirst(worksOnSimpleLabel(bot?.computer, capabilities.host.platform)));
+  const view = placeRowViewFor(place, seat, useWorksOnInline(bot?.computer));
   const id = view.action?.id;
   const onClick = !id ? undefined
     : id === "try-again" ? onRetry
@@ -378,7 +378,7 @@ const Bubble = memo(function Bubble({
   onReply: (message: Message) => void;
 }) {
   const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt, speakerViewer } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true, replyTarget = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget);
+  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, replyTarget = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget);
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
   const speaker = user ? otherSpeaker(message, speakerViewer ?? null) : null;
@@ -389,8 +389,8 @@ const Bubble = memo(function Bubble({
   const speaking = speech.messageId === message.id && speech.status !== "idle";
   const rawText = peer ? peer.body : (message.text ?? "");
   const text = user ? rawText : botTextForDisplay(rawText);
-  const truncate = canReact && message.kind === "text" && message.parentId && !message.id.startsWith("optimistic-")
-    ? () => dispatch({ type: "truncateFrom", botId, threadId, messageId: message.id }) : undefined;
+  const truncate = useAskedTruncate(canReact && message.kind === "text" && message.parentId && !message.id.startsWith("optimistic-")
+    ? () => dispatch({ type: "truncateFrom", botId, threadId, messageId: message.id }) : undefined);
   const botMenu = useBotMessageMenu({
     text,
     botId,
@@ -399,12 +399,12 @@ const Bubble = memo(function Bubble({
     tts,
     localVoice,
     canSpeak: message.kind === "text" && !peer,
-    onRegenerate: !busy ? onRegenerate : undefined,
+    onRegenerate: !busy && !offline ? onRegenerate : undefined,
     onTruncate: peer ? undefined : truncate,
-    pin: remoteClient ? undefined : {
+    pin: remoteClient || offline ? undefined : {
       pinned,
       onToggle: () => dispatch({ type: "updateTask", botId, threadId, patch: { pinnedMessageId: pinned ? "" : message.id } }),
-    }, onStopSending: message.automation && !remoteClient ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
+    }, onStopSending: message.automation && !remoteClient && !offline ? () => void api("/api/proactive/stop", { method: "POST", body: JSON.stringify({ threadId, messageId: message.id }) }).catch(() => {}) : undefined,
   });
   noteMediaSizes(message.media);
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
@@ -499,10 +499,10 @@ const Bubble = memo(function Bubble({
             menu={[
               ...copyItem(visibleText),
               ...userMessageMenu({
-                onEdit: !speaker && message.kind === "text" && !webhookView && !hasAttachments && !message.id.startsWith("optimistic-")
+                onEdit: !offline && !speaker && message.kind === "text" && !webhookView && !hasAttachments && !message.id.startsWith("optimistic-")
                   ? () => onStartEdit(message.id) : undefined,
                 onTruncate: !speaker ? truncate : undefined,
-                pin: remoteClient ? undefined : { pinned, onToggle: togglePin },
+                pin: remoteClient || offline ? undefined : { pinned, onToggle: togglePin },
               }),
             ]}
           >
@@ -992,7 +992,7 @@ const MessagesList = memo(function MessagesList({
             {dividerRow}
             {stamp}
             {m.inbox && <InboxCaption message={m} />}
-            {row}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} />}
+            {asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row}{(shows.model || shows.usage || shows.timing) && details.has(m.id) && <ReplyDetails digest={details.get(m.id)!} model={shows.model} usage={shows.usage} timing={shows.timing} modelLabel={shows.modelLabel} />}{m.inbox?.answers && <InboxAnswers message={m} />}{m.inbox && <InboxCardSlot threadId={threadId} messageId={m.id} />}{m.setupOffer && <OffWhileOffline><SetupOffer botId={botId} threadId={threadId} message={m} transcript={transcript} /></OffWhileOffline>}
           </div>
         );
       })}
@@ -1014,7 +1014,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const botPanel = useBotPanel();
   const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
-  const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent ? false : writable;
+  const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent || bot.deviceOffline ? false : writable;
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
   const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
@@ -1242,7 +1242,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
     return ids;
   }, [trailing, turnBusy, messages]);
   const clearLimitError = useCallback(() => dispatch({ type: "error", message: null }), [dispatch]);
-  const { retry: routineRetry, known: routineRetryKnown, canRetry: canRegenerate } = useRoutineRetry(lastUserMessage, state.routines, state.routinesLoadState);
+  const { retry: routineRetry, known: routineRetryKnown, canRetry } = useRoutineRetry(lastUserMessage, state.routines, bot.deviceOffline ? undefined : state.routinesLoadState), canRegenerate = canRetry && !bot.deviceOffline;
   const regenerate = useCallback(() => {
     if (bot.busy) return;
     if (routineRetry) { const routineId = routineToRun(routineRetry); if (routineId) dispatch({ type: "runRoutine", routineId }); return; }
@@ -1315,7 +1315,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           data-chathead-controls
           className={cn("flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end", !phone && !simpleHead && "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end")}
         >
-          {!simpleHead && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
+          {!simpleHead && !bot.deviceOffline && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
             <button
               onClick={() => dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId })}
               className={cn(
@@ -1330,7 +1330,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           )}
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
           {/* Simple mode chooses the model in the bot panel's Details, as its header is the bot's pill alone. */}
-          {!phone && !simpleHead && <ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} />}
+          {!phone && !simpleHead && <OffWhileOffline><ModelPicker key={bot.threadId} bot={bot} threadId={bot.threadId} /></OffWhileOffline>}
           {liveCallEnabled() && <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)} />}
           {/* Grok's header is the bot's pill alone: the pill opens the panel, whose Computer tab shows the bot's screen. */}
           {!phoneMenu && !simpleHead && <button
@@ -1360,7 +1360,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         onJump={(messageId) =>
           dispatch({ type: "focusMessage", threadId: bot.threadId, messageId })
         }
-        onUnpin={remoteClient ? undefined : () =>
+        onUnpin={remoteClient || bot.deviceOffline ? undefined : () =>
           dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { pinnedMessageId: "" } })
         }
       />
@@ -1501,7 +1501,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         <div className="pointer-events-auto">{!trailing?.failures.length && <ScreenAccessNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
       {liveCallEnabled() && <LiveCallBar bot={bot} />}
-      {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead name={bot.name} /> : canWrite === false ? (
+      {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : canWrite === false ? (
         <NewConversationInstead bot={bot} onNew={() => dispatch({ type: "newTask", botId: bot.id })} />
       ) : (
       <Composer

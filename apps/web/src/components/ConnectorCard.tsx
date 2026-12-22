@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Bot, type Message } from "@/state/store";
 import { ApiError } from "@/state/api";
 import { t } from "@/lib/i18n";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import type { LocaleKey } from "@/locales";
 import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, type PendingAuthorization } from "@/lib/connector-oauth";
 import { accountAliasTaken, requiresAccountAlias } from "@/lib/connector-status";
@@ -22,6 +23,7 @@ const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
 export function ConnectorCard({ botId, threadId, message, hideNote = false }: { botId: string; color?: Bot["color"]; threadId: string; message: Message; hideNote?: boolean }) {
   const connector = message.connector!;
+  const answerFailed = useAnswerFailed();
   const gone = connector.dismissed || connector.superseded;
   const isMcp = connector.source === "mcp";
   const [busy, setBusy] = useState(false);
@@ -86,6 +88,8 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
 
   if (gone) return null;
 
+  const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
+
   const connect = async (alias?: string) => {
     if (busy || opening.current) return;
     const launch = reserveConnectionPage();
@@ -109,9 +113,11 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
         setLocalError({ key: "connectors.card.popupBlocked" });
       }
     } catch (error) {
-      if (!isCurrent()) return;
-      if (isMcp && error instanceof ApiError && error.status === 409) setRefusal(friendlyError(error));
-      else setLocalError(friendlyError(error));
+      notSent(() => {
+        if (!isCurrent()) return;
+        if (isMcp && error instanceof ApiError && error.status === 409) setRefusal(friendlyError(error));
+        else setLocalError(friendlyError(error));
+      });
     } finally {
       launch.cancel();
       if (isCurrent()) {
@@ -127,7 +133,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     try {
       await api(`${endpoint}/resume`, { method: "POST", body: JSON.stringify({ threadId }) });
     } catch (error) {
-      setLocalError(friendlyError(error));
+      notSent(() => setLocalError(friendlyError(error)));
     } finally {
       setBusy(false);
     }
@@ -138,7 +144,8 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
     opening.current = null;
     setBusy(false);
     setAuthorization(null);
-    void api(`${endpoint}/dismiss`, { method: "POST", body: JSON.stringify({ threadId }) }).catch(() => {});
+    void api(`${endpoint}/dismiss`, { method: "POST", body: JSON.stringify({ threadId }) })
+      .catch((error) => notSent(() => setLocalError(friendlyError(error))));
   };
 
   const connected = connector.status === "connected";

@@ -909,7 +909,6 @@
   "task.namedList": "Гілки {name}",
   "task.collapseNamed": "Згорнути гілки {name}",
   "task.expandNamed": "Розгорнути гілки {name}",
-  "task.showAll": "Показати всі {count} гілок",
   "task.empty": "Гілок ще немає",
   "task.actions": "Дії для {title}",
   "task.waiting": "Очікує",

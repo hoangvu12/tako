@@ -54,6 +54,7 @@ import { useSpeech } from "@/lib/tts/useSpeech";
 import { localSystemVoiceActive } from "@/lib/local-voice";
 import { isCancelledTranscriptRow } from "../../../../packages/shared/client-cancel";
 import { botEngine, failedTurnCause } from "@/lib/failed-turn";
+import { asksPerson, OffWhileOffline } from "./OfflineDevice";
 import { RoomComposer } from "./bot-access/RoomComposer";
 import { ChatErrorBanner, ChatNotice } from "./ChatErrorBanner"; import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
 import { FailedReplyCard, FoldedNoticesContext, foldedNoticeIds, useTrailingRows } from "./FailedReplyCard";
@@ -111,6 +112,7 @@ import { mdPrimaryCls, mdSecondaryCls, textAreaCls, textFieldCls } from "./ui/Gr
 import { useChatFindRequests } from "@/lib/chat-find";
 import { simpleRoomHeader } from "@/lib/room-panel";
 import { friendlyError } from "@/lib/plain-error";
+import { useThisComputerFolderPicker } from "@/lib/other-device";
 
 export function RoomToolChip({ message, roomId, threadId, live = false }: { message: Message; roomId?: string; threadId?: string; live?: boolean }) {
   const { state, dispatch } = useStore();
@@ -539,7 +541,7 @@ export const Transcript = memo(function Transcript({
           <div key={m.sendId ? `send:${m.sendId}` : m.id} className="contents" data-mid={m.id} data-tuck={place.tuck ? "" : undefined} data-handoff-next={handoffRun.has(i) ? "" : undefined}>
             {divider}
             {stamp}
-            {labelled(row)}
+            {labelled(asksPerson(m) ? <OffWhileOffline>{row}</OffWhileOffline> : row)}
           </div>
         );
       })}
@@ -549,6 +551,7 @@ export const Transcript = memo(function Transcript({
 
 function RoomSetup({ group }: { group: Group }) {
   const { dispatch } = useStore();
+  const chooseFolder = useThisComputerFolderPicker();
   const [folder, setFolder] = useState(group.cwd ?? "");
   const [instructions, setInstructions] = useState(group.bulletin);
   const [saving, setSaving] = useState(false);
@@ -585,7 +588,7 @@ function RoomSetup({ group }: { group: Group }) {
   };
 
   const pickFolder = async () => {
-    const chosen = await window.duskDesktop?.pickFolder?.(folder || group.cwd);
+    const chosen = await chooseFolder?.(folder || group.cwd);
     if (chosen) setFolder(chosen);
   };
 
@@ -616,7 +619,7 @@ function RoomSetup({ group }: { group: Group }) {
               placeholder={t("room.folder.own")}
               className={cn(textFieldCls, "flex-1")}
             />
-            {window.duskDesktop?.pickFolder && (
+            {chooseFolder && (
               <button
                 type="button"
                 onClick={() => void pickFolder()}
@@ -704,7 +707,7 @@ export function GroupView({ group: room }: { group: Group }) {
   );
   const speaker = members.find((b) => b.id === group.busyBotId);
   const threadWorking = roomThreadWorking(group, group.threadId);
-  const setupPending = !remoteClient && roomNeedsSetup(group);
+  const setupPending = !remoteClient && !group.deviceOffline && roomNeedsSetup(group);
   // on a phone the setup form is the whole screen until it is saved or skipped: a locked field below it reads as part of it
   const phone = usePhoneLayout();
   const simpleHeader = simpleRoomHeader({ remoteClient, group, setupPending });
@@ -849,7 +852,7 @@ export function GroupView({ group: room }: { group: Group }) {
                 onClick={() => dispatch({ type: "patchGroup", groupId: group.id, patch: { pinnedMessageId: "" } })}
                 aria-label={t("chat.unpinMessage")}
                 title={t("chat.unpin")}
-                className={cn("shrink-0 rounded p-0.5 text-ink-secondary hover:bg-raised hover:text-ink", remoteClient && "hidden")}
+                className={cn("shrink-0 rounded p-0.5 text-ink-secondary hover:bg-raised hover:text-ink", (remoteClient || group.deviceOffline) && "hidden")}
               >
                 <X size={13} />
               </button>

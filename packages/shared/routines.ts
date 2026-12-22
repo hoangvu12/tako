@@ -1,5 +1,6 @@
 /** Routine wire shapes: the routine and run records as they ride the REST
  * snapshot and the `routine` / `routine.run` live frames. */
+import type { MissingDevices } from "./device-link.ts";
 import type { LimitResetSchedule, LimitResetScheduleInput } from "./limit-reset.ts";
 import type { RoutineCronSchedule } from "./routine-schedule.ts";
 import type { ModelSelection } from "./wire.ts";
@@ -390,4 +391,10 @@ export function runStrip(runs: readonly RoutineRun[], routine: Pick<Routine, "id
     if (outcome) entries.push({ at: run.finishedAt ?? run.scheduledFor, outcome, ...(rerun(run.id) ? { rerun: true as const } : {}) });
   }
   return entries.sort((a, b) => a.at - b.at).slice(-STRIP_RUNS);
+}
+
+/** `GET /api/routines`. */
+export interface RoutinesAnswer extends MissingDevices {
+  routines: Routine[];
+  runs: RoutineRun[];
 }

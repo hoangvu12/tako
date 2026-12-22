@@ -112,6 +112,7 @@ import {
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { botCommandText } from "@/lib/bot-button";
+import { useAskOnBotDevice } from "@/components/AskConfirm";
 import { chatCommandRows, ranAsChatCommand, startChatOver } from "@/lib/composer-chat-commands";
 import { openCompactableChat } from "@/lib/thread-compaction";
 import { randomUuid } from "@/lib/random-uuid";
@@ -160,6 +161,7 @@ export const Composer = memo(function Composer({
   const bot = profile ? currentTaskBot(profile) : undefined;
   const locked = setupLocked || Boolean(bot?.awaitingThreadSnapshot);
   const { state, dispatch } = useStore();
+  const askConfirm = useAskOnBotDevice();
   const { threads, currentBotId } = useThreadRefs();
   // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field and the mic.
   const singleRow = usePhoneLayout();
@@ -457,7 +459,7 @@ export const Composer = memo(function Composer({
   const pickCommand = (command: ComposerSlashCommand | undefined) => {
     if (!slash || !command) return;
     // More opens in place: the highlight stays on its row, now the first of the other tools' skills
-    if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && (command.id === "new" || command.id === "clear") && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); const target = group ? { groupId: group.id } : bot ? { botId: bot.id } : null; if (target) startChatOver(target, threadId, dispatch, clearField); return; }
+    if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && (command.id === "new" || command.id === "clear") && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); const target = group ? { groupId: group.id } : bot ? { botId: bot.id } : null; if (target) startChatOver(askConfirm, target, threadId, dispatch, clearField); return; }
     const spaceAfter = /^\s/.test(text.slice(slash.end)) ? "" : " ";
     const replacement = command.kind === "skill" ? `${command.label}${spaceAfter}`
       : command.id === "goal" ? "/goal " : command.id === "learn" ? "/learn " : command.id === "setup" ? "/setup " : command.id === "compact" ? "/compact " : command.label;
@@ -690,7 +692,7 @@ export const Composer = memo(function Composer({
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
     if (locked || attachmentPending || unsentUpload) return;
     const chatTarget = group ? (group.dm ? null : { groupId: group.id }) : bot ? { botId: bot.id } : null;
-    if (chatTarget && !attachments.length && !replyTo && !quote && ranAsChatCommand({ text, target: chatTarget, threadId, compactable: Boolean(compactableTask), dispatch, clear: clearField })) return;
+    if (chatTarget && !attachments.length && !replyTo && !quote && ranAsChatCommand({ ask: askConfirm, text, target: chatTarget, threadId, compactable: Boolean(compactableTask), dispatch, clear: clearField })) return;
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText)

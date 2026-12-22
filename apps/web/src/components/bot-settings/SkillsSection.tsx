@@ -1,4 +1,5 @@
 import { ModalLayer } from "../ui/ModalLayer";
+import { OffReason, StaysOff } from "../OfflineDevice";
 import { BookOpen, Trash2 } from "../../icons";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
@@ -14,7 +15,7 @@ import { inputCls } from "./field";
 import { WriteCommandCard } from "./WriteCommandCard";
 import { Select } from "../Select";
 import { friendlyError } from "@/lib/plain-error";
-import { askConfirm } from "../ConfirmDialog";
+import { useAskOnBotDevice } from "../AskConfirm";
 
 export interface ManagedSkill {
   name: string;
@@ -198,7 +199,7 @@ export function SkillReviewDialog({
         if (!working) cancel.current();
       }
       if (event.key !== "Tab" || !dialog) return;
-      const controls = dialog.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]');
+      const controls = dialog.querySelectorAll<HTMLElement>('button:enabled, [tabindex="0"]');
       const first = controls[0];
       const last = controls[controls.length - 1];
       if (!first || !last) return;
@@ -256,6 +257,7 @@ export function SkillReviewDialog({
           {text}
         </pre>
         {error && <div role="alert" className="mt-2 text-[12px] text-danger">{error}</div>}
+        <OffReason />
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"
@@ -265,14 +267,14 @@ export function SkillReviewDialog({
           >
             Cancel
           </button>
-          <button
+          <StaysOff><button
             type="button"
             disabled={working}
             onClick={onEnable}
             className="rounded-lg bg-ink px-4 py-2 text-[13px] font-semibold text-app disabled:opacity-40"
           >
             Enable reviewed skill
-          </button>
+          </button></StaysOff>
         </div>
       </div>
     </div></ModalLayer>
@@ -316,6 +318,7 @@ export function SkillReviewSheet({
       onClose={() => { if (!working) onCancel(); }}
       title={`Review ${shown.skill.name}`}
       pageId="skill-review"
+      childrenHandleOffline
     >
       <div className="flex flex-col gap-4 px-4 pb-8 pt-2">
         <div className="rounded-[26px] bg-(--m-ios-card,var(--color-menu)) p-4">
@@ -340,14 +343,14 @@ export function SkillReviewSheet({
           {error && <div role="alert" className="mt-2 text-[13px] text-danger">{error}</div>}
         </div>
         <div className="flex flex-col gap-2">
-          <button
+          <StaysOff><button
             type="button"
             disabled={working}
             onClick={onEnable}
             className="h-12 w-full rounded-full bg-ink px-4 text-[16px] font-semibold text-app disabled:opacity-40"
           >
             Enable reviewed skill
-          </button>
+          </button></StaysOff>
           <button
             type="button"
             disabled={working}
@@ -363,6 +366,7 @@ export function SkillReviewSheet({
 }
 
 export function SkillsSection({ bot }: { bot: Bot }) {
+  const askConfirm = useAskOnBotDevice();
   const { request: api } = useBotEditor();
   const { state } = useStore();
   const featureEnabled = skillAuthoringEnabled(state.config);
@@ -390,7 +394,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
         if (!working) setViewing(null);
       }
       if (event.key !== "Tab" || !dialog) return;
-      const controls = dialog.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex="0"]');
+      const controls = dialog.querySelectorAll<HTMLElement>('button:enabled, [tabindex="0"]');
       const first = controls[0];
       const last = controls[controls.length - 1];
       if (!first || !last) return;

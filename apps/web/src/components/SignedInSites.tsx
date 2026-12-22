@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { LogOut } from "../icons";
-import { api } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -16,6 +16,7 @@ export function SignedInSites({ target, scope = {}, sharedBy, disabled = false, 
   disabled?: boolean;
   bare?: boolean;
 }) {
+  const api = useDeviceApi();
   const [sites, setSites] = useState<SignedInSite[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

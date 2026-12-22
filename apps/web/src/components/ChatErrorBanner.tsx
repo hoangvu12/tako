@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { plainCauseReason } from "../../../../packages/shared/failure-plan";
 import type { FailedReplyReason } from "../../../../packages/shared/failed-turn";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { errorWaitsForFix } from "@/state/chat-error";
-import { api, useStore, type AppState } from "@/state/store";
+import { useDeviceApi } from "@/lib/other-device";
+import { useStore, type AppState } from "@/state/store";
 import { ErrorDetailsCopy } from "./ErrorDetailsCopy";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { Icon, type IconName } from "./Icon";
@@ -47,6 +49,7 @@ function ConnectAiButton() {
 /** Turns on an AI the person's send found waiting, then clears the note; they send again. */
 function UseFoundAi({ found }: { found: { instanceId: string; name: string } }) {
   const { dispatch, refreshInstances } = useStore();
+  const api = useDeviceApi();
   const [busy, setBusy] = useState(false);
   const use = () => {
     setBusy(true);
@@ -77,6 +80,7 @@ export function ChatErrorCard({ tone = "danger", icon, title, details, children,
   onDismiss?: () => void;
   className?: string;
 }) {
+  const offline = useOtherDevice()?.offline;
   return (
     <div role={tone === "danger" ? "alert" : "status"} data-chat-error="" className={`${CARD} ${className}`}>
       <NoticeGlyph tone={tone} icon={icon} />
@@ -84,7 +88,7 @@ export function ChatErrorCard({ tone = "danger", icon, title, details, children,
         <span className="block font-medium">{title}</span>
         {details && <ErrorDetailsCopy details={details} />}
         {children}
-        {actions && <div className="mt-2 flex flex-wrap items-center gap-1.5">{actions}</div>}
+        {actions && !offline && <div className="mt-2 flex flex-wrap items-center gap-1.5">{actions}</div>}
       </div>
       {onDismiss && (
         <button

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Download, ExternalLink, KeyRound, Loader2, LogIn, TerminalSquare, X } from "../icons";
 import { api, type InstanceInfo, useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { copyText } from "@/lib/copy-text";
@@ -665,6 +666,7 @@ export function EngineSetup({
   onAutoSignIn?: () => void;
 }) {
   const { state } = useStore();
+  const device = useOtherDevice();
   const [checked, setChecked] = useState(false);
   const cloudHome = state.config?.cloudHome === true;
   const install = instance.install;
@@ -700,11 +702,11 @@ export function EngineSetup({
         : t("engineSetup.cantInstallHere", { name: instance.displayName }));
 
   // The host does not open its sign-in and setup calls to a paired desktop, so point the person there instead.
-  if (onHost) {
+  if (onHost || device) {
     return (
       <div data-engine-setup-on-host className={cn("min-w-0", !unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
         <div className="text-[13px] font-semibold text-ink">{title}</div>
-        <p className="mt-1 text-[12px] leading-relaxed text-ink-secondary">{t("remote.client.setUpOnHost", { name: instance.displayName })}</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-ink-secondary">{device ? t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }) : t("remote.client.setUpOnHost", { name: instance.displayName })}</p>
       </div>
     );
   }

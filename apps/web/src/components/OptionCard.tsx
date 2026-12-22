@@ -3,6 +3,7 @@ import { X } from "../icons";
 import { useStore, visibleMessages, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { isPersistentQuestionCard, parseChoices } from "../../../../packages/shared/ask-question";
 import { ASK_QUIET_BUTTON, AskCard, AskChoices, AskReply, AskSettledLine, choiceLetter, returnFocusToComposer, settledAnswer } from "./AskCard";
 import { ExpandableText } from "./ExpandableText";
@@ -39,6 +40,7 @@ export function OptionCard({
   groupId?: string;
 }) {
   const { state, dispatch } = useStore();
+  const answerFailed = useAnswerFailed();
   const [custom, setCustom] = useState("");
   const card = message.card;
   const bot = state.bots.find((candidate) => candidate.id === botId);
@@ -52,7 +54,8 @@ export function OptionCard({
 
   const answer = (text: string) => {
     if (!text.trim()) return;
-    dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text.trim(), groupId });
+    dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text.trim(), groupId,
+      onError: (_, showBanner) => answerFailed({ botId, threadId: threadId ?? bot?.threadId ?? null, messageId: message.id }, showBanner) });
     if (card.requestId) returnFocusToComposer();
   };
 

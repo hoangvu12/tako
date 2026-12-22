@@ -9,7 +9,7 @@ import {
 } from "@/lib/memory-library";
 import type { LocaleKey } from "@/locales";
 import { openThread, useStore, type Bot } from "@/state/store";
-import { askConfirm } from "../ConfirmDialog";
+import { useAskOnBotDevice } from "../AskConfirm";
 import { Icon } from "../Icon";
 import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls } from "../ListRows";
 import { SettingsSelect } from "../SettingsSelect";
@@ -190,6 +190,7 @@ function importedNote(report: LibraryImportReport): string {
 }
 
 function LibrarySourceCard({ bot, library, editable }: { bot: Bot; library: MemoryLibraryState; editable: boolean }) {
+  const askConfirm = useAskOnBotDevice();
   const view = library.view!;
   if (view.rolledBack) {
     return (

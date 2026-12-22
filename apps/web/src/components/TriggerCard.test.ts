@@ -61,7 +61,7 @@ beforeEach(() => {
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
   fixture.api.mockResolvedValue({});
-  fixture.state = { bots: [bot], routines: [routine], webhooks: [webhook], routineRuns: [], routinesLoadState: "ready" };
+  fixture.state = { bots: [bot], routines: [routine], webhooks: [webhook], routineRuns: [], routinesMissing: [], routinesLoadState: "ready" };
 });
 
 describe("the chat card a bot-made automation leaves", () => {

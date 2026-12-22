@@ -16,6 +16,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [index, setIndex] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const barRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -41,6 +42,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
       return;
     }
     setLoading(true);
+    setFailed(false);
     const timer = window.setTimeout(() => {
       void api(`/api/search?q=${encodeURIComponent(trimmed)}&limit=100&threadId=${encodeURIComponent(threadId)}`)
         .then((body) => {
@@ -51,6 +53,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
         .catch((error) => {
           if (request !== requestRef.current) return;
           setHits([]);
+          setFailed(true);
           dispatch({ type: "error", message: friendlyError(error, t("chat.find.failed")) });
         })
         .finally(() => {
@@ -107,7 +110,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
             : query.trim()
               ? hits.length
                 ? t("chat.find.position", { index: index + 1, count: hits.length })
-                : t("chat.find.noResults")
+                : failed ? "" : t("chat.find.noResults")
               : ""}
         </span>
         <button
