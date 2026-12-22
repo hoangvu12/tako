@@ -14,6 +14,7 @@ import { BotAvatar } from "../Avatar";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
+import { OffWhen } from "../OfflineDevice";
 import { ArtState } from "../ui/Art";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
 
@@ -244,7 +245,11 @@ function BotFilesPage() {
                       <span className={actionSlotCls}><Chevron size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" /></span>
                     </span>
                   </button>
-                  {expanded && <BotRows bot={files} cleaning={cleaning} errors={errors} onClean={(target) => setAsked({ target, open: true })} />}
+                  {expanded && (
+                    <OffWhen off={state.bots.some((one) => one.deviceOffline && one.device?.id === files.device?.id)}>
+                      <BotRows bot={files} cleaning={cleaning} errors={errors} onClean={(target) => setAsked({ target, open: true })} />
+                    </OffWhen>
+                  )}
                 </li>
               );
             })}

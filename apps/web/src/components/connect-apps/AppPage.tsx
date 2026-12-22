@@ -44,7 +44,7 @@ export interface AppPageModel {
   ownFirst?: boolean;
   usedBy: string[];
   /** The bots that can use this app, for picking which of its accounts each one uses. */
-  appBots: Array<{ id: string; name: string }>;
+  appBots: Array<{ id: string; name: string; offline?: boolean }>;
   /** What Composio's catalog says about the app: how you sign in, and what it can do. */
   toolkit?: SnapshotToolkit;
   remoteClient: boolean;
@@ -57,7 +57,7 @@ export interface AppPageModel {
     appId?: string;
     /** Each entry signed in to the app, one per account of the person's. */
     accounts?: RemoteAccount[];
-    bots?: Array<{ id: string; name: string }>;
+    bots?: Array<{ id: string; name: string; offline?: boolean }>;
     onReconnect?: (server: string) => void;
     onAddAccount?: (account: string) => void;
   };
@@ -242,7 +242,7 @@ export function AppPage({ model }: { model: AppPageModel }) {
               return (
                 <label key={bot.id} className="ca-card-row" data-account-bot={bot.id}>
                   <span>{bot.name}</span>
-                  <Select variant="pill" size="sm" className="ml-auto max-w-[220px]" value={own && active.some((account) => account.id === own) ? own : ""}
+                  <Select variant="pill" size="sm" className="ml-auto max-w-[220px]" disabled={bot.offline} value={own && active.some((account) => account.id === own) ? own : ""}
                     aria-label={t("connectApps.botsUse.aria", { bot: bot.name, service: entry.label })}
                     onChange={(event) => pick(event.target.value || null, bot.id)}>
                     <option value="">{t("connectApps.botsUse.default", { name: accountName(usual) })}</option>
@@ -388,7 +388,7 @@ export function RemoteAccounts({ remote, name, accounts }: { remote: NonNullable
               return (
                 <label key={bot.id} className="ca-card-row" data-account-bot={bot.id}>
                   <span>{bot.name}</span>
-                  <Select variant="pill" size="sm" className="ml-auto max-w-[220px]" value={own && working.some((account) => account.name === own) ? own : ""}
+                  <Select variant="pill" size="sm" className="ml-auto max-w-[220px]" disabled={bot.offline} value={own && working.some((account) => account.name === own) ? own : ""}
                     aria-label={t("connectApps.botsUse.aria", { bot: bot.name, service: name })}
                     onChange={(event) => pick(event.target.value || null, bot.id)}>
                     <option value="">{t("connectApps.botsUse.default", { name: titles.get(usual.name)! })}</option>

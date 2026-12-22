@@ -24,7 +24,10 @@ export function OfflineText({ name, device }: { name: string; device: string }) 
 const ASKS: ReadonlySet<Message["kind"]> = new Set(["options", "secret", "signin", "connector", "ui"]);
 export const asksPerson = (message: Pick<Message, "kind" | "offer" | "setupSuggestion">) => ASKS.has(message.kind) || Boolean(message.offer || message.setupSuggestion);
 
+export function OffWhen({ off, className, children }: { off: boolean | undefined; className?: string; children: ReactNode }) {
+  return <fieldset disabled={off} className={off ? cn("m-0 min-w-0 border-0 p-0 has-[button,input,textarea,select]:opacity-50", className) : "contents"}>{children}</fieldset>;
+}
+
 export function OffWhileOffline({ children }: { children: ReactNode }) {
-  const offline = useOtherDevice()?.offline;
-  return <fieldset disabled={offline} className={cn(offline ? "m-0 min-w-0 border-0 p-0 has-[button,input,textarea,select]:opacity-50" : "contents")}>{children}</fieldset>;
+  return <OffWhen off={useOtherDevice()?.offline}>{children}</OffWhen>;
 }

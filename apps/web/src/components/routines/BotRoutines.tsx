@@ -54,7 +54,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
     runs: state.routineRuns,
   }), [state.routines, state.webhooks, state.routineRuns, bot.id, remote]);
   const { followUps, missing: missingFollowUps, cancel: cancelFollowUp } = useBotFollowUps(bot.id, state.routineRuns);
-  const missing = bot.device && (bot.deviceOffline || [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id)) ? [bot.device] : [];
+  const missing = !bot.deviceOffline && bot.device && [...state.routinesMissing, ...missingFollowUps].some((device) => device.id === bot.device!.id) ? [bot.device] : [];
 
   // a chat card, a notice or a run's chat names a routine: open it here, or straight into its form
   const focus = state.routinesFocus;
@@ -125,7 +125,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
         {loadFailed
           ? <RoutinesLoadFailed />
           : state.routinesLoadState === "ready"
-            ? missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
+            ? bot.deviceOffline ? null : missing.length ? <Card><MissingDevicesLine devices={missing} /></Card> : <PanelEmpty data-panel-empty="routines">{t("botPanel.routines.empty")}</PanelEmpty>
             : <PanelEmpty data-panel-empty="routines-loading">{t("botPanel.routines.loading")}</PanelEmpty>}
         {phonePush}
       </>
@@ -152,7 +152,7 @@ export function BotRoutines({ bot, defaultRunOn, label = true }: { bot: Bot; def
         ))}
         {followUps.map((item) => <FollowUpRow key={`${item.kind}:${item.id}`} item={item} color={bot.color} onCancel={() => cancelFollowUp(item)} />)}
         {add}
-        {!bot.deviceOffline && <MissingDevicesLine devices={missing} />}
+        <MissingDevicesLine devices={missing} />
       </Card>
       {phonePush}
     </>

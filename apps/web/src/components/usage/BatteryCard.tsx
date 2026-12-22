@@ -10,6 +10,7 @@ import { useStore } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { Card as RowsCard, NavRow, NoteRow, rowCls } from "../ListRows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
+import { OffWhen } from "../OfflineDevice";
 import { DeviceSplit } from "./DeviceSplit";
 import { SpendCap } from "./SpendCap";
 import { LoadFailedRow } from "./LoadFailedRow";
@@ -52,7 +53,9 @@ export function BatteryCard({ version }: { version: number }) {
         </button>
         {open === key && (
           <div className={cn("px-2 pb-2", nested ? "ps-8" : "ps-9")}>
-            <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} onSaved={() => setSaved((n) => n + 1)} />
+            <OffWhen off={state.bots.find((one) => one.id === (row.kind === "bot" ? row.id : row.botId))?.deviceOffline}>
+              <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} onSaved={() => setSaved((n) => n + 1)} />
+            </OffWhen>
           </div>
         )}
       </li>
