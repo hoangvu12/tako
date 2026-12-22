@@ -2,6 +2,8 @@ import { DesignEdit } from "../../apps/server/designs/edit.ts";
 import type { Design } from "../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../packages/shared/design/live.ts";
 
+const NO_IMAGES = { folder: "", copies: {}, uncopied: new Set<string>() };
+
 export type JobWorker = "bot" | "helper 1" | "helper 2";
 
 type Node = Record<string, unknown>;
@@ -47,7 +49,7 @@ export function stepsOf({ design: first, steps }: DesignJob): PlayedStep[] {
   return steps.map(({ waits, by = "bot", draws, isRefused, looksFor }) => {
     at += waits;
     if (!draws) return { at, by, looksFor, block: null };
-    const edit = new DesignEdit(structuredClone(design));
+    const edit = new DesignEdit(structuredClone(design), NO_IMAGES);
     try {
       draws({
         put: (parent, node, index) => edit.insert(parent, node, index ?? null),

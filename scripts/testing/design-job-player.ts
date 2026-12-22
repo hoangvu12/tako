@@ -1,8 +1,9 @@
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { DesignCards, type DesignCardDeps } from "../../apps/server/designs/cards.ts";
 import type { DesignJob as ServerJob } from "../../apps/server/designs/jobs.ts";
 import { pictureOf } from "../../apps/server/designs/picture.ts";
-import { summaryOf } from "../../apps/server/designs/store.ts";
+import { DesignStore, summaryOf } from "../../apps/server/designs/store.ts";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import { DESIGN_ID } from "./chat-gallery/design-samples.ts";
 import type { DesignsApp } from "./designs-app.ts";
@@ -27,17 +28,16 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
   const { botId, page } = app;
   const send = async (frame: object) => { if (app.page === page) await app.frame(frame); };
   const threadOf = (worker: JobWorker) => (worker === "bot" ? app.threadId : HELPER_THREADS[worker]);
-  const isFirst = job.design.id === DESIGN_ID;
-  const serve = (design: typeof job.design) => { if (isFirst) app.design = design; else app.moreDesigns.set(design.id, design); };
+  const store = new DesignStore(join(app.dataDir, "designs"));
+  const serve = (design: typeof job.design) => {
+    if (design.id === DESIGN_ID) app.design = design;
+    store.save(botId, Buffer.from(JSON.stringify(design)), summaryOf(design));
+  };
   serve(job.design);
   const serverJob: ServerJob = { chat: app.threadId, askedIn: undefined, botId, drawing: new Set(), endsAs: "done" };
   let said: Promise<object> = Promise.resolve({});
   const deps: DesignCardDeps = {
-    store: {
-      design: (_botId, id) => (isFirst ? app.design : app.moreDesigns.get(id) ?? null),
-      savePicture: (_botId, file, bytes) => { app.pictures.set(file, Buffer.from(bytes)); },
-      dropPicture: (_botId, file) => { app.pictures.delete(file); },
-    },
+    store,
     jobOf: () => serverJob,
     append(_threadId, message) {
       said = app.say(cardId, { kind: "design", role: "bot", ...message });

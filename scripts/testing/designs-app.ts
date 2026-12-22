@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
@@ -36,8 +36,6 @@ export interface Look { width?: number; height?: number; skin?: string; sidebar?
 
 export interface DesignsApp {
   design: Design | null;
-  moreDesigns: Map<string, Design>;
-  pictures: Map<string, Buffer>;
   readonly threadId: string;
   readonly page: number;
   unreadable: boolean;
@@ -94,23 +92,15 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     for (const name of ["Writer", "Travel", "Recipes"]) await api("PATCH", `/api/bots/${named(name).id}`, { pinned: true });
     await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [named("Research").id, named("Notes").id] });
     const pepper = named("Pepper");
-    const kept = (id: string): Design | null => { const file = join(dataDir, "designs", pepper.id, `${id}.json`); return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null; };
 
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/designs-preview.tsx", route: "/__designs.html", title: "Designs", logLevel: "warn", hmr: false,
       extraRoutes: [
         await tripsPictureRoute(),
-        { path: new RegExp(`^/api/bots/${pepper.id}/designs/([\\w-]+)$`), method: "GET", handler: (_req, res, match) => {
-          const id = match![1]!, design = id === DESIGN_ID ? app.design : app.moreDesigns.get(id) ?? kept(id);
-          res.statusCode = app.unreadable ? 500 : design ? 200 : 404;
+        { path: `/api/bots/${pepper.id}/designs/${DESIGN_ID}`, method: "GET", handler: (_req, res) => {
+          res.statusCode = app.unreadable ? 500 : app.design ? 200 : 404;
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify(res.statusCode === 200 ? design : { error: "no Design" }));
-        } },
-        { path: new RegExp(`^/api/bots/${pepper.id}/designs/pictures/([\\w.-]+)$`), method: "GET", handler: (_req, res, match) => {
-          const picture = app.pictures.get(match![1]!);
-          res.statusCode = picture ? 200 : 404;
-          res.setHeader("content-type", "image/png");
-          res.end(picture);
+          res.end(JSON.stringify(res.statusCode === 200 ? app.design : { error: "no Design" }));
         } },
         { path: new RegExp(`^/api/bots/${pepper.id}/designs/files/`), method: "GET", handler: async (req, res) => {
           const bytes = await app.files.get(basename(req.url!));
@@ -181,8 +171,6 @@ export async function openDesignsApp(): Promise<DesignsApp> {
 
     const app: DesignsApp = {
       design: tripsDesign(pepper.id),
-      moreDesigns: new Map(),
-      pictures: new Map(),
       threadId: pepper.threadId,
       get page() { return page; },
       unreadable: false,

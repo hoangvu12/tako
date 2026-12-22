@@ -1,8 +1,11 @@
+import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { DesignStore, summaryOf } from "../../apps/server/designs/store.ts";
 import { DESIGN_ID, tripsCard } from "./chat-gallery/design-samples.ts";
 import { startJob } from "./design-job-player.ts";
 import { changeJob, ferryJob, stepsOf } from "./design-jobs.ts";
 import { CANVAS, CARD, openDesignsApp, SURFACE, type DesignsApp, type Frame } from "./designs-app.ts";
+import { designId } from "./kept-designs.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the live Design card: set DUSK_UI_E2E=1 to run it in an isolated browser");
@@ -83,21 +86,21 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
   it("draws on one surface, however many cards there are, and on none out of sight", async () => {
     await app.load({ graphics: true, talk: "asked", height: 640 });
     await countSurfaces();
-    const ids = Array.from({ length: 20 }, (_, i) => `design-${i}`);
+    const ids = Array.from({ length: 20 }, (_, i) => designId(i));
     for (const id of ids) await ferry(`card-${id}`, id).next();
     const card = (id: string) => `[data-design-card="${id}"]`;
-    await isLive(card("design-19"));
+    await isLive(card(ids[19]!));
     expect(await surfaces("[data-design-card]")).toBe(1);
 
-    await app.evaluate(`document.querySelector('${card("design-8")}').scrollIntoView({ block: "center" })`);
-    await app.until(`!document.querySelector('${card("design-19")} canvas') && document.querySelector("[data-live-stage=shown]")`, "a drawing in the cards on screen");
+    await app.evaluate(`document.querySelector('${card(ids[8]!)}').scrollIntoView({ block: "center" })`);
+    await app.until(`!document.querySelector('${card(ids[19]!)} canvas') && document.querySelector("[data-live-stage=shown]")`, "a drawing in the cards on screen");
     expect(await surfaces("[data-design-card]")).toBe(1);
     await app.evaluate(`document.querySelector('[data-chat-bubble]').scrollIntoView({ block: "end" })`);
     await app.until(`!document.querySelector("canvas")`, "a chat without drawings");
 
-    await app.evaluate(`document.querySelector('${card("design-19")}').scrollIntoView({ block: "end" })`);
-    await isLive(card("design-19"));
-    await app.evaluate(`document.querySelector('${card("design-19")}').click()`);
+    await app.evaluate(`document.querySelector('${card(ids[19]!)}').scrollIntoView({ block: "end" })`);
+    await isLive(card(ids[19]!));
+    await app.evaluate(`document.querySelector('${card(ids[19]!)}').click()`);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the open Canvas");
     await app.settled();
     expect(await app.evaluate("window.__mostSurfaces")).toBe(2);
@@ -166,15 +169,16 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     await app.load();
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen=today]')`, "the Design on the Canvas");
-    const { design } = ferryJob("ferry", app.botId);
-    app.moreDesigns.set("ferry", stepsOf(ferryJob("ferry", app.botId)).findLast(({ block }) => block)!.block!.design);
-    await app.say("ferry", { kind: "design", role: "bot", design: { ...tripsCard(app.botId, "done"), designId: "ferry", name: design.name, screens: [] } });
-    await app.until(`document.querySelector('[data-design-card="ferry"]')`, "the next card");
+    const design = stepsOf(ferryJob(designId(1), app.botId)).findLast(({ block }) => block)!.block!.design;
+    new DesignStore(join(app.dataDir, "designs")).save(app.botId, Buffer.from(JSON.stringify(design)), summaryOf(design));
+    const nextCard = `[data-design-card="${design.id}"]`;
+    await app.say("ferry", { kind: "design", role: "bot", design: { ...tripsCard(app.botId, "done"), designId: design.id, name: design.name, screens: [] } });
+    await app.until(`document.querySelector('${nextCard}')`, "the next card");
     await app.settled();
     await app.evaluate(`(() => {
       window.__empty = 0;
       (function look() { if (!document.querySelector("[data-design-canvas] [data-canvas-screen]")) window.__empty++; requestAnimationFrame(look); })();
-      document.querySelector('[data-design-card="ferry"]').click();
+      document.querySelector('${nextCard}').click();
     })()`);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]') && !document.querySelector("[data-canvas-screen=today]")`, "the next Design alone");
     expect(await app.evaluate("window.__empty")).toBe(0);
