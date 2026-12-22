@@ -617,6 +617,8 @@ export interface AppState {
 
 export type BotAnnouncement = Omit<Bot, "messages"> & { messages?: Message[] };
 
+type AnswerNotSent = (message: string, showBanner: () => void) => void;
+
 export type Action =
   | {
       type: "hydrate";
@@ -726,7 +728,7 @@ export type Action =
   | { type: "threadActive"; threadId: string; activeLeafId: string }
   | { type: "loadOlderMessages"; threadId: string }
   | { type: "olderMessages"; threadId: string; generation: number; messages: Message[]; hasMore: boolean }
-  | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string }
+  | { type: "answerCard"; botId: string; messageId: string; answer: string; threadId?: string; groupId?: string; onError?: AnswerNotSent }
   | { type: "answerCardFailed"; botId: string; messageId: string; answer: string; groupId?: string }
   | { type: "dismissCard"; botId: string; messageId: string; threadId?: string; groupId?: string }
   | {
@@ -739,7 +741,7 @@ export type Action =
       alwaysAllow?: { botId: string; key: string };
       always?: boolean;
       rememberCommand?: boolean; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
-      onError?: (message: string) => void;
+      onError?: AnswerNotSent;
     }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
   | { type: "switchTask"; botId: string; threadId: string; whole?: true; cached?: CachedTranscript }
@@ -2553,15 +2555,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 }
               }
               const response = await respond();
-              if (response?.outcome === "unavailable") action.onError?.(t("ask.unavailable"));
+              if (response?.outcome === "unavailable") action.onError?.(t("ask.unavailable"), () => showError(new Error(t("ask.unavailable"))));
               else if (response?.settlementPending && typeof response.message === "string") {
                 showError(new Error(response.message));
               }
             })
             .catch((error) => {
               // A failed settings flush stops the response so work never resumes under a stale approval level.
-              showError(error);
-              action.onError?.(friendlyError(error));
+              if (action.onError) action.onError(friendlyError(error), () => showError(error));
+              else showError(error);
             });
           break;
         }
@@ -2595,7 +2597,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               if (card?.requestId && host) {
                 rawDispatch({ type: "answerCardFailed", botId: action.botId, messageId: action.messageId, answer: action.answer, groupId: action.groupId });
               }
-              showError(error);
+              if (action.onError) action.onError(friendlyError(error), () => showError(error));
+              else showError(error);
             });
           break;
         }

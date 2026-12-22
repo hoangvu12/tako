@@ -6,6 +6,7 @@ import { openBot, openBotThread, openRoomThread, rereadWithoutStream, StoreProvi
 import { useTeamChats } from "@/state/team-chats";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
+import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { Toast } from "@/components/ui/Toast";
 import { DesktopCapabilitiesProvider } from "@/components/DesktopCapabilities";
 import { LiveCallHost } from "@/components/LiveCallHost";
@@ -387,6 +388,7 @@ function Shell() {
       )}
       <SheetHost sheet={sheet} open={sheetOpen} onClose={closeSheet} onOwnerGone={sayWhyClosed} onOpenSheet={openSheet} onOpenChat={(id) => { closeSheet(); tapChat(id); }} />
       {lost && <Toast text={t("otherDevice.gone", lost)} tone="error" timeoutMs={GONE_MS} onDone={() => setLost(null)} data-notice-toast="device-gone" />}
+      <FailedAnswerToast onOpen={(place) => { closeSheet(); openTarget(place); }} />
       <ConnectAppsHost />
       <MessageHold rootRef={rootRef} />
       <ViewerHost rootRef={rootRef} />

@@ -1,23 +1,12 @@
-import { Children, createElement, isValidElement, type Context, type ReactElement, type ReactNode } from "react";
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, type Message } from "@/state/store";
 
 const dispatch = vi.fn();
-const fixture = vi.hoisted(() => ({ counting: false, values: [] as unknown[], index: 0, api: vi.fn() }));
-vi.mock("react", async (original) => {
-  const react = await original<typeof import("react")>();
-  return {
-    ...react,
-    useContext: <T>(context: Context<T>) => fixture.counting ? null as T : react.useContext(context),
-    useState: (initial: unknown) => {
-      if (!fixture.counting) return react.useState(initial);
-      const index = fixture.index++;
-      if (!(index in fixture.values)) fixture.values[index] = initial;
-      return [fixture.values[index], (next: unknown) => { fixture.values[index] = next; }];
-    },
-  };
-});
+const fixture = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
   api: fixture.api,
@@ -31,7 +20,10 @@ vi.mock("@/lib/card-seal", () => ({ SealTrustError: class SealTrustError extends
   sealValues: vi.fn(async (_values: Record<string, string>, key: { keyId: string }, purpose: string, target: readonly string[]) => ({ keyId: key.keyId, encapsulatedKey: "E", ciphertext: `sealed-${purpose}-${target.join("+")}` })),
   sealCardSecret: vi.fn(async (_value: string, key: { keyId: string }, context: { remember: boolean }) => ({ keyId: key.keyId, encapsulatedKey: "E", ciphertext: `sealed-${context.remember ? "save" : "once"}` })) }));
 
-import { SecretRequestCard, SecretRequestCardBody } from "./SecretRequestCard";
+import { SecretRequestCard } from "./SecretRequestCard";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const desktop = (bridge: object) => { window.duskDesktop = bridge as typeof window.duskDesktop; };
 
 /** A self-hosted server refuses an API key or token sent in the clear from the app: the card seals it, as Settings does. */
 const answerByPath = (answers: Record<string, unknown>) => fixture.api.mockImplementation(async (path: string) =>
@@ -62,7 +54,7 @@ const view = (secret: Record<string, unknown>) => renderToStaticMarkup(createEle
 }));
 
 beforeEach(() => {
-  vi.stubGlobal("window", {});
+  delete window.duskDesktop;
   dispatch.mockReset();
 });
 
@@ -95,7 +87,7 @@ describe("SecretRequestCard superseded requests", () => {
 
 describe("SecretRequestCard on a page reached through a desktop paired to another computer", () => {
   const remote = (secret: Record<string, unknown>) => {
-    vi.stubGlobal("window", { duskDesktop: { remoteClient: { active: true } } });
+    desktop({ remoteClient: { active: true } });
     return view(secret);
   };
 
@@ -187,38 +179,34 @@ describe("SecretRequestCard mailbox", () => {
 
 describe("SecretRequestCard key analytics", () => {
   const KEY = "retired_ZZtestSECRET0123456789abcdef";
-  type Props = { children?: ReactNode; type?: string; onChange?: (event: { target: { value: string } }) => void; onSubmit?: (event: { preventDefault(): void }) => void };
-  const nodes = (tree: ReactNode): Array<ReactElement<Props>> =>
-    Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
-  const card = (target: string, extra: Record<string, unknown> = {}) => {
-    fixture.counting = true;
-    fixture.index = 0;
-    try {
-      return nodes(SecretRequestCardBody({ botId: "bot-1", threadId: "thread-1", message: secretCard({ target, label: "key", ...extra }) }));
-    } finally {
-      fixture.counting = false;
-    }
-  };
-  const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  let root: Root;
+  const show = (target: string, extra: Record<string, unknown> = {}) => act(async () => {
+    root.render(createElement(SecretRequestCard, { botId: "bot-1", threadId: "thread-1", message: secretCard({ target, label: "key", ...extra }) }));
+  });
+  const field = () => document.querySelector<HTMLInputElement>("input[type=password]")!;
+  const alert = () => document.querySelector("[role=alert]")?.textContent;
+  const press = () => act(async () => { field().form!.requestSubmit(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   async function submit(target: string, typed = KEY, extra: Record<string, unknown> = {}) {
-    card(target, extra).find((node) => node.type === "input")!.props.onChange!({ target: { value: typed } });
-    card(target, extra).find((node) => node.type === "form")!.props.onSubmit!({ preventDefault: () => {} });
-    await flush();
+    await show(target, extra);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), typed);
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press();
   }
 
   beforeEach(() => {
-    fixture.values = [];
+    root = createRoot(document.body.appendChild(document.createElement("div")));
     fixture.api.mockReset();
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 
   it("saves a voice key over the desktop bridge once, even when only the resume is retried", async () => {
     const setCredential = vi.fn().mockResolvedValue({ tts: { configured: true } });
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
+    desktop({ setCredential });
     fixture.api.mockRejectedValueOnce(new Error("resume failed")).mockResolvedValueOnce({ ok: true });
     await submit("ttsKey");
-    card("ttsKey").find((node) => node.type === "form")!.props.onSubmit!({ preventDefault: () => {} });
-    await flush();
+    await press();
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("ttsKey", KEY);
     expect(fixture.api).toHaveBeenCalledTimes(2);
   });
@@ -227,7 +215,7 @@ describe("SecretRequestCard key analytics", () => {
   // never the bridge's settings-file store: on My Cloud no bridge exists, and the Cloud's Logins is where bots read it.
   it("saves a 1Password token through Logins, never the settings bridge, then resumes the bot", async () => {
     const setCredential = vi.fn();
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
+    desktop({ setCredential });
     answerByPath({ "/api/logins/1password": { onePassword: { connected: true } } });
     await submit("onePasswordToken", "ops_ZZtestSECRET0123456789");
     expect(setCredential).not.toHaveBeenCalled();
@@ -254,7 +242,7 @@ describe("SecretRequestCard key analytics", () => {
   // Settings keeps an AI provider key in the server's settings, not the desktop's store: the card does the same.
   it("saves an Anthropic key where Settings does, never through the desktop store, keeping Claude sign-ins", async () => {
     const setCredential = vi.fn();
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
+    desktop({ setCredential });
     answerByPath({ "/api/config": { anthropic: { configured: true } } });
     await submit("anthropicApiKey", "sk-ant-ZZtestSECRET0123456789");
     expect(setCredential).not.toHaveBeenCalled();
@@ -263,7 +251,7 @@ describe("SecretRequestCard key analytics", () => {
 
   it("saves the Composio key in the desktop store's slot, as Settings does", async () => {
     const setCredential = vi.fn().mockResolvedValue({ composio: { configured: true } });
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
+    desktop({ setCredential });
     fixture.api.mockResolvedValueOnce({ ok: true });
     await submit("composioApiKey", "ak_ZZtestSECRET0123456789");
     expect(setCredential).toHaveBeenCalledExactlyOnceWith("composioApiKey", "ak_ZZtestSECRET0123456789");
@@ -271,7 +259,7 @@ describe("SecretRequestCard key analytics", () => {
 
   it("keeps a custom secret behind its card", async () => {
     const setCredential = vi.fn();
-    vi.stubGlobal("window", { duskDesktop: { setCredential } });
+    desktop({ setCredential });
     fixture.api.mockResolvedValueOnce({ sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } }).mockResolvedValueOnce({ provided: true, resumed: true });
     await submit("customSecret", "sk_live_ZZtestSECRET0123456789", { delivery: "ref", helpUrl: "" });
     expect(setCredential).not.toHaveBeenCalled();
@@ -284,20 +272,16 @@ describe("SecretRequestCard key analytics", () => {
 
   it("never shows a raw technical error, keeps what was typed, and sends again on the next press", async () => {
     const extra = { delivery: "ref", helpUrl: "" };
-    const alert = () => card("customSecret", extra).find((node) => (node.props as { role?: string }).role === "alert")?.props.children;
     fixture.api.mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module: http://localhost:5173/node_modules/.vite/deps/@hpke_core.js?v=1"));
     await submit("customSecret", "sk_live_ZZtestSECRET0123456789", extra);
     expect(alert()).toBe("Couldn't send that securely. Try again.");
-    const field = card("customSecret", extra).find((node) => node.type === "input" && (node.props as { type?: string }).type === "password");
-    expect((field!.props as { value?: string }).value, "what was typed stays for the retry").toBe("sk_live_ZZtestSECRET0123456789");
+    expect(field().value, "what was typed stays for the retry").toBe("sk_live_ZZtestSECRET0123456789");
     // the server's own plain words still say what went wrong
     fixture.api.mockRejectedValueOnce(new ApiError("That key was refused.", 400, { error: "That key was refused." }));
-    card("customSecret", extra).find((node) => node.type === "form")!.props.onSubmit!({ preventDefault: () => {} });
-    await flush();
+    await press();
     expect(alert()).toBe("That key was refused.");
     fixture.api.mockResolvedValueOnce({ sealKey: { version: 1, keyId: "k1", x: "x", y: "y" } }).mockResolvedValueOnce({ provided: true });
-    card("customSecret", extra).find((node) => node.type === "form")!.props.onSubmit!({ preventDefault: () => {} });
-    await flush();
+    await press();
     expect(fixture.api).toHaveBeenCalledTimes(4);
     expect(alert()).toBeUndefined();
   });

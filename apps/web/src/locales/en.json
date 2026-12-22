@@ -871,6 +871,8 @@
   "ask.settled.stopped": "Stopped before you answered",
   "ask.settled.expired": "Expired before anyone answered",
   "ask.error": "Couldn't send your answer. Try again.",
+  "ask.notReceived": "{name} didn't get your answer.",
+  "ask.answerAgain": "Answer again",
   "ask.unavailable": "This question isn't open any more, so your answer wasn't sent. Reply in the chat instead.",
   "ask.detail.more": "Show all",
   "inbox.action.closeQuestion": "Close without answering",

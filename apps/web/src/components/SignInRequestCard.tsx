@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { cardSaveTarget, saveLoginFromCard } from "@/lib/logins";
 import { useDeviceApi } from "@/lib/other-device";
 import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { ASK_QUIET_BUTTON, AskCard, CardSettledRow, cardPrimary, cardSecondary, cardTertiary, returnFocusToComposer } from "./AskCard";
 import { Icon } from "./Icon";
@@ -79,6 +80,7 @@ function useSettleMotion(settled: boolean) {
 export function SignInRequestCard({ botId, botName, threadId, message }: CardProps) {
   const { dispatch } = useStore();
   const botDevice = useDeviceApi();
+  const answerFailed = useAnswerFailed();
   const card = message.signIn!;
   const [pending, setPending] = useState<"done" | "cancel" | null>(null);
   const [explained, setExplained] = useState(false);
@@ -107,7 +109,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
       await answerSignIn(ref, choice);
       returnFocusToComposer();
     } catch (cause) {
-      setLocalError(friendlyError(cause));
+      answerFailed(ref, () => setLocalError(friendlyError(cause)));
     } finally {
       setPending(null);
     }
@@ -221,7 +223,11 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
           <p className="mb-2 text-[13px] leading-snug text-ink-secondary">{t("signIn.save.note", { name: botName, site: target?.site ?? pageHost })}</p>
           <LoginForm submitLabel={t("signIn.save.submit")} autoFocus onCancel={() => setSaving(false)}
             onSubmit={async (fields) => {
-              await saveLoginFromCard({ botId, threadId, messageId: message.id }, fields, alsoThere ? target?.signInHost : undefined, botDevice);
+              try {
+                await saveLoginFromCard({ botId, threadId, messageId: message.id }, fields, alsoThere ? target?.signInHost : undefined, botDevice);
+              } catch (cause) {
+                return answerFailed(ref, () => { throw cause; });
+              }
               setSaving(false);
               returnFocusToComposer();
             }}>
@@ -251,13 +257,14 @@ export function SignInBanner({
   onError?: (message: string | null) => void;
   onSettled?: () => void;
 }) {
+  const answerFailed = useAnswerFailed();
   const [pending, setPending] = useState<"done" | "cancel" | null>(null);
   const answer = async (choice: "done" | "cancel") => {
     if (pending) return;
     setPending(choice);
     onError?.(null);
     try { await answerSignIn(help, choice); onSettled?.(); }
-    catch (cause) { onError?.(friendlyError(cause)); }
+    catch (cause) { answerFailed(help, () => onError?.(friendlyError(cause))); }
     finally { setPending(null); }
   };
   return (

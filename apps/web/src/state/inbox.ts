@@ -108,6 +108,10 @@ export function doneInboxRow(row: Pick<InboxRow, "id">): void {
   void mark(row.id, "done");
 }
 
+const unsent = new Map<string, string>();
+export const unsentWords = (id: string): string => unsent.get(id) ?? "";
+export const keepUnsentWords = (id: string, words: string): void => { if (words) unsent.set(id, words); else unsent.delete(id); };
+
 /** A reply to a line of news that waits on one: it goes back where the line came from, as a Reply in the chat does. */
 export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId">, row: Pick<InboxRow, "id" | "origin">, text: string): Promise<void> {
   const origin = view.threadId ? null : row.origin;
