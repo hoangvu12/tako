@@ -35,7 +35,19 @@ export function json(res: ServerResponse, status: number, body: unknown) {
   res.end(data);
 }
 
-export function readBody(req: IncomingMessage, limit = 1_000_000): Promise<any> {
+const peekedBodies = new WeakMap<IncomingMessage, Buffer>();
+
+export async function peekBody(req: IncomingMessage, limit = 1_000_000): Promise<Buffer> {
+  const bytes = peekedBodies.get(req) ?? await collectBody(req, limit);
+  peekedBodies.set(req, bytes);
+  return bytes;
+}
+
+export const peekedBody = (req: IncomingMessage): Buffer | undefined => peekedBodies.get(req);
+
+function collectBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const peeked = peekedBodies.get(req);
+  if (peeked) return peeked.length > limit ? Promise.reject(Object.assign(new Error("body too large"), { status: 413 })) : Promise.resolve(peeked);
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let bytes = 0;
@@ -43,8 +55,7 @@ export function readBody(req: IncomingMessage, limit = 1_000_000): Promise<any> 
     const fail = (status: number, msg: string) => {
       if (done) return;
       done = true;
-      const err = Object.assign(new Error(msg), { status });
-      reject(err);
+      reject(Object.assign(new Error(msg), { status }));
     };
     req.on("data", (c) => {
       if (done) return;
@@ -57,25 +68,23 @@ export function readBody(req: IncomingMessage, limit = 1_000_000): Promise<any> 
     });
     req.on("end", () => {
       if (done) return;
-      // Decode once: a character split across two chunks turns into U+FFFD when each is decoded alone.
-      const data = Buffer.concat(chunks).toString("utf8");
-      let body: any;
-      try {
-        body = data ? JSON.parse(data) : {};
-      } catch {
-        return fail(400, "invalid JSON body");
-      }
-      try {
-        const refused = bodyChecks.get(req)?.(body);
-        if (refused) return fail(refused.status, refused.error);
-        done = true;
-        parsedBodies.set(req, body);
-        resolve(body);
-      } catch (error) {
-        done = true;
-        reject(error);
-      }
+      done = true;
+      resolve(Buffer.concat(chunks));
     });
     req.on("error", (e) => fail(400, e instanceof Error ? e.message : String(e)));
   });
+}
+
+export async function readBody(req: IncomingMessage, limit = 1_000_000): Promise<any> {
+  const data = (await collectBody(req, limit)).toString("utf8");
+  let body: any;
+  try {
+    body = data ? JSON.parse(data) : {};
+  } catch {
+    throw Object.assign(new Error("invalid JSON body"), { status: 400 });
+  }
+  const refused = bodyChecks.get(req)?.(body);
+  if (refused) throw Object.assign(new Error(refused.error), { status: refused.status });
+  parsedBodies.set(req, body);
+  return body;
 }

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ChevronDown, ChevronRight } from "../../icons";
-import { botBytes, cleanChatFolder, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
+import { botBytes, cleanChatFolder, filesKey, formatSize, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { MASCOT_INK } from "@/lib/mascot";
@@ -27,7 +27,7 @@ const nestedRowCls = cn("flex", rowShapeCls, "pe-2.5 ps-10");
 
 type Target = { bot: BotFiles; chat: BotFilesChat };
 type RowKey = string;
-const rowKey = (botId: string, chatId: string): RowKey => `${botId}/${chatId}`;
+const rowKey = (bot: BotFiles, chatId: string): RowKey => `${filesKey(bot)}/${chatId}`;
 
 function revealBridge(): ((path: string) => void) | undefined {
   const desktop = typeof window === "undefined" ? undefined : window.duskDesktop;
@@ -56,7 +56,7 @@ function ShareBar({ bots, inkOf }: { bots: readonly BotFiles[]; inkOf: (bot: Bot
   const shown = bots.filter((bot) => botBytes(bot) > 0);
   return (
     <div aria-hidden="true" className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]">
-      {shown.map((bot) => <span key={bot.botId} className="min-w-0.5 basis-0" style={{ flexGrow: botBytes(bot), background: inkOf(bot) }} />)}
+      {shown.map((bot) => <span key={filesKey(bot)} className="min-w-0.5 basis-0" style={{ flexGrow: botBytes(bot), background: inkOf(bot) }} />)}
     </div>
   );
 }
@@ -125,7 +125,7 @@ function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: 
   const rest = folds ? bot.chats.slice(CHATS_SHOWN) : [];
   const restMeasured = rest.every((chat) => chat.contents);
   const row = (chat: BotFilesChat) => (
-    <ChatRow key={chat.chatId} chat={chat} cleaning={cleaning.has(rowKey(bot.botId, chat.chatId))} error={errors[rowKey(bot.botId, chat.chatId)]} onClean={() => onClean({ bot, chat })} />
+    <ChatRow key={chat.chatId} chat={chat} cleaning={cleaning.has(rowKey(bot, chat.chatId))} error={errors[rowKey(bot, chat.chatId)]} onClean={() => onClean({ bot, chat })} />
   );
   const own = bot.ownFolder;
   return (
@@ -172,12 +172,12 @@ function BotFilesPage() {
   const inkOf = (files: BotFiles) => { const bot = botOf(files); return bot ? MASCOT_INK[bot.color] ?? MASCOT_INK.blue : REMOVED_BOT_INK; };
 
   const clean = async ({ bot, chat }: Target) => {
-    const key = rowKey(bot.botId, chat.chatId);
+    const key = rowKey(bot, chat.chatId);
     setCleaning((current) => new Set(current).add(key));
     setErrors(({ [key]: _cleared, ...others }) => others);
     setFreed("");
     try {
-      const cleaned = await cleanChatFolder(bot.botId, chat.chatId);
+      const cleaned = await cleanChatFolder(bot, chat.chatId);
       setFreed(t("storage.clean.done", { size: formatSize(cleaned.freedBytes) }));
     } catch (error) {
       if (!(error instanceof ApiError && error.body?.code === "missing")) setErrors((current) => ({ ...current, [key]: refusalLine(error, bot.name) }));
@@ -221,11 +221,11 @@ function BotFilesPage() {
           <ul className="contents">
             {report.bots.map((files) => {
               const bot = botOf(files);
-              const expanded = open === files.botId;
+              const expanded = open === filesKey(files);
               const Chevron = expanded ? ChevronDown : ChevronRight;
               return (
-                <li key={files.botId} data-storage-bot={files.botId}>
-                  <button type="button" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : files.botId)}
+                <li key={filesKey(files)} data-storage-bot={files.botId}>
+                  <button type="button" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(files))}
                     className={cn(rowShapeCls, rowButtonFocusCls, "grid min-h-[36px] w-full px-2.5 cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
                     <span className="flex min-w-0 items-center gap-2.5 text-ink">
                       {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : <span aria-hidden="true" className="size-5 shrink-0 rounded-full bg-ink/[0.08]" />}

@@ -101,14 +101,18 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           : profileName
             ? `${profileName}'s Team`
             : "My Takodachi Team";
-      const memberIds = store.bots.filter((bot) => !bot.hidden).map((bot) => bot.id);
+      const chosen: unknown = body.botIds;
+      if (chosen !== undefined && (!Array.isArray(chosen) || !chosen.length || chosen.some((id) => !store.bots.some((bot) => bot.id === id && !bot.hidden)))) return json(res, 404, { error: "Choose bots that exist." });
+      if (chosen !== undefined && body.format === "backup") return json(res, 400, { error: "A backup holds every bot on this device. Leave botIds out." });
+      const exported = store.bots.filter((bot) => !bot.hidden && (!Array.isArray(chosen) || chosen.includes(bot.id)));
+      const memberIds = exported.map((bot) => bot.id);
       if ((body.format === "backup" ? store.bots.length : memberIds.length) === 0) return json(res, 400, { error: "Create a bot before exporting your team" });
       try {
         if (body.format === "backup") {
           return json(res, 200, createTeamBackup(store, routines!.listRoutines(), name, deps.threadShown?.(auth)));
         }
         if (body.format === "package") {
-          const selectedBots = store.bots.filter((bot) => !bot.hidden);
+          const selectedBots = exported;
           const skillNames = checkedExportSkillNames(body.skillIds, selectedBots);
           if (!skillNames.ok) return json(res, 400, { error: skillNames.error });
           const document = createBotPackageExport({
