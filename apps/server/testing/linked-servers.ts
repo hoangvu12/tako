@@ -34,6 +34,7 @@ export interface LinkedServer extends RestartableServer {
   id: string;
   stopKeepingTailscaleOnline(): Promise<void>;
   unlink(): Promise<void>;
+  inTailnet(present: boolean): void;
 }
 
 export interface LinkedServers {
@@ -107,18 +108,20 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
             await stop();
           },
           stopKeepingTailscaleOnline: stop,
+          inTailnet: (present: boolean) => { nodes[index]!.missing = !present; writeTailnet(); },
           unlink: async () => {
             nodes[index]!.user = STRANGER_USER;
             writeTailnet();
             const lists = (view: DevicesView) => view.devices.some((device) => device.id === id);
             for (const until = Date.now() + 20_000; ;) {
               const views = await Promise.all(launched.map(devices));
-              if (views.every((view, at) => (at === index ? view.devices.length === 1 : !lists(view)))) return;
+              if (views.every((view, at) => at === index || !lists(view))) return;
               if (Date.now() > until) throw new Error(`${hosts[index]} is still linked: ${JSON.stringify(views)}`);
               await new Promise((resolve) => setTimeout(resolve, 200));
             }
           },
           start: async () => {
+            nodes[index]!.missing = false;
             tailscaleOnline(true);
             await start();
             await listedOnlineByRunningPeers(linked, servers.filter((other) => other !== linked), options.readyMs ?? 15_000);

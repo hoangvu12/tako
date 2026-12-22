@@ -150,6 +150,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     }
     const now = new Set([...remoteBots(view)].map((row) => row.id));
     for (const gone of remoteBots(before).filter((row) => !now.has(row.id))) broadcast({ kind: "bot.deleted", botId: gone.id, [RELAYED_FIELD]: gone.owner });
+    const groups = new Set(remoteGroups(view).map((row) => row.id));
+    const groupsBefore = new Set(remoteGroups(before).map((row) => row.id));
+    for (const gone of remoteGroups(before).filter((row) => !groups.has(row.id))) broadcast({ kind: "group.deleted", groupId: gone.id, [RELAYED_FIELD]: gone.owner });
+    for (const row of remoteGroups(view).filter((one) => !groupsBefore.has(one.id))) broadcast({ kind: "group", group: shown(row), [RELAYED_FIELD]: row.owner });
     for (const row of remoteBots(view)) {
       const was = before?.bots.find((one) => one.id === row.id);
       if (JSON.stringify(was) !== JSON.stringify(row)) broadcast({ kind: "bot", bot: shown(row), [RELAYED_FIELD]: row.owner });
@@ -698,7 +702,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const botId = /^\/api\/bots\/([^/]+)/.exec(path)?.[1];
     const entry = botId ? movedAway(decodeURIComponent(botId)) : null;
     if (!entry) return PASS;
-    return json(res, 409, { error: livesOn(entry, link.devices().find((device) => device.id === entry.to)?.name ?? entry.to) });
+    return json(res, 409, { error: livesOn(entry, link.devices().find((device) => device.id === entry.to)?.name ?? "a device that is no longer linked") });
   }
 
   const routes: RouteHandler = async (ctx) => {
