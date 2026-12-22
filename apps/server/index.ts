@@ -6871,7 +6871,7 @@ bus.subscribe((event: RuntimeEvent) => {
       if (event.setup && bot) store.setTaskActivity(bot.id, event.threadId, "dead");
       break;
     case "thread.token-usage.updated":
-      turnUsage.set(event.threadId, { input: event.input, output: event.output, cachedInput: event.cachedInput });
+      if (event.input || event.output) turnUsage.set(event.threadId, { input: event.input, output: event.output, cachedInput: event.cachedInput });
       if (event.contextTokens !== undefined || event.contextWindow !== undefined) {
         const last = turnContext.get(event.threadId);
         turnContext.set(event.threadId, { tokens: event.contextTokens ?? last?.tokens, window: event.contextWindow ?? last?.window });

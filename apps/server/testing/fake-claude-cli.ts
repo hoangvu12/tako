@@ -69,6 +69,7 @@
 //     {"untilRelease": true} waits until FAKE_CLAUDE_RELEASE exists; {"notificationTurn": true} plays the turn 2.1.353
 //     starts for a task_notification that arrives after its turn
 //   FAKE_CLAUDE_CONTEXT_WINDOW  the contextWindow each result reports for the model in modelUsage
+//   FAKE_CLAUDE_RESULT_USAGE  none: each result leaves out its own usage
 //   FAKE_CLAUDE_STREAM_CADENCE  "chars:ms" (happy mode): stream each scripted reply as
 //     text_delta chunks of `chars` chars every `ms` ms before its assistant message, after FAKE_CLAUDE_TOOL_CALLS_FILE's calls
 //   FAKE_CLAUDE_USES_CLOUD_COMPUTER  1: claim the mounted computer's control gate before continuing
@@ -1380,7 +1381,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
       is_error: false,
       stop_reason: "end_turn",
       total_cost_usd: runningCost.total,
-      usage: { input_tokens: 10, cache_read_input_tokens: 2, output_tokens: 5 },
+      ...(process.env.FAKE_CLAUDE_RESULT_USAGE === "none" ? {} : { usage: { input_tokens: 10, cache_read_input_tokens: 2, output_tokens: 5 } }),
       modelUsage: runningCost.modelUsage,
       ...(queued === "zero" ? { queued_turn_count: 0 } : queued === "count" ? { queued_turn_count: lateSteers.length } : {}),
     });
