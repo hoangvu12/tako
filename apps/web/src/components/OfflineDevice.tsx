@@ -24,8 +24,8 @@ export function OfflineText({ name, device }: { name: string; device: string }) 
 const ASKS: ReadonlySet<Message["kind"]> = new Set(["options", "secret", "signin", "connector", "ui"]);
 export const asksPerson = (message: Pick<Message, "kind" | "offer" | "setupSuggestion">) => ASKS.has(message.kind) || Boolean(message.offer || message.setupSuggestion);
 
-const Off = createContext(false);
-export const useOff = () => useContext(Off);
+const Off = createContext<boolean | null>(null);
+export const useOff = () => useContext(Off) === true;
 
 export function OffWhen({ off, className, children }: { off: boolean | undefined; className?: string; children: ReactNode }) {
   const around = useOff();
@@ -38,7 +38,8 @@ export function OffWhen({ off, className, children }: { off: boolean | undefined
 
 /** A disabled fieldset does not reach what React draws in a portal, so a dialog opened from inside `OffWhen` wraps its controls in this. */
 export function StaysOff({ children }: { children: ReactNode }) {
-  return <fieldset disabled={useOff()} className="contents">{children}</fieldset>;
+  const off = useContext(Off);
+  return off === null ? children : <fieldset disabled={off} className="contents">{children}</fieldset>;
 }
 
 export function useOffReason(): string | null {
