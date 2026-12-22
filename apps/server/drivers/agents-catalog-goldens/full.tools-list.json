@@ -579,6 +579,50 @@
       }
     },
     {
+      "name": "export_design",
+      "description": "Save a Design, yours or another bot's, in a new folder of yours: a picture of every Screen, or web pages. Answers with the paths: attach_file takes the pictures, show_html the folder of a page.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "bot": {
+            "type": "string",
+            "description": "Another bot, by name or id."
+          },
+          "design": {
+            "type": "string",
+            "description": "A Design's id or name."
+          },
+          "node": {
+            "type": "string",
+            "description": "Only this Screen, or for a picture this part of one."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "png",
+              "jpeg",
+              "webp",
+              "html"
+            ]
+          },
+          "scale": {
+            "type": "number",
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "description": "Of a picture: 2 for sharp screens. 1 if left out."
+          }
+        },
+        "required": [
+          "design",
+          "format"
+        ]
+      }
+    },
+    {
       "name": "delete_design",
       "description": "Delete one of your Designs for good, with everything in it. Its cards in the chat keep their pictures.",
       "inputSchema": {

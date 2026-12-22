@@ -18,7 +18,7 @@ async function answer(worker: Worker, ms: number): Promise<unknown> {
 
 export type Painter = <Reply>(job: object) => Promise<Reply>;
 
-export function createPainter(): Painter {
+export function createPainter(jobMs = JOB_MS): Painter {
   let running: { worker: Worker; ready: Promise<unknown> } | undefined;
   let idle: NodeJS.Timeout | undefined;
   let queue: Promise<unknown> = Promise.resolve();
@@ -44,7 +44,7 @@ export function createPainter(): Painter {
       const { worker, ready } = running ??= start();
       await ready;
       worker.postMessage(job);
-      return await answer(worker, JOB_MS);
+      return await answer(worker, jobMs);
     } catch (error) {
       stop();
       throw error;

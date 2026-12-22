@@ -111,6 +111,8 @@
     "@iconify-json/lucide": "1.2.169",
     "@iconify-json/ph": "1.2.2",
     "@jitl/quickjs-singlefile-mjs-release-sync": "0.32.0",
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/webp": "1.5.0",
     "@lezer/highlight": "1.2.5",
     "@muse-code/sdk": "1.4.6",
     "@noble/curves": "2.4.0",

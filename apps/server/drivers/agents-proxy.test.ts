@@ -667,6 +667,7 @@ describe("agents-proxy MCP surface", () => {
       "list_documents",
       "draw_design",
       "read_design",
+      "export_design",
       "delete_design",
       "list_rooms",
       "select_computer",

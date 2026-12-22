@@ -12,6 +12,7 @@ import { WorkingDots } from "../WorkingIndicator";
 import { CanvasCover } from "./CanvasCover";
 import { CanvasPicks } from "./CanvasPicks";
 import { DesignSwitcher } from "./DesignSwitcher";
+import { ExportButton } from "./ExportButton";
 import { GoneScreens } from "./GoneScreens";
 import { screenAt } from "./hit";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
@@ -44,6 +45,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
           <Icon name="close" size={16} />
         </button>
         <DesignSwitcher target={target} name={name} />
+        <ExportButton botId={target.botId} designId={target.designId} played={played} />
       </div>
       <Surface key={target.designId} played={played} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}

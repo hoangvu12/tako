@@ -4,6 +4,9 @@ import names from "./font-names.json" with { type: "json" };
 
 const FAMILIES = new Map([...names.variable, ...names.static].map((family) => [family.toLowerCase(), family]));
 const VARIABLE = new Set(names.variable);
+const BY_ID = new Map([...FAMILIES.values()].map((family) => [fontId(family), family]));
+
+export const familyOf = (id: string): string => BY_ID.get(id)!;
 
 const namesIn = (list: string): string[] => list.split(",").map((name) => name.replace(/["']/g, "").trim().toLowerCase().replace(/ variable$/, ""));
 

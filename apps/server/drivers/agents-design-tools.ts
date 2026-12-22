@@ -1,7 +1,7 @@
 import type { ToolCallContext, ToolCallResult, McpImage } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
-const ACTIONS: Readonly<Record<string, "draw" | "read" | "delete">> = { draw_design: "draw", read_design: "read", delete_design: "delete" };
+const ACTIONS: Readonly<Record<string, "draw" | "read" | "export" | "delete">> = { draw_design: "draw", read_design: "read", export_design: "export", delete_design: "delete" };
 export const DESIGN_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(ACTIONS));
 
 export async function callDesignTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
@@ -43,6 +43,22 @@ export const DESIGN_TOOL_DEFINITIONS = [
         node: { type: "string", description: "A node's id." },
         show: { type: "string", enum: ["nodes", "sizes", "picture"], description: "nodes (if left out): every node with its properties; sizes: the place and size of each, with all warnings; picture: an image." },
       },
+    },
+  },
+  {
+    name: "export_design",
+    description: "Save a Design, yours or another bot's, in a new folder of yours: a picture of every Screen, or web pages. Answers with the paths: attach_file takes the pictures, show_html the folder of a page.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        bot: { type: "string", description: "Another bot, by name or id." },
+        design: { type: "string", description: "A Design's id or name." },
+        node: { type: "string", description: "Only this Screen, or for a picture this part of one." },
+        format: { type: "string", enum: ["png", "jpeg", "webp", "html"] },
+        scale: { type: "number", enum: [1, 2, 3], description: "Of a picture: 2 for sharp screens. 1 if left out." },
+      },
+      required: ["design", "format"],
     },
   },
   {

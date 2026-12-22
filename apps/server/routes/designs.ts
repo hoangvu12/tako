@@ -5,6 +5,9 @@ import { inWrittenOrder } from "../../../packages/shared/design/canvas-order.ts"
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { readChatFile, type ChatFiles } from "../designs/block-media.ts";
+import type { Exporter } from "../designs/export/exporter.ts";
+import { exportForBot, saveForBot } from "../designs/export/for-bots.ts";
+import { orderIn } from "../designs/export/route.ts";
 import type { createOtherBots } from "../designs/other-bots.ts";
 import { nested, withNode } from "../designs/parts.ts";
 import { NOT_FOR_OUTSIDE, refused, type createPassedOn, type DesignAnswer, type DesignCall } from "../designs/passed-on.ts";
@@ -23,6 +26,7 @@ export interface DesignRouteDeps {
   writer: DesignWriter;
   otherBots: ReturnType<typeof createOtherBots>;
   views: Views;
+  exporter: Exporter;
   passOn: ReturnType<typeof createPassedOn>["passOn"];
   bot(id: string): { name: string } | null;
   otherDeviceOf(botId: string): string | null;
@@ -75,12 +79,15 @@ function nodesIn(design: Design, node: string | undefined): { text: string } | {
   ].join("\n") };
 }
 
-export function createDesignRoutes({ store, writer, otherBots, views, passOn, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, otherBots, views, exporter, passOn, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
   async function act(call: DesignCall): Promise<DesignAnswer> {
     const { botId, threadId, body } = call;
     const designId = text(body.design);
 
-    if (body.action === "read") {
+    if (body.action === "read" || body.action === "export") {
+      const order = body.action === "export" ? orderIn(body) : undefined;
+      if (order && "problem" in order) return refused(400, order.problem);
+      if (order && !designId) return refused(400, "design is the id or name of the Design to export. read_design lists them.");
       const asked = text(body.bot);
       const whose = asked ? await otherBots.readable(botId, asked) : { id: botId };
       if ("error" in whose) return refused(403, whose.error);
@@ -92,6 +99,7 @@ export function createDesignRoutes({ store, writer, otherBots, views, passOn, bo
       if (!meant) return refused(404, `${has} no Design with the id or name ${JSON.stringify(designId)}. Without design, read_design lists ${owner ? "them" : "yours"}.`);
       if (others.length) return refused(409, `${has} ${others.length + 1} Designs named ${JSON.stringify(meant.name)}. Read the one you mean by its id ${COLUMNS}\n${[meant, ...others].map(listLine).join("\n")}`);
       const about = `${JSON.stringify(meant.name)} (${meant.id})${owner ? ` of ${owner}` : ""}, revision ${meant.revision}, ${counted(meant.screens)}`;
+      if (order) return { ...answered({ text: `Exported ${about}:` }), exported: exportForBot(exporter, store.design(whose.id, meant.id)!, order) };
       const node = text(body.node);
       if (body.show === "picture") {
         const seen = await views.pictures(call, store.bytes(whose.id, meant.id)!, [node ?? null]);
@@ -142,8 +150,10 @@ export function createDesignRoutes({ store, writer, otherBots, views, passOn, bo
       const holder = otherDeviceOf(botId);
       return holder ? passOn(call, holder) : act({ ...call, where });
     };
-    const { status, body } = await answerCall();
-    return ctx.json(ctx.res, status, body);
+    const { status, body, exported } = await answerCall();
+    if (!exported) return ctx.json(ctx.res, status, body);
+    const saved = await saveForBot(ctx, exported);
+    return "problem" in saved ? ctx.json(ctx.res, 409, { error: saved.problem }) : ctx.json(ctx.res, status, { text: `${body.text as string}\n${saved.text}` });
   };
 
   const routes: RouteHandler = async ({ req, res, path, method, json, readBody }) => {

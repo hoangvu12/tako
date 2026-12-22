@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
@@ -6,6 +6,8 @@ import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
 import type { DesignChangedFrame } from "../../packages/shared/design/live.ts";
 import { designPath, designsPath } from "../../packages/shared/design/routes.ts";
+import { writeSampleFiles } from "../../packages/shared/design-drawing/testing/sample-files.ts";
+import { decodePng, encodePng } from "../../scripts/testing/png.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -294,4 +296,45 @@ it("copies another bot's Design into one of the bot's own, which then goes its o
   await api("DELETE", designPath(owner.id, original.id));
   expect(texts(await designOf(copier, "Shop app"))).toEqual(["one", "two"]);
   expect(texts(await designOf(copier, "Market"))).toEqual(["four", "one", "three", "two"]);
+}, 120_000);
+
+const exportOf = (args: Record<string, unknown>, more: Partial<Step> = {}): Step => ({ tool: "export_design", arguments: args, ...more });
+const pathsIn = (answer: string) => answer.split("\n").slice(1).filter((line) => line.startsWith("/")).map((line) => line.split(" | ")[0]!);
+const LOGO_DATA = `data:image/png;base64,${encodePng(4, 4, () => [228, 87, 46]).toString("base64")}`;
+const FONT_FILE = "noto-sans-symbols_5.3.1_wght-normal_symbols.woff2";
+const SHOP_FRONT = `Insert("canvas", { type: "frame", name: "Home", width: 390, height: 200, background: "#ffffff", children: [
+  { type: "image", name: "Logo", src: "${LOGO_DATA}", width: 40 }, { type: "text", name: "Title", text: "\u263c Corner shop", fontFamily: "Noto Sans Symbols", fontSize: 30 }] });`;
+
+it("lets a bot take pictures, details and web pages of another bot's Design into its own files, and a copy keeps its images and fonts after the original is gone", async () => {
+  const [owner, reader] = [await newBot("Oda"), await newBot("Pia")];
+  const filesOfOwner = file(`designs/${owner.id}/files`);
+  writeSampleFiles(filesOfOwner);
+  await turn(owner, [draw({ name: "Shop app", code: SHOP_FRONT })]);
+  const original = await designOf(owner, "Shop app"), [home] = original.screens;
+
+  const theirs = { bot: "Oda", design: "shop app" };
+  const [picture, sizes, pictures, pages, ...refused] = await turn(reader, [
+    read({ ...theirs, show: "picture" }), read({ ...theirs, show: "sizes" }), exportOf({ ...theirs, format: "png", scale: 2 }), exportOf({ ...theirs, format: "html" }),
+    exportOf({ ...theirs, format: "png", node: "nothing" }, REFUSED), exportOf({ design: "Shop app", format: "png" }, REFUSED),
+  ]);
+  expect(picture).toContain('Picture 1: Screen "Home"');
+  expect(sizes).toContain(`${home} Screen "Home" 390 x 200`);
+  const [taken] = pathsIn(pictures!), [page] = pathsIn(pages!);
+  expect(pictures).toContain(`Exported "Shop app" (${original.id}) of Oda, revision 1, 1 Screen:\n${taken} | 780 x 400`);
+  for (const path of [taken!, page!]) expect(path).toContain(`/${reader.id}/`);
+  const firstPicture = readFileSync(taken!);
+  expect(decodePng(firstPicture)).toMatchObject({ width: 780, height: 400 });
+  expect(readFileSync(page!, "utf8")).toContain("Corner shop");
+  for (const name of ["logo.png", FONT_FILE]) expect(existsSync(join(page!, "../files", name)), name).toBe(true);
+  expect(refused[0]).toContain('There is no node with the id "nothing" in "Shop app".');
+  expect(refused[1]).toContain("You have no Design with the id or name");
+  expect(readdirSync(join(page!, "../..")).sort()).toEqual(["shop-app", "shop-app-2"]);
+
+  await turn(reader, [draw({ copy: original.id, name: "Market", code: "return 1;" })]);
+  await api("DELETE", designPath(owner.id, original.id));
+  rmSync(filesOfOwner, { recursive: true });
+  const [gone, again, copied] = await turn(reader, [exportOf({ ...theirs, format: "png" }, REFUSED), exportOf({ design: "Market", format: "png", scale: 2 }), exportOf({ design: "Market", format: "html" })]);
+  expect(gone).toContain("Oda has no Design with the id or name");
+  expect(readFileSync(pathsIn(again!)[0]!).equals(firstPicture)).toBe(true);
+  for (const name of ["logo.png", FONT_FILE]) expect(existsSync(join(pathsIn(copied!)[0]!, "../files", name)), name).toBe(true);
 }, 120_000);
