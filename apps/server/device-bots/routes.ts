@@ -16,7 +16,7 @@ import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { notifyPhones, phoneFrame } from "../mobile/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { reorderStable } from "../../../packages/shared/bot-order.ts";
-import { ON_DEVICE_PARAM, UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
+import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import { startHomeIndex, type HomeIndex } from "../home-index/device.ts";
@@ -25,7 +25,8 @@ import type { BotRecord, Store, StoreChange } from "../store.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
-import { policyFor, type Named, type RoutePolicy } from "./policy.ts";
+import { createPlaces, type Holders } from "./places.ts";
+import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
 import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appFeatures, appRequest, appStreamRequest, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
@@ -52,9 +53,9 @@ export interface HostedHere {
 }
 
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
-  store: Pick<Store, "bots" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
+  store: Pick<Store, "bots" | "group" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut(botId: string): MovedOut | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -294,14 +295,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   setInterval(() => index.writeOwnRowsSoon(), REWRITE_MS).unref();
   tick();
 
-  async function sendStream(deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable, person = false) {
-    try {
-      return await link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers, person), body });
-    } catch (error) {
-      body?.destroy();
-      throw error;
-    }
-  }
+  const sendStream = (deviceId: string, method: string, path: string, headers: IncomingMessage["headers"], body?: Readable, person = false) =>
+    link.rawRequest(deviceId, APP_STREAM, { headers: appStreamRequest(method, path, headers, person), body });
 
   async function handOver(deviceId: string, local: string, name: string): Promise<string> {
     if (dirname(local) !== ATTACHMENTS_DIR || !/^[\w-]+\.\w+$/.test(basename(local)) || !existsSync(local)) return local;
@@ -311,7 +306,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const mime = image ?? Object.keys(FILE_MIMES).find((one) => FILE_MIMES[one] === extname(local)) ?? "text/plain";
     const uploadId = randomUUID();
     const path = image ? `/api/attachments?uploadId=${uploadId}` : `/api/files?name=${encodeURIComponent(name)}&uploadId=${uploadId}`;
-    const answer = await sendStream(deviceId, "POST", path, { "content-type": mime, "content-length": String(size) }, createReadStream(local));
+    const content = createReadStream(local);
+    const answer = await sendStream(deviceId, "POST", path, { "content-type": mime, "content-length": String(size) }, content).finally(() => content.destroy());
     const reply = JSON.parse(await text(answer)) as { path?: string; error?: string };
     if (answer.statusCode !== 201 || !reply.path) throw Object.assign(new Error(reply.error ?? `${name} could not be sent to the other device`), { status: answer.statusCode });
     return reply.path;
@@ -327,7 +323,22 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   const nameOf = (deviceId: string) => link.devices().find((device) => device.id === deviceId)?.name ?? "That device";
 
-  async function forward(deviceId: string, { req, res, url, method, auth }: RouteContext): Promise<void> {
+  async function whyNotThere(deviceId: string, { feature, olderOnes }: NeededThere): Promise<{ status: number; error: string } | null> {
+    try {
+      if ((await link.call(deviceId, appFeatures, {}, { timeoutMs: READ_MS })).features.includes(feature)) return null;
+    } catch (error) {
+      const device = link.devices().find((one) => one.id === deviceId);
+      if (!(error instanceof DeviceLinkError) || error.status !== 404) return { status: 503, error: device && !device.online ? whyNotOnline(device) : `${nameOf(deviceId)} did not answer, so nothing was changed.` };
+    }
+    return { status: 409, error: `${nameOf(deviceId)} runs an older Takodachi that ${olderOnes}` };
+  }
+
+  async function forward(deviceId: string, ctx: RouteContext): Promise<void> {
+    const { req, res, url, method, auth } = ctx;
+    const policy = policyFor(method, ctx.path)?.policy;
+    const needs = policy?.to === "several" ? policy.needs : undefined;
+    const refusal = needs && (await bodyOf(req))[needs.whenBodyHas] !== undefined ? await whyNotThere(deviceId, needs) : null;
+    if (refusal) return ctx.json(res, refusal.status, { error: refusal.error });
     try {
       const hasBody = method !== "GET" && method !== "HEAD";
       const message = hasBody && url.pathname.endsWith("/messages") && String(req.headers["content-type"]).startsWith("application/json");
@@ -395,7 +406,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const wanted = (ctx.url.searchParams.get("threads") ?? "").split(",").filter(Boolean);
     const byDevice = new Map<string, string[]>();
     for (const id of wanted) {
-      const deviceId = owners.threads.get(id);
+      const deviceId = threadElsewhere(id);
       if (deviceId) byDevice.set(deviceId, [...byDevice.get(deviceId) ?? [], id]);
     }
     if (!byDevice.size) return PASS;
@@ -403,7 +414,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const read = await Promise.all([...byDevice].map(async ([deviceId, ids]) => ({ deviceId, threads: await askJson<{ threads: unknown[] }>(deviceId, `/api/transcripts?${limit ? `limit=${limit}&` : ""}threads=${ids.join(",")}`, READ_MS).then((answer) => answer.threads, () => null) })));
     const remote = read.flatMap(({ threads }) => threads ?? []);
     const missingDevices = read.filter(({ threads }) => !threads).map(({ deviceId }) => ({ id: deviceId, name: nameOf(deviceId) }));
-    const local = wanted.filter((id) => !owners.threads.has(id));
+    const local = wanted.filter((id) => !threadElsewhere(id));
     if (!local.length) return ctx.json(ctx.res, 200, { threads: remote, missingDevices });
     ctx.url.searchParams.set("threads", local.join(","));
     onJsonBody(ctx.res, (body) => ({ ...(body as object), missingDevices, threads: [...((body as { threads?: unknown[] }).threads ?? []), ...remote] }));
@@ -537,70 +548,23 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (host === link.id) return answerHere(ctx, `${ctx.path}${ctx.url.search}`, body, botId);
     if (host && !ownOnly) return forward(host, ctx);
     if (!body) return PASS;
-    const owner = ownOnly || here(botId) ? undefined : owners.bots.get(botId);
-    return owner ? forward(owner, ctx) : answerHere(ctx, `${ctx.path}${ctx.url.search}`, body);
+    const holder = ownOnly ? link.id : places.holderNow("bot", botId);
+    if (!holder) return PASS;
+    return holder === link.id ? answerHere(ctx, `${ctx.path}${ctx.url.search}`, body) : forward(holder, ctx);
   }
 
-  const UNKNOWN = Symbol("no Device lists it");
-  const botHolder = (id: string) => (here(id) ? link.id : owners.bots.get(id) ?? movedAway(id)?.to);
-  function knownHolderOf({ subject }: Named, id: string): string | typeof UNKNOWN {
-    if (subject === "bot") return botHolder(id) ?? UNKNOWN;
-    if (subject === "room") return owners.groups.get(id) ?? UNKNOWN;
-    if (subject === "thread") return here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id) ?? UNKNOWN;
-    return automations.knownHolderOf(subject, id) ?? UNKNOWN;
-  }
-  const holderOf = async (field: Named, id: string): Promise<string | typeof UNKNOWN | { notAsked: Array<{ id: string }> }> => {
-    const { subject } = field;
-    return subject === "bot" || subject === "room" || subject === "thread" ? knownHolderOf(field, id) : automations.holderOf(subject, id);
-  };
+  const places = createPlaces({
+    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, automations, guestHere: hostedHere.hosts,
+    lastHolder(subject, id) {
+      if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);
+      if (subject === "thread") return hostedHere.botOf(id) || here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id);
+      return here(id) ? link.id : owners.bots.get(id) ?? movedAway(id)?.to ?? (store.bots.some((bot) => bot.id === id) ? link.id : undefined);
+    },
+  });
 
-  async function namedIn(fields: readonly Named[], ctx: RouteContext, params: Record<string, string>): Promise<Array<{ field: Named; id: string }>> {
-    let body: Record<string, unknown> = {};
-    if (fields.some((field) => field.in === "body") && String(ctx.req.headers["content-type"]).startsWith("application/json")) {
-      body = await bodyOf(ctx.req);
-    }
-    return fields.flatMap((field) => {
-      const id = field.in === "path" ? decodeURIComponent(params[field.field]!) : field.in === "query" ? ctx.url.searchParams.get(field.field) : body[field.field];
-      if (field.onlyWhenBody && body[field.onlyWhenBody.field] !== field.onlyWhenBody.is) return [];
-      return (Array.isArray(id) ? id : [id]).flatMap((one) => (typeof one === "string" && one.trim() ? [{ field, id: one.trim() }] : []));
-    });
-  }
-
-  const elsewhereThanAsked = (field: Named, holder: string, chosen: string, { method, res, json }: RouteContext) =>
-    json(res, 409, { error: `This ${field.subject} is on ${nameOf(holder)}, not on ${nameOf(chosen)}${method === "GET" || method === "HEAD" ? "." : ", so nothing was changed."}` });
-
-  async function toOwner(policy: Extract<RoutePolicy, { to: "owner" }>, ctx: RouteContext, params: Record<string, string>): Promise<typeof PASS | void> {
-    const asked = await namedIn(policy.by, ctx, params);
-    if (!asked.length && policy.otherwise) return severalFrom(policy.otherwise, ctx);
-    const chosen = ctx.url.searchParams.get(ON_DEVICE_PARAM);
-    if (chosen && policy.onDeviceDecides) return chosen === link.id ? PASS : forward(chosen, ctx);
-    let goesTo = chosen ?? link.id;
-    let subject: string | undefined;
-    for (const { field, id } of asked) {
-      const holder = await holderOf(field, id);
-      if (holder === UNKNOWN) continue;
-      if (typeof holder === "object") {
-        if (chosen) continue;
-        const away = link.devices().filter((device) => holder.notAsked.some((one) => one.id === device.id));
-        return away.length ? ctx.json(ctx.res, 404, { error: `No device that answered has this ${field.subject}. ${away.map(whyNotOnline).join(" ")}` }) : PASS;
-      }
-      if (chosen && holder !== chosen) return elsewhereThanAsked(field, holder, chosen, ctx);
-      goesTo = holder;
-      subject = field.subject;
-      break;
-    }
-    const [next] = await namedIn(policy.mustShareHolderWith ?? [], ctx, params);
-    const nextHolder = next && (subject || chosen) ? await holderOf(next.field, next.id) : goesTo;
-    if (typeof nextHolder === "string" && nextHolder !== goesTo) {
-      return ctx.json(ctx.res, 409, { error: `This ${subject ?? policy.by[0]!.subject} is on ${nameOf(goesTo)}, and that ${next!.field.subject} is on ${nameOf(nextHolder)}. Make a new one there instead; nothing was changed.` });
-    }
-    return goesTo === link.id ? PASS : forward(goesTo, ctx);
-  }
-
-  function severalFrom(answer: Extract<RoutePolicy, { to: "several" }>["answer"], ctx: RouteContext): Promise<typeof PASS | void> {
-    const chosen = ctx.url.searchParams.get(ON_DEVICE_PARAM);
-    if (!chosen) return several(answer, ctx);
-    return chosen === link.id ? Promise.resolve(PASS) : forward(chosen, ctx);
+  function threadElsewhere(threadId: string): string | undefined {
+    const holder = places.holderNow("thread", threadId);
+    return holder === link.id ? undefined : holder;
   }
 
   async function seenAll(ctx: RouteContext): Promise<typeof PASS> {
@@ -613,30 +577,14 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return PASS;
   }
 
-  async function homeAway({ req, res, json }: RouteContext): Promise<typeof PASS | void> {
-    const { bots } = await bodyOf(req);
-    if (!Array.isArray(bots) || bots.every((id) => here(String(id)))) return PASS;
-    const home = link.devices().find((device) => device.id === deps.home());
-    if (!home || home.self || (home.online && !listGap())) return PASS;
-    return json(res, 503, { error: `${home.online ? `${home.name} is not answering` : whyNotOnline(home).slice(0, -1)}. It is Home and keeps this, so nothing was changed.` });
-  }
-
   const answers = createAnswers({
     self: () => ({ id: link.id, name: link.devices().find((device) => device.self)?.name ?? "this device" }),
     others: automations.onlineOrHolding,
-    botHolder,
-    threadHolder: (id) => owners.threads.get(id),
+    botHolder: (id) => places.holderNow("bot", id),
+    threadElsewhere,
     async ask(deviceId, method, path, body) {
       const { status, type, bytes } = await ask(deviceId, method, path, method === "GET" ? READ_MS : undefined, body);
       return { status, type, bytes };
-    },
-    async supports(deviceId, feature) {
-      try {
-        return (await link.call(deviceId, appFeatures, {}, { timeoutMs: READ_MS })).features.includes(feature);
-      } catch (error) {
-        if (error instanceof DeviceLinkError && error.status === 404) return false;
-        throw error;
-      }
     },
     changedThere: reads.changedThere,
     async own(ctx, method, path, body) {
@@ -646,7 +594,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     forward,
   });
 
-  async function several(answer: Extract<RoutePolicy, { to: "several" }>["answer"], ctx: RouteContext): Promise<typeof PASS | void> {
+  async function several(answer: MergedAnswer, ctx: RouteContext, holders: Holders): Promise<typeof PASS | void> {
     switch (answer) {
       case "automations":
         onJsonBody(ctx.res, await automations.merged(ctx.path, ctx.url.searchParams, atOnce(ctx)));
@@ -668,7 +616,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       case "needs-you": return needsYou(ctx);
       case "order": return deps.home() ? reorder(ctx) : PASS;
       case "attachment": return attachment(ctx);
-      default: return answers[answer](ctx);
+      default: return answers[answer](ctx, holders);
     }
   }
 
@@ -677,8 +625,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const stored = /^\/api\/attachments\/([\w.-]+)$/.exec(path)?.[1];
     if (stored && (method === "GET" || method === "HEAD") && !existsSync(join(ATTACHMENTS_DIR, stored))) return fromHolder(stored, ctx);
     const thread = method === "POST" || (method === "DELETE" && stored) ? ctx.url.searchParams.get(UPLOAD_THREAD_PARAM) : null;
-    const host = thread && !here(threadBots.get(thread) ?? thread) ? owners.threads.get(thread) : undefined;
-    return host && host !== link.id ? forward(host, ctx) : PASS;
+    const host = thread ? threadElsewhere(thread) : undefined;
+    return host ? forward(host, ctx) : PASS;
   }
 
   function shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null {
@@ -709,19 +657,11 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const { req, path, auth } = ctx;
     if (!path.startsWith("/api/") || !ownerOrAdmin(auth)) return PASS;
     if (!req.headers[THREAD_ROUTED_HEADER] && (await routeByThread(ctx)) !== PASS) return;
-    if (req.headers[OWN_ONLY_HEADER]) return livesElsewhere(ctx);
     const found = policyFor(ctx.method, path);
-    if (found?.policy.to === "owner") return toOwner(found.policy, ctx, found.params);
-    const chosen = ctx.url.searchParams.get(ON_DEVICE_PARAM);
-    if (chosen && found?.policy.to === "several") {
-      for (const { field, id } of await namedIn(found.policy.names ?? [], ctx, found.params)) {
-        const holder = knownHolderOf(field, id);
-        if (holder !== UNKNOWN && holder !== chosen) return elsewhereThanAsked(field, holder, chosen, ctx);
-      }
-    }
-    if (chosen) return chosen === link.id ? PASS : forward(chosen, ctx);
-    if (!found) return PASS;
-    return found.policy.to === "home-for-bots-elsewhere" ? homeAway(ctx) : several(found.policy.answer, ctx);
+    const place = await (req.headers[OWN_ONLY_HEADER] ? places.forThisDeviceOnly(found, ctx) : places.placeOf(found, ctx));
+    if ("refused" in place) return ctx.json(ctx.res, place.refused.status, { error: place.refused.error });
+    if ("answer" in place) return several(place.answer, ctx, place.holders);
+    return place.device === link.id ? livesElsewhere(ctx) : forward(place.device, ctx);
   };
-  return { routes, index, shapeFrame, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
+  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
 }

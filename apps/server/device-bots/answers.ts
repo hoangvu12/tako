@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 
 import type { WireDevice } from "../../../packages/shared/device-link.ts";
-import { EXPORTS_CHOSEN_BOTS } from "./serve.ts";
+import type { Holders } from "./places.ts";
 import { READ_MS, within } from "./reads.ts";
 import { changeSections } from "./sections.ts";
 import { whyNotOnline } from "../device-link/link.ts";
@@ -11,10 +11,11 @@ import { mergeAccountChoices, mergeBattery, mergeBotFiles, mergeCsv, mergeDaily,
 import type { TraceList } from "../../../packages/shared/usage-trace.ts";
 
 export interface DeviceAnswer { status: number; type: string; bytes: Buffer }
-type Handler = (ctx: RouteContext) => Promise<typeof PASS | void>;
+type Handler = (ctx: RouteContext, holders: Holders) => Promise<typeof PASS | void>;
 type Json = Record<string, unknown>;
 
 const TRACES_PER_READ = 100;
+const NOBODY: Holders = new Map();
 const EXPORT_BYTES = 8 * 1024 * 1024;
 const names = (devices: readonly DeviceName[]) => devices.map(({ id, name }) => ({ id, name }));
 const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
@@ -35,9 +36,8 @@ export function createAnswers(deps: {
   self(): DeviceName;
   others(): WireDevice[];
   botHolder(botId: string): string | undefined;
-  threadHolder(threadId: string): string | undefined;
+  threadElsewhere(threadId: string): string | undefined;
   ask(deviceId: string, method: string, path: string, body?: Buffer): Promise<DeviceAnswer>;
-  supports(deviceId: string, feature: string): Promise<boolean>;
   changedThere(deviceId: string): void;
   own(ctx: RouteContext, method: string, path: string, body?: Buffer): Promise<DeviceAnswer>;
   forward(deviceId: string, ctx: RouteContext): Promise<void>;
@@ -89,7 +89,7 @@ export function createAnswers(deps: {
   return {
     search: async (ctx) => {
       const asked = Number(ctx.url.searchParams.get("limit") ?? 40) || 1;
-      return merged<{ hits: Array<{ messageId: string; at: number }> }>((all) => mergeSearch(all, Math.min(Math.max(asked, 1), 100)))(ctx);
+      return merged<{ hits: Array<{ messageId: string; at: number }> }>((all) => mergeSearch(all, Math.min(Math.max(asked, 1), 100)))(ctx, NOBODY);
     },
     usage: merged(mergeUsage),
     battery: merged(mergeBattery),
@@ -97,9 +97,8 @@ export function createAnswers(deps: {
     "bot-files": merged(mergeBotFiles),
     "account-choices": accountChoices,
 
-    "account-choice": async (ctx) => {
-      const { botId } = await bodyOf(ctx.req);
-      const holder = typeof botId === "string" ? holderOrSelf(botId) : deps.self().id;
+    "account-choice": async (ctx, holders) => {
+      const holder = [...holders.values()][0] ?? deps.self().id;
       if (holder === deps.self().id) return accountChoicesAfter(ctx);
       const device = deps.others().find((one) => one.id === holder);
       if (!device?.online) return deps.forward(holder, ctx);
@@ -160,35 +159,28 @@ export function createAnswers(deps: {
 
     presence: async (ctx) => {
       const { threadId } = await bodyOf(ctx.req);
-      const holder = typeof threadId === "string" ? deps.threadHolder(threadId) : undefined;
+      const holder = typeof threadId === "string" ? deps.threadElsewhere(threadId) : undefined;
       if (holder) void deps.ask(holder, ctx.method, ctx.path, await peekBody(ctx.req)).catch(() => {});
       return PASS;
     },
 
-    "team-export": async (ctx) => {
+    "team-export": async (ctx, named) => {
       const body = await bodyOf(ctx.req, EXPORT_BYTES);
       if (body.kind === "library") return PASS;
-      const holders = [...new Set(ids(body.botIds).map(holderOrSelf))];
+      const holders = [...new Set(named.values())];
       if (holders.length > 1) return ctx.json(ctx.res, 409, { error: "Those bots live on different devices. Export each device's bots on their own." });
-      if (holders[0] && holders[0] !== deps.self().id) {
-        const device = deps.others().find((one) => one.id === holders[0]);
-        const name = device?.name ?? "That device";
-        const supported = await deps.supports(holders[0], EXPORTS_CHOSEN_BOTS).catch(() => null);
-        if (supported === null) return ctx.json(ctx.res, 503, { error: device && !device.online ? whyNotOnline(device) : `${name} did not answer, so nothing was exported.` });
-        if (!supported) return ctx.json(ctx.res, 409, { error: `${name} runs an older Takodachi that can only export all of its bots. Update it, then export again.` });
-        return deps.forward(holders[0], ctx);
-      }
+      if (holders[0] && holders[0] !== deps.self().id) return deps.forward(holders[0], ctx);
       const leftOut = holders.length ? [] : names(deps.others());
       onJsonBody(ctx.res, (answer) => (leftOut.length && !("error" in (answer as object)) ? { ...answer as object, missingDevices: leftOut } : answer));
       return PASS;
     },
 
-    sections: async (ctx) => changeSections(ctx, await bodyOf(ctx.req), { ...deps, holderOf: holderOrSelf }),
+    sections: async (ctx, holders) => changeSections(ctx, await bodyOf(ctx.req), holders, deps),
   } satisfies Record<string, Handler>;
 
   async function accountChoicesAfter(ctx: RouteContext, own?: DeviceAnswer): Promise<typeof PASS | void> {
     const read = { ...ctx, path: "/api/connectors/account-choices", url: new URL("/api/connectors/account-choices", ctx.url) };
-    await accountChoices(read);
+    await accountChoices(read, NOBODY);
     return own ? ctx.json(ctx.res, 200, parsed(own)) : PASS;
   }
 }

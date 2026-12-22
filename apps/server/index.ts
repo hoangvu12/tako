@@ -11710,7 +11710,7 @@ function claimPhoneSecretBotDeletion(botId: string): (() => void) | null {
 
 const secretCards = createSecretCards({ savedSecrets: vault, sealer, store, cfg, botLogins, phoneSecrets, phoneSecretSubmissions, connectorThread, answerCardNode, followCard: (threadId, from, to) => coordinator.followCard(threadId, from, to), threadLanguage, email: { connect: (request) => emailService.connect(request), refusal: () => emailService.status().reason, connected: (address) => { const one = emailService.store.get(address); return Boolean(one && !one.problem); }, profileAddress: () => cfg.profile?.email?.trim() || undefined }, dataDir: DATA_DIR, layerFolder: (botId, threadId) => workspaceDir(teamHost.layer(botId, threadId)), turnVm: (threadId) => localVmThreadTargets.get(threadId)?.key,
   logins: botLogins.cardLogins() });
-const botOnAnyDevice = (id: string) => Boolean(store.bot(id)) || deviceBots.botsElsewhere().some((row) => row.id === id);
+const botOnAnyDevice = (id: string) => deviceBots.hasBot(id);
 ROUTES.push(createSavedSecretRoutes({ vault }), createVaultCopyRoutes({ logins, secrets: savedSecrets, keep: (secret) => vault.secretAdopt(secret), sealer, botExists: botOnAnyDevice, owners: (auth) => ownHome.owner(auth) }));
 ROUTES.push(createSecretCardRoutes({ cards: secretCards, phoneSecretSubmissions, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), answerContext: (auth, threadId) => ({ shared: sharedMembership(), owner: threadStarters.get(threadId) ?? null, person: auth.kind === "session" ? personKey(auth.session) : null }) }));
 

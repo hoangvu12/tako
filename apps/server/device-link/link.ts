@@ -1,4 +1,4 @@
-import { request, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
+import { request, type ClientRequest, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
 import { pipeline, type Readable } from "node:stream";
 import { hostname } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, type LinkCaller, type LinkRoute } from "./route.ts";
+import { createOwnerGate } from "./owner-gate.ts";
 import { readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
 import { tailnetListener } from "./tailnet-listener.ts";
 
@@ -16,7 +17,6 @@ const DEFAULT_LINK_PORT = 8797;
 const REFRESH_MS = 3_000;
 const PROBE_MS = 2_000;
 export const OFFLINE_WITHIN_MS = REFRESH_MS + PROBE_MS;
-const OWNER_CHECK_MS = 60_000;
 const SEEN_SAVE_MS = 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
 const UNWATCHED_MS = 5 * 60_000;
@@ -90,7 +90,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   const saved = loadSaved(file);
   const handlers = new Map<string, { input: z.ZodType; handler: Handler }>();
   const rawHandlers = new Map<string, RawHandler>();
-  const ownerUntil = new Map<string, number>();
+  const gate = createOwnerGate({ userOf: async (address) => (cli ? await tailnetUserOf(cli, address) : null) });
   let tailnet: Tailnet | null = null;
   let online = new Set<string>();
   let unreachable = new Set<string>();
@@ -126,17 +126,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       .sort((a, b) => a.name.localeCompare(b.name)),
   ];
 
-  async function isOwner(address: string): Promise<boolean> {
-    if ((ownerUntil.get(address) ?? 0) > Date.now()) return true;
-    if (!cli || !tailnet) return false;
-    if (await tailnetUserOf(cli, address) !== tailnet.self.userId) return false;
-    ownerUntil.set(address, Date.now() + OWNER_CHECK_MS);
-    return true;
-  }
-
   async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const address = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-    if (!await isOwner(address)) return json(res, 403, { error: "Only the owner's own devices may call this device." });
+    if (!await gate.mayCall(address)) return json(res, 403, { error: "Only the owner's own devices may call this device." });
+    res.once("close", gate.incoming(address, () => req.socket.destroy()));
     const name = /^\/link\/([\w-]+)$/.exec(new URL(req.url ?? "/", "http://link").pathname)?.[1];
     const entry = name && req.method === "POST" ? handlers.get(name) ?? rawHandlers.get(name) : undefined;
     if (!entry) return json(res, 404, { error: "No such device link route." });
@@ -153,13 +146,19 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     }
   }
 
-  function send(address: string, name: string, input: unknown, timeoutMs: number): Promise<{ status: number; body: unknown }> {
+  function openRequest(to: { address: string; name: string }, route: string, options: { headers: OutgoingHttpHeaders; signal?: AbortSignal }): ClientRequest {
+    const standing = gate.listed(to.address);
+    if (standing !== "owner") throw new DeviceLinkError(503, `${to.name} is ${standing === "unknown" ? "not in this device's Tailscale list" : "signed in to another Tailscale account"}.`);
+    const req = request({ host: to.address, port, path: `/link/${route}`, method: "POST", localAddress: tailnet?.self.address, ...options, headers: { ...options.headers, [CALLER_HEADER]: id } });
+    req.once("close", gate.outgoing(to.address, () => req.destroy()));
+    return req;
+  }
+
+  async function send(to: { address: string; name: string }, route: string, input: unknown, timeoutMs: number): Promise<{ status: number; body: unknown }> {
     const data = JSON.stringify(input);
+    const req = openRequest(to, route, { signal: AbortSignal.timeout(timeoutMs), headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data) } });
     return new Promise((resolve, reject) => {
-      const req = request({
-        host: address, port, path: `/link/${name}`, method: "POST", localAddress: tailnet?.self.address, signal: AbortSignal.timeout(timeoutMs),
-        headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data), [CALLER_HEADER]: id },
-      }, (res) => {
+      req.on("response", (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (chunk: Buffer) => chunks.push(chunk));
         res.on("error", reject);
@@ -179,27 +178,29 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     if (deviceId !== id && (!peer || hasLeft(deviceId))) throw new DeviceLinkError(404, "No such device.");
     const address = deviceId === id ? tailnet?.self.address : peer?.address;
     if (!tailnet || !address) throw new DeviceLinkError(503, "Tailscale is not running on this device.");
-    if (tailnet.peers.some((node) => node.address === address && node.userId !== tailnet!.self.userId)) throw new DeviceLinkError(503, `${peer!.name} is signed in to another Tailscale account.`);
     return { address, name: peer?.name ?? selfIdentity().name };
   }
 
   async function rawRequest(deviceId: string, route: string, out: { headers: OutgoingHttpHeaders; body?: Readable }): Promise<IncomingMessage> {
-    const { address, name } = reach(deviceId);
+    const to = reach(deviceId);
+    const req = openRequest(to, route, { headers: out.headers });
     return new Promise((resolve, reject) => {
-      const req = request({ host: address, port, path: `/link/${route}`, method: "POST", localAddress: tailnet?.self.address, headers: { ...out.headers, [CALLER_HEADER]: id } }, resolve);
+      req.on("response", resolve);
       req.setTimeout(STREAM_IDLE_MS, () => req.destroy());
-      req.on("error", (error: NodeJS.ErrnoException) => reject(new DeviceLinkError(error.syscall === "connect" ? 503 : 504, `${name} did not answer.`)));
+      req.on("error", (error: NodeJS.ErrnoException) => reject(new DeviceLinkError(error.syscall === "connect" ? 503 : 504, `${to.name} did not answer.`)));
       if (out.body) pipeline(out.body, req, () => {});
       else req.end();
     });
   }
 
   async function call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options: { timeoutMs?: number } = {}): Promise<z.output<Out>> {
-    const { address, name } = reach(deviceId);
+    const to = reach(deviceId);
+    const { name } = to;
     let answer: { status: number; body: unknown };
     try {
-      answer = await send(address, route.name, input, options.timeoutMs ?? 30_000);
-    } catch {
+      answer = await send(to, route.name, input, options.timeoutMs ?? 30_000);
+    } catch (error) {
+      if (error instanceof DeviceLinkError) throw error;
       const device = devices().find((one) => one.id === deviceId);
       throw new DeviceLinkError(504, device && !device.online ? whyNotOnline(device) : `${name} did not answer.`);
     }
@@ -212,7 +213,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   async function probe(peer: TailnetNode): Promise<{ answered: string } | { unreachable: string[] } | null> {
     let answer: { status: number; body: unknown };
     try {
-      answer = await send(peer.address, identity.name, {}, PROBE_MS);
+      answer = await send({ address: peer.address, name: peer.hostName }, identity.name, {}, PROBE_MS);
     } catch {
       return { unreachable: Object.keys(saved.peers).filter((peerId) => saved.peers[peerId]!.address === peer.address) };
     }
@@ -235,7 +236,6 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       else if (!missingSince.has(peerId)) missingSince.set(peerId, at);
       if (node ? node.userId === self.userId : at - missingSince.get(peerId)! < GONE_AFTER_MS) continue;
       peer.left = true;
-      ownerUntil.delete(peer.address);
     }
   }
 
@@ -249,6 +249,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   async function refresh(): Promise<void> {
     const next = cli ? await readTailnet(cli) : null;
     tailnet = next;
+    await gate.read(next);
     if (!next) {
       online = new Set();
       unreachable = new Set();

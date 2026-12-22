@@ -2,7 +2,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
-import { appTraffic, type LinkWire } from "./testing/link-wire.ts";
+import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
+import { appTraffic, type LinkRequest, type LinkWire } from "./testing/link-wire.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -127,9 +128,11 @@ it("says a change may have gone through when the app there drops its answer", as
 
 describe("a section for bots of two devices", () => {
   const inBoth = () => [writer.id, scout.id];
+  const isSave = ({ method, path }: LinkRequest) => method === "POST" && path === "/api/sidebar-sections";
+  const firstSave = () => { let saves = 0; return (sent: LinkRequest) => isSave(sent) && ++saves === 1; };
 
   it("is not made anywhere when the other device refuses", async () => {
-    const release = toLaptop.answerInstead(({ method, path }) => method === "POST" && path === "/api/sidebar-sections", { status: 409, error: "Busy with an update." });
+    const release = toLaptop.answerInstead(isSave, { status: 409, error: "Busy with an update." });
     try {
       expect(await api(home, "POST", "sidebar-sections", { name: "Refused", botIds: inBoth() })).toEqual({ status: 409, error: "laptop-c could not do this: Busy with an update. Nothing was changed." });
     } finally {
@@ -139,22 +142,52 @@ describe("a section for bots of two devices", () => {
     expect((await api(home, "GET", "sidebar-sections")).sections).not.toContain("Refused");
   });
 
-  it("is undone on the other device when this one refuses", async () => {
+  it("is not started when a bot in it is on no linked device, or this device would refuse its part", async () => {
     await api(laptop, "POST", "sidebar-sections", { name: "Field", botIds: [scout.id] });
-    const refused = await api(home, "POST", "sidebar-sections", { name: "Undone", botIds: [...inBoth(), "no-such-bot"] });
-    expect(refused).toMatchObject({ status: 404, error: expect.stringMatching(/^home-a could not do this: .* Nothing was changed\.$/) });
+    toLaptop.passed.length = 0;
+    expect(await api(home, "POST", "sidebar-sections", { name: "Undone", botIds: [...inBoth(), "no-such-bot"] })).toEqual({ status: 404, error: "No linked device has this bot, so nothing was changed." });
+    expect(await api(home, "PUT", "sidebar-sections?section=Field", { addBotIds: [], removeBotIds: inBoth() })).toMatchObject({ status: 409, error: expect.stringMatching(/^home-a could not do this: .* Nothing was changed\.$/) });
+    expect(toLaptop.passed.filter(isSave)).toEqual([]);
+    expect(await sectionOf(laptop, scout)).toBe("Field");
+  });
+
+  it("is undone when the other device fails halfway", async () => {
+    const release = toLaptop.replaceAnswer(firstSave(), { status: 500, error: "Disk full." });
+    try {
+      expect(await api(home, "POST", "sidebar-sections", { name: "Undone", botIds: inBoth() })).toEqual({ status: 500, error: "laptop-c could not do this: Disk full. Nothing was changed." });
+    } finally {
+      release();
+    }
     expect([await sectionOf(home, writer), await sectionOf(laptop, scout)]).toEqual([undefined, "Field"]);
     expect((await api(home, "GET", "sidebar-sections")).sections).not.toContain("Undone");
   });
 
-  it("says what stayed changed when the undo fails too", async () => {
-    let saves = 0;
-    const release = toLaptop.answerInstead(({ method, path }) => method === "POST" && path === "/api/sidebar-sections" && ++saves > 1, { status: 500, error: "Disk full." });
+  it("keeps what someone changed while it was being undone, and says so", async () => {
+    const release = [toLaptop.replaceAnswer(firstSave(), { status: 500, error: "Disk full." }), toLaptop.hold(isSave)];
     try {
-      const refused = await api(home, "POST", "sidebar-sections", { name: "Stuck", botIds: [...inBoth(), "no-such-bot"] });
-      expect(refused.error).toMatch(/^home-a could not do this: .* Undoing the rest failed: Scout on laptop-c is now in "Stuck" \(it was in "Field"\)\.$/);
+      toLaptop.passed.length = 0;
+      const refused = api(home, "POST", "sidebar-sections", { name: "Undone", botIds: inBoth() });
+      await expect.poll(() => toLaptop.passed.filter(isSave).length, POLL).toBe(2);
+      expect((await api(home, "PATCH", "sidebar-sections?section=Undone", { name: "Concurrent" })).status).toBe(200);
+      await expect.poll(() => sectionOf(laptop, scout), POLL).toBe("Concurrent");
+      for (const one of release) one();
+      expect(await refused).toEqual({ status: 500, error: 'laptop-c could not do this: Disk full. The rest was undone, but Scout on laptop-c was changed meanwhile and is now in "Concurrent".' });
     } finally {
-      release();
+      for (const one of release) one();
+    }
+    expect(await sectionOf(laptop, scout)).toBe("Concurrent");
+    const { sections } = await api(home, "GET", "sidebar-sections");
+    expect(sections).toContain("Concurrent");
+    expect(sections).not.toContain("Undone");
+  });
+
+  it("says what may have stayed changed when the undo fails too", async () => {
+    const release = [toLaptop.replaceAnswer(firstSave(), { status: 500, error: "Disk full." }), toLaptop.answerInstead(isSave, { status: 500, error: "Disk full." })];
+    try {
+      const refused = await api(home, "POST", "sidebar-sections", { name: "Stuck", botIds: inBoth() });
+      expect(refused.error).toBe('laptop-c could not do this: Disk full. Undoing the rest failed: Scout on laptop-c may now be in "Stuck" (it was in "Concurrent").');
+    } finally {
+      for (const one of release) one();
     }
     expect(await sectionOf(laptop, scout)).toBe("Stuck");
     await api(laptop, "POST", "sidebar-sections", { name: "", botIds: [scout.id] });
@@ -164,7 +197,7 @@ describe("a section for bots of two devices", () => {
 it("refuses to export one chosen bot from a device whose app would export them all", async () => {
   const release = toLaptop.answerInstead(({ route }) => route === "app-features", { status: 404, error: "No such device link route." });
   try {
-    expect(await api(home, "POST", "teams/export", { botIds: [scout.id] })).toEqual({ status: 409, error: "laptop-c runs an older Takodachi that can only export all of its bots. Update it, then export again." });
+    for (const path of ["teams/export", on(laptop, "teams/export")]) expect(await api(home, "POST", path, { botIds: [scout.id] }), path).toEqual({ status: 409, error: "laptop-c runs an older Takodachi that can only export all of its bots. Update it, then export again." });
   } finally {
     release();
   }
@@ -202,4 +235,10 @@ describe("work folders one bot left on two devices", () => {
     expect((await api(home, "DELETE", on(home, `storage/bot-files/${scout.id}/old-chat`))).status).toBe(200);
     expect(await devicesWith(scout.id)).toEqual(["laptop-c"]);
   });
+});
+
+it("a request another device passed on is refused here when its bot is not here, and saves nothing", async () => {
+  const passedOn = await fetch(`${home.url}/api/connectors/gmail/account-choice`, { method: "PUT", headers: { "content-type": "application/json", [OWN_ONLY_HEADER]: "1" }, body: JSON.stringify({ accountId: "stray", botId: scout.id }) });
+  expect({ status: passedOn.status, ...await passedOn.json() as object }).toEqual({ status: 409, error: "This bot is on laptop-c, not on home-a, so nothing was changed." });
+  expect((await api(home, "GET", on(home, "connectors/account-choices"))).bots).toEqual({});
 });

@@ -21,7 +21,7 @@ if (command === "status" && rest.includes("--json")) {
   process.exit(0);
 }
 if (command === "whois" && rest[0] === "--json") {
-  const node = nodes.find((candidate) => candidate.ip === rest[1]);
+  const node = nodes.find((candidate) => candidate.ip === rest[1] && !candidate.missing);
   if (!node) {
     console.error("peer not found");
     process.exit(1);
