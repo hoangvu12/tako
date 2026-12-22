@@ -1,9 +1,12 @@
 import type { Canvas, CanvasKit, Paint, RRect } from "canvaskit-wasm";
 import type { PlacedNode } from "./layout.ts";
+import { createMedia } from "./media.ts";
 import type { Texts } from "./text.ts";
 import type { DesignValues } from "./values.ts";
 
 export function drawScreen(CK: CanvasKit, canvas: Canvas, screen: PlacedNode, texts: Texts): void {
+  const { drawImage, drawBackgroundImage, drawIcon, drawPath } = createMedia(CK, canvas, texts.files);
+
   const shapeOf = ({ xInScreen, yInScreen, w, h }: PlacedNode, radius = 0): RRect => {
     const round = Math.min(radius, w / 2, h / 2);
     return CK.RRectXY(CK.XYWHRect(xInScreen, yInScreen, w, h), round, round);
@@ -23,6 +26,7 @@ export function drawScreen(CK: CanvasKit, canvas: Canvas, screen: PlacedNode, te
       paint.setColor(CK.parseColorString(background));
       canvas.drawRRect(shape, paint);
     });
+    drawBackgroundImage(frame.node, { x: frame.xInScreen, y: frame.yInScreen, w: frame.w, h: frame.h }, shape);
     canvas.save();
     if (frame === screen) canvas.clipRRect(shape, CK.ClipOp.Intersect, true);
     frame.children.forEach(drawNode);
@@ -30,8 +34,13 @@ export function drawScreen(CK: CanvasKit, canvas: Canvas, screen: PlacedNode, te
   }
 
   function drawNode(placed: PlacedNode): void {
-    if (placed.node.type === "text") texts.draw(canvas, placed);
-    else drawFrame(placed);
+    switch (placed.node.type) {
+      case "text": return texts.draw(canvas, placed);
+      case "image": return drawImage(placed, shapeOf(placed, (placed.node as DesignValues).borderRadius));
+      case "icon": return drawIcon(placed);
+      case "path": return drawPath(placed);
+      case "frame": return drawFrame(placed);
+    }
   }
 
   drawNode(screen);

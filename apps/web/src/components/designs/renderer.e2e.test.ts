@@ -1,23 +1,35 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { sampleFile, writeSampleFiles } from "../../../../../packages/shared/design-drawing/testing/sample-files";
 import { SAMPLES } from "../../../../../packages/shared/design-drawing/testing/samples";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../../scripts/testing/headless-chrome";
-import { mountPreview, type MountedPreview } from "../../../../../scripts/testing/preview-fixture";
+import { mountPreview, type MountedPreview, type PreviewRoute } from "../../../../../scripts/testing/preview-fixture";
 import { pictureOf } from "../../../../server/designs/picture";
 import type { RendererPage } from "./testing/renderer-page";
 
 const enabled = process.env.DUSK_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping the design renderer e2e: no Chrome at DUSK_CDP_CHROME");
 const names = Object.keys(SAMPLES);
+/** A graphics card smooths their edges in its own way. */
+const CURVES = new Set(["icons", "paths"]);
 const NO_SERVER = "http://127.0.0.1:1";
+const SAMPLE_ROUTE: PreviewRoute = {
+  path: /^\/api\/bots\/pepper\/designs\/files\/[^/]+$/, method: "GET",
+  handler: (req, res) => {
+    const file = sampleFile(decodeURIComponent(basename(req.url!)));
+    res.statusCode = file ? 200 : 404;
+    res.end(file);
+  },
+};
 
 describe.skipIf(!enabled).each([
   { drawing: "with WebGL", ratio: 1.5, flags: ["--enable-unsafe-swiftshader"] },
   { drawing: "without WebGL", ratio: 1, flags: [] },
 ])("designs drawn in a browser $drawing at $ratio pixels per CSS pixel", ({ ratio, flags }) => {
   const profile = mkdtempSync(join(tmpdir(), "dusk-design-renderer-chrome-"));
+  const folder = join(profile, "sample-files");
   let preview: MountedPreview;
   let chrome: HeadlessPage;
   let loadedBefore: number;
@@ -35,7 +47,8 @@ describe.skipIf(!enabled).each([
   }
 
   beforeAll(async () => {
-    preview = await mountPreview({ info: { url: NO_SERVER } }, { entry: "/apps/web/src/components/designs/testing/renderer-page.ts", route: "/__design-renderer.html", title: "Designs", logLevel: "silent", hmr: false });
+    preview = await mountPreview({ info: { url: NO_SERVER } }, { entry: "/apps/web/src/components/designs/testing/renderer-page.ts", route: "/__design-renderer.html", title: "Designs", logLevel: "silent", hmr: false, extraRoutes: [SAMPLE_ROUTE] });
+    writeSampleFiles(folder);
     chrome = await openHeadlessChrome(profile, [`--force-device-scale-factor=${ratio}`, "--window-size=1400,1400", ...flags]);
     await chrome.send("Page.enable");
     await chrome.send("Page.navigate", { url: preview.previewUrl });
@@ -54,12 +67,22 @@ describe.skipIf(!enabled).each([
     expect(await loadedFiles()).toBeGreaterThan(0);
   });
 
+  it("draws a Design again when its images arrive", async () => {
+    const design = SAMPLES.backgrounds!, { width } = design.nodes[design.screens[0]!] as { width?: number };
+    const { bytes, w, h } = await pictureOf(design, { screens: design.screens, maxSide: width! * ratio, folder });
+    const size = { width: w / ratio, height: h / ratio };
+    await call("drawAtOnce", "backgrounds", size.width, size.height);
+    await expect.poll(async () => call("difference", (await chrome.capture({ x: 0, y: 0, ...size })).toString("base64"), bytes.toString("base64"))).toBeLessThan(0.002);
+  });
+
   it.each(names)("shows %s as the server pictures it", async (name) => {
     const { w, h } = await call("coverOf", name);
     const longest = Math.max(w, h), maxSide = Math.round(longest * ratio);
     const shown = await drawn(name, maxSide / ratio / longest);
-    const { bytes } = await pictureOf(SAMPLES[name]!, { screens: SAMPLES[name]!.screens, maxSide });
-    expect(await call("difference", shown.toString("base64"), bytes.toString("base64"))).toBeLessThan(0.002);
+    const { bytes } = await pictureOf(SAMPLES[name]!, { screens: SAMPLES[name]!.screens, maxSide, folder });
+    const pictures = [shown.toString("base64"), bytes.toString("base64")] as const;
+    if (CURVES.has(name)) expect(await call("misplaced", ...pictures)).toBeLessThan(0.0001);
+    else expect(await call("difference", ...pictures)).toBeLessThan(0.002);
   });
 
   // Chrome rounds an unset line height to the screen's pixels, so its lines sit elsewhere at other ratios

@@ -1,13 +1,14 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
 import { DUSK_ACTION_CARD } from "../../packages/shared/ask-first.ts";
 import type { Design, DesignSummary } from "../../packages/shared/design/design.ts";
 import { designAfter, type DesignChangedFrame, type DesignFrame } from "../../packages/shared/design/live.ts";
-import { designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
+import { designFilePath, designPath, designPicturePath, designsPath } from "../../packages/shared/design/routes.ts";
 import { runControlDusk } from "../../scripts/control-dusk.ts";
+import { encodePng } from "../../scripts/testing/png.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { openSse } from "./testing/sse.ts";
@@ -158,6 +159,33 @@ it("changes nothing when a block fails, and says where and what is allowed", asy
   expect(Object.keys(design.nodes)).toHaveLength(2);
   expect((await cards(bot.threadId)).map((card) => card.design.revision)).toEqual([1]);
 }, 120_000);
+
+it("shows an image attached to the chat and one from the bot's folder, also after both are gone", async () => {
+  const bot = await newBot("Iris");
+  const [attached, own] = [encodePng(30, 20, () => [255, 0, 0]), encodePng(20, 30, () => [0, 0, 255])];
+  const upload = await fetch(`${server.url}/api/attachments`, { method: "POST", headers: { "content-type": "image/png", origin: server.url }, body: new Uint8Array(attached) });
+  const { path } = await upload.json() as { path: string };
+  const ownPath = join(server.dataDir, "workspaces", bot.id, "own.png");
+  mkdirSync(dirname(ownPath), { recursive: true });
+  writeFileSync(ownPath, own);
+  const code = `Insert("canvas", { type: "frame", children: [${[path, ownPath].map((src) => `{ type: "image", src: ${JSON.stringify(src)} }`).join()}] });`;
+  const [said] = await turn(bot, [draw({ name: "Photos", code })], `Draw this.\n<attached-image path="${path}" name="photo.png" />`);
+  expect(said).toContain("is now at revision 1");
+  const stranger = await newBot("Ivo");
+  const [refused] = await turn(stranger, [draw({ name: "Stolen", code: `Insert("canvas", { type: "frame", children: [{ type: "image", src: ${JSON.stringify(ownPath)} }] });` }, { expectError: true })]);
+  expect(refused).toContain("only files in your working folder or attached to this chat can be used");
+  rmSync(path);
+  rmSync(ownPath);
+
+  const sources = Object.values((await theDesign(bot)).nodes).flatMap(({ src }) => (src ? [String(src)] : []));
+  const served = await Promise.all(sources.map(async (file) => {
+    const response = await fetch(server.url + designFilePath(bot.id, file), { headers: { origin: server.url } });
+    return { type: response.headers.get("content-type"), bytes: Buffer.from(await response.arrayBuffer()) };
+  }));
+  expect(served).toEqual([{ type: "image/png", bytes: attached }, { type: "image/png", bytes: own }]);
+  await pictured(bot.threadId, 1);
+  expect((await fetch(server.url + designFilePath(stranger.id, sources[0]!), { headers: { origin: server.url } })).status).toBe(404);
+});
 
 it("lands both of two blocks sent at once", async () => {
   const bot = await newBot("Cy");

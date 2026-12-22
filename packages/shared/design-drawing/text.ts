@@ -1,6 +1,7 @@
 import type { Canvas, CanvasKit, Paragraph, StrutStyle, TextStyle } from "canvaskit-wasm";
 import type { DesignNode } from "../design/design.ts";
-import { DEFAULT_FONT, EMOJI_FONT, fontStack } from "./fonts.ts";
+import type { DrawingFiles } from "./files.ts";
+import { EMOJI_FONT, fontFiles, INTER } from "./fonts.ts";
 import type { MeasureText, PlacedNode } from "./layout.ts";
 import type { DesignValues } from "./values.ts";
 
@@ -19,23 +20,22 @@ interface SetText {
 }
 
 export interface Texts {
+  files: DrawingFiles;
   measure: MeasureText;
   draw(canvas: Canvas, placed: PlacedNode): void;
   freeParagraphs(): void;
   close(): void;
 }
 
-export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array>): Texts {
-  const provider = CK.TypefaceFontProvider.Make();
+export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
   const collection = CK.FontCollection.Make();
-  for (const [file, bytes] of files) provider.registerFont(bytes, file);
-  collection.setDefaultFontManager(provider);
+  collection.setDefaultFontManager(files.fonts);
   const ALIGN = { left: CK.TextAlign.Left, center: CK.TextAlign.Center, right: CK.TextAlign.Right };
   const live = new Map<DesignNode, SetText>();
 
   /** `line-height: normal`, rounded as Chrome and Safari do. */
   function normalLineHeight(file: string, fontSize: number): number {
-    const typeface = provider.matchFamilyStyle(file, { weight: CK.FontWeight.Normal });
+    const typeface = files.fonts.matchFamilyStyle(file, { weight: CK.FontWeight.Normal });
     const font = new CK.Font(typeface, fontSize);
     const { ascent, descent, leading } = font.getMetrics();
     font.delete();
@@ -44,8 +44,8 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
   }
 
   function set(node: DesignNode): SetText {
-    const { color = "#000000", fontFamily = DEFAULT_FONT, fontSize = 16, fontWeight = 400, lineHeight: times, textAlign = "left" } = node as DesignValues;
-    const fonts = fontStack(fontFamily);
+    const { color = "#000000", fontSize = 16, fontWeight = 400, lineHeight: times, textAlign = "left" } = node as DesignValues;
+    const fonts = [...new Set([...fontFiles(node.fonts), INTER])].filter(files.has);
     const lineHeight = times === undefined ? normalLineHeight(fonts[0]!, fontSize) : Math.floor(times * fontSize * UNITS) / UNITS;
     const line = { fontSize: fontSize * UNITS, heightMultiplier: lineHeight / fontSize, halfLeading: true } satisfies TextStyle & StrutStyle;
     const style: TextStyle = { ...line, color: CK.parseColorString(color), fontFamilies: fonts, fontVariations: [{ axis: "wght", value: fontWeight }] };
@@ -56,7 +56,7 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
       strutStyle: { ...line, strutEnabled: true, forceStrutHeight: true, fontFamilies: [fonts[0]!] },
     }), collection);
     for (const [i, part] of (node.text ?? "").split(AS_EMOJI).entries()) {
-      builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...fonts] } : style));
+      builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...fonts].filter(files.has) } : style));
       builder.addText(part);
       builder.pop();
     }
@@ -81,6 +81,7 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
   }
 
   return {
+    files,
     measure(node, known, available) {
       const { paragraph, lineHeight, widest, narrowest } = textOf(node);
       const room = available.width === "max-content" ? widest : available.width === "min-content" ? narrowest : available.width;
@@ -101,7 +102,7 @@ export function createTexts(CK: CanvasKit, files: ReadonlyMap<string, Uint8Array
     close() {
       freeParagraphs();
       collection.delete();
-      provider.delete();
+      files.close();
     },
   };
 }

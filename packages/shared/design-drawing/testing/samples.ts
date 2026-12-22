@@ -1,18 +1,30 @@
 import type { Design, DesignNode } from "../../design/design.ts";
-import { DESIGN_FONTS } from "../fonts.ts";
+import { chooseFonts, type FontSheet } from "../font-choice.ts";
 import type { DesignValues } from "../values.ts";
+import { MEDIA_SAMPLES } from "./media-samples.ts";
 
-export type SampleNode = DesignValues & { type?: "frame" | "text"; name?: string; text?: string; children?: SampleNode[] };
+export const DESIGN_FONTS = ["Inter", "Geist", "Geist Mono"];
+
+export type SampleNode = DesignValues & { name?: string; text?: string; outline?: string; children?: SampleNode[] };
+
+const INSTALLED_WEB_FONTS: Record<string, FontSheet> = {
+  "Noto Sans Symbols": { version: "5.3.1", weights: "variable", italic: false, slices: { symbols: "U+20,U+2600-26FF,U+2700-27BF" } },
+};
+
+const typeOf = (node: SampleNode): DesignNode["type"] =>
+  node.text !== undefined ? "text" : node.src ? "image" : node.icon ? "icon" : node.d ? "path" : "frame";
 
 export function designOf(...screens: SampleNode[]): Design {
   const nodes: Record<string, DesignNode> = {};
   const add = ({ children, ...node }: SampleNode): string => {
     const id = `n${Object.keys(nodes).length + 1}`;
-    nodes[id] = { id, type: node.text === undefined ? "frame" : "text", ...node } as DesignNode;
+    nodes[id] = { id, type: typeOf(node), ...node } as DesignNode;
     if (children) nodes[id]!.children = children.map(add);
     return id;
   };
-  return { v: 1, id: "sample", botId: "pepper", name: "Sample", revision: 1, createdAt: 0, updatedAt: 0, screens: screens.map(add), nodes };
+  const design: Design = { v: 1, id: "sample", botId: "pepper", name: "Sample", revision: 1, createdAt: 0, updatedAt: 0, screens: screens.map(add), nodes };
+  chooseFonts(design, (family) => INSTALLED_WEB_FONTS[family]);
+  return design;
 }
 
 const INK = "#1c1b19", PAPER = "#f7f5f0", LINE = "#d9d4c7";
@@ -61,6 +73,8 @@ export const SAMPLES: Record<string, Design> = {
     { text: "Party 🎉 at 7 👍🏽 with the family 👨‍👩‍👧 in 🇻🇳 ❤️ and more ✅", fontSize: 18 },
     { text: "Русский, Ελληνικά, → ← ↗ ✓ ★ ≥ ≤ ● ■ ⌘ €", fontSize: 18, fontFamily: "Geist" },
     { text: "Two\nlines", fontSize: 18, fontWeight: 300 },
+    ...["Inter", "Geist"].map((fontFamily): SampleNode => ({ text: "Close ✕ menu ☰ more ⋮ ⋯ search ⌕ home ⌂ again ⟳", fontFamily, fontSize: 18, lineHeight: 1.4 })),
+    { text: "☼ ☽ ♄ ✎", fontFamily: "Noto Sans Symbols", fontWeight: 700, fontSize: 24 },
   ] }),
   weights: designOf({ width: 360, flexDirection: "column", padding: 20, background: "#ffffff", children: [100, 300, 400, 500, 600, 700, 900].flatMap((fontWeight) =>
     DESIGN_FONTS.map((fontFamily): SampleNode => ({ text: `${fontFamily} ${fontWeight}`, fontFamily, fontWeight, fontSize: 17 }))) }),
@@ -69,4 +83,5 @@ export const SAMPLES: Record<string, Design> = {
     { left: 60, width: 160, height: 120, background: "#29335c80" },
     { left: 180, top: 80, width: 80, height: 80, background: TINTS[4], borderRadius: 40 },
   ),
+  ...Object.fromEntries(Object.entries(MEDIA_SAMPLES).map(([name, screen]) => [name, designOf(screen)])),
 };

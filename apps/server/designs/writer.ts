@@ -1,8 +1,11 @@
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
 import type { DesignFrame } from "../../../packages/shared/design/live.ts";
+import type { BlockMedia, ImageSources, Uncopied } from "./block-media.ts";
+import { NotCopied } from "./block-media.ts";
 import { runBlock } from "./block.ts";
 import type { DesignCards } from "./cards.ts";
 import { oneAtATimePerDesign } from "./in-turn.ts";
+import type { KeptFiles } from "./kept-files.ts";
 import { newDesignId, summaryOf, type DesignStore } from "./store.ts";
 
 const NAME_MAX = 120;
@@ -14,6 +17,7 @@ export interface DrawCall {
   designId?: string;
   name?: string;
   code: string;
+  sources: ImageSources;
   active(): boolean;
 }
 
@@ -26,24 +30,31 @@ export type RenameResult = Refused | { ok: true; design: DesignSummary };
 export interface DesignWriterDeps {
   store: DesignStore;
   cards: DesignCards;
+  files: KeptFiles;
+  media: BlockMedia;
   broadcast(frame: DesignFrame): void;
 }
+
+const MOST_RUNS = 6;
+const NOTHING: Uncopied = { images: [], fontFamilies: [], fontFiles: [] };
 
 const refused = (status: Refused["status"], error: string): Refused => ({ ok: false, status, error });
 const tidied = (name: string) => name.replace(/\s+/g, " ").trim();
 
-export function createDesignWriter({ store, cards, broadcast }: DesignWriterDeps) {
+export function createDesignWriter({ store, cards, files, media, broadcast }: DesignWriterDeps) {
   const inTurn = oneAtATimePerDesign();
 
-  async function run(call: DrawCall, id: string, design: Uint8Array, name?: string): Promise<DrawResult> {
+  async function run(call: DrawCall, copies: Record<string, string>, id: string, design: Uint8Array, name?: string): Promise<DrawResult | { uncopied: Uncopied }> {
     const { botId, threadId } = call;
     const now = Date.now();
-    const result = await runBlock({ design, name, code: call.code, now });
+    const result = await runBlock({ design, name, code: call.code, now, folder: files.folder(botId), copies });
+    if (!result.ok && result.uncopied) return { uncopied: result.uncopied };
     if (!result.ok) return refused(400, `Nothing was changed. ${result.error}`);
     if (!call.active()) return refused(401, "Nothing was changed: the turn this block came from is over.");
     const { change, ...drawn } = result;
     if (!change && !call.designId) return refused(400, "The block drew nothing, so no Design was made. Put a Screen on the Canvas with Insert.");
     if (!change) return { ...drawn, id, card: null };
+    if (!files.touch(botId, change.keptFiles)) return { uncopied: NOTHING };
     const nameBefore = store.summary(botId, id)?.name;
     const summary = store.save(botId, change.design, { id, name: drawn.name, revision: drawn.revision, updatedAt: now, screens: change.screens.length });
     broadcast({ kind: "design.changed", botId, design: summary, change: change.live, by: { threadId } });
@@ -56,17 +67,28 @@ export function createDesignWriter({ store, cards, broadcast }: DesignWriterDeps
     const { botId, designId } = call;
     const name = tidied(call.name ?? "") || undefined;
     if (name && name.length > NAME_MAX) return refused(400, NAME_TOO_LONG);
-    if (designId) {
-      return inTurn(designId, async () => {
-        const design = store.bytes(botId, designId);
-        return design ? run(call, designId, design, name)
-          : refused(404, `You have no Design with the id ${JSON.stringify(designId)}. read_design lists yours; without design, a block starts a new one.`);
-      });
-    }
-    if (!name) return refused(400, "A new Design needs a name. To go on with one you have, give its id as design; read_design lists yours.");
+    if (!designId && !name) return refused(400, "A new Design needs a name. To go on with one you have, give its id as design; read_design lists yours.");
+
     const at = Date.now();
-    const design: Design = { v: 1, id: newDesignId(), botId, name, revision: 0, createdAt: at, updatedAt: at, screens: [], nodes: {} };
-    return run(call, design.id, Buffer.from(JSON.stringify(design)));
+    const id = designId ?? newDesignId();
+    const empty: Design = { v: 1, id, botId, name: name ?? "", revision: 0, createdAt: at, updatedAt: at, screens: [], nodes: {} };
+    const copies: Record<string, string> = {};
+    const runOnce = () => inTurn(id, async () => {
+      const design = designId ? store.bytes(botId, designId) : Buffer.from(JSON.stringify(empty));
+      return design ? run(call, copies, id, design, name)
+        : refused(404, `You have no Design with the id ${JSON.stringify(designId)}. read_design lists yours; without design, a block starts a new one.`);
+    });
+    for (let runs = 0; runs < MOST_RUNS; runs++) {
+      const drawn = await runOnce();
+      if (!("uncopied" in drawn)) return drawn;
+      try {
+        Object.assign(copies, await media.copy(botId, drawn.uncopied, call.sources));
+      } catch (error) {
+        if (!(error instanceof NotCopied)) throw error;
+        return refused(400, `Nothing was changed. ${error.message}`);
+      }
+    }
+    return refused(400, "Nothing was changed. The block asked for other images each time it ran. Give the same ones each time.");
   }
 
   async function rename(botId: string, designId: string, to: string): Promise<RenameResult> {

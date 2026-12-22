@@ -1,3 +1,5 @@
+import { designFilePath } from "../../../../../../packages/shared/design/routes";
+import { isBundled } from "../../../../../../packages/shared/design-drawing/fonts";
 import { htmlOf } from "../../../../../../packages/shared/design-drawing/testing/html";
 import { SAMPLES } from "../../../../../../packages/shared/design-drawing/testing/samples";
 import { openRenderer, type DesignBox, type DesignRenderer } from "../renderer";
@@ -12,10 +14,17 @@ let renderer: DesignRenderer;
 
 const shown = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 
-function coverOf(name: string): DesignBox {
+async function coverOf(name: string): Promise<DesignBox> {
+  await renderer.load(SAMPLES[name]!);
   const boxes = [...renderer.screens(SAMPLES[name]!).values()];
   const x = Math.min(...boxes.map((box) => box.x)), y = Math.min(...boxes.map((box) => box.y));
   return { x, y, w: Math.max(...boxes.map((box) => box.x + box.w)) - x, h: Math.max(...boxes.map((box) => box.y + box.h)) - y };
+}
+
+async function resize(width: number, height: number): Promise<void> {
+  document.body.replaceChildren(canvas);
+  Object.assign(canvas.style, { width: `${width}px`, height: `${height}px` });
+  await shown();
 }
 
 async function pixelsOnWhite(png: string): Promise<ImageData> {
@@ -38,12 +47,15 @@ const page = {
   },
 
   async draw(name: string, width: number, height: number, zoom: number): Promise<void> {
-    document.body.replaceChildren(canvas);
-    Object.assign(canvas.style, { width: `${width}px`, height: `${height}px` });
-    await shown();
-    const { x, y } = coverOf(name);
+    await resize(width, height);
+    const { x, y } = await coverOf(name);
     renderer.draw(SAMPLES[name]!, { x, y, zoom });
     await shown();
+  },
+
+  async drawAtOnce(name: string, width: number, height: number): Promise<void> {
+    await resize(width, height);
+    renderer.draw(SAMPLES[name]!, { x: 0, y: 0, zoom: 1 });
   },
 
   close(): void { renderer.close(); },
@@ -59,9 +71,10 @@ const page = {
   },
 
   async write(name: string): Promise<void> {
-    const { x, y } = coverOf(name);
-    document.body.innerHTML = `<div style="position: absolute; left: ${-x}px; top: ${-y}px;">${htmlOf(SAMPLES[name]!, (file) => `/node_modules/${file}`)}</div>`;
+    const { x, y } = await coverOf(name);
+    document.body.innerHTML = `<div style="position: absolute; left: ${-x}px; top: ${-y}px;">${htmlOf(SAMPLES[name]!, (file) => (isBundled(file) ? `/node_modules/${file}` : designFilePath("pepper", file)))}</div>`;
     await document.fonts.ready;
+    await Promise.all([...document.images].map((image) => image.decode()));
     await shown();
   },
 

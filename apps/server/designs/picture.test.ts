@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { DESIGN_PROPERTIES, type DesignProperty } from "../../../packages/shared/design/properties.ts";
-import { DESIGN_FONTS, type DesignFont } from "../../../packages/shared/design-drawing/fonts.ts";
-import { designOf, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
+import type { MEDIA_PROPERTIES } from "../../../packages/shared/design/media-properties.ts";
+import type { DesignProperty } from "../../../packages/shared/design/properties.ts";
+import { DESIGN_FONTS, designOf, type SampleNode } from "../../../packages/shared/design-drawing/testing/samples.ts";
 import type { DesignValues } from "../../../packages/shared/design-drawing/values.ts";
 import { decodePng, type DecodedPng } from "../../../scripts/testing/png.ts";
 import { pictureOf } from "./picture.ts";
@@ -69,11 +69,12 @@ describe("pictureOf", () => {
     expect([picture.width, picture.height, picture.pixel(25, 25), picture.pixel(75, 75)]).toEqual([100, 100, [0, 255, 0], [0, 0, 255]]);
   });
 
-  const CHANGED: { [Property in DesignProperty]: NonNullable<DesignValues[Property]> } = {
+  type PlainProperty = Exclude<DesignProperty, keyof typeof MEDIA_PROPERTIES>;
+  const CHANGED: { [Property in PlainProperty]: NonNullable<DesignValues[Property]> } = {
     left: 30, top: 30, width: 90, height: 70, flexDirection: "column", justifyContent: "center", alignItems: "center", flexGrow: 1, gap: 20, padding: 12,
     background: GREEN, borderRadius: 10, color: RED, fontFamily: "Geist Mono", fontSize: 22, fontWeight: 800, lineHeight: 2, textAlign: "right",
   };
-  it.each(Object.keys(DESIGN_PROPERTIES) as DesignProperty[])("follows %s", async (property) => {
+  it.each(Object.keys(CHANGED) as PlainProperty[])("follows %s", async (property) => {
     const [ofScreen, ofText] = [["left", "top"], ["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "textAlign"]].map((some) => some.includes(property));
     const change = { [property]: CHANGED[property] };
     const screen = (more: DesignValues, inFrame: DesignValues, inText: DesignValues) => pictured(designOf({ width: 200, height: 200, background: "#ffffff" }, {
@@ -95,7 +96,7 @@ describe("pictureOf", () => {
     expect(await heightOf("one\ntwo", 400)).toBe(53.2);
   });
 
-  const written = (text: string, fontFamily: DesignFont) => pictured(designOf({ width: 60, height: 40, background: "#ffffff", children: [{ text, fontFamily, fontSize: 24 }] }), 60);
+  const written = (text: string, fontFamily: string) => pictured(designOf({ width: 60, height: 40, background: "#ffffff", children: [{ text, fontFamily, fontSize: 24 }] }), 60);
   it.each(DESIGN_FONTS)("has every letter in %s, from another font when its own lacks it", async (font) => {
     const missing = await written("\u{F0000}", font);
     for (const letter of "ếữđặ₫ЖΩ→✓★≥") expect(same(await written(letter, font), missing), letter).toBe(false);

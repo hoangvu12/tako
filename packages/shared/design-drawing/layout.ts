@@ -1,6 +1,7 @@
 import { AlignItems, FlexDirection, JustifyContent, Style, TaffyTree, type AvailableSpace, type Size, type StylePropertyValues } from "taffy-layout/wasm";
 import type { Design, DesignNode } from "../design/design.ts";
 import type { DesignProperty } from "../design/properties.ts";
+import { measureMedia, mediaStyle } from "./media.ts";
 import { sides, type DesignValues } from "./values.ts";
 
 export interface PlacedNode {
@@ -34,7 +35,7 @@ const LAYOUT: { [Property in DesignProperty]?: (value: NonNullable<DesignValues[
 
 function styleOf(node: DesignNode): Style {
   const setters = LAYOUT as Record<string, ((value: unknown) => Partial<StylePropertyValues>) | undefined>;
-  return new Style(Object.assign({}, ...Object.entries(node).map(([name, value]) => setters[name]?.(value))));
+  return new Style(Object.assign(mediaStyle(node), ...Object.entries(node).map(([name, value]) => setters[name]?.(value))));
 }
 
 export function layOut(design: Design, screen: string, measureText: MeasureText): PlacedNode {
@@ -45,7 +46,7 @@ export function layOut(design: Design, screen: string, measureText: MeasureText)
   function add(node: DesignNode): bigint {
     const children = childrenOf(node).map(add);
     const style = styleOf(node);
-    const id = node.type === "text" ? tree.newLeafWithContext(style, node) : tree.newWithChildren(style, children);
+    const id = node.type === "frame" ? tree.newWithChildren(style, children) : tree.newLeafWithContext(style, node);
     style.free();
     ids.set(node, id);
     return id;
@@ -63,7 +64,8 @@ export function layOut(design: Design, screen: string, measureText: MeasureText)
     const root = design.nodes[screen]!;
     tree.computeLayoutWithMeasure(add(root), { width: "max-content", height: "max-content" }, (known, available, _id, node: DesignNode | undefined, style) => {
       style.free();
-      return node ? measureText(node, known, available) : { width: known.width ?? 0, height: known.height ?? 0 };
+      if (!node) return { width: known.width ?? 0, height: known.height ?? 0 };
+      return node.type === "text" ? measureText(node, known, available) : measureMedia(node, known);
     });
     return place(root, 0, 0);
   } finally {

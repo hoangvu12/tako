@@ -4,11 +4,12 @@ import type { Design } from "../../../packages/shared/design/design.ts";
 import { runBlock } from "./block.ts";
 
 const EMPTY: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shop", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
+const NO_FILES = { folder: "", copies: {} };
 
 async function drawn(...blocks: string[]): Promise<{ design: Design; said: string; touched: string[] }> {
   let design = EMPTY, said = "", touched: string[] = [];
   for (const code of blocks) {
-    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2 });
+    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2, ...NO_FILES });
     if (!result.ok) throw new Error(result.error);
     if (result.change) design = JSON.parse(Buffer.from(result.change.design).toString()) as Design;
     said = result.said;
@@ -18,7 +19,7 @@ async function drawn(...blocks: string[]): Promise<{ design: Design; said: strin
 }
 
 async function refused(code: string): Promise<string> {
-  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code, now: 2 });
+  const result = await runBlock({ design: Buffer.from(JSON.stringify(EMPTY)), code, now: 2, ...NO_FILES });
   expect(result.ok, JSON.stringify(result)).toBe(false);
   return result.ok ? "" : result.error;
 }
@@ -96,6 +97,17 @@ describe("commands", () => {
   });
 });
 
+it("keeps an icon under its set's name, whichever way it was asked for", async () => {
+  const icons = ["lucide:arrow-right", "ArrowRight", "ph:house_bold", "github-logo"].map((icon) => `{ type: "icon", icon: "${icon}" }`);
+  const { said } = await drawn(`const id = Insert("canvas", { type: "frame", children: [${icons.join()}] }); return Get(id).children.map(({ id, ...icon }) => icon);`);
+  expect(JSON.parse(said.replace("Returned: ", ""))).toEqual(["lucide:arrow-right", "lucide:arrow-right", "phosphor:house-bold", "phosphor:github-logo"].map((icon) => ({ type: "icon", icon })));
+});
+
+it("keeps a path with its numbers written apart, also those that SVG lets run together", async () => {
+  const { said } = await drawn(`const id = Insert("canvas", { type: "frame", children: [{ type: "path", d: "M5.5.5a1 1 0 011-1zm-1e1 2", viewBox: "0,0 10,10" }] }); return Get(id).children[0].d;`);
+  expect(said).toBe("Returned: M 5.5 0.5 a 1 1 0 0 1 1 -1 z m -10 2");
+});
+
 describe("refusals", () => {
   it.each([
     ["a misspelled property", `{ type: "text", text: "Hi", fontWieght: 700 }`, `text "Hi" (children[0] of frame "Home") has "fontWieght", which isn't supported. Did you mean "fontWeight"?\nA text takes width, height, flexGrow, color, fontFamily, fontSize, fontWeight, lineHeight, textAlign.`],
@@ -104,16 +116,22 @@ describe("refusals", () => {
     ["a number that isn't one", `{ type: "frame", gap: 0 / 0 }`, `has gap: "NaN". It takes a number of pixels, 0 or more.`],
     ["five lengths", `{ type: "frame", padding: "1 2 3 4 5" }`, `It takes a number of pixels, or two to four such as "12px 24px".`],
     ["an unknown colour", `{ type: "frame", background: "brand" }`, `It takes a CSS colour such as "#1f2937".`],
-    ["a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Inter, sans-serif" }`, `It takes "Inter", "Geist" or "Geist Mono". Did you mean "Inter"?`],
+    ["a font there isn't", `{ type: "text", text: "Hi", fontFamily: "Popins" }`, `It takes the name of a web font, such as "Playfair Display". Close to it: "Poppins".`],
+    ["a font that isn't open", `{ type: "text", text: "Hi", fontFamily: "Helvetica Neue, sans-serif" }`, `Close to it: "Arimo".`],
     ["a book in one text", `{ type: "text", text: "word ".repeat(3000) }`, `has a text of 15000 characters. It takes at most 10000: split it into several texts.`],
     ["a style object", `{ type: "frame", style: { gap: 4 } }`, `There is no style object: each property goes on the node itself.`],
-    ["text looks on a frame", `{ type: "frame", color: "red" }`, `has "color", which only a text takes.`],
+    ["text looks on a frame", `{ type: "frame", color: "red" }`, `has "color", which only a text or an icon takes.`],
     ["a place inside a frame", `{ type: "frame", left: 4 }`, `has "left", which only a Screen takes.`],
     ["a frame's text", `{ type: "frame", text: "Buy" }`, `Put it in a text node among its children.`],
     ["a text without words", `{ type: "text" }`, `has no text.`],
     ["a text with children", `{ type: "text", text: "Hi", children: [] }`, `Only a frame holds other nodes.`],
     ["a child that is no node", `"Buy"`, `children[0] of frame "Home" is "Buy", not a node`],
-    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame" or "text".`],
+    ["an unknown type", `{ type: "button" }`, `has type: "button". It takes "frame", "text", "image", "icon" or "path".`],
+    ["an icon there isn't", `{ type: "icon", icon: "lucide:shoping-bag" }`, `Close to it: "lucide:shopping-bag"`],
+    ["an icon without a name", `{ type: "icon" }`, `an icon without a name (children[0] of frame "Home") has no icon. It needs one.`],
+    ["a path that breaks off", `{ type: "path", d: "M0 0 L", viewBox: "0 0 1 1" }`, `has d: "M0 0 L". It takes an SVG path`],
+    ["an image in background", `{ type: "frame", background: "url(sky.jpg)" }`, `An image goes in backgroundImage.`],
+    ["an image the server never had", `{ type: "image", src: "img_0123456789abcdef_8x8.png" }`, `The server has no image with that name.`],
     ["an id of its own", `{ type: "frame", id: "header" }`, `The server gives each node its id`],
   ])("%s", async (_what, node, error) => {
     const said = await refused(`Insert("canvas", { type: "frame", name: "Before" });\nInsert("canvas", { type: "frame", name: "Home", children: [\n  ${node}] });`);

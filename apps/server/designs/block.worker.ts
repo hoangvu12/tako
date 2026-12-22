@@ -4,6 +4,8 @@ import { newQuickJSWASMModuleFromVariant, type QuickJSContext, type QuickJSHandl
 import type { Design } from "../../../packages/shared/design/design.ts";
 import { BLOCK_LIMITS, MAX_LIVE_CHANGE_CHARS, TOO_LONG, TOO_MUCH, type BlockJob, type BlockReply, type BlockResult } from "./block.ts";
 import { DesignEdit, NotAllowed } from "./edit.ts";
+import { isKept, keptFilesOf, keptSheet } from "./kept-files.ts";
+import { isKeptFont } from "./web-fonts.ts";
 
 const FILE = "block.js";
 const NO_PROMISES = "Commands answer at once and nothing runs later. Write the block without await, async and promises.";
@@ -64,9 +66,9 @@ const isPromise = (context: QuickJSContext, value: QuickJSHandle) => {
   return state.type !== "fulfilled" || !state.notAPromise;
 };
 
-async function run({ design: stored, name, code, now }: BlockJob): Promise<BlockResult> {
+async function run({ design: stored, name, code, now, folder, copies }: BlockJob): Promise<BlockResult> {
   const design = JSON.parse(new TextDecoder().decode(stored)) as Design;
-  const edit = new DesignEdit(design);
+  const edit = new DesignEdit(design, { folder, copies, uncopied: new Set() });
   const said = new Said();
   const sandbox = await newQuickJSWASMModuleFromVariant(variant);
   const runtime = sandbox.newRuntime({ memoryLimitBytes: BLOCK_LIMITS.memoryMb * 1024 * 1024 });
@@ -105,13 +107,18 @@ async function run({ design: stored, name, code, now }: BlockJob): Promise<Block
   if (survived) said.add(`A command failed and the block went on: ${survived}`);
   if (!edit.changed && (name ?? design.name) === design.name) return { ok: true, said: String(said), name: design.name, revision: design.revision, change: null };
 
+  const { unread } = edit.chooseFonts((family) => keptSheet(folder, family));
+  const needed = [...keptFilesOf(design)];
+  const uncopied = { images: [...edit.images.uncopied], fontFamilies: unread, fontFiles: needed.filter((file) => isKeptFont(file) && !isKept(folder, file)) };
+  if (Object.values(uncopied).some((some) => some.length)) return { ok: false, error: "It needs images or fonts that the server has no copy of yet.", uncopied };
+
   Object.assign(design, { name: name ?? design.name, revision: design.revision + 1, updatedAt: now });
   const bytes = new TextEncoder().encode(JSON.stringify(design));
   if (bytes.length > BLOCK_LIMITS.designBytes) return { ok: false, error: `With this block ${TOO_BIG}` };
   const screens = design.screens.map((id, index) => ({ id, name: design.nodes[id]!.name ?? `Screen ${index + 1}` }));
   const live = edit.change();
   const fits = JSON.stringify(live).length <= MAX_LIVE_CHANGE_CHARS;
-  return { ok: true, said: String(said), name: design.name, revision: design.revision, change: { design: bytes, screens, touched: [...edit.touched], live: fits ? live : undefined } };
+  return { ok: true, said: String(said), name: design.name, revision: design.revision, change: { design: bytes, screens, touched: [...edit.touched], live: fits ? live : undefined, keptFiles: needed.filter((file) => isKept(folder, file)) } };
 }
 
 parentPort!.postMessage(await run(workerData as BlockJob) satisfies BlockReply);

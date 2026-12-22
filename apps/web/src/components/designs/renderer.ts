@@ -1,9 +1,11 @@
 import type { Canvas, CanvasKit, Surface } from "canvaskit-wasm";
 import canvaskitWasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
 import type { Design } from "../../../../../packages/shared/design/design";
-import { FONT_FILES } from "../../../../../packages/shared/design-drawing/fonts";
+import { designFilePath } from "../../../../../packages/shared/design/routes";
+import { INTER, isBundled } from "../../../../../packages/shared/design-drawing/fonts";
 import type { createScreens } from "../../../../../packages/shared/design-drawing/screens";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
+import { drawnAsFilesArrive } from "./renderer-files";
 
 export interface DesignView { x: number; y: number; zoom: number }
 
@@ -11,6 +13,8 @@ export interface DesignBox { x: number; y: number; w: number; h: number }
 
 /** A Design is never changed in place: a changed one comes as another object. */
 export interface DesignRenderer {
+  /** Brings the images and fonts of a Design. Drawing does it too, but until they are here, a text may be laid out in another font. */
+  load(design: Design): Promise<void>;
   /** Where each Screen is on the Canvas, after layout. */
   screens(design: Design): Map<string, DesignBox>;
   /** `view` is the Canvas point at the top left corner, and CSS pixels per Canvas pixel. */
@@ -23,6 +27,9 @@ const FONT_URLS = import.meta.glob<string>([
   "../../../../../node_modules/inter-ui/variable/InterVariable.woff2",
   "../../../../../node_modules/@fontsource-variable/{geist,geist-mono}/files/*-wght-normal.woff2",
   "../../../../../node_modules/twemoji-colr-font/twemoji.woff2",
+  "../../../../../node_modules/@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2",
+  "../../../../../node_modules/@fontsource/noto-sans-symbols-2/files/noto-sans-symbols-2-symbols-400-normal.woff2",
+  "../../../../../node_modules/@fontsource-variable/noto-sans-symbols/files/noto-sans-symbols-symbols-wght-normal.woff2",
 ], { eager: true, query: "?url", import: "default", exhaustive: true });
 
 interface Engine { CK: CanvasKit; texts: Texts; createScreens: typeof createScreens }
@@ -33,15 +40,20 @@ async function bytesOf(url: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+const readFile = (botId: string, file: string) => bytesOf(isBundled(file) ? FONT_URLS[NODE_MODULES + file]! : designFilePath(botId, file));
+
 async function loadEngine(): Promise<Engine> {
-  const [CK, { createTexts }, { createScreens }, fonts] = await Promise.all([
+  const [CK, { createTexts }, { createFiles }, { createScreens }, inter] = await Promise.all([
     import("canvaskit-wasm").then(({ default: start }) => start({ locateFile: () => canvaskitWasm })),
     import("../../../../../packages/shared/design-drawing/text"),
+    import("../../../../../packages/shared/design-drawing/files"),
     import("../../../../../packages/shared/design-drawing/screens"),
-    Promise.all(FONT_FILES.map(async (file) => [file, await bytesOf(FONT_URLS[NODE_MODULES + file]!)] as const)),
+    bytesOf(FONT_URLS[NODE_MODULES + INTER]!),
     import("taffy-layout/wasm").then(({ default: start }) => start()),
   ]);
-  return { CK, texts: createTexts(CK, new Map(fonts)), createScreens };
+  const files = createFiles(CK);
+  files.add(INTER, inter);
+  return { CK, texts: createTexts(CK, files), createScreens };
 }
 
 let engine: Promise<Engine> | undefined;
@@ -181,7 +193,7 @@ export async function openRenderer(canvas: HTMLCanvasElement): Promise<DesignRen
     paint();
   });
 
-  return {
+  return drawnAsFilesArrive({
     screens: (design) => new Map([...screens.of(design)].map(([id, { boxOnCanvas }]) => [id, boxOnCanvas])),
     draw(design, view) {
       frame = { design, view };
@@ -194,5 +206,5 @@ export async function openRenderer(canvas: HTMLCanvasElement): Promise<DesignRen
       shown.transferFromImageBitmap(null);
       returnEngine();
     },
-  };
+  }, texts.files, readFile);
 }

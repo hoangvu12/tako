@@ -199,10 +199,10 @@ try {
 const pictureProbe = join(staging, "server", "probe-picture-worker.mjs");
 writeFileSync(pictureProbe, [
   'import { Worker } from "node:worker_threads";',
-  'const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist" } } };',
+  'const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist", fonts: "geist-latin geist-vietnamese emoji" } } };',
   'const worker = new Worker(new URL("./designs/picture.worker.js", import.meta.url), { execArgv: [], env: {} });',
   'const timer = setTimeout(() => { void worker.terminate(); process.exitCode = 1; }, 30000);',
-  'worker.on("message", (reply) => { if (reply.ready) return worker.postMessage({ design, maxSide: 200 }); console.log(JSON.stringify({ w: reply.w, h: reply.h, png: Buffer.from(reply.bytes).toString("latin1", 1, 4) })); clearTimeout(timer); void worker.terminate(); });',
+  'worker.on("message", (reply) => { if (reply.ready) return worker.postMessage({ design, maxSide: 200, folder: "" }); console.log(JSON.stringify({ w: reply.picture.w, h: reply.picture.h, png: Buffer.from(reply.picture.bytes).toString("latin1", 1, 4) })); clearTimeout(timer); void worker.terminate(); });',
   'worker.once("error", (error) => { clearTimeout(timer); console.error(error.message); process.exitCode = 1; });',
 ].join("\n"));
 let pictureReport = null;

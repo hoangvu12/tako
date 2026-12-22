@@ -1,11 +1,15 @@
 import type { Design, DesignNode, DesignNodeType, DesignStyle } from "../../../packages/shared/design/design.ts";
 import type { DesignChange } from "../../../packages/shared/design/live.ts";
 import type { DesignProperty } from "../../../packages/shared/design/properties.ts";
-import { allowedFor, checkedValue, fits, isProperty, nameProblem, placeOf, type NodePlace } from "./check.ts";
+import { chooseFonts, type SheetOf } from "../../../packages/shared/design-drawing/font-choice.ts";
+import { allowedFor, checkedValue, fits, isNodeType, isProperty, nameProblem, neededBy, oneOf, placeOf, type NodePlace } from "./check.ts";
+import { iconNamed } from "./icons.ts";
+import type { BlockImages } from "./media-values.ts";
 
 export class NotAllowed extends Error {}
 
-export type NestedNode = Omit<DesignNode, "children"> & { children?: Array<NestedNode | string> };
+type SetByServer = "fonts" | "outline";
+export type NestedNode = Omit<DesignNode, "children" | SetByServer> & { children?: Array<NestedNode | string> };
 
 const CANVAS = "canvas";
 const SHOWN_PROBLEMS = 5;
@@ -22,7 +26,7 @@ const short = (value: unknown) => {
 };
 const called = (type: DesignNodeType, name: unknown, text: unknown) => {
   const words = name ?? (type === "text" ? text : undefined);
-  return words === undefined ? `a ${type} without a name` : `${type} ${short(words)}`;
+  return words === undefined ? `${oneOf(type)} without a name` : `${type} ${short(words)}`;
 };
 
 function idPrefixFor(revision: number): string {
@@ -38,6 +42,7 @@ interface Problems { found: string[]; places: Set<NodePlace> }
 
 export class DesignEdit {
   readonly design: Design;
+  readonly images: BlockImages;
   readonly touched = new Set<string>();
   changed = false;
   readonly #drawn = new Set<string>();
@@ -46,11 +51,18 @@ export class DesignEdit {
   readonly #idPrefix: string;
   #made = 0;
 
-  constructor(design: Design) {
+  constructor(design: Design, images: BlockImages) {
     this.design = design;
+    this.images = images;
     this.#before = { nodes: new Set(Object.keys(design.nodes)), screens: String(design.screens) };
     this.#idPrefix = idPrefixFor(design.revision + 1);
     for (const node of Object.values(design.nodes)) for (const child of node.children ?? []) this.#parents.set(child, node.id);
+  }
+
+  chooseFonts(sheetOf: SheetOf): { unread: string[] } {
+    const { changed, unread } = chooseFonts(this.design, sheetOf);
+    this.#drew(...changed);
+    return { unread };
   }
 
   change(): DesignChange {
@@ -105,7 +117,7 @@ export class DesignEdit {
   move(id: unknown, parentId: unknown, index: unknown): void {
     const node = this.#node(id);
     const parent = this.#parent(parentId);
-    if (!parent && node.type === "text") throw new NotAllowed(`${this.#label(node)} can't lie on the Canvas. Put it in a frame there, a Screen.`);
+    if (!parent && node.type !== "frame") throw new NotAllowed(`${this.#label(node)} can't lie on the Canvas. Put it in a frame there, a Screen.`);
     for (let above: string | undefined = parent?.id; above; above = this.#parents.get(above)) {
       if (above === node.id) throw new NotAllowed(`${this.#label(node)} can't go inside itself.`);
     }
@@ -208,8 +220,8 @@ export class DesignEdit {
       return null;
     }
     const { type, id: given, children, ...rest } = input;
-    if (type !== "frame" && type !== "text") {
-      problems.found.push(`${where} has ${type === undefined ? "no type" : `type: ${short(type)}`}. It takes "frame" or "text".`);
+    if (!isNodeType(type)) {
+      problems.found.push(`${where} has ${type === undefined ? "no type" : `type: ${short(type)}`}. It takes "frame", "text", "image", "icon" or "path".`);
       return null;
     }
     const onCanvas = level === 1;
@@ -219,9 +231,10 @@ export class DesignEdit {
       problems.found.push(`${label} ${TOO_DEEP}`);
       return null;
     }
-    if (onCanvas && type === "text") problems.found.push(`${label} can't lie on the Canvas. Put it in a frame there, a Screen.`);
+    if (onCanvas && type !== "frame") problems.found.push(`${label} can't lie on the Canvas. Put it in a frame there, a Screen.`);
     if (type === "text" && (input.text === undefined || input.text === null)) problems.found.push(`${label} has no text. A text node needs one, as a string.`);
-    if (type === "text" && children !== undefined) problems.found.push(`${label} has children. Only a frame holds other nodes.`);
+    for (const needed of neededBy(type)) if (input[needed] === undefined || input[needed] === null) problems.found.push(`${label} has no ${needed}. It needs one.`);
+    if (type !== "frame" && children !== undefined) problems.found.push(`${label} has children. Only a frame holds other nodes.`);
     const place = placeOf(type, onCanvas);
     const id = `${this.#idPrefix}${++this.#made}`;
     const node: Record<string, unknown> = { id, type };
@@ -229,7 +242,7 @@ export class DesignEdit {
     const madeUpId = typeof given === "string" && !MADE_BY_SERVER.test(given);
     if (madeUpId) this.#set(node, "id", given, place, label, problems);
     for (const [key, value] of Object.entries(rest)) if (value !== null) this.#set(node, key, value, place, label, problems);
-    if (type === "text") return id;
+    if (type !== "frame") return id;
     if (children !== undefined && !Array.isArray(children)) problems.found.push(`${label} has children: ${short(children)}. It takes a list of nodes.`);
     node.children = (Array.isArray(children) ? children : [])
       .map((child, index) => this.#read(child, { level: level + 1, where: `children[${index}] of ${name}` }, nodes, problems));
@@ -255,17 +268,19 @@ export class DesignEdit {
       return;
     }
     if (value === null) {
-      delete node[key];
+      if (neededBy(node.type as DesignNodeType).includes(key)) problems.found.push(`${label} needs its ${key}. Delete the node to remove it.`);
+      else delete node[key];
       return;
     }
-    const checked = checkedValue(key as DesignProperty, value);
-    if ("problem" in checked) problems.found.push(`${label} ${checked.problem}`);
-    else node[key] = checked.value;
+    const checked = checkedValue(key as DesignProperty, value, this.images);
+    if ("problem" in checked) return void problems.found.push(`${label} ${checked.problem}`);
+    node[key] = checked.value;
+    if (key === "icon") node.outline = iconNamed(String(checked.value))!.outline;
   }
 }
 
 export function nested(design: Design, id: string, depth: number): NestedNode {
-  const { children, ...node } = design.nodes[id]! as DesignNode & DesignStyle;
+  const { children, fonts: _fonts, outline: _outline, ...node } = design.nodes[id]! as DesignNode & DesignStyle;
   if (!children) return node;
   return { ...node, children: depth > 0 ? children.map((child) => nested(design, child, depth - 1)) : children };
 }

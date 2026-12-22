@@ -3,6 +3,7 @@ import type { Design, DesignSummary } from "../../../packages/shared/design/desi
 import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
+import type { ImageSources } from "../designs/block-media.ts";
 import { nested } from "../designs/edit.ts";
 import type { DesignStore } from "../designs/store.ts";
 import type { DesignWriter } from "../designs/writer.ts";
@@ -22,7 +23,7 @@ export interface DesignRouteDeps {
   decided(row: ActionDecision): void;
 }
 
-export interface DesignInternalContext {
+export interface DesignInternalContext extends ImageSources {
   method: string;
   path: string;
   res: ServerResponse;
@@ -87,8 +88,8 @@ export function createDesignRoutes({ store, writer, bot, chat, fromOutside, deci
     if (!written) return refuse(400, "code is the block of JavaScript to run.");
     const code = redactSecretsInText(written);
     const name = text(body.name);
-    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, name: name && redactSecretsInText(name), code, active: ctx.active });
-    if (!drawn.ok) return refuse(drawn.status, drawn.error);
+    const drawn = await writer.draw({ botId: ctx.botId, threadId: ctx.threadId, designId, name: name && redactSecretsInText(name), code, sources: ctx, active: ctx.active });
+    if (!drawn.ok) return refuse(drawn.status, `${drawn.error}${code === written ? "" : MASKED_NOTE}`);
     if (drawn.card?.added) ctx.authored(drawn.card.messageId);
     const what = `${JSON.stringify(drawn.name)} (${drawn.id}) ${drawn.card ? "is now at" : "wasn't changed and is still at"} revision ${drawn.revision}.`;
     return ctx.json(ctx.res, 200, { text: `${what}${drawn.said && `\n${drawn.said}`}${code === written ? "" : MASKED_NOTE}` });
