@@ -6,6 +6,7 @@ import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { movePlan, notYetTold, staysBehindSchema } from "../device-move/stays-behind.ts";
 import type { ApprovedLists } from "../home/home.ts";
+import type { HomeIndex } from "../home-index/device.ts";
 import type { BotRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -22,11 +23,12 @@ function merged(lists: ApprovedLists): StaysBehind[] {
   return [...all].map(([kind, names]) => ({ kind, names: [...names].sort() }));
 }
 
-export function createHomePlan({ link, bots, staysBehind, approvedFor }: {
+export function createHomePlan({ link, bots, staysBehind, approvedFor, index }: {
   link: Pick<DeviceLink, "devices" | "call" | "handle">;
   bots(): readonly BotRecord[];
   staysBehind(bot: BotRecord, deviceId: string, joinsMainBot: boolean): Promise<StaysBehind[]>;
   approvedFor(home: string): ApprovedLists;
+  index(): Pick<HomeIndex, "lastRead" | "gap">;
 }): { planFor(home: string): Promise<PlannedHome>; routes: RouteHandler } {
   const mainBot = () => bots().find((bot) => bot.defaultBot && !defaultBotPerson(bot) && bot.movedTo?.state !== "moved");
   const leaves = async (home: string, joins: boolean) => {
@@ -35,6 +37,13 @@ export function createHomePlan({ link, bots, staysBehind, approvedFor }: {
   };
   link.handle(mainBotHere, async () => ({ here: Boolean(mainBot()) }));
   link.handle(mainBotLeaves, ({ home, joins }) => leaves(home, joins));
+
+  function unread(device: { id: string; name: string }): Array<{ device: string; name: string | null; list: StaysBehind[] }> {
+    const view = index().gap() ? null : index().lastRead();
+    const known = view?.devices.some(({ id }) => id === device.id);
+    const main = view?.bots.find((row) => row.owner === device.id && row.defaultBot && !defaultBotPerson(row));
+    return known && !main ? [] : [{ device: device.id, name: main?.name ?? null, list: [{ kind: "unreadList", names: [device.name] }] }];
+  }
 
   async function planFor(home: string): Promise<PlannedHome> {
     const target = link.devices().find((device) => device.id === home);
@@ -45,16 +54,17 @@ export function createHomePlan({ link, bots, staysBehind, approvedFor }: {
     } catch {
       return { status: 502, error: `${target.name} did not answer, so Home did not change.` };
     }
-    const others = link.devices().filter((device) => device.id !== target.id && (device.self || device.online));
+    const others = link.devices().filter((device) => device.id !== target.id);
     const answers = await Promise.all(others.map(async (device) => {
       const answer = await (device.self ? leaves(target.id, joins) : link.call(device.id, mainBotLeaves, { home: target.id, joins }, { timeoutMs: ANSWER_MS }).catch(() => null));
-      return answer?.name ? [{ device: device.id, name: answer.name, list: answer.staysBehind }] : [];
+      if (!answer) return unread(device);
+      return answer.name ? [{ device: device.id, name: answer.name, list: answer.staysBehind }] : [];
     })).then((found) => found.flat());
     const lists: ApprovedLists = Object.fromEntries(answers.map(({ device, list }) => [device, list]));
     const approved = approvedFor(target.id);
     const needsYes = answers.some(({ device, list }) => notYetTold(list, approved[device] ?? []).length > 0);
     const { staysBehind, confirm } = movePlan(merged(lists));
-    return { lists, plan: { staysBehind, moves: joins ? null : answers[0]?.name ?? null, ...(needsYes ? { confirm } : {}) } };
+    return { lists, plan: { staysBehind, moves: joins ? null : answers.find(({ name }) => name)?.name ?? null, ...(needsYes ? { confirm } : {}) } };
   }
 
   return {

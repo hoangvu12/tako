@@ -6,7 +6,7 @@ import { api, type Bot } from "@/state/store";
 import { ApiError } from "@/state/api";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
 import type { HomeView } from "../../../../packages/shared/home";
-import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
+import { NOT_CHECKED, SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type HomePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
 
 export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | undefined): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);
@@ -55,6 +55,7 @@ function confirmStaysBehind(items: StaysBehind[], device: string, words: Pick<Co
         <div className="mt-2 flex max-h-[50vh] flex-col gap-4 overflow-y-auto">
           <StaysBehindGroup heading={t("server.moves.stops")} kinds={STOPS_WORKING} items={items} />
           <StaysBehindGroup heading={t("moveDevice.setUpAgainOn", { device })} kinds={SET_UP_AGAIN} items={items} />
+          <StaysBehindGroup heading={t("server.moves.notChecked")} kinds={NOT_CHECKED} items={items} />
         </div>
       </>
     ),

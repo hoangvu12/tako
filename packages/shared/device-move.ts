@@ -1,6 +1,7 @@
-export const STOPS_WORKING = ["messenger", "webhook", "room", "roomRoutine", "job", "wait", "otherWait", "toolServer", "macControl"] as const;
-export const SET_UP_AGAIN = ["model", "botApi", "browser", "phone", "folder", "computer", "command", "customAccess", "instructions", "skill", "task", "ownSettings"] as const;
-export type StaysBehindKind = (typeof STOPS_WORKING | typeof SET_UP_AGAIN)[number];
+export const STOPS_WORKING = ["messenger", "webhook", "room", "roomRoutine", "job", "wait", "otherWait", "limitTurn", "laterRun", "toolServer", "macControl"] as const;
+export const SET_UP_AGAIN = ["model", "botApi", "browser", "phone", "folder", "signInFile", "link", "computer", "command", "customAccess", "instructions", "skill", "task", "ownSettings"] as const;
+export const NOT_CHECKED = ["unreadList"] as const;
+export type StaysBehindKind = (typeof STOPS_WORKING | typeof SET_UP_AGAIN | typeof NOT_CHECKED)[number];
 
 /** `names`: what each is called, or empty for a kind a bot has only one of. */
 export interface StaysBehind { kind: StaysBehindKind; names: string[] }

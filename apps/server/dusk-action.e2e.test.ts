@@ -85,16 +85,19 @@ describe("tako_action", () => {
     expect((await ownBots(laptopC)).find((bot) => bot.id === scout.id)).toMatchObject({ browser: true });
   }, 120_000);
 
-  it("shows what the main bot leaves behind on the card that asks to change Home, and changes nothing when the person says no", async () => {
-    expect((await api(serverA, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: duskBot.id })).status).toBeLessThan(300);
-    const turn = duskBotTurn("T30-HOME", [{ tool: "tako_action", arguments: { action: "home.set", input: { home: laptopC.id } }, expectError: true }]);
+  it.each(["ask", "full"])("shows what the main bot leaves behind on the card that asks to change Home, and changes nothing when the person says no, at %s access", async (approvalMode) => {
+    const access = async (mode: string) => expect((await api(serverA, "PATCH", `/api/bots/${duskBot.id}`, { approvalMode: mode, applyToAllThreads: true })).status).toBe(200);
+    await access(approvalMode);
+    expect((await api(serverA, "POST", "/api/webhooks", { name: `Garden ${approvalMode}`, prompt: "Read it.", botId: duskBot.id })).status).toBeLessThan(300);
+    const turn = duskBotTurn(`T30-HOME-${approvalMode}`, [{ tool: "tako_action", arguments: { action: "home.set", input: { home: laptopC.id } }, expectError: true }]);
     await expect.poll(openCard, { timeout: 60_000 }).toBeDefined();
     const card = (await openCard())!;
     expect(card.subtitle).toContain("device: laptop-c");
-    expect(card.subtitle).toContain("Webhooks (Garden sensor)");
+    expect(card.subtitle).toMatch(new RegExp(`Webhooks \\(.*Garden ${approvalMode}`, "u"));
     expect((await api(serverA, "POST", `/api/threads/${duskBot.threadId}/respond`, { requestId: card.requestId, behavior: "deny" })).status).toBeLessThan(300);
     expect((await turn)[0]).toContain("did not allow this");
     expect((await api(serverA, "GET", "/api/home")).body.home).toBe(serverA.id);
+    await access("ask");
   }, 120_000);
 
   it("renames a thread on another Device at once, with no card", async () => {

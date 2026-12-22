@@ -1,7 +1,7 @@
 import { runsOn } from "../bot-moves.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import type { Store } from "../store.ts";
-import { startReceiving, type ReceiveDeps } from "./receive.ts";
+import { createDeviceMoveReceiver, type ReceiveDeps } from "./receive.ts";
 import { forgetBotAccounts } from "../connector-account-choice.ts";
 import { leaveForGood } from "./moved-out.ts";
 import { revokeLeftOverSessions } from "./self-api.ts";
@@ -15,8 +15,9 @@ export function createDeviceMoves(deps: Omit<SendDeps, "link"> & Omit<ReceiveDep
     if (change.type === "bot.deleted") deps.movedOut.remove(change.botId);
     if (change.type === "bot.deleted" || change.type === "bot.left") forgetBotAccounts(change.botId, deps.dataDir);
   });
-  startReceiving(deps);
-  return createDeviceMoveSender(deps);
+  const receiver = createDeviceMoveReceiver(deps);
+  const { routes, moveDuskTo, start } = createDeviceMoveSender(deps);
+  return { routes, moveDuskTo, start: () => { receiver.start(); start(); } };
 }
 
 export function botRunsHere(store: Pick<Store, "ownBot">, deviceId: string): (botId: string) => boolean {

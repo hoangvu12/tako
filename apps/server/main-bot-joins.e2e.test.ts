@@ -41,7 +41,7 @@ const moveState = async () => (await ok(serverA, "GET", `/api/device-moves/${old
 
 beforeAll(async () => {
   process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["home", "server-a", "laptop-c"], { scripted: true, wires: true });
+  linked = await launchLinkedServers(["home", "server-a", "laptop-c"], { scripted: true, wires: true, env: { DUSK_TEST_MOVE_UNANSWERED_MS: "5000" } });
   [home, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
   [[main], [old]] = await Promise.all([mainBots(home), mainBots(serverA)]) as [[typeof main], [typeof old]];
 }, 120_000);
@@ -102,11 +102,17 @@ it("hands an old main bot's routines, waits and memory to the main bot on Home o
   const answerArrives = linked.wires[0]!.replaceAnswer(({ route }) => route === "bot-move-join", { status: 504, error: "Too slow." });
   await home.stop();
   await home.start();
-  await expect.poll(() => routines(home), POLL).toEqual({ "Seeds on": { bot: main.id, on: true }, "Seeds off": { bot: main.id, on: false } });
+  await expect.poll(async () => Object.keys(await routines(home)).length, POLL).toBe(2);
+  expect(await routines(home)).toEqual({ "Seeds on": { bot: main.id, on: false }, "Seeds off": { bot: main.id, on: false } });
   expect((await mainBots(serverA)).map((bot) => bot.id)).toEqual([old.id]);
-  expect((await routines(serverA))["Seeds on"]).toEqual({ bot: old.id, on: false });
+  await expect.poll(() => routines(home), POLL).toEqual({});
+  await expect.poll(() => existsSync(inFolder(home, main.id, "From server-a")), POLL).toBe(false);
+  expect({ routines: await routines(serverA), waits: await waits(serverA), memory: await memory(serverA, old.id) }).toEqual(before);
   answerArrives();
+  await home.stop();
+  await home.start();
   for (const server of [serverA, laptopC]) await expect.poll(() => mainBots(server), POLL).toEqual([]);
+  await expect.poll(() => routines(home), POLL).toEqual({ "Seeds on": { bot: main.id, on: true }, "Seeds off": { bot: main.id, on: false } });
 
   expect(await routines(serverA)).toEqual({});
   const folder = "From server-a";

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { writeFileAtomic } from "../atomic.ts";
 import { ACCOUNT_ID } from "../connector-account-pick.ts";
 import { readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
+import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
 import { carriedCapSchema, type Spend } from "../spend.ts";
@@ -29,6 +30,8 @@ export const parcelSchema = z.object({
   routines: z.record(z.string(), z.object({ cap: carriedCapSchema, pause: pause.nullable() })),
   waits: z.array(waitRecordSchema),
   waitsLeft: z.array(waitRecordSchema),
+  heldTurns: z.array(z.unknown()),
+  heldTurnsLeft: z.array(z.string()),
   ledger: z.unknown(),
 });
 export type Parcel = z.infer<typeof parcelSchema>;
@@ -40,6 +43,8 @@ export interface ParcelDeps {
   routines(): Pick<RoutineManager, "listRoutines"> | null;
   waits(): Pick<WaitManager, "all" | "adoptArrived" | "closeCardAsCancelled"> | null;
   waitTravels(wait: WaitRecord, deviceId: string): boolean;
+  heldTurns: Pick<LimitHold, "waitingOf" | "adopt">;
+  enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   spend: Pick<Spend, "carriedCap" | "keepCarriedCap">;
   routineGuard: Pick<RoutineGuard, "pauseOf" | "keepPause">;
   threadComputers(): { of(botId: string): Record<string, string>; keep(botId: string, choices: Record<string, string>): void };
@@ -61,7 +66,9 @@ export function createParcels(deps: ParcelDeps) {
     }
   };
   return {
-    pack(botId: string, deviceId: string): Parcel {
+    async pack(botId: string, deviceId: string): Promise<Parcel> {
+      const ready = await deps.enginesReady(deviceId);
+      const held = deps.heldTurns.waitingOf(botId);
       const bot = deps.store.ownBot(botId)!;
       const waits = (deps.waits()?.all() ?? []).filter((wait) => wait.botId === botId);
       return parcelSchema.parse({
@@ -74,10 +81,12 @@ export function createParcels(deps: ParcelDeps) {
           .map(({ id }) => [id, { cap: deps.spend.carriedCap("routine", id, deps.deviceId), pause: deps.routineGuard.pauseOf(id) }])),
         waits: waits.filter((wait) => deps.waitTravels(wait, deviceId)),
         waitsLeft: waits.filter((wait) => !deps.waitTravels(wait, deviceId)),
+        heldTurns: held.filter((turn) => ready.has(turn.engine)),
+        heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),
       });
     },
-    unpack(botId: string, raw: string): void {
+    unpack(botId: string, raw: string): Parcel {
       const parcel = parcelSchema.parse(JSON.parse(raw));
       deps.store.patchBot(botId, parcel.fields as Partial<BotRecord>);
       parcel.files.forEach((text, index) => {
@@ -91,8 +100,12 @@ export function createParcels(deps: ParcelDeps) {
       deps.spend.keepCarriedCap("bot", botId, parcel.cap, deps.deviceId);
       keepRoutineLimits(parcel.routines);
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
+      return parcel;
+    },
+    startWaiting(parcel: Parcel): void {
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
+      deps.heldTurns.adopt(parcel.heldTurns, parcel.heldTurnsLeft);
     },
     takeOver({ id: botId, threadId }: Pick<BotRecord, "id" | "threadId">, { routines, waits }: Pick<Parcel, "routines" | "waits">): void {
       keepRoutineLimits(routines);

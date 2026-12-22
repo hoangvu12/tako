@@ -417,6 +417,12 @@ export class RoutineManager {
     return run ? cloneRun(run) : null;
   }
 
+  queuedRuns(botId: string): { startSoon: boolean; startLater: string[] } {
+    const queued = this.runs.filter((run) => run.botId === botId && run.status === "queued");
+    const later = queued.filter((run) => (run.retryAt ?? 0) > this.now() && (run.againOf || run.retried === "usage_limit"));
+    return { startSoon: queued.length > later.length, startLater: [...new Set(later.map((run) => run.routineName))] };
+  }
+
   activeBotRunForBot(botId: string): RoutineRun | null {
     const run = this.runs.find(
       (candidate) => candidate.target === "bot" &&

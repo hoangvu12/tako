@@ -1,4 +1,5 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it } from "vite-plus/test";
 
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
@@ -87,14 +88,57 @@ it("refuses every change to a bot from its last copy until it lives on the other
 
 it("takes changes again as soon as the move has failed", async () => {
   const { bot, routine } = await botWithItsThings("Wren");
-  lettingThrough.push(linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 409, error: "Not now." }));
-  const letPartsThrough = linked.wires[1]!.hold(({ route }) => route === "bot-move-part");
-  lettingThrough.push(letPartsThrough);
+  const answersAgain = linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 503, error: "Gone." });
+  lettingThrough.push(answersAgain);
   await startMove(bot.id);
   await expect.poll(async () => (await botOn(laptopC, bot.id)).movedTo?.state, POLL).toBe("moving");
   expect(await api(laptopC, "PATCH", `bots/${bot.id}`, { name: "Renamed" })).toEqual(refused("Wren"));
 
-  letPartsThrough();
+  lettingThrough.push(linked.wires[1]!.answerInstead(({ route }) => route === "bot-move-done", { status: 409, error: "Not now." }));
+  answersAgain();
   await expect.poll(() => moveState(laptopC, bot.id), POLL).toBe("failed");
   for (const [method, path, body] of writesTo(bot, routine)) expect((await api(laptopC, method, path, body)).status, path).toBeLessThan(300);
 }, 240_000);
+
+it("tells a background job when its message can't be taken during a move, and moves the messages it already took", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Siskin" });
+  const file = (name: string) => join(laptopC.dataDir, `${name}.fixture`);
+  const waitsFor = (name: string) => `while [ ! -f ${file(name)} ]; do sleep 0.1; done`;
+  const command = [
+    waitsFor("working"), "dusk-notify --tell 'Shelf one is full'", `touch ${file("told")}`,
+    waitsFor("moving"), `dusk-notify --tell 'Shelf two is full' 2> ${file("tell-answer")}; echo $? >> ${file("tell-answer")}`,
+    `dusk-notify 'Shelf three is full' 2> ${file("wake-answer")}; echo $? >> ${file("wake-answer")}`, `touch ${file("answered")}`, "sleep 300",
+  ].join("; ");
+  writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [
+    { key: "start", match: ["Watch the shelves"], reply: "Watching.", steps: [{ tool: "list_waits", arguments: {} }, { tool: "background_job", arguments: { action: "start", label: "Shelves", command } }] },
+    { key: "long", match: ["Count slowly"], reply: "Counted.", steps: [{ tool: "list_waits", arguments: {}, delayMs: 8_000 }] },
+  ] } }));
+  await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Watch the shelves" });
+  await expect.poll(() => said(laptopC, bot.threadId), POLL).toContain("Watching.");
+  await expect.poll(async () => (await botOn(laptopC, bot.id)).busy, POLL).toBe(false);
+  await ok(laptopC, "POST", `bots/${bot.id}/messages`, { text: "Count slowly" });
+  await expect.poll(async () => (await botOn(laptopC, bot.id)).busy, POLL).toBe(true);
+  writeFileSync(file("working"), "");
+  await expect.poll(() => existsSync(file("told")), POLL).toBe(true);
+  expect(await said(laptopC, bot.threadId)).not.toContain("Shelf one is full");
+
+  const letDoneThrough = linked.wires[1]!.hold(({ route }) => route === "bot-move-done");
+  lettingThrough.push(letDoneThrough);
+  const alreadyPassed = linked.wires[1]!.passed.filter(({ route }) => route === "bot-move-done").length;
+  await startMove(bot.id);
+  await expect.poll(() => linked.wires[1]!.passed.filter(({ route }) => route === "bot-move-done").length, POLL).toBeGreaterThan(alreadyPassed);
+  writeFileSync(file("moving"), "");
+  await expect.poll(() => existsSync(file("answered")), POLL).toBe(true);
+  for (const answer of ["tell-answer", "wake-answer"]) expect(readFileSync(file(answer), "utf8")).toBe("dusk-notify: Siskin is moving to desktop-f. It's ready there in a moment.\n1\n");
+
+  letDoneThrough();
+  await expect.poll(() => moveState(laptopC, bot.id), POLL).toBe("moved");
+  expect(await said(desktopF, bot.threadId)).toEqual(expect.arrayContaining(["Counted.", "Shelf one is full"]));
+}, 180_000);
+
+it("names a run an automation set for later before the move", async () => {
+  const { bot, routine } = await botWithItsThings("Dunnock");
+  writeFileSync(laptopC.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "again", match: ["Say good morning"], reply: "Good morning.", steps: [{ tool: "trigger", arguments: { action: "again", in_minutes: 60 } }] }] } }));
+  await ok(laptopC, "POST", `routines/${routine.id}/run`);
+  await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).staysBehind, POLL).toEqual([{ kind: "laterRun", names: ["Morning note"] }]);
+}, 120_000);

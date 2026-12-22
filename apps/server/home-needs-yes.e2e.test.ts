@@ -33,7 +33,10 @@ it("keeps a main bot that was offline when Home changed where it is until the pe
   const [old] = await mainBots(serverA);
   expect((await api(serverA, "POST", "webhooks", { name: "Garden sensor", prompt: "Read it.", botId: old.id })).status).toBeLessThan(300);
   await serverA.stop();
-  expect((await api(deskA, "PUT", "home", { home: deskA.id })).status).toBe(200);
+  const unread = await api(deskA, "PUT", "home", { home: deskA.id });
+  expect(unread).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "unreadList", names: ["server-a"] }], confirm: expect.any(String) } });
+  expect((await api(deskA, "GET", "home")).body.home).toBeNull();
+  expect((await api(deskA, "PUT", "home", { home: deskA.id, confirm: unread.body.confirm })).status).toBe(200);
   await serverA.start();
 
   await expect.poll(() => asks(old.threadId), POLL).toEqual([expect.stringContaining("Webhooks (Garden sensor)")]);

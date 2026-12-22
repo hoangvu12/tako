@@ -128,7 +128,7 @@ describe.skipIf(process.platform === "win32")("what a bot may use, while it move
     await deletedForReal(laptopC, bot);
   }, 120_000);
 
-  it("starts nothing on the device it comes back to until all of it has arrived, then finishes on the next try", async () => {
+  it("stays where it was when the device it comes back to can't take in all of it, starts nothing there, and moves on the next try", async () => {
     const bot = await botWithSecret(laptopC, "Dunlin");
     expect((await api(laptopC, "PUT", "/api/connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id })).status).toBe(200);
     const { webhook, credential } = (await api(laptopC, "POST", "/api/webhooks", { name: "Dunlin form", prompt: "Read it.", botId: bot.id })).body;
@@ -144,13 +144,15 @@ describe.skipIf(process.platform === "win32")("what a bot may use, while it move
     rmSync(choices, { force: true });
     mkdirSync(choices);
     await startMove(bot, home, laptopC);
-    await expect.poll(() => JSON.parse(readFileSync(join(laptopC.dataDir, "device-moves-in.json"), "utf8"))[bot.id]?.state, POLL).toBe("done");
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
-    expect(await livesOn(laptopC, bot)).toBe(false);
-    expect(await starters()).toEqual({ message: 409, webhook: false, routine: false });
+    const moveState = async () => (await api(home, "GET", `/api/device-moves/${bot.id}`)).body.move?.state;
+    await expect.poll(moveState, POLL).toBe("failed");
+    await expect.poll(() => hasCopy(laptopC, bot), POLL).toBe(false);
+    expect(await livesOn(home, bot)).toBe(true);
+    expect(await starters()).toEqual({ message: 409, webhook: false, routine: undefined });
     expect((await post("early")).status).not.toBe(202);
     rmSync(choices, { recursive: true });
-    await expect.poll(async () => (await api(home, "GET", `/api/device-moves/${bot.id}`)).body.move?.state, POLL).toBe("moved");
+    await startMove(bot, home, laptopC);
+    await expect.poll(moveState, POLL).toBe("moved");
     expect(await livesOn(laptopC, bot)).toBe(true);
     expect(await starters()).toEqual({ message: 202, webhook: true, routine: true });
     expect((await post("late")).status).toBe(202);

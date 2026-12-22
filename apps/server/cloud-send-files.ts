@@ -41,7 +41,7 @@ export function movedFilePath(path: string): boolean {
 }
 
 const hashes = new Map<string, string>();
-async function fileSha256(full: string, size: number, mtimeMs: number): Promise<string> {
+export async function fileSha256(full: string, size: number, mtimeMs: number): Promise<string> {
   const key = `${full}\0${size}\0${mtimeMs}`;
   const known = hashes.get(key);
   if (known) return known;
