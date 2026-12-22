@@ -3,11 +3,15 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { DESIGN_PROPERTIES, type DesignProperty } from "../../../packages/shared/design/properties.ts";
+import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
 import { runBlock } from "./block.ts";
-import { fits } from "./check.ts";
+import { isProperty } from "./check.ts";
+import { SHORTHANDS } from "./shorthands.ts";
 
 const guide = readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "design", "commands.md"), "utf8");
+const ON = new Map([
+  ["screen frame text", "all"], ["frame text", "all but Screens"], ["screen frame", "frames"], ["frame", "frames but Screens"], ["text", "texts"], ["text innerText", "texts and inner texts"],
+]);
 
 it("the command guide's examples run, one after another, on one Design", async () => {
   let design: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Habits", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
@@ -20,12 +24,22 @@ it("the command guide's examples run, one after another, on one Design", async (
   }
   expect(design.screens.map((id) => design.nodes[id]!.name)).toEqual(["Today", "Habit", "Progress"]);
   expect(design.nodes[design.screens[0]!]!.children!.map((id) => design.nodes[id]!.text ?? design.nodes[id]!.name)).toEqual(["Good morning", "Piano", "Read 20 pages"]);
-  const node = /## A node\n\n```js\n([\s\S]*?)```/.exec(guide)![1];
-  expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert("canvas", ${node!.trim()});`, now: 3 })).toMatchObject({ ok: true });
+  for (const [, node] of guide.slice(0, guide.indexOf("## Examples")).matchAll(/```js\n([\s\S]*?)```/g)) {
+    expect(await runBlock({ design: Buffer.from(JSON.stringify(design)), code: `Insert(Get()[0].id, ${node!.trim()});`, now: 3 }), node).toMatchObject({ ok: true });
+  }
 });
 
-it("the command guide says which nodes take each property", () => {
-  const documented = Object.fromEntries([...guide.matchAll(/^\| `(\w+)` \| .+? \| (\w+) \|/gm)].map((row) => [row[1], row[2]]));
-  const taken = (property: DesignProperty) => fits(property, "text") ? (fits(property, "frame") ? "all" : "texts") : fits(property, "frame") ? "frames" : "Screens";
-  expect(documented).toEqual(Object.fromEntries((Object.keys(DESIGN_PROPERTIES) as DesignProperty[]).map((property) => [property, taken(property)])));
+it("the command guide has the check's own list: every property, what it accepts and which nodes take it", () => {
+  const documented = [...guide.matchAll(/^\| `(\w+)` \| (.+?) \| ([\w ]+) \|/gm)].map((row) => row.slice(1));
+  const accepts = (kind: DesignValueKind) => (typeof kind === "string" ? kind : kind.map((word) => `\`${word}\``).join(", "));
+  const taken = (property: DesignProperty) => ON.get(DESIGN_PROPERTY_PLACES[property].join(" "));
+  expect(documented).toEqual((Object.keys(DESIGN_PROPERTIES) as DesignProperty[]).map((property) => [property, accepts(DESIGN_PROPERTIES[property]), taken(property)]));
+  const kinds = [...guide.matchAll(/^- \*\*(\w+)\*\*: (.+)$/gm)].map((row) => row.slice(1));
+  expect(Object.fromEntries(kinds)).toEqual(DESIGN_VALUE_KINDS);
+});
+
+it("the command guide names every other CSS name that is taken", () => {
+  const others = /These CSS names work as well, and `Get` returns them under the names above: ([\s\S]*?)\./.exec(guide)![1]!;
+  const named = [...others.matchAll(/`(\w+)`/g)].map(([, name]) => name!);
+  expect(named.sort()).toEqual([...SHORTHANDS.keys()].filter((name) => !isProperty(name)).sort());
 });
