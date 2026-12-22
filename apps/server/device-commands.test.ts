@@ -47,7 +47,7 @@ const SECRETS = { "⟦dusk:TOKEN:0123456789abcdef⟧": { value: "fake-device-val
 beforeAll(() => {
   scratch = mkdtempSync(join(tmpdir(), "dusk-device-commands-"));
   const entry = device("this-device").get(runCommandRoute.name)!;
-  run = (input) => entry.handler(runCommandRoute.input.parse(input), { id: "caller", address: "127.0.0.1", reachedAt: "127.0.0.1" }).then((output) => runCommandRoute.output.parse(output));
+  run = (input) => entry.handler(runCommandRoute.input.parse(input), { id: "caller", address: "127.0.0.1" }).then((output) => runCommandRoute.output.parse(output));
 });
 
 afterEach(() => vi.useRealTimers());
