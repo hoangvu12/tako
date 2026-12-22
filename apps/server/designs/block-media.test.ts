@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import type { Design, DesignNode } from "../../../packages/shared/design/design.ts";
 import { BUNDLED_FONTS } from "../../../packages/shared/design-drawing/fonts.ts";
 import { decodePng, encodePng } from "../../../scripts/testing/png.ts";
-import { createBlockMedia, IMAGE_BYTES, type BlockMediaDeps } from "./block-media.ts";
+import { createBlockMedia, IMAGE_BYTES, readChatFile, type BlockMediaDeps } from "./block-media.ts";
 import { DesignCards } from "./cards.ts";
 import type { DesignJob } from "./jobs.ts";
 import { KeptFiles } from "./kept-files.ts";
@@ -56,11 +56,11 @@ const pictureOf: typeof drawPicture = (design, options) => drawPicture(design, {
 
 function writerWith(deps: Partial<BlockMediaDeps> = { web: { allow: () => true }, fontsFrom: `${link}/npm/` }) {
   const jobOf = (botId: string, threadId: string): DesignJob => ({ botId, chat: threadId, askedIn: undefined, drawing: new Set(), endsAs: "done" });
-  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, append: () => "m1", patch: () => undefined });
+  const cards = new DesignCards({ store, pictureOf, jobOf, cardsOf: () => [], jobEnded: () => undefined, during: (_botId, work) => work(), append: () => "m1", patch: () => undefined });
   return createDesignWriter({ store, cards, files, media: createBlockMedia({ files, imageLook, ...deps }), broadcast: () => undefined });
 }
 
-const CALL = { botId: "ada", threadId: "t1", active: () => true, sources: { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null } };
+const CALL = { botId: "ada", threadId: "t1", active: () => true, readFile: (path: string) => readChatFile(path, { folders: async () => ({ roots: [folder], vmWorkspace: null }), openAttachment: async () => null }) };
 
 const draw = (code: string, designId?: string, writer = writerWith()): Promise<DrawResult> =>
   writer.draw({ ...CALL, designId, name: designId ? undefined : "Shop", code });

@@ -1,6 +1,6 @@
 import type { Design, DesignSummary } from "../../../packages/shared/design/design.ts";
 import type { DesignFrame } from "../../../packages/shared/design/live.ts";
-import type { BlockMedia, ImageSources, Uncopied } from "./block-media.ts";
+import type { BlockMedia, ReadFile, Uncopied } from "./block-media.ts";
 import { NotCopied } from "./block-media.ts";
 import { runBlock, type NodeOrWholeDesign } from "./block.ts";
 import type { DesignCards } from "./cards.ts";
@@ -14,11 +14,12 @@ const NAME_TOO_LONG = `The name is longer than ${NAME_MAX} characters.`;
 export interface DrawCall {
   botId: string;
   threadId: string;
+  helper?: string;
   designId?: string;
   name?: string;
   copyOf?: Design;
   code: string;
-  sources: ImageSources;
+  readFile: ReadFile;
   active(): boolean;
 }
 
@@ -60,7 +61,7 @@ export function createDesignWriter({ store, cards, files, media, broadcast }: De
     const nameBefore = store.summary(botId, id)?.name;
     const summary = store.save(botId, change.design, { id, name: drawn.name, revision: drawn.revision, updatedAt: now, screens: change.screens.length });
     broadcast({ kind: "design.changed", botId, design: summary, change: change.live, by: { threadId } });
-    const card = cards.drew(threadId, botId, { ...drawn, ...change, id });
+    const card = cards.drew(call.helper ?? threadId, botId, { ...drawn, ...change, id });
     if (nameBefore && nameBefore !== drawn.name) cards.rename(id, drawn.name);
     return { ...drawn, id, card, stored: change.design, touched: change.touched };
   }
@@ -85,7 +86,7 @@ export function createDesignWriter({ store, cards, files, media, broadcast }: De
       const drawn = await runOnce();
       if (!("uncopied" in drawn)) return drawn;
       try {
-        Object.assign(copies, await media.copy(botId, drawn.uncopied, call.sources));
+        Object.assign(copies, await media.copy(botId, drawn.uncopied, call.readFile));
       } catch (error) {
         if (!(error instanceof NotCopied)) throw error;
         return refused(400, `Nothing was changed. ${error.message}`);

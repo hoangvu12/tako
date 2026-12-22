@@ -14,10 +14,12 @@ export interface Uncopied {
   fontFiles: string[];
 }
 
-export interface ImageSources {
+export interface ChatFiles {
   folders: BotFolders;
   openAttachment(path: string): Promise<OpenedMessageFile | null>;
 }
+
+export type ReadFile = (path: string) => Promise<Buffer>;
 
 const MB = 1024 * 1024;
 export const IMAGE_BYTES = 20 * MB;
@@ -52,6 +54,26 @@ function dataOf(type: string, data: string): Buffer {
   try { return Buffer.from(decodeURIComponent(data)); } catch { return Buffer.from(data); }
 }
 
+export async function readChatFile(path: string, { folders, openAttachment }: ChatFiles): Promise<Buffer> {
+  let opened = await openAttachment(path);
+  try {
+    if (!opened) {
+      const { roots, vmWorkspace } = await folders();
+      opened = await openMessageFile(await botFileSource(path, folders), vmWorkspace ? [vmWorkspace, ...roots] : roots);
+    }
+  } catch (error) {
+    const { status, message } = error as Error & { status?: number };
+    if (!status) throw error;
+    throw new NotCopied(status === 403 ? OUTSIDE : status === 404 ? "there is no such file" : asClause(message));
+  }
+  try {
+    if (opened.bytes > IMAGE_BYTES) throw new NotCopied(tooBig(IMAGE_BYTES));
+    return await opened.handle.readFile();
+  } finally {
+    await opened.handle.close();
+  }
+}
+
 interface Job { what: string; copy(): Promise<void> }
 
 export interface BlockMediaDeps {
@@ -70,30 +92,10 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
     throw new NotCopied(page.refused ? "only a link to a public address, without sign-in details, can be used" : asClause(page.error));
   }
 
-  async function fileBytes(path: string, { folders, openAttachment }: ImageSources): Promise<Buffer> {
-    let opened = await openAttachment(path);
-    try {
-      if (!opened) {
-        const { roots, vmWorkspace } = await folders();
-        opened = await openMessageFile(await botFileSource(path, folders), vmWorkspace ? [vmWorkspace, ...roots] : roots);
-      }
-    } catch (error) {
-      const { status, message } = error as Error & { status?: number };
-      if (!status) throw error;
-      throw new NotCopied(status === 403 ? OUTSIDE : status === 404 ? "there is no such file" : asClause(message));
-    }
-    try {
-      if (opened.bytes > IMAGE_BYTES) throw new NotCopied(tooBig(IMAGE_BYTES));
-      return await opened.handle.readFile();
-    } finally {
-      await opened.handle.close();
-    }
-  }
-
-  function bytesFrom(address: string, sources: ImageSources): Promise<Buffer> {
+  function bytesFrom(address: string, readFile: ReadFile): Promise<Buffer> {
     const data = DATA.exec(address);
     if (data) return Promise.resolve(dataOf(data[1]!, data[2]!));
-    return LINK.test(address) ? download(address, IMAGE_BYTES, IMAGE_TYPES) : fileBytes(address, sources);
+    return LINK.test(address) ? download(address, IMAGE_BYTES, IMAGE_TYPES) : readFile(address);
   }
 
   async function lookAt(bytes: Buffer): Promise<ImageLook & { bytes: Uint8Array; extension: string }> {
@@ -109,8 +111,8 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
     return { ...look, bytes: look.svgAsPng ?? bytes, extension: mime ? EXTENSIONS[mime]! : "png" };
   }
 
-  async function copyImage(botId: string, address: string, sources: ImageSources): Promise<string> {
-    const { bytes, extension, w, h } = await lookAt(await bytesFrom(address, sources));
+  async function copyImage(botId: string, address: string, readFile: ReadFile): Promise<string> {
+    const { bytes, extension, w, h } = await lookAt(await bytesFrom(address, readFile));
     const name = `img_${createHash("sha256").update(bytes).digest("hex").slice(0, 16)}_${w}x${h}.${extension}`;
     files.save(botId, name, bytes);
     return name;
@@ -133,10 +135,10 @@ export function createBlockMedia({ files, imageLook, web, fontsFrom = FONTS_FROM
   }
 
   return {
-    async copy(botId: string, uncopied: Uncopied, sources: ImageSources): Promise<Record<string, string>> {
+    async copy(botId: string, uncopied: Uncopied, readFile: ReadFile): Promise<Record<string, string>> {
       const copies: Record<string, string> = {};
       const left: Job[] = [
-        ...uncopied.images.map((address): Job => ({ what: `The image ${shown(address)}`, copy: async () => { copies[address] = await copyImage(botId, address, sources); } })),
+        ...uncopied.images.map((address): Job => ({ what: `The image ${shown(address)}`, copy: async () => { copies[address] = await copyImage(botId, address, readFile); } })),
         ...uncopied.fontFamilies.map((family): Job => ({ what: `The font ${JSON.stringify(family)}`, copy: () => copySheet(botId, family) })),
         ...uncopied.fontFiles.map((file): Job => ({ what: `The font file ${file}`, copy: () => copyFont(botId, file) })),
       ];

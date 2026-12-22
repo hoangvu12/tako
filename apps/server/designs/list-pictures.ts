@@ -8,10 +8,11 @@ const SIDE_IN_LIST = 320;
 export interface ListPictureDeps {
   store: DesignStore;
   pictureOf: typeof pictureOf;
+  during(botId: string, work: () => Promise<void>): Promise<void>;
   ready(botId: string, design: DesignSummary): void;
 }
 
-export function createListPictures({ store, pictureOf, ready }: ListPictureDeps) {
+export function createListPictures({ store, pictureOf, during, ready }: ListPictureDeps) {
   const inTurn = oneAtATimePerDesign();
 
   async function draw(botId: string, designId: string): Promise<void> {
@@ -32,6 +33,6 @@ export function createListPictures({ store, pictureOf, ready }: ListPictureDeps)
   }
 
   return (botId: string, designId: string): void => {
-    inTurn(designId, () => draw(botId, designId)).catch((error: Error) => console.warn(`designs: no picture of ${designId} for the list: ${error.message}`));
+    during(botId, () => inTurn(designId, () => draw(botId, designId))).catch((error: Error) => console.warn(`designs: no picture of ${designId} for the list: ${error.message}`));
   };
 }

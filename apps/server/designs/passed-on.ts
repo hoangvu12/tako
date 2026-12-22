@@ -1,0 +1,150 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { DUSK_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
+import type { DeviceLink } from "../device-link/link.ts";
+import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { livesOn, type MovedOutEntries } from "../device-move/moved-out.ts";
+import type { McpImage } from "../drivers/agents-call.ts";
+import type { Store } from "../store.ts";
+import { NotCopied, type ReadFile } from "./block-media.ts";
+import type { HelpersElsewhere } from "./helpers-elsewhere.ts";
+import type { Caller, ViewsDeps } from "./views.ts";
+
+const CALL_MS = 5 * 60_000;
+const FILE_MS = 60_000;
+
+const answerSchema = z.object({ status: z.number().int(), body: z.record(z.string(), z.unknown()) });
+const askSchema = z.object({ ask: z.object({ tool: z.literal(DUSK_ACTION_CARD), subject: z.string(), change: z.string() }) });
+
+const designCall = linkRoute("design-call",
+  z.object({
+    callId: z.string().min(1), botId: z.string().min(1), helper: z.string().min(1), threadId: z.string().min(1),
+    body: z.record(z.string(), z.unknown()), asked: z.enum(["allow", "deny", "allowed-by-full-access"]).optional(),
+  }),
+  z.union([answerSchema, askSchema]));
+
+const designCallFile = linkRoute("design-call-file", z.object({ callId: z.string().min(1), path: z.string() }), z.object({ base64: z.string() }));
+
+export type DesignAnswer = z.infer<typeof answerSchema>;
+
+export interface DesignCall extends Caller {
+  helper?: string;
+  where: "own" | "room";
+  body: Record<string, unknown>;
+  readFile: ReadFile;
+  active(): boolean;
+  authored(messageId: string): void;
+  ask(request: AskFirstRequest): Promise<AskFirstOutcome>;
+}
+
+class AskThere extends Error {
+  readonly request: AskFirstRequest;
+  constructor(request: AskFirstRequest) {
+    super(request.subject);
+    this.request = request;
+  }
+}
+
+export interface PassedOnDeps extends Pick<ViewsDeps, "fileUnlessSeen"> {
+  link(): Pick<DeviceLink, "devices" | "call" | "handle">;
+  helpers: Pick<HelpersElsewhere, "started" | "hostedAbove">;
+  chat(botId: string, threadId: string): DesignCall["where"] | null;
+  store: Pick<Store, "ownBot">;
+  movedOut: Pick<MovedOutEntries, "get">;
+  during<T>(botId: string, work: () => Promise<T>): Promise<T>;
+  act(call: DesignCall): Promise<DesignAnswer>;
+}
+
+export const refused = (status: number, error: string): DesignAnswer => ({ status, body: { error } });
+
+export function createPassedOn({ link, helpers, store, movedOut, chat, during, act, fileUnlessSeen }: PassedOnDeps) {
+  const underWay = new Map<string, { to: string; readFile: ReadFile }>();
+  const device = (id: string) => link().devices().find((one) => one.id === id);
+
+  function whyNotHere(botId: string): string | null {
+    if (store.ownBot(botId)) return null;
+    const gone = movedOut.get(botId);
+    return gone ? livesOn(gone, device(gone.to)?.name ?? gone.to) : "That bot is no longer on its device.";
+  }
+
+  async function pass(to: string, input: z.infer<typeof designCall.input>, readFile: ReadFile): Promise<z.infer<typeof designCall.output>> {
+    underWay.set(input.callId, { to, readFile });
+    try {
+      return await link().call(to, designCall, input, { timeoutMs: CALL_MS });
+    } catch (error) {
+      const holder = device(to);
+      if (holder && error instanceof DeviceLinkError && error.status === 404) throw new DeviceLinkError(409, `${holder.name} runs an older Takodachi that has no Designs. It has to be updated there first.`);
+      throw error;
+    } finally {
+      underWay.delete(input.callId);
+    }
+  }
+
+  async function readThere(deviceId: string, callId: string, path: string): Promise<Buffer> {
+    try {
+      return Buffer.from((await link().call(deviceId, designCallFile, { callId, path }, { timeoutMs: FILE_MS })).base64, "base64");
+    } catch (error) {
+      if (!(error instanceof DeviceLinkError)) throw error;
+      throw new NotCopied(error.message.replace(/\.$/, ""));
+    }
+  }
+
+  function withPicturesHere(caller: Caller, answer: DesignAnswer): DesignAnswer {
+    const images = (answer.body.images ?? []) as McpImage[];
+    const files = images.flatMap(({ data }, at) => {
+      const file = fileUnlessSeen(caller, Buffer.from(data, "base64"));
+      return file ? [`\nIf you can't see picture ${at + 1}, open ${file}`] : [];
+    });
+    return files.length ? { ...answer, body: { ...answer.body, text: `${answer.body.text as string}${files.join("")}` } } : answer;
+  }
+
+  return {
+    async passOn({ botId, threadId, body, readFile, ask }: Omit<DesignCall, "where">, holder: string): Promise<DesignAnswer> {
+      const helper = helpers.hostedAbove(threadId);
+      if (!helper) return refused(409, `Your Designs are on ${holder}, and only a chat or thread there, or a thread started from one, can reach them. Put what you have in your answer instead.`);
+      const input = { callId: randomUUID(), botId, helper: helper.threadId, threadId, body };
+      try {
+        let answer = await pass(helper.parentDeviceId, input, readFile);
+        while ("ask" in answer) answer = await pass(helper.parentDeviceId, { ...input, asked: await ask(answer.ask) }, readFile);
+        return withPicturesHere({ botId, threadId }, answer);
+      } catch (error) {
+        if (!(error instanceof DeviceLinkError)) throw error;
+        return refused(502, error.status === 504
+          ? `Your Designs are on ${holder}. ${error.message} It may have done this all the same, so look with read_design before you try again.`
+          : `Not done: your Designs are on ${holder}. ${error.message} Put what you have in your result instead.`);
+      }
+    },
+    serve(): void {
+      link().handle(designCallFile, async ({ callId, path }, caller) => {
+        const call = underWay.get(callId);
+        if (call?.to !== caller.id) throw new DeviceLinkError(409, "that call is over");
+        try {
+          return { base64: (await call.readFile(path)).toString("base64") };
+        } catch (error) {
+          throw error instanceof NotCopied ? new DeviceLinkError(400, error.message) : error;
+        }
+      });
+      link().handle(designCall, async (input, caller) => {
+        const { callId, botId, helper, threadId, body, asked } = input;
+        const started = helpers.started(helper);
+        if (started?.deviceId !== caller.id) throw new DeviceLinkError(403, "This thread wasn't started from there.");
+        const { parent } = started;
+        const readFile: ReadFile = (path) => readThere(caller.id, callId, path);
+        const next = helpers.hostedAbove(parent.threadId);
+        const elsewhere = whyNotHere(botId);
+        if (elsewhere && next) return pass(next.parentDeviceId, { ...input, helper: next.threadId }, readFile);
+        if (elsewhere) throw new DeviceLinkError(409, elsewhere);
+        const where = chat(parent.botId, parent.threadId);
+        if (!where) throw new DeviceLinkError(409, "The chat this thread was started from was deleted.");
+        const ask: DesignCall["ask"] = async (request) => { if (asked) return asked; throw new AskThere(request); };
+        try {
+          return await during(parent.botId, () => during(botId, () => act({ botId, threadId, helper, where, body, readFile, active: () => true, authored: () => {}, ask })));
+        } catch (error) {
+          if (error instanceof AskThere) return { ask: { ...error.request, tool: DUSK_ACTION_CARD } };
+          throw error;
+        }
+      });
+    },
+  };
+}

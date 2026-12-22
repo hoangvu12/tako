@@ -7,22 +7,24 @@ import type { Message, Store } from "../store.ts";
 import { createBlockMedia } from "./block-media.ts";
 import { DesignCards } from "./cards.ts";
 import { createFilesRoute } from "./files-route.ts";
+import { createHelpersElsewhere, type HelpersElsewhereDeps } from "./helpers-elsewhere.ts";
 import { DesignJobs, type DesignJobsDeps } from "./jobs.ts";
 import { KeptFiles } from "./kept-files.ts";
 import { createListPictures } from "./list-pictures.ts";
 import { createOtherBots, type OtherBotsDeps } from "./other-bots.ts";
+import { createPassedOn, type PassedOnDeps } from "./passed-on.ts";
 import { createPicks } from "./picks.ts";
 import { imageLook, pictureOf as drawPicture } from "./picture.ts";
 import { DesignStore } from "./store.ts";
 import { createTidying } from "./tidy.ts";
-import { createViews, type ViewsDeps } from "./views.ts";
+import { createViews } from "./views.ts";
 import { createDesignWriter } from "./writer.ts";
 
-export interface DesignHostDeps extends Pick<DesignRouteDeps, "chat" | "fromOutside" | "decided">, Pick<DesignJobsDeps, "busy" | "hasWorkLeft">, Omit<OtherBotsDeps, "designs">, Pick<ViewsDeps, "fileUnlessSeen"> {
+export interface DesignHostDeps extends Pick<DesignRouteDeps, "fromOutside" | "decided">, Pick<DesignJobsDeps, "busy" | "hasWorkLeft">, Omit<OtherBotsDeps, "designs">, Omit<PassedOnDeps, "helpers" | "act">, HelpersElsewhereDeps {
   dataDir: string;
-  store: DesignJobsDeps["store"] & Pick<Store, "appendMessage" | "patchMessage" | "onChange">;
+  store: DesignJobsDeps["store"] & Pick<Store, "ownBot" | "appendMessage" | "patchMessage" | "onChange">;
   broadcast(frame: DesignFrame): void;
-  cardsOf(designId: string): ReadonlyArray<{ threadId: string; message: Message }>;
+  cardsOf(of: "designId" | "botId", id: string): ReadonlyArray<{ threadId: string; message: Message }>;
   stopped(threadId: string, turnId: string | undefined): boolean;
   keepsDesigns(botId: string): boolean;
   leftWorking: ReadonlyArray<{ threadId: string; message: Message }>;
@@ -38,10 +40,12 @@ export function createDesigns(deps: DesignHostDeps) {
     tidying.plan(frame.botId);
     deps.broadcast(frame);
   };
-  const jobs = new DesignJobs({ store: deps.store, busy: deps.busy, hasWorkLeft: deps.hasWorkLeft, ended: (job) => cards.end(job) });
+  const { during } = deps;
+  const helpers = createHelpersElsewhere(deps);
+  const jobs = new DesignJobs({ store: deps.store, helpers, busy: deps.busy, hasWorkLeft: deps.hasWorkLeft, during, ended: (job) => cards.end(job) });
   const cards = new DesignCards({
-    store: designs, pictureOf, cardsOf: deps.cardsOf, jobOf: (botId, threadId) => jobs.openedOrNew(botId, threadId),
-    jobEnded: createListPictures({ store: designs, pictureOf, ready: (botId, design) => broadcast({ kind: "design.changed", botId, design }) }),
+    store: designs, pictureOf, during, cardsOf: (designId) => deps.cardsOf("designId", designId), jobOf: (botId, threadId) => jobs.openedOrNew(botId, threadId),
+    jobEnded: createListPictures({ store: designs, pictureOf, during, ready: (botId, design) => broadcast({ kind: "design.changed", botId, design }) }),
     append: (threadId, message) => deps.store.appendMessage(threadId, { role: "bot", kind: "design", ...message }).id,
     patch: (threadId, messageId, message) => void deps.store.patchMessage(threadId, messageId, message),
   });
@@ -54,8 +58,10 @@ export function createDesigns(deps: DesignHostDeps) {
     store: designs, cards, files, broadcast,
     media: { copy(botId, ...rest) { tidying.plan(botId); return media.copy(botId, ...rest); } },
   });
-  const { internal, routes } = createDesignRoutes({
-    store: designs, writer, bot, otherBots: createOtherBots({ ...deps, designs }), views: createViews({ dir, fileUnlessSeen: deps.fileUnlessSeen }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
+  const passedOn = createPassedOn({ ...deps, helpers, act: (call) => act(call) });
+  const { act, internal, routes } = createDesignRoutes({
+    store: designs, writer, bot, otherBots: createOtherBots({ ...deps, designs }), passOn: passedOn.passOn,
+    views: createViews({ dir, fileUnlessSeen: (caller, png) => (deps.chat(caller.botId, caller.threadId) ? deps.fileUnlessSeen(caller, png) : null) }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
   });
   const filesRoute = createFilesRoute({ files, bot });
   return {
@@ -66,5 +72,10 @@ export function createDesigns(deps: DesignHostDeps) {
       if (event.type !== "turn.completed" || event.subagentId) return;
       jobs.turnEnded(event.threadId, event.ok && !deps.stopped(event.threadId, event.turnId) ? "done" : "stopped");
     },
+    serveOtherDevices(): void {
+      helpers.serve();
+      passedOn.serve();
+    },
+    handOverCards: (fromBotId: string, toBotId: string): void => cards.handOver(deps.cardsOf("botId", fromBotId), toBotId),
   };
 }
