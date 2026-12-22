@@ -11,7 +11,7 @@ export function ReplyBlocks({ blocks, join, tray, render, chips }: {
   blocks: readonly ReplyBlock[];
   join?: BubbleJoin;
   tray?: ReactNode;
-  render: (text: string) => ReactNode;
+  render: (block: ReplyBlock) => ReactNode;
   /** Grok's tapbacks, riding the last bubble's top corner. */
   chips?: ReactNode;
 }) {
@@ -22,11 +22,11 @@ export function ReplyBlocks({ blocks, join, tray, render, chips }: {
     <div data-reply-blocks className="flex w-full flex-col items-start gap-1">
       {blocks.map((block, index) => {
         const body = block.kind === "table"
-          ? <div key={index} data-reply-table className="my-2 w-full first:mt-0 last:mb-0">{render(block.text)}</div>
+          ? <div key={index} data-reply-table className="my-2 w-full first:mt-0 last:mb-0">{render(block)}</div>
           : (
             <div key={index} data-chat-bubble="simple" data-reacted={index === chipsAt ? "" : undefined} className={cn("w-fit", SIMPLE_BUBBLE_MAX, SIMPLE_BOT_BUBBLE, index === chipsAt && index > 0 && "mt-[26px]",
               joinedCorners("start", { above: index === 0 && Boolean(join?.above), below: index === last && Boolean(join?.below) }))}>
-              {render(block.text)}
+              {render(block)}
               {index === chipsAt && chips}
             </div>
           );

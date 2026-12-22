@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { AttachmentThumbnail, type MessageAttachmentContext, type PreviewImage } from "@/components/AttachmentPreview";
 import { AttachmentPreviewDialog } from "@/components/ImagePreviewDialog";
-import { IMAGE_ROW } from "@/components/ImageRow";
+import { ALBUM_TILE } from "@/components/ImageAlbum";
 import { reservedAspect } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
 import type { Message } from "@/state/store";
@@ -26,7 +26,7 @@ export function ScreenFrame({ threadId, message }: { threadId: string; message: 
   const box = reservedAspect(size);
   return (
     <div className="flex justify-start">
-      <div data-screen-frame style={{ width: `min(100%, ${Math.round(IMAGE_ROW.height * box.ratio)}px)` }}>
+      <div data-screen-frame style={{ width: `min(100%, ${Math.round(ALBUM_TILE * box.ratio)}px)` }}>
         <AttachmentThumbnail image={image} onPreview={() => setOpen(true)} label={t("attach.openFullScreen")} className="rounded-[12px] border-0" />
       </div>
       {open && <AttachmentPreviewDialog image={image} onClose={() => setOpen(false)} />}
