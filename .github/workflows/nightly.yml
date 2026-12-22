@@ -312,9 +312,10 @@ jobs:
         run: |
           HOME="$RUNNER_TEMP/home" bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" \
             xvfb-run -a "release/Takodachi-${{ needs.prepare.outputs.version }}-x86_64.AppImage" --no-sandbox
-      - name: the license is in the packages
+      - name: verify the packages
         working-directory: src
         run: |
+          sudo apt-get install -y --no-install-recommends desktop-file-utils > /dev/null
           python3 .github/nightly/check-license.py --license LICENSE release/linux-unpacked
           node scripts/verify-linux-package.mjs
           dpkg-deb -f "release/Takodachi-${{ needs.prepare.outputs.version }}-amd64.deb" Package Version Maintainer Description
@@ -358,11 +359,16 @@ jobs:
           node scripts/pack-browser-part.mjs --target darwin-arm64 --version "$VERSION"
           pnpm exec electron-builder --config build/electron-builder.yml --mac dmg:arm64 zip:arm64 --publish never \
             -c.mac.identity=- -c.dmg.sign=false
-      - name: start the app
+      - name: install from the dmg and start the app
         working-directory: src
         run: |
-          HOME="$RUNNER_TEMP/home" bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" \
-            release/mac-arm64/Takodachi.app/Contents/MacOS/Takodachi
+          mount=$(hdiutil attach -nobrowse -readonly "release/Takodachi-$VERSION-arm64.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}')
+          ditto "$mount/Takodachi.app" /Applications/Takodachi.app
+          hdiutil detach "$mount"
+          bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" /Applications/Takodachi.app/Contents/MacOS/Takodachi
+      - name: the app's logs
+        if: failure()
+        run: find ~/Library/Logs ~/.duskbot -name '*.log' -exec tail -n 80 {} + 2>/dev/null || true
       - name: the license is in the app
         working-directory: src
         run: |
