@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
@@ -55,8 +55,10 @@ const write = (server: LinkedServer, bot: string, path: string, text: string) =>
 };
 
 async function startMove(bot: string, from: LinkedServer, to: LinkedServer): Promise<void> {
+  await expect.poll(async () => ((await ok(from, "GET", "devices")).devices as any[]).find((device) => device.id === to.id)?.online, POLL).toBe(true);
   const asked = await api(from, "POST", `device-moves/${bot}`, { deviceId: to.id });
-  expect(asked.status === 409 ? await api(from, "POST", `device-moves/${bot}`, { deviceId: to.id, confirm: asked.body.confirm }) : asked).toMatchObject({ status: 202 });
+  const answer = asked.body.confirm ? await api(from, "POST", `device-moves/${bot}`, { deviceId: to.id, confirm: asked.body.confirm }) : asked;
+  expect(answer.status, answer.body.error).toBe(202);
 }
 async function moved(bot: string, from: LinkedServer, to: LinkedServer): Promise<void> {
   await startMove(bot, from, to);
@@ -337,6 +339,9 @@ it("knows every place that holds something of a bot, and brings along what goes 
   writeFileSync(join(laptopC.dataDir, "memory-journal", `${bot.id}.rotated.ndjson.gz`), gzipSync("an earlier change\n"));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
   db.prepare("INSERT INTO library_digests (scope, period, start, end, version, spans, written_at) VALUES (?, 'day', '2026-11-02', '2026-11-02', 1, ?, ?)").run(`bot:${bot.id}`, JSON.stringify([{ text: "Planned the beds.", threadId: bot.threadId }]), AT);
+  const notice = db.prepare("INSERT INTO notification_log (id, at, kind, bot_id, bot_name, thread_id, title, body, for_person, read) VALUES (?, ?, 'done', ?, 'Linnet', ?, 'Linnet', 'The beds are ready.', 'person-1', 1)");
+  notice.run("notice-read", AT, bot.id, bot.threadId);
+  notice.run("notice-of-another-bot", AT, "another-bot", "another-chat");
   db.prepare("INSERT INTO standing_rules (owner, ident, message_id, created_at) VALUES (?, 'never dig on sunday', 'm1', ?)").run(bot.id, AT);
   db.prepare("INSERT INTO memory_facts (id, owner, file, ident, text, learned_at, status, source, trust) VALUES ('fact-forgotten', ?, 'MEMORY.md', 'mint is fine', 'Mint is fine', ?, 'suppressed', 'typed', 'high')").run(bot.id, AT);
   db.close();
@@ -375,9 +380,11 @@ it("knows every place that holds something of a bot, and brings along what goes 
   expect(Object.keys(left).filter((place) => !Object.keys(left[place] as object).length)).toEqual(["messages.db tracked_task_links"]);
   await moved(bot.id, laptopC, desktopF);
   expect(broughtAlong(desktopF, bot.id, chats)).toEqual(left);
+  expect([laptopC, desktopF].map((server) => broughtAlong(server, "another-bot", [])["messages.db notification_log"])).toEqual([[expect.stringContaining("notice-of-another-bot")], []]);
   expect(readdirSync(join(desktopF.dataDir, "bots", bot.id)).filter((name) => name.endsWith(".wal"))).toEqual([]);
   expect(await shows(desktopF)).toEqual(before);
-  expect(goingAlong.filter((place) => !placesHolding(desktopF.dataDir, bot.id, chats).includes(place))).toEqual([]);
+  const placesThere = placesHolding(desktopF.dataDir, bot.id, chats);
+  expect(goingAlong.filter((place) => !placesThere.includes(place))).toEqual([]);
   expect(foldersOf(bot.id).filter((folder) => existsSync(join(laptopC.dataDir, folder)))).toEqual([]);
   expect(await ok(desktopF, "POST", `bots/${bot.id}/documents/${document.id}/restore`, { version: 1 })).toMatchObject({ content: "Water at noon.", version: 3 });
 
@@ -425,6 +432,47 @@ it("keeps what already lay in the bot's places on the new device: in place when 
   expect(held(aside!)).toEqual(left);
   expect((await messagesOn(desktopF, bot.threadId)).filter((message) => JSON.stringify(message).includes(JSON.stringify(aside).slice(1, -1)))).toHaveLength(1);
 }, 240_000);
+
+it.skipIf(process.platform === "win32" || process.getuid?.() === 0)("names the one folder that holds what already lay there, also when the new device could not clear a place at first", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Dunnock" });
+  const documents = join(desktopF.dataDir, "bot-documents");
+  const document = join("bot-documents", bot.id, "d_0123456789ab.json");
+  mkdirSync(dirname(join(desktopF.dataDir, document)), { recursive: true });
+  writeFileSync(join(desktopF.dataDir, document), "{}");
+  const aside = join(desktopF.dataDir, "set-aside-bots");
+  const setAside = () => (existsSync(aside) ? readdirSync(aside) : []).map((name) => join(aside, name)).filter((folder) => existsSync(join(folder, document)));
+  chmodSync(documents, 0o555);
+  try {
+    await startMove(bot.id, laptopC, desktopF);
+    await expect.poll(() => moveState(laptopC, bot.id), POLL).toBe("failed");
+    expect([desktopF.dataDir, ...setAside()].filter((folder) => existsSync(join(folder, document))).length).toBeGreaterThan(0);
+  } finally { chmodSync(documents, 0o755); }
+
+  await moved(bot.id, laptopC, desktopF);
+  const folders = setAside();
+  expect(folders).toHaveLength(1);
+  expect((await messagesOn(desktopF, bot.threadId)).filter((message) => JSON.stringify(message).includes(folders[0]!))).toHaveLength(1);
+}, 240_000);
+
+it("puts everything back after a stop in the middle of setting files aside or of putting them back", async () => {
+  await laptopC.stop();
+  const put = (path: string, text: string) => { mkdirSync(dirname(join(laptopC.dataDir, path)), { recursive: true }); writeFileSync(join(laptopC.dataDir, path), text); };
+  const [settingAside, puttingBack] = ["stopped-setting-aside", "stopped-putting-back"];
+  put(`set-aside-bots/First/workspaces/${settingAside}/plan.txt`, "moved");
+  put(`bot-documents/${settingAside}/d.json`, "not moved yet");
+  put(`workspaces/${puttingBack}/plan.txt`, "back");
+  put(`workspaces/${puttingBack}/beds.txt`, "back too");
+  put(`set-aside-bots/Second/workspaces/${puttingBack}/plan.txt`, "back");
+  put(`set-aside-bots/Second/bot-documents/${puttingBack}/d.json`, "not back yet");
+  const arrival = { from: desktopF.id, state: "arriving", at: AT };
+  put("device-moves-in.json", JSON.stringify({ [settingAside]: { ...arrival, aside: "First" }, [puttingBack]: { ...arrival, aside: "Second", placesCleared: true, puttingBack: true } }));
+  await laptopC.start();
+  await expect.poll(() => JSON.parse(readFileSync(join(laptopC.dataDir, "device-moves-in.json"), "utf8")), POLL).toEqual({});
+  const read = (path: string) => readFileSync(join(laptopC.dataDir, path), "utf8");
+  expect([`workspaces/${settingAside}/plan.txt`, `bot-documents/${settingAside}/d.json`, `workspaces/${puttingBack}/plan.txt`, `workspaces/${puttingBack}/beds.txt`, `bot-documents/${puttingBack}/d.json`].map(read))
+    .toEqual(["moved", "not moved yet", "back", "back too", "not back yet"]);
+  expect(["First", "Second"].filter((name) => existsSync(join(laptopC.dataDir, "set-aside-bots", name)))).toEqual([]);
+}, 120_000);
 
 it("keeps the files of a bot an earlier version moved, on both devices", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Fieldfare" });

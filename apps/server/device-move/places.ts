@@ -44,6 +44,7 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "messages.db library_scopes": "goes along in the parcel",
   "messages.db library_ledger": "goes along in the parcel",
   "messages.db library_digests": "goes along in the parcel",
+  "messages.db notification_log": "goes along in the parcel",
   "messages.db tracked_tasks": "goes along in the parcel",
   "messages.db tracked_task_counters": "goes along in the parcel",
   "messages.db tracked_task_revisions": "goes along in the parcel",
@@ -101,7 +102,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "admin-activity": "stays: what happened on this device",
   decisions: "stays: what happened on this device",
   "job-logs": "stays: what happened on this device",
-  "messages.db notification_log": "stays: what happened on this device",
   ".backups": "stays: what happened on this device",
   "memory-backups": "stays: what happened on this device",
 

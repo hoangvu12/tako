@@ -204,6 +204,9 @@ it("once handed over the bot lives nowhere twice: the old copy is set aside, thr
   await expect.poll(async () => (await heard(laptopC, bot.id)).find((body) => body.startsWith("desktop-f hasn't confirmed yet that Wren started there.")), POLL).toContain(folder);
   expect((await api(laptopC, "PATCH", `bots/${bot.id}`, { name: "Renamed" })).status).toBe(409);
 
+  const unreadable = join(laptopC.dataDir, "set-aside-bots", "An old copy");
+  mkdirSync(unreadable);
+  writeFileSync(join(unreadable, "not-needed-since.json"), "{");
   back();
   await expect.poll(() => livesOn(bot.id), POLL).toEqual(["desktop-f"]);
   await expect.poll(() => heard(laptopC, bot.id), POLL).toContain("Wren started on desktop-f.");
@@ -215,6 +218,7 @@ it("once handed over the bot lives nowhere twice: the old copy is set aside, thr
   expect(readFileSync(join(folder, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");
   daysAgo(31);
   await expect.poll(() => asideOn(laptopC, "Wren"), POLL).toEqual([]);
+  expect(existsSync(unreadable)).toBe(true);
   expect(await routineOn(desktopF, bot.id)).toEqual([true]);
   expect(await waitsOn(desktopF, bot.id)).toEqual(["lunch"]);
   expect(readFileSync(join(desktopF.dataDir, "workspaces", bot.id, "plan.txt"), "utf8")).toBe("dig");

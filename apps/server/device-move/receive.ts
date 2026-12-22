@@ -51,6 +51,7 @@ const arrivalSchema = z.object({
   told: z.literal(true).optional(),
   placesCleared: z.literal(true).optional(),
   aside: z.string().optional(),
+  puttingBack: z.literal(true).optional(),
 });
 type Arrival = z.infer<typeof arrivalSchema>;
 const REPEATED_DONE_ANSWERED_MS = 7 * 24 * 60 * 60 * 1000;
@@ -105,21 +106,26 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   function clearPlaces(bot: string): void {
     const held = placesOf(bot).filter(holdsFiles);
-    const aside = held.length ? asideHere(bot) : undefined;
+    const aside = arrivals.get(bot)!.aside ?? (held.length ? asideHere(bot) : undefined);
+    keep(bot, { aside });
     if (aside) setFoldersAside(deps.dataDir, aside, held);
     deletePlaces(bot);
-    keep(bot, { placesCleared: true, aside });
+    keep(bot, { placesCleared: true });
   }
 
   const remove = (bot: string) => once(`remove ${bot}`, async () => {
-    const { joins, placesCleared, aside } = arrivals.get(bot)!;
+    const { joins, placesCleared, aside, puttingBack } = arrivals.get(bot)!;
     if (!joins && (stillArriving(bot) || !deps.store.ownBot(bot))) {
       await deps.stopUsing(bot);
-      if (!placesCleared) setFoldersAside(deps.dataDir, asideHere(bot), placesOf(bot).filter(holdsFiles));
-      if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
-      if (placesCleared) deletePlaces(bot);
-      keep(bot, { placesCleared: undefined });
-      if (aside) putFoldersBack(deps.dataDir, aside, placesOf(bot));
+      if (!puttingBack) {
+        if (!placesCleared) clearPlaces(bot);
+        if (stillArriving(bot)) deps.store.deleteBot(bot, { livesElsewhere: true });
+        deletePlaces(bot);
+      }
+      if (aside) {
+        keep(bot, { puttingBack: true });
+        putFoldersBack(deps.dataDir, aside, placesOf(bot));
+      }
     }
     arrivals.delete(bot);
     save();

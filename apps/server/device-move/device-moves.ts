@@ -14,7 +14,10 @@ export function createDeviceMoves(deps: Omit<SendDeps, "link"> & Omit<ReceiveDep
   const devices = new Set(deps.link.devices().filter((device) => !device.self).map((device) => device.id));
   for (const bot of deps.store.bots) {
     if (bot.movedTo?.state !== "moved" || !devices.has(bot.movedTo.team.id)) continue;
-    setFoldersAside(deps.dataDir, asideName(bot.name), [...foldersOf(bot.id), ...singleFilesOf(bot.id)]);
+    try { setFoldersAside(deps.dataDir, asideName(bot.name), [...foldersOf(bot.id), ...singleFilesOf(bot.id)]); } catch (error) {
+      console.warn(`device move: ${bot.id}'s old files could not be set aside yet: ${String(error)}`);
+      continue;
+    }
     leaveForGood(deps, bot, bot.movedTo.team.id, bot.movedTo.at);
   }
   deps.store.onChange((change) => {

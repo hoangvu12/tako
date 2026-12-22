@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { z } from "zod";
 
 const SET_ASIDE = "set-aside-bots";
 const NOT_NEEDED_SINCE = "not-needed-since";
@@ -19,10 +20,15 @@ export function writeAside(dataDir: string, name: string, records: Record<string
 function moveFolders(source: string, target: string, folders: readonly string[]): void {
   for (const own of folders) {
     const from = join(source, own);
-    if (!existsSync(from)) continue;
     const to = join(target, own);
+    if (!existsSync(from) || existsSync(to)) continue;
     mkdirSync(dirname(to), { recursive: true, mode: 0o700 });
-    try { renameSync(from, to); } catch { cpSync(from, to, { recursive: true, verbatimSymlinks: true }); }
+    try { renameSync(from, to); } catch {
+      const unfinished = `${to}.part`;
+      rmSync(unfinished, { recursive: true, force: true });
+      cpSync(from, unfinished, { recursive: true, verbatimSymlinks: true });
+      renameSync(unfinished, to);
+    }
   }
 }
 
@@ -37,9 +43,20 @@ const removeAside = (dataDir: string, name: string): void => rmSync(asideFolder(
 
 export const asideNotNeeded = (dataDir: string, name: string): void => writeAside(dataDir, name, { [NOT_NEEDED_SINCE]: Date.now() });
 
-export function removeOldAsides(dataDir: string): void {
-  for (const name of existsSync(join(dataDir, SET_ASIDE)) ? readdirSync(join(dataDir, SET_ASIDE)) : []) {
-    const since = join(asideFolder(dataDir, name), `${NOT_NEEDED_SINCE}.json`);
-    if (existsSync(since) && Date.now() - Number(readFileSync(since, "utf8")) > KEPT_MS) removeAside(dataDir, name);
-  }
+function notNeededSince(dataDir: string, name: string): number | null {
+  const marker = join(asideFolder(dataDir, name), `${NOT_NEEDED_SINCE}.json`);
+  return existsSync(marker) ? z.number().positive().parse(JSON.parse(readFileSync(marker, "utf8"))) : null;
 }
+
+function orLater(what: string, work: () => void): void {
+  try { work(); } catch (error) { console.warn(`device move: ${what} could not be cleaned up yet: ${String(error)}`); }
+}
+
+export const removeOldAsides = (dataDir: string): void => orLater("old copies", () => {
+  for (const name of existsSync(join(dataDir, SET_ASIDE)) ? readdirSync(join(dataDir, SET_ASIDE)) : []) {
+    orLater(`the old copy "${name}"`, () => {
+      const since = notNeededSince(dataDir, name);
+      if (since !== null && Date.now() - since > KEPT_MS) removeAside(dataDir, name);
+    });
+  }
+});

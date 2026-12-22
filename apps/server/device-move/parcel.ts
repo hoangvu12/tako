@@ -11,6 +11,7 @@ import { carriedCapSchema, type Spend } from "../spend.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
 import { waitRecordSchema, type WaitManager, type WaitRecord } from "../waits.ts";
+import { keepNotices, noticesIn, noticesSchema } from "./notices.ts";
 import { memoryRowsOf, memoryRowsSchema, replaceMemoryRows } from "./memory-rows.ts";
 
 type Where = "parcel" | "cloud-send part" | "own step" | "named beforehand" | "this device only" | "worked out again";
@@ -46,6 +47,7 @@ export const parcelSchema = z.object({
   reviewSteps: z.record(z.string(), z.number()),
   skillClocks: z.record(z.string(), z.unknown()),
   memory: memoryRowsSchema,
+  notices: noticesSchema,
 });
 export type Parcel = z.infer<typeof parcelSchema>;
 
@@ -93,6 +95,7 @@ export function createParcels(deps: ParcelDeps) {
         reviewSteps: Object.fromEntries((bot.tasks ?? []).map(({ threadId }) => [threadId, deps.skillReview.status(botId, threadId).steps])),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
+        notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
     unpack(botId: string, raw: string): Parcel {
@@ -104,6 +107,7 @@ export function createParcels(deps: ParcelDeps) {
       keepRoutineLimits(parcel.routines);
       deps.skillCurator.keepClocks(botId, parcel.skillClocks as Record<string, Clock>);
       replaceMemoryRows(botId, parcel.memory);
+      keepNotices(parcel.notices);
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
       return parcel;
     },
