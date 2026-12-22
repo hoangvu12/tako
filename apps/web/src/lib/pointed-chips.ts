@@ -10,7 +10,7 @@ interface PagePart extends PointedElement {
 }
 
 type PointedAt = PagePart | DesignPick;
-export type PointedChip = PointedAt & { id: string };
+export type PointedChip = PointedAt & { id: string; number: number };
 
 let chips: Readonly<Record<string, readonly PointedChip[]>> = {};
 const listeners = new Set<() => void>();
@@ -33,12 +33,15 @@ export function usePointedChips(threadId: string): readonly PointedChip[] {
   return useSyncExternalStore(subscribe, () => pointedChips(threadId), () => EMPTY);
 }
 
+const highestIn = (list: readonly PointedChip[]) => Math.max(0, ...list.map(({ number }) => number));
 const partOf = (at: PointedAt) => (isDesignPick(at) ? `${at.designId} ${at.node}` : `${at.appId} ${at.selector}`);
 
-/** The same part picked twice stays one chip; past the limit the oldest goes. */
-export function addPointedChip(threadId: string, chip: PointedAt, replaces: (chip: PointedChip) => boolean = () => false): void {
-  const kept = pointedChips(threadId).filter((each) => partOf(each) !== partOf(chip) && !replaces(each));
-  set({ ...chips, [threadId]: [...kept, { ...chip, id: randomUuid() }].slice(-POINT_LIMITS.perMessage) });
+/** The same part picked twice stays one chip with its number; past the limit the oldest goes. */
+export function addPointedChip(threadId: string, at: PointedAt, replaces: (chip: PointedChip) => boolean = () => false): void {
+  const list = pointedChips(threadId), same = list.find((each) => partOf(each) === partOf(at));
+  const kept = list.filter((each) => each === same || !replaces(each));
+  const chip = { ...at, id: randomUuid(), number: same?.number ?? highestIn(kept) + 1 };
+  set({ ...chips, [threadId]: same ? kept.map((each) => (each === same ? chip : each)) : [...kept, chip].slice(-POINT_LIMITS.perMessage) });
 }
 
 export function removePointedChips(threadId: string, gone: (chip: PointedChip) => boolean): void {
@@ -46,10 +49,11 @@ export function removePointedChips(threadId: string, gone: (chip: PointedChip) =
   if (list.some(gone)) set({ ...chips, [threadId]: list.filter((chip) => !gone(chip)) });
 }
 
-function asSent({ id: _id, ...at }: PointedChip): Pointed {
-  if (isDesignPick(at)) return at;
+function asSent({ id: _id, ...at }: PointedChip, index: number): Pointed {
+  const number = at.number === index + 1 ? undefined : at.number;
+  if (isDesignPick(at)) return { ...at, number };
   const { title: _title, ...element } = at;
-  return element;
+  return { ...element, number };
 }
 
 /** The chips a send carries, taken out of the composer; `restore` puts them back when the send fails. */
@@ -60,7 +64,10 @@ export function takePointedChips(threadId: string): { pointed: Pointed[]; restor
   set(rest);
   return {
     pointed: list.map(asSent),
-    restore: () => set({ ...chips, [threadId]: [...list, ...pointedChips(threadId)].slice(-POINT_LIMITS.perMessage) }),
+    restore: () => {
+      const newer = pointedChips(threadId).map((chip) => ({ ...chip, number: chip.number + highestIn(list) }));
+      set({ ...chips, [threadId]: [...list, ...newer].slice(-POINT_LIMITS.perMessage) });
+    },
   };
 }
 

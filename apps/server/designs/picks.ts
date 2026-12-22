@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { clipped, POINT_LIMITS, pointNumber } from "../../../packages/shared/app-frame/point.ts";
+import { clipped, numbersOf, POINT_LIMITS } from "../../../packages/shared/app-frame/point.ts";
 import type { Design } from "../../../packages/shared/design/design.ts";
 import { isDesignPick, PICK_NAME_CHARS, pickOf, type DesignInView, type DesignPick } from "../../../packages/shared/design/pick.ts";
 import { plainDesign } from "../../../packages/shared/design/plain.ts";
@@ -12,6 +12,8 @@ import type { DesignStore } from "./store.ts";
 const nodeId = z.string().regex(/^[\w-]{1,40}$/);
 const name = z.string().max(PICK_NAME_CHARS * 2);
 
+export const pickNumber = z.number().int().min(1);
+
 export const designPick = z.object({
   designId: z.string().max(40),
   revision: z.number().int().min(0),
@@ -20,6 +22,7 @@ export const designPick = z.object({
   name,
   text: z.string().max(POINT_LIMITS.text * 2),
   screen: z.object({ id: nodeId, name }).strict(),
+  number: pickNumber.optional(),
 }).strict();
 
 const designInView = z.object({ designId: z.string().max(40), revision: z.number().int().min(0), screens: z.array(nodeId) }).strict();
@@ -102,10 +105,11 @@ export function createPicks(designs: Pick<DesignStore, "design">) {
   const inViewBySend = new Map<string, DesignInView>();
 
   function noteOnLine(botId: string, { pointed = [], sendId = "" }: Line): string {
-    const picks = pointed.flatMap((pick, index): NumberedPick[] => (isDesignPick(pick) ? [{ pick, number: pointNumber(index, pointed.length) }] : []));
+    const numbers = numbersOf(pointed);
+    const picks = pointed.flatMap((pick, index): NumberedPick[] => (isDesignPick(pick) ? [{ pick, number: numbers[index]! }] : []));
     const notes = [...new Set(picks.map(({ pick }) => pick.designId))]
       .map((id) => noteOnPicks(id, designs.design(botId, id), picks.filter(({ pick }) => pick.designId === id)));
-    if (notes.length) return [pointed.length > 1 ? `${NOTE} ${SAME_NUMBERS}` : NOTE, ...notes].join("\n");
+    if (notes.length) return [numbers[0] ? `${NOTE} ${SAME_NUMBERS}` : NOTE, ...notes].join("\n");
     const inView = inViewBySend.get(sendId);
     return inView ? noteOnView(inView, designs.design(botId, inView.designId)) : "";
   }
@@ -113,7 +117,7 @@ export function createPicks(designs: Pick<DesignStore, "design">) {
   return {
     checked(botId: string, pick: DesignPick): DesignPick | null {
       const design = designs.design(botId, pick.designId);
-      return design && { ...(pickOf(design, pick.node) ?? pick), revision: pick.revision };
+      return design && { ...pick, ...pickOf(design, pick.node), revision: pick.revision };
     },
     rememberInView(sendId: string, value: unknown): void {
       const { data } = designInView.safeParse(value);

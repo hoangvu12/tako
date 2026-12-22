@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DesignNode } from "../../packages/shared/design/design.ts";
@@ -10,6 +10,7 @@ if (!enabled) console.log("skipping picks on the Canvas: set DUSK_UI_E2E=1 to ru
 const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 const SCREEN_LEFT = { today: 0, trip: TODAY_TO_TRIP, packing: 2 * TODAY_TO_TRIP };
 const FRIDAY = { x: 125, y: 440 }, SATURDAY = { x: 130, y: 506 };
+const PHOTO = { x: 195, y: 250 }, TILE = { x: 60, y: 440 };
 const MARK_WITHIN = 5;
 const NEAR_THE_BOTTOM = { x: 195, y: 800 };
 
@@ -61,6 +62,7 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     return app.evaluate(`window.__sends.findLast((sent) => sent.text === ${JSON.stringify(text)})`);
   };
   const lastNote = (): Promise<string | undefined> => app.evaluate(`[...document.querySelectorAll("[data-pointed-note]")].at(-1)?.innerText.replace(/\\s+/g, " ")`);
+  const readByTheBot = (): string => JSON.stringify(JSON.parse(readFileSync(join(app.dataDir, "fake-claude-dump.json"), "utf8")).prompt).replaceAll('\\"', '"').replaceAll("\\n", "\n");
   const isOpen = () => app.evaluate(`Boolean(document.querySelector('${CANVAS}'))`);
 
   it("picks a Screen, then a part of it, lets go of a chip, and shows with the sent message what was picked", async () => {
@@ -76,25 +78,32 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     await pick("trip", SATURDAY, true);
     await expect.poll(chips).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip"]);
     expect((await chipBoxes())[0]).toEqual(alone);
+    await pick("today", PHOTO, true);
+    await pick("today", PHOTO, true);
     await pick("packing", FRIDAY, true);
-    expect(await chips()).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip", "3 Packing list"]);
-    const [friday, saturday, packing] = await marks() as [string, string, string];
-    expect(await numbers()).toEqual({ [friday]: "1", [saturday]: "2", [packing]: "3" });
+    await pick("today", TILE, true);
+    expect(await chips()).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip", "3 A part of the design Today", "4 Packing list", "5 A part of the design Today"]);
+    const [friday, saturday, photo, packing, tile] = await marks() as [string, string, string, string, string];
+    expect(await numbers()).toEqual({ [friday]: "1", [saturday]: "2", [photo]: "3", [packing]: "4", [tile]: "5" });
 
-    const list = (await chipBoxes())[2]!;
-    await app.click(`[data-pointed-chip=${saturday}] button`);
-    expect(await chips()).toEqual(["1 “Friday” Trip", "2 Packing list"]);
-    expect(await numbers()).toEqual({ [friday]: "1", [packing]: "2" });
-    expect((await chipBoxes())[1]!.width).toBe(list.width);
+    const widths = (await chipBoxes()).map(({ width }) => width);
+    await app.click(`[data-pointed-chip=${photo}] button`);
+    expect(await chips()).toEqual(["1 “Friday” Trip", "2 “Saturday” Trip", "4 Packing list", "5 A part of the design Today"]);
+    expect(await numbers()).toEqual({ [friday]: "1", [saturday]: "2", [packing]: "4", [tile]: "5" });
+    expect((await chipBoxes()).map(({ width }) => width)).toEqual(widths.toSpliced(2, 1));
 
-    await app.type("Bigger, please");
+    await app.type("1 bigger, 2 in the blue of 4");
     await app.press("Enter");
-    await expect.poll(lastNote).toBe("1 “Friday” in Trip 2 Packing list");
+    await expect.poll(lastNote).toBe("1 “Friday” in Trip 2 “Saturday” in Trip 4 Packing list 5 A part of the design in Today");
+    await expect.poll(readByTheBot).toContain("1 bigger, 2 in the blue of 4");
+    expect(readByTheBot().split("\n").flatMap((line) => /^\d\. [^;]*/.exec(line)?.[0] ?? [])).toEqual([
+      `1. text ${friday} in the Screen "Trip" (trip)`, `2. text ${saturday} in the Screen "Trip" (trip)`, '4. Screen "Packing list" (packing)', `5. frame ${tile} in the Screen "Today" (today)`,
+    ]);
     expect(await chips()).toEqual([]);
     expect(await marks()).toEqual([]);
   }, 120_000);
 
-  it("shows no number for one pick, in the composer, on the Canvas or with the sent message", async () => {
+  it("shows no number for one pick, in the composer, on the Canvas or with the sent message, unless it kept a higher one", async () => {
     await open();
     await pick("trip", FRIDAY);
     await pick("packing", FRIDAY, true);
@@ -104,6 +113,15 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     await app.type("Bigger, please");
     await app.press("Enter");
     await expect.poll(lastNote).toBe("Pointed at Trip");
+
+    await pick("trip", FRIDAY);
+    await pick("packing", FRIDAY, true);
+    await app.click("[data-pointed-chip=trip] button");
+    await expect.poll(chips).toEqual(["2 Packing list"]);
+    expect(await numbers()).toEqual({ packing: "2" });
+    await app.type("Smaller, please");
+    await app.press("Enter");
+    await expect.poll(lastNote).toBe("2 Packing list");
   }, 120_000);
 
   it("keeps the numbers of picks at one corner apart", async () => {

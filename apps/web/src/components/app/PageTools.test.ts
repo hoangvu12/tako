@@ -120,7 +120,7 @@ describe("a bot's page in the chat", () => {
     expect(chips()).toEqual([]);
     await fromFrame(PICK, inlineFrame().contentWindow);
     expect(chips()).toEqual([{ appId: "a1", rev: 0, title: "Pricing", tag: "button", role: "button", text: "Choose Pro",
-      selector: "main > section:nth-of-type(2) > button", html: "<button>Choose Pro</button>" }]);
+      selector: "main > section:nth-of-type(2) > button", html: "<button>Choose Pro</button>", number: 1 }]);
     expect(button("Point", card()).getAttribute("aria-pressed")).toBe("false");
     await click("Point", card());
     await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
@@ -160,16 +160,19 @@ describe("a bot's page in the chat", () => {
 describe("pointed chips", () => {
   const chip = (selector: string) => ({ appId: "a1", rev: 0, title: "Pricing", tag: "div", role: "", text: selector, selector, html: "<div></div>" });
 
-  it("keep one chip per part, the newest few, and go with one send or come back when it fails", () => {
+  const sent = () => takePointedChips("t1")!.pointed.map((part, index) => `${part.number ?? index + 1}${"selector" in part ? part.selector : ""}`);
+
+  it("keep one chip per part, the newest few, and go with one send or come back when it fails, each with the number it had", () => {
     for (const selector of ["a", "b", "a"]) addPointedChip("t1", chip(selector));
     expect(takePointedChips("t2")).toBeNull();
     const taken = takePointedChips("t1")!;
-    expect(taken.pointed).toMatchObject([{ selector: "b" }, { selector: "a" }]);
+    expect(taken.pointed).toMatchObject([{ selector: "a" }, { selector: "b" }]);
     expect(taken.pointed[0]).not.toHaveProperty("title");
     expect(takePointedChips("t1")).toBeNull();
+    addPointedChip("t1", chip("c"));
     taken.restore();
-    expect(takePointedChips("t1")!.pointed).toHaveLength(2);
+    expect(sent()).toEqual(["1a", "2b", "3c"]);
     for (let n = 0; n < POINT_LIMITS.perMessage + 2; n += 1) addPointedChip("t1", chip(`s${n}`));
-    expect(takePointedChips("t1")!.pointed).toMatchObject(["s2", "s3", "s4", "s5", "s6"].map((selector) => ({ selector })));
+    expect(sent()).toEqual(["3s2", "4s3", "5s4", "6s5", "7s6"]);
   });
 });

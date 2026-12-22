@@ -3,11 +3,11 @@
 // records block.
 import { z } from "zod";
 
-import { POINT_LIMITS, pointedLabel, pointNumber } from "../../packages/shared/app-frame/point.ts";
+import { numbersOf, POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";
 import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
-import { designPick, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
+import { designPick, pickNumber, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
 import { clean, recordsBlock } from "./records-block.ts";
 
 const part = z.object({
@@ -18,6 +18,7 @@ const part = z.object({
   text: z.string().max(POINT_LIMITS.text * 2),
   selector: z.string().min(1).max(POINT_LIMITS.selector * 2),
   html: z.string().max(POINT_LIMITS.html * 2),
+  number: pickNumber.optional(),
 }).strict();
 const parts = z.array(z.union([part, designPick])).min(1).max(POINT_LIMITS.perMessage);
 
@@ -32,7 +33,7 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
   const parsed = parts.safeParse(value);
   if (!parsed.success) return { ok: false, status: 400, error: BAD };
   const byPage = new Map<string, Array<{ pick: z.infer<typeof part>; number: number | null }>>();
-  const refs: PointedRef[] = [];
+  const refs: PointedRef[] = [], numbers = numbersOf(parsed.data);
   for (const [index, each] of parsed.data.entries()) {
     if (isDesignPick(each)) {
       const checked = designPicks.checked(botId, each);
@@ -40,8 +41,8 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
       refs.push(checked);
       continue;
     }
-    byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), { pick: each, number: pointNumber(index, parsed.data.length) }]);
-    refs.push({ appId: each.appId, label: pointedLabel(each) ?? `<${each.tag}>` });
+    byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), { pick: each, number: numbers[index]! }]);
+    refs.push({ appId: each.appId, label: pointedLabel(each) ?? `<${each.tag}>`, ...(each.number && { number: each.number }) });
   }
   const blocks: string[] = [];
   for (const [appId, picks] of byPage) {
@@ -57,5 +58,5 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
       recordsBlock(`the page "${title}", describing what the person pointed at`, lines),
     ].join("\n"));
   }
-  return { ok: true, pagesNote: blocks.length ? `${NOTE}${refs.length > 1 ? ` ${SAME_NUMBERS}` : ""}\n${blocks.join("\n")}\n\n` : "", refs };
+  return { ok: true, pagesNote: blocks.length ? `${NOTE}${numbers[0] ? ` ${SAME_NUMBERS}` : ""}\n${blocks.join("\n")}\n\n` : "", refs };
 }

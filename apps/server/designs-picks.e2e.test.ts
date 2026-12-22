@@ -107,6 +107,10 @@ it("counts the picks through the whole message, also over two Designs, and gives
   const alone = await turn(bot, [], "Bigger", { pointed: [title] });
   expect(alone).toContain(`\ntext "Title" (${title.node})`);
   expect(alone).not.toContain("same numbers");
+
+  const kept = await turn(bot, [], "4 like 2", { pointed: [{ ...slogan, number: 2 }, { ...button, number: 4 }] });
+  expect(kept).toMatch(/\n2\. text "Slogan" [^]*\n4\. frame "Buy button" /);
+  expect((await rowsSaying(bot, "4 like 2"))[0].pointed).toEqual([{ ...slogan, number: 2 }, { ...button, number: 4 }]);
 }, 120_000);
 
 it("keeps the numbers of two messages that reach the bot together apart", async () => {

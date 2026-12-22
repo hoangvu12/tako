@@ -2,7 +2,7 @@ import { Crosshair, X } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { removePointedChips, usePointedChips, type PointedChip } from "@/lib/pointed-chips";
-import { pointedLabel, pointNumber } from "../../../../../packages/shared/app-frame/point";
+import { numbersOf, pointedLabel } from "../../../../../packages/shared/app-frame/point";
 import { isDesignPick } from "../../../../../packages/shared/design/pick";
 import { pickInWords, pickLabel } from "../designs/picks";
 
@@ -29,6 +29,7 @@ function NumberOrCrosshair({ number }: { number: number | null }) {
 export function PointedChips({ threadId }: { threadId: string }) {
   const chips = usePointedChips(threadId);
   if (!chips.length) return null;
+  const numbers = numbersOf(chips);
   return (
     <div data-pointed-chips className="mb-2 flex flex-wrap gap-1.5">
       {chips.map((chip, index) => {
@@ -36,7 +37,7 @@ export function PointedChips({ threadId }: { threadId: string }) {
         return (
           <span key={chip.id} data-pointed-chip={part} title={title}
             className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full bg-ink/[0.06] ps-2 pe-1 text-[13px] text-ink-secondary">
-            <NumberOrCrosshair number={pointNumber(index, chips.length)} />
+            <NumberOrCrosshair number={numbers[index]!} />
             <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
             {beside && <bdi dir="auto" className="max-w-32 shrink-0 truncate text-[12px] text-ink-tertiary">{beside}</bdi>}
             <button type="button" aria-label={t("chat.preview.removePoint", { label })}

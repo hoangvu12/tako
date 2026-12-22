@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { t } from "@/lib/i18n";
 import { addPointedChip, pointedChips, removePointedChips, usePointedChips, type PointedChip } from "@/lib/pointed-chips";
-import { pointedLabel, pointNumber } from "../../../../../packages/shared/app-frame/point";
+import { numbersOf, pointedLabel } from "../../../../../packages/shared/app-frame/point";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { isDesignPick, pickOf, type DesignInView, type DesignPick } from "../../../../../packages/shared/design/pick";
 
-type PickChip = DesignPick & { id: string };
+type PickChip = DesignPick & { id: string; number: number };
 
 const isPickIn = (designId: string) => (chip: PointedChip): chip is PickChip => isDesignPick(chip) && chip.designId === designId;
 const isWholeScreen = ({ node, screen }: DesignPick) => node === screen.id;
@@ -15,8 +15,8 @@ export interface NumberedPick { node: string; number: number | null }
 export function usePicks(threadId: string, designId: string): readonly NumberedPick[] {
   const chips = usePointedChips(threadId);
   return useMemo(() => {
-    const isPick = isPickIn(designId);
-    return chips.flatMap((chip, index) => (isPick(chip) ? [{ node: chip.node, number: pointNumber(index, chips.length) }] : []));
+    const isPick = isPickIn(designId), numbers = numbersOf(chips);
+    return chips.flatMap((chip, index) => (isPick(chip) ? [{ node: chip.node, number: numbers[index]! }] : []));
   }, [chips, designId]);
 }
 

@@ -35,6 +35,7 @@ export interface PointedPart {
 export interface PointedElement extends PointedPart {
   appId: string;
   rev: number;
+  number?: number;
 }
 
 export type PointEvent = { kind: "pointed"; part: PointedPart } | { kind: "ended" };
@@ -79,7 +80,9 @@ export function readPointEvent(event: { source: unknown; data: unknown }, frame:
   };
 }
 
-export const pointNumber = (index: number, count: number): number | null => (count > 1 ? index + 1 : null);
+export const numbersOf = (pointed: ReadonlyArray<{ number?: number }>): Array<number | null> => pointed
+  .map(({ number }, index) => number ?? index + 1)
+  .map((number) => (pointed.length > 1 || number > 1 ? number : null));
 
 /** The chip's words: the part's own text, quoted; null when it has none, so the caller says "a part of the page". */
 export function pointedLabel(part: Pick<PointedPart, "text">): string | null {
