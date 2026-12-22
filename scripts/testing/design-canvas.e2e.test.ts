@@ -89,12 +89,12 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     expect(await app.evaluate(`document.activeElement === document.querySelector('${COMPOSER}')`)).toBe(true);
   }, 120_000);
 
-  it.each([["comfortable", 288], ["avatars", 80]] as const)("gives the sidebar back as the person has it: %s", async (sidebar, own) => {
+  it.each([["comfortable", 288], ["avatars", 80]] as const)("takes the room the sidebar leaves, and leaves the sidebar as the person has it: %s", async (sidebar, own) => {
     await app.load({ sidebar });
-    expect(await width("[data-sidebar]")).toBe(own);
     await open();
-    expect(await width("[data-sidebar]")).toBe(80);
+    expect(await width("[data-sidebar]")).toBe(own);
     expect(await width("main")).toBe(372);
+    expect(await app.box(CANVAS)).toEqual({ x: own + 372, y: 0, width: 1440 - own - 372, height: 900 });
     await app.click(CLOSE);
     await closed();
     expect(await width("[data-sidebar]")).toBe(own);
@@ -105,11 +105,24 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     expect(await width("[data-sidebar]")).toBe(own);
   }, 120_000);
 
+  it("goes beside the chat or over it as the person turns the sidebar", async () => {
+    await app.load({ width: 1200 });
+    await open();
+    expect(await app.box(CANVAS)).toEqual({ x: 288, y: 0, width: 912, height: 900 });
+    await app.click("[data-sidebar-toggle]");
+    await app.settled();
+    expect(await app.box(CANVAS)).toEqual({ x: 452, y: 0, width: 748, height: 900 });
+    expect(await width("main")).toBe(372);
+    await app.click("[data-sidebar-toggle]");
+    await app.settled();
+    expect(await app.box(CANVAS)).toEqual({ x: 288, y: 0, width: 912, height: 900 });
+  }, 120_000);
+
   it("covers the chat where three columns don't fit, and the whole window where the sidebar is hidden", async () => {
     await app.load({ width: 900 });
     const chat = await app.box("main");
     await open();
-    expect(await app.box(CANVAS)).toEqual({ x: 80, y: 0, width: 820, height: 900 });
+    expect(await app.box(CANVAS)).toEqual({ x: 288, y: 0, width: 612, height: 900 });
     await app.press("Escape");
     await closed();
     expect(await app.box("main")).toEqual(chat);
@@ -244,7 +257,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
   it("changes places at once with reduced motion", async () => {
     await app.load({ reducedMotion: true });
     await app.click(CARD);
-    expect((await app.box(CANVAS)).x).toBe(452);
+    expect((await app.box(CANVAS)).x).toBe(660);
     await app.press("Escape");
     expect(await app.evaluate(`Boolean(document.querySelector("[data-canvas-column]"))`)).toBe(false);
     expect(await width("[data-sidebar]")).toBe(288);

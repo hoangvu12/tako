@@ -62,22 +62,6 @@ describe("shared sidebar density store", () => {
     expect((await mount(await load())).textContent).toBe("comfortable");
   });
 
-  it("lends the sidebar's room and gives it back as the person has it, whatever they did meanwhile", async () => {
-    const preferences = await load();
-    const sidebar = await mount(preferences);
-    await act(async () => preferences.setSidebarDensity("comfortable"));
-
-    await act(async () => preferences.borrowSidebarRoom(true));
-    expect(sidebar.textContent).toBe("icons");
-    await act(async () => preferences.setSidebarDensity("comfortable"));
-    expect(sidebar.textContent).toBe("comfortable");
-    await act(async () => preferences.setSidebarDensity("icons"));
-    expect((await mount(await load())).textContent).toBe("comfortable");
-
-    await act(async () => preferences.borrowSidebarRoom(false));
-    expect(sidebar.textContent).toBe("comfortable");
-  });
-
   it("follows another window's change over this window's choice, ignoring unrelated storage", async () => {
     const preferences = await load();
     const sidebar = await mount(preferences);

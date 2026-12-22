@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { borrowSidebarRoom } from "@/lib/sidebar-preferences";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
 import { glideColumns } from "../column-glide";
 import { copyOf } from "../glide";
@@ -50,9 +49,8 @@ export function openCanvas(target: CanvasTarget): void {
   const oldLook = canvas && canvas.target.designId !== target.designId ? lookNow() : undefined;
   glideColumns(() => {
     set({ target, phase: "open", oldLook });
-    borrowSidebarRoom(true);
     releaseBox(column());
-  }, { turnsSidebar: true });
+  });
 }
 
 export function closeCanvas(): void {
@@ -62,7 +60,6 @@ export function closeCanvas(): void {
   glideColumns(() => {
     keepBox(column());
     set({ target, phase: "leaving" });
-    borrowSidebarRoom(false);
-  }, { turnsSidebar: true, onceAllRest: () => { if (canvas?.phase === "leaving") set(null); } });
+  }, { onceAllRest: () => { if (canvas?.phase === "leaving") set(null); } });
   if (held) target.returnFocusTo?.focus({ preventScroll: true });
 }

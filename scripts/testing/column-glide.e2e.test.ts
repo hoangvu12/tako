@@ -79,15 +79,13 @@ describe.skipIf(!enabled)("the window's columns", () => {
     expect(closing.at(-1)!.marks).toEqual(opening[0]!.marks);
 
     const [from, to] = [opening[0]!, opening.at(-1)!];
-    const moving = ["composer", ...(sidebar === "comfortable" ? ["chat", "avatar bot:"] : [])].map((name) => Object.keys(from.marks).find((one) => one.startsWith(name))!);
+    const composer = Object.keys(from.marks).find((one) => one.startsWith("composer"))!;
     const inView = opening.filter(({ marks }) => marks.canvas);
     expect(at(inView[0]!, "canvas").x).toBeGreaterThan(1300);
     for (const frame of inView) {
       const way = (1440 - at(frame, "canvas").x) / (1440 - at(to, "canvas").x);
-      for (const name of moving) {
-        const [start, end] = [at(from, name).x, at(to, name).x];
-        expect(Math.abs((at(frame, name).x - start) / (end - start) - way), `${name} at ${Math.round(frame.at)} ms`).toBeLessThan(0.03);
-      }
+      const [start, end] = [at(from, composer).x, at(to, composer).x];
+      expect(Math.abs((at(frame, composer).x - start) / (end - start) - way), `the composer at ${Math.round(frame.at)} ms`).toBeLessThan(0.03);
     }
   }, 180_000);
 
