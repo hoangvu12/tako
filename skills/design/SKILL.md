@@ -76,3 +76,20 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | `posters-and-banners.md` | For a poster, a flyer, a banner, a cover or a picture for a post |
 | `images-and-fonts.md` | For images, icons, drawn shapes, or a font other than Inter |
 | `checking.md` | Before you say it is done |
+
+## Looks
+
+Without a reference, open the one Look that fits the subject and draw the whole Design by it.
+
+| File | Fits |
+|---|---|
+| `looks/clean.md` | tools people use every day, services that must be trusted at once, and anything where the content is the point |
+| `looks/bold.md` | launches, events, sport, music, campaigns and brands that want to be noticed from across the street |
+| `looks/elegant.md` | restaurants, hotels, fashion, jewellery, weddings, wine and anything sold on care and calm |
+| `looks/playful.md` | things for children and families, games, snacks, parties, learning apps and brands that joke |
+| `looks/technical.md` | developer tools, instruments, engineering, science, logistics, finance data and makers who are proud of how |
+| `looks/editorial.md` | stories, reports, magazines, portfolios, food and travel, and brands that have something to say at length |
+| `looks/dark.md` | night-time and premium things: music, film, games, bars, cars, cameras, and apps used in the dark |
+| `looks/hand-drawn.md` | small makers, cafés, markets, schools, community notices, early ideas and anything that should feel made by a person |
+| `looks/retro.md` | food and drink, record shops, barbers, diners, festivals, clothing and anything that trades on good old days |
+| `looks/soft.md` | wellbeing, sleep, skin care, babies, therapy, journals, gentle finance and anything that should lower the pulse |
