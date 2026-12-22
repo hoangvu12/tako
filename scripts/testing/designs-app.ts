@@ -39,6 +39,7 @@ export interface DesignsApp {
   moreDesigns: Map<string, Design>;
   pictures: Map<string, Buffer>;
   bot: { id: string; threadId: string };
+  readonly page: number;
   unreadable: boolean;
   readonly request: GalleryTab["request"];
   evaluate(expression: string): Promise<any>;
@@ -111,6 +112,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const { request, evaluate } = tab;
     await request("Animation.enable");
     let rate = 1;
+    let page = 0;
     let reduced = false;
     let card = { id: "design", design: tripsCard(pepper.id, "done") };
     const errors: string[] = [];
@@ -134,6 +136,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const frame = (value: object) => evaluate(`window.__frame(${JSON.stringify(value)})`);
     const reload = async () => {
       requests = [];
+      page += 1;
       await evaluate("window.__leaving = true");
       await request("Page.reload");
       await until("window.__frame && !window.__leaving", "the reloaded page");
@@ -169,6 +172,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       moreDesigns: new Map(),
       pictures: new Map(),
       bot: { id: pepper.id, threadId: pepper.threadId },
+      get page() { return page; },
       unreadable: false,
       request, evaluate, until, box, reload, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
@@ -178,6 +182,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
         app.design = tripsDesign(pepper.id);
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
+        page += 1;
         await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });
         await until("window.__frame", "the page");
         await evaluate(`localStorage.clear(); localStorage.setItem(${JSON.stringify(SIDEBAR_DENSITY_KEY)}, "${sidebar}")`);

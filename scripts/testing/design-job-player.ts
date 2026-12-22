@@ -24,7 +24,8 @@ export async function addHelpers(app: DesignsApp): Promise<void> {
 }
 
 export function startJob(app: DesignsApp, job: DesignJob, cardId: string): PlayedJob {
-  const { bot } = app;
+  const { bot, page } = app;
+  const send = async (frame: object) => { if (app.page === page) await app.send(frame); };
   const threadOf = (worker: JobWorker) => (worker === "bot" ? bot.threadId : HELPER_THREADS[worker]);
   const isFirst = job.design.id === DESIGN_ID;
   const serve = (design: typeof job.design) => { if (isFirst) app.design = design; else app.moreDesigns.set(design.id, design); };
@@ -42,7 +43,7 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
       said = app.say(cardId, { kind: "design", role: "bot", ...message });
       return cardId;
     },
-    patch(threadId, _messageId, message) { said = said.then(async (before) => { await app.send({ kind: "message.patch", threadId, message: { ...before, ...message } }); return { ...before, ...message }; }); },
+    patch(threadId, _messageId, message) { said = said.then(async (before) => { await send({ kind: "message.patch", threadId, message: { ...before, ...message } }); return { ...before, ...message }; }); },
     cardsOf: () => [],
     jobEnded: () => undefined,
     pictureOf,
@@ -63,7 +64,7 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
     if (looksFor) {
       const call = { threadId: bot.threadId, itemId: `look-${done}`, turnId: "turn", itemType: "tool" };
       await app.send({ kind: "runtime", event: { type: "item.started", title: "mcp__agents__read_design", ...call } });
-      void delay(looksFor).then(() => app.send({ kind: "runtime", event: { type: "item.completed", ok: true, ...call } }));
+      void delay(looksFor).then(() => send({ kind: "runtime", event: { type: "item.completed", ok: true, ...call } }));
     }
     return done < steps.length;
   }
@@ -75,8 +76,8 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
       cards.end(serverJob);
     },
     async playAll(rate = 1) {
-      const began = Date.now();
-      for (const { at } of steps) {
+      const began = Date.now() - (steps[done - 1]?.at ?? 0) / rate;
+      for (const { at } of steps.slice(done)) {
         await delay(Math.max(0, began + at / rate - Date.now()));
         await next();
       }
