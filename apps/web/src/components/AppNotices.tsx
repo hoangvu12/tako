@@ -42,7 +42,8 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const sleepOpen = local && !remote && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
   const routinesBridge = sleepOpen && window.duskDesktop?.routines?.keepAwakePluggedIn ? window.duskDesktop.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);
-  const sleep = sleepOpen && routinesBridge ? routineSleep(wake, state.routines ?? [], state.routineRuns ?? [], now()) : null;
+  const runsHere = <T extends { botId: string }>(rows: readonly T[]) => rows.filter((row) => !state.bots.find((bot) => bot.id === row.botId)?.device);
+  const sleep = sleepOpen && routinesBridge ? routineSleep(wake, runsHere(state.routines ?? []), runsHere(state.routineRuns ?? []), now()) : null;
   const launch = launchNotice();
   const notice = waits || closed ? null
     : firstChatQuiet(state) ? null

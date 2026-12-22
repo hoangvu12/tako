@@ -84,7 +84,7 @@ describe("with threads hidden", () => {
   it("opens a bot restored from Archived bots, and the first of all restored", async () => {
     const archived = [left("scout", { hidden: true }), left("atlas", { hidden: true })];
     state = { ...initialState, connected: true, hydrated: true, bots: [left("other"), ...archived], selectedId: "other", activeView: "chat" };
-    view = () => createElement(ArchivedBotsPanel, { bots: archived, onClose: () => {}, onRestored: () => {} });
+    view = () => createElement(ArchivedBotsPanel, { bots: archived, onClose: () => {}, onDone: () => {} });
     draw();
 
     const restore = [...document.querySelectorAll<HTMLElement>("button")]

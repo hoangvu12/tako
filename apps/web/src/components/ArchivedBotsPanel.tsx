@@ -13,6 +13,7 @@ import { SIMPLE_BUTTONS, SIMPLE_CARD, SettingsGroup } from "./SettingsPrimitives
 import { compactBackdropStyle, compactSheetStyle } from "./compact-settings-sheet";
 import "../styles/settings.css";
 import { friendlyError } from "@/lib/plain-error";
+import type { SaveAnswer } from "@/lib/model-for-all";
 
 const dangerPillCls = "ui-button text-danger! enabled:hover:bg-danger/10!";
 
@@ -47,6 +48,7 @@ export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | nu
   const chief = confirm?.kind === "delete" ? archivableChief(bots, confirm.bot.id) : undefined;
   return {
     open: confirm !== null,
+    offWithDeviceOf: bots.find((bot) => bot.id === confirm?.bot.id),
     ...(confirm ? botConfirmCopy(confirm.kind, confirm.bot.name, Boolean(chief)) : botConfirmCopy("archive", "")),
     alternative: chief ? { label: t("sidebar.confirm.archiveInstead"), onClick: () => act.archiveInstead(chief) } : undefined,
     onConfirm: () => {
@@ -57,12 +59,21 @@ export function botConfirmProps(confirm: { kind: BotConfirmKind; bot: Bot } | nu
   };
 }
 
-export function archivedDeleteAllCopy() {
+const namesOf = (bots: readonly Bot[]) => new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(bots.map((bot) => bot.name));
+
+export function archivedDeleteAllCopy(bots: readonly Bot[]) {
+  const going = bots.filter((bot) => !bot.deviceOffline);
+  const staying = Map.groupBy(bots.filter((bot) => bot.deviceOffline), (bot) => bot.device?.name ?? "");
+  const partly = staying.size > 0 && going.length > 0;
   return {
-    title: t("sidebar.archived.deleteAllTitle"),
-    body: t("confirm.archivedDeleteAll"),
-    confirmLabel: t("sidebar.archived.deleteAll"),
+    title: partly ? t("sidebar.archived.deleteSomeTitle", { count: going.length, total: bots.length }) : t("sidebar.archived.deleteAllTitle"),
+    body: [
+      ...(going.length ? [t("sidebar.archived.willDelete", { names: namesOf(going) }), t("confirm.archivedDeleteAll")] : []),
+      ...[...staying].map(([device, kept]) => t("sidebar.archived.willStay", { names: namesOf(kept), device })),
+    ].join(" "),
+    confirmLabel: partly ? t("task.bulk.delete", { count: going.length }) : t("sidebar.archived.deleteAll"),
     tone: "danger" as const,
+    offWithDeviceOf: going.length ? undefined : bots[0],
   };
 }
 
@@ -122,11 +133,11 @@ function keepTabInside(event: KeyboardEvent, root: HTMLElement | null) {
 export function ArchivedBotsPanel({
   bots,
   onClose,
-  onRestored,
+  onDone,
 }: {
   bots: Bot[];
   onClose: () => void;
-  onRestored: (message: string) => void;
+  onDone: (message: string) => void;
 }) {
   const { state, dispatch } = useStore();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -167,7 +178,7 @@ export function ArchivedBotsPanel({
       });
       dispatch({ type: "botPatched", bot: response.bot });
       openBot(dispatch, response.bot);
-      onRestored(t("sidebar.archived.restored", { name: bot.name }));
+      onDone(t("sidebar.archived.restored", { name: bot.name }));
       if (bots.length === 1) onClose();
     } catch (cause) {
       setError(friendlyError(cause));
@@ -193,15 +204,25 @@ export function ArchivedBotsPanel({
     setRestoringAll(false);
     if (restored[0]) openBot(dispatch, restored[0]);
     if (restored.length > 0) {
-      onRestored(restored.length === 1 ? t("sidebar.archived.restoredOne") : t("sidebar.archived.restoredMany", { count: restored.length }));
+      onDone(restored.length === 1 ? t("sidebar.archived.restoredOne") : t("sidebar.archived.restoredMany", { count: restored.length }));
     }
     if (left.length === 0) {
       onClose();
       return;
     }
     const reason = results.find((result): result is PromiseRejectedResult => result.status === "rejected")!.reason;
-    const names = new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(left.map((bot) => bot.name));
-    setError(t("sidebar.archived.restoreFailed", { names, reason: friendlyError(reason) }));
+    setError(t("sidebar.archived.restoreFailed", { names: namesOf(left), reason: friendlyError(reason) }));
+  };
+
+  const deleteAll = async () => {
+    setError("");
+    const answers = await Promise.all(bots.filter((bot) => !bot.deviceOffline).map((bot) => new Promise<{ bot: Bot; answer: SaveAnswer }>((resolve) => {
+      dispatch({ type: "deleteBot", botId: bot.id, onSettled: (answer) => resolve({ bot, answer }) });
+    })));
+    const deleted = answers.filter(({ answer }) => answer.saved).map(({ bot }) => bot);
+    const refused = Map.groupBy(answers.flatMap(({ bot, answer }) => (answer.saved ? [] : [{ bot, reason: answer.reason }])), ({ reason }) => reason);
+    if (deleted.length) onDone(t("sidebar.archived.deleted", { names: namesOf(deleted) }));
+    setError([...refused].map(([reason, kept]) => t("sidebar.archived.notDeleted", { names: namesOf(kept.map(({ bot }) => bot)), reason })).join(" "));
   };
 
   return createPortal(
@@ -268,17 +289,14 @@ export function ArchivedBotsPanel({
       <ConfirmDialog
         open={pendingDelete !== null}
         {...(pendingDelete === "all"
-          ? archivedDeleteAllCopy()
-          : botConfirmCopy("delete", pendingDelete?.name ?? ""))}
+          ? archivedDeleteAllCopy(bots)
+          : { ...botConfirmCopy("delete", pendingDelete?.name ?? ""), offWithDeviceOf: bots.find((bot) => bot.id === pendingDelete?.id) })}
         onCancel={() => setPendingDelete(null)}
         onConfirm={() => {
           if (!pendingDelete) return;
           const target = pendingDelete;
           setPendingDelete(null);
-          if (target === "all") {
-            for (const bot of bots) dispatch({ type: "deleteBot", botId: bot.id });
-            return;
-          }
+          if (target === "all") return void deleteAll();
           dispatch({ type: "deleteBot", botId: target.id });
         }}
       />

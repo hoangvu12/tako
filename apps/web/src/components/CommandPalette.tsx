@@ -8,6 +8,8 @@ import { botUnreadCount } from "@/lib/bot-unread";
 import { shortcutBots, shortcutTargets, shownBotIds, shownRowIds } from "@/lib/sidebar-shortcut-order";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 import { openNewGroup } from "@/lib/new-group-request";
+import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
+import { MissingDevicesLine } from "./MissingDevicesLine";
 import { t } from "@/lib/i18n";
 import { withoutCitationTraces } from "@/lib/citations";
 import { BotAvatar } from "./Avatar";
@@ -89,6 +91,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const [query, setQuery] = useState("");
   const [messageHits, setMessageHits] = useState<SearchHit[]>([]);
   const [searchFailed, setSearchFailed] = useState(false);
+  const [missing, setMissing] = useState<DeviceName[]>([]);
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [cursor, setCursor] = useState(0);
   const selectedRef = useRef<HTMLButtonElement>(null);
@@ -146,11 +149,12 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       return;
     }
     setMessageHits([]);
+    setMissing([]);
     setSearchFailed(false);
     let alive = true;
     const timer = setTimeout(() => {
       api(`/api/search?q=${encodeURIComponent(q)}&limit=12`)
-        .then((result: { hits?: SearchHit[] }) => alive && setMessageHits(result.hits ?? []))
+        .then((result: { hits?: SearchHit[] } & MissingDevices) => alive && (setMessageHits(result.hits ?? []), setMissing(result.missingDevices ?? [])))
         .catch(() => { if (alive) { setMessageHits([]); setSearchFailed(true); } });
     }, 150);
     return () => {
@@ -314,7 +318,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             className="min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[14px] leading-[22px] tracking-[-0.15px] text-ink outline-none placeholder:text-ink/56"
           />
         </div>
-        {entries.length === 0 ? (
+        {entries.length === 0 && q && missing.length ? <div className="flex min-h-0 flex-1 items-center justify-center px-4"><MissingDevicesLine devices={missing} /></div> : entries.length === 0 ? (
           <div role="status" className="flex min-h-0 flex-1 items-center justify-center gap-2 px-4 text-center">
             <span className="text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary">{searchFailed ? t("search.unavailable") : t("chat.find.noResults")}</span>
             {searchFailed && <button type="button" className="ui-button" onClick={() => setSearchAttempt((n) => n + 1)}>{t("common.tryAgain")}</button>}
@@ -373,6 +377,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
             </div>
           </div>
         )}
+        {entries.length > 0 && q && <MissingDevicesLine devices={missing} className="px-5 pb-3" />}
       </div>
       </div>
     </div>

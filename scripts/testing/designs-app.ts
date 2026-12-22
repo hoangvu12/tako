@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { DesignCardPayload } from "../../packages/shared/design/card.ts";
@@ -38,9 +38,11 @@ export interface DesignsApp {
   design: Design | null;
   moreDesigns: Map<string, Design>;
   pictures: Map<string, Buffer>;
-  bot: { id: string; threadId: string };
+  readonly threadId: string;
   readonly page: number;
   unreadable: boolean;
+  readonly botId: string;
+  readonly dataDir: string;
   readonly request: GalleryTab["request"];
   evaluate(expression: string): Promise<any>;
   until(expression: string, what: string): Promise<void>;
@@ -48,11 +50,12 @@ export interface DesignsApp {
   reload(): Promise<void>;
   resize(width: number, height: number): Promise<void>;
   change(changes: Partial<DesignCardPayload>): Promise<void>;
-  send(frame: object): Promise<void>;
+  frame(value: object): Promise<void>;
   say(id: string, message: object): Promise<object>;
   box(selector: string): Promise<{ x: number; y: number; width: number; height: number }>;
   move(x: number, y: number): Promise<void>;
   click(selector: string): Promise<void>;
+  clickAt(at: { x: number; y: number }, shift?: boolean): Promise<void>;
   doubleClick(at: { x: number; y: number }): Promise<void>;
   drag(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void>;
   wheel(at: { x: number; y: number }, delta: { x?: number; y?: number }, ctrl?: boolean): Promise<void>;
@@ -83,19 +86,23 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     const api = fixtureApi(url, { headers: { origin: url } });
     await api("PATCH", "/api/config", { language: "en" });
     for (const name of Object.keys(BOTS)) await runControlDusk(["new-bot", "--name", name, "--url", url]);
-    const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; name: string; threadId: string; defaultBot?: boolean; messages: Array<{ id: string }> }> };
+    const everyBot = async () => (await api("GET", "/api/bots") as { bots: Array<{ id: string; name: string; threadId: string; defaultBot?: boolean; messages: Array<{ id: string }> }> }).bots;
+    const bots = await everyBot();
     for (const bot of bots) await api("PATCH", `/api/bots/${bot.id}`, bot.defaultBot ? { welcomed: true, color: "silver" } : { color: BOTS[bot.name as keyof typeof BOTS] });
     const named = (name: string) => bots.find((bot) => bot.name === name)!;
     for (const name of ["Writer", "Travel", "Recipes"]) await api("PATCH", `/api/bots/${named(name).id}`, { pinned: true });
     await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [named("Research").id, named("Notes").id] });
     const pepper = named("Pepper");
+    const designs = join(dataDir, "designs", pepper.id);
+    mkdirSync(designs, { recursive: true });
+    const kept = (id: string): Design | null => { const file = join(designs, `${id}.json`); return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null; };
 
     preview = await mountPreview(fixture, {
       entry: "/scripts/testing/designs-preview.tsx", route: "/__designs.html", title: "Designs", logLevel: "warn", hmr: false,
       extraRoutes: [
         await tripsPictureRoute(),
         { path: new RegExp(`^/api/bots/${pepper.id}/designs/([\\w-]+)$`), method: "GET", handler: (_req, res, match) => {
-          const id = match![1]!, design = id === DESIGN_ID ? app.design : app.moreDesigns.get(id);
+          const id = match![1]!, design = id === DESIGN_ID ? app.design : app.moreDesigns.get(id) ?? kept(id);
           res.statusCode = app.unreadable ? 500 : design ? 200 : 404;
           res.setHeader("content-type", "application/json");
           res.end(JSON.stringify(res.statusCode === 200 ? design : { error: "no Design" }));
@@ -146,7 +153,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       await until(`document.querySelector('[data-sidebar-bot-row="${pepper.id}"]') && !document.querySelector("[data-boot-cover]")`, "the bot list");
       await evaluate(`document.querySelector('[data-sidebar-bot-row="${pepper.id}"]').click()`);
       await until(`document.querySelector('${COMPOSER}')`, "the message box");
-      lastSaid = pepper.messages.at(-1)?.id ?? null;
+      lastSaid = (await everyBot()).find((bot) => bot.id === pepper.id)!.messages.at(-1)?.id ?? null;
       let at = Date.now() - 600_000;
       const text = (said: Said, index: number) => ({ id: `said-${index}`, kind: "text", ...said, ...(said.role === "bot" ? { turnTerminal: true } : {}) });
       const design = { role: "bot", kind: "design", design: tripsCard(pepper.id, "done"), id: "design" };
@@ -160,10 +167,11 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       await delay(700);
     };
     const mouse = (type: string, x: number, y: number, extra: object = {}) => request("Input.dispatchMouseEvent", { type, x, y, ...extra });
-    const press = async ({ x, y }: { x: number; y: number }, clickCount: number) => {
+    const press = async ({ x, y }: { x: number; y: number }, clickCount: number, shift = false) => {
+      const button = { button: "left", clickCount, modifiers: shift ? 8 : 0 };
       await mouse("mouseMoved", x, y);
-      await mouse("mousePressed", x, y, { button: "left", clickCount });
-      await mouse("mouseReleased", x, y, { button: "left", clickCount });
+      await mouse("mousePressed", x, y, button);
+      await mouse("mouseReleased", x, y, button);
     };
     const box = (selector: string) => evaluate(`(() => { const { x, y, width, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { x, y, width, height }; })()`);
 
@@ -171,15 +179,18 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       design: tripsDesign(pepper.id),
       moreDesigns: new Map(),
       pictures: new Map(),
-      bot: { id: pepper.id, threadId: pepper.threadId },
+      threadId: pepper.threadId,
       get page() { return page; },
       unreadable: false,
-      request, evaluate, until, box, reload, errors, close,
+      botId: pepper.id,
+      dataDir,
+      request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
       async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false, graphics = false, talk: said = "answered" } = {}) {
         reduced = reducedMotion;
         talked = said;
         app.design = tripsDesign(pepper.id);
+        writeFileSync(join(designs, `${DESIGN_ID}.json`), JSON.stringify(app.design));
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
         page += 1;
@@ -194,7 +205,6 @@ export async function openDesignsApp(): Promise<DesignsApp> {
         await request("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
         await delay(300);
       },
-      send: (value) => frame(value),
       async say(id, said) {
         const message = { id, at: Date.now(), parentId: lastSaid, ...said };
         lastSaid = id;
@@ -210,6 +220,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
         const { x, y, width, height } = await box(selector);
         await press({ x: x + width / 2, y: y + height / 2 }, 1);
       },
+      clickAt: (at, shift) => press(at, 1, shift),
       async doubleClick(at) {
         await press(at, 1);
         await press(at, 2);

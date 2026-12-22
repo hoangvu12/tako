@@ -5,3 +5,8 @@ export function clearableSettings(incoming: BotAnnouncement, current: Bot): Part
   const { browserProfile, computer, toolScope, vpsAlias, phoneApps, onlyPeopleAdded } = incoming;
   return { browserProfile, computer, toolScope, vpsAlias, phoneApps, onlyPeopleAdded, fromIndex: undefined };
 }
+
+export function clearDeviceOfOwnBot(frame: BotAnnouncement): BotAnnouncement {
+  const livesElsewhere = "deviceOffline" in frame;
+  return livesElsewhere ? frame : { ...frame, device: undefined, deviceOffline: undefined };
+}

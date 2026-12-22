@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";
+import type { MissingDevices } from "../../../../../packages/shared/device-link";
 import type { ConnectorAccount, ConnectorStatus } from "@/lib/connector-status";
 
 /** Which account each app uses: a default per app, and a bot's own pick over it (apps/server/connector-account-choice.ts). */
-export interface AccountChoices { defaults: Record<string, string>; bots: Record<string, Record<string, string>> }
+export interface AccountChoices extends MissingDevices { defaults: Record<string, string>; bots: Record<string, Record<string, string>> }
 
 const EMPTY: AccountChoices = { defaults: {}, bots: {} };
 let known: AccountChoices | null = null;
 const watchers = new Set<(next: AccountChoices) => void>();
 const publish = (answer: Partial<AccountChoices> | null | undefined) => {
-  const next = { defaults: answer?.defaults ?? {}, bots: answer?.bots ?? {} };
+  const next = { defaults: answer?.defaults ?? {}, bots: answer?.bots ?? {}, missingDevices: answer?.missingDevices };
   known = next;
   for (const watch of watchers) watch(next);
   return next;

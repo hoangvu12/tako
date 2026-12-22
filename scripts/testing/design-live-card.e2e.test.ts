@@ -19,7 +19,7 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
   afterAll(async () => { await app?.close(); }, 60_000);
   afterEach(() => { expect(app.errors.splice(0)).toEqual([]); });
 
-  const ferry = (cardId = "job", designId = DESIGN_ID) => startJob(app, ferryJob(designId, app.bot.id), cardId);
+  const ferry = (cardId = "job", designId = DESIGN_ID) => startJob(app, ferryJob(designId, app.botId), cardId);
   const surfaces = (within = "") => app.evaluate(`document.querySelectorAll('${within} canvas').length`) as Promise<number>;
   const isLive = (within = CARD) => app.until(`document.querySelector('${within} [data-live-stage=shown]')`, "the live drawing");
   const isAtRest = (place = 0) => app.until(`(() => { const card = document.querySelectorAll('${CARD}')[${place}]; return card.innerText.includes("Done") && !card.querySelector("canvas") && card.querySelector("img")?.naturalWidth; })()`, "the finished card");
@@ -166,9 +166,9 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     await app.load();
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen=today]')`, "the Design on the Canvas");
-    const { design } = ferryJob("ferry", app.bot.id);
-    app.moreDesigns.set("ferry", stepsOf(ferryJob("ferry", app.bot.id)).findLast(({ block }) => block)!.block!.design);
-    await app.say("ferry", { kind: "design", role: "bot", design: { ...tripsCard(app.bot.id, "done"), designId: "ferry", name: design.name, screens: [] } });
+    const { design } = ferryJob("ferry", app.botId);
+    app.moreDesigns.set("ferry", stepsOf(ferryJob("ferry", app.botId)).findLast(({ block }) => block)!.block!.design);
+    await app.say("ferry", { kind: "design", role: "bot", design: { ...tripsCard(app.botId, "done"), designId: "ferry", name: design.name, screens: [] } });
     await app.until(`document.querySelector('[data-design-card="ferry"]')`, "the next card");
     await app.settled();
     await app.evaluate(`(() => {
@@ -185,13 +185,13 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     await app.load();
     await app.click(CARD);
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
-    await app.send({ kind: "design.deleted", botId: app.bot.id, designId: DESIGN_ID });
+    await app.frame({ kind: "design.deleted", botId: app.botId, designId: DESIGN_ID });
     await app.until(`document.querySelector('${CANVAS}').innerText.includes("This design was deleted")`, "word of the deleted Design");
   }, 120_000);
 
   it("opens the Canvas at its own Screens, and says when one is gone", async () => {
     await app.load();
-    const older = { ...tripsCard(app.bot.id, "done"), screens: [{ id: "trip", name: "Trip" }, { id: "map", name: "Map" }] };
+    const older = { ...tripsCard(app.botId, "done"), screens: [{ id: "trip", name: "Trip" }, { id: "map", name: "Map" }] };
     await app.say("older", { kind: "design", role: "bot", design: older });
     await app.until(`document.querySelectorAll('${CARD}').length === 2`, "the older card");
     await app.settled();

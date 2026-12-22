@@ -25,7 +25,7 @@ import type { QuestionRequestCardData } from "./ask-question.ts";
 import type { AutomationLine, RoutineRunCardData, RoutineStartLine } from "./routine-run.ts";
 import type { WidgetPayload } from "./widget.ts";
 import type { UiCardPayload } from "./ui-card.ts";
-import type { AppFromRef, AppPayload, AppPointedRef } from "./app.ts";
+import type { AppFromRef, AppPayload } from "./app.ts";
 import type { GroupGoalRunCardData } from "./group-goal-run.ts";
 import type { RuntimeEvent } from "./runtime-events.ts";
 import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
@@ -527,8 +527,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   app?: AppPayload;
   /** user rows sent by an app's ui/message: the app row that sent them. Every client draws "Sent from <title>". */
   fromApp?: AppFromRef;
-  /** user rows sent with parts of a bot's page the person pointed at in the preview: what each chip said. */
-  pointed?: AppPointedRef[]; /** user rows that pointed at chats, documents or files with @: what each one was. */ refs?: import("./references.ts").MessageRef[];
+  /** user rows sent with parts of a bot's page or Design the person pointed at: what each chip said. */
+  pointed?: import("./design/pick.ts").PointedRef[]; /** user rows that pointed at chats, documents or files with @: what each one was. */ refs?: import("./references.ts").MessageRef[];
   connector?: ConnectorCardData;
   secret?: SecretRequestCardData;
   /** signin rows: the bot asked the person to sign in to a site themselves. */

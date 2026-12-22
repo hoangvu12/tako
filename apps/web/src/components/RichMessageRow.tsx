@@ -1,10 +1,12 @@
 import { AppWindow, Crosshair } from "../icons";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { isDesignPick } from "../../../../packages/shared/design/pick";
 import { AppMessage } from "./app/AppMessage";
 import { GoalRunRow } from "./GoalRunCard";
 import { HelperKeySuggestion } from "./HelperKeySuggestion";
 import { DesignCard } from "./designs/DesignCard";
+import { pickInWords } from "./designs/picks";
 import { MessageBoundary } from "./MessageBoundary";
 import { OfferCard } from "./OfferCard";
 import { WatchSuggestion } from "./WatchSuggestion";
@@ -50,7 +52,7 @@ export function RichMessageRow({ botId, botName, threadId, message, isArriving =
 
 export function UserLineNote({ message }: { message: Message }) {
   if (message.pointed?.length) {
-    const label = t("chat.preview.pointedAt", { parts: message.pointed.map((part) => part.label).join(", ") });
+    const label = t("chat.preview.pointedAt", { parts: message.pointed.map((part) => (isDesignPick(part) ? pickInWords(part) : part.label)).join(", ") });
     return (
       <span data-pointed-note className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-ink-tertiary" title={label}>
         <Crosshair aria-hidden="true" size={11} className="shrink-0" />

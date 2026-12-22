@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowUp, Check, LoaderCircle, X } from "../../icons";
+import { ArrowUp, Check, X } from "../../icons";
 import { formatQuestionAnswers, MAX_CUSTOM_ANSWER, type AskQuestion } from "../../../../../packages/shared/ask-question";
 import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { CardResponse } from "@/lib/card-answer";
-import { askPrimary, ASK_ICON_SHAPE, AskError, type Asker } from "../AskCard";
+import { useAnswerWords } from "@/state/inbox";
+import { askPrimary, ASK_ICON_SHAPE, type Asker } from "../AskCard";
 import { cardAnswerFor } from "../bot-access/access-card";
 import { recommendedOf } from "./inbox-answer";
 import { closeResponse } from "./inbox-view";
@@ -29,26 +30,19 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
   row: InboxRow;
   question: AskQuestion;
   asker?: Asker;
-  /** Sends the answer; `failed` runs when it didn't reach the card. */
-  onAnswer(response: CardResponse, failed: () => void): void;
+  onAnswer(response: CardResponse, note: string): void;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
-  const [note, setNote] = useState("");
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [note, setNote] = useAnswerWords(row.id);
   const multi = question.multiSelect === true;
   const freeText = question.custom !== false;
   const response = questionResponse(row, question, picked, note);
 
   const toggle = (label: string) => {
-    if (sending) return;
     setPicked((now) => (now.includes(label) ? now.filter((one) => one !== label) : multi ? [...now, label] : [label]));
   };
   const send = (answer: CardResponse | null = response) => {
-    if (!answer || sending) return;
-    setFailed(false);
-    setSending(true);
-    onAnswer(answer, () => { setSending(false); setFailed(true); });
+    if (answer) onAnswer(answer, note);
   };
 
   useEffect(() => {
@@ -73,9 +67,9 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
               const { label, recommended } = recommendedOf(option.label);
               const on = picked.includes(option.label);
               return (
-                <button key={option.label} type="button" role={multi ? "checkbox" : "radio"} aria-checked={on} data-inbox-option={label} disabled={sending}
+                <button key={option.label} type="button" role={multi ? "checkbox" : "radio"} aria-checked={on} data-inbox-option={label}
                   onClick={() => toggle(option.label)}
-                  className={cn("flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60",
+                  className={cn("flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                     on ? "bg-ink/[0.10]" : "bg-ink/[0.045] hover:bg-ink/[0.075]")}>
                   <span aria-hidden="true" className={cn("mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] border",
                     on ? "border-ink bg-ink text-app" : "border-transparent")}>
@@ -95,7 +89,7 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
               );
             })}
           </div>
-          <button type="button" data-inbox-action="close" onClick={() => send(closeResponse(row))} disabled={sending}
+          <button type="button" data-inbox-action="close" onClick={() => send(closeResponse(row))}
             aria-label={t("inbox.action.closeQuestion")} title={t("inbox.action.closeQuestion")}
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.07] hover:text-ink">
             <X size={15} aria-hidden="true" />
@@ -104,7 +98,7 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
       )}
       <form className="mt-1 flex items-end gap-2 px-1.5" onSubmit={(event) => { event.preventDefault(); send(); }}>
         {freeText ? (
-          <textarea dir="auto" rows={1} value={note} maxLength={MAX_CUSTOM_ANSWER} disabled={sending}
+          <textarea dir="auto" rows={1} value={note} maxLength={MAX_CUSTOM_ANSWER}
             aria-label={question.options.length ? t("inbox.note") : question.question}
             placeholder={question.options.length ? t("inbox.note") : t("question.answerPlaceholder")}
             onChange={(event) => setNote(event.target.value)}
@@ -115,12 +109,11 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
             }}
             className="block max-h-32 min-h-9 flex-1 resize-none bg-transparent py-2 text-[13px] leading-5 text-ink outline-none placeholder:text-ink-tertiary [field-sizing:content]" />
         ) : <span className="flex-1" />}
-        <button type="submit" data-inbox-send disabled={!response || sending} aria-label={t("chat.send")} title={t("chat.send")} aria-busy={sending || undefined}
+        <button type="submit" data-inbox-send disabled={!response} aria-label={t("chat.send")} title={t("chat.send")}
           {...askPrimary(asker?.color, ASK_ICON_SHAPE)}>
-          {sending ? <LoaderCircle size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />}
+          <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </form>
-      {failed && <AskError>{t("ask.error")}</AskError>}
     </div>
   );
 }

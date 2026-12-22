@@ -7,6 +7,7 @@ import { grokFills, type GrokFill } from "@/lib/user-bubble-tone";
 import { useStore, type Bot } from "@/state/store";
 import type { Point, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
 import { useMotionReduced } from "../ui/SheetMotion";
+import { partWithId } from "./hit";
 import type { LiveDesign } from "./live-design";
 import { partUnderCursor, type PlayedPart } from "./playback";
 import type { DesignRenderer, DesignView } from "./renderer";
@@ -34,15 +35,6 @@ function teamOf(bots: readonly Bot[], botId: string, workers: readonly string[])
   }));
 }
 
-function findPart(id: string, part: SeenPart): SeenPart | undefined {
-  if (part.node.id === id) return part;
-  for (const child of part.childrenBackToFront) {
-    const found = findPart(id, child);
-    if (found) return found;
-  }
-  return undefined;
-}
-
 export function WorkerCursors({ live: { play, workers, isAtWork }, now, view, renderer, withNames = false }: { live: LiveDesign; now: number; view: DesignView; renderer: DesignRenderer; withNames?: boolean }) {
   const { state } = useStore();
   const reduced = useMotionReduced();
@@ -54,7 +46,7 @@ export function WorkerCursors({ live: { play, workers, isAtWork }, now, view, re
     const seen = new Map<string, SeenPart>();
     return ({ id, screen }: PlayedPart) => {
       if (!seen.has(screen)) seen.set(screen, renderer.parts(design!, screen));
-      const root = seen.get(screen)!, [start, end, , foot] = (findPart(id, root) ?? root).cornersOnCanvas as [Point, Point, Point, Point];
+      const root = seen.get(screen)!, [start, end, , foot] = (partWithId(id, root) ?? root).cornersOnCanvas as [Point, Point, Point, Point];
       const [low, , high] = root.cornersOnCanvas as [Point, Point, Point, Point];
       const x = start.x + (end.x - start.x) * 0.62 + (foot.x - start.x) * 0.6, y = start.y + (end.y - start.y) * 0.62 + (foot.y - start.y) * 0.6;
       return { x: Math.min(high.x, Math.max(low.x, x)), y: Math.min(high.y, Math.max(low.y, y)) };

@@ -13,6 +13,7 @@ import { t } from "@/lib/i18n";
 import { blankPage } from "@/lib/local-browser";
 import { friendlyError } from "@/lib/plain-error";
 import { answerSignIn } from "@/lib/sign-in";
+import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { systemDialogs } from "@/lib/system-dialog";
 import { ownsCloudDesktop } from "@/lib/place";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
@@ -293,6 +294,7 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
     onClose();
   }, [signInHelp, send, onClose]);
 
+  const answerFailed = useAnswerFailed();
   const handleDone = useCallback(async () => {
     if (finishing) return;
     setFinishing(true);
@@ -305,11 +307,13 @@ export function PhoneBrowserTakeover({ bot, signIn, onClose }: {
       }
       onClose();
     } catch (cause) {
-      setError(friendlyError(cause));
+      const showInCard = () => setError(friendlyError(cause));
+      if (signInHelp) answerFailed(signInHelp, showInCard);
+      else showInCard();
     } finally {
       setFinishing(false);
     }
-  }, [finishing, signInHelp, send, onClose]);
+  }, [finishing, signInHelp, send, onClose, answerFailed]);
 
   const handleKeyboard = useCallback(() => {
     const input = keyboardRef.current;

@@ -397,7 +397,7 @@ export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly
         ))}
         {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => setArchivedOpen(true)} />}
       </RowsCard>
-      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onRestored={() => {}} />}
+      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onDone={() => {}} />}
     </>
   );
 }

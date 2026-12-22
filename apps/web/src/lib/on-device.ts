@@ -1,4 +1,4 @@
-import type { api } from "@/state/store";
+import type { api } from "@/state/api";
 import { ON_DEVICE_PARAM } from "../../../../packages/shared/device-link";
 
 export function onDevice(request: typeof api, deviceId: string): typeof api {

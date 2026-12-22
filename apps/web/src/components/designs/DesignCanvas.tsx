@@ -10,7 +10,10 @@ import { Icon } from "../Icon";
 import { roundButtonCls } from "../ListRows";
 import { WorkingDots } from "../WorkingIndicator";
 import { CanvasCover } from "./CanvasCover";
+import { CanvasPicks } from "./CanvasPicks";
+import { DesignSwitcher } from "./DesignSwitcher";
 import { GoneScreens } from "./GoneScreens";
+import { screenAt } from "./hit";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
 import { useCanvasView } from "./use-canvas-view";
 import { usePlayedDesign, type PlayedDesign } from "./use-played-design";
@@ -23,8 +26,8 @@ const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center
 export function DesignCanvas({ target }: { target: CanvasTarget }) {
   const { state } = useStore();
   const { noDragStyle } = useCaptionChrome();
-  const messages = state.bots.find((bot) => bot.id === target.openedFromChatId)?.messages;
-  const played = usePlayedDesign(target.botId, target.designId, latestRevision(messages, target));
+  const chat = state.bots.find((bot) => bot.id === target.openedFromChatId);
+  const played = usePlayedDesign(target.botId, target.designId, latestRevision(chat?.messages, target));
   const { design, problem, retry } = played;
   const name = played.name ?? target.name;
   return (
@@ -39,9 +42,9 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
         <button type="button" onClick={closeCanvas} aria-label={t("design.canvas.close")} title={t("design.canvas.close")} className={cn(roundButtonCls, "pointer-events-auto")}>
           <Icon name="close" size={16} />
         </button>
-        <span data-canvas-name dir="auto" title={name} className={cn("pointer-events-auto h-9 min-w-0 truncate rounded-full px-4 text-[14px] font-medium leading-9", ELEVATED_FLOAT)}>{name}</span>
+        <DesignSwitcher target={target} name={name} />
       </div>
-      <Surface key={target.designId} played={played} target={target} name={name} />
+      <Surface key={target.designId} played={played} target={target} name={name} picksGoTo={chat?.id === target.botId ? chat.threadId : null} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
       {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry} />}
       {!problem && !design && <Opening key={target.designId} name={name} />}
@@ -53,8 +56,8 @@ function latestRevision(messages: Message[] | undefined, { designId, revision }:
   return Math.max(revision, ...(messages ?? []).map(({ design }) => (design?.designId === designId ? design.revision : 0)));
 }
 
-function Surface({ played, target, name }: { played: PlayedDesign; target: CanvasTarget; name: string }) {
-  const { design, now, problem } = played;
+function Surface({ played, target, name, picksGoTo }: { played: PlayedDesign; target: CanvasTarget; name: string; picksGoTo: string | null }) {
+  const { play, design, now, problem } = played;
   const isGone = problem === "gone";
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<HTMLCanvasElement>(null);
@@ -88,9 +91,9 @@ function Surface({ played, target, name }: { played: PlayedDesign; target: Canva
     else if (!canvas.panByArrowKey(event)) return;
     event.preventDefault();
   };
-  const screenAt = (event: { clientX: number; clientY: number }) => {
-    const point = canvas.pointAt(event);
-    return point && [...boxes.values()].findLast((box) => point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h);
+  const goToScreenAt = (event: { clientX: number; clientY: number }) => {
+    const point = canvas.pointAt(event), box = point && boxes.get(screenAt(boxes, point) ?? "");
+    if (box) canvas.goTo(box);
   };
 
   return (
@@ -102,11 +105,12 @@ function Surface({ played, target, name }: { played: PlayedDesign; target: Canva
         aria-label={t("design.canvas.surface", { name })}
         tabIndex={0}
         {...canvas.drag}
-        onDoubleClick={(event) => { const box = screenAt(event); if (box) canvas.goTo(box); }}
+        onDoubleClick={goToScreenAt}
         onKeyDown={onKeyDown}
         className={cn("absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", ENDS_SOFTLY, isGone && "opacity-0", canvas.dragging ? "cursor-grabbing" : "cursor-grab")}
       >
         <canvas ref={drawing} aria-hidden="true" className="block size-full" />
+        {picksGoTo && play && renderer && view && !isGone && <CanvasPicks surface={surface} design={play.design} renderer={renderer} boxes={boxes} view={view} pointAt={canvas.pointAt} threadId={picksGoTo} />}
         {view && design && [...boxes].map(([id, box]) => {
           const screen = design.nodes[id]?.name;
           return screen && (

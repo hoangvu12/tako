@@ -18,19 +18,19 @@ export interface PlayedJob {
 }
 
 export async function addHelpers(app: DesignsApp): Promise<void> {
-  const bot = await app.evaluate(`fetch("/api/bots").then((answer) => answer.json()).then(({ bots }) => bots.find(({ id }) => id === ${JSON.stringify(app.bot.id)}))`);
+  const bot = await app.evaluate(`fetch("/api/bots").then((answer) => answer.json()).then(({ bots }) => bots.find(({ id }) => id === ${JSON.stringify(app.botId)}))`);
   const helpers = Object.entries(HELPER_THREADS).map(([title, threadId], place) => ({ threadId, title, createdAt: Date.now() + place, busy: true, openedBy: { botId: bot.id, name: bot.name, threadId: bot.threadId, kind: "work", at: Date.now() } }));
-  await app.send({ kind: "bot", bot: { ...bot, tasks: [...bot.tasks ?? [], ...helpers] } });
+  await app.frame({ kind: "bot", bot: { ...bot, tasks: [...bot.tasks ?? [], ...helpers] } });
 }
 
 export function startJob(app: DesignsApp, job: DesignJob, cardId: string): PlayedJob {
-  const { bot, page } = app;
-  const send = async (frame: object) => { if (app.page === page) await app.send(frame); };
-  const threadOf = (worker: JobWorker) => (worker === "bot" ? bot.threadId : HELPER_THREADS[worker]);
+  const { botId, page } = app;
+  const send = async (frame: object) => { if (app.page === page) await app.frame(frame); };
+  const threadOf = (worker: JobWorker) => (worker === "bot" ? app.threadId : HELPER_THREADS[worker]);
   const isFirst = job.design.id === DESIGN_ID;
   const serve = (design: typeof job.design) => { if (isFirst) app.design = design; else app.moreDesigns.set(design.id, design); };
   serve(job.design);
-  const serverJob: ServerJob = { chat: bot.threadId, askedIn: undefined, botId: bot.id, drawing: new Set(), endsAs: "done" };
+  const serverJob: ServerJob = { chat: app.threadId, askedIn: undefined, botId, drawing: new Set(), endsAs: "done" };
   let said: Promise<object> = Promise.resolve({});
   const deps: DesignCardDeps = {
     store: {
@@ -57,13 +57,13 @@ export function startJob(app: DesignsApp, job: DesignJob, cardId: string): Playe
     if (block) {
       const { by, design, change, touched } = block;
       serve(design);
-      await app.send({ kind: "design.changed", botId: bot.id, design: summaryOf(design), change, by: { threadId: threadOf(by) } });
-      cards.drew(threadOf(by), bot.id, { id: design.id, name: design.name, revision: design.revision, design: new Uint8Array(), touched, live: change, screens: design.screens.map((id) => ({ id, name: design.nodes[id]!.name ?? id })) });
+      await send({ kind: "design.changed", botId, design: summaryOf(design), change, by: { threadId: threadOf(by) } });
+      cards.drew(threadOf(by), botId, { id: design.id, name: design.name, revision: design.revision, design: new Uint8Array(), touched, live: change, screens: design.screens.map((id) => ({ id, name: design.nodes[id]!.name ?? id })) });
       await said;
     }
     if (looksFor) {
-      const call = { threadId: bot.threadId, itemId: `look-${done}`, turnId: "turn", itemType: "tool" };
-      await app.send({ kind: "runtime", event: { type: "item.started", title: "mcp__agents__read_design", ...call } });
+      const call = { threadId: app.threadId, itemId: `look-${done}`, turnId: "turn", itemType: "tool" };
+      await send({ kind: "runtime", event: { type: "item.started", title: "mcp__agents__read_design", ...call } });
       void delay(looksFor).then(() => send({ kind: "runtime", event: { type: "item.completed", ok: true, ...call } }));
     }
     return done < steps.length;

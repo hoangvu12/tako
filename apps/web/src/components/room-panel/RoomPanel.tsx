@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OwnerRecordNotice } from "../FromOwner";
+import { OfflineLine, OffWhileOffline } from "../OfflineDevice";
+import { OnBotDevice } from "../OnBotDevice";
 import { emptyComposerField, underPanel } from "@/lib/composer-focus";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -95,7 +97,13 @@ function RoomHero({ group, members }: { group: Group; members: Bot[] }) {
   );
 }
 
-export function RoomPanel({ group, overlay = false, initialTab = "details" }: { group: Group; overlay?: boolean; initialTab?: PanelTab }) {
+interface RoomPanelProps { group: Group; overlay?: boolean; initialTab?: PanelTab }
+
+export function RoomPanel(props: RoomPanelProps) {
+  return <OnBotDevice of={props.group}><RoomPanelBody {...props} /></OnBotDevice>;
+}
+
+function RoomPanelBody({ group, overlay = false, initialTab = "details" }: RoomPanelProps) {
   const { state, dispatch } = useStore();
   const record = useOwnerRecord("group", group);
   const { dragProps } = useCaptionChrome();
@@ -183,7 +191,7 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
   const reduced = prefersReduced || (typeof document !== "undefined" && document.documentElement.dataset.reducedMotion === "true");
   const viewKey = page === null ? "tabs" : `1:${page}`;
   const backLabel = t(TAB_LABEL[tab]);
-  const order = panelTabs();
+  const order = panelTabs("room");
   const tabMove = useRef({ tab, direction: 1, span: 1 });
   if (tabMove.current.tab !== tab) {
     const delta = order.indexOf(tab) - order.indexOf(tabMove.current.tab);
@@ -198,20 +206,21 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
   const shownRoomDialog = dialog ?? lastRoomDialog.current;
 
   const rowProps = { group, members, onOpen: open, onMembers: openMembers, membersRef: membersRowRef };
-  const tabContent = record !== "here" ? <OwnerRecordNotice record={record} name={group.name} /> : (
-    <>
+  const tabContent = record !== "here" ? !group.deviceOffline && <OwnerRecordNotice record={record} of={group} /> : (
+    <OffWhileOffline>
       {tab === "details" && <RoomDetailsTab {...rowProps} />}
       {tab === "computer" && screenViewAllowed() && <TabBoundary name={group.name}><RoomComputerTab members={members} /></TabBoundary>}
       {tab === "advanced" && <RoomAdvancedTab {...rowProps} />}
-    </>
+    </OffWhileOffline>
   );
   const tabsView = (
     <>
       <div data-panel-head className="contents">
         <div className="relative pb-3 pt-2">
-          <RoomHero group={group} members={members} />
+          <OffWhileOffline><RoomHero group={group} members={members} /></OffWhileOffline>
+          <OfflineLine name={group.name} />
         </div>
-        <div
+        {(record === "here" || !group.deviceOffline) && <div
           data-panel-tabs
           className="sticky top-0 z-[1] -mx-4 flex justify-center bg-app px-4 pb-2.5 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-app after:to-transparent"
         >
@@ -220,10 +229,10 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
             label={t("room.panel.open")}
             value={tab}
             onChange={openTab}
-            tabs={panelTabs().map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
+            tabs={panelTabs("room").map((id) => ({ value: id, label: t(TAB_LABEL[id]) }))}
             slide={phone ? (reduced ? null : feel.soft) : undefined}
           />
-        </div>
+        </div>}
       </div>
       {phone ? (
         <AnimatePresence initial={false} mode="popLayout" custom={tabMove.current}>
@@ -255,7 +264,7 @@ export function RoomPanel({ group, overlay = false, initialTab = "details" }: { 
   const pageView = page === null || record !== "here" ? null : (
     <div data-panel-page-view={page} className="pt-1">
       <div className={pageSurfaceCls}>
-        <PerBotModels members={members} />
+        <OffWhileOffline><PerBotModels members={members} /></OffWhileOffline>
       </div>
     </div>
   );

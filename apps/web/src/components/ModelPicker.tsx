@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, X } from "../icons";
+import { apiOf, readDeviceInstances, THIS_DEVICE } from "@/lib/device-facts";
+import { switchEveryBot, type DeviceModels, type ModelPick } from "@/lib/model-for-all";
+import { useDeviceApi } from "@/lib/other-device";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";
-import { api, useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
+import { useStore, currentTaskBot, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { ModelVariantOption } from "../../../../packages/shared/runtime-events";
 import { configuredModelInstances, isCustomOnly, modelsAwaitEngine, signInRefusedHere } from "@/lib/engine-rail";
@@ -19,6 +22,8 @@ import { engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { offersLocalModels, probeLocalModels } from "./local-model-probe";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { useCloseWhenOff } from "./OfflineDevice";
+import { StoreRefContext } from "@/state/store-ref-context";
 import { approvalModeFor, modelSwitchNeedsAsk } from "../../../../packages/shared/approval-mode";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
@@ -254,7 +259,33 @@ export function ModelPicker({
   const [pendingSwitch, setPendingSwitch] = useState<{ botId: string; threadId: string;
     selection: ModelSelection; updateBotDefault: boolean; name: string; toast?: string;
     /** every bot at once: the pick, applied to each when confirmed */
-    all?: { instance: InstanceInfo; model: string; variant?: string } } | null>(null);
+    all?: ModelPick } | null>(null);
+  const request = useDeviceApi();
+  const otherDevices = JSON.stringify(onlineDevicesBeside(bot, state.bots));
+  const modelReads = useRef(new Map<string, Promise<DeviceModels>>());
+  const readModels = (device: string): Promise<DeviceModels> => {
+    const reads = modelReads.current;
+    const read = reads.get(device) ?? readDeviceInstances(device, { fresh: false }).catch(() => { reads.delete(device); return "unanswered" as const; });
+    reads.set(device, read);
+    return read;
+  };
+  useEffect(() => {
+    if (scope !== "all") return;
+    modelReads.current = new Map();
+    (JSON.parse(otherDevices) as string[]).forEach(readModels);
+  }, [scope, otherDevices]);
+  const [waitingStarKey, setWaitingStarKey] = useState<string | null>(null);
+  useLayoutEffect(() => { if (waitingStarKey !== null) menuRef.current?.focus({ preventScroll: true }); }, [waitingStarKey]);
+  const storeRef = useContext(StoreRefContext);
+  const latestBots = useRef(() => state.bots);
+  latestBots.current = () => storeRef?.state().bots ?? state.bots;
+  const latestDispatch = useRef(dispatch);
+  latestDispatch.current = dispatch;
+  const runForAll = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (shown.deviceOffline) runForAll.current?.abort();
+    return () => runForAll.current?.abort();
+  }, [shown.id, shown.deviceOffline]);
   const [handoff, setHandoff] = useState<{ tile: AiTileId; scope: PickerScope } | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "done" | "error" } | null>(null);
   const [disconnecting, setDisconnecting] = useState<{ instance: InstanceInfo; provider: string; busy?: boolean } | null>(null);
@@ -352,7 +383,7 @@ export function ModelPicker({
   // An engine with no models listed yet, or only a list it never confirmed, is asked for them, then they are shown.
   useEffect(() => {
     if (!open) return;
-    nudgeModelLists();
+    nudgeModelLists(request);
     const listsModels = Boolean(active?.snapshot.chatgptPlan || active?.models.options.some((option) => !option.custom)) || isCustomOnly(active);
     if (listsModels && !modelsAwaitEngine(active)) refreshLocalInstances();
     else refreshModels(active?.instanceId);
@@ -360,6 +391,7 @@ export function ModelPicker({
 
   usePopoverDismiss(open && !asRow, inside, () => close(false));
 
+  useCloseWhenOff(open, close);
   function close(refocus: boolean) {
     setOpen(false);
     if (refocus) triggerRef.current?.focus({ preventScroll: true });
@@ -440,36 +472,40 @@ export function ModelPicker({
   const asksFor = (target: Bot, instance: InstanceInfo) =>
     modelSwitchNeedsAsk(approvalModeFor(target), driverOf(target.modelSelection.instanceId), instance.driverKind);
 
-  /** Every bot on the pick, and new bots too; a bot with its own different model changes as well, since that's the ask. */
-  const applyAll = (instance: InstanceInfo, model: string, variant: string | undefined, confirmed: boolean): "applied" | "asked" => {
-    const bots = state.bots.length > 0 ? state.bots : [profile];
-    const plan = bots.map((one) => {
-      const thread = one.id === bot.id ? threadId ?? bot.threadId : one.threadId;
-      const next = modelSelectionForPick(one.modelSelection, instance, model);
-      if (variant !== undefined) next.variant = variant;
-      return { one, thread, next, ask: asksFor(currentTaskBot(one, thread), instance) || asksFor(one, instance) };
-    });
-    const name = modelName(instance, model, variant);
-    const text = switchedText(plan.map((step) => step.one), name);
-    // a bot in the middle of a reply switches when that reply ends; it never holds the others back
-    if (!confirmed && plan.some((step) => step.ask)) {
-      setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId, selection: plan[0]!.next, updateBotDefault: true, name, toast: text,
-        all: { instance, model, ...(variant !== undefined ? { variant } : {}) } });
-      return "asked";
+  const applyAll = async (picked: ModelPick, confirmed: boolean, done: (outcome: PickOutcome) => void) => {
+    const { instance, model, variant } = picked;
+    const run = new AbortController();
+    runForAll.current = run;
+    setWaitingStarKey(starKey(instance.instanceId, model, variant));
+    const outcome = await switchEveryBot(picked, {
+      opened: { botId: bot.id, threadId: threadId ?? bot.threadId },
+      bots: () => latestBots.current(),
+      modelsOf: readModels,
+      save: ({ bot: one, threadId: thread, selection: next, resetsApproval }) => new Promise((onSettled) => {
+        (one.id === bot.id ? latestDispatch.current : storeDispatch)({ type: "setModel", botId: one.id, threadId: thread, updateBotDefault: true, selection: next, onSettled,
+          ...(resetsApproval ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
+      }),
+      saveForNewBots: (device, defaultModelSelection) => apiOf(device)("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection }) })
+        .then(() => ({ saved: true as const }), (error: unknown) => ({ saved: false as const, reason: friendlyError(error) })),
+      closed: run.signal,
+    }, confirmed);
+    setWaitingStarKey(null);
+    if (outcome.result === "needsConfirm") {
+      setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId, selection, updateBotDefault: true, name: modelName(instance, model, variant), all: picked });
+      return done("asked");
     }
-    for (const { one, thread, next, ask } of plan) {
-      (one.id === bot.id ? dispatch : storeDispatch)({ type: "setModel", botId: one.id, threadId: thread, updateBotDefault: true, selection: next,
-        ...(ask ? { resetApprovalToAsk: true } : {}), ...(one.busy ? { nextTurn: true } : {}) });
+    if (outcome.result === "stopped") {
+      if (!outcome.text) return;
+      setToast({ text: outcome.text, tone: "error" });
+      return done("asked");
     }
-    const fresh: ModelSelection = { instanceId: instance.instanceId, model, ...(variant !== undefined ? { variant } : {}) };
-    void api("/api/config", { method: "PATCH", body: JSON.stringify({ defaultModelSelection: fresh }) })
-      .then(() => setToast({ text, tone: "done" }), () => setToast({ text: t("model.picker.allFailed"), tone: "error" }));
-    return "applied";
+    if (run.signal.aborted && !outcome.allSaved) storeDispatch({ type: "error", message: outcome.text });
+    else setToast({ text: outcome.text, tone: outcome.anySaved ? "done" : "error" });
+    if (!run.signal.aborted) done(outcome.anySaved ? "applied" : "asked");
   };
 
-  /** Puts the pick where the scope says: this bot (or a guest's own conversation), or every bot. */
-  const commit = (instance: InstanceInfo, model: string, variant: string | undefined, to: PickerScope, toastText?: string): "applied" | "asked" => {
-    if (to === "all" && mayChangeBot) return applyAll(instance, model, variant, false);
+  const commit = (instance: InstanceInfo, model: string, variant: string | undefined, to: PickerScope, done: (outcome: PickOutcome) => void, toastText?: string) => {
+    if (to === "all" && mayChangeBot) return void applyAll({ instance, model, variant, pickedFrom: { device: bot.device?.id ?? THIS_DEVICE, models: state.instances } }, false, done);
     const nextSelection = modelSelectionForPick(selection, instance, model);
     if (variant !== undefined) nextSelection.variant = variant;
     const updateBotDefault = updatesBotDefault;
@@ -478,25 +514,26 @@ export function ModelPicker({
       // a switch that resets approvals waits for the reply to end
       if (working) {
         setToast({ text: t("model.picker.stopFirst", { model: modelName(instance, model) }), tone: "error" });
-        return "asked";
+        return done("asked");
       }
       setPendingSwitch({ botId: bot.id, threadId: threadId ?? bot.threadId,
         selection: nextSelection, updateBotDefault, name: modelName(instance, model), ...(toastText ? { toast: toastText } : {}) });
-      return "asked";
+      return done("asked");
     }
     dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault, selection: nextSelection, ...(working ? { nextTurn: true } : {}) });
     if (updateBotDefault && threadId) setChangedBotModel(true);
     if (toastText) setToast({ text: toastText, tone: "done" });
     else if (working) setToast({ text: t("model.picker.nextMessage", { model: modelName(instance, model, variant) }), tone: "done" });
-    return "applied";
+    done("applied");
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
     const to = mayChangeBot ? scope : "bot";
     const was = selection.instanceId ? [starKey(selection.instanceId, selection.model, selection.variant)] : [];
-    if (commit(instance, model, variant, to) === "asked") return close(false);
-    noteRecentModels(...was, starKey(instance.instanceId, model, variant));
-    close(true);
+    commit(instance, model, variant, to, (outcome) => {
+      if (outcome === "applied") noteRecentModels(...was, starKey(instance.instanceId, model, variant));
+      close(outcome === "applied" && menuRef.current !== null);
+    });
   };
 
   /** A Not connected row: Connect an AI opens on that provider with its connect started; one with no card there goes to
@@ -519,7 +556,7 @@ export function ModelPicker({
     const options = instance.models.options;
     const model = (options.find((option) => option.id === instance.models.default) ?? options.find((option) => !option.custom) ?? options[0])?.id;
     if (!model) return setToast({ text: t("model.picker.connectedName", { name: tile.label }), tone: "done" });
-    commit(instance, model, undefined, mayChangeBot ? to : "bot", t("model.picker.nowUses", { name: profile.name, model: modelName(instance, model) }));
+    commit(instance, model, undefined, mayChangeBot ? to : "bot", () => {}, t("model.picker.nowUses", { name: profile.name, model: modelName(instance, model) }));
   };
 
   const resetVariant = contained && selection.variant !== undefined ? () => {
@@ -653,7 +690,7 @@ export function ModelPicker({
   };
 
   const menuBody = (
-    <SimpleModelMenu
+    <fieldset disabled={waitingStarKey !== null} className="contents [&_button:disabled]:opacity-50 [&_button[aria-busy=true]]:opacity-100"><SimpleModelMenu
       menu={simpleMenu}
       query={query}
       bot={profile}
@@ -683,9 +720,10 @@ export function ModelPicker({
       onResetVariant={resetVariant}
       onDisconnect={mayChangeBot ? (instance, provider) => { close(false); setDisconnecting({ instance, provider }); } : undefined}
       scope={mayChangeBot ? { value: scope, onChange: setScope } : undefined}
+      waitingStarKey={waitingStarKey}
       where={state.config?.cloudHome ? t("model.picker.onCloud") : undefined}
       notConnected={connectRows.length > 0 ? { rows: connectRows, onConnect: connect } : undefined}
-    />
+    /></fieldset>
   );
 
   const menu = !asRow && motion.shown && (
@@ -782,7 +820,7 @@ export function ModelPicker({
           if (!disconnecting || disconnecting.busy) return;
           const { instance, provider } = disconnecting;
           setDisconnecting({ ...disconnecting, busy: true });
-          void api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: true }) })
+          void request(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: true }) })
             .then(() => {
               setToast({ text: t("model.picker.disconnected", { name: provider }), tone: "done" });
               return refreshInstances().catch(() => {});
@@ -799,7 +837,7 @@ export function ModelPicker({
         onCancel={() => setPendingSwitch(null)}
         onConfirm={() => {
           if (pendingSwitch?.all && pendingSwitch.botId === bot.id) {
-            applyAll(pendingSwitch.all.instance, pendingSwitch.all.model, pendingSwitch.all.variant, true);
+            void applyAll(pendingSwitch.all, true, () => {});
             setPendingSwitch(null);
             return;
           }
@@ -818,13 +856,8 @@ export function ModelPicker({
   );
 }
 
-const NAMED = 4;
+type PickOutcome = "applied" | "asked";
 
-/** Which bots a pick for every bot switched, by name, and which of them switch once their current reply ends. */
-export function switchedText(bots: ReadonlyArray<Pick<Bot, "name" | "busy">>, model: string): string {
-  if (bots.length === 1) return t("model.picker.allNowUseOne", { model });
-  const names = bots.slice(0, NAMED).map((one) => one.name).join(", ");
-  const shown = bots.length > NAMED ? t("model.picker.namesMore", { names, count: bots.length - NAMED }) : names;
-  const busy = bots.filter((one) => one.busy).length;
-  return [t("model.picker.allNowUseNamed", { count: bots.length, model, names: shown }), ...(busy === 1 ? [t("model.picker.afterReply.one")] : busy ? [t("model.picker.afterReply", { count: busy })] : [])].join(" ");
+function onlineDevicesBeside(bot: Bot, bots: readonly Bot[]): string[] {
+  return [...new Set(bots.filter((one) => one.device?.id !== bot.device?.id && !one.deviceOffline).map((one) => one.device?.id ?? THIS_DEVICE))];
 }

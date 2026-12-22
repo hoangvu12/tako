@@ -60,7 +60,7 @@ import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
-import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SidebarSearchPill, SidebarSearchToggle } from "./SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
+import { PHONE_TOP_BUTTON, SIMPLE_CORNER_BUTTON, SIMPLE_ROW_FOCUS, SIMPLE_TOP_BUTTON, SIMPLE_TOP_TOGGLE, SidebarSearchPill, SidebarSearchToggle } from "./SidebarSimpleTop"; import { SidebarSyncing } from "./SidebarSyncing";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
 import { SidebarRailSeparator, SimpleRailFooter } from "./SidebarSimpleRail";
 import { SidebarArchivedSection } from "./SidebarArchived";
@@ -69,6 +69,7 @@ import { useRelativeNow } from "./SidebarThreadRow";
 import { shortAgo } from "@/ambient/mood";
 import { sidebarBotActivityTasks, sidebarBotStatus } from "./SidebarBotActivity";
 import { SidebarNoBots, SidebarTileGrid } from "./SidebarTiles";
+import { SidebarToggle, useSidebarToggle } from "./SidebarToggle";
 import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
@@ -168,14 +169,14 @@ export function GroupListItem({
       title={density === "icons" ? group.name : undefined}
       aria-label={density === "icons" ? group.name : undefined}
     >
-      <span data-morph={`group:${group.id}`} className="relative flex shrink-0"><GroupAvatar members={members} you={you} size={railTile ? 36 : 40} />{group.deviceOffline && <OfflineAvatarMark />}</span>
+      <span data-morph={`group:${group.id}`} className="relative flex shrink-0"><GroupAvatar members={members} you={you} size={railTile ? 36 : 40} />{group.deviceOffline && <OfflineAvatarMark device={group.device} />}</span>
       <div data-row-words className={cn("min-w-0 flex-1", density === "icons" && "hidden")}>
         <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "pr-7"))}>
           <span className={cn("truncate text-[14px] text-ink", simpleRow ? `${group.unread ? "font-semibold" : "font-medium"} leading-5` : "font-semibold")}>{group.name}</span>
           {simpleRow && (slot ? <ShortcutBadge n={slot} /> : group.unread && <RowDot />)}
         </div>
         <div className={cn("flex items-center justify-between gap-2", slot && "pr-11")}>
-          <span className={cn("truncate", simpleRow && group.unread ? "text-ink" : "text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.deviceOffline ? t("sidebar.bot.offline") : group.description || groupPreview(group, state.bots, state.instances)}</span>
+          <span className={cn("truncate", simpleRow && group.unread ? "text-ink" : "text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.deviceOffline ? t("otherDevice.offline.row", { device: group.device?.name ?? "" }) : group.description || groupPreview(group, state.bots, state.instances)}</span>
           {!simpleRow && group.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}
         </div>
         {simpleRow && <RowStatusText unread={group.unread} />}
@@ -348,7 +349,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           idleBeats={SIDEBAR_IDLE_BEATS}
         />
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
-        {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark />}
+        {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark device={bot.device} />}
         {!simpleRow && working && (
           <span
             data-testid="working-dot"
@@ -444,7 +445,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               ) : working && !waiting && !teammateWait && !queued ? (
                 <SidebarWorkingWord bot={bot} last={last} />
               ) : (
-                <span dir="auto" className="truncate">{bot.deviceOffline ? t("sidebar.bot.offline") : preview}</span>
+                <span dir="auto" className="truncate">{bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : preview}</span>
               )}
             </span>
           )}
@@ -604,7 +605,7 @@ export function Sidebar({ open, onClose }: {
   }, [density]);
 
   const morph = useRailMorph(sidebarRef);
-  const toggleCollapsed = () => morph(() => setSidebarDensity(density === "icons" ? "comfortable" : "icons"));
+  const { toggle: toggleCollapsed } = useSidebarToggle();
   useEffect(() => {
     if (phone) return;
     const onKey = (event: KeyboardEvent) => { if (isSidebarToggle(event)) { event.preventDefault(); toggleCollapsed(); } };
@@ -895,7 +896,7 @@ export function Sidebar({ open, onClose }: {
         className={cn(
           "flex items-center",
           // The corner is no drag region and takes no clicks but its buttons': the tiles rise into the rest of it.
-          density === "icons" ? cn("flex-col px-2", lights ? "pt-3.5 pb-1" : "pt-1") : corner ? "pointer-events-none relative h-[34px] items-start justify-end px-1.5 pt-1.5" : simpleDesk ? "relative h-[60px] items-start pl-4 pr-4 pt-3" : "relative pl-4 pr-2",
+          density === "icons" ? cn("flex-col items-start pl-5 pr-2", lights ? "gap-1 pt-3.5 pb-2" : framed ? "pt-1" : "pt-3 pb-2") : corner ? "pointer-events-none relative h-[34px] items-start justify-end px-1.5 pt-1.5" : simpleDesk ? "relative h-[60px] items-start pl-5 pr-4 pt-3" : "relative pl-4 pr-2",
           density !== "icons" && !simpleDesk && !lights && "h-12 max-md:h-16",
         )}
         style={corner ? undefined : density !== "icons" && lights && !simpleDesk ? { ...windowDragStyle, height: MAC_TRAFFIC_LIGHT_CENTER_Y * 2 } : windowDragStyle}
@@ -907,6 +908,7 @@ export function Sidebar({ open, onClose }: {
           // beside the page or not.
           <div aria-hidden="true" data-traffic-light-space className={density === "icons" ? "h-5 w-full" : "w-[72px] shrink-0 md:w-[calc(72px_-_var(--rail-beside,0px))]"} />
         ) : null}
+        {!phone && !framed && <SidebarToggle iconSize={16} className={SIMPLE_TOP_TOGGLE} style={windowNoDragStyle} />}
         {density !== "icons" && <div data-sidebar-top-slot className="flex min-w-0 flex-1 items-center justify-end pe-1.5">
           <SidebarSyncing state={state} />
         </div>}
@@ -1165,7 +1167,7 @@ export function Sidebar({ open, onClose }: {
           }}
         />
       <ConfirmDialog
-        open={deletingRoom !== undefined}
+        open={deletingRoom !== undefined} offWithDeviceOf={deletingRoom}
         {...roomDeleteCopy(deletingRoom ?? { name: "" })}
         returnFocusRef={sidebarRef}
         onCancel={() => setDeletingRoomId(null)}
@@ -1190,7 +1192,7 @@ export function Sidebar({ open, onClose }: {
         <ArchivedBotsPanel
           bots={archivedBots}
           onClose={() => setArchivedBotsOpen(false)}
-          onRestored={(message) => setTeamFeedback({ error: false, text: message })}
+          onDone={(message) => setTeamFeedback({ error: false, text: message })}
         />
       )}
       {!remoteClient && teamLibraryOpen && (

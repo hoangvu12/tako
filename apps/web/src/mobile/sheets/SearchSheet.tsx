@@ -5,6 +5,8 @@ import { GroupAvatar, useGroupYou } from "@/components/GroupAvatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { landOnSearchHit } from "@/lib/focus-message";
+import { MissingDevicesLine } from "@/components/MissingDevicesLine";
+import type { MissingDevices } from "../../../../../packages/shared/device-link";
 import { t } from "@/lib/i18n";
 import type { SearchHit } from "@/lib/search-hit";
 import { api, useStore, type Bot } from "@/state/store";
@@ -59,7 +61,7 @@ function activity(bot: Bot): number {
   return Math.max(lastPreviewable(sidebarPreviewMessages(bot))?.at ?? 0, ...(bot.tasks ?? []).map((task) => task.updatedAt ?? task.createdAt ?? 0));
 }
 
-type Results = { query: string; status: "loading" | "ready" | "error"; hits: SearchHit[] };
+type Results = { query: string; status: "loading" | "ready" | "error"; hits: SearchHit[] } & MissingDevices;
 
 export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onClose, onOpenChat }) => {
   const { state, dispatch } = useStore();
@@ -108,8 +110,8 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
     const controller = new AbortController();
     setResults({ query: q, status: "loading", hits: [] });
     const timer = setTimeout(() => {
-      void api<{ hits: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}&limit=40`, { signal: controller.signal }).then(({ hits: found }) => {
-        if (!controller.signal.aborted) setResults({ query: q, status: "ready", hits: found });
+      void api<{ hits: SearchHit[] } & MissingDevices>(`/api/search?q=${encodeURIComponent(q)}&limit=40`, { signal: controller.signal }).then(({ hits: found, missingDevices }) => {
+        if (!controller.signal.aborted) setResults({ query: q, status: "ready", hits: found, missingDevices });
       }).catch(() => {
         if (!controller.signal.aborted) { setResults({ query: q, status: "error", hits: [] }); haptic("error"); }
       });
@@ -200,7 +202,8 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
               </button></li>;
             })}
           </ul>
-        </SettingsSection> : bots.length === 0 && groups.length === 0 && <div role="status"><EmptyState art="map" title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
+        </SettingsSection> : bots.length === 0 && groups.length === 0 && !results.missingDevices?.length && <div role="status"><EmptyState art="map" title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
+        {current && !loading && <MissingDevicesLine devices={results.missingDevices} className="px-3 py-3 text-[15px] leading-5" />}
       </div>}
     </Sheet>
   );

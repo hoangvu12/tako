@@ -6,6 +6,7 @@ import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
 import { Icon, type IconName } from "../Icon";
 import { useMenuMotion } from "../MenuMotion";
 import { systemMenu } from "@/lib/system-menu";
+import { useCloseWhenOff } from "../OfflineDevice";
 
 export interface SelectPillOption<V extends string> {
   value: V;
@@ -88,6 +89,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
+  useCloseWhenOff(open, close);
   const choose = (index: number) => {
     const option = options[index];
     if (!option || option.disabled) return;

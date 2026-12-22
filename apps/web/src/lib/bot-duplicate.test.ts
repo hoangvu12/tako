@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vite-plus/test";
+import { api } from "@/state/api";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Bot } from "@/state/store";
-import { duplicateBotProfile, duplicateCreateRequest, restrictedCopyRequest } from "./bot-duplicate";
+import { duplicateBot, duplicateBotProfile, duplicateCreateRequest, restrictedCopyRequest } from "./bot-duplicate";
 
 describe("what a duplicated bot is created with", () => {
   it("asks for nothing when the source is not restricted", () => {
@@ -54,5 +55,27 @@ describe("what a duplicated bot is created with", () => {
     expect(duplicateCreateRequest({ ...source, look: "crown" } as Bot)).toMatchObject({ look: "plain" });
     expect(duplicateBotProfile({ ...source, fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }], voice: "ash" } as Bot))
       .toMatchObject({ color: "green", mascotBody: "heart", voice: "ash", fallback: [{ instanceId: "claude", model: "claude-sonnet-5" }] });
+  });
+});
+
+describe("duplicating a bot that lives on another device", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("makes the copy on that device, with the settings only that device has", async () => {
+    const rio = { id: "rio", threadId: "t", name: "Rio", title: "", color: "green", messages: [], modelSelection: { instanceId: "codex", model: "m" } };
+    const made: Record<string, Record<string, unknown>> = {};
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+      const path = String(input), method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : {};
+      if (path === "/api/bots/rio?onDevice=laptop-c") return new Response(JSON.stringify({ bot: { ...rio, soul: "Keeps the ledger", visibility: "admins" } }));
+      const onDevice = new URL(path, "http://app.test").searchParams.get("onDevice") ?? "here";
+      if (method === "POST") made[onDevice] = { id: "copy", threadId: "c", messages: [], ...body };
+      else Object.assign(made[onDevice]!, body);
+      return new Response(JSON.stringify({ bot: made[onDevice] }));
+    }));
+    const listed = { ...rio, fromIndex: true, device: { id: "laptop-c", name: "laptop-c" }, deviceOffline: false } as unknown as Bot;
+
+    expect(await duplicateBot(listed, api)).toMatchObject({ id: "copy", name: "Rio copy", device: { id: "laptop-c", name: "laptop-c" } });
+    expect(Object.keys(made)).toEqual(["laptop-c"]);
+    expect(made["laptop-c"]).toMatchObject({ name: "Rio copy", soul: "Keeps the ledger", visibility: "admins" });
   });
 });

@@ -4,7 +4,8 @@ import { Pause, Plus, Search } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { normalizeState } from "@/lib/mascot";
-import { effectivePlace, placeLabelKey } from "@/lib/place";
+import { usePlaceName } from "@/lib/other-device";
+import { effectivePlace } from "@/lib/place";
 import { closeRoomPanel, openRoomPanel, useRoomPanel } from "@/lib/room-panel";
 import { roomSpeakerIds } from "@/lib/room-threads";
 import { useStore, type Bot, type Group } from "@/state/store";
@@ -19,7 +20,7 @@ import { RoomWorkingFolderChip } from "./RoomWorkingFolder";
 import { ChatHeadPill } from "./ChatHeadPill";
 import { GroupAvatar, useGroupYou } from "./GroupAvatar";
 
-function memberMauses(group: Group, members: Bot[]) {
+function memberMauses(group: Group, members: Bot[], placeName: ReturnType<typeof usePlaceName>) {
   const speakersElsewhere = new Set(roomSpeakerIds(group).filter((id) => id !== group.busyBotId));
   return members.map((b) => {
     const busy = group.busyBotId === b.id;
@@ -64,7 +65,7 @@ function memberMauses(group: Group, members: Bot[]) {
             <span
               className="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full border border-app bg-accent text-white"
               role="img"
-              aria-label={t("place.chipAria", { place: t(placeLabelKey(effective)) })}
+              aria-label={t("place.chipAria", { place: placeName(effective) })}
             >
               <PlaceIcon place={effective} size={9} strokeWidth={2.5} aria-hidden="true" />
             </span>
@@ -139,7 +140,7 @@ export function RoomHeader({
   membersTriggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { dragProps: headerDragProps, noDragStyle: headerNoDragStyle } = useCaptionChrome();
-  const faces = memberMauses(group, members);
+  const faces = memberMauses(group, members, usePlaceName());
   const membersLabel = members.length === 1
     ? t("room.members.ariaOne")
     : t("room.members.ariaMany", { count: members.length });

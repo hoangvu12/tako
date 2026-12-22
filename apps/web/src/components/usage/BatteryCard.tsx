@@ -9,6 +9,9 @@ import { MASCOT_INK } from "@/lib/mascot";
 import { useStore } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { Card as RowsCard, NavRow, NoteRow, rowCls } from "../ListRows";
+import { MissingDevicesLine } from "../MissingDevicesLine";
+import { OffWhen } from "../OfflineDevice";
+import { DeviceSplit } from "./DeviceSplit";
 import { SpendCap } from "./SpendCap";
 import { LoadFailedRow } from "./LoadFailedRow";
 import { ArtState } from "../ui/Art";
@@ -24,7 +27,7 @@ export function BatteryCard({ version }: { version: number }) {
   const { value: report, failed, retry } = useLoadedState(fetchBattery, `${version}:${saved}`);
   const bots = report?.rows.filter((row) => row.kind === "bot") ?? [];
   const routinesOf = (botId: string) => report?.rows.filter((row) => row.kind === "routine" && row.botId === botId) ?? [];
-  const amount = (row: BatteryRow) => (report?.basis === "usd" ? formatCost(row.usd) : formatTokens(row.tokens));
+  const amount = (row: Pick<BatteryRow, "usd" | "tokens">) => (report?.basis === "usd" ? formatCost(row.usd) : formatTokens(row.tokens));
 
   const line = (row: BatteryRow, nested: boolean) => {
     const key = `${row.kind}:${row.id}`;
@@ -50,7 +53,9 @@ export function BatteryCard({ version }: { version: number }) {
         </button>
         {open === key && (
           <div className={cn("px-2 pb-2", nested ? "ps-8" : "ps-9")}>
-            <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} onSaved={() => setSaved((n) => n + 1)} />
+            <OffWhen off={state.bots.find((one) => one.id === (row.kind === "bot" ? row.id : row.botId))?.deviceOffline}>
+              <SpendCap kind={row.kind} id={row.id} capUsd={row.capUsd} onSaved={() => setSaved((n) => n + 1)} />
+            </OffWhen>
           </div>
         )}
       </li>
@@ -60,12 +65,14 @@ export function BatteryCard({ version }: { version: number }) {
   return (
     <RowsCard label={t("usage.battery.title")} footnote={report?.basis === "tokens" && report.rows.length ? t("usage.battery.tokensNote") : undefined} data-settings-block="battery">
       {!report && failed ? <LoadFailedRow text={t("usage.battery.failed")} onRetry={retry} />
-        : !report ? <NoteRow>{t("common.checking")}</NoteRow> : !bots.length ? <ArtState data-art-state="battery" art="mug" title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</ArtState> : (
+        : !report ? <NoteRow>{t("common.checking")}</NoteRow> : !bots.length && report.missingDevices?.length ? null : !bots.length ? <ArtState data-art-state="battery" art="mug" title={t("empty.battery.title")} className="py-6">{t("empty.battery.hint")}</ArtState> : (
         <ul className="contents">
+          <DeviceSplit total={amount({ usd: report.totalUsd, tokens: report.totalTokens })} devices={report.devices?.map((device) => ({ ...device, amount: amount(device) }))} />
           {(all ? bots : bots.slice(0, SHOWN)).flatMap((bot) => [line(bot, false), ...routinesOf(bot.id).map((routine) => line(routine, true))])}
         </ul>
       )}
       {bots.length > SHOWN && !all && <NavRow drill={false} title={t("usage.battery.all", { count: String(bots.length) })} onClick={() => setAll(true)} />}
+      <MissingDevicesLine devices={report?.missingDevices} />
     </RowsCard>
   );
 }

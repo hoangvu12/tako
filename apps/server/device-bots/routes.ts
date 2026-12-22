@@ -127,7 +127,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     for (const listed of Object.values(owners)) for (const id of listed.keys()) madeThere.delete(id);
   };
 
-  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, deviceOffline: !isOnline(owner), fromIndex: true });
+  const deviceName = (id: string) => [...link.devices(), ...index.lastRead()?.devices ?? []].find((device) => device.id === id)?.name ?? id;
+  const shown = ({ owner, ...row }: ListedRow): Wire => ({ ...elsewhere(row, owner), chiefOfStaff: undefined, device: { id: owner, name: deviceName(owner) }, deviceOffline: !isOnline(owner), fromIndex: true });
   const remoteBots = (view: IndexView | null) => (view?.bots ?? []).filter((row) => row.owner !== link.id && !here(row.id));
   const remoteGroups = (view: IndexView | null) => (view?.groups ?? []).filter((row) => row.owner !== link.id);
   const inOrder = <T extends { id: string }>(bots: readonly T[], view: IndexView | null) => reorderStable(bots, view?.order ?? []);
@@ -568,7 +569,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   const places = createPlaces({
-    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
+    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "room") return store.group(id) ? link.id : owners.groups.get(id);
       if (subject === "thread") return hostedHere.botOf(id) || here(threadBots.get(id) ?? id) ? link.id : owners.threads.get(id);

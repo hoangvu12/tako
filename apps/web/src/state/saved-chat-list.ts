@@ -53,7 +53,7 @@ export function isSavedChatList(value: unknown): value is SavedChatList {
 /** The chat a saved list opens on: the last one open when it is still listed, as the fresh snapshot picks it. */
 export function savedSelection(list: SavedChatList, lastOpen: string | null): string {
   const listed = lastOpen && (list.bots.some((bot) => bot.id === lastOpen && !bot.hidden) || list.groups.some((group) => group.id === lastOpen));
-  return listed ? lastOpen : list.bots[0]?.id ?? "";
+  return listed ? lastOpen : list.bots.find((bot) => !bot.hidden)?.id ?? "";
 }
 
 /** The saved list on screen before the server answers; nothing once anything else is shown. The open chat's

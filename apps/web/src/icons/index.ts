@@ -181,6 +181,7 @@ export const Notebook = glyph("notebook", G.Book);
 export const NotebookPen = glyph("notebook-pen", G.PencilToLine);
 export const Palette = glyph("palette", G.Palette);
 export const Paperclip = glyph("paperclip", G.Paperclip);
+export const PanelLeft = glyph("panel-left", drawn.PanelLeft);
 export const PartyPopper = glyph("party-popper", drawn.Popper);
 export const Pause = glyph("pause", G.Pause, G.PauseFill);
 export const Pencil = glyph("pencil", G.Pencil);

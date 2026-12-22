@@ -18,6 +18,7 @@ import "../../styles/settings.css";
 import { accessOfBot, addablePeople, canShare, levelWhenAdded, nameOf, personOf, saveAccess, saveOwner, withPerson } from "./access";
 import { choiceItem, EntryFace, PersonMenu, QuietMenu } from "./ShareControls";
 import { friendlyError } from "@/lib/plain-error";
+import { StaysOff, useOff } from "../OfflineDevice";
 
 export interface AccessChange { before: BotAccess; after: BotAccess; text: string }
 
@@ -129,7 +130,7 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu, 
             <MakeOwner person={newOwner} bot={bot} busy={busy} error={error} onCancel={keepOwner} onConfirm={() => void handOver(newOwner)} />
           </div>
         ) : (
-          <>
+          <StaysOff>
             {adding && team && (
               <div className="relative z-10 rounded-[26px] bg-(--m-ios-card,var(--color-menu)) px-3 py-1.5">
                 <AddPerson team={team} access={access} owner={botOwner(bot)} disabled={busy}
@@ -155,7 +156,7 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu, 
               </section>
             )}
             {error && <p role="alert" className="px-4 text-[13px] text-danger">{error}</p>}
-          </>
+          </StaysOff>
         )}
       </div>
     );
@@ -207,17 +208,19 @@ export function ShareBotDialog({ bot, teamName, onClose, onChanged, headerMenu, 
             </header>
             {adding && team && (
               <div className="relative z-10 shrink-0 px-6 pb-1 pt-2">
-                <AddPerson team={team} access={access} owner={botOwner(bot)} disabled={busy}
-                  onAdd={(person, level) => void apply(withPerson(access, person.email, level), t("botAccess.toast.addedPlain", { name: person.name }))} />
+                <StaysOff><AddPerson team={team} access={access} owner={botOwner(bot)} disabled={busy}
+                  onAdd={(person, level) => void apply(withPerson(access, person.email, level), t("botAccess.toast.addedPlain", { name: person.name }))} /></StaysOff>
               </div>
             )}
             <div className="settings-scroll">
               <div className="settings-pane" style={{ gap: 24, paddingTop: 12, paddingBottom: 12 }}>
+                <StaysOff>
                 <SettingsGroup label={t("botAccess.people")} footnote={t("botAccess.admins")}>
                   <div className={cn(SIMPLE_CARD, "px-2")}>{peopleList}</div>
                 </SettingsGroup>
                 {general}
                 {error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
+                </StaysOff>
               </div>
             </div>
             <footer className={cn("flex shrink-0 justify-end px-6 pb-5 pt-1", SIMPLE_BUTTONS)}>
@@ -242,6 +245,7 @@ function trapTab(event: React.KeyboardEvent, dialog: HTMLElement | null) {
 function MakeOwner({ person, bot, busy, error, onCancel, onConfirm, dialog = false }: {
   person: TeamPerson; bot: Bot; busy: boolean; error: string; onCancel: () => void; onConfirm: () => void; dialog?: boolean;
 }) {
+  const off = useOff();
   if (dialog) {
     return (
       <div data-share-make-owner={person.email} className={cn("flex flex-col px-6 pb-5 pt-7", SIMPLE_BUTTONS)}>
@@ -250,7 +254,7 @@ function MakeOwner({ person, bot, busy, error, onCancel, onConfirm, dialog = fal
         {error && <p role="alert" className="m-0 mt-3 px-2.5 text-[13px] leading-[18px] text-danger">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" autoFocus disabled={busy} onClick={onCancel} className="ui-button">{t("common.cancel")}</button>
-          <button type="button" disabled={busy} onClick={onConfirm} className="ui-button ui-button-primary">{t("lookedAfter.make", { name: person.name })}</button>
+          <button type="button" disabled={busy || off} onClick={onConfirm} className="ui-button ui-button-primary">{t("lookedAfter.make", { name: person.name })}</button>
         </div>
       </div>
     );
@@ -262,7 +266,7 @@ function MakeOwner({ person, bot, busy, error, onCancel, onConfirm, dialog = fal
       {error && <p role="alert" className="mt-3 text-[13px] text-danger">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" autoFocus disabled={busy} onClick={onCancel} className="ui-button rounded-full px-4">{t("common.cancel")}</button>
-        <button type="button" disabled={busy} onClick={onConfirm} className="ui-button ui-button-primary rounded-full px-4">{t("lookedAfter.make", { name: person.name })}</button>
+        <button type="button" disabled={busy || off} onClick={onConfirm} className="ui-button ui-button-primary rounded-full px-4">{t("lookedAfter.make", { name: person.name })}</button>
       </div>
     </div>
   );

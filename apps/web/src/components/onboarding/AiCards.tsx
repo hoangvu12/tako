@@ -11,6 +11,7 @@ import { CursorMark, PresetProviderMark, ProviderMark } from "@/components/Provi
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { plainSignIn } from "@/lib/onboarding";
+import { useOtherDevice } from "@/lib/other-device";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { AI_TILES, aiName, aiTiles, tileMatches, type AiTile, type AiTileId } from "./funnel";
 import { TILE } from "./FunnelSteps";
@@ -54,12 +55,12 @@ function MissingCard({ tile, busy, onPick }: { tile: { id: AiTileId; label: stri
 
 /** One of the eight cards whose AI this server doesn't list: one switched off in Settings comes back (and its card then
  * connects as usual, installing first where it needs to); anything else opens every other provider, where it can be added. */
-export async function bringBackAi(id: AiTileId, refresh: (() => Promise<unknown>) | undefined, openMore: () => void): Promise<void> {
-  const hidden = await api<{ instances?: Array<{ instanceId: string; driverKind: string }> }>("/api/instances/hidden", { signal: AbortSignal.timeout(10_000) })
+export async function bringBackAi(id: AiTileId, refresh: (() => Promise<unknown>) | undefined, openMore: () => void, request: typeof api = api): Promise<void> {
+  const hidden = await request<{ instances?: Array<{ instanceId: string; driverKind: string }> }>("/api/instances/hidden", { signal: AbortSignal.timeout(10_000) })
     .catch(() => ({ instances: [] as Array<{ instanceId: string; driverKind: string }> }));
   const entry = hidden.instances?.find((one) => tileMatches(id, one));
   if (!entry) { openMore(); throw new Error("not listed here"); }
-  await api(`/api/instances/${encodeURIComponent(entry.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }), signal: AbortSignal.timeout(10_000) });
+  await request(`/api/instances/${encodeURIComponent(entry.instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }), signal: AbortSignal.timeout(10_000) });
   await Promise.resolve(refresh?.()).catch(() => {});
 }
 
@@ -181,10 +182,11 @@ export function AiCards({ onMore, className, onConnected, onManage, foundFirst =
   const connectedBefore = useConnectedBefore();
   const flow = useConnectFlow();
   const tiles = aiTiles(state.instances, ready, inApp);
-  const [cached] = useState(readConnectedCache);
+  const elsewhere = useOtherDevice() !== null;
+  const [cached] = useState(() => (elsewhere ? new Set<AiTileId>() : readConnectedCache()));
   const { shown, next } = connectedCards(tiles, (tile) => ready(tile.instance), cached);
   const nextKey = [...next].sort().join(",");
-  useEffect(() => { writeConnectedCache(new Set(nextKey ? nextKey.split(",") as AiTileId[] : [])); }, [nextKey]);
+  useEffect(() => { if (!elsewhere) writeConnectedCache(new Set(nextKey ? nextKey.split(",") as AiTileId[] : [])); }, [nextKey, elsewhere]);
   useEffect(() => { void Promise.resolve(refreshInstances?.({ cached: true })).catch(() => {}); }, [refreshInstances]);
   // the setup card is its own chunk: fetched with the grid, so an opened card can draw its field in the same frame
   useEffect(() => { void EngineSetupCard.preload().catch(() => {}); }, []);

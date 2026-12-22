@@ -47,7 +47,7 @@ it("restore all keeps the bots it did restore when another one fails, and names 
   });
   const onClose = vi.fn();
   await act(async () => {
-    root.render(createElement(ArchivedBotsPanel, { bots: [waffle, crumpet], onClose, onRestored: vi.fn() }));
+    root.render(createElement(ArchivedBotsPanel, { bots: [waffle, crumpet], onClose, onDone: vi.fn() }));
   });
   const restoreAll = [...document.querySelectorAll("button")].find((button) => button.textContent === "Restore all")!;
   await act(async () => { restoreAll.click(); });
