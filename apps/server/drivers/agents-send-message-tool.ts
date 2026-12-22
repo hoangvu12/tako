@@ -21,7 +21,7 @@ export const SEND_MESSAGE_TOOL_DEFINITION = {
     additionalProperties: false,
     properties: {
       text: { type: "string", minLength: 1, maxLength: SEND_MESSAGE_MAX },
-      end_turn: { type: "boolean", description: "true ends the turn: send it after any call it reports on; an ack may carry it when you'll only wait after starting the work; false while more follows." },
+      end_turn: { type: "boolean", description: "true ends the turn right there, with no step after it: send it last, after any call it reports on. false while work or a result is still to come, so on an ack too, unless you only wait for what you already started." },
       to: { type: "string", enum: ["dm"], description: "Group rooms only: \"dm\" sends this bubble privately to your own person instead of to everyone in the room." },
     },
     required: ["text", "end_turn"],
