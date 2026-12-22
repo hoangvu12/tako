@@ -2,6 +2,7 @@ import type { Canvas, CanvasKit, Surface } from "canvaskit-wasm";
 import canvaskitWasm from "canvaskit-wasm/bin/canvaskit.wasm?url";
 import type { Design } from "../../../../../packages/shared/design/design";
 import { FONT_FILES } from "../../../../../packages/shared/design-drawing/fonts";
+import type { partsOf, SeenPart } from "../../../../../packages/shared/design-drawing/parts";
 import type { createScreens } from "../../../../../packages/shared/design-drawing/screens";
 import type { Texts } from "../../../../../packages/shared/design-drawing/text";
 
@@ -15,6 +16,8 @@ export interface DesignRenderer {
   screens(design: Design): Map<string, DesignBox>;
   /** `view` is the Canvas point at the top left corner, and CSS pixels per Canvas pixel. */
   draw(design: Design, view: DesignView): void;
+  /** A Screen with its parts as they are seen. Lays the Screen out each time. */
+  parts(design: Design, screen: string): SeenPart;
   close(): void;
 }
 
@@ -25,7 +28,7 @@ const FONT_URLS = import.meta.glob<string>([
   "../../../../../node_modules/twemoji-colr-font/twemoji.woff2",
 ], { eager: true, query: "?url", import: "default", exhaustive: true });
 
-interface Engine { CK: CanvasKit; texts: Texts; createScreens: typeof createScreens }
+interface Engine { CK: CanvasKit; texts: Texts; createScreens: typeof createScreens; partsOf: typeof partsOf }
 
 async function bytesOf(url: string): Promise<Uint8Array> {
   const response = await fetch(url);
@@ -34,14 +37,15 @@ async function bytesOf(url: string): Promise<Uint8Array> {
 }
 
 async function loadEngine(): Promise<Engine> {
-  const [CK, { createTexts }, { createScreens }, fonts] = await Promise.all([
+  const [CK, { createTexts }, { createScreens }, { partsOf }, fonts] = await Promise.all([
     import("canvaskit-wasm").then(({ default: start }) => start({ locateFile: () => canvaskitWasm })),
     import("../../../../../packages/shared/design-drawing/text"),
     import("../../../../../packages/shared/design-drawing/screens"),
+    import("../../../../../packages/shared/design-drawing/parts"),
     Promise.all(FONT_FILES.map(async (file) => [file, await bytesOf(FONT_URLS[NODE_MODULES + file]!)] as const)),
     import("taffy-layout/wasm").then(({ default: start }) => start()),
   ]);
-  return { CK, texts: createTexts(CK, new Map(fonts)), createScreens };
+  return { CK, texts: createTexts(CK, new Map(fonts)), createScreens, partsOf };
 }
 
 let engine: Promise<Engine> | undefined;
@@ -133,7 +137,7 @@ function watchPixels(canvas: HTMLCanvasElement, onChange: (size: PixelSize) => v
 }
 
 export async function openRenderer(canvas: HTMLCanvasElement): Promise<DesignRenderer> {
-  const { CK, texts, createScreens } = await borrowEngine().catch((error: unknown) => {
+  const { CK, texts, createScreens, partsOf } = await borrowEngine().catch((error: unknown) => {
     returnEngine();
     throw error;
   });
@@ -187,6 +191,7 @@ export async function openRenderer(canvas: HTMLCanvasElement): Promise<DesignRen
       frame = { design, view };
       paint();
     },
+    parts: (design, screen) => partsOf(CK, texts, design, screen),
     close() {
       stopWatching();
       backBuffer.close();

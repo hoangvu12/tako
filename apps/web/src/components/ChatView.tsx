@@ -845,7 +845,7 @@ const MessagesList = memo(function MessagesList({
   /** The bubble the working line hangs under: its bottom corner pinches as if another bubble followed, as grok's does. */
   seamId?: string | null;
 }) {
-  const { botId, threadId, botName, botColor, bots, hasMore, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows } = useChatRows(), busy = use(ChatBusyContext);
+  const { botId, threadId, botName, botColor, bots, hasMore, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows, openedAt } = useChatRows(), busy = use(ChatBusyContext);
   // A finished turn keeps the bot's progress lines and folds only its tool steps under "Worked for", in both modes.
   const items = useMemo(() => groupTranscript(messages, { advanced: showToolCalls }), [messages, locale, showToolCalls]);
   const mailPlace = useMemo(() => ({ titleOf: taskTitles(bots) }), [bots]);
@@ -931,7 +931,7 @@ const MessagesList = memo(function MessagesList({
             case "app":
             case "ui":
             case "design":
-              return <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={m} />;
+              return <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={m} isArriving={m.at > openedAt} />;
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
             case "compacted":

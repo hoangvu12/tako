@@ -1,19 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useElapsed } from "@/lib/app-loading";
 import { cn } from "@/lib/cn";
 import { leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
 import { useStore, type Message } from "@/state/store";
-import type { Design } from "../../../../../packages/shared/design/design";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { ELEVATED_FLOAT } from "../elevated";
 import { Icon } from "../Icon";
 import { roundButtonCls } from "../ListRows";
 import { WorkingDots } from "../WorkingIndicator";
-import { useDesign } from "./design-data";
+import { GoneScreens } from "./GoneScreens";
 import { closeCanvas, type CanvasTarget } from "./open-canvas";
-import { openRenderer, type DesignRenderer } from "./renderer";
 import { useCanvasView } from "./use-canvas-view";
+import { usePlayedDesign, type PlayedDesign } from "./use-played-design";
+import { useRenderer } from "./use-renderer";
+import { WorkerCursors } from "./WorkerCursors";
 
 const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9";
 
@@ -21,7 +22,8 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
   const { state } = useStore();
   const { noDragStyle } = useCaptionChrome();
   const messages = state.bots.find((bot) => bot.id === target.openedFromChatId)?.messages;
-  const { design, problem, retry } = useDesign(target.botId, target.designId, latestRevision(messages, target));
+  const played = usePlayedDesign(target.botId, target.designId, latestRevision(messages, target));
+  const { design, problem, retry } = played;
   const name = design?.name ?? target.name;
   return (
     <section
@@ -37,7 +39,7 @@ export function DesignCanvas({ target }: { target: CanvasTarget }) {
         </button>
         <span data-canvas-name dir="auto" title={name} className={cn("pointer-events-auto h-9 min-w-0 truncate rounded-full px-4 text-[14px] font-medium leading-9", ELEVATED_FLOAT)}>{name}</span>
       </div>
-      <Surface design={problem === "gone" ? null : design} target={target} name={name} />
+      <Surface played={played} target={target} name={name} />
       {problem === "gone" && <Says title={t("design.canvas.gone")}>{t("design.canvas.goneHint")}</Says>}
       {problem === "unread" && !design && <Says title={t("design.canvas.unread", { name })} onRetry={retry} />}
       {!problem && !design && <Opening name={name} />}
@@ -49,7 +51,8 @@ function latestRevision(messages: Message[] | undefined, { designId, revision }:
   return Math.max(revision, ...(messages ?? []).map(({ design }) => (design?.designId === designId ? design.revision : 0)));
 }
 
-function Surface({ design, target, name }: { design: Design | null; target: CanvasTarget; name: string }) {
+function Surface({ played, target, name }: { played: PlayedDesign; target: CanvasTarget; name: string }) {
+  const { design, now } = played;
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<HTMLCanvasElement>(null);
   const { renderer, failed, retry } = useRenderer(drawing);
@@ -60,7 +63,7 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
 
   useLayoutEffect(() => {
     if (!boxes.size || lookedAt.current === target) return;
-    const named = target.screensToShowFirst.flatMap((id) => boxes.get(id) ?? []);
+    const named = target.screensToShowFirst.flatMap(({ id }) => boxes.get(id) ?? []);
     const first = named.length ? named : [...boxes.values()];
     if (lookedAt.current) canvas.fitAll(first);
     else canvas.showAtOnce(first);
@@ -119,7 +122,9 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
             </button>
           );
         })}
+        {view && renderer && <WorkerCursors live={played} now={now} view={view} renderer={renderer} withNames />}
       </div>
+      {boxes.size > 0 && <GoneScreens target={target} screens={boxes} />}
       {failed && <Says title={t("design.canvas.undrawable")} onRetry={retry} />}
       {design && renderer && !boxes.size && <Says title={t("design.canvas.empty")} />}
       {view && boxes.size > 0 && (
@@ -131,27 +136,6 @@ function Surface({ design, target, name }: { design: Design | null; target: Canv
       )}
     </>
   );
-}
-
-function useRenderer(drawing: RefObject<HTMLCanvasElement | null>): { renderer: DesignRenderer | null; failed: boolean; retry: () => void } {
-  const [renderer, setRenderer] = useState<DesignRenderer | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let wanted = true;
-    let opened: DesignRenderer | null = null;
-    openRenderer(drawing.current!).then((next) => {
-      if (!wanted) { next.close(); return; }
-      opened = next;
-      setRenderer(next);
-    }, () => { if (wanted) setFailed(true); });
-    return () => {
-      wanted = false;
-      opened?.close();
-      setRenderer(null);
-    };
-  }, [drawing, attempt]);
-  return { renderer, failed, retry: () => { setFailed(false); setAttempt((count) => count + 1); } };
 }
 
 function Opening({ name }: { name: string }) {

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { borrowSidebarRoom } from "@/lib/sidebar-preferences";
+import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
 import { glideColumns } from "../column-glide";
 import { keepBox, releaseBox } from "../SideColumn";
 
@@ -9,7 +10,7 @@ export interface CanvasTarget {
   designId: string;
   name: string;
   revision: number;
-  screensToShowFirst: string[];
+  screensToShowFirst: DesignCardPayload["screens"];
   returnFocusTo: HTMLElement | null;
 }
 

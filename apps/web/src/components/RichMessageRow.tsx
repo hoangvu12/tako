@@ -24,7 +24,7 @@ export function richRowKind(message: Message): Message["kind"] {
   return message.kind;
 }
 
-export function RichMessageRow({ botId, botName, threadId, message }: { botId: string; botName: string; threadId?: string; message: Message }) {
+export function RichMessageRow({ botId, botName, threadId, message, isArriving = false }: { botId: string; botName: string; threadId?: string; message: Message; isArriving?: boolean }) {
   return (
     <MessageBoundary fallbackText={message.text ?? ""}>
       {message.offer
@@ -36,7 +36,7 @@ export function RichMessageRow({ botId, botName, threadId, message }: { botId: s
         : message.setupSuggestion
         ? <HelperKeySuggestion threadId={threadId} message={message} />
         : message.design
-        ? <DesignCard chatId={botId} design={message.design} />
+        ? <DesignCard chatId={botId} design={message.design} isArriving={isArriving} />
         : message.kind === "goal.run"
           ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
           : message.kind === "app"

@@ -1,0 +1,47 @@
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
+import type { DesignPictureFile } from "../../../../../packages/shared/design/design";
+import { designPicturePath } from "../../../../../packages/shared/design/routes";
+import { useMotionReduced } from "../ui/SheetMotion";
+
+const SWAP_MS = 400;
+
+interface Layer {
+  picture: DesignPictureFile;
+  state: "loading" | "shown" | "missing";
+  isFirst: boolean;
+}
+
+export function CardPicture({ botId, picture, onShown }: { botId: string; picture: DesignPictureFile | undefined; onShown: (file: string) => void }) {
+  const reduced = useMotionReduced();
+  const [layers, setLayers] = useState<Layer[]>(() => (picture ? [{ picture, state: "loading", isFirst: true }] : []));
+  if (picture && layers.at(-1)?.picture.file !== picture.file) setLayers([...layers, { picture, state: "loading", isFirst: false }]);
+  const top = layers.findLast(({ state }) => state === "shown");
+  const file = top?.picture.file;
+
+  useEffect(() => {
+    if (!file) return;
+    const swapped = setTimeout(() => setLayers((now) => now.slice(now.findIndex((layer) => layer.picture.file === file))), reduced ? 0 : SWAP_MS);
+    return () => clearTimeout(swapped);
+  }, [file, reduced]);
+
+  const mark = (named: string, state: Layer["state"]) => setLayers((now) => now.map((layer) => (layer.picture.file === named ? { ...layer, state } : layer)));
+  return layers.map((layer) => {
+    const { picture: { file: own, w, h }, state, isFirst } = layer;
+    if (state === "missing") return null;
+    const isSeen = layer === top || (isFirst && !top), isOld = state === "shown" && layer !== top;
+    return (
+      <img
+        key={own}
+        src={designPicturePath(botId, own)}
+        width={w}
+        height={h}
+        alt=""
+        draggable={false}
+        onLoad={() => { mark(own, "shown"); onShown(own); }}
+        onError={() => mark(own, "missing")}
+        className={cn("absolute inset-0 size-full object-contain p-4", !reduced && "transition-opacity duration-200", isOld && "delay-200", !isSeen && "opacity-0")}
+      />
+    );
+  });
+}
