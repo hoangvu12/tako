@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import type { Design } from "../../../packages/shared/design/design.ts";
-import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
+import { plainDesign } from "../../../packages/shared/design/plain.ts";
+import { DESIGN_PROPERTIES, DESIGN_PROPERTY_PLACES, DESIGN_VALUE_KINDS, isProperty, type DesignProperty, type DesignValueKind } from "../../../packages/shared/design/properties.ts";
 import { runBlock } from "./block.ts";
-import { isProperty } from "./check.ts";
 import { SHORTHANDS } from "./shorthands.ts";
 
 const page = (name: string) => readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "design", name), "utf8");
@@ -53,4 +53,19 @@ it("the command guide names every other CSS name that is taken", () => {
   const others = /These CSS names work as well, and `Get` returns them under the names above: ([\s\S]*?)\./.exec(guide)![1]!;
   const named = [...others.matchAll(/`(\w+)`/g)].map(([, name]) => name!);
   expect(named.sort()).toEqual([...SHORTHANDS.keys()].filter((name) => !isProperty(name)).sort());
+});
+
+it("the examples for Shared parts and named values run, one after another, on one Design", async () => {
+  let design: Design = { v: 1, id: "dsg_00000001", botId: "ada", name: "Shop", revision: 0, createdAt: 1, updatedAt: 1, screens: [], nodes: {} };
+  const examples = [...page("shared-parts.md").matchAll(/```js\n([\s\S]*?)```/g)].map((match) => match[1]!);
+  expect(examples).toHaveLength(4);
+  for (const code of examples) {
+    const result = await runBlock({ design: Buffer.from(JSON.stringify(design)), code, now: 2, ...NO_FILES });
+    if (!result.ok) throw new Error(`${result.error}\n${code}`);
+    design = JSON.parse(Buffer.from(result.change!.design).toString()) as Design;
+  }
+  const { screens, nodes } = plainDesign(design);
+  const buttons = nodes[screens[0]!]!.children!.map((id) => nodes[id]!);
+  expect(buttons.map(({ background, borderRadius }) => [background, borderRadius])).toEqual([["#15803d", 24], ["#15803d", 24], ["#ffffff", 24]]);
+  expect(buttons.map(({ children }) => children!.map((id) => nodes[id]!.text ?? nodes[id]!.icon))).toEqual([["lucide:plus", "Add"], ["lucide:plus", "Pay 52 euros"], ["Cancel"]]);
 });

@@ -66,4 +66,5 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | File | Read it |
 |---|---|
 | `commands.md` | Before your first block: every command and property, what each accepts, and examples |
+| `shared-parts.md` | When a button, card, bar, colour or size comes back on several Screens: change it once, and it changes everywhere |
 | `images-and-fonts.md` | For images, icons, drawn shapes, or a font other than Inter |
