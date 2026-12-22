@@ -29,6 +29,7 @@ export interface CodexUsageTotal { input: number; output: number; cachedInput: n
 
 /** A native thread this process has loaded, and what it was loaded with. */
 export interface LoadedThread {
+  duskThreadId: string;
   /** The thread-level overrides it was started or resumed with: Codex rejoins a loaded thread without applying new ones. */
   contract: string;
   /** The approval parameters as the start or resume reply resolved them. */
@@ -50,6 +51,8 @@ export interface AppServerSink {
 
 type Pending = { resolve: (value: any) => void; reject: (error: Error) => void };
 
+export type CompactionSeen = (server: CodexAppServer, nativeThreadId: string, phase: "started" | "ended") => void;
+
 export class CodexAppServer {
   readonly threads = new Map<string, LoadedThread>();
   readonly sideForks = new Set<string>();
@@ -62,16 +65,19 @@ export class CodexAppServer {
   private nextId = 1;
   private buffer = "";
   private readonly pending = new Map<number, Pending>();
+  private readonly compactions = new Map<string, { items: number; notices: number }>();
   idleTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly key: string;
   readonly child: ChildProcessWithoutNullStreams;
   private readonly gone: (server: CodexAppServer) => void;
+  private readonly compacted: CompactionSeen;
 
-  constructor(key: string, child: ChildProcessWithoutNullStreams, gone: (server: CodexAppServer) => void) {
+  constructor(key: string, child: ChildProcessWithoutNullStreams, gone: (server: CodexAppServer) => void, compacted: CompactionSeen) {
     this.key = key;
     this.child = child;
     this.gone = gone;
+    this.compacted = compacted;
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => this.read(chunk));
     child.stderr.on("data", (chunk) => this.sink?.stderr(String(chunk)));
@@ -144,13 +150,32 @@ export class CodexAppServer {
         this.pending.delete(message.id);
         if (message.error) own.reject(new Error(String(message.error?.message ?? "codex request failed")));
         else own.resolve(message.result);
-      } else if (this.sink) {
+        continue;
+      }
+      const phase = this.compactionPhase(message);
+      if (phase) this.compacted(this, message.params.threadId, phase);
+      if (this.sink) {
         this.sink.message(message);
       } else if (message?.id !== undefined && message.method) {
         // A server request with no turn to answer it: refuse it rather than leave the app-server waiting.
         this.write({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "No Takodachi turn is running on this thread." } });
       }
     }
+  }
+
+  private compactionPhase(message: any): "started" | "ended" | null {
+    const params = message?.params;
+    if (message?.id !== undefined || typeof params?.threadId !== "string") return null;
+    const item = (message.method === "item/started" || message.method === "item/completed") && params.item?.type === "contextCompaction";
+    if (item && message.method === "item/started") return "started";
+    if (!item && message.method !== "thread/compacted") return null;
+    const key = `${params.threadId}\0${params.turnId}`;
+    const seen = this.compactions.get(key) ?? { items: 0, notices: 0 };
+    this.compactions.set(key, seen);
+    const published = Math.max(seen.items, seen.notices);
+    if (item) seen.items++;
+    else seen.notices++;
+    return Math.max(seen.items, seen.notices) > published ? "ended" : null;
   }
 }
 
@@ -162,16 +187,18 @@ export class CodexAppServerPool {
   private readonly label: string;
   private readonly now: () => number;
   private readonly idleMs: () => number;
+  private readonly compacted: CompactionSeen;
 
-  constructor(options: { label: string; now?: () => number; idleMs?: () => number }) {
+  constructor(options: { label: string; now?: () => number; idleMs?: () => number; compacted: CompactionSeen }) {
     this.label = options.label;
+    this.compacted = options.compacted;
     this.now = options.now ?? Date.now;
     this.idleMs = options.idleMs ?? (() => codexIdleMs());
   }
 
   /** Wraps a freshly spawned app-server; the caller holds it until `release` or `close`. */
   adopt(key: string, child: ChildProcessWithoutNullStreams): CodexAppServer {
-    const server = new CodexAppServer(key, child, (gone) => this.forget(gone));
+    const server = new CodexAppServer(key, child, (gone) => this.forget(gone), this.compacted);
     server.leased = true;
     this.servers.add(server);
     return server;

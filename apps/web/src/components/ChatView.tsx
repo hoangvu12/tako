@@ -140,7 +140,7 @@ import { GlassBar, GlassScrollFrame } from "./GlassScrollFrame";
 import { useTranscriptViewport } from "@/hooks/use-transcript-viewport";
 import { tailWindowStart } from "@/lib/transcript-window";
 import { useUnreadDivider } from "@/hooks/use-unread-divider";
-import { NewMessagesDivider } from "./NewMessagesDivider";
+import { NewMessagesDivider } from "./NewMessagesDivider"; import { CompactedDivider } from "./CompactedDivider";
 import { PeerExchangeLine } from "./PeerExchangeLine";
 import { ThreadMailFold, taskTitles } from "./ThreadMailLine";
 import { exchangeDrawsNothing } from "@/lib/peer-exchange";
@@ -784,6 +784,8 @@ function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean):
       return !message.signIn;
     case "connector":
       return !message.connector;
+    case "compacted":
+      return !message.compacted;
     case "call":
       return !message.call;
     case "options":
@@ -931,6 +933,8 @@ const MessagesList = memo(function MessagesList({
               return <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={m} />;
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
+            case "compacted":
+              return m.compacted ? <CompactedDivider compacted={m.compacted} /> : null;
             case "call":
               return m.call ? <CallRecordRow message={m} transcript={transcript} botName={botName} threadId={threadId} busy={busy} hasMore={hasMore} /> : null;
             case "activity": {

@@ -18,8 +18,10 @@ pnpm test:packaged-server
 The fixtures launch the shared isolated server and fake engine and drive it with
 `control-dusk`. `apps/server/context-compaction.e2e.test.ts` grows the fake Claude
 Code's context each turn (`FAKE_CLAUDE_CONTEXT_GROWTH`) until the fake API
-refuses the prompt as too long (`FAKE_CLAUDE_AUTOCOMPACT_AT` with
-`DISABLE_AUTO_COMPACT=1`), and reads what the retried turn was sent.
+refuses the prompt as too long (`FAKE_CLAUDE_AUTOCOMPACT_AT`, with the person's
+own `autoCompactEnabled: false` in the fixture home's `.claude/settings.json`;
+otherwise the fake compacts as Claude Code does), and reads what the retried turn
+was sent.
 
 ## When the model refuses the conversation as too long
 
@@ -59,10 +61,9 @@ taken once as the session's boundary and dusk writes no summary of its own for
 it:
 
 - **Codex** always compacts in the foreground before a request would overflow
-  (by 90% of the window at the latest). dusk's launch turns off the rest where
-  the installed Codex knows the setting: `model_post_turn_compact_threshold_percent=0`
-  from 0.156.0 and `features.async_compaction=false` from 0.163.0
-  (`apps/server/drivers/codex-launch-args.ts`). A `contextCompaction` item, or the older
+  (by 90% of the window at the latest), and after a reply or in the background
+  as the person's own Codex config says: dusk's launch sets no compaction option
+  of its own. A `contextCompaction` item, or the older
   `thread/compacted` notice, makes the next turn send the bot's context note
   again.
 - **Pi**'s switch (`set_auto_compaction`) writes Pi's global settings and also

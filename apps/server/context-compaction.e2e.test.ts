@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -28,10 +28,14 @@ async function setup(fakeEnv: NodeJS.ProcessEnv) {
       expect((await cli("wait", "--bot", bot.id, "--task", thread, "--timeout", "60")).status).toBe("settled");
     };
     const lastTurn = () => {
-      const dump = JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")) as { argv: string[]; env: Record<string, string>; prompt: unknown };
+      const dump = JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")) as { argv: string[]; env: Record<string, string>; settings: Record<string, unknown> | null; prompt: unknown };
       return { ...dump, prompt: JSON.stringify(dump.prompt) };
     };
-    return { session, api, cli, bot, thread, messages, send, lastTurn };
+    const switchOffClaudeCompaction = () => {
+      mkdirSync(join(session.info.dataDir, ".claude"), { recursive: true });
+      writeFileSync(join(session.info.dataDir, ".claude", "settings.json"), JSON.stringify({ autoCompactEnabled: false }));
+    };
+    return { session, api, cli, bot, thread, messages, send, lastTurn, switchOffClaudeCompaction };
   } catch (error) {
     await session.close();
     throw error;
@@ -40,9 +44,10 @@ async function setup(fakeEnv: NodeJS.ProcessEnv) {
 
 const ASKS = ["FIRST count the orders for depot Utrecht", "SECOND and the refunds", "THIRD correction: only last week", "FOURTH sum them for the weekly report"];
 
-it("sends every message while they fit, then folds once when the model refuses the chat as too long and answers the same message", () => fixture(async f => {
+it("with Claude's own compaction switched off by the person, sends every message while they fit, then folds once when the model refuses the chat as too long and answers the same message", () => fixture(async f => {
+  f.switchOffClaudeCompaction();
   for (const text of ASKS.slice(0, 3)) await f.send(text);
-  expect(f.lastTurn().env.DISABLE_AUTO_COMPACT).toBe("1");
+  expect(f.lastTurn().settings).toMatchObject({ autoCompactEnabled: false });
   expect((await f.messages()).filter(m => m.kind === "compaction")).toHaveLength(0);
 
   await f.send(ASKS[3]!);
@@ -85,7 +90,8 @@ it("a reset sends the bot nothing from before it, keeps every message stored, an
   expect(next.prompt).not.toContain("Earlier conversation summary");
 }), 90_000);
 
-it("runs a room turn the model refuses as too long once more on a fresh session, and the room gets its reply", () => fixture(async f => {
+it("with Claude's own compaction switched off by the person, runs a room turn the model refuses as too long once more on a fresh session, and the room gets its reply", () => fixture(async f => {
+  f.switchOffClaudeCompaction();
   const room = (await f.cli("new-channel", "--name", "Edit bay", "--members", f.bot.id)).channel as { id: string; activeTaskId: string; memberIds: string[] };
   for (const text of ["Cut the intro.", "Trim the middle.", "Tighten the outro."]) {
     await f.cli("send-channel", "--channel", room.id, "--text", `@Context probe ${text}`);

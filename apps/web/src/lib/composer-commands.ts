@@ -1,6 +1,6 @@
 import { blankCode, offersSkillCommand } from "../../../../packages/shared/skill-command";
 
-export type ComposerSlashCommandId = "goal" | "learn" | "setup" | "new" | "clear";
+export type ComposerSlashCommandId = "goal" | "learn" | "setup" | "new" | "clear" | "compact";
 
 export type ComposerSlashCommand =
   | { kind: "command"; id: ComposerSlashCommandId; label: `/${ComposerSlashCommandId}`; description: string }
@@ -69,7 +69,7 @@ export function inlineSlashCommand(
   text: string,
   offered: readonly ComposerSlashCommandId[],
 ): { id: ComposerSlashCommandId; end: number; hint: boolean } | null {
-  const match = /^\/(goal|learn|setup|new|clear)(?=\s|$)/i.exec(text);
+  const match = /^\/(goal|learn|setup|new|clear|compact)(?=\s|$)/i.exec(text);
   if (!match) return null;
   const id = match[1]!.toLowerCase() as ComposerSlashCommandId;
   if (!offered.includes(id)) return null;

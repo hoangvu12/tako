@@ -139,7 +139,7 @@ function ConversationRow({ conversation, menu, now, onOpen, onSetMain, onDelete,
         data-conversation-open=""
         onClick={() => onOpen(conversation.threadId)}
         className={cn(
-          "flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-[10px] py-1 pl-2 pr-1 text-left text-[13px] leading-[18px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11",
+          "flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-[10px] py-1 pl-2 pr-1 text-left text-[13px] leading-[18px] text-ink focus-visible:bg-transparent! focus-visible:bg-none! focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11",
           conversation.current && "font-medium",
         )}
       >

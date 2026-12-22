@@ -370,6 +370,14 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(JSON.parse(seen.mcpConfig.mcpServers.agents.env.DUSK_GATE_TOOL_SCOPE)).toEqual({ allow: ["native:*", "mcp:agents:list_bots"] });
   });
 
+  it("keeps the person's own DISABLE_AUTO_COMPACT on the engine's environment", async () => {
+    const dump = join(scratch, "auto-compact.json"); process.env.FAKE_CLAUDE_DUMP = dump;
+    await create("echo", { DISABLE_AUTO_COMPACT: "1" });
+    await instance.adapter.sendTurn({ threadId: "auto-compact", text: "Fixture" });
+    await recorder.until((event) => event.type === "turn.completed");
+    expect(JSON.parse(readFileSync(dump, "utf8")).env.DISABLE_AUTO_COMPACT).toBe("1");
+  });
+
   it("keeps a bot's tool selection working with the person's own skills", async () => {
     const dump = join(scratch, "scope-user-skills.json"); process.env.FAKE_CLAUDE_DUMP = dump;
     await create();
@@ -522,6 +530,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(recorder.events[beat]).toMatchObject({ itemType: "tool" });
     expect(beat).toBeGreaterThan(types.indexOf("item.started"));
     expect(beat).toBeLessThan(types.lastIndexOf("item.completed"));
+  });
+
+  it("tells an overflow that follows the CLI's own compaction in the same turn that the session was already compacted", async () => {
+    await create("happy", { FAKE_CLAUDE_SCRIPT: JSON.stringify([
+      { frame: { type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: 190_000, post_tokens: 40_000 } } },
+      { frame: { type: "assistant", message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text: "Prompt is too long" }] }, error: "invalid_request", is_api_error_message: true } },
+    ]) });
+    await instance.adapter.sendTurn({ threadId: "t-overflow-after-compact", text: "keep going" });
+    await recorder.until((e) => e.type === "turn.completed");
+    expect(recorder.events.filter((e) => e.type === "runtime.error")).toEqual([expect.objectContaining({ message: expect.stringContaining("too long"), nativeCompacted: true })]);
   });
 
   it("keeps a browser or computer tool's screenshot in its tool step, never a picture for the chat", async () => {
@@ -1522,7 +1540,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     },
   );
 
-  it("turns the CLI's own automatic compaction off: dusk folds only on a real overflow", async () => {
+  it("leaves the CLI's own automatic compaction on", async () => {
     await create();
     await instance.snapshot();
     const dump = join(scratch, "compact.json");
@@ -1532,7 +1550,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.env.DISABLE_AUTO_COMPACT).toBe("1");
+    expect(seen.env).not.toHaveProperty("DISABLE_AUTO_COMPACT");
     expect(seen.argv).not.toContain("--autocompact");
   });
 
@@ -1635,6 +1653,26 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       writeFileSync(file, JSON.stringify(settings));
       return { bot, thread, file };
     };
+
+    it("takes only the person's own auto-compact choices from their Claude Code settings, without their setup being shared", async () => {
+      const dump = join(scratch, "person-compaction.json");
+      process.env.FAKE_CLAUDE_DUMP = dump;
+      const person = join(scratch, "person-claude");
+      mkdirSync(person, { recursive: true });
+      writeFileSync(join(person, "settings.json"), JSON.stringify({
+        autoCompactWindow: 250_000, autoCompactEnabled: false, theme: "dark",
+        modelSettings: { "claude-opus-4-6": { autoCompactWindow: 300_000, effort: "max" }, "claude-haiku-4-5": { effort: "low" } },
+        hooks: { Stop: [{ hooks: [{ type: "command", command: "/opt/person/notify.sh" }] }] },
+      }));
+      await create("echo", { CLAUDE_CONFIG_DIR: person });
+      await instance.adapter.sendTurn({ threadId: "t-person-compaction", text: "hi", integrations: { hooks: { url: "http://127.0.0.1:1/hooks", token: "bearer" } } });
+      await recorder.until((e) => e.type === "turn.completed");
+      const seen = JSON.parse(readFileSync(dump, "utf8"));
+      expect(seen.settings).toMatchObject({ autoCompactWindow: 250_000, autoCompactEnabled: false });
+      expect(seen.settings.modelSettings).toEqual({ "claude-opus-4-6": { autoCompactWindow: 300_000 } });
+      expect(seen.settings).not.toHaveProperty("theme");
+      expect(JSON.stringify(seen.settings)).not.toContain("/opt/person/notify.sh");
+    });
 
     it("reaches a turn in a thread's own folder, beside dusk bot's own settings", async () => {
       const dump = join(scratch, "bot-settings.json");

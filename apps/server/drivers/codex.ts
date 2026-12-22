@@ -1,5 +1,5 @@
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
-import { chatgptPlanCodexArgs, codexCompactionArgs, managedCodexArgs } from "./codex-launch-args.ts";
+import { chatgptPlanCodexArgs, managedCodexArgs } from "./codex-launch-args.ts";
 import { codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
 import { enabledMcpMounts, mcpStartupTracker, supportsMcpStartup } from "./codex-mcp-startup.ts";
@@ -400,12 +400,17 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       pid?: number;
     }
     const active = new Map<string, Turn>();
-    const appServers = new CodexAppServerPool({ label: instanceId });
+    const appServers = new CodexAppServerPool({ label: instanceId, compacted: (server, nativeThreadId, phase) => {
+      const duskThreadId = server.threads.get(nativeThreadId)?.duskThreadId;
+      if (!duskThreadId) return;
+      if (phase === "ended") forgetCodexVolatile(duskThreadId, nativeThreadId);
+      emit({ ...base(duskThreadId, active.get(duskThreadId)?.turnId), type: "context.compaction", phase });
+    } });
 
     const emit = (event: RuntimeEvent) => {
       for (const l of Array.from(listeners)) l(event);
     };
-    const base = (threadId: string, turnId: string) => ({
+    const base = (threadId: string, turnId: string | undefined) => ({
       eventId: newEventId(),
       provider: DRIVER_KIND,
       threadId,
@@ -507,7 +512,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const launchedLogin = chatgptTurn ? storedCodexLogin(env) : null;
         if (planToken) env.DUSK_CHATGPT_TOKEN = planToken;
         const appServerArgs = ["app-server", ...(plan ? chatgptPlanCodexArgs() : config.managed ? managedCodexArgs(config.managed) : codexLocalProviderArgs(env, turn.model)), ...codexToolSurfaceArgs(),
-          ...codexCompactionArgs(cliVersionSeen),
           // Native shell snapshots can restore variables the shell policy removed.
           ...(turn.toolScope === undefined ? [] : ["-c", "features.shell_snapshot=false"]),
           // A guest-driven turn: no shell, no file reads (-c wins over config files).
@@ -1043,10 +1047,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         emit({ ...base(threadId, turnId), type: "runtime.error", message, ...(setup ? { setup: true } : {}), ...(errorCode ? { errorCode } : {}), ...codexLimitFacts(raw, route, error.codexErrorInfo),
           ...(nativeCompacted ? { nativeCompacted: true as const } : {}) });
       };
-      const threadCompacted = () => {
-        nativeCompacted = true;
-        if (codexThreadId) forgetCodexVolatile(threadId, codexThreadId);
-      };
       const toolStarted = (item: any, subagentId?: string) => {
         const runs = item.type === "mcpToolCall" && item.tool === CALL_TOOL && typeof item.server === "string" && directoryMounts.has(item.server)
           ? directoryCallTarget(CALL_TOOL, item.arguments) : undefined;
@@ -1129,6 +1129,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             const t = p.tokenUsage.total;
             state.usageBaseline = { input: t.inputTokens ?? 0, output: t.outputTokens ?? 0, cachedInput: t.cachedInputTokens ?? 0 };
             return;
+          }
+          if (!codexTurnId && turn.compact && startingNativeTurn && msg.method === "turn/started" && typeof p.turn?.id === "string" && p.turn.id) {
+            // thread/compact/start answers {} and names its turn only in turn/started.
+            codexTurnId = p.turn.id;
+            startingNativeTurn = false;
           }
           if (!codexTurnId) {
             // Some servers stream before acknowledging turn/start.
@@ -1217,12 +1222,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             } else if (item.type === "reasoning") {
               emit({ ...base(threadId, turnId), type: "item.updated", itemType: "reasoning", tokens: null });
             } else if (item.type === "contextCompaction") {
-              threadCompacted();
+              nativeCompacted = true;
             }
             break;
           }
           case "thread/compacted":
-            threadCompacted();
+            nativeCompacted = true;
             break;
           case "thread/tokenUsage/updated": {
             // `total` covers this app-server process, `last` the latest model call; codex's inputTokens
@@ -1469,7 +1474,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const loaded = cursor ? server.threads.get(cursor) : undefined;
         if (loaded && loaded.contract !== contract) throw new StaleWarmThread();
         const remember = (id: string, path: unknown) => server.threads.set(id, {
-          contract, approval: approvalParams, ...(typeof path === "string" ? { rolloutPath: path } : {}), lastUsed: Date.now(),
+          duskThreadId: threadId, contract, approval: approvalParams, ...(typeof path === "string" ? { rolloutPath: path } : {}), lastUsed: Date.now(),
         });
         if (cursor && loaded) {
           // Still loaded here with these settings: resuming would only rejoin it.
@@ -1522,6 +1527,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             promptText = rebuild.text;
           }
         }
+        if (turn.compact && !resumedNativeThread) throw new Error("this conversation has no Codex thread to compact yet");
         if (!codexThreadId) {
           const startThread = () => request("thread/start", {
               ...threadConfig(),
@@ -1574,6 +1580,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const startTurn = () => {
           promptSubmitted = true;
           startingNativeTurn = true;
+          if (turn.compact) return request("thread/compact/start", { threadId: codexThreadId });
           return request("turn/start", {
             threadId: codexThreadId,
             input: turnInput,
@@ -1597,7 +1604,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           await startTurn();
         }
         // Only after turn/start accepted the input may the receipt claim delivery.
-        if (commitVolatile) commitVolatile();
+        if (commitVolatile && !turn.compact) commitVolatile();
         releaseSlot();
       } catch (e) {
         const failure = e instanceof Error ? e : { text: String(e) };
@@ -1753,6 +1760,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         sessionModelSwitch: "unsupported",
         guestTurns: "confined",
         queueing: true,
+        nativeCompact: true,
         takoCli: true,
         computerMcp: true,
         localComputerMcp: true,

@@ -86,7 +86,7 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
     registry: { get: () => ({ adapter: { interruptTurn: (threadId: string) => {
       interruptCalls.push(threadId); started.get(threadId)!.resolve(); return interrupted.get(threadId)!.promise;
     } } }) },
-    turnResourceOwners: owners, directTurnGenerationByThread: generations, directTurnBots: directBots, groupSpeakers: speakers,
+    turnResourceOwners: owners, directTurnGenerationByThread: generations, checkpointStops: new Map(), directTurnBots: directBots, groupSpeakers: speakers,
     activeGroupSpeaker: (groupId: string) => speakers.get(groupId),
     directRequestOwners,
     autoVmClaims,
