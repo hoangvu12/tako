@@ -11,3 +11,12 @@ export const designPicturePath = (botId: string, file: string) => `${designs(bot
 
 /** GET: an image or a font that nodes of the bot's Designs name. What a name stands for never changes. */
 export const designFilePath = (botId: string, file: string) => `${designs(botId)}/files/${encodeURIComponent(file)}`;
+
+/** POST a DesignExportRequest: starts an export and answers with its DesignExport. */
+export const designExportsPath = (botId: string, designId: string) => `${designPath(botId, designId)}/exports`;
+
+/** GET: the DesignExport. DELETE: cancels it. Both answer 404 once it is gone, a while after it was made. */
+export const designExportPath = (botId: string, designId: string, exportId: string) => `${designExportsPath(botId, designId)}/${encodeURIComponent(exportId)}`;
+
+/** GET: the file that was made, one picture or a zip. */
+export const designExportFilePath = (botId: string, designId: string, exportId: string) => `${designExportPath(botId, designId, exportId)}/file`;

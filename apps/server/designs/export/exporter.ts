@@ -1,0 +1,106 @@
+import { existsSync } from "node:fs";
+import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import type { Design, DesignNode } from "../../../../packages/shared/design/design.ts";
+import type { DesignExportFormat, DesignExportScale, DesignPictureFormat } from "../../../../packages/shared/design/export.ts";
+import { filesOf } from "../../../../packages/shared/design-drawing/files.ts";
+import { isBundled } from "../../../../packages/shared/design-drawing/fonts.ts";
+import { drawingFile } from "../drawing-files.ts";
+import { filesFolder, isKeptImage, keptSheet } from "../kept-files.ts";
+import { createPainter } from "../painter.ts";
+import { screenWith } from "../placing.ts";
+import { hasEmoji } from "./font-faces.ts";
+import { pageImage } from "./images.ts";
+import type { ExportJob, ExportReply } from "./jobs.ts";
+import { createUniqueNames, fileName, webName } from "./names.ts";
+import { STYLES_FILE, stylesFor } from "./page.ts";
+
+export interface ExportOrder { format: DesignExportFormat; scale: DesignExportScale; node?: string }
+export interface MadeFile { name: string; w?: number; h?: number }
+export type Exported = { files: MadeFile[] } | { problem: string } | { cancelled: true };
+
+interface Progress {
+  into: string;
+  wanted(): boolean;
+  finished?(screens: number): void;
+}
+
+const SCREEN_MS = 120_000;
+const FILES = "files";
+const EXTENSIONS: Record<DesignPictureFormat, string> = { png: "png", jpeg: "jpg", webp: "webp" };
+const PRIVATE_FILE = { mode: 0o600 }, PRIVATE_FOLDER = { recursive: true, mode: 0o700 };
+
+function nodesIn(design: Design, id: string): DesignNode[] {
+  const node = design.nodes[id]!;
+  return [node, ...(node.children ?? []).flatMap((child) => nodesIn(design, child))];
+}
+
+const onlyScreen = (design: Design, id: string): Design => ({ ...design, screens: [id], nodes: Object.fromEntries(nodesIn(design, id).map((node) => [node.id, node])) });
+
+export function createExporter(dir: string) {
+  const paintBesideTheChats = createPainter(SCREEN_MS);
+  const order = <Kind extends "picture" | "page">(design: Design, screen: string, exports: ExportJob["exports"]) =>
+    paintBesideTheChats<ExportReply<Kind>>({ exports, design: onlyScreen(design, screen), folder: filesFolder(dir, design.botId) } satisfies ExportJob);
+
+  async function pictures(design: Design, screens: readonly string[], { format, scale, node }: ExportOrder & { format: DesignPictureFormat }, { into, wanted, finished }: Progress): Promise<Exported> {
+    const unique = createUniqueNames(), files: MadeFile[] = [];
+    const ending = `${scale === 1 ? "" : `@${scale}x`}.${EXTENSIONS[format]}`;
+    for (const [nth, screen] of screens.entries()) {
+      if (!wanted()) return { cancelled: true };
+      const id = node ?? screen, { name, type } = design.nodes[id]!;
+      const reply = await order<"picture">(design, screen, { as: format, scale, node: id });
+      if ("problem" in reply) return reply;
+      const file = `${unique(fileName(name, id === screen ? `screen-${nth + 1}` : type))}${ending}`;
+      await writeFile(join(into, file), reply.bytes, PRIVATE_FILE);
+      files.push({ name: file, w: reply.w, h: reply.h });
+      finished?.(files.length);
+    }
+    return { files };
+  }
+
+  async function pages(design: Design, screens: readonly string[], { into, wanted, finished }: Progress): Promise<Exported> {
+    const kept = filesFolder(dir, design.botId), nodes = screens.flatMap((id) => nodesIn(design, id));
+    const unique = createUniqueNames(), urls: Record<string, string> = {}, pixelsAcross: Record<string, number> = {};
+    const { css, fontFiles } = stylesFor(nodes, (family) => keptSheet(kept, family), (file) => `${FILES}/${basename(file)}`);
+    await mkdir(join(into, FILES), PRIVATE_FOLDER);
+    for (const file of new Set(fontFiles)) {
+      const from = isBundled(file) ? drawingFile(file) : join(kept, file);
+      if (existsSync(from)) await copyFile(from, join(into, FILES, basename(file)));
+    }
+    for (const node of nodes) {
+      for (const file of filesOf(node).filter((one) => isKeptImage(one) && !urls[one])) {
+        const image = await pageImage(kept, file);
+        urls[file] = `${FILES}/${unique(webName(node.name, "image"))}${image.extension}`;
+        if (image.pixelsAcross) pixelsAcross[file] = image.pixelsAcross;
+        if (image.bytes) await writeFile(join(into, urls[file]), image.bytes, PRIVATE_FILE);
+      }
+    }
+    await writeFile(join(into, STYLES_FILE), css, PRIVATE_FILE);
+
+    const files: MadeFile[] = [], uniquePage = createUniqueNames(), withEmoji = hasEmoji(nodes);
+    for (const [nth, screen] of screens.entries()) {
+      if (!wanted()) return { cancelled: true };
+      const { html } = await order<"page">(design, screen, { as: "html", urls, pixelsAcross, withEmoji });
+      const name = `${screens.length === 1 ? "index" : uniquePage(webName(design.nodes[screen]!.name, `screen-${nth + 1}`))}.html`;
+      await writeFile(join(into, name), html, PRIVATE_FILE);
+      files.push({ name });
+      finished?.(files.length);
+    }
+    return { files };
+  }
+
+  return {
+    async export(design: Design, { format, scale, node }: ExportOrder, progress: Progress): Promise<Exported> {
+      const name = JSON.stringify(design.name);
+      if (!design.screens.length) return { problem: `${name} has no Screens yet.` };
+      const screen = node === undefined ? undefined : Object.hasOwn(design.nodes, node) && screenWith(design, node);
+      if (screen === false) return { problem: `There is no node with the id ${JSON.stringify(node)} in ${name}.` };
+      const screens = screen === undefined ? design.screens : [screen];
+      if (format !== "html") return pictures(design, screens, { format, scale, node }, progress);
+      if (screen !== node) return { problem: `HTML is made of whole Screens, and ${JSON.stringify(node)} is a part of ${JSON.stringify(screen)}. Export that one, or this part as a picture.` };
+      return pages(design, screens, progress);
+    },
+  };
+}
+
+export type Exporter = ReturnType<typeof createExporter>;

@@ -69,6 +69,8 @@ describe("what a request needs", () => {
   it("reads at view, writes at chat, sharing at edit, and leaves a bot's own PATCH and routines to their routes", () => {
     expect(levelNeeded("GET", "/api/threads/t1/messages")).toBe("view");
     expect(levelNeeded("POST", "/api/bots/b1/read")).toBe("view");
+    for (const [method, path] of [["POST", "exports"], ["DELETE", "exports/e1"]]) expect(levelNeeded(method!, `/api/bots/b1/designs/dsg_1/${path}`)).toBe("view");
+    expect(levelNeeded("DELETE", "/api/bots/b1/designs/dsg_1")).toBe("chat");
     expect(levelNeeded("POST", "/api/bots/b1/bot-api")).toBe("edit");
     expect(levelNeeded("POST", "/api/bots/b1/bot-api/new-key")).toBe("edit");
     expect(levelNeeded("GET", "/api/bots/b1/bot-api")).toBe("view");

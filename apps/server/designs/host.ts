@@ -6,6 +6,10 @@ import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Message, Store } from "../store.ts";
 import { createBlockMedia } from "./block-media.ts";
 import { DesignCards } from "./cards.ts";
+import { createDownloads } from "./export/downloads.ts";
+import { createExporter } from "./export/exporter.ts";
+import { createBotExports } from "./export/for-bots.ts";
+import { createExportRoute } from "./export/route.ts";
 import { createFilesRoute } from "./files-route.ts";
 import { DesignJobs, type DesignJobsDeps } from "./jobs.ts";
 import { KeptFiles } from "./kept-files.ts";
@@ -54,14 +58,16 @@ export function createDesigns(deps: DesignHostDeps) {
     store: designs, cards, files, broadcast,
     media: { copy(botId, ...rest) { tidying.plan(botId); return media.copy(botId, ...rest); } },
   });
+  const exporter = createExporter(dir);
   const { internal, routes } = createDesignRoutes({
-    store: designs, writer, bot, otherBots: createOtherBots({ ...deps, designs }), views: createViews({ dir, fileUnlessSeen: deps.fileUnlessSeen }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
+    store: designs, writer, bot, exportFor: createBotExports(exporter), otherBots: createOtherBots({ ...deps, designs }), views: createViews({ dir, fileUnlessSeen: deps.fileUnlessSeen }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
   });
   const filesRoute = createFilesRoute({ files, bot });
+  const exportRoute = createExportRoute({ designOf: (botId, designId) => (bot(botId) ? designs.design(botId, designId) : null), downloads: createDownloads(exporter) });
   return {
     picks: createPicks(designs),
     internal,
-    routes: (async (ctx) => (await filesRoute(ctx) === PASS ? routes(ctx) : undefined)) satisfies RouteHandler,
+    routes: (async (ctx) => (await filesRoute(ctx) === PASS && await exportRoute(ctx) === PASS ? routes(ctx) : undefined)) satisfies RouteHandler,
     onEvent(event: RuntimeEvent): void {
       if (event.type !== "turn.completed" || event.subagentId) return;
       jobs.turnEnded(event.threadId, event.ok && !deps.stopped(event.threadId, event.turnId) ? "done" : "stopped");

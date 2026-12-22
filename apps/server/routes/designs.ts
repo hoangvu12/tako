@@ -5,6 +5,8 @@ import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import type { ImageSources } from "../designs/block-media.ts";
 import { nested } from "../designs/edit.ts";
+import type { createBotExports } from "../designs/export/for-bots.ts";
+import { orderIn } from "../designs/export/route.ts";
 import type { createOtherBots } from "../designs/other-bots.ts";
 import type { DesignStore } from "../designs/store.ts";
 import type { Views } from "../designs/views.ts";
@@ -21,6 +23,7 @@ export interface DesignRouteDeps {
   writer: DesignWriter;
   otherBots: ReturnType<typeof createOtherBots>;
   views: Views;
+  exportFor: ReturnType<typeof createBotExports>;
   bot(id: string): { name: string } | null;
   otherDeviceOf(botId: string): string | null;
   chat(botId: string, threadId: string): "own" | "room" | null;
@@ -65,7 +68,7 @@ function nodesIn(design: Design, node: string | undefined): { text: string } | {
   return { text: (node ? [node] : design.screens).map((id) => JSON.stringify(nested(design, id, Infinity))).join("\n") };
 }
 
-export function createDesignRoutes({ store, writer, otherBots, views, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, otherBots, views, exportFor, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
   const internal = async (ctx: DesignInternalContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "POST" || ctx.path !== DESIGNS_INTERNAL) return PASS;
     const refuse = (status: number, error: string) => ctx.json(ctx.res, status, { error });
@@ -77,7 +80,10 @@ export function createDesignRoutes({ store, writer, otherBots, views, bot, other
     if (fromOutside(ctx.threadId)) return refuse(403, "Designs aren't available for work that came in from outside. Answer in text.");
     const designId = text(body.design);
 
-    if (body.action === "read") {
+    if (body.action === "read" || body.action === "export") {
+      const order = body.action === "export" ? orderIn(body) : undefined;
+      if (order && "problem" in order) return refuse(400, order.problem);
+      if (order && !designId) return refuse(400, "design is the id or name of the Design to export. read_design lists them.");
       const asked = text(body.bot);
       const whose = asked ? await otherBots.readable(ctx.botId, asked) : { id: ctx.botId };
       if ("error" in whose) return refuse(403, whose.error);
@@ -89,6 +95,10 @@ export function createDesignRoutes({ store, writer, otherBots, views, bot, other
       if (!meant) return refuse(404, `${has} no Design with the id or name ${JSON.stringify(designId)}. Without design, read_design lists ${owner ? "them" : "yours"}.`);
       if (others.length) return refuse(409, `${has} ${others.length + 1} Designs named ${JSON.stringify(meant.name)}. Read the one you mean by its id ${COLUMNS}\n${[meant, ...others].map(listLine).join("\n")}`);
       const about = `${JSON.stringify(meant.name)} (${meant.id})${owner ? ` of ${owner}` : ""}, revision ${meant.revision}, ${counted(meant.screens)}`;
+      if (order) {
+        const made = await exportFor(ctx, store.design(whose.id, meant.id)!, order);
+        return "problem" in made ? refuse(409, made.problem) : ctx.json(ctx.res, 200, { text: `Exported ${about}:\n${made.text}` });
+      }
       const node = text(body.node);
       if (body.show === "picture") {
         const seen = await views.pictures(ctx, store.bytes(whose.id, meant.id)!, [node ?? null]);

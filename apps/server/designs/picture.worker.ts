@@ -11,6 +11,7 @@ import { INTER, isBundled } from "../../../packages/shared/design-drawing/fonts.
 import { createScreens } from "../../../packages/shared/design-drawing/screens.ts";
 import { createTexts } from "../../../packages/shared/design-drawing/text.ts";
 import { drawingBytes, drawingFile } from "./drawing-files.ts";
+import { createExports, type ExportJob } from "./export/jobs.ts";
 import { isKept } from "./kept-files.ts";
 import type { ImageLook, LookJob, PictureJob, PictureReply } from "./picture.ts";
 import { pngOf } from "./png.ts";
@@ -27,6 +28,7 @@ files.add(INTER, drawingBytes(INTER));
 const texts = createTexts(CK, files);
 const screens = createScreens(CK, texts);
 const viewed = createViews(CK, screens, texts, load);
+const exported = createExports(CK, texts, load);
 
 function load(design: Design, folder: string): void {
   const needed = new Set(Object.values(design.nodes).flatMap(filesOf));
@@ -76,7 +78,8 @@ function draw({ design, maxSide }: PictureJob): PictureReply {
   return { bytes, w, h };
 }
 
-parentPort!.on("message", (job: PictureJob | LookJob | ViewJob) => {
+parentPort!.on("message", (job: PictureJob | LookJob | ViewJob | ExportJob) => {
+  if ("exports" in job) return void exported(job).then((reply) => parentPort!.postMessage(reply, "bytes" in reply ? [reply.bytes.buffer] : []));
   if ("view" in job) return parentPort!.postMessage(viewed(job) satisfies ViewReply);
   if (!("design" in job)) return parentPort!.postMessage(lookAt(job) satisfies ImageLook | null);
   load(job.design, job.folder);
