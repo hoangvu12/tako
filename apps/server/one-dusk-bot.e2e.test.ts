@@ -127,6 +127,9 @@ describe("one dusk bot, on Home", () => {
       const { nodes } = JSON.parse(readFileSync(tailnet, "utf8")) as { nodes: Array<{ host: string; online?: boolean }> };
       writeFileSync(tailnet, JSON.stringify({ nodes: nodes.map((node) => (node.host === laptopC.host ? { ...node, online } : node)) }));
     };
+    const { webhook } = (await api(home, "POST", "/api/webhooks", { name: "Garden sensor", prompt: "Read it.", botId: homeDusk })).body;
+    const planned = await api(serverA, "GET", `/api/device-moves/${homeDusk}/plan?deviceId=${laptopC.id}`);
+    expect(planned).toMatchObject({ status: 200, body: { staysBehind: expect.arrayContaining([{ kind: "webhook", names: [webhook.name] }]) } });
     const homeRecord = (JSON.parse(readFileSync(join(home.dataDir, "bots.json"), "utf8")) as Listed[]).find((bot) => bot.id === homeDusk)!;
     await laptopC.stop();
     writeFileSync(laptopCBots, JSON.stringify([...JSON.parse(before), { ...homeRecord, defaultBot: undefined, chiefOfStaff: undefined, name: "Same id" }]));
@@ -152,5 +155,7 @@ describe("one dusk bot, on Home", () => {
       expect(await texts(server, homeDusk, oldThread)).toContain(OLD_CHAT);
     }
     expect((await ownRecords(home)).find((bot) => bot.id === homeDusk)).toBeUndefined();
+    const { notifications } = (await api(laptopC, "GET", "/api/notifications")).body as { notifications: Array<{ botId: string; kind: string; body: string }> };
+    expect(notifications.filter((one) => one.botId === homeDusk && one.kind === "notice" && one.body.includes("Garden sensor"))).toHaveLength(1);
   }, 180_000);
 });

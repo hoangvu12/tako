@@ -7,17 +7,18 @@ import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import type { RoutineManager } from "../routines.ts";
+import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "../team-move-in.ts";
-import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, PARCEL_UPLOAD } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveDone, movePart, moveRequest, nameHere, PARCEL_UPLOAD } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
 import type { Parcels } from "./parcel.ts";
 import { openSelfApi, type SelfApi, type SelfSessions } from "./self-api.ts";
 
 export interface ReceiveDeps {
   link: Pick<DeviceLink, "id" | "devices" | "handle">;
-  store: Pick<Store, "ownBot" | "patchBot" | "deleteBot">;
+  store: Pick<Store, "ownBot" | "patchBot" | "deleteBot" | "arriving">;
   routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "update"> | null;
   sessions: SelfSessions;
@@ -26,6 +27,7 @@ export interface ReceiveDeps {
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
   parcels: Pick<Parcels, "unpack">;
+  tell(botId: string, text: string): void;
 }
 
 const arrivalSchema = z.object({ from: z.string(), state: z.enum(["arriving", "done"]), at: z.number() });
@@ -53,7 +55,6 @@ export function startReceiving(deps: ReceiveDeps): void {
   const arrivals = new Map(Object.entries(readSavedStateOrEmpty(file, fileSchema, {})));
   const save = () => writeFileAtomic(file, `${JSON.stringify(Object.fromEntries(arrivals))}\n`, { mode: 0o600 });
   const apis = new Map<string, SelfApi>();
-  const selfName = () => deps.link.devices().find((device) => device.self)?.name ?? "this device";
 
   const api = (bot: string) => {
     let open = apis.get(bot);
@@ -95,7 +96,7 @@ export function startReceiving(deps: ReceiveDeps): void {
   deps.link.handle(moveBegin, async ({ bot }, caller) => {
     const arrival = arrivals.get(bot);
     if (arrival?.state === "arriving" && arrival.from === caller.id) return { acceptsParcel: true as const };
-    if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${selfName()} already has this bot.`);
+    if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);
     arrivals.set(bot, { from: caller.id, state: "arriving", at: Date.now() });
     save();
     return { acceptsParcel: true as const };
@@ -118,18 +119,16 @@ export function startReceiving(deps: ReceiveDeps): void {
     const body = upload !== undefined ? { data: readFileSync(staged(bot, upload)), type: type ?? "application/octet-stream" }
       : bytes !== undefined ? { data: Buffer.from(bytes, "base64"), type: type ?? "application/octet-stream" }
         : json !== undefined ? { data: JSON.stringify(json), type: "application/json" } : undefined;
-    const response = await api(bot).fetch(method, route, body);
+    deps.store.arriving.set(bot, { team: { id: deps.link.id, name: nameHere(deps.link) }, state: "moving", at: Date.now() });
+    const response = await api(bot).fetch(method, route, body).finally(() => deps.store.arriving.delete(bot));
     if (upload !== undefined) rmSync(staged(bot, upload), { force: true });
     const text = await response.text();
     let parsed: unknown = null;
     try { parsed = JSON.parse(text); } catch { parsed = null; }
-    if (method === "POST" && route === "/api/bots" && response.ok) {
-      deps.store.patchBot(bot, { movedTo: { team: { id: deps.link.id, name: selfName() }, state: "moving", at: Date.now() } });
-    }
     return { status: response.status, body: parsed };
   });
 
-  deps.link.handle(moveDone, async ({ bot, on, computer }, caller) => {
+  deps.link.handle(moveDone, async ({ bot, on, computer, stayedBehind }, caller) => {
     const arrival = arrivals.get(bot);
     const accepted = arrival?.state === "done" && arrival.from === caller.id;
     if (accepted && !stillArriving(bot)) return { switched: 0 };
@@ -157,6 +156,10 @@ export function startReceiving(deps: ReceiveDeps): void {
     const machineLeftBehind = computer?.computer === "local" || computer?.computer === "vm";
     deps.store.patchBot(bot, { movedTo: undefined, computer: machineLeftBehind ? undefined : computer?.computer, vpsAlias: computer?.vpsAlias });
     rmSync(parcel, { force: true });
+    if (stayedBehind) {
+      const { name, threadId } = deps.store.ownBot(bot)!;
+      deps.tell(bot, serverLine(conversationLanguage(threadId), "server.moves.stayedBehind", { bot: name, here: nameHere(deps.link), list: stayedBehind }));
+    }
     closeApi(bot);
     return { switched };
   });

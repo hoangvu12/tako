@@ -1,10 +1,13 @@
 import { z } from "zod";
 
+import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { isValidSshAlias } from "../vps-config.ts";
 
 const botId = z.string().regex(/^[\w-]{8,128}$/u);
 const answer = z.object({ status: z.number().int(), body: z.unknown() });
+
+export const nameHere = (link: Pick<DeviceLink, "devices">): string => link.devices().find((device) => device.self)?.name ?? "this device";
 
 export const moveBegin = linkRoute("bot-move-begin", z.object({ bot: botId }), z.object({ acceptsParcel: z.literal(true).optional() }));
 
@@ -29,7 +32,7 @@ const carriedComputer = z.object({
   auto: z.object({ computerId: z.string().min(1).max(128), kind: z.enum(["ssh", "e2b"]) }).optional(),
 });
 
-export const moveDone = linkRoute("bot-move-done", z.object({ bot: botId, on: z.array(z.string().max(200)).max(500), computer: carriedComputer.optional() }),
+export const moveDone = linkRoute("bot-move-done", z.object({ bot: botId, on: z.array(z.string().max(200)).max(500), computer: carriedComputer.optional(), stayedBehind: z.string().optional() }),
   z.object({ switched: z.number().int() }));
 
 export const moveAbandon = linkRoute("bot-move-abandon", z.object({ bot: botId }), z.object({}));

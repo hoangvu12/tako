@@ -2899,4 +2899,14 @@ describe("soul", () => {
       rmSync(folder, { force: true });
     }
   });
+
+  it("marks a bot that is moving in as moving from the first change anyone hears", () => {
+    const store = new Store(selection);
+    const movedTo = { team: { id: "laptop-c", name: "laptop-c" }, state: "moving" as const, at: 1 };
+    const heard: unknown[] = [];
+    store.onChange((change) => { if (change.type === "bot") heard.push(store.ownBot("wren-arriving")?.movedTo); });
+    store.arriving.set("wren-arriving", movedTo);
+    store.createBot({ name: "Wren" }, { id: "wren-arriving" });
+    expect(heard[0]).toEqual(movedTo);
+  });
 });

@@ -45,7 +45,7 @@ async function fixture(options: { dataDir?: string; fake?: FakeTelegram; hookBas
   const state: { clearOutcome: "cleared" | "busy" } = { clearOutcome: "cleared" };
   const change = (threadId: string) => { for (const listener of listeners) listener({ type: "message", threadId }); };
   let moved = options.moved ?? false;
-  const move = () => { moved = true; for (const listener of listeners) listener({ type: "bot", botId: "bot-nova" }); };
+  const move = (isAway = true) => { moved = isAway; for (const listener of listeners) listener({ type: "bot", botId: "bot-nova" }); };
   const env = { DUSK_TELEGRAM_API_URL: fake.origin, DUSK_TELEGRAM_POLL_SECONDS: "1" };
   const asked: string[] = [];
   const heldPolls: Array<() => void> = [];
@@ -357,6 +357,21 @@ describe("Telegram chat channel", () => {
     f.releasePolls();
     await new Promise((resolve) => setImmediate(resolve));
     expect(f.asked.filter((method) => method === "getUpdates")).toHaveLength(1);
+  });
+
+  it("reads nothing for a bot that leaves again while its return is still starting the chat app, and reads once it is back", async () => {
+    const f = await fixture({ heldPolls: true });
+    const reads = () => f.asked.filter((method) => method === "getUpdates").length;
+    await f.host.connect("bot-nova", "telegram", TOKEN);
+    await expect.poll(reads).toBe(1);
+    f.move();
+    f.move(false);
+    f.move();
+    f.releasePolls();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(reads()).toBe(1);
+    f.move(false);
+    await expect.poll(reads).toBe(2);
   });
 
   it("starts no poller at start for a bot that has moved away, and one for the same link once it has not", async () => {

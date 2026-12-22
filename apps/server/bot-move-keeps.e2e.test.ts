@@ -95,7 +95,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(before).toMatchObject({ record: { limitMode: "ask", readsOtherChats: false, suggestions: false, peers: [friend.id] }, accounts: { gmail: "ca_work" }, cap: 7, waits: [{ label: "lunch" }], tasks: [{ title: "Order seeds" }] });
 
     const asked = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
-    expect(asked).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "wait", names: ["the export"] }, { kind: "webhook", names: ["Sales form"] }] } });
+    expect(asked).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "wait", names: ["the export"] }] } });
     expect(await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual({ staysBehind: asked.body.staysBehind, confirm: asked.body.confirm });
     const { group } = await ok(laptopC, "POST", "/api/groups", { name: "Garden", memberIds: [bot.id, friend.id] });
     await ok(laptopC, "POST", `/api/bots/${bot.id}/bot-api`, { enabled: true });
@@ -127,7 +127,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await hook()).toBe(true);
   }, 240_000);
 
-  it("keeps every wait on the device it was leaving when the move stops halfway, and they still fire there", async () => {
+  it("keeps every wait on the device it was leaving when the move stops halfway, they still fire there, and the person hears why it did not move", async () => {
     const bot = await made("Osprey");
     const report = join(scratch, "report.txt");
     await says(laptopC, bot, "Watch the report.", [
@@ -141,6 +141,10 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     await desktopF.stop();
     try {
       await expect.poll(async () => (await moveOf(laptopC, bot))?.state, { ...POLL, timeout: 150_000 }).toBe("failed");
+      const { notifications } = await ok(laptopC, "GET", "/api/notifications");
+      const told = "Osprey didn't move to desktop-f and is still on laptop-c.";
+      expect((notifications as any[]).filter((one) => one.botId === bot.id && one.body.startsWith(told))).toHaveLength(1);
+      expect(JSON.stringify((await ok(laptopC, "GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages)).toContain(told);
       expect(await waitsOn(laptopC, bot)).toMatchObject([{ label: "the report" }]);
       writeFileSync(report, "done");
       await expect.poll(async () => JSON.stringify((await ok(laptopC, "GET", `/api/threads/${bot.threadId}/messages?limit=100`)).messages), POLL).toContain("the report: done.");
@@ -170,7 +174,7 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await commands()).toEqual(["make deploy"]);
 
     const plan = await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`);
-    expect(plan.staysBehind).toEqual([{ kind: "botApi", names: [] }, { kind: "toolServer", names: ["herons"] }, { kind: "command", names: ["make deploy"] }]);
+    expect(plan.staysBehind).toEqual([{ kind: "toolServer", names: ["herons"] }, { kind: "botApi", names: [] }, { kind: "command", names: ["make deploy"] }]);
     await moved(bot, laptopC, desktopF, plan.confirm);
     expect(await callApi()).toBe(403);
     expect(await toolServerOn()).toBe(false);

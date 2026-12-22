@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
-import { api } from "@/state/store";
+import { api, useStore } from "@/state/store";
 import type { HomeView } from "../../../../packages/shared/home";
+import { confirmMainBotMove } from "./BotDeviceMove";
 import { NoteRow, SelectRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 
@@ -11,6 +12,7 @@ const POLL_MS = 3_000;
 const NONE = "none";
 
 export function HomeGroup() {
+  const { state } = useStore();
   const [view, setView] = useState<HomeView | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,12 +25,14 @@ export function HomeGroup() {
   }, []);
   if (!view || view.devices.length < 2) return null;
 
-  const homeName = view.devices.find((device) => device.id === view.home)?.name;
+  const { home: currentHome, devices } = view;
+  const homeName = devices.find((device) => device.id === currentHome)?.name;
   async function pick(home: string) {
     if (home === NONE || saving) return;
     setSaving(true);
     setError(null);
     try {
+      if (currentHome && !await confirmMainBotMove(state.bots, devices.find((device) => device.id === home)!)) return;
       setView(await api<HomeView>("/api/home", { method: "PUT", body: JSON.stringify({ home }) }));
     } catch (e) {
       setError(t("settings.home.saveError", { error: friendlyError(e) }));

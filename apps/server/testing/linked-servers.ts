@@ -34,6 +34,7 @@ export interface LinkedServer extends RestartableServer {
   id: string;
   stopKeepingTailscaleOnline(): Promise<void>;
   unlink(): Promise<void>;
+  relink(): void;
 }
 
 export interface LinkedServers {
@@ -117,6 +118,10 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
               if (Date.now() > until) throw new Error(`${hosts[index]} is still linked: ${JSON.stringify(views)}`);
               await new Promise((resolve) => setTimeout(resolve, 200));
             }
+          },
+          relink: () => {
+            nodes[index]!.user = OWNER_USER;
+            writeTailnet();
           },
           start: async () => {
             tailscaleOnline(true);

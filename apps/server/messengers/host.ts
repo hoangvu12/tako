@@ -265,6 +265,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     } catch (error) {
       if (explicit) throw platformError("telegram", error);
     }
+    if (away.has(botId) || runners.has(runKey(botId, "telegram"))) return;
     const poller = createTelegramPoller({
       api: telegram, log,
       token: () => link(botId, "telegram")?.token ?? null,

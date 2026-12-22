@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { askConfirm } from "@/components/ConfirmDialog";
+import { askConfirm, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
 import { ApiError } from "@/state/api";
 import type { DevicesView, WireDevice } from "../../../../packages/shared/device-link";
-import type { DeviceMovePlan, StaysBehind } from "../../../../packages/shared/device-move";
+import { viewersDefaultBot } from "../../../../packages/shared/default-bot";
+import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type StaysBehind, type StaysBehindKind } from "../../../../packages/shared/device-move";
 
 export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | undefined): WireDevice[] {
   const [devices, setDevices] = useState<WireDevice[]>([]);
@@ -26,18 +27,50 @@ export function useMoveTargets(bot: Pick<Bot, "deviceId" | "deviceOffline"> | un
 const planIn = (error: unknown): DeviceMovePlan | null =>
   error instanceof ApiError && error.status === 409 && Array.isArray(error.body?.staysBehind) ? error.body as unknown as DeviceMovePlan : null;
 
-function StaysBehindList({ items }: { items: StaysBehind[] }) {
+function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: readonly StaysBehindKind[]; items: StaysBehind[] }) {
+  const shown = items.filter((item) => kinds.includes(item.kind));
+  if (!shown.length) return null;
   const names = new Intl.ListFormat(activeLocale(), { type: "conjunction" });
   return (
-    <ul className="m-0 mt-2 flex max-h-[40vh] list-none flex-col gap-2 overflow-y-auto p-0">
-      {items.map((item) => (
-        <li key={item.kind}>
-          <div className="text-ink">{t(`moveDevice.stays.${item.kind}`)}</div>
-          {item.names.length > 0 && <div className="[overflow-wrap:anywhere]">{names.format(item.names)}</div>}
-        </li>
-      ))}
-    </ul>
+    <section>
+      <h3 className="m-0 text-[13px] font-normal leading-[18px]">{heading}</h3>
+      <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
+        {shown.map((item) => (
+          <li key={item.kind} className="[overflow-wrap:anywhere]">
+            <span className="font-medium text-ink">{t(`server.moves.stays.${item.kind}`)}</span>
+            {item.names.length > 0 && <> {item.kind === "command" ? item.names.length : names.format(item.names)}</>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
+}
+
+function confirmStaysBehind(items: StaysBehind[], device: string, words: Pick<ConfirmRequest, "title" | "body" | "confirmLabel">): Promise<boolean> {
+  return askConfirm({
+    ...words,
+    body: (
+      <>
+        {words.body}
+        <div className="mt-2 flex max-h-[50vh] flex-col gap-4 overflow-y-auto">
+          <StaysBehindGroup heading={t("server.moves.stops")} kinds={STOPS_WORKING} items={items} />
+          <StaysBehindGroup heading={t("moveDevice.setUpAgainOn", { device })} kinds={SET_UP_AGAIN} items={items} />
+        </div>
+      </>
+    ),
+    tone: "neutral",
+  });
+}
+
+export async function confirmMainBotMove(bots: readonly Bot[], home: Pick<WireDevice, "id" | "name" | "self">): Promise<boolean> {
+  const bot = viewersDefaultBot(bots);
+  if (!bot || bot.deviceOffline || (bot.deviceOffline === undefined ? home.self : bot.deviceId === home.id)) return true;
+  const { staysBehind } = await api<DeviceMovePlan>(`/api/device-moves/${bot.id}/plan?deviceId=${home.id}`);
+  return !staysBehind.length || confirmStaysBehind(staysBehind, home.name, {
+    title: t("moveDevice.mainBot.title", { device: home.name }),
+    body: t("moveDevice.mainBot.body", { bot: bot.name }),
+    confirmLabel: t("moveDevice.mainBot.confirm"),
+  });
 }
 
 export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: WireDevice): Promise<void> {
@@ -49,11 +82,9 @@ export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: Wir
     } catch (error) {
       const plan = planIn(error);
       if (!plan) throw error;
-      if (!await askConfirm({
+      if (!await confirmStaysBehind(plan.staysBehind, device.name, {
         title: t("moveDevice.title", { bot: bot.name, device: device.name }),
-        body: <StaysBehindList items={plan.staysBehind} />,
         confirmLabel: t("moveDevice.confirm"),
-        tone: "neutral",
       })) return;
       confirm = plan.confirm;
     }

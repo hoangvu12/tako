@@ -69,4 +69,25 @@ describe.skipIf(process.platform === "win32")("deleting a bot removes its access
     await ok(home, "DELETE", `/api/bots/${id}`);
     await expect.poll(hooks, POLL).toBe(0);
   }, 180_000);
+
+  it("on Home and on the device it once left, once the bot's device is back after the others forgot it", async () => {
+    const { id } = (await ok(home, "POST", "/api/bots", { name: "Stilt" })).bot;
+    await ok(home, "POST", "/api/webhooks", { name: "Stilt form", prompt: "Read it.", botId: id });
+    await ok(home, "POST", "/api/saved-secrets", { label: "Stilt key", bots: [id], value: "fake-value" });
+    await ok(home, "POST", "/api/logins", { site: "stilt.example", username: "someone", password: "fake-password", bots: [id] });
+    const { confirm } = await ok(home, "GET", `/api/device-moves/${id}/plan?deviceId=${laptopC.id}`);
+    await ok(home, "POST", `/api/device-moves/${id}`, { deviceId: laptopC.id, confirm });
+    await expect.poll(async () => (await ok(home, "GET", `/api/device-moves/${id}`)).move?.state, POLL).toBe("moved");
+    const hooks = async () => ((await ok(home, "GET", "/api/webhooks", undefined, OWN_ONLY)).webhooks as any[]).filter((hook) => hook.botId === id).length;
+
+    await laptopC.unlink();
+    await ok(laptopC, "DELETE", `/api/bots/${id}`, undefined, OWN_ONLY);
+    expect(await mayUse("Stilt key", "stilt.example")).toEqual({ secrets: [[id]], logins: [[id]] });
+    expect(await hooks()).toBe(1);
+    await laptopC.stop();
+    laptopC.relink();
+    await laptopC.start();
+    await expect.poll(() => mayUse("Stilt key", "stilt.example"), POLL).toEqual({ secrets: [], logins: [[]] });
+    await expect.poll(hooks, POLL).toBe(0);
+  }, 180_000);
 });

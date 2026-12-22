@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 
-import type { DeviceMovePlan, StaysBehind, StaysBehindKind } from "../../../packages/shared/device-move.ts";
+import { SET_UP_AGAIN, STOPS_WORKING, type DeviceMovePlan, type StaysBehind, type StaysBehindKind } from "../../../packages/shared/device-move.ts";
 import type { MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { browserProfileDirectory } from "../browser-engine.ts";
 import type { EngineRow } from "../device-engines.ts";
+import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
 import type { WaitRecord } from "../waits.ts";
 
@@ -47,24 +48,24 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   const whole = (kind: StaysBehindKind, is: boolean) => { if (is) out.push({ kind, names: [] }); };
   const names = (list: readonly Named[]) => list.map(({ name }) => name);
   const waits = deps.waits().filter((wait) => !wait.ending);
-  named("wait", waits.filter((wait) => wait.botId === bot.id && !deps.waitTravels(wait, deviceId)).map((wait) => wait.label));
-  named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
+  const ready = new Set((await deps.engines(deviceId)).filter((engine) => engine.connected).map((engine) => engine.id));
+  named("messenger", deps.messengers(bot.id).map((platform) => APPS[platform]));
   named("webhook", names(deps.webhooks(bot.id)));
   named("room", names(deps.groups().filter((group) => !group.dm && group.memberIds.includes(bot.id))));
   named("roomRoutine", names(deps.roomRoutines(bot.id)));
   named("job", deps.jobs(bot.id));
-  named("messenger", deps.messengers(bot.id).map((platform) => APPS[platform]));
-  whole("botApi", deps.botApi(bot.id));
+  named("wait", waits.filter((wait) => wait.botId === bot.id && !deps.waitTravels(wait, deviceId)).map((wait) => wait.label));
+  named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
   named("toolServer", Object.entries(deps.toolServers()).filter(([, server]) => ownedBy(server, bot.id)).map(([name]) => name));
-  named("command", deps.commands(bot.id));
-  const ready = new Set((await deps.engines(deviceId)).filter((engine) => engine.connected).map((engine) => engine.id));
-  named("model", [bot.modelSelection, ...(bot.fallback ?? [])].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
-  whole("customAccess", bot.approvalMode === "custom");
-  whole("computer", bot.computer === "local" || bot.computer === "vm");
   whole("macControl", bot.macControl === true);
-  named("folder", bot.cwd ? [bot.cwd] : []);
+  named("model", [bot.modelSelection, ...(bot.fallback ?? [])].filter(({ instanceId }) => !ready.has(instanceId)).map(({ model }) => model));
+  whole("botApi", deps.botApi(bot.id));
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
   whole("phone", Object.keys(bot.phoneApps ?? {}).length > 0);
+  named("folder", bot.cwd ? [bot.cwd] : []);
+  whole("computer", bot.computer === "local" || bot.computer === "vm");
+  named("command", deps.commands(bot.id));
+  whole("customAccess", bot.approvalMode === "custom");
   return out;
 }
 
@@ -80,11 +81,30 @@ export function notYetTold(list: readonly StaysBehind[], told: readonly StaysBeh
   });
 }
 
-const SAID: Record<StaysBehindKind, string> = {
-  wait: "stops waiting for", otherWait: "other bots stop waiting for it", webhook: "webhooks stay, switched off", room: "leaves the rooms",
-  roomRoutine: "room routines are removed", job: "background jobs stop", messenger: "chats stay with this device and stop", botApi: "its Bot API key is deleted, so turn the API on again there",
-  toolServer: "its own tool servers stay, switched off", command: "allowed commands must be allowed again", model: "gets another AI, without", customAccess: "Custom access becomes Ask",
-  computer: "its computer on this device stays", macControl: "control of this Mac ends", folder: "its working folder stays", browser: "its browser sign-ins stay",
-  phone: "its access to phone apps ends",
+const LINE: Record<StaysBehindKind, ServerLineKey> = {
+  messenger: "server.moves.stays.messenger",
+  webhook: "server.moves.stays.webhook",
+  room: "server.moves.stays.room",
+  roomRoutine: "server.moves.stays.roomRoutine",
+  job: "server.moves.stays.job",
+  wait: "server.moves.stays.wait",
+  otherWait: "server.moves.stays.otherWait",
+  toolServer: "server.moves.stays.toolServer",
+  macControl: "server.moves.stays.macControl",
+  model: "server.moves.stays.model",
+  botApi: "server.moves.stays.botApi",
+  browser: "server.moves.stays.browser",
+  phone: "server.moves.stays.phone",
+  folder: "server.moves.stays.folder",
+  computer: "server.moves.stays.computer",
+  command: "server.moves.stays.command",
+  customAccess: "server.moves.stays.customAccess",
 };
-export const staysBehindText = (list: readonly StaysBehind[]): string => list.map(({ kind, names }) => `${SAID[kind]}${names.length ? `: ${names.join(", ")}` : ""}`).join("\n");
+export function staysBehindText(list: readonly StaysBehind[], language?: string): string {
+  const part = (heading: ServerLineKey, kinds: readonly StaysBehindKind[]) => {
+    const items = list.filter(({ kind }) => kinds.includes(kind))
+      .map(({ kind, names }) => `${serverLine(language, LINE[kind])}${names.length ? ` (${names.join(", ")})` : ""}`);
+    return items.length ? [`${serverLine(language, heading)}: ${items.join(", ")}.`] : [];
+  };
+  return [...part("server.moves.stops", STOPS_WORKING), ...part("server.moves.setUpAgain", SET_UP_AGAIN)].join("\n");
+}

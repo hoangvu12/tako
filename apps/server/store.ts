@@ -214,6 +214,7 @@ function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string; 
 
 export class Store {
   bots: BotRecord[] = [];
+  readonly arriving = new Map<string, BotMovedTo>();
   groups: GroupRecord[] = [];
   private threads = new ThreadCache(() => this.busyThreadIds());
   private defaultSelection: () => ModelSelection;
@@ -1366,7 +1367,7 @@ export class Store {
       unread: false,
       modelSelection: this.newBotSelection(profile.modelSelection),
       resumeCursors: {},
-      createdAt: Date.now(), cloudBackend: "vps",
+      createdAt: Date.now(), cloudBackend: "vps", movedTo: opts.id ? this.arriving.get(opts.id) : undefined,
     };
     if (section) bot.section = section;
     if (profile.createdBy?.trim()) bot.createdBy = ownerEmail(profile.createdBy);

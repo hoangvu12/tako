@@ -67,6 +67,21 @@ afterAll(async () => {
   else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
 
+async function talksOnTelegram(bot: Bot): Promise<{ write(text: string): void; heard(server: LinkedServer, text: string): Promise<boolean> }> {
+  const from = { id: 501, first_name: "Ada" };
+  const { status, body: { pairCode } } = await api(deviceA, "PUT", `/api/bots/${bot.id}/messengers/telegram`, { token: TELEGRAM_TOKEN });
+  expect(status).toBe(200);
+  telegram.message({ from, text: `/start ${pairCode}` });
+  await vi.waitFor(async () => { const now = (await api(deviceA, "GET", `/api/bots/${bot.id}/messengers/telegram`, undefined, OWN_ONLY)).body; if (!now.owner) throw new Error(`Ada is not paired yet: ${JSON.stringify(now)}`); }, POLL);
+  return {
+    write: (text) => { telegram.message({ from, text }); },
+    async heard(server, text) {
+      const lines = await Promise.all(((await ownBot(server, bot.id))?.tasks ?? []).map((task: { threadId: string }) => said(server, task.threadId)));
+      return lines.flat().includes(text);
+    },
+  };
+}
+
 describe("a bot that moved to another Device leaves no copy behind", () => {
   it("forwards its messages there, says where it lives to an ask meant for this Device, and starts a thread for it on the Device it left", async () => {
     const kite = await newBot(deviceA, "Kite");
@@ -104,28 +119,32 @@ describe("a bot that moved to another Device leaves no copy behind", () => {
     expect((await post("after")).status).toBe(202);
   }, 240_000);
 
-  it("names the bot's chat app before the move, leaves what people write waiting while it is away, and answers it there once it is back", async () => {
+  it("names the bot's chat app before the move, leaves what people write waiting while it is away, answers it there once it is back, and keeps answering after a move that fails", async () => {
     const stork = await newBot(deviceA, "Stork");
-    const from = { id: 501, first_name: "Ada" };
-    const { status, body: { pairCode } } = await api(deviceA, "PUT", `/api/bots/${stork.id}/messengers/telegram`, { token: TELEGRAM_TOKEN });
-    expect(status).toBe(200);
-    telegram.message({ from, text: `/start ${pairCode}` });
-    const connected = async () => (await api(deviceA, "GET", `/api/bots/${stork.id}/messengers/telegram`, undefined, OWN_ONLY)).body;
-    await vi.waitFor(async () => { const now = await connected(); if (!now.owner) throw new Error(`Ada is not paired yet: ${JSON.stringify(now)}`); }, POLL);
+    const ada = await talksOnTelegram(stork);
     expect((await api(deviceA, "GET", `/api/device-moves/${stork.id}/plan?deviceId=${deviceB.id}`)).body.staysBehind).toEqual([{ kind: "messenger", names: ["Telegram"] }]);
-    const heard = async (server: LinkedServer, text: string) => {
-      const bot = await ownBot(server, stork.id);
-      const lines = await Promise.all((bot?.tasks ?? []).map((task: { threadId: string }) => said(server, task.threadId)));
-      return lines.flat().includes(text);
-    };
 
     await move(stork, deviceA, deviceB);
-    telegram.message({ from, text: "Are you there? 5e2a" });
+    ada.write("Are you there? 5e2a");
     await new Promise((resolve) => setTimeout(resolve, 3_000));
-    expect(await heard(deviceB, "Are you there? 5e2a")).toBe(false);
+    expect(await ada.heard(deviceB, "Are you there? 5e2a")).toBe(false);
     await move(stork, deviceB, deviceA);
-    await vi.waitFor(async () => { if (!await heard(deviceA, "Are you there? 5e2a")) throw new Error("the message has not reached device-a"); }, POLL);
-  }, 240_000);
+    await vi.waitFor(async () => { if (!await ada.heard(deviceA, "Are you there? 5e2a")) throw new Error("the message has not reached device-a"); }, POLL);
+
+    const { confirm } = (await api(deviceA, "GET", `/api/device-moves/${stork.id}/plan?deviceId=${deviceB.id}`)).body;
+    const slow = says(deviceA, stork, "Take your time 3f8b", [{ tool: "list_waits", arguments: {}, delayMs: 15_000 }]);
+    expect((await api(deviceA, "POST", `/api/device-moves/${stork.id}`, { deviceId: deviceB.id, confirm })).status).toBe(202);
+    await vi.waitFor(async () => { if (!await ownBot(deviceB, stork.id)) throw new Error("nothing has reached device-b yet"); }, POLL);
+    await deviceB.stop();
+    try {
+      await slow;
+      await vi.waitFor(async () => { if ((await api(deviceA, "GET", `/api/device-moves/${stork.id}`)).body.move?.state !== "failed") throw new Error("the move has not failed yet"); }, { ...POLL, timeout: 150_000 });
+      ada.write("Still here? 9c4d");
+      await vi.waitFor(async () => { if (!await ada.heard(deviceA, "Still here? 9c4d")) throw new Error("device-a does not answer Telegram after the failed move"); }, POLL);
+    } finally {
+      await deviceB.start();
+    }
+  }, 300_000);
 
   it("answers none of the bot's old keys and addresses on the Device it left, also while a thread of it runs there, and after it is deleted", async () => {
     const heron = await newBot(deviceA, "Heron");
