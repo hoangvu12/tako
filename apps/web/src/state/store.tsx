@@ -1131,7 +1131,7 @@ export function reducer(state: AppState, action: Action): AppState {
         selectedId: action.id,
       };
       return updateBot(
-        action.quiet ? shown : withMascotMotion(shown, action.id, "switch"),
+        action.quiet || !reopensBot(state, action.id) ? shown : withMascotMotion(shown, action.id, "switch"),
         action.id,
         (b) => openedBot(b, reopensBot(state, action.id)),
       );

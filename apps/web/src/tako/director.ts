@@ -104,6 +104,10 @@ export function createDirector(animator: Animator, first: MarkState): Director {
   let loading: { move: MoveName; once: boolean } | null = null;
   let own: MoveName | null = null, change: MoveName | null = null, changeAt = Infinity;
   const pick = createPick();
+  const awaitChange = () => {
+    change = null;
+    changeAt = RULES[state].changes ? heldFor + between(SECONDS_TO_A_CHANGE) : Infinity;
+  };
 
   const start = (name: MoveName, once: boolean) => {
     const move = loadedMove(name);
@@ -129,8 +133,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
     heldFor = 0;
     played = false;
     failed = false;
-    change = null;
-    changeAt = rule.changes ? between(SECONDS_TO_A_CHANGE) : Infinity;
+    awaitChange();
     for (const [move] of rule.changes ?? []) loadMove(move).catch(() => {});
     own = typeof rule.move === "object" ? pick(rule.move) : rule.move ?? null;
     if (own) start(own, rule.once === true);
@@ -152,6 +155,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
       else enter(next);
     },
     play(move) {
+      awaitChange();
       start(move, true);
     },
     dropUnloaded() {
@@ -166,7 +170,7 @@ export function createDirector(animator: Animator, first: MarkState): Director {
         start(change ?? own!, change !== null || rule.once === true);
         change = null;
       } else if (rule.changes && heldFor >= changeAt) {
-        changeAt = heldFor + between(SECONDS_TO_A_CHANGE);
+        awaitChange();
         const next = pick(rule.changes);
         if (loadedMove(next)) {
           change = next;
