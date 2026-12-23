@@ -1,5 +1,7 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -7,12 +9,14 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./te
 import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 30_000, interval: 200 };
+const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
 const OLD_CHAT = "Remember the tomato seeds 4f1a.";
 
 let linked: LinkedServers;
 let home: LinkedServer;
 let laptopC: LinkedServer;
 let serverA: LinkedServer;
+let scratch: string;
 
 type Task = { threadId: string; title: string; archivedAt?: number; hostedOn?: string };
 type Listed = { id: string; name: string; threadId: string; defaultBot?: object; hidden?: boolean; color?: string; tasks?: Task[] };
@@ -38,12 +42,16 @@ const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
 
 beforeAll(async () => {
   process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["home", "laptop-c", "server-a"]);
+  scratch = mkdtempSync(join(tmpdir(), "dusk-one-bot-"));
+  writeFileSync(join(scratch, "calls.json"), JSON.stringify([{ for: "Still there?", server: "agents", name: "session_search", input: { query: "tomato" } }]));
+  linked = await launchLinkedServers(["home", "laptop-c", "server-a"], { instances: { claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI },
+    environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "calls.json"), FAKE_CLAUDE_TOOL_RESULTS: join(scratch, "results.jsonl") } } } });
   [home, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
+  if (scratch) rmSync(scratch, { recursive: true, force: true });
   if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
   else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
@@ -74,6 +82,14 @@ describe("one dusk bot, on Home", () => {
     expect((await api(home, "GET", "/api/saved-secrets")).body.secrets).toMatchObject([{ label: "Shop API key", bots: [homeDusk] }]);
     expect((await api(home, "GET", "/api/logins")).body.logins).toMatchObject([{ username: "owner", bots: [homeDusk] }]);
   }, 120_000);
+
+  it("still answers in an old chat kept on its Device, with the engine's own tools only, as nobody sent that Device the bot's limits", async () => {
+    const replies = async () => (await texts(serverA, homeDusk, oldThread)).filter((text) => text === "hello from fake claude").length;
+    const before = await replies();
+    expect((await api(serverA, "POST", `/api/bots/${homeDusk}/messages`, { text: "Still there?", threadId: oldThread })).status).toBe(202);
+    await expect.poll(replies, POLL).toBe(before + 1);
+    expect(existsSync(join(scratch, "results.jsonl"))).toBe(false);
+  }, 60_000);
 
   it("leaves a fresh Device joining Home with no dusk bot of its own, also after a restart", async () => {
     await expect.poll(async () => (await ownRecords(laptopC)).filter((bot) => bot.defaultBot), POLL).toEqual([]);
