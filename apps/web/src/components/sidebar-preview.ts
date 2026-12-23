@@ -9,6 +9,7 @@ import { isReceipt } from "@/lib/receipts"; import { hiddenChatLine } from "@/li
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
+import { appActionLine } from "@/lib/app-action";
 import { sidebarConnectorPreview } from "@/lib/sidebar-layout";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { plainPreviewText } from "@/lib/plain-preview";
@@ -99,12 +100,14 @@ export function jobAsk(visible: readonly Message[]): NonNullable<NonNullable<Mes
   return visible.findLast((message) => message.botJob?.side === "received" && message.botJob.at)?.botJob?.at;
 }
 
-/** What a waiting row quotes: the open ask itself (a question, a sign-in, an approval), never a line the bot said after it. */
+const untilBotsLastLine = (visible: Message[]): Message[] => visible.slice(0, visible.findLastIndex(({ role }) => role !== "user") + 1);
+
 export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   const asksElsewhere = bot.tasks?.some((task) => task.threadId === bot.threadId && task.activity !== "waiting-on-you");
   if (asksElsewhere) return plainPreviewText(jobAsk(visible)?.label ?? "");
   const wait = openWait(bot, visible);
-  return (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, visible, instances);
+  const appLine = wait?.kind === "approval" && appActionLine(visible.find(({ id }) => id === wait.messageId)?.card);
+  return appLine || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
 }
 
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */

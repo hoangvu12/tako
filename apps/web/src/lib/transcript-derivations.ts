@@ -32,6 +32,17 @@ export function transcriptLookups(all: readonly Message[], branch: readonly Mess
   };
 }
 
+export function settledUnderYes(branch: Message[]): Message[] {
+  const allowing = new Set(branch.flatMap(({ allowedRequest, replyToId }) => allowedRequest && replyToId ? [replyToId] : []));
+  if (!allowing.size) return branch;
+  const settled = new Map(branch.flatMap((message) => allowing.has(message.id) ? [[message.id, message] as const] : []));
+  return branch.flatMap((message) => {
+    if (settled.has(message.id)) return [];
+    const asked = message.allowedRequest && message.replyToId ? settled.get(message.replyToId) : undefined;
+    return asked ? [message, asked] : [message];
+  });
+}
+
 export function localDay(at: number): number {
   const date = new Date(at);
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;

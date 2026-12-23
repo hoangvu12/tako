@@ -13,6 +13,8 @@ export const PREVIEW_WAIT_MS = 1200;
 export const CARD_EXIT_MS = 80;
 export const HOVER_CLOSE_GRACE_MS = 150;
 export const LONG_PRESS_MS = 500;
+const READY_TIMING = { open: 150, close: 200, exit: 100 };
+const PAGE_TIMING = { open: HOVER_OPEN_DELAY_MS, close: HOVER_CLOSE_GRACE_MS, exit: CARD_EXIT_MS };
 const GAP = 8;
 const EDGE = 8;
 
@@ -59,7 +61,7 @@ function AddressLine({ host, path, github }: { host: string; path: string; githu
   return (
     <div className="flex items-center gap-2 text-[13px] leading-5">
       <span className="text-ink-tertiary"><SiteMark host={host} github={github} /></span>
-      <span dir="ltr" className="min-w-0 flex-1 truncate [unicode-bidi:isolate]">
+      <span dir="ltr" className="relative top-[0.5px] min-w-0 flex-1 truncate [unicode-bidi:isolate]">
         <span className="text-ink-secondary">{host}</span>
         {path && <span className="text-ink-tertiary">{path}</span>}
       </span>
@@ -161,12 +163,18 @@ export function LinkPreviewCard({ href, github, preview }: { href: string; githu
   );
 }
 
-export function LinkHoverCard({ href, github, children }: { href: string; github?: GithubRef | null; children: (anchor: AnchorProps) => ReactNode }) {
+export function LinkHoverCard({ href, github, readyCard, children }: {
+  href: string; github?: GithubRef | null;
+  readyCard?: ReactNode;
+  children: (anchor: AnchorProps) => ReactNode;
+}) {
+  const readyMade = Boolean(readyCard);
+  const timing = readyMade ? READY_TIMING : PAGE_TIMING;
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<LoadedPreview | undefined>(() => cachedLinkPreview(href));
   const [waited, setWaited] = useState(false);
   // the card on screen and what it shows; it keeps that content until it closes, so it never changes size while open
-  const [card, setCard] = useState<{ preview: LoadedPreview; closing: boolean } | null>(null);
+  const [card, setCard] = useState<{ preview: LoadedPreview; readyCard: ReactNode; closing: boolean } | null>(null);
   const id = useId();
   const anchorRef = useRef<HTMLElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -184,9 +192,9 @@ export function LinkHoverCard({ href, github, children }: { href: string; github
     timer.current = setTimeout(() => setOpen(value), ms);
   }, []);
   const prefetch = useCallback(() => {
-    if (cachedLinkPreview(href) !== undefined) return;
+    if (readyMade || cachedLinkPreview(href) !== undefined) return;
     void loadLinkPreview(href).then((value) => { if (live.current) setPreview(value); });
-  }, [href]);
+  }, [href, readyMade]);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -205,12 +213,12 @@ export function LinkHoverCard({ href, github, children }: { href: string; github
     return () => clearTimeout(wait);
   }, [open, preview, prefetch]);
 
-  const ready = open && (preview !== undefined || waited);
+  const ready = open && (readyMade || preview !== undefined || waited);
   useEffect(() => {
     if (ready) {
       if (exit.current) clearTimeout(exit.current);
       exit.current = undefined;
-      setCard((now) => (now && !now.closing ? now : { preview: now ? now.preview : preview ?? null, closing: false }));
+      setCard((now) => (now && !now.closing ? now : { preview: now ? now.preview : preview ?? null, readyCard: now ? now.readyCard : readyCard, closing: false }));
       return;
     }
     setCard((now) => (now && !now.closing ? { ...now, closing: true } : now));
@@ -220,7 +228,7 @@ export function LinkHoverCard({ href, github, children }: { href: string; github
     exit.current = setTimeout(() => {
       exit.current = undefined;
       setCard((now) => (now?.closing ? null : now));
-    }, CARD_EXIT_MS);
+    }, card.readyCard ? READY_TIMING.exit : PAGE_TIMING.exit);
   }, [card]);
 
   const mounted = card !== null;
@@ -277,11 +285,11 @@ export function LinkHoverCard({ href, github, children }: { href: string; github
         return;
       }
       prefetch();
-      later(true, HOVER_OPEN_DELAY_MS);
+      later(true, timing.open);
     },
     onPointerLeave: (event) => {
       if (event.pointerType === "touch") return;
-      later(false, HOVER_CLOSE_GRACE_MS);
+      later(false, timing.close);
     },
     onFocus: (event) => {
       // :focus-visible only: a click focuses the link too.
@@ -342,13 +350,14 @@ export function LinkHoverCard({ href, github, children }: { href: string; github
           id={id}
           role="tooltip"
           data-link-preview=""
+          data-pull-preview={card.readyCard ? "" : undefined}
           data-state={card.closing ? "closed" : "open"}
           className="link-preview fixed z-50"
           style={{ left: 0, top: 0, visibility: "hidden" }}
           onPointerEnter={(event) => { if (event.pointerType !== "touch") clear(); }}
-          onPointerLeave={(event) => { if (event.pointerType !== "touch") later(false, HOVER_CLOSE_GRACE_MS); }}
+          onPointerLeave={(event) => { if (event.pointerType !== "touch") later(false, timing.close); }}
         >
-          <LinkPreviewCard href={href} github={github} preview={card.preview} />
+          {card.readyCard ?? <LinkPreviewCard href={href} github={github} preview={card.preview} />}
         </div>,
         document.body,
       )}

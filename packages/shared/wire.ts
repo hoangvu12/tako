@@ -519,6 +519,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   setupSuggestion?: { kind: "helperKey"; answer?: "notNow" } | { kind: "watch"; answer?: "on" | "notNow" };
   /** A person's line Set me up turned into a setup request: the bot reads it as `/setup <text>`; the chat shows `text`. */
   setupRequest?: true;
+  /** user rows: the typed yes that allowed the request `replyToId` names. */
+  allowedRequest?: true;
   /** app rows (kind "app"): bot HTML or an MCP server's UI. `text` is always the readable fallback. */
   app?: AppPayload;
   /** user rows sent by an app's ui/message: the app row that sent them. Every client draws "Sent from <title>". */

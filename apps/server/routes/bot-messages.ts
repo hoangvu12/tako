@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
 import type { WidgetAction } from "../../../packages/shared/widget.ts";
+import { saysYesInAnyLanguage, yesSettles } from "../../../packages/shared/typed-yes.ts";
 import { parseFollowUp } from "../../../packages/shared/follow-up.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
 import { parseChatCommand } from "../../../packages/shared/chat-commands.ts";
@@ -70,8 +71,7 @@ export interface BotMessageRouteDeps {
   /** The turn running in a thread now, as its runtime events name it. */
   liveTurn(threadId: string): string | undefined;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasThread">;
-  /** A typed line in this thread: a waiting send or purchase card stops waiting so the turn reads it, and a routine run's question there is answered. */
-  typedOverHeldCards?(threadId: string): void;
+  personWrote?(threadId: string): void;
   directTurnDispatchClaims: { get(threadId: string): { threadId: string } | undefined };
   desktopManaged: boolean;
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
@@ -249,7 +249,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const answeredBack = onCard || appSent || pointed || referred || voiceCall || namesAnotherBot ? null
         : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : { error: answeredBack.error });
-      if (!onCard && !appSent) deps.typedOverHeldCards?.(threadId);
+      if (!onCard && !appSent) deps.personWrote?.(threadId);
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
       const records = press && target ? pressRecords(bot, press.action) : null;
       const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action, ...(records ? { records } : {}) } }
@@ -641,10 +641,20 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         const refusal = commandRememberRefusal(auth, threadId, requestId, behavior);
         if (refusal) return json(res, 403, { error: refusal });
       }
-      return await answeringCardAs(auth, threadId, requestId, async () => {
+      const asked = store.messagesFor(m[1]).find((message) => message.card?.requestId === requestId);
+      const typedYes = typeof body.typedYes === "string" ? body.typedYes.trim() : undefined;
+      if (typedYes !== undefined) {
+        if (behavior !== "allow" || !saysYesInAnyLanguage(typedYes)) return json(res, 400, { error: "typedYes must be a plain yes that allows the request" });
+        if (!yesSettles(asked?.card)) return json(res, 409, { error: "This request can't be allowed with a typed yes." });
+      }
+      let allowedHere = false;
+      await answeringCardAs(auth, threadId, requestId, async () => {
         const access = deps.resolveAccessRequest?.(threadId, requestId, behavior, body.message);
         if (access) return json(res, access.status, access.body);
-        if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) return;
+        if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) {
+          allowedHere = store.messagesFor(threadId).some(({ card }) => card?.requestId === requestId && card.answered === "allow");
+          return;
+        }
         const skillCard = store.messagesFor(threadId).find(
           (message) => message.card?.requestId === requestId && message.card.skillRequest,
         );
@@ -720,7 +730,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           })) return;
         }
         const own = await harnessCardOutcome(threadId, requestId, behavior, body.message);
-        if (own) return json(res, 200, { ok: true, outcome: own });
+        if (own) {
+          allowedHere = own === "allowed-once";
+          return json(res, 200, { ok: true, outcome: own });
+        }
         const pending = store.messagesFor(threadId).find((message) => message.card?.requestId === requestId);
         const dismissed = dismissQuestionCard(store, threadId, pending, body);
         if (dismissed) return json(res, dismissed.status, dismissed.body);
@@ -728,6 +741,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         if (!owner && !pending) return json(res, 404, { error: "nothing is waiting on an answer in this conversation" });
         const requestOwner = owner ? botForThread(owner.id, threadId) : null;
         const outcome = await answerRequest(threadId, requestOwner?.modelSelection.instanceId ?? "", requestId, behavior, body.message, owner ? { id: owner.id, name: owner.name } : undefined, body.always === true, body.rememberCommand === true);
+        allowedHere = outcome === "allowed-once";
         if (outcome === "unavailable" && isPersistentQuestionCard(pending?.card) && behavior === "answer") {
           if (!pending?.card) return json(res, 404, { error: "this question is no longer available" });
           const answer = typeof body.message === "string" ? body.message.trim() : "";
@@ -742,6 +756,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         }
         return json(res, 200, { ok: true, outcome });
       });
+      if (typedYes !== undefined && asked && allowedHere) {
+        const sender = messageSender(auth);
+        store.appendMessage(m[1], { role: "user", kind: "text", text: typedYes, replyToId: asked.id, allowedRequest: true, ...(sender ? { sender } : {}) });
+      }
+      return;
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/interrupt$/);
     if (m && method === "POST") {

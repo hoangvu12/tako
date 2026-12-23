@@ -37,7 +37,7 @@ afterEach(() => {
 function pendingView(message: Message) {
   const pending = pendingApprovals([message])[0]!;
   act(() => root.render(createElement("div", null,
-    createElement(PendingApprovalPanel, { pending, count: 1, index: 0, botName: "Pepper",
+    createElement(PendingApprovalPanel, { pending, botName: "Pepper",
       actions: createElement(PendingApprovalActions, { part: "primary", pending, threadId: "t1", onCancelTurn: vi.fn() }) }))));
   const button = (name: string) => [...container.querySelectorAll("button")].find((node) => node.textContent === name);
   return { button };

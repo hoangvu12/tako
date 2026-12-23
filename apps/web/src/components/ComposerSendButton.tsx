@@ -114,7 +114,7 @@ export function ComposerSendButton({ compact, waits, label, title, look, disable
 export function FollowUpKeyHint({ id, enter, sendKey }: { id: string; enter: FollowUpDefault; sendKey: SendKey }) {
   const hint = followUpHintWords(enter, sendKey);
   return (
-    <span data-composer-follow-up-hint="" className="pointer-events-none me-0.5 shrink-0 whitespace-nowrap text-[12px] leading-4 text-ink/40 @max-[26rem]/composer:hidden">
+    <span data-composer-follow-up-hint="" className="pointer-events-none relative top-px me-0.5 shrink-0 whitespace-nowrap text-[12px] leading-4 text-ink/40 @max-[26rem]/composer:hidden">
       <span aria-hidden="true">{hint.text}</span>
       <span id={id} className="sr-only">{hint.aria}</span>
     </span>
