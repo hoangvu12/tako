@@ -4832,6 +4832,7 @@
   "settings.suggestions.subtitle": "你的機器人會留意有助於實現你目標的事情，並主動提出幫你完成。每天最多 2 次，夜間從不打擾。",
   "settings.suggestions.error": "無法變更建議。請再試一次。",
   "whatsNew.title": "新功能",
+  "whatsNew.loadFailed": "無法載入更新說明",
   "settings.updates.appVersion": "{app} 應用程式 {version}",
   "settings.updates.server": "伺服器",
   "settings.advancedMode.title": "進階模式",

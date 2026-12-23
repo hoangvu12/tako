@@ -3937,6 +3937,7 @@
   "mobile.account.err.state": "Bu giriş başka bir yerde başlatıldı. Buradan yeniden başla.",
   "mobile.account.err.network": "Hesap hizmetine ulaşılamadı. Bağlantını kontrol et.",
   "models.place.server": "Bu sunucuda kayıtlı.",
+  "whatsNew.loadFailed": "Notlar yüklenemedi",
   "settings.docs.vault.emptyBody": "Bir giriş bilgisi ekleyin veya bir bot istediğinde bir gizli bilgiyi kaydedin. Botlar içeriği asla göremez.",
   "mcp.claudeSkills.desc": "Claude botları ~/.claude/skills içindeki becerileri de yükler.",
   "slack.state.notAdded": "Eklenmedi",

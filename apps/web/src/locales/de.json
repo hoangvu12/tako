@@ -1019,6 +1019,7 @@
   "palette.also.backups": "sicherung exportieren wiederherstellen kopie",
   "palette.also.skills": "fähigkeiten werkzeuge",
   "palette.also.archived": "archiv archivieren versteckt wiederherstellen",
+  "whatsNew.loadFailed": "Die Hinweise konnten nicht geladen werden",
   "sidebar.searchAria": "Bots und Nachrichten durchsuchen",
   "sidebar.searchClose": "Suche schließen",
   "sidebar.noMatch": "Nichts passt zu „{query}“",

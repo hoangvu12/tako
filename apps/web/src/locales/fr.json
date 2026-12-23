@@ -2455,6 +2455,7 @@
   "mobile.account.err.state": "Cette connexion a démarré ailleurs. Recommencez ici.",
   "mobile.account.err.network": "Le service de comptes est injoignable. Vérifiez votre connexion.",
   "models.place.server": "Enregistré sur ce serveur.",
+  "whatsNew.loadFailed": "Impossible de charger les notes",
   "settings.docs.vault.emptyBody": "Ajoutez un identifiant, ou enregistrez un secret lorsqu’un bot vous le demande. Les bots n’en voient jamais le contenu.",
   "skills.library.empty": "Aucune compétence pour l’instant. Importez-en une ci-dessous.",
   "skills.library.subtitle": "Les compétences que vos bots peuvent utiliser. Tout reste sur cet ordinateur.",

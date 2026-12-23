@@ -4699,6 +4699,7 @@
   "mobile.account.err.state": "To logowanie rozpoczęto w innym miejscu. Zacznij od nowa tutaj.",
   "mobile.account.err.network": "Nie udało się połączyć z usługą kont. Sprawdź połączenie.",
   "models.place.server": "Zapisano na tym serwerze.",
+  "whatsNew.loadFailed": "Nie udało się wczytać informacji o zmianach",
   "settings.docs.vault.emptyBody": "Dodaj dane logowania lub zapisz sekret, gdy bot o niego poprosi. Boty nigdy nie widzą zawartości.",
   "slack.state.notAdded": "Nie dodano",
   "slack.state.needsStep": "Wymagany krok",

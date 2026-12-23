@@ -4591,6 +4591,7 @@
   "mobile.account.err.state": "Esse login começou em outro lugar. Comece de novo aqui.",
   "mobile.account.err.network": "Não foi possível acessar o serviço de contas. Verifique sua conexão.",
   "models.place.server": "Salvo neste servidor.",
+  "whatsNew.loadFailed": "Não foi possível carregar as novidades",
   "settings.docs.vault.emptyBody": "Adicione um login ou salve um segredo quando um bot pedir. Os bots nunca veem o conteúdo.",
   "slack.state.notAdded": "Não adicionado",
   "slack.state.needsStep": "Etapa necessária",

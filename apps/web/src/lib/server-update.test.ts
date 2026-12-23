@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { setLocale } from "./i18n";
-import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck } from "./server-update";
+import { followServerUpdate, serverCheckPhase, serverUpdateRow, type ServerUpdateCheck } from "./server-update";
 
 const check = (patch: Partial<ServerUpdateCheck> = {}): ServerUpdateCheck => ({
   current: "0.1.92",
@@ -112,6 +112,40 @@ describe("the update row for another server the app shows", () => {
     } finally {
       setLocale("en");
     }
+  });
+});
+
+describe("following a server that updates itself", () => {
+  const compose = { supported: true, automatic: false, phase: "updating" as const };
+  const target = check({ current: "0.2.29", latest: "0.2.31", available: true, compose });
+  const answers = (...replies: Array<object | null>) => vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => {
+    const reply = replies.length > 1 ? replies.shift()! : replies[0];
+    if (!reply) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify(reply));
+  }));
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it("waits through the restart and ends with the version it runs now", async () => {
+    answers({ current: "0.2.29", compose }, null, { current: "0.2.31", compose: { ...compose, phase: "updated" } });
+    const ended = vi.fn();
+    followServerUpdate(target, ended);
+    await vi.advanceTimersByTimeAsync(8_500);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(ended).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ current: "0.2.31", available: false }));
+  });
+
+  it("gives up on a server that stays silent, and says nothing once stopped", async () => {
+    answers(null);
+    const ended = vi.fn(), stopped = vi.fn();
+    followServerUpdate(target, ended);
+    followServerUpdate(target, stopped)();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(ended).toHaveBeenCalledExactlyOnceWith(null);
+    expect(stopped).not.toHaveBeenCalled();
   });
 });
 

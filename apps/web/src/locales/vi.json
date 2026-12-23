@@ -3937,6 +3937,7 @@
   "mobile.account.err.state": "Lần đăng nhập này bắt đầu ở nơi khác. Hãy bắt đầu lại tại đây.",
   "mobile.account.err.network": "Không thể kết nối với dịch vụ tài khoản. Kiểm tra kết nối của bạn.",
   "models.place.server": "Đã lưu trên máy chủ này.",
+  "whatsNew.loadFailed": "Không tải được ghi chú",
   "settings.docs.vault.emptyBody": "Thêm thông tin đăng nhập, hoặc lưu bí mật khi bot yêu cầu. Bot không bao giờ thấy nội dung bên trong.",
   "mcp.claudeSkills.desc": "Bot Claude cũng tải các kỹ năng trong ~/.claude/skills.",
   "slack.state.notAdded": "Chưa thêm",

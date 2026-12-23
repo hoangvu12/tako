@@ -5084,6 +5084,7 @@
   "mobile.account.err.state": "다른 곳에서 시작한 로그인이에요. 여기서 다시 시작해 주세요.",
   "mobile.account.err.network": "계정 서비스에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.",
   "models.place.server": "이 서버에 저장됨.",
+  "whatsNew.loadFailed": "새 소식을 불러오지 못했어요",
   "settings.docs.vault.emptyBody": "로그인 정보를 추가하거나, 봇이 요청할 때 시크릿을 저장하세요. 봇은 저장된 내용을 볼 수 없습니다.",
   "slack.state.notAdded": "추가되지 않음",
   "slack.state.needsStep": "단계 필요",

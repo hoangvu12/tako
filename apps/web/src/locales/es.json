@@ -928,6 +928,7 @@
   "palette.also.backups": "copia exportar restaurar respaldo",
   "palette.also.skills": "habilidades herramientas",
   "palette.also.archived": "archivo archivar ocultos restaurar",
+  "whatsNew.loadFailed": "No se pudieron cargar las novedades",
   "sidebar.searchAria": "Buscar bots y mensajes",
   "sidebar.searchClose": "Cerrar búsqueda",
   "sidebar.noMatch": "Nada coincide con «{query}»",

@@ -8470,6 +8470,7 @@
   "whatsNew.title": "What's new",
   "whatsNew.allReleases": "All releases",
   "whatsNew.none": "No release notes yet.",
+  "whatsNew.loadFailed": "Couldn't load the notes",
   "whatsNew.heading": "Here's what's new",
   "whatsNew.version": "Version {version}",
   "whatsNew.pill": "Update",

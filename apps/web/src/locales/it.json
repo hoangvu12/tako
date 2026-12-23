@@ -4573,6 +4573,7 @@
   "mobile.account.err.state": "Questo accesso è iniziato altrove. Ricomincia da qui.",
   "mobile.account.err.network": "Impossibile raggiungere il servizio account. Controlla la connessione.",
   "models.place.server": "Salvato su questo server.",
+  "whatsNew.loadFailed": "Impossibile caricare le note",
   "settings.docs.vault.emptyBody": "Aggiungi un login o salva un segreto quando un bot lo richiede. I bot non vedono mai il contenuto.",
   "slack.state.notAdded": "Non aggiunto",
   "slack.state.needsStep": "Passaggio necessario",
