@@ -1,6 +1,5 @@
 // The MCP servers a pi turn mounts, each gated by the turn's tool scope like every other engine's.
 import { canUseMcpServer, parseToolScope } from "../../../packages/shared/tool-scope.ts";
-import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
 import type { SendTurnInput } from "../contracts.ts";
 import { appMountFor, customServerGate, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
 import { remoteMcpSpec } from "../mcp-http.ts";
@@ -14,7 +13,7 @@ export function buildMcpServers(turn: SendTurnInput): Record<string, unknown> | 
   const parsed = parseToolScope(turn.toolScope);
   if (!parsed.ok) throw new Error(parsed.error);
   const servers: Record<string, unknown> = {};
-  if (turn.integrations?.composio) servers.composio = { ...turn.integrations.composio }; if (turn.integrations?.composioOwn) servers[OWN_APPS_SERVER] = { ...turn.integrations.composioOwn };
+  if (turn.integrations?.apps) servers.apps = { ...turn.integrations.apps };
   if (turn.integrations?.localComputer) {
     const local = turn.integrations.localComputer;
     servers.computer = {

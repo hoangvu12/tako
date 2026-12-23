@@ -212,19 +212,19 @@ jobs:
         run: |
           v="${{ needs.prepare.outputs.version }}"
           mkdir -p "$RUNNER_TEMP/setup"
-          7z x -y -o"$RUNNER_TEMP/setup" "src/release/Takodachi-$v-setup.exe" > /dev/null
+          7z x -y -o"$RUNNER_TEMP/setup" "src/release/Tako-$v-setup.exe" > /dev/null
           app=$(find "$RUNNER_TEMP/setup" -name 'app-64.7z' | head -1)
           7z x -y -o"$RUNNER_TEMP/setup/app" "$app" > /dev/null
           python src/.github/nightly/check-license.py --license src/LICENSE \
-            "$RUNNER_TEMP/setup/app" "src/release/Takodachi-$v-win-x64.zip" src/release/win-unpacked
+            "$RUNNER_TEMP/setup/app" "src/release/Tako-$v-win-x64.zip" src/release/win-unpacked
           du -sh src/release/win-unpacked src/release/*.exe src/release/*.zip
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows
           compression-level: 0
           path: |
-            src/release/Takodachi-*-setup.exe
-            src/release/Takodachi-*-win-x64.zip
+            src/release/Tako-*-setup.exe
+            src/release/Tako-*-win-x64.zip
           if-no-files-found: error
 
   # The server and CLI as upstream's npm package (release.yml's "Server and
@@ -314,22 +314,22 @@ jobs:
         run: |
           echo "fusermount3: $(command -v fusermount3 || echo missing); unprivileged userns restricted: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo n/a)"
           HOME="$RUNNER_TEMP/home" bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" \
-            xvfb-run -a "release/Takodachi-$VERSION-x86_64.AppImage"
+            xvfb-run -a "release/Tako-$VERSION-x86_64.AppImage"
       - name: verify the packages
         working-directory: src
         run: |
           sudo apt-get install -y --no-install-recommends desktop-file-utils > /dev/null
           python3 .github/nightly/check-license.py --license LICENSE release/linux-unpacked
           node scripts/verify-linux-package.mjs
-          dpkg-deb -f "release/Takodachi-$VERSION-amd64.deb" Package Version Maintainer Description
-          du -sh release/linux-unpacked "release/Takodachi-$VERSION-x86_64.AppImage" "release/Takodachi-$VERSION-amd64.deb"
+          dpkg-deb -f "release/Tako-$VERSION-amd64.deb" Package Version Maintainer Description
+          du -sh release/linux-unpacked "release/Tako-$VERSION-x86_64.AppImage" "release/Tako-$VERSION-amd64.deb"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-desktop
           compression-level: 0
           path: |
-            src/release/Takodachi-${{ needs.prepare.outputs.version }}-x86_64.AppImage
-            src/release/Takodachi-${{ needs.prepare.outputs.version }}-amd64.deb
+            src/release/Tako-${{ needs.prepare.outputs.version }}-x86_64.AppImage
+            src/release/Tako-${{ needs.prepare.outputs.version }}-amd64.deb
           if-no-files-found: error
 
   mac-desktop:
@@ -384,25 +384,25 @@ jobs:
       - name: install from the dmg and start the app
         working-directory: src
         run: |
-          mount=$(hdiutil attach -nobrowse -readonly "release/Takodachi-$VERSION-arm64.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}')
-          ditto "$mount/Takodachi.app" /Applications/Takodachi.app
+          mount=$(hdiutil attach -nobrowse -readonly "release/Tako-$VERSION-arm64.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}')
+          ditto "$mount/Tako.app" /Applications/Tako.app
           hdiutil detach "$mount"
-          bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" /Applications/Takodachi.app/Contents/MacOS/Takodachi
+          bash .github/nightly/smoke-desktop.sh "$RUNNER_TEMP/app.log" /Applications/Tako.app/Contents/MacOS/Tako
       - name: the app's logs
         if: failure()
         run: find ~/Library/Logs ~/.duskbot -name '*.log' -exec tail -n 80 {} + 2>/dev/null || true
       - name: the license is in the app
         working-directory: src
         run: |
-          python3 .github/nightly/check-license.py --license LICENSE release/mac-arm64/Takodachi.app
-          du -sh release/mac-arm64/Takodachi.app "release/Takodachi-$VERSION-arm64.dmg" "release/Takodachi-$VERSION-arm64.zip" "release/$PART"
+          python3 .github/nightly/check-license.py --license LICENSE release/mac-arm64/Tako.app
+          du -sh release/mac-arm64/Tako.app "release/Tako-$VERSION-arm64.dmg" "release/Tako-$VERSION-arm64.zip" "release/$PART"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: mac-desktop
           compression-level: 0
           path: |
-            src/release/Takodachi-${{ needs.prepare.outputs.version }}-arm64.dmg
-            src/release/Takodachi-${{ needs.prepare.outputs.version }}-arm64.zip
+            src/release/Tako-${{ needs.prepare.outputs.version }}-arm64.dmg
+            src/release/Tako-${{ needs.prepare.outputs.version }}-arm64.zip
             src/release/${{ env.PART }}
           if-no-files-found: error
 
@@ -491,7 +491,7 @@ jobs:
             sleep 60
             apps/mobile/scripts/build-android-apk.sh; }
           rm -f "$DUSK_ANDROID_KEYSTORE"
-          apk="$DUSK_ANDROID_APK_OUT/Takodachi-Nightly-$VERSION.apk"
+          apk="$DUSK_ANDROID_APK_OUT/Tako-Nightly-$VERSION.apk"
           mv "$DUSK_ANDROID_APK_OUT/dusk-bot-$VERSION.apk" "$apk"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${tools}aapt2" dump badging "$apk" | grep -q "package: name='$APP_ID' versionCode='$code' versionName='$VERSION'" || {
@@ -505,7 +505,7 @@ jobs:
         with:
           name: android
           compression-level: 0
-          path: ${{ runner.temp }}/apk/Takodachi-Nightly-*
+          path: ${{ runner.temp }}/apk/Tako-Nightly-*
           if-no-files-found: error
 
   release-files:
@@ -566,17 +566,17 @@ jobs:
             import { readFileSync, writeFileSync } from "node:fs";
             import { releaseManifest } from "./src/scripts/release-manifest.ts";
             const { VERSION, ANDROID_CODE, GITHUB_REPOSITORY } = process.env;
-            const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Takodachi-Nightly-${VERSION}.apk` };
+            const android = { version: VERSION, code: Number(ANDROID_CODE), url: `https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/Tako-Nightly-${VERSION}.apk` };
             const manifest = releaseManifest(readFileSync("dist/SHA256SUMS", "utf8"), VERSION, process.env.DUSK_RELEASE_SIGNING_KEY, Date.now(), { android });
             writeFileSync("dist/latest.json", `${JSON.stringify(manifest, null, 2)}\n`);'
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Takodachi nightly $VERSION" --notes-file dist/report.md --prerelease --latest=false \
+            --title "Tako nightly $VERSION" --notes-file dist/report.md --prerelease --latest=false \
             $files dist/latest.json
       - name: point the update feed at this release
         run: |
           gh release view feed --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
             gh release create feed --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "update feed" --notes "The signed latest.json installed Takodachi nightly apps and servers update from."
+              --title "update feed" --notes "The signed latest.json installed Tako nightly apps and servers update from."
           gh release upload feed dist/latest.json --repo "$GITHUB_REPOSITORY" --clobber
       - name: keep the last 14 nightlies
         run: |

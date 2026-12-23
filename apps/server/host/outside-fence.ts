@@ -43,14 +43,13 @@ const EXACT: ReadonlySet<string> = new Set([
   "POST /api/internal/create-bot",
   "POST /api/internal/skills/stage",
   "POST /api/internal/mcp-servers",
+  "POST /api/internal/connectors/mcp",
   "GET /api/internal/mcp-servers",
   // A tool on one of these reaches here only after the engine asked a person: none is pre-allowed in a confined turn.
   "POST /api/internal/browser/mcp",
   "POST /api/internal/computer/mcp",
   "GET /api/internal/computer-control",
   "POST /api/internal/computer-control",
-  "POST /api/internal/connectors/mcp",
-  "POST /api/internal/connectors/request",
   "POST /api/internal/data/mcp",
   "POST /api/internal/email/mcp",
 ]);

@@ -66,12 +66,11 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
   const onSettled = (name: string, phase: McpSignInPhase, owner: string) => cards.settled(name, phase, owner);
   const mcpOAuth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json"), isOwnerLive, onSettled, ...(options.lifetimeMs ? { lifetimeMs: options.lifetimeMs } : {}) });
   const connections = createConnectionsHost({
-    cfg: () => cfg, harnessUrl: "http://127.0.0.1:1", mint: () => "capability", mcpOAuth,
+    mcpOAuth,
     botMcp: () => Object.fromEntries(Object.entries(cfg.mcpServers ?? {}).map(([name, raw]) => {
       const server = raw as { url: string; headers: Record<string, string> };
       return [name, { type: "http", url: server.url, headers: server.headers } as McpServerSpec];
     })),
-    composio: { configured: () => false } as never,
   });
   const cards = createMcpSignInCards({
     store, cfg: () => cfg, mcpOAuth, followCard: () => {},

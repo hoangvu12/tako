@@ -91,7 +91,7 @@ export function EmailReviewView({ email, editKey }: { email: EmailReview; editKe
     <div data-email-review="" className="space-y-1.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
       {email.from && <Row label={t("emailReview.from")}>{email.from}</Row>}
       {email.inReplyTo && <Row label={t("emailReview.inReplyTo")}>{email.inReplyTo}</Row>}
-      {line("to", !email.reply)}
+      {email.reply && !email.to.length ? <Row label={t("emailReview.to")}>{t(email.toEveryone ? "emailReview.everyoneThere" : "emailReview.itsSender")}</Row> : line("to", !email.reply)}
       {line("cc", Boolean(email.cc?.length))}
       {line("bcc", Boolean(email.bcc?.length))}
       {editing && !email.reply
@@ -115,7 +115,7 @@ export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardD
   return (
     <p role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
       <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
-      <span className="min-w-0 break-words">{problem.kind === "changed" ? t("emailReview.changed", { what: problem.what }) : t("emailReview.refused", { reason: problem.reason })}</span>
+      <span className="min-w-0 break-words">{problem.kind === "failed" ? t("emailReview.refused", { reason: problem.reason }) : t(problem.kind === "gone" ? "emailReview.fileGone" : "emailReview.changed", { what: problem.what })}</span>
     </p>
   );
 }

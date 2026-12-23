@@ -1214,26 +1214,26 @@ describe("ACP turns (fake CLI)", () => {
 
   it("mounts connected apps as a stdio MCP server", async () => {
     await create();
-    const dump = join(scratch, "composio.json");
+    const dump = join(scratch, "apps.json");
     process.env.FAKE_ACP_DUMP = dump;
-    expect(instance.adapter.capabilities.composioMcp).toBe(true);
+    expect(instance.adapter.capabilities.appsMcp).toBe(true);
     await instance.adapter.sendTurn({
-      threadId: "t-composio",
+      threadId: "t-apps",
       text: "go",
       integrations: {
-        composio: {
+        apps: {
           command: process.execPath,
-          args: ["/tmp/connector-proxy.js"],
-          env: { DUSK_CONNECTOR_UPSTREAM_URL: "http://127.0.0.1:8799/api/internal/connectors/mcp" },
+          args: ["/tmp/apps-bridge.js"],
+          env: { DUSK_APP_TOOLS: "gmail_read_email" },
         },
       },
     });
     await recorder.until((event) => event.type === "turn.completed");
     expect(JSON.parse(readFileSync(`${dump}.mcp.json`, "utf8"))).toContainEqual({
-      name: "composio",
+      name: "apps",
       command: process.execPath,
-      args: ["/tmp/connector-proxy.js"],
-      env: [{ name: "DUSK_CONNECTOR_UPSTREAM_URL", value: "http://127.0.0.1:8799/api/internal/connectors/mcp" }],
+      args: ["/tmp/apps-bridge.js"],
+      env: [{ name: "DUSK_APP_TOOLS", value: "gmail_read_email" }],
     });
   });
 

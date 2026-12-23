@@ -217,7 +217,7 @@ it("leaves every gate and limit where it was: a tool selection and a Chief-only 
       const retry = { bot_id: "someone", thread_id: "somewhere" };
       const direct = await call(ask, "retry_thread", retry);
       const throughBridge = await use(ask, "retry_thread", retry);
-      expect(refusalOf(throughBridge)).toContain("only a Chief of Staff can retry a teammate's thread");
+      expect(refusalOf(throughBridge)).toContain("only a Chief of Staff can retry another bot's thread");
       expect(throughBridge.result).toEqual(direct.result);
     });
 

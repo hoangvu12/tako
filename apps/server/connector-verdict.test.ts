@@ -2,74 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 import {
-  COMPOSIO_MULTI_EXECUTE_TOOL,
-  connectorCallFromFrame,
   connectorRefusalText,
-  connectorScopeRefusalText,
-  connectorUnrecognizedText,
   evaluateConnectorTools,
   serviceSlugFor,
   serviceSlugForCandidates,
 } from "./connector-verdict.ts";
-
-const toolsCall = (name: string, args: unknown) => ({
-  jsonrpc: "2.0",
-  id: 7,
-  method: "tools/call",
-  params: { name, arguments: args },
-});
-
-const multiExecute = (args: unknown) => toolsCall(COMPOSIO_MULTI_EXECUTE_TOOL, args);
-
-describe("connectorCallFromFrame", () => {
-  it("passes non-tool traffic and meta-tools through untouched", () => {
-    expect(connectorCallFromFrame({ jsonrpc: "2.0", id: 1, method: "initialize" })).toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame({ jsonrpc: "2.0", id: 2, method: "tools/list" })).toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame(null)).toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame("notifications/initialized")).toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame(toolsCall("COMPOSIO_SEARCH_TOOLS", { query: "gmail" }))).toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame(toolsCall("COMPOSIO_GET_TOOL_SCHEMAS", { tools: ["GMAIL_SEND_EMAIL"] })))
-      .toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame(toolsCall("GMAIL_MANAGE_CONNECTIONS", {}))).toEqual({ kind: "passthrough" });
-    expect(connectorCallFromFrame(toolsCall("SLACK_WAIT_FOR_CONNECTIONS", {}))).toEqual({ kind: "passthrough" });
-  });
-
-  it("reads a direct per-toolkit call", () => {
-    expect(connectorCallFromFrame(toolsCall("GMAIL_SEND_EMAIL", { to: "a@b.c" })))
-      .toEqual({ kind: "tools", invoked: "GMAIL_SEND_EMAIL", names: ["GMAIL_SEND_EMAIL"] });
-  });
-
-  it("reads every target from MULTI_EXECUTE, single and batched", () => {
-    expect(connectorCallFromFrame(multiExecute({
-      tools: [{ tool_slug: "GMAIL_SEND_EMAIL", arguments: {} }, { tool_slug: "SLACK_POST_MESSAGE", arguments: {} }],
-      sync_response_to_workbench: false,
-    }))).toEqual({
-      kind: "tools",
-      invoked: COMPOSIO_MULTI_EXECUTE_TOOL,
-      names: ["GMAIL_SEND_EMAIL", "SLACK_POST_MESSAGE"],
-    });
-    expect(connectorCallFromFrame(multiExecute({
-      tools: [{ tool_slug: "GMAIL_SEND_EMAIL", arguments: {} }],
-      sync_response_to_workbench: false,
-    }))).toEqual({ kind: "tools", invoked: COMPOSIO_MULTI_EXECUTE_TOOL, names: ["GMAIL_SEND_EMAIL"] });
-    expect(connectorCallFromFrame(multiExecute({ tool_slug: "GMAIL_SEND_EMAIL", arguments: {} })))
-      .toEqual({ kind: "tools", invoked: COMPOSIO_MULTI_EXECUTE_TOOL, names: ["GMAIL_SEND_EMAIL"] });
-  });
-
-  it("denies unrecognized shapes by default", () => {
-    expect(connectorCallFromFrame(multiExecute({ sync_response_to_workbench: false })).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(multiExecute({ tools: "GMAIL_SEND_EMAIL" })).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(multiExecute({ tools: [] })).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(multiExecute({ tools: [{ arguments: {} }] })).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(multiExecute({ tools: [{ tool_slug: 42, arguments: {} }] })).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(multiExecute("send the email")).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(multiExecute(null)).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame(toolsCall("gmail_send_email", {})).kind).toBe("unrecognized");
-    expect(connectorCallFromFrame({ jsonrpc: "2.0", id: 3, method: "tools/call", params: {} }).kind)
-      .toBe("unrecognized");
-    expect(connectorCallFromFrame({ jsonrpc: "2.0", id: 4, method: "tools/call" }).kind).toBe("unrecognized");
-  });
-});
 
 describe("serviceSlugFor", () => {
   it("maps a tool name to its service slug", () => {
@@ -189,23 +126,5 @@ describe("refusal text", () => {
     expect(text).toContain("SLACK_CREATE_CHANNEL");
     expect(text).toContain("NOTION_CREATE_PAGE");
     expect(text).toContain("are not granted");
-  });
-
-  it("explains an unrecognized shape without pointing at any tool list", () => {
-    const text = connectorUnrecognizedText(COMPOSIO_MULTI_EXECUTE_TOOL, "the tools list was empty");
-    expect(text).toContain(COMPOSIO_MULTI_EXECUTE_TOOL);
-    expect(text).toContain("the tools list was empty");
-    expect(text).toContain("tools: [{ tool_slug, arguments }]");
-    expect(text).toContain("Ask the person");
-  });
-
-  it("tells a scoped bot its call was unreadable before it blames access", () => {
-    const unreadable = connectorCallFromFrame(toolsCall(COMPOSIO_MULTI_EXECUTE_TOOL, { tool_calls: [{ tool_slug: "GMAIL_FETCH_EMAILS" }] }));
-    const text = connectorScopeRefusalText(unreadable, "app", "Scout", "Composio", "Proxy execute");
-    expect(text).toContain("could not read");
-    expect(text).not.toContain("has not been given access");
-    const tools = connectorCallFromFrame(toolsCall("GMAIL_SEND_EMAIL", {}));
-    expect(connectorScopeRefusalText(tools, "app", "Scout", "Gmail", "Send email")).toContain("Scout has not been given access to Gmail");
-    expect(connectorScopeRefusalText(tools, "write", "Scout", "Gmail", "Send email")).toContain("Gmail is read-only for Scout, and Send email would write to it");
   });
 });

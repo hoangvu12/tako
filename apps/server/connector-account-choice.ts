@@ -4,12 +4,17 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import type { ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { DATA_DIR } from "./config.ts";
-import { ACCOUNT_ID, picks } from "./connector-account-pick.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 
 const BOT_ID = /^[\w-]{1,80}$/;
+export const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
+const picks = z.record(z.string().regex(/^[a-z0-9_][a-z0-9_-]{0,80}$/), z.string().regex(ACCOUNT_ID));
 const MAX_ENTRIES = 500;
+
+/** A choice that uses the app through an MCP server the person added. */
+export const isDirectLink = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
 
 const choicesSchema = z.object({ defaults: picks.default({}), bots: z.record(z.string().regex(BOT_ID), picks).default({}) });
 export type AccountChoices = z.infer<typeof choicesSchema>;
@@ -39,11 +44,6 @@ function writeAccountChoices(choices: AccountChoices, dir: string): void {
   for (const listener of listeners) { try { listener(); } catch {} }
 }
 
-/** The account each app uses for one bot: its own pick, else the app's default. */
-export function accountsForBot(botId: string, choices = readAccountChoices()): Record<string, string> {
-  return { ...choices.defaults, ...choices.bots[botId] };
-}
-
 /** Sets (or with null clears) the default for an app, or one bot's pick for it. */
 export function setAccountChoice(input: { slug: string; accountId: string | null; botId?: string | null }, dir = DATA_DIR): AccountChoices {
   const choices = readAccountChoices(dir);
@@ -67,23 +67,14 @@ export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
   if (held) writeAccountChoices({ ...choices, bots }, dir);
 }
 
-/** A removed account is nobody's default or pick any more. */
-export function forgetAccount(slug: string, accountId: string, dir = DATA_DIR): void {
-  const choices = readAccountChoices(dir);
-  let changed = false;
-  for (const target of [choices.defaults, ...Object.values(choices.bots)]) {
-    if (target[slug] === accountId) { delete target[slug]; changed = true; }
-  }
-  for (const [bot, own] of Object.entries(choices.bots)) if (!Object.keys(own).length) delete choices.bots[bot];
-  if (changed) writeAccountChoices(choices, dir);
-}
-
-/** Removes an account, then forgets its picks. A failed removal keeps them: a bot pinned to the account must not move to
- * the app's default, which can be someone's other mailbox. */
-export async function removeAccountAndForget<T>(slug: string, accountId: string, remove: () => Promise<T>, dir = DATA_DIR): Promise<T> {
-  const removed = await remove();
-  forgetAccount(slug.toLowerCase(), accountId, dir);
-  return removed;
+/** Keeps an app's default on an account that is there: the first one connected becomes it, and one that is gone is dropped.
+ * A bot's own pick stays as it is, so the bot never moves to someone's other account by itself. */
+export function keepDefaultAccount(app: string, accounts: readonly ConnectedAccount[], dir = DATA_DIR): void {
+  const { [app]: held } = readAccountChoices(dir).defaults;
+  const own = accounts.filter((account) => account.app === app);
+  if (held && (isDirectLink(held) || own.some((account) => account.id === held))) return;
+  const next = own.length === 1 ? own[0]!.id : null;
+  if (next || held) setAccountChoice({ slug: app, accountId: next }, dir);
 }
 
 const entries = (choices: AccountChoices) => Object.keys(choices.defaults).length

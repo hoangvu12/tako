@@ -37,17 +37,12 @@ export function permissionHolder(reason: string): string {
 }
 
 export function isThisComputerNotReady(line: string): boolean {
-  return line.startsWith(THIS_COMPUTER_NOT_READY) || line.toLowerCase().startsWith("dusk bot can't use this computer yet");
+  return /^(?:Tako|Takodachi|dusk bot) can't use this computer yet/i.test(line);
 }
 
 /** A failed turn's line when the server it ran on was not started by the desktop app, so it was never handed this computer. */
 export const THIS_COMPUTER_NOT_GRANTED =
   "Only the Takodachi app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.";
-
-export function isThisComputerNotGranted(line: string): boolean {
-  return line.startsWith(THIS_COMPUTER_NOT_GRANTED.slice(0, THIS_COMPUTER_NOT_GRANTED.indexOf(".") + 1))
-    || line.startsWith("Only the dusk bot app on this computer can let a bot use it.");
-}
 
 const BROWSERS: Record<string, string> = {
   chrome: "Chrome", "google chrome": "Chrome", chromium: "Chromium", safari: "Safari", firefox: "Firefox",

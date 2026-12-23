@@ -12,7 +12,8 @@ import { DmScreen } from "../mobile/DmScreen";
 import { NavStack } from "../mobile/NavStack";
 import { emptyRightSide } from "../state/right-side";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Message } from "../state/store";
-import { emitThreadFrame } from "../state/thread-frames";
+import { publishLiveFrame } from "../lib/live-events";
+import type { ServerFrame } from "../../../../packages/shared/wire";
 import "../font-faces.css";
 import "../styles.css";
 import "../styles/motion.css";
@@ -68,9 +69,8 @@ function Page() {
       if (action.type !== "decideRequest") return send(action);
       const message = settle(action);
       if (!message) return;
-      const frame = { type: "messagePatched" as const, threadId: action.threadId, message };
-      send(frame);
-      emitThreadFrame(frame);
+      send({ type: "messagePatched", threadId: action.threadId, message });
+      publishLiveFrame({ kind: "message.patch", threadId: action.threadId, message } as ServerFrame);
     },
     flushBotPatches: async () => null,
     refreshInstances: async () => {},

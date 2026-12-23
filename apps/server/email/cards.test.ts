@@ -168,6 +168,18 @@ describe("an email that waits on its card", () => {
     expect(at.card().emailProblem).toBeUndefined();
   });
 
+  it("a file that is gone sends nothing and says so", async () => {
+    const at = place(), cards = at.start();
+    const path = join(dir, "plan.pdf");
+    writeFileSync(path, "first");
+    at.ask(cards, { files: [fileNow(path)!] });
+    rmSync(path);
+    at.tap(cards, "allow");
+    await at.settled();
+    expect(at.sent).toEqual([]);
+    expect(at.card()).toMatchObject({ emailProblem: { kind: "gone", what: "plan.pdf" } });
+  });
+
   it("a refused send opens the card again with the reason and counts nothing, and can be sent once more", async () => {
     const at = place(), cards = at.start();
     at.ask(cards);
@@ -183,6 +195,25 @@ describe("an email that waits on its card", () => {
     await at.settled();
     expect(at.card()).toMatchObject({ sendResult: { state: "sent", refused: ["ana@example.com"] } });
     expect(cards.takeNews("t1")).toMatch(/did not reach ana@example\.com/);
+  });
+
+  it("opens again with what the mailbox holds now, and the next tap sends that", async () => {
+    const at = place(), cards = at.start();
+    at.ask(cards);
+    at.state.outcome = { outcome: "changed", what: "The draft", review: { ...REVIEW, body: "See you at 6." } };
+    at.tap(cards, "allow");
+    await at.settled();
+    expect(at.card()).toMatchObject({ email: { body: "See you at 6." }, emailProblem: { kind: "changed", what: "The draft" } });
+    const now = { ...call(), slug: "EMAIL_FROM_THE_NEW_ACCOUNT" };
+    at.state.outcome = { outcome: "failed", reason: "Another sign-in.", nextTap: { call: now, review: { ...REVIEW, from: "new@shop.example" } } };
+    at.tap(cards, "allow");
+    await at.settled();
+    expect(at.card()).toMatchObject({ email: { from: "new@shop.example" }, emailProblem: { kind: "failed", reason: "Another sign-in." } });
+    at.state.outcome = { outcome: "sent" };
+    at.tap(cards, "allow");
+    await at.settled();
+    expect(at.sent.at(-1)!.email.call.slug).toBe("EMAIL_FROM_THE_NEW_ACCOUNT");
+    expect(cards.takeNews("t1")).toMatch(/with changes of their own/);
   });
 
   it("Don't send sends nothing, starts no turn, and the bot hears it with its next one", async () => {

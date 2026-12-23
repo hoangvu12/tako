@@ -5,25 +5,20 @@ import type { AppConfig } from "./config.ts";
 import {
   CURATED_SLUGS,
   authorizeService,
-  connectedServiceSlugs,
   connectedServices,
   connectedServicesInventory,
   connectionMode,
   connectionStatus,
   listToolkits,
   toolkitCategories,
-  mcpIntegration,
   normalizeAccountAlias,
   prepareProjectSession,
   removeAccount,
   removeService,
   relayMcp,
   trustedSessionMcpUrl,
-  validateConnectorGrants,
 } from "./composio.ts";
 import { forgetProjectAuthConfigs } from "./composio-project.ts";
-import { CONNECTOR_ALLOWED_TOOLS_ENV } from "./connector-advertisement.ts";
-import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 import { CURATED_CONNECTOR_SLUGS } from "../../packages/shared/connector-curated.ts";
 
 let api: Server;
@@ -676,107 +671,6 @@ describe("Composio Sessions", () => {
     expect(normalizeAccountAlias("  personal gmail  ")).toBe("personal gmail");
     expect(() => normalizeAccountAlias("bad\nalias")).toThrow(/printable/i);
     expect(() => normalizeAccountAlias("x".repeat(65))).toThrow(/1-64/i);
-  });
-
-  it("mounts the Session MCP endpoint with the project key header", async () => {
-    const cfg: AppConfig = {
-      composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" },
-    };
-    const integration = await mcpIntegration(cfg, {
-      harnessUrl: "http://127.0.0.1:8799",
-      commsToken: "secret",
-      botId: "bot-1",
-      threadId: "thread-1",
-    });
-    expect(integration).toMatchObject({
-      command: process.execPath,
-      args: [expect.stringContaining("connector-proxy")],
-      env: {
-        DUSK_CONNECTOR_UPSTREAM_URL: "http://127.0.0.1:8799/api/internal/connectors/mcp",
-        DUSK_CONNECTOR_UPSTREAM_HEADERS: JSON.stringify({ authorization: "Bearer secret" }),
-        DUSK_HARNESS_URL: "http://127.0.0.1:8799",
-        DUSK_CONNECTOR_TOKEN: "secret",
-        DUSK_BOT_ID: "bot-1",
-        DUSK_THREAD_ID: "thread-1",
-      },
-    });
-  });
-
-  it("passes a bot's connector grants to the bridge as an env allowlist", async () => {
-    const cfg: AppConfig = {
-      composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" },
-    };
-    const grants: Record<string, ConnectorToolGrant> = { gmail: { tools: ["GMAIL_SEND_EMAIL"] }, slack: { tools: "*" } };
-    const integration = await mcpIntegration(cfg, {
-      harnessUrl: "http://127.0.0.1:8799",
-      commsToken: "secret",
-      botId: "bot-1",
-      threadId: "thread-1",
-      connectorTools: grants,
-    });
-    expect(integration?.env[CONNECTOR_ALLOWED_TOOLS_ENV]).toBe(JSON.stringify(grants));
-  });
-
-  it("omits the allowlist for legacy bots and for oversized grants, warning once", async () => {
-    const cfg: AppConfig = {
-      composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" },
-    };
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const legacy = await mcpIntegration(cfg, {
-        harnessUrl: "http://127.0.0.1:8799",
-        commsToken: "secret",
-        botId: "bot-1",
-        threadId: "thread-1",
-      });
-      expect(legacy?.env[CONNECTOR_ALLOWED_TOOLS_ENV]).toBeUndefined();
-      expect(warn).not.toHaveBeenCalled();
-
-      const names = Array.from({ length: 500 }, (_, index) => "GMAIL_TOOL_" + String(index).padStart(3, "0") + "_WITH_" + "A_LONG_DESCRIPTOR_".repeat(6));
-      const oversized = await mcpIntegration(cfg, {
-        harnessUrl: "http://127.0.0.1:8799",
-        commsToken: "secret",
-        botId: "bot-1",
-        threadId: "thread-1",
-        connectorTools: { gmail: { tools: names } },
-      });
-      expect(oversized?.args[0]).toContain("connector-proxy");
-      expect(oversized?.env[CONNECTOR_ALLOWED_TOOLS_ENV]).toBeUndefined();
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(String(warn.mock.calls[0])).toContain("exceeds 32768 bytes");
-    } finally {
-      warn.mockRestore();
-    }
-  });
-
-  it("reads an unreachable connection inventory as no service slugs", async () => {
-    await expect(connectedServiceSlugs({})).resolves.toEqual([]);
-  });
-
-  it("validates grant patches against connected services and the catalog", async () => {
-    const cfg: AppConfig = {
-      composio: { apiKey: "ak_test", userId: "duskbot_existing", sessionId: "trs_test" },
-    };
-    // github and gmail are connected (session toolkits page 1); slack is not.
-    // The ak_test catalog serves x and github.
-    await expect(validateConnectorGrants(cfg, { github: { tools: ["GITHUB_CREATE_ISSUE"] } })).resolves.toBeNull();
-    await expect(validateConnectorGrants(cfg, { github: { tools: "*" } })).resolves.toBeNull();
-    await expect(validateConnectorGrants(cfg, { slack: { tools: ["SLACK_POST_MESSAGE"] } })).resolves.toMatch(/not connected: slack/);
-    await expect(validateConnectorGrants(cfg, { gmail: { tools: ["SLACK_POST_MESSAGE"] } })).resolves.toMatch(/another service: SLACK_POST_MESSAGE/);
-    // gmail is connected (no-auth toolkit) but absent from the live catalog.
-    await expect(validateConnectorGrants(cfg, { gmail: { tools: ["GMAIL_SEND_EMAIL"] } })).resolves.toMatch(/missing from the connected-apps catalog: gmail/);
-  });
-
-  it("never blocks a grant patch when the connection inventory is unreachable, but still checks prefixes", async () => {
-    await expect(validateConnectorGrants({}, { anything: { tools: ["ANYTHING_DO_IT"] } })).resolves.toBeNull();
-    await expect(validateConnectorGrants({}, { gmail: { tools: ["SLACK_POST_MESSAGE"] } })).resolves.toMatch(/another service/);
-  });
-
-  it("does not reject grants against a catalog walk that never finished", async () => {
-    const cfg: AppConfig = {
-      composio: { apiKey: "ak_catalog_http_no_total", userId: "duskbot_existing", sessionId: "trs_test" },
-    };
-    await expect(validateConnectorGrants(cfg, { github: { tools: ["GITHUB_CREATE_ISSUE"] } })).resolves.toBeNull();
   });
 
   it("reports connection state, creates auth links and revokes disconnects", async () => {

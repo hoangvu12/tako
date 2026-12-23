@@ -5,6 +5,7 @@ import { terminal, type Assignment, type Change, type Helper, type HelperResult,
 export const CUT_TWICE = "Interrupted by another Takodachi restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
 export const INTERRUPTED_OUTWARD = "Interrupted by a Takodachi restart after it already";
+const INTERRUPTED_OUTWARD_UNDER_ANY_NAME = /^Interrupted by a (?:Tako|Takodachi) restart after it already/;
 
 const OUTWARD_SHOWN = 4;
 const OUTWARD_LABEL_MAX = 48;
@@ -33,7 +34,7 @@ export function outwardDetail(labels: readonly string[]): string {
 }
 
 export const outwardInterrupted = (a: Assignment): boolean =>
-  a.outcome === "interrupted" && (a.outcomeDetail?.startsWith(INTERRUPTED_OUTWARD) ?? false);
+  a.outcome === "interrupted" && INTERRUPTED_OUTWARD_UNDER_ANY_NAME.test(a.outcomeDetail ?? "");
 
 export const clip = (text: string, max: number): string => text.length > max ? text.slice(0, max) : text;
 
@@ -51,6 +52,9 @@ export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResu
 export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h => h.owed);
 
 export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.inTurn && !c.read);
+export const asRead = ({ id }: Change): Change => ({ id, text: "", read: true });
+export const endedBefore = (changes: readonly Change[]): string =>
+  `(It had ended when ${changes.map(c => `"${c.text.slice(0, 120)}"`).join(" and ")} reached it. Send that again with this job's id if it still matters.)`;
 export const hasNews = (n: Assignment): boolean => unreadHelperResults(n).length > 0 || unreadChanges(n).length > 0;
 
 export function takeBackNews(n: Assignment): void {
@@ -59,7 +63,7 @@ export function takeBackNews(n: Assignment): void {
 
 export function newsRead(n: Assignment): void {
   for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.inTurn);
-  if (n.changes) n.changes = n.changes.map(c => c.inTurn ? { id: c.id, text: "", read: true } : c);
+  if (n.changes) n.changes = n.changes.map(c => c.inTurn ? asRead(c) : c);
 }
 
 export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean => a.parentId !== undefined || a.requester.device !== undefined;

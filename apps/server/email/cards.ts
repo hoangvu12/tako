@@ -17,9 +17,9 @@ import { fileNow, readUnchanged, type Attachment, type MailFile } from "./attach
 
 export type MailOutcome =
   | { outcome: "sent"; messageId?: string; refused?: string[] }
-  | { outcome: "failed"; reason: string }
+  | { outcome: "failed"; reason: string; nextTap?: Pick<CardEmail, "call" | "review"> }
   | { outcome: "unknown"; reason: string }
-  | { outcome: "changed"; what: string };
+  | { outcome: "changed"; what: string; review?: EmailReview };
 
 export interface CardEmail {
   requestId: string;
@@ -29,6 +29,7 @@ export interface CardEmail {
   call: ConnectorCall;
   review: EmailReview | null;
   files: Attachment[];
+  ownMailbox?: string;
   inReplyToId?: string;
   revision: number;
   edited: boolean;
@@ -108,7 +109,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
   }
 
   function reopen(email: CardEmail, problem: EmailProblem, files = email.files): void {
-    const review = email.review && files.length ? { ...email.review, files: files.map(({ filename, size }) => ({ name: filename, size })) } : email.review;
+    const review = email.review && files.length ? { ...email.review, files: files.map(({ filename, size }, index) => ({ name: email.review?.files?.[index]?.name ?? filename, size })) } : email.review;
     const next: CardEmail = { ...email, review, files, revision: email.revision + 1, state: "waiting" };
     save(next);
     patchCard(next, { ...shown(next), answered: undefined, sendResult: undefined, emailProblem: problem });
@@ -116,11 +117,11 @@ export function createEmailCards(deps: EmailCardsDeps) {
 
   async function deliver(email: CardEmail): Promise<void> {
     const read = readUnchanged(email.files);
-    if ("changed" in read) return reopen(email, { kind: "changed", what: read.changed }, email.files.map((file) => fileNow(file.path) ?? file));
+    if ("problem" in read) return reopen(email, read.problem, email.files.map((file) => fileNow(file.path) ?? file));
     const result = await deps.send(email, read.files).catch((): MailOutcome => ({ outcome: "unknown", reason: "" }));
     switch (result.outcome) {
-      case "failed": return reopen(email, { kind: "failed", reason: result.reason });
-      case "changed": return reopen(email, { kind: "changed", what: result.what });
+      case "failed": return reopen({ ...email, ...result.nextTap }, { kind: "failed", reason: result.reason });
+      case "changed": return reopen({ ...email, ...(result.review ? { review: result.review, edited: true } : {}) }, { kind: "changed", what: result.what });
       case "sent": return went(email, { state: "sent", ...(result.refused?.length ? { refused: result.refused } : {}) }, sentNews(email, result.refused));
       case "unknown": return went(email, { state: "unknown" }, unsureNews(email));
     }
@@ -151,8 +152,8 @@ export function createEmailCards(deps: EmailCardsDeps) {
   });
 
   return {
-    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; inReplyToId?: string }): string {
-      const { bot, threadId, call, review, files, inReplyToId } = input;
+    ask(input: { bot: Pick<BotRecord, "id" | "name">; threadId: string; call: ConnectorCall; review: EmailReview | null; files: Attachment[]; ownMailbox?: string; inReplyToId?: string }): string {
+      const { bot, threadId, call, review, files, ownMailbox, inReplyToId } = input;
       const key = sendKey([call]);
       const waiting = [...emails.values()].filter((email) => email.botId === bot.id && email.state !== "settled");
       if (waiting.some((email) => email.threadId === threadId && store.messagesFor(threadId).find((message) => message.id === email.messageId)?.card?.send?.key === key)) return ALREADY_WAITS;
@@ -168,7 +169,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
           held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound",
         },
       });
-      const email: CardEmail = { requestId, botId: bot.id, threadId, messageId: message.id, call: structuredClone(call), review, files, ...(inReplyToId ? { inReplyToId } : {}), revision: 1, edited: false, state: "waiting" };
+      const email: CardEmail = { requestId, botId: bot.id, threadId, messageId: message.id, call: structuredClone(call), review, files, ...(ownMailbox ? { ownMailbox } : {}), ...(inReplyToId ? { inReplyToId } : {}), revision: 1, edited: false, state: "waiting" };
       try { save(email); } catch (error) {
         patchCard(email, { answered: "unavailable", dismissed: true });
         throw error;

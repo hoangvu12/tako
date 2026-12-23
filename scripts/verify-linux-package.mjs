@@ -397,7 +397,7 @@ const fields = execFileSync(
 for (const expected of [
   "Package: duskbot",
   "Architecture: amd64",
-  "Maintainer: Takodachi <hoangvu12@users.noreply.github.com>",
+  "Maintainer: Tako <hoangvu12@users.noreply.github.com>",
   "Section: utils",
   "Priority: optional",
 ]) {
@@ -448,7 +448,7 @@ try {
   requireFile(scalableIcon);
   const desktop = readFileSync(desktopFile, "utf8");
   for (const expected of [
-    "Name=Takodachi",
+    "Name=Tako",
     "Exec=/opt/dusk-bot/duskbot %U",
     "Icon=duskbot",
     "StartupWMClass=bot.dusk.app",

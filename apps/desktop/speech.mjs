@@ -25,7 +25,7 @@ const SRC = path.join(__dirname, "resources", "speech-helper.swift");
 const INFO = path.join(__dirname, "resources", "speech-helper-Info.plist");
 // A signed app bundle must never be rewritten: lazy compilation would break its seal.
 const BUNDLE = app.isPackaged
-  ? path.join(process.resourcesPath, "Takodachi Speech.app")
+  ? path.join(process.resourcesPath, "Tako Speech.app")
   : speechHelperBundle;
 const BIN = app.isPackaged
   ? path.join(BUNDLE, "Contents", "MacOS", "speech-helper")

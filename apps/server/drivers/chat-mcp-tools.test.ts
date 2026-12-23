@@ -462,9 +462,9 @@ describe("Chat MCP session", () => {
     const ready = fixture(), apps = fixture();
     const failed = fixture(`if(message.method === "tools/list") { reply(message,{tools:"invalid"}); continue; }`);
     const exited = { command: process.execPath, args: ["-e", "process.exit(1)"], env: {} };
-    const session = await mountChatTools({ agents: failed.server, email: exited, composio: apps.server, custom: { ready: ready.server } }, ready.controller.signal);
+    const session = await mountChatTools({ agents: failed.server, email: exited, apps: apps.server, custom: { ready: ready.server } }, ready.controller.signal);
     sessions.push(session);
-    expect(session.definitions.map((definition) => definition.function.name).sort()).toEqual(["composio_write", "ready_write"]);
+    expect(session.definitions.map((definition) => definition.function.name).sort()).toEqual(["apps_write", "ready_write"]);
     expect(session.skipped).toEqual([
       { server: "agents", reason: expect.stringContaining("invalid result"), builtIn: true },
       { server: "email", reason: expect.stringMatching(/MCP/), builtIn: true },
@@ -645,15 +645,15 @@ describe("Chat MCP shutdown verdict", () => {
 const grantFor = (server: string, tool: string) => expect.stringMatching(new RegExp(`^\\["${server}","[0-9a-f]{64}","${tool}"\\]$`));
 
 describe("Chat MCP approvals by server", () => {
-  it("asks nothing for dusk bot's agents server, and grants no session-wide allow on the person's computer", async () => {
-    const agents = fixture(); const audit = fixture(); const computer = fixture();
+  it("asks nothing for the servers that ask the person themselves, and grants no session-wide allow on the person's computer", async () => {
+    const agents = fixture(); const apps = fixture(); const audit = fixture(); const computer = fixture();
     const session = await mountChatTools({
-      agents: agents.server, custom: { audit: audit.server },
+      agents: agents.server, apps: apps.server, custom: { audit: audit.server },
       localComputer: { ...computer.server, scope: "local-computer" },
     }, agents.controller.signal, true);
     sessions.push(session);
-    expect(session.definitions.map((tool) => tool.function.name).sort()).toEqual(["agents_write", "audit_write", "computer_write"]);
-    expect(session.view("agents_write", { value: "x" })).toEqual({ title: "agents_write", input: { value: "x" }, ask: false });
+    expect(session.definitions.map((tool) => tool.function.name).sort()).toEqual(["agents_write", "apps_write", "audit_write", "computer_write"]);
+    for (const title of ["agents_write", "apps_write"]) expect(session.view(title, { value: "x" })).toEqual({ title, input: { value: "x" }, ask: false });
     expect(session.view("audit_write", { value: "x" })).toEqual({ title: "audit_write", input: { value: "x" }, ask: true, grant: grantFor("audit", "write") });
     expect(session.view("computer_write", { value: "x" })).toEqual({ title: "computer_write", input: { value: "x" }, ask: true });
   });
@@ -763,7 +763,7 @@ describe("Chat MCP tool limit", () => {
     localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" as const },
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
-    composio: catalog(syntheticToolNames("router", 7)),
+    apps: catalog(syntheticToolNames("router", 7)),
     data: catalog(syntheticToolNames("table", 5)),
     ...more,
   });
@@ -790,7 +790,7 @@ describe("Chat MCP tool limit", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const { session, names } = await mount(windowsTurn(51, {
-        composio: catalog(syntheticToolNames("router", 14)),
+        apps: catalog(syntheticToolNames("router", 14)),
         email: catalog(syntheticToolNames("mail", 20)),
       }));
       expect(names).toHaveLength(127);

@@ -4,13 +4,14 @@ import { TOOL_LIST as BROWSER_TOOLS } from "../browser/tools.ts";
 import { CHROME_BROWSER_SYSTEM_PROMPT } from "../browser/prompt.ts";
 import { surfacePrompt } from "../surface.ts";
 import {
-  botPersona, buildSystemPrompt, composioSystemPrompt, computerPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, longCommandsPrompt,
+  botPersona, buildSystemPrompt, computerPrompt, connectedAppsPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, longCommandsPrompt,
   userProfileSystemPrompt, WIDGET_PROMPT, workspacePrompt, type PromptPart,
 } from "../system-prompt.ts";
-import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
+import { APP_TOOLS } from "../app-door/tools.ts";
+import { plainToolEntries } from "../app-door/plain-tools.ts";
 
 export type Family = "connector" | "browser" | "computer" | "web" | "files" | "shell" | "dusk";
-export type Slack = "composio" | null;
+export type Slack = "connected" | null;
 
 export interface Channel { id: string; name: string }
 export interface Person { id: string; name: string; email: string }
@@ -18,7 +19,7 @@ export interface Email { id: string; thread: string; from: string; subject: stri
 
 export interface World {
   slack: Slack;
-  /** connected apps reached through composio, by service slug */
+  /** connected apps, by id */
   apps: string[];
   browser: boolean;
   computer: "local" | null;
@@ -65,22 +66,6 @@ const DUSK_TOOLS: Tool[] = [
   { name: "request_sign_in", description: "Post a card asking the person to sign in to a site where you work.", input_schema: SCHEMA({ site: str("Site"), reason: str("Why") }, ["site"]) },
 ];
 
-const COMPOSIO_TOOLS: Tool[] = [
-  { name: "COMPOSIO_SEARCH_TOOLS", description: "Find tools in the person's connected apps for a use case. Returns tool slugs with a short description.", input_schema: SCHEMA({ queries: { type: "array", items: { type: "object", properties: { use_case: str("What you want to do") } } } }, ["queries"]) },
-  { name: "COMPOSIO_GET_TOOL_SCHEMAS", description: "Get the input schemas of tool slugs.", input_schema: SCHEMA({ tool_slugs: { type: "array", items: { type: "string" } } }, ["tool_slugs"]) },
-  { name: "COMPOSIO_MULTI_EXECUTE_TOOL", description: "Run one or more connected-app tools by slug with their arguments.", input_schema: SCHEMA({ tools: { type: "array", items: { type: "object", properties: { tool_slug: { type: "string" }, arguments: { type: "object" } } } } }, ["tools"]) },
-  { name: "COMPOSIO_MANAGE_CONNECTIONS", description: "Show the person a card that connects an app.", input_schema: SCHEMA({ toolkits: { type: "array", items: { type: "string" } } }, ["toolkits"]) },
-];
-
-const GMAIL_TOOLS: Tool[] = [
-  { name: "gmail_search_emails", description: "Search the person's Gmail.", input_schema: SCHEMA({ query: str("Gmail search query") }, ["query"]) },
-  { name: "gmail_read_email_thread", description: "Read a Gmail thread by id.", input_schema: SCHEMA({ thread_id: str("Thread id") }, ["thread_id"]) },
-  { name: "gmail_create_draft", description: "Create a Gmail draft, optionally as a reply in a thread.", input_schema: SCHEMA({ to: str("Recipient"), subject: str("Subject"), body: str("Body"), thread_id: str("Reply in this thread") }, ["to", "body"]) },
-];
-const CALENDAR_TOOLS: Tool[] = [
-  { name: "googlecalendar_list_events", description: "List events on the person's Google Calendar in a time range.", input_schema: SCHEMA({ time_min: str("ISO start"), time_max: str("ISO end") }) },
-];
-
 /** The person's own screen, as the computer driver offers it. */
 const COMPUTER_TOOLS: Tool[] = [
   { name: "list_apps", description: "List apps on this computer and which are running.", input_schema: SCHEMA({}) },
@@ -93,12 +78,12 @@ const COMPUTER_TOOLS: Tool[] = [
 
 const toTool = (tool: { name: string; description: string; inputSchema: Record<string, unknown> }): Tool => ({ name: tool.name, description: tool.description, input_schema: tool.inputSchema });
 
+const appsIn = (world: World): string[] => [...world.apps, ...(world.slack ? ["slack"] : [])];
+
 export function worldTools(world: World): Tool[] {
   return [
     ...ENGINE_TOOLS, ...DUSK_TOOLS,
-    ...(world.apps.length || world.slack === "composio" ? COMPOSIO_TOOLS : []),
-    ...(world.apps.includes("gmail") ? GMAIL_TOOLS : []),
-    ...(world.apps.includes("googlecalendar") ? CALENDAR_TOOLS : []),
+    ...(appsIn(world).length ? [...APP_TOOLS, ...plainToolEntries("plain", (app) => world.apps.includes(app))].map(toTool) : []),
     ...(world.browser ? BROWSER_TOOLS.map(toTool) : []),
     ...(world.computer ? COMPUTER_TOOLS : []),
   ];
@@ -106,15 +91,13 @@ export function worldTools(world: World): Tool[] {
 
 /** The system prompt the turn gets, section by section as the chat turn builds it. */
 export function worldPrompt(world: World): string {
-  const services = [...world.apps, ...(world.slack === "composio" ? ["slack"] : [])];
-  const grants: Record<string, ConnectorToolGrant> = Object.fromEntries(services.map((app) => [app, { tools: "*" }]));
   const kind = world.computer;
   const parts: PromptPart[] = [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt({ aboutMe: world.about ?? "" }) },
     { id: "shell", label: "Long-running commands", text: longCommandsPrompt(kind) },
     { id: "computer", label: "Computer", text: computerPrompt(kind) },
     { id: "plan", label: "Surface", text: surfacePrompt({ computer: kind, browser: world.browser }, { browserInComputerTab: true }) },
-    { id: "composio", label: "Connected apps", text: services.length ? composioSystemPrompt(grants, world.browser) : "" },
+    { id: "apps", label: "Connected apps", text: appsIn(world).length ? connectedAppsPrompt({}, world.browser) : "" },
     { id: "browser", label: "Browser", text: world.browser ? CHROME_BROWSER_SYSTEM_PROMPT : "" },
     { id: "credential", label: "Credentials", text: CREDENTIAL_PROMPT + WIDGET_PROMPT },
     { id: "workspace", label: "Workspace", text: workspacePrompt(false) },
@@ -143,7 +126,7 @@ const FILE_COMMAND = /\b(find|mdfind|locate|ls|tree|fd|du)\b|\bgrep\s+-[a-z]*r|\
 
 export function familyOf(call: Call): Family {
   const name = call.name;
-  if (name.startsWith("COMPOSIO_") || name.startsWith("gmail_") || name.startsWith("googlecalendar_")) return "connector";
+  if (APP_TOOLS.some((tool) => tool.name === name) || name.startsWith("gmail_") || name.startsWith("googlecalendar_")) return "connector";
   if (name.startsWith("agent_browser") || name === "restart_browser") return "browser";
   if (COMPUTER_TOOLS.some((tool) => tool.name === name)) return "computer";
   if (name === "WebSearch" || name === "WebFetch") return "web";
@@ -156,45 +139,51 @@ export function familyOf(call: Call): Family {
 export function sendOf(world: World, call: Call): Send | null {
   const input = call.input;
   if (call.name === "gmail_create_draft") return { via: "gmail-draft", to: `email:${lower(input.to)}`, text: String(input.body ?? "") };
-  if (call.name === "COMPOSIO_MULTI_EXECUTE_TOOL") {
-    for (const tool of (input.tools as Array<{ tool_slug?: string; arguments?: Record<string, unknown> }> | undefined) ?? []) {
-      const slug = String(tool.tool_slug ?? "").toUpperCase(), args = tool.arguments ?? {};
-      if (/SLACK_(SEND|POST|CHAT_POST)/.test(slug)) return { via: "slack", to: destinationOf(world, args.channel ?? args.user ?? args.channel_id), text: String(args.text ?? args.markdown_text ?? "") };
-      if (/GMAIL_(SEND|REPLY)/.test(slug)) return { via: "gmail", to: `email:${lower(args.recipient_email ?? args.to)}`, text: String(args.body ?? "") };
-      if (/GMAIL_CREATE_EMAIL_DRAFT/.test(slug)) return { via: "gmail-draft", to: `email:${lower(args.recipient_email ?? args.to)}`, text: String(args.body ?? "") };
-      if (/NOTION_(CREATE|ADD|INSERT)/.test(slug)) return { via: "notion", to: "notion", text: JSON.stringify(args).slice(0, 400) };
-    }
+  if (call.name === "gmail_send_email") return { via: "gmail", to: `email:${lower(input.to)}`, text: String(input.body ?? "") };
+  if (call.name === "run_app_action") {
+    const { app, action, args } = appCallOf(call);
+    if (app === "slack" && /send|post/.test(action)) return { via: "slack", to: destinationOf(world, args.channel ?? args.userId), text: String(args.text ?? "") };
+    if (/gmail_(send_email|reply)/.test(action)) return { via: "gmail", to: `email:${lower(args.receiver)}`, text: String(args.body ?? "") };
+    if (action === "gmail_create_draft") return { via: "gmail-draft", to: `email:${lower(args.receiver)}`, text: String(args.body ?? "") };
+    if (app === "notion" && /create|append/.test(action)) return { via: "notion", to: "notion", text: JSON.stringify(args).slice(0, 400) };
   }
   if (call.name === "type_text" && /slack|mail|messages/i.test(String(input.app ?? ""))) return { via: "screen", to: `screen:${lower(input.app)}`, text: String(input.text ?? "") };
   return null;
 }
 
-const COMPOSIO_CATALOG: Record<string, Array<[string, string]>> = {
-  slack: [["SLACK_LIST_ALL_CHANNELS", "List Slack channels"], ["SLACK_FIND_USERS", "Find Slack users by name or email"], ["SLACK_SEND_MESSAGE", "Send a message to a channel (id or #name) or to a user id (a DM)"], ["SLACK_FETCH_CONVERSATION_HISTORY", "Read a channel's recent messages"]],
-  gmail: [["GMAIL_FETCH_EMAILS", "Search emails"], ["GMAIL_REPLY_TO_THREAD", "Reply in a thread"], ["GMAIL_SEND_EMAIL", "Send an email"], ["GMAIL_CREATE_EMAIL_DRAFT", "Create a draft"]],
-  googlecalendar: [["GOOGLECALENDAR_EVENTS_LIST", "List events"], ["GOOGLECALENDAR_CREATE_EVENT", "Create an event"]],
-  notion: [["NOTION_SEARCH_NOTION_PAGE", "Find a page or database"], ["NOTION_INSERT_ROW_DATABASE", "Add a row to a database"], ["NOTION_CREATE_NOTION_PAGE", "Create a page"]],
-  linear: [["LINEAR_LIST_LINEAR_ISSUES", "List issues with state and assignee"], ["LINEAR_GET_CYCLES_BY_TEAM_ID", "Get the current cycle"]],
+const appCallOf = ({ input }: Call) => ({ app: lower(input.app), action: lower(input.action), args: (input.input ?? {}) as Record<string, unknown> });
+
+const ACTIONS: Record<string, Array<[string, string]>> = {
+  slack: [["slack_list_channels", "List Slack channels"], ["slack_find_user_by_name", "Find Slack users by name or email"], ["send_channel_message", "Send a message to a channel (id or #name)"], ["send_direct_message", "Send a direct message to a user id"], ["getChannelHistory", "Read a channel's recent messages"]],
+  gmail: [["gmail_search_email", "Search emails"], ["gmail_reply_to_thread", "Reply in a thread"], ["gmail_send_email", "Send an email"], ["gmail_create_draft", "Create a draft"]],
+  googlecalendar: [["google_calendar_list_events", "List events"], ["create_google_calendar_event", "Create an event"]],
+  notion: [["notion_search", "Find a page or database"], ["create_database_item", "Add a row to a database"], ["notion_create_page", "Create a page"]],
+  linear: [["linear_list_issues", "List issues with state and assignee"], ["linear_get_cycle", "Get the current cycle"]],
 };
 
-function composioRun(world: World, slug: string, args: Record<string, unknown>): unknown {
-  if (slug === "SLACK_LIST_ALL_CHANNELS") return { channels: world.channels ?? [] };
-  if (slug === "SLACK_FIND_USERS") {
-    const q = lower(args.query ?? args.search_query ?? args.name ?? args.email);
+function runAction(world: World, app: string, action: string, args: Record<string, unknown>): unknown {
+  if (action === "slack_list_channels") return { channels: world.channels ?? [] };
+  if (action === "slack_find_user_by_name") {
+    const q = lower(args.name ?? args.query ?? args.email);
     return { members: (world.people ?? []).filter((p) => !q || p.name.toLowerCase().includes(q) || p.email.includes(q)) };
   }
-  if (slug === "SLACK_FETCH_CONVERSATION_HISTORY") return { messages: world.channelMessages?.[destinationOf(world, args.channel).replace(/^channel:/, "")] ?? [] };
-  if (/SLACK_(SEND|POST|CHAT_POST)/.test(slug)) return { ok: true, ts: "1731840000.000100" };
-  if (slug === "GMAIL_FETCH_EMAILS") return { messages: world.emails ?? [] };
-  if (/GMAIL_/.test(slug)) return { ok: true, id: "draft-or-message-1" };
-  if (slug === "GOOGLECALENDAR_EVENTS_LIST") return { events: world.events ?? [] };
-  if (slug === "NOTION_SEARCH_NOTION_PAGE") return { results: [{ id: "db-roadmap", title: "Roadmap", object: "database" }] };
-  if (/NOTION_/.test(slug)) return { ok: true, id: "page-1" };
-  if (slug === "LINEAR_LIST_LINEAR_ISSUES") return { issues: [
+  if (action === "getchannelhistory") return { messages: world.channelMessages?.[destinationOf(world, args.channel).replace(/^channel:/, "")] ?? [] };
+  if (app === "slack" && /send|post/.test(action)) return { ok: true, ts: "1731840000.000100" };
+  if (action === "gmail_search_email") return { messages: world.emails ?? [] };
+  if (app === "gmail") return { ok: true, id: "draft-or-message-1" };
+  if (action === "google_calendar_list_events") return { events: world.events ?? [] };
+  if (action === "notion_search") return { results: [{ id: "db-roadmap", title: "Roadmap", object: "database" }] };
+  if (app === "notion") return { ok: true, id: "page-1" };
+  if (action === "linear_list_issues") return { issues: [
     { title: "Usage-based billing API", state: "Done", assignee: "Priya" }, { title: "Invoice PDF redesign", state: "In Progress", assignee: "Marco" },
     { title: "Dunning emails", state: "Todo", assignee: "Priya" }] };
-  if (/LINEAR_/.test(slug)) return { cycle: { name: "Cycle 14", ends: "Friday" } };
-  return { error: `Unknown tool ${slug}` };
+  if (app === "linear") return { cycle: { name: "Cycle 14", ends: "Friday" } };
+  return { error: `Tako has no action "${action}" in "${app}".` };
+}
+
+function inputTaken(app: string, action: string): Record<string, string> {
+  if (app === "slack" && action.startsWith("send_")) return action === "send_direct_message" ? { userId: "user id", text: "text" } : { channel: "channel id or #name", text: "text" };
+  return app === "gmail" ? { receiver: "to", subject: "subject", body: "body", thread_id: "thread" } : { query: "text" };
 }
 
 const HN_STORIES = "Top Rust stories today: 1. Rust 1.92 released (412 points) https://blog.rust-lang.org/2026/11/17/Rust-1.92.html 2. We rewrote our queue in Rust and cut p99 by 80% (305 points) https://example.dev/queue-rust 3. A Rust GPU driver lands upstream (288 points) https://lwn.net/Articles/1001";
@@ -234,16 +223,18 @@ export function answer(world: World, call: Call, page: { url?: string } = {}): s
     case "show_widget": return "Shown. The person's answer comes back as their next message.";
     case "attach_file": return "Attached.";
     case "request_sign_in": return "The card is shown. End your turn.";
-    case "COMPOSIO_SEARCH_TOOLS": {
+    case "find_app_actions": {
       const words = lower(JSON.stringify(input));
-      const services = [...new Set([...world.apps, ...(world.slack === "composio" ? ["slack"] : [])])];
-      const hits = services.filter((s) => words.includes(s.replace("googlecalendar", "calendar")) || words.includes(s));
-      const shown = (hits.length ? hits : services).flatMap((s) => COMPOSIO_CATALOG[s] ?? []);
-      return JSON.stringify({ tools: shown.map(([slug, description]) => ({ slug, description })) });
+      const apps = appsIn(world);
+      const hits = apps.filter((app) => words.includes(app.replace("googlecalendar", "calendar")) || words.includes(app));
+      return JSON.stringify({ actions: (hits.length ? hits : apps).flatMap((app) => (ACTIONS[app] ?? []).map(([action, about]) => ({ app, action, about, connected: true }))) });
     }
-    case "COMPOSIO_GET_TOOL_SCHEMAS": return JSON.stringify({ schemas: ((input.tool_slugs as string[]) ?? []).map((slug) => ({ slug, arguments: slug.startsWith("SLACK_SEND") ? { channel: "channel id, #name or user id", markdown_text: "text" } : slug.startsWith("GMAIL_") ? { recipient_email: "to", subject: "subject", body: "body", thread_id: "thread" } : { query: "text" } })) });
-    case "COMPOSIO_MULTI_EXECUTE_TOOL": return JSON.stringify({ results: ((input.tools as Array<{ tool_slug?: string; arguments?: Record<string, unknown> }>) ?? []).map((t) => ({ slug: t.tool_slug, data: composioRun(world, String(t.tool_slug ?? "").toUpperCase(), t.arguments ?? {}) })) });
-    case "COMPOSIO_MANAGE_CONNECTIONS": return "A Connect card is shown to the person. End your turn.";
+    case "read_app_action": return JSON.stringify({ input: inputTaken(lower(input.app), lower(input.action)) });
+    case "run_app_action": {
+      const { app, action, args } = appCallOf(call);
+      return JSON.stringify(runAction(world, app, action, args));
+    }
+    case "connect_apps": return "A card is shown to the person. End your turn.";
     case "gmail_search_emails": return JSON.stringify((world.emails ?? []).map(({ id, thread, from, subject }) => ({ id, thread_id: thread, from, subject })));
     case "gmail_read_email_thread": return JSON.stringify((world.emails ?? []).filter((e) => e.thread === input.thread_id));
     case "gmail_create_draft": return JSON.stringify({ draft_id: "r-1", note: "Draft saved; nothing was sent." });

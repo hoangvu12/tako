@@ -76,6 +76,7 @@ export function openPersonWait(path: readonly WaitRow[]): PersonWait | undefined
 export const outlivesTurn = (wait: Pick<PersonWait, "kind">): boolean => wait.kind !== "approval";
 
 /** The newest wait still open once no turn is running, so the conversation rests on the person. */
-export function restingOnPerson(path: readonly WaitRow[]): PersonWait | undefined {
-  return newestWait(path, outlivesTurn);
+export function restingOnPerson(path: readonly WaitRow[], turnStartedAt = 0): PersonWait | undefined {
+  const askedByEarlierTurn = (wait: PersonWait) => wait.outlastsNewMessages === true && wait.at < turnStartedAt;
+  return newestWait(path, (wait) => outlivesTurn(wait) && !askedByEarlierTurn(wait));
 }

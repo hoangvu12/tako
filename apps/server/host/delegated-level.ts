@@ -1,18 +1,20 @@
 // A Chief of Staff's level flows down every hop of the work it hands out, a teammate's teammate too:
 // each hand-off resolves the nearest Chief conversation up its chain (docs/approval-levels.md).
-import { approvalModeWidens, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import { approvalModeWidens, narrowerApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { delegatedApprovalMode } from "../auto-approve.ts";
 import { chiefLevel } from "../chief-level.ts";
 import type { HandoffView, ConversationAddress } from "../coordinator.ts";
 import { askerCap } from "../runtime/level.ts";
 import type { BotRecord, Store } from "../store.ts";
+import { openedFrom } from "./opened-from.ts";
 
 export type Hop = Pick<HandoffView, "botId" | "threadId" | "parentId"> & Partial<Pick<HandoffView, "level">>;
 
 export interface DelegatedLevelDeps {
-  store: Pick<Store, "bot" | "projectBotForTask" | "taskByThread" | "patchTask" | "appendMessage">;
+  store: Pick<Store, "bot" | "botByThread" | "projectBotForTask" | "taskByThread" | "appendMessage">;
   // Read lazily: index.ts builds the coordinator after this module.
   node: (id: string) => Hop | undefined;
+  active: () => HandoffView[];
   /** The level a conversation hands work on from. */
   sourceLevel: (botId: string, threadId: string) => ApprovalMode;
   /** The level a bot's turn in a thread runs at. */
@@ -52,8 +54,16 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return level ? { level, chief: above.chief, chiefMode } : null;
   }
 
-  function forSubagent(job: Pick<HandoffView, "level">, bot: BotRecord, threadId: string): void {
-    if (deps.turnLevel(bot, false, threadId) !== job.level) store.patchTask(bot.id, threadId, { approvalMode: job.level, autoApprove: false, alwaysAllow: [] });
+  const askingHop = ({ parentId, requester }: Pick<HandoffView, "parentId" | "requester">): Hop | undefined => parentId ? deps.node(parentId)
+    : requester.device ? { botId: requester.botId!, threadId: requester.threadId!, ...(requester.level ? { level: requester.level } : {}) } : undefined;
+
+  function openJobOf(threadId: string): HandoffView | undefined {
+    const open = deps.active().filter((one) => one.job);
+    for (const { threadId: at, openedBy } of openedFrom(store, threadId)) {
+      const job = open.find((one) => one.id === openedBy?.delegationId || one.helpers.some((helper) => helper.threadId === at));
+      if (job) return job;
+    }
+    return undefined;
   }
 
   const riding = new Map<string, { generation: string; from: Hop }>();
@@ -73,11 +83,19 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `${name}: handed on by ${sender.name}, ${via}a Chief of Staff on ${name}`, ok: true } });
   }
 
-  /** The level `own` becomes for the turn `generation` in `threadId`: raised only while that turn runs a Chief's hand-off. */
-  function ridingLevel(bot: BotRecord, threadId: string, generation: string | undefined, own: ApprovalMode): ApprovalMode {
+  function jobGivenFrom(threadId: string, generation: string | undefined): Hop | undefined {
     const ride = riding.get(threadId);
-    if (!ride || ride.generation !== generation || deps.guestDriven(threadId)) return own;
-    return carried(ride.from, bot, own);
+    if (ride && ride.generation === generation) return ride.from;
+    const job = openJobOf(threadId);
+    return job && askingHop(job);
+  }
+
+  function levelUnderJob(bot: BotRecord, threadId: string, generation: string | undefined, own: ApprovalMode): ApprovalMode {
+    return deps.guestDriven(threadId) ? own : carried(jobGivenFrom(threadId, generation), bot, own);
+  }
+
+  function narrowedByJob(bot: BotRecord, threadId: string, generation: string | undefined, own: ApprovalMode): ApprovalMode {
+    return narrowerApprovalMode(own, levelUnderJob(bot, threadId, generation, own));
   }
 
   function carried(from: Hop | undefined, bot: BotRecord, own: ApprovalMode): ApprovalMode {
@@ -95,5 +113,5 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return { level, ...(passed?.level === level ? { chief: passed.chiefMode } : {}), driverKind: deps.driverKind(running) };
   }
 
-  return { forSubagent, handOffTurn, ridingLevel, levelOf };
+  return { askingHop, handOffTurn, levelUnderJob, narrowedByJob, levelOf };
 }

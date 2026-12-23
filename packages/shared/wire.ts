@@ -32,6 +32,7 @@ import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { InboxItem, InboxTask } from "./inbox.ts";
+import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
 /** What a team bot's main chat is called, beside each person's own chats. */
 export const SHARED_CHAT_TITLE = "Shared chat";
@@ -79,6 +80,8 @@ export type MausExpression = string;
  * resumes when the seat frees. It never elevates the bot-level activity and
  * never counts as busy. */
 export type BotActivity = "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
+
+export interface RemoteOrEngineParent { botId: string; threadId: string; worksInBotChat?: true }
 
 /** The bot that opened a thread on itself or a teammate. */
 export interface TaskOpenedBy {
@@ -143,7 +146,7 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
   /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
-  /** Set when a bot, not a person, opened this thread. */ openedBy?: TaskOpenedBy; /** The thread that started this one: on another Device, or as its engine's subagent. */ parent?: { botId: string; threadId: string };
+  openedBy?: TaskOpenedBy; parent?: RemoteOrEngineParent;
   /** The view of a subagent the bot's engine ran in `parent` (Claude's Task/Agent, Codex's spawn_agent): read-only, nobody
    * writes here, and its own words never reach the engine. `status`: running until the subagent reports back. */
   subagent?: { status: "running" | "done" | "failed" }; /** Started by the person beside another open conversation (/new): writing here never makes it main. */ side?: true;
@@ -265,10 +268,10 @@ export interface ConnectorToolGrant {
   tools: "*" | string[];
 }
 
-/** Lowercased Composio service slug, e.g. `gmail`. */
+/** An app's id, e.g. `gmail`. */
 export const CONNECTOR_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,80}$/;
-/** Composio tool names are upper-snake, e.g. `GMAIL_SEND_EMAIL`. */
-export const CONNECTOR_TOOL_NAME_PATTERN = /^[A-Z][A-Z0-9_]{0,127}$/;
+/** The name of an app's action, e.g. `gmail_send_email`. */
+export const CONNECTOR_TOOL_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/;
 
 /** Fails closed: only an absent switch or a strict true allows the helper model; a hand-edited "false" or 0 reads as never. */
 export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => bot.helperModel === undefined || bot.helperModel === true;
@@ -901,6 +904,8 @@ export type ServerFrame =
   | { kind: "automations.stale" }
   /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again. */
   | { kind: "lists.stale" }
+  /** A tracked task of this bot was added or changed: read the list of tasks again. */
+  | { kind: typeof TRACKED_TASKS_FRAME; botId: string }
   | { kind: "runtime"; event: RuntimeEvent }
   /** An MCP server was added, changed or removed: a list of them is stale. */
   | { kind: "mcp.changed" }

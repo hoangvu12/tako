@@ -1,7 +1,6 @@
 import type { AppConfig } from "./config.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { customAuthReason, type ConnectedAppsMode } from "../../packages/shared/connector-availability.ts";
 import {
   DEFAULT_BACKEND_ORIGIN,
@@ -18,19 +17,7 @@ import { MULTI_ACCOUNT_CONFIG, authConfigRefusal, ensureProjectSession, projectA
 import { authConfigUseLine, toolCallAnswer } from "./connector-auth-config-hint.ts";
 import { planAccountLink } from "../../packages/shared/connector-account-link.ts";
 import type { CuratedConnectorSlug } from "../../packages/shared/connector-curated.ts";
-import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../../packages/shared/wire.ts";
-import {
-  CONNECTOR_ALLOWED_TOOLS_ENV,
-  CONNECTOR_ALLOWED_TOOLS_MAX_BYTES,
-  CONNECTOR_SERVICE_SLUGS_ENV,
-  CONNECTOR_SERVICE_SLUGS_MAX_BYTES,
-  serializeConnectorAllowedTools,
-  serializeConnectorServiceSlugs,
-} from "./connector-advertisement.ts";
-import { serviceSlugFor, serviceSlugForCandidates } from "./connector-verdict.ts";
-import { parseMcpResponse, withToolsListFallback } from "./connector-tools-list.ts";
-import { accountsForBot } from "./connector-account-choice.ts";
-import { CONNECTOR_ACCOUNTS_ENV } from "./connector-account-pick.ts";
+import { withToolsListFallback } from "./connector-tools-list.ts";
 export { prepareProjectSession, trustedSessionMcpUrl } from "./composio-session.ts";
 
 function toolkitBase() {
@@ -94,20 +81,6 @@ const printableAliasSchema = z.string().min(1).max(64).refine((value) => {
 });
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
-
-export interface ComposioMcpIntegration {
-  command: string;
-  args: string[];
-  env: Record<string, string>;
-}
-
-interface IntegrationContext {
-  harnessUrl: string;
-  commsToken: string;
-  botId: string;
-  threadId: string;
-  connectorTools?: Record<string, ConnectorToolGrant>;
-}
 
 /** Separates caches and transports per credential without keeping another plaintext copy of it. */
 function backendFingerprint(kind: string, endpoint: string, credential: string): string {
@@ -188,50 +161,6 @@ function validAccountId(value: string | undefined): value is string {
 
 /** Composio's wording when a toolkit needs one of the project's own auth configs. */
 const NEEDS_AUTH_CONFIG = /does not manage auth|auth[_ ]?config/i;
-
-export async function mcpIntegration(
-  cfg: AppConfig,
-  context: IntegrationContext,
-): Promise<ComposioMcpIntegration | null> {
-  if (!configured(cfg)) return null;
-  const allowlist = context.connectorTools === undefined
-    ? undefined
-    : serializeConnectorAllowedTools(context.connectorTools);
-  if (allowlist?.oversized) {
-    console.warn(
-      `[composio] connector allowlist for bot ${context.botId} exceeds ${CONNECTOR_ALLOWED_TOOLS_MAX_BYTES} bytes;`
-      + " tools/list stays unfiltered and grants are enforced per call",
-    );
-  }
-  const serviceSlugs = context.connectorTools === undefined
-    ? undefined
-    : serializeConnectorServiceSlugs(await connectedServiceSlugs(cfg));
-  if (serviceSlugs?.oversized) {
-    console.warn(
-      `[composio] connector service slugs for bot ${context.botId} exceed ${CONNECTOR_SERVICE_SLUGS_MAX_BYTES} bytes;`
-      + " tools/list falls back to plain-prefix resolution",
-    );
-  }
-  const chosenAccounts = accountsForBot(context.botId);
-  return {
-    command: process.execPath,
-    args: [SPAWNED_PROXIES.connectors],
-    env: {
-      ELECTRON_RUN_AS_NODE: "1",
-      // The bridge gets only this boot's loopback token; the project key never leaves the harness.
-      DUSK_CONNECTOR_UPSTREAM_URL: `${context.harnessUrl}/api/internal/connectors/mcp`,
-      DUSK_CONNECTOR_UPSTREAM_HEADERS: JSON.stringify({ authorization: `Bearer ${context.commsToken}` }),
-      DUSK_HARNESS_URL: context.harnessUrl,
-      // A name apart from the agents proxy token: Codex flattens all mounted MCP env into one environment.
-      DUSK_CONNECTOR_TOKEN: context.commsToken,
-      DUSK_BOT_ID: context.botId,
-      DUSK_THREAD_ID: context.threadId,
-      ...(allowlist?.env ? { [CONNECTOR_ALLOWED_TOOLS_ENV]: allowlist.env } : {}),
-      ...(serviceSlugs?.env ? { [CONNECTOR_SERVICE_SLUGS_ENV]: serviceSlugs.env } : {}),
-      ...(Object.keys(chosenAccounts).length ? { [CONNECTOR_ACCOUNTS_ENV]: JSON.stringify(chosenAccounts) } : {}),
-    },
-  };
-}
 
 export async function relayMcp(
   cfg: AppConfig,
@@ -435,197 +364,6 @@ export async function connectedServicesInventory(cfg: AppConfig): Promise<Connec
 
 export async function connectedServices(cfg: AppConfig): Promise<Record<string, ConnectorServiceState>> {
   return (await connectedServicesInventory(cfg)).services;
-}
-
-/** Rejects a connectorTools patch naming an unconnected service or a tool without its service prefix. Checks that need the
- * network fail open, since call-time enforcement decides. Returns the message or null. */
-export async function validateConnectorGrants(
-  cfg: AppConfig,
-  grants: Record<string, ConnectorToolGrant>,
-): Promise<string | null> {
-  const connected = await connectedServices(cfg).catch(() => null);
-  const candidates = connected ? Object.keys(connected) : [];
-  for (const [slug, grant] of Object.entries(grants)) {
-    if (grant.tools === "*") continue;
-    const misplaced = grant.tools.filter(
-      (tool) => (serviceSlugForCandidates(tool, candidates) ?? serviceSlugFor(tool)) !== slug,
-    );
-    if (misplaced.length) {
-      return `connectorTools.${slug}.tools names tools that belong to another service: ${misplaced.join(", ")}`;
-    }
-  }
-  if (!connected) return null;
-  const unconnected = Object.keys(grants).filter((slug) => !connected[slug]?.connected);
-  if (unconnected.length) {
-    return `connectorTools names services that are not connected: ${unconnected.join(", ")}`;
-  }
-  const catalog = await listToolkits(cfg);
-  if (catalog.source !== "api" || !catalog.pagination?.complete) return null;
-  const known = new Set(catalog.cards.map((card) => card.slug.toLowerCase()));
-  const unknown = Object.keys(grants).filter((slug) => !known.has(slug));
-  if (unknown.length) {
-    return `connectorTools names services missing from the connected-apps catalog: ${unknown.join(", ")}`;
-  }
-  return null;
-}
-
-export interface ConnectorToolListing {
-  name: string;
-  description?: string;
-}
-
-/** The picker offers exactly what a granted bot's bridge would see. */
-export async function listConnectorTools(
-  cfg: AppConfig,
-  options: { force?: boolean } = {},
-): Promise<Record<string, ConnectorToolListing[]>> {
-  const identity = connectorToolsIdentity(cfg);
-  if (!options.force && connectorToolsCache?.identity === identity
-    && Date.now() - connectorToolsCache.at < CONNECTOR_TOOLS_CACHE_MS) {
-    return connectorToolsCache.services;
-  }
-  if (connectorToolsRequest?.identity === identity) return connectorToolsRequest.services;
-  const walk = collectConnectorTools(cfg).then((services) => {
-    connectorToolsCache = { at: Date.now(), identity, services };
-    return services;
-  });
-  connectorToolsRequest = { identity, services: walk };
-  try {
-    return await walk;
-  } finally {
-    if (connectorToolsRequest?.services === walk) connectorToolsRequest = null;
-  }
-}
-
-const CONNECTOR_TOOLS_CACHE_MS = 60_000;
-let connectorToolsCache: { at: number; identity: string; services: Record<string, ConnectorToolListing[]> } | null = null;
-/** Cache key per backend, so a config switch never serves the previous backend's tools. */
-function connectorToolsIdentity(cfg: AppConfig): string {
-  const apiKey = projectApiKey(cfg);
-  return apiKey ? backendFingerprint("project-tools", apiBase(), apiKey) : "none";
-}
-
-let connectorToolsRequest: { identity: string; services: Promise<Record<string, ConnectorToolListing[]>> } | null = null;
-
-/** Real backend slugs, so an underscored service (bland_ai) is never captured by a plain-prefix grant (bland); a failed read answers the last good one. */
-export async function connectedServiceSlugs(cfg: AppConfig): Promise<readonly string[]> {
-  const identity = connectorToolsIdentity(cfg);
-  if (connectorServiceSlugsCache?.identity === identity
-    && Date.now() - connectorServiceSlugsCache.at < CONNECTOR_SERVICE_SLUGS_CACHE_MS) {
-    return connectorServiceSlugsCache.slugs;
-  }
-  if (connectorServiceSlugsRequest?.identity === identity) return connectorServiceSlugsRequest.slugs;
-  const walk = connectedServices(cfg).then(
-    (services) => {
-      const slugs = Object.keys(services);
-      connectorServiceSlugsCache = { at: Date.now(), identity, slugs };
-      return slugs;
-    },
-    () => connectorServiceSlugsCache?.identity === identity ? connectorServiceSlugsCache.slugs : [] as readonly string[],
-  );
-  connectorServiceSlugsRequest = { identity, slugs: walk };
-  try {
-    return await walk;
-  } finally {
-    if (connectorServiceSlugsRequest?.slugs === walk) connectorServiceSlugsRequest = null;
-  }
-}
-
-const CONNECTOR_SERVICE_SLUGS_CACHE_MS = 60_000;
-let connectorServiceSlugsCache: { at: number; identity: string; slugs: readonly string[] } | null = null;
-let connectorServiceSlugsRequest: { identity: string; slugs: Promise<readonly string[]> } | null = null;
-
-const TOOL_DESCRIPTION_MAX = 240;
-const TOOLS_LIST_PAGES_MAX = 10;
-
-function connectorToolListing(tool: unknown): ConnectorToolListing | null {
-  if (!tool || typeof tool !== "object" || Array.isArray(tool)) return null;
-  const name = (tool as { name?: unknown }).name;
-  if (typeof name !== "string" || !CONNECTOR_TOOL_NAME_PATTERN.test(name)) return null;
-  if (name.startsWith("COMPOSIO_")) return null;
-  if (name.endsWith("_MANAGE_CONNECTIONS") || name.endsWith("_WAIT_FOR_CONNECTIONS")) return null;
-  const description = (tool as { description?: unknown }).description;
-  const trimmed = typeof description === "string"
-    ? description.replace(/\s+/g, " ").trim().slice(0, TOOL_DESCRIPTION_MAX)
-    : "";
-  return trimmed ? { name, description: trimmed } : { name };
-}
-
-async function collectConnectorTools(cfg: AppConfig): Promise<Record<string, ConnectorToolListing[]>> {
-  const connected = await connectedServices(cfg).catch(() => null);
-  const candidates = connected ? Object.keys(connected) : [];
-  const initialize = await relayMcp(cfg, {
-    jsonrpc: "2.0",
-    id: "dusk-grants-initialize",
-    method: "initialize",
-    params: {
-      protocolVersion: "2025-03-26",
-      capabilities: {},
-      clientInfo: { name: "duskbot-grant-editor", version: "1" },
-    },
-  });
-  if (initialize.status !== 200) {
-    throw new Error(await responseErrorFromBytes(initialize.status, initialize.bytes));
-  }
-  const transportSessionId = initialize.transportSessionId;
-  // Streamable-HTTP MCP servers expect the initialized notification before the first request.
-  await relayMcp(cfg, {
-    jsonrpc: "2.0",
-    method: "notifications/initialized",
-  }, transportSessionId).catch(() => undefined);
-  const grouped = new Map<string, ConnectorToolListing[]>();
-  let cursor: string | undefined;
-  for (let page = 0; page < TOOLS_LIST_PAGES_MAX; page += 1) {
-    const list = await relayMcp(cfg, {
-      jsonrpc: "2.0",
-      id: "dusk-grants-tools",
-      method: "tools/list",
-      params: cursor ? { cursor } : {},
-    }, transportSessionId);
-    if (list.status !== 200) {
-      throw new Error(await responseErrorFromBytes(list.status, list.bytes));
-    }
-    const frame = parseMcpResponse(new TextDecoder().decode(list.bytes), "dusk-grants-tools");
-    const error = frame && typeof frame.error === "object" && frame.error !== null
-      ? (frame.error as { message?: unknown }).message
-      : undefined;
-    if (typeof error === "string" && error) throw new Error(error);
-    const result = frame && typeof frame.result === "object" && frame.result !== null
-      ? (frame.result as { tools?: unknown; nextCursor?: unknown })
-      : undefined;
-    if (!result || !Array.isArray(result.tools)) {
-      throw new Error("Composio returned a tools/list response without a tools array");
-    }
-    for (const tool of result.tools) {
-      const listing = connectorToolListing(tool);
-      if (!listing) continue;
-      const slug = serviceSlugForCandidates(listing.name, candidates) ?? serviceSlugFor(listing.name);
-      if (!slug) continue;
-      const bucket = grouped.get(slug) ?? [];
-      if (!bucket.some((existing) => existing.name === listing.name)) bucket.push(listing);
-      grouped.set(slug, bucket);
-    }
-    cursor = typeof result.nextCursor === "string" && result.nextCursor ? result.nextCursor : undefined;
-    if (!cursor) break;
-  }
-  for (const bucket of grouped.values()) bucket.sort((a, b) => a.name.localeCompare(b.name));
-  return Object.fromEntries([...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)));
-}
-
-async function responseErrorFromBytes(status: number, bytes: Uint8Array): Promise<string> {
-  try {
-    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    const message = body && typeof body === "object" && !Array.isArray(body)
-      ? (body as { error?: unknown }).error
-      : undefined;
-    if (message && typeof message === "object" && !Array.isArray(message)) {
-      const text = (message as { message?: unknown }).message;
-      if (typeof text === "string" && text) return text;
-    }
-    if (typeof message === "string" && message) return message;
-  } catch {
-  }
-  return `Composio tools/list: HTTP ${status}`;
 }
 
 export async function connectionStatus(cfg: AppConfig, slugs: string[]) {

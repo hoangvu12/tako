@@ -4,8 +4,6 @@ import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
-import { CODEX_USAGE_LIMIT_REACHED, CODEX_USAGE_URL } from "../../../../packages/shared/codex-usage-limit";
-import { failedTurnTool } from "../../../../packages/shared/failed-turn";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -44,10 +42,8 @@ vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (props: Compone
   return createElement("span", { "data-test-approval-control": true });
 } }));
 
-const { ChatView, ErrorRow, FailedTurnRow } = await import("./ChatView");
+const { ChatView } = await import("./ChatView");
 const { claudeUpdateTarget } = await import("@/lib/failed-turn");
-const { activityPreview } = await import("@/lib/failed-turn");
-await (await import("./lazy-screens")).EngineSetupCard.preload();
 afterAll(() => vi.unstubAllGlobals());
 
 /** A remote client keeps the full header: the model, the computer, Stop, the role and ⋯. */
@@ -296,90 +292,6 @@ describe("thread control placement", () => {
     expect(markup).toMatch(/<textarea[^>]*disabled=""[^>]*aria-busy="true"/);
     expect(markup).not.toContain("Finish group setup");
   });
-  it("explains provider safety errors without offering an ineffective Retry", () => {
-    const markup = renderToStaticMarkup(createElement(ErrorRow, { message: "Blocked by our safety systems", onRetry: () => {} }));
-    expect(markup).toContain("Full access controls tool approvals, not provider safety checks");
-    expect(markup).not.toContain("<button");
-    expect(renderToStaticMarkup(createElement(ErrorRow, { message: "Network timeout", onRetry: () => {} }))).toContain("<button");
-  });
-  it("draws Retry and the next action as a small 24px ink pill, never a red outline", () => {
-    const retry = renderToStaticMarkup(createElement(ErrorRow, { message: "Network timeout", onRetry: () => {} }));
-    const action = renderToStaticMarkup(createElement(ErrorRow, { message: "Network timeout", action: { label: "Open", onClick: () => {} } }));
-    for (const markup of [retry, action]) {
-      expect(markup).toContain('class="ui-button ui-button-sm ui-button-pill border-transparent bg-ink/[0.06]');
-      expect(markup).not.toMatch(/border-danger|bg-danger/);
-    }
-  });
-  it("says in a few words that this computer can't be used, with the server's reason behind Copy details", () => {
-    const line = "Only the dusk bot app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.";
-    const markup = renderToStaticMarkup(createElement(ErrorRow, { message: line, action: { label: "Open screen", onClick: () => {} } }));
-    expect(markup).toContain("I can&#x27;t use this computer right now.");
-    expect(markup).toContain("data-error-details-copy");
-    expect(markup).not.toContain("Only the dusk bot app");
-    expect(markup).toContain(">Open screen</button>");
-  });
-  it("directs ChatGPT plan limits to usage settings rather than repeatedly retrying", () => {
-    const markup = renderToStaticMarkup(createElement(ErrorRow, { message: "ChatGPT plan usage limit reached (subscription_sharing_usage_limit_exceeded)", onRetry: () => {} }));
-    expect(markup).toContain("Manage usage");
-    expect(markup).toContain("https://chatgpt.com/settings/usage");
-    expect(markup).not.toContain(">Retry<");
-  });
-  it("sends a Codex usage limit to the account's Codex usage page, not Retry", () => {
-    const codex = { instanceId: "codex", driverKind: "codex", displayName: "Codex", snapshot: { state: "available", authenticated: true } } as unknown as InstanceInfo;
-    const limit = `${CODEX_USAGE_LIMIT_REACHED} This is OpenAI's limit, not your Dusk plan. It resets at 5:23 PM (UTC).`;
-    const markup = renderToStaticMarkup(createElement(FailedTurnRow, { tool: failedTurnTool(limit), engine: codex, onRetry: () => {} }));
-    expect(markup).toContain(">OpenAI hit its limit</span>");
-    expect(markup, "the provider's words stay in the logs").not.toContain("resets at 5:23 PM");
-    expect(markup).toContain(`href="${CODEX_USAGE_URL}"`);
-    expect(markup).toContain("Manage usage");
-    expect(markup).not.toContain("<button");
-  });
-  it("opens a signed-out engine's failed turn with one sentence and the sign-in, the CLI's words only in the logs", () => {
-    const claude = {
-      instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
-      snapshot: { state: "available", authenticated: false },
-      install: { command: { darwin: "x", linux: "x", win32: "x" }, signInCommand: "claude /login", server: { package: "@anthropic-ai/claude-code" } },
-      authentication: { method: "paste-code" },
-      models: { default: "sonnet", options: [] },
-    } as InstanceInfo;
-    const markup = renderToStaticMarkup(createElement(FailedTurnRow, { tool: { name: "error: Not logged in · Please run /login", ok: false, setup: true }, engine: claude, onRetry: () => {} }));
-    expect(markup).toContain(">Claude isn&#x27;t signed in yet. Sign in below, then send your message again.</span>");
-    expect(markup).toContain("Sign in to Claude</button>");
-    expect(markup).not.toContain("data-error-details-copy");
-    expect(markup).not.toContain("Please run /login");
-    expect(markup).not.toContain(">Retry<");
-    const update = { name: "error: Claude Code 2.1.268 does not support this model", ok: false, setup: true, claudeUpdate: true };
-    const row = renderToStaticMarkup(createElement(FailedTurnRow, { tool: update, engine: claude }));
-    expect(row).toContain(`>${activityPreview(update, claude).replaceAll("'", "&#x27;")}</span>`);
-    expect(row).not.toContain("2.1.268");
-    expect(row).not.toContain("isn&#x27;t signed in");
-    expect(activityPreview(update, claude), "a list says the card's plain line").toBe("This model needs a newer Claude Code. I can update Claude for you.");
-  });
-  it("opens a failed turn with a technical cause on one plain line, the engine's words only in the logs", () => {
-    const raw = 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}';
-    const markup = renderToStaticMarkup(createElement(FailedTurnRow, { tool: { name: `error: ${raw}`, ok: false }, engine: undefined, onRetry: () => {} }));
-    expect(markup).toContain(">Your AI is busy right now. Try again in a moment.</span>");
-    expect(markup).not.toContain("data-error-details-copy");
-    expect(markup).not.toContain("API Error: 529");
-    expect(markup).toContain(" Retry</button>");
-    const stalled = { name: "error: no activity for 10 minutes: the turn was stopped", ok: false };
-    const plain = renderToStaticMarkup(createElement(FailedTurnRow, { tool: stalled, engine: undefined }));
-    expect(plain).toContain(`>${activityPreview(stalled, undefined).replaceAll("'", "&#x27;")}</span>`);
-    expect(plain).not.toContain("no activity for 10 minutes");
-    expect(plain).not.toContain(">details</summary>");
-  });
-  it("offers to update Claude Code for a too-old install, or hands over the command", () => {
-    const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", snapshot: { state: "available", authenticated: true } } as InstanceInfo;
-    const markup = renderToStaticMarkup(createElement(ErrorRow, {
-      message: "API Error: 400 Claude Code 2.1.268 does not support this model; version 2.1.280 or newer is required.",
-      onRetry: () => {},
-      setupInstance: claude,
-      claudeUpdateInstance: claude,
-    }));
-    expect(markup).toContain("Update Claude for me");
-    expect(markup).toContain("I&#x27;ll do it myself");
-    expect(markup).not.toContain(">Retry<");
-  });
   it("updates only a local Claude Code engine from chat", () => {
     const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" } as InstanceInfo;
     expect(claudeUpdateTarget(claude)).toBe(claude);
@@ -456,43 +368,6 @@ describe("thread control placement", () => {
     }
   });
 
-  it("offers the matching macOS Settings and relaunch actions only for a named CUA permission failure", () => {
-    fixture.platform = "darwin";
-    fixture.localMessage = "Screen Recording required";
-    window.duskDesktop = { platform: "darwin", permOpenSettings: vi.fn(), relaunch: vi.fn() } as unknown as NonNullable<Window["duskDesktop"]>;
-    const screen = renderToStaticMarkup(createElement(ErrorRow, {
-      message: "dusk bot can't use this computer yet — embedded host failed: Screen Recording required. Relaunch dusk bot after granting any missing macOS permission.",
-    }));
-    expect(screen).toContain("Open Screen Recording settings");
-    expect(screen).toContain(">Relaunch Takodachi<");
-    expect(screen).not.toContain("Open Accessibility settings");
-    fixture.localMessage = "Accessibility required";
-    const accessibility = renderToStaticMarkup(createElement(ErrorRow, {
-      message: "dusk bot can't use this computer yet — Accessibility required",
-    }));
-    expect(accessibility).toContain("Open Accessibility settings");
-    expect(accessibility).not.toContain("Open Screen Recording settings");
-    expect(renderToStaticMarkup(createElement(ErrorRow, {
-      message: "dusk bot can't use this computer yet — Screen Recording required",
-    }))).not.toContain("Open Screen Recording settings");
-    expect(renderToStaticMarkup(createElement(ErrorRow, { message: "Network timeout" }))).not.toContain("Open Screen Recording settings");
-    // a copy run from source waits on CuaDriver's grant: name it, open its pane, check again instead of relaunching
-    fixture.localMessage = "Screen Recording required for CuaDriver; turn on CuaDriver in System Settings > Privacy & Security";
-    window.duskDesktop = { platform: "darwin", permOpenSettings: vi.fn(), relaunch: vi.fn(), localControl: { retry: vi.fn() } } as unknown as NonNullable<Window["duskDesktop"]>;
-    const helper = renderToStaticMarkup(createElement(ErrorRow, {
-      message: "dusk bot can't use this computer yet: Screen Recording required. Turn on CuaDriver in System Settings > Privacy & Security > Screen Recording; dusk bot notices by itself, no restart needed.",
-    }));
-    expect(helper).toContain("Turn on CuaDriver in System Settings");
-    expect(helper).toContain("Open Screen Recording settings");
-    expect(helper).toContain("Check again");
-    expect(helper).not.toContain("Relaunch");
-    fixture.localReasonCode = "remote-server";
-    expect(renderToStaticMarkup(createElement(ErrorRow, { message: "dusk bot can't use this computer yet — Screen Recording required" }))).not.toContain("Open Screen Recording settings");
-    fixture.localReasonCode = "cua-driver-unavailable";
-    fixture.platform = "other";
-    fixture.localMessage = "";
-    delete window.duskDesktop;
-  });
   it.each([
     "شغّل الاختبارات\nThen run typecheck\nوبعدها ارفع الفرع",
     "שלום עולם\nThen run typecheck\nתודה רבה",

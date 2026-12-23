@@ -63,11 +63,11 @@ const action = (name: string) => { const words = name.replace(/^EMAIL_/u, "").re
 type Verdict = { ok: true; rule: string } | { ok: false; text: string; rule: string };
 
 export function emailAccess(bot: EmailBot, name: string): Verdict {
-  if (!emailAllowedFor(bot)) return { ok: false, rule: `scope:${EMAIL_SLUG}:app`, text: connectorScopeRefusalText({ kind: "tools", invoked: name, names: [name] }, "app", bot.name, "Email", action(name)) };
+  if (!emailAllowedFor(bot)) return { ok: false, rule: `scope:${EMAIL_SLUG}:app`, text: connectorScopeRefusalText("app", bot.name, "Email", action(name)) };
   const verdict = evaluateConnectorTools([name], bot.connectorTools, [EMAIL_SLUG]);
   if (!verdict.allowed) return { ok: false, rule: `connectorTools.${EMAIL_SLUG}`, text: connectorRefusalText(verdict.denials) };
   const access = connectorAccessDecision(bot.connectorScopes, [{ slug: name }], [EMAIL_SLUG]);
-  if (!access.ok) return { ok: false, rule: `scope:${EMAIL_SLUG}:${access.reason}`, text: connectorScopeRefusalText({ kind: "tools", invoked: name, names: [name] }, access.reason, bot.name, "Email", action(name)) };
+  if (!access.ok) return { ok: false, rule: `scope:${EMAIL_SLUG}:${access.reason}`, text: connectorScopeRefusalText(access.reason, bot.name, "Email", action(name)) };
   return { ok: true, rule: verdict.legacy ? `scope:${EMAIL_SLUG}` : verdict.rule };
 }
 
@@ -113,10 +113,10 @@ export function createEmailHost(deps: EmailHostDeps) {
     }
   }
 
-  async function answered(args: Record<string, any>, mailbox: EmailAccount): Promise<EmailCardDetails["inReplyTo"]> {
-    if (!args.reply_to_uid) return undefined;
+  async function answered(args: Record<string, any>, mailbox: EmailAccount): Promise<{ inReplyToId?: string; inReplyTo?: string }> {
+    if (!args.reply_to_uid) return {};
     const { messageId, subject, from } = await run.readMessage(mailbox, service.guard, { mailbox: args.mailbox || "INBOX", uid: args.reply_to_uid });
-    return { ...(messageId ? { id: messageId } : {}), shown: [subject, from].filter(Boolean).join(" · ") };
+    return { inReplyToId: messageId, inReplyTo: [subject, from].filter(Boolean).join(" · ") };
   }
 
   function send(args: Record<string, any>, mailbox: EmailAccount, files: MailFile[], inReplyTo: string | undefined) {
@@ -136,8 +136,8 @@ export function createEmailHost(deps: EmailHostDeps) {
       const bot = deps.bot(email.botId);
       const access = bot && emailAccess(bot, email.call.slug);
       if (!access?.ok) return { outcome: "failed", reason: access?.text ?? "This bot no longer exists." };
-      const mailbox = service.store.get(email.review?.from ?? "");
-      if (!mailbox || !allowedHere()) return { outcome: "failed", reason: `The mailbox ${email.review?.from} is not connected any more.` };
+      const mailbox = service.store.get(email.ownMailbox ?? "");
+      if (!mailbox || !allowedHere()) return { outcome: "failed", reason: `The mailbox ${email.ownMailbox} is not connected any more.` };
       try {
         const sent = await send(email.call.arguments as Record<string, unknown>, mailbox, files, email.inReplyToId);
         return { outcome: "sent", messageId: sent.messageId, refused: sent.rejected };
@@ -182,24 +182,26 @@ export function createEmailHost(deps: EmailHostDeps) {
       const mailbox = account(args.account);
       if ("content" in mailbox) return mailbox;
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
-      let files: MailFile[] = [], inReplyTo: EmailCardDetails["inReplyTo"];
+      let files: MailFile[] = [], inReplyToId: string | undefined;
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
       else {
         if (![args.to, args.cc, args.bcc].some(Boolean)) return emailError("Say who it goes to, in to, cc or bcc.");
         const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), boxUploadsDir(deps.dataDir, capability.botId, capability.threadId)]);
         if (!attached.ok) return emailError(attached.error);
         const active = () => { try { assertActive(); return true; } catch { return false; } };
-        try { inReplyTo = await answered(args, mailbox); } catch (error) { return emailError(failureOf(error, mailbox).message); }
-        const mail = { app: mailbox.address, from: mailbox.address, inReplyTo, files: attached.files };
+        let answers: Awaited<ReturnType<typeof answered>>;
+        try { answers = await answered(args, mailbox); } catch (error) { return emailError(failureOf(error, mailbox).message); }
+        inReplyToId = answers.inReplyToId;
+        const mail = { files: attached.files, ownMailbox: mailbox.address, inReplyToId, reviewOverrides: { app: mailbox.address, from: mailbox.address, ...(answers.inReplyTo ? { inReplyTo: answers.inReplyTo } : {}) } };
         const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mail, active });
         if (!review.ok) return review.waits ? { content: [{ type: "text", text: review.text }] } : emailError(review.text);
         const read = readUnchanged(attached.files);
-        if ("changed" in read) return emailError(`${read.changed} changed while this email was being sent. Nothing was sent; send it again.`);
+        if ("problem" in read) return emailError(`${read.problem.what} ${read.problem.kind === "gone" ? "was removed" : "changed"} while this email was being sent. Nothing was sent; send it again.`);
         files = read.files;
       }
       let result: EmailToolResult;
       try {
-        result = await call(name, args, mailbox, files, inReplyTo?.id, capability);
+        result = await call(name, args, mailbox, files, inReplyToId, capability);
       } catch (error) {
         const failed = failureOf(error, mailbox);
         return emailError(failed.code === "password"

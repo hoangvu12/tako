@@ -1,5 +1,6 @@
 // An email a bot is about to send through a connected app, as the person reviews it on the "Send this email?" card,
 // and the edits they make there before tapping Send.
+import { appMailOf, editedAppMail } from "./app-mail.ts";
 import { isOutboundTool, type ConnectorCall, type SendResult } from "./outbound.ts";
 
 export interface EmailFile {
@@ -23,61 +24,14 @@ export interface EmailReview {
   inReplyTo?: string;
   /** A reply in an existing conversation. */
   reply?: boolean;
+  toEveryone?: true;
   /** A saved draft sent by id, read from the mailbox: it goes out as saved, so the card offers no Edit. */
   draft?: true;
 }
 
-export function gmailDraftIdOf(call: ConnectorCall): string | null {
-  if (slugOf(call.slug) !== "GMAIL_SEND_DRAFT") return null;
-  const id = isRecord(call.arguments) ? call.arguments.draft_id : undefined;
-  return typeof id === "string" && id.trim() ? id.trim() : null;
-}
-
-const headerOf = (headers: unknown, name: string): string | undefined => Array.isArray(headers)
-  ? headers.find((header) => header && typeof header === "object" && String((header as { name?: unknown }).name).toLowerCase() === name)?.value
-  : undefined;
-
-function decodeBase64Url(data: string): string {
-  try { return new TextDecoder().decode(Uint8Array.from(atob(data.replace(/-/gu, "+").replace(/_/gu, "/")), (char) => char.charCodeAt(0))); } catch { return ""; }
-}
-
-/** The text/plain part of a Gmail message payload, else its first text part with tags dropped. */
-function partText(payload: unknown, mime: "text/plain" | "text/html", depth = 0): string {
-  if (!payload || typeof payload !== "object" || depth > 6) return "";
-  const part = payload as { mimeType?: unknown; body?: { data?: unknown }; parts?: unknown };
-  if (part.mimeType === mime && typeof part.body?.data === "string") return decodeBase64Url(part.body.data);
-  for (const child of Array.isArray(part.parts) ? part.parts : []) { const text = partText(child, mime, depth + 1); if (text) return text; }
-  return "";
-}
-
-const payloadText = (payload: unknown) =>
-  partText(payload, "text/plain") || partText(payload, "text/html").replace(/<[^>]+>/gu, " ").replace(/[ \t]+/gu, " ").trim();
-
-/** A Gmail draft as Composio's GMAIL_GET_DRAFT returns it, in either of its shapes (the API's message payload, or the
- * flattened fields), as the review card shows it; null when it holds no text. */
-export function draftReviewOf(value: unknown): EmailReview | null {
-  let found: EmailReview | null = null;
-  const visit = (node: unknown, depth: number) => {
-    if (found || !node || typeof node !== "object" || depth > 8) return;
-    const record = node as Record<string, unknown>;
-    const payload = record.payload as { headers?: unknown } | undefined;
-    const headers = payload?.headers;
-    const body = typeof record.messageText === "string" ? record.messageText : payload ? payloadText(payload) : "";
-    if (body.trim()) {
-      const to = addressList(headerOf(headers, "to") ?? record.to ?? record.recipient_email ?? record.recipients);
-      const cc = addressList(headerOf(headers, "cc") ?? record.cc);
-      const subject = String(headerOf(headers, "subject") ?? record.subject ?? "");
-      found = { app: "Gmail", to, ...(cc.length ? { cc } : {}), subject, body: body.slice(0, MAX_DRAFT_BODY), draft: true };
-      return;
-    }
-    for (const child of Object.values(record)) visit(child, depth + 1);
-  };
-  visit(value, 0);
-  return found;
-}
-
 /** Why an approved email came back to its card with nothing sent. */
-export type EmailProblem = { kind: "changed"; what: string } | { kind: "failed"; reason: string };
+export type EmailProblem = EmailFileProblem | { kind: "failed"; reason: string };
+export type EmailFileProblem = { kind: "changed" | "gone"; what: string };
 
 /** On a card that holds an email waiting on the person: who it goes to, its subject and its whole text, editable before Send. */
 export interface EmailCardField {
@@ -129,7 +83,6 @@ const SENDS = /(?:^|_)(?:SEND|REPLY|RESPOND|FORWARD|BROADCAST)(?:_|$)/u;
 const NOT_MAIL = /CALENDAR|EVENT|MEETING|(?:^|_)CREATE_(?:\w+_)?DRAFT/u;
 const MAIL_IN_CODE = /(?:MAIL|OUTLOOK)\w*_(?:SEND|REPLY|FORWARD)|(?:messages|drafts)\/send|send_?mail|messages\/[^"'\s]+\/(?:reply|forward)/iu;
 
-const MAX_DRAFT_BODY = 20_000;
 const MAX_BODY = 200_000;
 const MAX_SUBJECT = 500;
 const MAX_RECIPIENTS = 50;
@@ -137,7 +90,7 @@ const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-function addressList(value: unknown): string[] {
+export function addressList(value: unknown): string[] {
   const parts = Array.isArray(value) ? value : typeof value === "string" ? value.split(/[,;]/u) : [];
   return parts.flatMap((part) => (typeof part === "string" && part.trim() ? [part.trim()] : []));
 }
@@ -155,6 +108,7 @@ function filesIn(value: unknown): EmailFile[] | null {
 }
 
 export function mailOf(call: ConnectorCall): { review: EmailReview | null } | null {
+  if (call.app) return appMailOf(call);
   const slug = slugOf(call.slug);
   const fields = SLUGS[slug];
   if (fields) return { review: reviewOf(fields, call.arguments) };
@@ -202,6 +156,7 @@ export function normalizeEmailEdits(value: unknown): EmailEdits | null {
 
 /** The arguments the send goes out with once the person's edits are in, written where that app reads them. */
 export function editedEmailArguments(call: ConnectorCall, edits: EmailEdits): Record<string, unknown> | null {
+  if (call.app) return editedAppMail(call, edits);
   const fields = SLUGS[slugOf(call.slug)];
   if (!fields || !isRecord(call.arguments)) return null;
   const next: Record<string, unknown> = { ...call.arguments };

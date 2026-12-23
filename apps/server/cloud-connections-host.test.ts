@@ -18,7 +18,7 @@ function host() {
   const dir = temp();
   const config = { mcpServers: { linear: { type: "http", url: LINEAR, headers: {}, enabled: true }, dodo: { command: "npx", args: ["dodo"], env: {}, enabled: true } } } as unknown as AppConfig;
   const mcpOAuth = new McpOAuthManager({ file: join(dir, "mcp-oauth.json") });
-  const connections = createCloudConnectionsHost({ config: () => config, mcpOAuth, vaultSecrets: () => [] });
+  const connections = createCloudConnectionsHost({ config: () => config, mcpOAuth, vaultSecrets: () => [], connectedApps: async () => [] });
   return { connections, mcpOAuth };
 }
 

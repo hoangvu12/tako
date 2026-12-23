@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import { failedTurnCause } from "@/lib/failed-turn";
-import { isStatusActivity } from "@/lib/activity-runs";
+import { isLineOfItsOwn, isStatusActivity } from "@/lib/activity-runs";
 import { peerLine, peerRequest } from "@/lib/peer-message";
 import { localDay } from "@/lib/transcript-derivations";
 import type { TranscriptItem } from "@/lib/activity-runs";
@@ -78,14 +78,11 @@ export function isBotTextRow(message: Message, botId: string): boolean {
   return bubbleGroup(message, botId) === "bot";
 }
 
-/** A transcript row that draws nothing: a reaction, Dusk's follow-up (drawn under its intro), a failed reply, a work
- * summary (advanced mode's turn line carries its trace), or a tool step while tool calls are hidden. */
 export function quietRow(message: Message, showToolCalls: boolean): boolean {
   if (message.reaction || message.helperFollowup || message.forModel) return true;
   if (message.kind === "digest") return true;
-  if (message.kind !== "activity" || message.botJob || message.opened || message.event) return false;
-  // a reply that never came is said in the card above the composer, not in the chat
-  if (message.tool && failedTurnCause(message.tool.name) !== null) return !message.tool.partial;
+  if (message.kind !== "activity" || isLineOfItsOwn(message)) return false;
+  if (message.tool && failedTurnCause(message.tool.name) !== null) return !message.tool.partial || Boolean(message.tool.owned);
   if (showToolCalls) return false;
   if (message.dataResult || message.threadRef || message.relay || isStatusActivity(message)) return false;
   return true;

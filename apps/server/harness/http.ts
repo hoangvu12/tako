@@ -35,6 +35,24 @@ export function json(res: ServerResponse, status: number, body: unknown) {
   res.end(data);
 }
 
+/** Answers JSON however long the work takes: a caller on Node's fetch (undici 7.29) gives up after 300 s without a byte. */
+export async function jsonWhenReady(res: ServerResponse, work: Promise<unknown>): Promise<void> {
+  const keepOpen = setInterval(() => {
+    if (!res.headersSent) res.writeHead(200, { "content-type": "application/json" });
+    res.write(" ");
+  }, 60_000);
+  try {
+    const body = await work;
+    if (!res.headersSent) return json(res, 200, body);
+    res.end(JSON.stringify(jsonHooks.get(res)?.(body) ?? body));
+  } catch (error) {
+    if (!res.headersSent) throw error;
+    res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+  } finally {
+    clearInterval(keepOpen);
+  }
+}
+
 const peekedBodies = new WeakMap<IncomingMessage, Buffer>();
 
 export async function peekBody(req: IncomingMessage, limit = 1_000_000): Promise<Buffer> {

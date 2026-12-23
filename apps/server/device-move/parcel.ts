@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { ACCOUNT_ID } from "../connector-account-pick.ts";
-import { readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
+import { ACCOUNT_ID, readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";

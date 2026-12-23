@@ -88,7 +88,7 @@ describe("a turn's Email tools", () => {
       return { ok: false, waits: true, text: "It waits for the person." };
     });
     expect(await call("EMAIL_SEND_MESSAGE", { to: ["a@b.example"], subject: "Re: Lunch", text: "Yes", reply_to_uid: 9 })).toEqual({ content: [{ type: "text", text: "It waits for the person." }] });
-    expect(asked).toEqual([{ app: "me@shop.example", from: "me@shop.example", inReplyTo: { id: "<9@x>", shown: "Lunch · ana@example.com" }, files: [] }]);
+    expect(asked).toEqual([{ files: [], ownMailbox: "me@shop.example", inReplyToId: "<9@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example", inReplyTo: "Lunch · ana@example.com" } }]);
     expect(sent).toBe(0);
     expect(rows).toEqual([]);
   });
@@ -112,7 +112,7 @@ describe("a turn's Email tools", () => {
   });
 
   const approved = (more: Partial<CardEmail> = {}): CardEmail => ({
-    requestId: "r1", botId: "b1", threadId: "t1", messageId: "m1", files: [], revision: 1, edited: false, state: "sending", inReplyToId: "<9@x>",
+    requestId: "r1", botId: "b1", threadId: "t1", messageId: "m1", files: [], revision: 1, edited: false, state: "sending", ownMailbox: "me@shop.example", inReplyToId: "<9@x>",
     call: { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["a@b.example"], subject: "Hi", text: "Body" } }, review: { app: "me@shop.example", from: "me@shop.example", to: ["a@b.example"], subject: "Hi", body: "Body" }, ...more,
   });
   const FILES = [{ name: "plan.pdf", bytes: new Uint8Array([1, 2]) }];
@@ -123,6 +123,7 @@ describe("a turn's Email tools", () => {
     const { host } = await fixture({ sendMessage: (async (account: { address: string }, _g: unknown, input: unknown) => { sent.push(account.address, input); return { messageId: "<1@x>", accepted: ["a@b.example"], rejected: ["c@d.example"], filed: true }; }) as never });
     expect(await host.sendApproved(approved(), FILES)).toEqual({ outcome: "sent", messageId: "<1@x>", refused: ["c@d.example"] });
     expect(sent).toEqual(["me@shop.example", { to: ["a@b.example"], subject: "Hi", text: "Body", inReplyTo: "<9@x>", attachments: FILES }]);
+    expect(await host.sendApproved(approved({ review: null }), []), "one the card couldn't show field by field").toMatchObject({ outcome: "sent" });
     expect(await outcome(async () => { throw new EmailError("refused", "Mailbox full."); })).toEqual({ outcome: "failed", reason: "Mailbox full." });
     expect(await outcome(async () => { throw new EmailError("maybe-sent", "It may have gone out."); })).toMatchObject({ outcome: "unknown" });
   });
@@ -135,7 +136,7 @@ describe("a turn's Email tools", () => {
     const other = await fixture(run);
     expect(await gone.host.sendApproved(approved(), [])).toMatchObject({ outcome: "failed" });
     expect(await reader.host.sendApproved(approved(), [])).toMatchObject({ outcome: "failed" });
-    expect(await other.host.sendApproved(approved({ review: { ...approved().review!, from: "old@shop.example" } }), [])).toEqual({ outcome: "failed", reason: "The mailbox old@shop.example is not connected any more." });
+    expect(await other.host.sendApproved(approved({ ownMailbox: "old@shop.example" }), [])).toEqual({ outcome: "failed", reason: "The mailbox old@shop.example is not connected any more." });
     expect(sent).toBe(0);
   });
 

@@ -119,10 +119,6 @@
             },
             "description": "Full paths of files to send along (up to 10). The other bot gets its own copy."
           },
-          "reason": {
-            "type": "string",
-            "description": "Optional: why, for the person (shown as a chip)."
-          },
           "in_my_folder": {
             "type": "boolean",
             "description": "Default true."

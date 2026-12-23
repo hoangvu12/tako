@@ -55,14 +55,12 @@ describe("McpToolHints", () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
-  it("reads dusk bot's own api_request by its method, and its own app servers by their known reads", () => {
+  it("reads dusk bot's own api_request by its method", () => {
     const h = new McpToolHints({ list: async () => [] });
     const api = { type: "http" as const, url: "http://127.0.0.1:1/api/app-tokens/mcp/0123456789abcdef", headers: {} };
     expect(h.readsOnly({ server: "stripe", tool: "api_request", spec: api, apiServer: true, facts: { method: "GET" } })).toBe(true);
     expect(h.readsOnly({ server: "stripe", tool: "api_request", spec: api, apiServer: true, facts: { method: "POST" } })).toBe(false);
     expect(h.readsOnly({ server: "stripe", tool: "api_request", spec: api, apiServer: true })).toBe(false);
-    expect(h.readsOnly({ server: "composio", tool: "GMAIL_FETCH_EMAILS", spec: {} })).toBe(true);
-    expect(h.readsOnly({ server: "composio", tool: "GMAIL_SEND_EMAIL", spec: {} })).toBe(false);
   });
 });
 

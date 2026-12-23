@@ -33,39 +33,30 @@ function folderClause(cwd: string | undefined): string {
 export type SetupConnectedApps =
   | { state: "available" }
   | { state: "off"; noTools: boolean }
-  | { state: "not-configured"; host: "server" | "desktop" }
   | { state: "unsupported" };
 
 export function connectedAppsForSetup(input: {
   mounted: boolean;
   engine: boolean;
-  configured: boolean;
   enabled: boolean;
   grants: Record<string, unknown> | undefined;
-  host: "server" | "desktop";
 }): SetupConnectedApps {
   const noTools = input.grants !== undefined && Object.keys(input.grants).length === 0;
   if (input.mounted && !noTools) return { state: "available" };
-  if (!input.engine) return { state: "unsupported" };
-  if (!input.configured) return { state: "not-configured", host: input.host };
-  if (!input.enabled || noTools) return { state: "off", noTools };
-  return { state: "not-configured", host: input.host };
+  if (!input.engine || (input.enabled && !noTools)) return { state: "unsupported" };
+  return { state: "off", noTools };
 }
 
 const NO_APP = "so you cannot connect an app such as Gmail yourself. If the job needs one,";
-const KEY_PLACE = "Composio project key in Settings → Models → API keys, under Apps and tools";
 
 function connectedAppsClause(apps: SetupConnectedApps): string {
   switch (apps.state) {
     case "available":
-      return " Connect each app or account the job needs, such as Gmail, Slack or Notion, yourself rather than sending the user to settings: in this same turn, even with questions still open, make COMPOSIO_MANAGE_CONNECTIONS for its toolkit (for example gmail) your last tool call. The user gets a Connect card in this chat; end the turn there, and you continue automatically once it is connected.";
+      return " Connect each app or account the job needs, such as Gmail, Slack or Notion, yourself rather than sending the user to settings: in this same turn, even with questions still open, make a connect_apps call for it your last tool call. The user gets a Connect card in this chat; end the turn there, and you continue automatically once it is connected.";
     case "off":
       return apps.noTools
         ? ` You have no connected-app tools, ${NO_APP} ask the user to open your settings → Access → Connected apps, turn it on, connect the app with Connect an app…, and give you its tools.`
         : ` Connected apps are switched off for you, ${NO_APP} ask the user to turn on Connected apps in your settings under Access, then tell you to go on; you can start the connection after that.`;
-    case "not-configured":
-      if (apps.host === "desktop") return ` Connected apps are not answering right now, ${NO_APP} say so in one sentence: restarting Takodachi usually brings them back, or they can add their own ${KEY_PLACE}.`;
-      return ` Connected apps are not set up here, ${NO_APP} say so in one sentence: they are set up by adding a ${KEY_PLACE}.`;
     case "unsupported":
       return ` Your current model cannot use connected apps, ${NO_APP} say so in one sentence.`;
   }

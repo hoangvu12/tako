@@ -4,6 +4,7 @@
 // unless the bot has a rule of its own. A read-and-draft routine run never
 // reaches them: the relay refuses every send there. Shared by the harness (which
 // enforces it) and the app.
+import type { AppCallTarget } from "./connected-apps.ts";
 import { isConnectedAppsServer } from "./own-apps.ts";
 import { isPurchaseTool } from "./purchase.ts";
 
@@ -135,7 +136,8 @@ export function reviewsEmail(bot: { emailReview?: boolean; outbound?: OutboundPo
 export interface ConnectorCall {
   slug: string;
   arguments?: unknown;
-  app?: { id: string; action: string; label: string; effect: "read" | "write" | "delete"; account: string; version: string; address?: string };
+  /** Set for an action of a connected app, from the list of apps: never from what the bot sent. */
+  app?: AppCallTarget;
 }
 
 /** What became of a send the person approved. `unknown`: it may have gone out, and only the app or mailbox can tell. */

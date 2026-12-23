@@ -4,6 +4,7 @@ import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { escapeNotes } from "../peer-provenance.ts";
 import type { Message, Store } from "../store.ts";
+import { openedFrom } from "./opened-from.ts";
 import { CARD_ROWS } from "./person-waits.ts";
 
 const WHY_MAX = 2_000;
@@ -25,9 +26,13 @@ export interface JobLinesDeps {
 
 const onceTurnParked = setImmediate;
 
+const withoutLabel = ({ botId, threadId, messageId }: NonNullable<WireBotJob["at"]>): NonNullable<WireBotJob["at"]> => ({ botId, threadId, messageId });
+
 type Part = Extract<NonNullable<Message["jobPart"]>["part"], "request" | "change">;
 
 const ENDED: ReadonlySet<WireBotJob["state"]> = new Set(["replied", "failed", "withheld", "stopped"]);
+
+const hasEnded = (shown: WireBotJob, now: WireBotJob): boolean => ENDED.has(shown.state) && (shown.state !== "stopped" || now.state === "stopped");
 
 export const jobTitle = (job: Pick<HandoffView, "title" | "text">): string =>
   job.title ?? redactSecretsInText(job.text).replace(/\s+/g, " ").trim().slice(0, 60);
@@ -62,7 +67,7 @@ export function createJobLines(deps: JobLinesDeps) {
     for (const threadId of [...(job.status === "waiting" && (job.question !== undefined || job.cards?.length) ? [job.threadId] : []), ...threadsOf(job)]) {
       const rows = store.activePath(threadId).filter((row) => !row.jobPart || row.jobPart.id === job.id || job.cards?.includes(row.id));
       const wait = openPersonWait(rows);
-      if (wait) return { state: wait.kind === "approval" || wait.kind === "review" ? "needs-ok" : "needs-answer", at: { botId: job.botId, threadId, messageId: wait.messageId } };
+      if (wait) return { state: wait.kind === "approval" || wait.kind === "review" ? "needs-ok" : "needs-answer", at: { botId: job.botId, threadId, messageId: wait.messageId, label: redactSecretsInText(wait.label).slice(0, WHY_MAX) } };
     }
     return undefined;
   }
@@ -81,7 +86,7 @@ export function createJobLines(deps: JobLinesDeps) {
   function put(threadId: string, line: WireBotJob): boolean {
     const shown = store.messagesFor(threadId).findLast((row) => row.botJob?.id === line.id && row.botJob.side === line.side);
     if (!shown) store.appendMessage(threadId, { role: "bot", kind: "activity", botJob: line });
-    else if (ENDED.has(shown.botJob!.state) || JSON.stringify(shown.botJob) === JSON.stringify(line)) return false;
+    else if (hasEnded(shown.botJob!, line) || JSON.stringify(shown.botJob) === JSON.stringify(line)) return false;
     else store.patchMessage(threadId, shown.id, { botJob: line });
     return true;
   }
@@ -96,7 +101,7 @@ export function createJobLines(deps: JobLinesDeps) {
     }
     const { botId, threadId, device } = job.requester;
     if (!device && store.taskByThread(botId!, threadId!)) {
-      const news = put(threadId!, { ...line, side: "asked", peer: worker(job) });
+      const news = put(threadId!, { ...line, ...(state.at ? { at: withoutLabel(state.at) } : {}), side: "asked", peer: worker(job) });
       if (news && state.at) store.patchTask(botId!, threadId!, { unread: true });
     }
     const main = job.runsOnDevice || outside(job) ? undefined : deps.mainThread(job.botId);
@@ -104,15 +109,10 @@ export function createJobLines(deps: JobLinesDeps) {
   }
 
   function jobIn(threadId: string): HandoffView | undefined {
-    const bot = store.botByThread(threadId);
     const active = deps.active();
-    const seen = new Set<string>();
-    for (let at: string | undefined = threadId; bot && at && !seen.has(at);) {
-      seen.add(at);
-      const task = store.taskByThread(bot.id, at);
-      const job = active.find((one) => one.id === task?.openedBy?.delegationId || (one.job && one.threadId === at && one.status === "running"));
+    for (const { threadId: at, openedBy } of openedFrom(store, threadId)) {
+      const job = active.find((one) => one.id === openedBy?.delegationId || (one.job && one.threadId === at && one.status === "running"));
       if (job) return job;
-      at = task?.openedBy?.threadId ?? task?.parent?.threadId;
     }
     return undefined;
   }
@@ -125,6 +125,9 @@ export function createJobLines(deps: JobLinesDeps) {
     });
   });
 
+  const postAnswer = (job: HandoffView, text: string, attachments: NonNullable<Message["attachments"]> = []): Message =>
+    store.appendMessage(job.threadId, { role: "bot", kind: "text", text, turnTerminal: true, jobPart: { id: job.id, part: "answer" }, ...(attachments.length ? { attachments } : {}) });
+
   return {
     sync,
     needs,
@@ -136,14 +139,13 @@ export function createJobLines(deps: JobLinesDeps) {
         ...(message.passedOn?.length ? { passedOn: message.passedOn } : {}), ...(message.steered ? { steered: true } : {}) });
     },
 
-    answeredFrom(job: HandoffView, text: string, attachments: NonNullable<Message["attachments"]>): void {
-      store.appendMessage(job.threadId, { role: "bot", kind: "text", text, turnTerminal: true, jobPart: { id: job.id, part: "answer" }, ...(attachments.length ? { attachments } : {}) });
-    },
+    postAnswer,
 
     markAnswer(job: HandoffView): Message | undefined {
       const since = job.startedAt ?? job.createdAt;
       const reply = store.activePath(job.threadId).findLast((row) => row.role === "bot" && row.kind === "text" && row.turnTerminal && row.at >= since);
-      return reply && !reply.jobPart ? store.patchMessage(job.threadId, reply.id, { jobPart: { id: job.id, part: "answer" } }) ?? undefined : reply;
+      if (!reply) return job.result ? postAnswer(job, job.result) : undefined;
+      return reply.jobPart ? reply : store.patchMessage(job.threadId, reply.id, { jobPart: { id: job.id, part: "answer" } }) ?? undefined;
     },
 
     stopped(job: HandoffView): void {

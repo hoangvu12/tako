@@ -1,6 +1,7 @@
+import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
 import { DECLINED_BEFORE, declinedBefore, sendKey } from "../../packages/shared/declined-sends.ts";
 
-import { editedEmailArguments, editedEmailReview, emailText, gmailDraftIdOf, mailOf, type EmailEdits, type EmailReview } from "../../packages/shared/email-review.ts";
+import { mailOf, type EmailReview } from "../../packages/shared/email-review.ts";
 import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../../packages/shared/message-review.ts";
 import type { ConnectorCall, SendResult } from "../../packages/shared/outbound.ts";
 import { DEFAULT_OUTBOUND_POLICY, OUTBOUND_DEFAULT_CAP, reviewsEmail } from "../../packages/shared/outbound.ts";
@@ -14,7 +15,7 @@ import type { EmailCards } from "./email/cards.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
 import type { OutboundCounts } from "./outbound-counts.ts";
-import type { CardEdits, OutboundRequestService } from "./outbound-requests.ts";
+import type { OutboundRequestService } from "./outbound-requests.ts";
 import { outboundCard } from "./outbound-requests.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
@@ -39,18 +40,23 @@ export interface OutboundHoldDeps {
 
 export type OutboundHoldAnswer = { ok: true; approved: boolean; approvedCardId?: string } | { ok: false; text: string; waits?: true };
 
-export interface EmailCardDetails { app?: string; from?: string; inReplyTo?: { id?: string; shown: string }; files: Attachment[] }
+export interface EmailCardDetails {
+  files: Attachment[];
+  ownMailbox?: string;
+  reviewOverrides?: Partial<EmailReview>;
+  savedDraft?: EmailReview;
+  inReplyToId?: string;
+}
 
 export const CONFIRM_PURCHASE_TOOL = "confirm_purchase";
 const PURCHASE_TITLE = serverLine(undefined, "server.purchase.title");
 const PURCHASE_OPTIONS = ["Confirm purchase", "Cancel"];
-const EMAIL_TITLE = serverLine(undefined, "server.emailReview.title");
-const EMAIL_OPTIONS = ["Send email", "Don't send"];
 const MESSAGE_TITLE = serverLine(undefined, "server.messageReview.title");
 const POST_TITLE = serverLine(undefined, "server.messageReview.postTitle");
 const MESSAGE_OPTIONS = ["Send", "Don't send"];
 const POST_OPTIONS = ["Post", "Don't send"];
 const SEND_TITLE = "Send on your behalf?";
+const TURN_ENDED = "Takodachi did not send this: the work that asked for it had already ended.";
 export const EMAIL_ALONE = "Takodachi did not run this call: an email goes out in a call of its own, so the person can read each one. Send each email in its own call, and make the other calls separately.";
 export const APP_PURCHASE_REFUSAL = "Takodachi did not do this: it buys, books, subscribes or pays, which needs the person's confirmation first. Call confirm_purchase with the order summary (items and quantities, total with shipping, masked payment method, delivery address, expected delivery; a total of Free when nothing is paid). It shows the person a card and waits for their tap; once they confirm, make this call again, once. If they cancel, do not buy.";
 
@@ -58,8 +64,8 @@ type Sending = { kind: "purchase" } | { kind: "email"; review: EmailReview | nul
 
 function sendingOf(calls: ConnectorCall[], nonSendingCalls = 0): Sending {
   const mail = calls.map(mailOf).find((one) => one !== null);
-  if (mail) return calls.length + nonSendingCalls > 1 ? { kind: "email-with-other-calls" } : { kind: "email", ...mail };
-  if (calls.some((call) => isPurchaseTool(call.slug))) return { kind: "purchase" };
+  if (mail) return calls.length + nonSendingCalls > 1 ? { kind: "email-with-other-calls" } : { kind: "email", review: mail.review };
+  if (calls.some((call) => call.app ? buysWithApp(call as AppCall) : isPurchaseTool(call.slug))) return { kind: "purchase" };
   const message = messageReviewOf(calls);
   return message ? { kind: "message", message } : { kind: "send" };
 }
@@ -84,17 +90,14 @@ function messageText(message: MessageReview): string {
   return `${message.to ? `To ${message.to}\n\n` : ""}${message.text}`;
 }
 
-type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "email" | "messageReview" | "purchase" | "send"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
-type Asked = { ok: true; messageId: string; edits: CardEdits | null } | { ok: false; text: string };
+type CardInput = Pick<OptionCardData, "title" | "subtitle" | "options" | "messageReview" | "purchase" | "send"> & { outboundRequest: NonNullable<OptionCardData["outboundRequest"]> };
+type Asked = { ok: true; messageId: string; edits: MessageEdits | null } | { ok: false; text: string };
 
 export interface OutboundHold {
-  /** A send spends the day's allowance (Full access with no rule of its own, or "allow") or waits on the "Send on your behalf?" card. `fullAccess`: the turn runs at Full access.
-   * An email the person edited on its card before Send goes out as edited: its call's arguments are rewritten in place. */
+  /** A send spends the day's allowance (Full access with no rule of its own, or "allow") or waits on the "Send on your behalf?" card. `fullAccess`: the turn runs at Full access. */
   hold(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; active: () => boolean;
     nonSendingCalls?: number;
-    /** Reads a Gmail draft sent by id, so its card shows the text that goes out; null when it cannot be read. */
-    readDraft?: (draftId: string) => Promise<EmailReview | null>;
-    mail?: EmailCardDetails }): Promise<OutboundHoldAnswer>;
+    emailDetails?: () => Promise<EmailCardDetails> }): Promise<OutboundHoldAnswer>;
   /** At dispatch time: a send with an allowance reserves against its cap; otherwise the hold must have been approved. Throws the refusal text. */
   reserve(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; approved: boolean }): void;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
@@ -115,7 +118,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   async function askOnCard(bot: OutboundHoldBot, threadId: string, tool: string, summary: string, active: () => boolean, input: CardInput): Promise<Asked> {
-    const held = outboundRequests.open({ botId: bot.id, threadId, tool, timeoutMs: holdMs, reviews: input.messageReview ? "message" : "email" });
+    const held = outboundRequests.open({ botId: bot.id, threadId, tool, timeoutMs: holdMs });
     const card = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
@@ -128,7 +131,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     if (store.taskByThread(bot.id, threadId)?.busy) {
       store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     }
-    if (!input.email) notify(buildNotification("approval", bot, threadId, input.title === SEND_TITLE ? summary : `${input.title}\n${input.subtitle}`, { avatarUrl: bot.avatarUrl }));
+    notify(buildNotification("approval", bot, threadId, input.title === SEND_TITLE ? summary : `${input.title}\n${input.subtitle}`, { avatarUrl: bot.avatarUrl }));
     const answer = await held.answer;
     const edits = outboundRequests.edits(held.requestId);
     outboundRequests.forget(held.requestId);
@@ -160,7 +163,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   /** The person's edits, written into the call that goes out and onto the card that stays in the chat. */
-  function applyEdits(threadId: string, messageId: string, call: ConnectorCall, edited: Record<string, unknown> | null, shown: Pick<OptionCardData, "email" | "messageReview" | "subtitle">): void {
+  function applyEdits(threadId: string, messageId: string, call: ConnectorCall, edited: Record<string, unknown> | null, shown: Pick<OptionCardData, "messageReview" | "subtitle">): void {
     if (!edited) return;
     const args = call.arguments as Record<string, unknown>;
     for (const key of Object.keys(args)) if (!(key in edited)) delete args[key];
@@ -169,7 +172,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, readDraft, mail }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, emailDetails }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
@@ -206,20 +209,16 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         }
         return { ok: true, approved: false };
       }
-      if (ask.kind === "email" && mail) {
-        const { app, from, inReplyTo, files } = mail;
-        const review = ask.review && { ...ask.review, ...(app ? { app } : {}), ...(from ? { from } : {}), ...(inReplyTo ? { inReplyTo: inReplyTo.shown } : {}), ...(files.length ? { files: files.map(({ filename, size }) => ({ name: filename, size })) } : {}) };
-        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review, files, inReplyToId: inReplyTo?.id }) };
+      if (ask.kind === "email") {
+        const { files, ownMailbox, reviewOverrides, savedDraft, inReplyToId } = await emailDetails?.() ?? { files: [] };
+        if (!active()) return refuseOutbound(TURN_ENDED);
+        const review = ask.review ? { ...ask.review, ...reviewOverrides } : savedDraft ?? null;
+        const sized = review && files.length ? { ...review, files: files.map(({ filename, size }, index) => ({ name: review.files?.[index]?.name ?? filename, size })) } : review;
+        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId }) };
       }
       const outboundRequest = { tool: outboundTool, app, calls };
-      const draftId = ask.kind === "email" ? gmailDraftIdOf(outboundCalls[0]!) : null;
-      const draft = draftId ? await readDraft?.(draftId).catch(() => null) ?? null : null;
-      const reviewed = ask.kind === "email" ? ask.review : null;
-      const email = reviewed ?? (draft ? { ...draft, draft: true as const } : null);
-      const card: CardInput = email
-        ? { title: EMAIL_TITLE, subtitle: emailText(email), options: EMAIL_OPTIONS, email, outboundRequest }
-        : ask.kind === "message"
-          ? { title: ask.message.post ? POST_TITLE : MESSAGE_TITLE, subtitle: messageText(ask.message), options: ask.message.post ? POST_OPTIONS : MESSAGE_OPTIONS, messageReview: ask.message, outboundRequest }
+      const card: CardInput = ask.kind === "message"
+        ? { title: ask.message.post ? POST_TITLE : MESSAGE_TITLE, subtitle: messageText(ask.message), options: ask.message.post ? POST_OPTIONS : MESSAGE_OPTIONS, messageReview: ask.message, outboundRequest }
         : { title: SEND_TITLE, subtitle: summary, options: ["Allow", "Deny"], outboundRequest };
       const asked = await askOnCard(currentSender, threadId, outboundTool, summary, active, { ...card, send: { key: sent } });
       if (!asked.ok) return refuseOutbound(asked.text);
@@ -227,17 +226,12 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         patchCard(threadId, asked.messageId, { sendResult: { state: "failed" } });
         return refuseOutbound(text);
       };
-      if (draftId && asked.edits) return notSent("Takodachi did not send this: a saved draft goes out as saved, and the person changed it on the card. Update the draft with their changes first, then send it again.");
       if (ask.kind === "message" && asked.edits && ask.message.fixed) return notSent("Takodachi did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
-      if (reviewed && asked.edits) {
-        const shown = editedEmailReview(reviewed, asked.edits as EmailEdits);
-        applyEdits(threadId, asked.messageId, outboundCalls[0]!, editedEmailArguments(outboundCalls[0]!, asked.edits as EmailEdits), { email: shown, subtitle: emailText(shown) });
-      }
       if (ask.kind === "message" && asked.edits) {
-        const shown = editedMessageReview(ask.message, asked.edits as MessageEdits);
-        applyEdits(threadId, asked.messageId, outboundCalls[0]!, editedMessageArguments(outboundCalls[0]!, asked.edits as MessageEdits), { messageReview: shown, subtitle: messageText(shown) });
+        const shown = editedMessageReview(ask.message, asked.edits);
+        applyEdits(threadId, asked.messageId, outboundCalls[0]!, editedMessageArguments(outboundCalls[0]!, asked.edits), { messageReview: shown, subtitle: messageText(shown) });
       }
-      if (!active()) return notSent("Takodachi did not send this: the work that asked for it had already ended.");
+      if (!active()) return notSent(TURN_ENDED);
       patchCard(threadId, asked.messageId, { sendResult: { state: "sending" } });
       return { ok: true, approved: true, approvedCardId: asked.messageId };
     },
@@ -248,12 +242,8 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const refuseDispatch: (text: string) => never = (text) => {
         throw new Error(text);
       };
-      const sending = sendingOf(outboundCalls);
-      const allowance = outboundDailyCap(fresh, fullAccess, opaque, sending);
-      if (sending.kind === "email" && outboundApproved) {
-        try { outboundCounts.record(fresh.id); }
-        catch { refuseDispatch("The daily count could not be saved. Nothing was sent."); }
-      } else if (allowance) {
+      const allowance = outboundDailyCap(fresh, fullAccess, opaque, sendingOf(outboundCalls));
+      if (allowance) {
         let reserved: number | null;
         try { reserved = outboundCounts.reserve(fresh.id, outboundCalls.length, allowance.cap); }
         catch { refuseDispatch("The daily allowance could not be saved. Nothing was sent."); }
@@ -282,7 +272,7 @@ export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHol
   const { bot, active, mail, ...rest } = input;
   if (!bot) return { ok: false, text: "This bot no longer exists." };
   const send = { bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], opaque: false, fullAccess: rest.fullAccess };
-  const answer = await hold.hold({ ...send, mail, active });
+  const answer = await hold.hold({ ...send, emailDetails: async () => mail, active });
   if (!answer.ok) return answer;
   try {
     hold.reserve({ ...send, approved: answer.approved });

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 vi.hoisted(() => vi.stubGlobal("window", {}));
-const { activityPreview, botEngine, failedTurnCause, signedOutEngine } = await import("./failed-turn");
+const { activityPreview, botEngine, failedTurnCause } = await import("./failed-turn");
 
 const engine = (patch: Partial<InstanceInfo> = {}, snapshot: Partial<InstanceInfo["snapshot"]> = {}): InstanceInfo => ({
   instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
@@ -22,8 +22,6 @@ describe("failed turn text", () => {
   });
 
   it("says a signed-out engine is signed out instead of the CLI's /login instruction", () => {
-    const claude = engine();
-    expect(signedOutEngine(loginRow, claude)).toBe(claude);
     // a list shows the failure card's own line (errors read as one plain sentence, the raw cause stays in the logs)
     expect(activityPreview(loginRow, engine())).toBe("Claude isn't signed in on this computer. Sign in to keep going.");
   });
@@ -39,17 +37,13 @@ describe("failed turn text", () => {
       instanceId: "grok", driverKind: "grokAgent", displayName: "Grok", authentication: { method: "device-code" },
       install: { command: { darwin: "curl -fsSL https://x.ai/cli/install.sh | bash", linux: "curl -fsSL https://x.ai/cli/install.sh | bash" }, signInCommand: "grok login" },
     } as Partial<InstanceInfo>);
-    expect(signedOutEngine(grokRow, grok)).toBe(grok);
     expect(activityPreview(grokRow, grok)).toBe("Grok isn't signed in on this computer. Sign in to keep going.");
-    const missing = { ...grok, snapshot: { state: "unavailable" as const, reason: "`grok` CLI not found" } };
-    expect(signedOutEngine(grokRow, missing)).toBeUndefined();
   });
 
   it("previews a failure with no sign-in to offer by its card's plain line, not the engine's words", () => {
     expect(activityPreview(loginRow, engine({}, { authenticated: true }))).toBe("Your bot couldn't finish this reply. Try again.");
     const keyed = engine({ driverKind: "opencode", access: "api" } as Partial<InstanceInfo>, { version: "1" });
     expect(activityPreview({ ...loginRow, name: "error: Add your key in Settings → API keys" }, keyed)).toBe("Your bot couldn't finish this reply. Try again.");
-    expect(signedOutEngine(loginRow, keyed)).toBeUndefined();
     expect(activityPreview({ name: "error: rate limited", ok: false }, engine())).toBe("Claude is busy right now. Try again in a moment.");
     expect(activityPreview(loginRow, undefined)).toBe("Your AI isn't signed in on this computer. Sign in to keep going.");
     expect(activityPreview({ ...loginRow, name: "error: needs a newer Claude Code", claudeUpdate: true }, engine())).toBe("This model needs a newer Claude Code. I can update Claude for you.");

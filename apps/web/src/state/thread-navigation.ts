@@ -53,6 +53,11 @@ export function markedThread(bot: Pick<NotificationThreadOwner, "threadId" | "ma
   return newestOf(bot, (task) => task.activity === "waiting-on-you");
 }
 
+function helperThatAsks(bot: Pick<NotificationThreadOwner, "id" | "tasks">): string | null {
+  const asking = (bot.tasks ?? []).filter((task) => task.background && task.openedBy?.botId === bot.id && task.activity === "waiting-on-you");
+  return asking.sort((a, b) => threadStamp(b) - threadStamp(a))[0]?.threadId ?? null;
+}
+
 /** The conversation the bot is busy in right now, such as a job another bot handed it; the one it opens to when that one is busy. */
 export function workingThread(bot: Pick<NotificationThreadOwner, "threadId" | "mainThreadId" | "tasks">): string | null {
   return newestOf(bot, (task) => task.archivedAt === undefined && (task.busy === true || task.activity === "working"));
@@ -66,7 +71,7 @@ export function openBotRow(
   bot: Pick<NotificationThreadOwner, "id" | "threadId" | "mainThreadId" | "tasks"> & { yourAccess?: string },
   onScreen: boolean,
 ): string | null {
-  const marked = teamChats() ? null : markedThread(bot) ?? workingThread(bot);
+  const marked = teamChats() ? null : markedThread(bot) ?? helperThatAsks(bot) ?? workingThread(bot);
   if (!marked || marked === botOpensTo(bot) || (onScreen && marked === bot.threadId)) return openBot(dispatch, bot);
   openBotThread(dispatch, bot, marked);
   return marked;
@@ -114,4 +119,16 @@ export function openThread(
   if (owner) return true;
   dispatch({ type: "notice", notice: { kind: "thread-gone", botName: named?.name ?? null } });
   return false;
+}
+
+export function openJobAsk(
+  dispatch: (action: Action) => void,
+  bot: NotificationThreadOwner & { name: string; yourAccess?: string },
+  ask: { threadId: string; messageId: string } | undefined,
+): boolean {
+  if (!ask) return false;
+  openBot(dispatch, bot);
+  openThread(dispatch, { botId: bot.id, threadId: ask.threadId }, { bots: [bot] });
+  dispatch({ type: "focusMessage", threadId: ask.threadId, messageId: ask.messageId });
+  return true;
 }

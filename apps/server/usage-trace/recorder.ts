@@ -2,6 +2,7 @@
 // send, and hands the turn's timing, parent and outcome to its usage row when the turn is booked.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
+import { usedActionName, usedAppAction } from "../../../packages/shared/own-apps.ts";
 import { TOOL_NAMESPACE } from "../../../packages/shared/tool-surface.ts";
 import { failureOf, type UsageFailure } from "../../../packages/shared/usage-signals.ts";
 import { type TraceParent, type TraceStatus, type TraceTokens, type TraceUsageStatus } from "../../../packages/shared/usage-trace.ts";
@@ -103,6 +104,12 @@ const at = (event: RuntimeEvent): number => {
   return Number.isFinite(parsed) ? parsed : Date.now();
 };
 const bare = (name: string) => name.replace(TOOL_NAMESPACE, "");
+/** An app's action is recorded by its own name, not by the tool that runs any of them. */
+function recordedName(name: string, input: unknown): string {
+  const used = usedAppAction(name, input);
+  return used ? usedActionName(used) : name;
+}
+
 const zero = (): TraceTokens => ({ input: 0, cachedInput: 0, output: 0 });
 
 function remember<K, V>(map: Map<K, V>, key: K, value: V): void {
@@ -193,7 +200,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     const id = `${turn.threadId}:${turn.turnId}:${itemId}`;
     if (turn.tools.has(id) || turn.byItem.has(itemId)) return;
     const startedAt = at(event);
-    const name = event.title ?? "tool";
+    const name = recordedName(event.title ?? "tool", event.input);
     closeStep(turn, startedAt);
     const receipt = turn.receipts.find((tool) => !tool.itemId && bare(tool.name) === bare(name) && Math.abs(tool.startedAt - startedAt) <= RECEIPT_SLACK_MS);
     if (receipt) {
@@ -410,13 +417,14 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       const request = parsedBodyOf(req) as { method?: unknown; params?: { name?: unknown; arguments?: unknown } } | undefined;
       const name = request?.method === "tools/call" ? request.params?.name : undefined;
       if (typeof name !== "string" || !name) return body;
+      const recorded = recordedName(name, request?.params?.arguments);
       const answer = (body ?? {}) as { error?: unknown; result?: { isError?: unknown; content?: Array<{ text?: unknown }> } };
       const failed = answer.error !== undefined || answer.result?.isError === true;
       const detail = toolDetail(name, request?.params?.arguments);
       const rpc = answer.error && typeof answer.error === "object" ? answer.error as { code?: unknown; message?: unknown } : undefined;
       const error = failed ? toolErrorLine(typeof answer.error === "string" ? answer.error : typeof rpc?.message === "string" ? `${rpc.code ?? ""} ${rpc.message}`.trim()
         : answer.result?.content?.find((part) => typeof part.text === "string")?.text) : undefined;
-      receipt(threadId, { name, startedAt, endedAt: now(), ok: !failed, ...(detail ? { detail } : {}), ...(error ? { error } : {}) });
+      receipt(threadId, { name: recorded, startedAt, endedAt: now(), ok: !failed, ...(detail ? { detail } : {}), ...(error ? { error } : {}) });
       return body;
     });
   }

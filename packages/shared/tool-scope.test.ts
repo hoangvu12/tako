@@ -104,4 +104,33 @@ describe("per-bot tool selection", () => {
     expect(toolScopeWidens({ allow: null }, { allow: [] })).toBe(false);
     expect(toolScopeWidens({ allow: null }, { allow: ["native:read"] })).toBe(true);
   });
+
+  describe("saved for the connected apps under their earlier names", () => {
+    const app = (name: string) => ({ kind: "mcp" as const, server: "apps", name });
+    const send = [app("run_app_action"), app("gmail.send_email"), app("gmail_send_email"), app("googlecalendar.list_events")];
+
+    it("keeps a bot without connected apps away from all of them", () => {
+      for (const deny of [["mcp:composio:*"], ["mcp:own_apps:*"]]) {
+        for (const tool of [...send, app("find_app_actions"), app("connect_apps")]) expect(allowsTool({ deny }, tool)).toBe(false);
+        expect(canUseMcpServer({ deny }, "apps")).toBe(false);
+      }
+    });
+
+    it("keeps a bot that may not run app tools from running one by any name", () => {
+      const scope = { deny: ["mcp:composio:COMPOSIO_MULTI_EXECUTE_TOOL"] };
+      for (const tool of send) expect(allowsTool(scope, tool)).toBe(false);
+      expect(allowsTool(scope, app("find_app_actions"))).toBe(true);
+      expect(allowsTool({ deny: ["mcp:composio:COMPOSIO_MANAGE_CONNECTIONS"] }, app("connect_apps"))).toBe(false);
+      expect(allowsTool({ deny: ["mcp:composio:gmail.create_draft"] }, app("gmail_create_draft"))).toBe(false);
+    });
+
+    it("gives a bot that was allowed some of the tools the same ones and no more", () => {
+      const scope = { allow: ["mcp:composio:COMPOSIO_SEARCH_TOOLS", "mcp:composio:COMPOSIO_GET_TOOL_SCHEMAS", "mcp:composio:GMAIL_SEND_EMAIL"] };
+      expect(allowsTool(scope, app("find_app_actions"))).toBe(true);
+      expect(allowsTool(scope, app("read_app_action"))).toBe(true);
+      for (const tool of [...send, app("connect_apps")]) expect(allowsTool(scope, tool)).toBe(false);
+      expect(allowsTool({ allow: ["mcp:own_apps:*"] }, app("run_app_action"))).toBe(false);
+      expect(allowsTool({ allow: ["mcp:composio:*"] }, app("run_app_action"))).toBe(true);
+    });
+  });
 });

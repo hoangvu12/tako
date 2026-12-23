@@ -141,6 +141,7 @@ describe("an email that waits in the conversation", () => {
 
   it.each([
     [{ kind: "changed", what: "plan.pdf" }, "Not sent. plan.pdf changed after the bot wrote this. Read it again before you send it."],
+    [{ kind: "gone", what: "plan.pdf" }, "Not sent. plan.pdf is no longer there. Ask the bot to write this email again."],
     [{ kind: "failed", reason: "Mailbox full." }, "Not sent. Mailbox full."],
   ] as const)("says why it came back: %o", (emailProblem, line) => {
     draw(waiting({ emailProblem }));

@@ -518,7 +518,7 @@ export function openRescueMessages(): Array<{ threadId: string; message: Message
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
 
-const MULTI_EXECUTE_INPUT = "CASE WHEN json_extract(json, '$.tool.name') LIKE '%MULTI\\_EXECUTE%' ESCAPE '\\' THEN json_extract(json, '$.tool.input') END AS input";
+const APP_ACTION_INPUT = "CASE WHEN json_extract(json, '$.tool.name') LIKE '%run\\_app\\_action' ESCAPE '\\' THEN json_extract(json, '$.tool.input') END AS input";
 
 /** One tool call or turn summary in a time window, with only the fields the Today page reads. JSON booleans read as 1 or 0. */
 export interface WorkRow {
@@ -542,7 +542,7 @@ export function workRows(since: number, until: number): WorkRow[] {
     "json_extract(json, '$.turnId') AS turnId, json_extract(json, '$.from.botId') AS fromBotId, " +
     "json_extract(json, '$.turnSucceeded') AS turnSucceeded, json_extract(json, '$.requestMessageId') AS requestMessageId, " +
     "CASE WHEN kind = 'digest' THEN json_extract(json, '$.digest') END AS digest, " +
-    `${MULTI_EXECUTE_INPUT} FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind <> 'options' AND at >= ? AND at <= ? ORDER BY at`,
+    `${APP_ACTION_INPUT} FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind <> 'options' AND at >= ? AND at <= ? ORDER BY at`,
   ).all(since, until) as unknown as WorkRow[];
 }
 
@@ -566,7 +566,7 @@ export interface AttentionRow {
 export function attentionRows(since: number): AttentionRow[] {
   const columns = "SELECT thread_id AS threadId, id, at, kind, json_extract(json, '$.from.botId') AS fromBotId, json_extract(json, '$.digest.botId') AS digestBotId, " +
     "json_extract(json, '$.tool.name') AS name, json_extract(json, '$.tool.setup') AS setup, json_extract(json, '$.tool.place') AS place, " +
-    `substr(json_extract(json, '$.tool.output'), 1, 2000) AS output, ${MULTI_EXECUTE_INPUT}, ` +
+    `substr(json_extract(json, '$.tool.output'), 1, 2000) AS output, ${APP_ACTION_INPUT}, ` +
     "CASE WHEN kind = 'options' THEN json_extract(json, '$.card') END AS card";
   return db().prepare(
     `${columns} FROM messages INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'options' AND at >= ? ` +
@@ -600,7 +600,7 @@ export function threadsWithCardsSince(since: number): string[] {
 /** Successful tool calls after a time whose row mentions `word` (case-insensitive), newest last. */
 export function successfulCallsMentioning(since: number, word: string): Array<{ at: number; name: string; input: string | null }> {
   return db().prepare(
-    `SELECT at, json_extract(json, '$.tool.name') AS name, ${MULTI_EXECUTE_INPUT} FROM messages ` +
+    `SELECT at, json_extract(json, '$.tool.name') AS name, ${APP_ACTION_INPUT} FROM messages ` +
     `INDEXED BY messages_work_at WHERE ${WORK_KINDS} AND kind = 'activity' AND at > ? AND json LIKE ? ESCAPE '\\' ` +
     "AND json_extract(json, '$.tool.ok') = 1 ORDER BY at",
   ).all(since, `%${word.replace(/[\\%_]/g, "\\$&")}%`) as Array<{ at: number; name: string; input: string | null }>;

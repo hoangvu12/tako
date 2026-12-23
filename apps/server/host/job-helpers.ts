@@ -39,7 +39,7 @@ export function createJobHelpers(deps: JobHelpersDeps) {
       return outcome;
     },
 
-    keepForJobs: ({ threadId, id, text }: ThreadResult): boolean => coordinator.helperResult(threadId, { id, text }),
+    keepForJobs: ({ threadId, id, text, files }: ThreadResult): boolean => coordinator.helperResult(threadId, { id, text, files }),
 
     chatToWake: (parentThreadId: string, { threadId }: ThreadResult): string | undefined =>
       [parentThreadId, deps.lastSender(threadId)].find((chat) => chat !== undefined && !deps.betweenBots(chat)),

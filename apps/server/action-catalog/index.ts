@@ -72,6 +72,7 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
 export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix: string; reason: string })[] = [
   { prefix: "/api/internal/", reason: "a bot tool's own route" },
   { prefix: "/api/vault/contacts", reason: "personal contact details the person keeps in Settings → Vault; a bot reads one field through vault_contact" },
+  { prefix: "/api/connectors/sign-in-page/", reason: "the page an app's sign-in opens in the person's browser" },
   { prefix: "/api/testing/", reason: "exists only in tests" },
   { prefix: "/api/cloud-send/", reason: "a bot moving between devices" },
   { prefix: "/api/sync/", reason: "the desktop app syncing shared folders" },
@@ -86,7 +87,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/desktop-viewer/", reason: "a live desktop's stream, opened after computer.join" },
   { route: "/api/events", reason: "the app's event stream" },
   { route: "/api/threads/([\\w-]+)/events", reason: "the app's event stream" },
-  { route: "/api/threads/([\\w-]+)/commands/([\\w-]+)/(output|stop)", reason: "the person reading or stopping a command on its line in the chat" },
   { route: "/api/threads/([\\w-]+)/messages/([\\w-]+)/app", reason: "an MCP App's frame inside the chat" },
   { route: "/api/threads/[\\w-]+/messages/[\\w-]+/app", reason: "an MCP App's frame inside the chat" },
   { prefix: "/api/bots/([\\w-]+)/apps/", reason: "an MCP App's frame inside the chat" },
@@ -121,8 +121,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/updates/busy", reason: "the server's own updater" },
   { route: "/api/updates/compose/host", reason: "the server's own updater" },
   { route: "/api/instances/refresh-models", reason: "sent by the app on its own when a model picker opens or it comes back" },
-  ...["/api/me", "/api/bots/[\\w-]+/access", "/api/bots/[\\w-]+/reports-to", "/api/bots/[\\w-]+/access-request", "/api/team/people", "/api/team/people/p_[\\w-]{22}/picture"]
-    .map((route) => ({ route, reason: "named only by the access rules: no server answers it" })),
   { route: "/api/team-map", reason: "no screen calls it" },
   { route: "/api/app-tokens/callback", reason: "an OAuth callback" },
   { route: "/api/app-tokens", reason: "a prefix check; its routes are entries" },

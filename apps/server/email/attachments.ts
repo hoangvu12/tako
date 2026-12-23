@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, sep } from "node:path";
 
+import type { EmailFileProblem } from "../../../packages/shared/email-review.ts";
+
 export const ATTACHMENTS_MAX = 5;
 const ATTACHMENT_BYTES_MAX = 20 * 1024 * 1024;
 
@@ -12,12 +14,12 @@ export type MailFile = { name: string; bytes: Uint8Array };
 
 const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-export function readUnchanged(files: readonly Attachment[]): { files: MailFile[] } | { changed: string } {
+export function readUnchanged(files: readonly Attachment[]): { files: MailFile[] } | { problem: EmailFileProblem } {
   const read: MailFile[] = [];
   for (const { filename, path, sha256 } of files) {
     let bytes: Uint8Array;
-    try { bytes = readFileSync(path); } catch { return { changed: filename }; }
-    if (hashOf(bytes) !== sha256) return { changed: filename };
+    try { bytes = readFileSync(path); } catch { return { problem: { kind: "gone", what: filename } }; }
+    if (hashOf(bytes) !== sha256) return { problem: { kind: "changed", what: filename } };
     read.push({ name: filename, bytes });
   }
   return { files: read };

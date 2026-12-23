@@ -143,6 +143,14 @@ describe("isToolStep", () => {
     expect(rows.filter((row) => isToolStep(row))).toEqual([]);
   });
 
+  it("leaves a line of the app, a job or a subagent on its own between the steps around it", () => {
+    const waited: Message = { ...tool("Waited 3 min for the computer"), event: { kind: "wait", for: "computer", state: "done", ms: 180_000 } };
+    const job: Message = { ...tool("Juno replied"), botJob: { id: "job-1", side: "asked", peer: { botId: "juno", name: "Juno" }, title: "Sum up", state: "replied" } };
+    const subagent: Message = { ...tool("Label inboxes finished"), opened: { botId: "otto", threadId: "sub-1", title: "Label inboxes", state: "finished" } };
+    const items = groupTranscript([tool("Edit"), tool("Bash"), waited, tool("Edit"), job, subagent, tool("Bash"), tool("Write")]);
+    expect(items.map((item) => item.kind === "message" ? item.message.id : item.kind)).toEqual(["run", waited.id, expect.any(String), job.id, subagent.id, "run"]);
+  });
+
   it("does not ask for a provider item id: the chat still folds the harness's own chips", () => {
     const receipt = tool("approved Bash (full access): pnpm test");
     expect(receipt.tool).not.toHaveProperty("itemId");

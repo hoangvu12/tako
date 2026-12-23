@@ -32,8 +32,10 @@ function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {
   return threadId ? <OpenApproval message={asMessage(row)} threadId={threadId} bot={asker} name={asker?.name ?? row.from.name} tag="inbox" /> : null;
 }
 
-function ReviewAnswer({ view, row }: AnswerProps) {
+function ReviewAnswer(props: AnswerProps) {
+  const { view, row } = props;
   const { openInChat } = useInboxActions(view);
+  if (row.card?.waits) return <ApprovalAnswer {...props} />;
   return (
     <div className="space-y-2">
       <p className="text-[13px] text-ink-secondary">{t("inbox.reviewInChat")}</p>

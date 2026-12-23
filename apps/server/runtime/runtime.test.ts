@@ -1465,6 +1465,22 @@ describe("Runtime: a job and the threads its turns opened", () => {
     invariants(w);
   });
 
+  it("a job that ends on another device names every change that didn't reach it, and its requester reads that however short the answer", async () => {
+    const w = world();
+    const root = w.runtime.begin(beginReq());
+    const job = ok(w.runtime.enqueue(toBot("builder", root.id, "Print it", { assignee: { botId: "builder", device: "studio", destination: { kind: "work_thread", threadId: "builder-work" } } })));
+    for (const [id, text] of [["c1", "In blue"], ["c2", "In gold"], ["c3", "Twice the size"]] as const) w.runtime.change(job.id, { id, text });
+    w.runtime.changeTold(job.id, "c1");
+    w.runtime.mirror(job.id, { status: "completed", outcome: "done", threadId: "builder-work", level: "ask", result: "Got it." }, true);
+
+    expect(w.store.get(job.id)!.result).toBe(`Got it.\n\n(It had ended when "In gold" and "Twice the size" reached it. Send that again with this job's id if it still matters.)`);
+    w.runtime.end(root.id, { ok: true, text: "Asked." });
+    w.runtime.tick();
+    expect(w.runner.runs.at(-1)?.input.settled?.map(s => s.id)).toEqual([job.id]);
+    await flush();
+    invariants(w);
+  });
+
   it("a result given to a turn that a restart cut is given again, once", async () => {
     const store = openRuntimeStore(":memory:");
     const w = world(() => "hold", {}, store);

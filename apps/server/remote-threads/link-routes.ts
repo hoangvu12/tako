@@ -4,6 +4,7 @@ import { APPROVAL_MODES } from "../../../packages/shared/approval-mode.ts";
 import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
+import { jobFilesSchema } from "../runtime/store.ts";
 
 export const remoteScope = z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() });
 const modelSelection = z.object({ instanceId: z.string().min(1), model: z.string().min(1) });
@@ -32,6 +33,7 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     computerAllowed: z.boolean(),
     depth: z.number().int().min(1).default(1),
     outside: z.boolean().default(false),
+    worksInBotChat: z.boolean().default(false),
   }),
   z.object({ threadId: z.string(), botId: z.string(), title: z.string(), state: remoteThreadState, position: z.number().int().optional(), error: z.string().optional(), warning: z.string().optional() }));
 
@@ -41,7 +43,7 @@ export const registerRemoteThread = linkRoute("remote-thread-register",
 
 export const reportRemoteThread = linkRoute("remote-thread-report",
   z.object({ threadId: z.string().min(1), parentThreadId: z.string().min(1), messageId: z.string().optional(), ok: z.boolean(), result: z.string(),
-    stopped: z.boolean().optional() }),
+    stopped: z.boolean().optional(), files: jobFilesSchema.optional() }),
   z.object({ delivered: z.boolean() }));
 
 export const remoteThreadStates = linkRoute("remote-thread-states",
