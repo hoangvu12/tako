@@ -7,7 +7,6 @@ import type { AppState, Bot, InstanceInfo } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useCaptionChrome: () => ({ padClass: undefined }),
   useDesktopCapabilities: () => ({
     ready: true,
     capabilities: {
@@ -19,8 +18,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("./BrowserPanel", () => ({ BrowserPanel: () => null }));
-vi.mock("./bot-settings/RoutinesSection", () => ({ RoutinesSection: () => null }));
 // the screen viewer's code never arrives, as when a dev server re-bundles under a running window
 vi.mock("./LiveDesktop", () => { throw new TypeError("Failed to fetch dynamically imported module: /src/components/LiveDesktop.tsx"); });
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -66,7 +63,7 @@ beforeAll(async () => {
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  flushSync(() => root.render(createElement(Catch, null, createElement(BotEditorStore, { value, children: createElement(ComputerPanel, { bot, inline: true }) }))));
+  flushSync(() => root.render(createElement(Catch, null, createElement(BotEditorStore, { value, children: createElement(ComputerPanel, { bot }) }))));
   await settle();
 });
 afterAll(() => root.unmount());

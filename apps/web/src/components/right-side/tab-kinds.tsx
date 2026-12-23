@@ -3,7 +3,7 @@ import { isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
-import { FileText, Globe, Inbox, Palette, type GlyphIcon } from "../../icons";
+import { FileText, Globe, Inbox, Monitor, Palette, type GlyphIcon } from "../../icons";
 import { lazyScreen, type LazyScreen } from "../lazy-screen";
 
 export type DesignLook = Pick<DesignCardPayload, "revision" | "screens"> & { takesFocus: boolean };
@@ -16,6 +16,9 @@ interface TabContents {
   document: { botId: string; documentId: string; name: string };
   file: { threadId: string; messageId: string; path: string; name: string };
   helper: { botId: string; threadId: string; name: string };
+  /** Opening it wakes the computer; the tab that is back after a restart leaves it asleep. */
+  computer: { botId: string; wake?: true };
+  screen: { deviceId: string; name: string };
 }
 export type TabKind = keyof TabContents;
 export type TabOf<Kind extends TabKind> = { kind: Kind } & TabContents[Kind];
@@ -70,6 +73,18 @@ const KINDS: { [K in TabKind]: Kind<TabOf<K>> } = {
     icon: () => Globe, title: () => t("side.tab.browser"),
     Draw: lazyScreen("BrowserTab", async () => (await import("./BrowserTab")).BrowserTab),
     offers: { under: "new", Rows: lazyScreen("BrowserOffers", async () => (await import("./offers")).BrowserOffers) },
+  },
+  computer: {
+    belongsTo: "bot", size: "wide", expands: () => true, identity: ["botId"], named: false,
+    icon: () => Monitor, title: () => t("side.tab.computer"),
+    Draw: lazyScreen("ComputerTab", async () => (await import("./ComputerTab")).ComputerTab),
+    offers: { under: "chat", Rows: lazyScreen("ComputerOffers", async () => (await import("./offers")).ComputerOffers) },
+  },
+  screen: {
+    belongsTo: "app", size: "wide", expands: () => true, identity: ["deviceId"], named: true,
+    icon: () => Monitor, title: ({ name }) => name,
+    Draw: lazyScreen("DeviceScreenTab", async () => (await import("../device-screen/DeviceScreenTab")).DeviceScreenTab),
+    offers: { under: "devices", Rows: lazyScreen("DeviceOffers", async () => (await import("../device-screen/DeviceOffers")).DeviceOffers) },
   },
   inbox: {
     belongsTo: "app", size: "narrow", expands: () => false, identity: [], named: false,

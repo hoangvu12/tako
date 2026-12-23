@@ -18,12 +18,14 @@ const opened: z.ZodType<ScreenOpened> = z.discriminatedUnion("state", [
 ]);
 const still: z.ZodType<ScreenStill> = z.object({ image: z.string().startsWith("data:image/").nullable() });
 const watching: z.ZodType<ScreenWatching> = z.object({ answer: z.string() });
-const sharing: z.ZodType<ScreenSharing> = z.object({ on: z.boolean() });
+const sharing: z.ZodType<ScreenSharing> = z.object({ on: z.boolean(), saved: z.boolean() });
+const stopped = z.object({});
 
 const ROUTES = {
   open: linkRoute("screens-open", z.strictObject({}), opened),
   still: linkRoute("screens-still", z.strictObject({ display: z.string() }), still),
-  watch: linkRoute("screens-watch", z.strictObject({ display: z.string(), offer: z.string().max(SESSION_DESCRIPTION_LIMIT) }), watching),
+  watch: linkRoute("screens-watch", z.strictObject({ id: z.string().max(100), display: z.string(), offer: z.string().max(SESSION_DESCRIPTION_LIMIT) }), watching),
+  stop: linkRoute("screens-stop", z.strictObject({ id: z.string().max(100) }), stopped),
   sharing: linkRoute("screens-sharing", z.strictObject({ on: z.boolean().optional() }), sharing),
 };
 type ScreenAction = keyof typeof ROUTES;
@@ -43,7 +45,7 @@ export function startScreens(deps: { link: DeviceLink; app: Pick<DesktopApp, "as
   for (const action of Object.keys(ROUTES) as ScreenAction[]) link.handle(ROUTES[action] as typeof ROUTES.watch, answerHere(action));
 
   return async ({ req, res, path: asked, method, auth, json, readBody }) => {
-    const [, deviceId, action] = /^\/api\/screens\/([\w-]+)\/(open|still|watch|sharing)$/.exec(asked) ?? [];
+    const [, deviceId, action] = /^\/api\/screens\/([\w-]+)\/(open|still|watch|stop|sharing)$/.exec(asked) ?? [];
     if (!deviceId || method !== "POST") return PASS;
     if (!deps.person(auth)) return json(res, 403, { error: "Only a person can open another device's screen." });
     const route = ROUTES[action as ScreenAction];

@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { forgetScreens, lastScreen, rememberScreen, SteadyImage } from "./last-screen";
-import { useOnScreen } from "./ComputerTab";
+import { useOnScreen } from "./OwnComputer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;

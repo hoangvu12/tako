@@ -122,7 +122,8 @@ const { DetailsTab } = await import("./bot-panel/DetailsTab");
 const { AdvancedTab } = await import("./bot-panel/AdvancedTab");
 const { SettingsPage } = await import("./bot-panel/SettingsPage");
 const { LibraryPage, LibrarySection, libraryEmptyLine } = await import("./bot-panel/LibraryTab");
-const { ComputerTab, WherePage } = await import("./bot-panel/ComputerTab");
+const { ComputerTab } = await import("./bot-panel/ComputerTab");
+const { OwnComputer } = await import("./bot-panel/OwnComputer");
 const { WhereModal } = await import("./bot-panel/modals/WhereModal");
 const { PageBody, AppsPage, RoutinesPage, MemoryPage, SkillsPage, FolderPage, BrowserPage } = await import("./bot-panel/pages");
 const { BrowserLogins } = await import("./bot-panel/browser-logins");
@@ -196,7 +197,7 @@ const askedModal = () => {
 };
 const library = (bot: Bot) => capture(() => LibraryPage({ bot }));
 const librarySection = (bot: Bot) => capture(() => LibrarySection({ bot, onOpen }));
-const computer = (bot: Bot) => capture(() => ComputerTab({ bot, derived: derived() }));
+const computer = (bot: Bot) => capture(() => ComputerTab({ bot }));
 const find = (rendered: { nodes: Node[] }, attr: string, value: unknown = true) => {
   const found = rendered.nodes.find((node) => node.props[attr] === value);
   if (!found) throw new Error(`no node with ${attr}=${String(value)}`);
@@ -286,7 +287,7 @@ describe("the bot panel in Simple mode", () => {
     expect(hero.props.bot).toBe(bot);
     expect(hero.props.patch).toBe(patch);
     const tabs = [...rendered.html.matchAll(/data-panel-tab="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((match) => [match[1], match[2]]);
-    expect(tabs).toEqual([["details", "Details"], ["computer", "Computer"], ["designs", "Designs"], ["advanced", "Advanced"]]);
+    expect(tabs).toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
     expect(shown(rendered)).toEqual({ tab: "details", page: undefined });
     expect(ofType(rendered, DetailsTab)!.props.bot).toBe(bot);
     expect(rendered.html).toContain('id="bot-settings-title"');
@@ -294,7 +295,7 @@ describe("the bot panel in Simple mode", () => {
 
   it("switches tabs", () => {
     const bot = makeBot();
-    for (const [tab, type] of [["computer", ComputerTab], ["advanced", AdvancedTab], ["details", DetailsTab]] as const) {
+    for (const [tab, type] of [["advanced", AdvancedTab], ["details", DetailsTab]] as const) {
       selectTab(panel(bot), tab);
       const rendered = panel(bot);
       expect(shown(rendered).tab).toBe(tab);
@@ -304,7 +305,6 @@ describe("the bot panel in Simple mode", () => {
 
   it("opens Bot settings on the Advanced tab, and its apps with Back to Advanced in Grok's sub-page header", () => {
     const bot = makeBot();
-    selectTab(panel(bot), "computer");
     openSettings(bot);
     const settings = panel(bot);
     expect(shown(settings)).toEqual({ tab: "advanced", page: undefined });
@@ -335,10 +335,11 @@ describe("the bot panel in Simple mode", () => {
     expect(rendered.html).not.toContain(">Advanced features<");
   });
 
-  it("has no Where it works row under Access, on a desktop", () => {
-    const bot = makeBot();
-    expect(settingsPage(bot).html).not.toContain('data-panel-page="where"');
-    expect(settingsPage(bot).html).toContain('data-panel-page="tools"');
+  it("leads Access with where the bot works", () => {
+    const rendered = settingsPage(makeBot());
+    expect(rendered.html).toContain("Where Scout works");
+    click(find(rendered, "data-panel-page", "where"));
+    expect(onOpen).toHaveBeenLastCalledWith("where");
   });
 
   it("drills into a page and back, naming where Back goes", () => {
@@ -383,7 +384,7 @@ describe("the bot panel in Simple mode", () => {
   it.each([
     ["overview", "details", undefined], ["identity", "advanced", undefined],
     ["soul", "details", "instructions"], ["skills", "advanced", "skills"], ["memory", "advanced", "memory"],
-    ["routines", "details", "routines"], ["access", "computer", "where"], ["model", "details", undefined],
+    ["routines", "details", "routines"], ["access", "advanced", undefined], ["model", "details", undefined],
     ["permissions", "advanced", undefined], ["voice", "advanced", undefined], ["visibility", "details", undefined],
     ["history", "details", undefined], ["usage", "details", undefined], ["library", "advanced", undefined],
   ] as const)("lands a deep link to %s on %s › %s", (section, tab, page) => {
@@ -420,7 +421,7 @@ describe("the bot panel in Simple mode", () => {
     try {
       openBotSettings(fixture.dispatch, "access", { page });
       const rendered = shown(panel(makeBot(), "access"));
-      if (isModalPage(landing)) {
+      if (landing === "where" || isModalPage(landing)) {
         expect(rendered).toEqual({ tab: "advanced", page: undefined });
         expect(askedModal()).toBe(landing);
       } else expect(rendered).toEqual({ tab: undefined, page: landing });
@@ -433,12 +434,9 @@ describe("the bot panel in Simple mode", () => {
     expect(askedModal()).toBe("where");
   });
 
-  it("shows no switch on Details or Computer, and leaves Work until done and Hide out of Bot settings", () => {
+  it("shows no switch on Details, and leaves Work until done and Hide out of Bot settings", () => {
     const bot = makeBot();
-    for (const tab of ["details", "computer"]) {
-      selectTab(panel(bot), tab);
-      expect(switches(panel(bot).html), tab).toBe(0);
-    }
+    expect(switches(panel(bot).html)).toBe(0);
     openSettings(bot);
     const settings = panel(bot).html;
     expect(settings).not.toContain('aria-label="work until done"');
@@ -603,7 +601,7 @@ describe("the Bot settings page", () => {
     expect(order.every((index) => index > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const pages = [...rendered.html.matchAll(/data-panel-page="(\w+)"/g)].map((match) => match[1]);
-    expect(pages).toEqual(["identity", "instructions", "memory", "skills", "tools", "permissions", "folder", "backups"]);
+    expect(pages).toEqual(["identity", "instructions", "memory", "skills", "where", "tools", "permissions", "folder", "backups"]);
     expect(rendered.html).not.toContain('data-panel-advanced="settings"');
     for (const page of pages) {
       click(find(rendered, "data-panel-page", page));
@@ -673,7 +671,7 @@ describe("the Library", () => {
   });
 });
 
-describe("the Computer tab", () => {
+describe("the phone's Computer tab", () => {
   // a screen belongs to a bot whose computer is a VPS or the cloud; one on this computer has none to show
   beforeEach(() => { fixture.otherServer = "Studio VPS"; fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } }; });
   const cloudBot = (extra: Partial<Bot> = {}) => makeBot({ computer: "cloud", ...extra });
@@ -690,9 +688,9 @@ describe("the Computer tab", () => {
     expect(switches(rendered.html)).toBe(0);
   });
 
-  it("delegates live pixels and explicit viewer control to the inline computer panel", () => {
+  it("leaves live pixels and control to the screen itself", () => {
     const rendered = computer(cloudBot({ messages: [{ id: "m1", role: "assistant", kind: "screen", hasImage: true, mime: "image/png", text: "", at: 0 }] as unknown as Bot["messages"] }));
-    const live = rendered.nodes.find((node) => node.props.inline === true);
+    const live = rendered.nodes.find((node) => node.type === OwnComputer);
     expect(live?.props.bot).toMatchObject({ id: "scout" });
     expect(rendered.html).not.toContain("<img");
     expect(rendered.html).not.toContain(">take control<");
@@ -707,30 +705,21 @@ describe("the Computer tab", () => {
     expect(auto.html).toContain('data-computer-waking=""');
   });
 
-  it("keeps the panel and dropdown in place while its inline viewer owns opening and control", () => {
-    const rendered = computer(cloudBot());
-    expect(rendered.nodes.find((node) => node.props.inline === true)).toBeDefined();
-    expect(has(rendered, "data-panel-select", "place")).toBe(false);
-    expect(rendered.nodes.some((node) => node.props.fullscreen !== undefined)).toBe(false);
-    expect(fixture.dispatch).not.toHaveBeenCalledWith({ type: "toggleComputer", open: true });
-    expect(fixture.dispatch).not.toHaveBeenCalledWith({ type: "toggleSettings", open: false });
-  });
-
   it.each([undefined, "cloud"] as const)("keeps a remote %s bot's live browser above its machine screen", (computerPlace) => {
     fixture.storeState = { ...fixture.storeState, config: { features: { browser: true } } };
     const rendered = computer(cloudBot({ computer: computerPlace }));
     expect(rendered.nodes.find((node) => node.props.onlyWhileOpen === true)?.props.bot).toMatchObject({ id: "scout" });
-    expect(rendered.nodes.some((node) => node.props.inline === true)).toBe(true);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
     expect(rendered.html).toContain("Scout&#x27;s screen");
   });
 
   it.each([["this computer", null], ["a server", "Studio VPS"]] as const)("on %s with the browser off shows no Start browser, only the screen", (_where, server) => {
     fixture.otherServer = server;
     fixture.storeState = { ...fixture.storeState, config: {} };
-    for (const bot of [makeBot(), makeBot({ computer: "local" }), makeBot({ computer: "cloud" })]) {
+    for (const bot of [makeBot(), makeBot({ computer: "cloud" })]) {
       const rendered = computer(bot);
       expect(rendered.nodes.some((node) => node.type === LocalBrowserSection), bot.computer ?? "auto").toBe(false);
-      expect(rendered.nodes.some((node) => node.props.inline === true), bot.computer ?? "auto").toBe(true);
+      expect(rendered.nodes.some((node) => node.type === OwnComputer), bot.computer ?? "auto").toBe(true);
     }
   });
 
@@ -738,7 +727,7 @@ describe("the Computer tab", () => {
     fixture.storeState = { ...fixture.storeState, config: { features: { browser: enabled } } };
     const rendered = computer(cloudBot({ browser }));
     expect(rendered.nodes.some((node) => node.props.onlyWhileOpen === true)).toBe(false);
-    expect(rendered.nodes.some((node) => node.props.inline === true)).toBe(true);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
   });
 
   it("on a server leads with the screen, with no move to dusk cloud, screen picker, Advanced fold or move back", () => {
@@ -755,31 +744,30 @@ describe("the Computer tab", () => {
     const rendered = computer(makeBot({ computer: "browser" }));
     const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
     expect(section?.props.bot).toMatchObject({ id: "scout" });
-    expect(rendered.nodes.some((node) => node.props.inline === true)).toBe(false);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(false);
     expect(rendered.html).not.toContain('data-panel-screen-of=""');
   });
 
   it("on a server a bot with no computer shows its browser, never an add-a-computer screen or the move to dusk cloud", () => {
     const first = computer(makeBot());
-    const panel = first.nodes.find((node) => node.props.inline === true);
-    (panel!.props.onReport as (report: unknown) => void)({ stage: "asleep", detail: null, noComputer: true });
+    const screen = first.nodes.find((node) => node.type === OwnComputer);
+    (screen!.props.onHasComputer as (has: boolean) => void)(false);
     const rendered = computer(makeBot());
     const section = rendered.nodes.find((node) => node.type === LocalBrowserSection);
     expect(section?.props.bot).toMatchObject({ id: "scout" });
     expect(rendered.nodes.some((node) => node.props.onlyWhileOpen === true)).toBe(false);
-    expect(rendered.nodes.find((node) => node.props.inline === true), "kept mounted for a computer it gets later").toBeDefined();
-    expect(rendered.html).not.toContain('data-panel-screen-of=""');
+    expect(rendered.nodes.find((node) => node.type === OwnComputer), "kept mounted for a computer it gets later").toBeDefined();
   });
 
   it("on this computer shows the screen of a cloud desktop the person already has, not the browser", () => {
     fixture.otherServer = null;
     fixture.storeState = { ...fixture.storeState, config: { ...(fixture.storeState.config as object), vps: { configured: true, sshAlias: "nas" } } };
     const rendered = computer(cloudBot());
-    expect(rendered.nodes.some((node) => node.props.inline === true)).toBe(true);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(true);
     expect(rendered.html).toContain('data-panel-screen-of=""');
     expect(rendered.nodes.some((node) => node.type === LocalBrowserSection && node.props.onlyWhileOpen !== true)).toBe(false);
     const own = computer(cloudBot({ vpsAlias: "nas" }));
-    expect(own.nodes.some((node) => node.props.inline === true)).toBe(true);
+    expect(own.nodes.some((node) => node.type === OwnComputer)).toBe(true);
   });
 
   it("on this computer drops the screen choice and preview, and offers no dusk cloud", () => {
@@ -787,7 +775,7 @@ describe("the Computer tab", () => {
     const rendered = computer(cloudBot());
     expect(rendered.html).not.toContain('data-asleep-mascot=""');
     expect(rendered.html).not.toContain('data-panel-screen-of=""');
-    expect(rendered.nodes.some((node) => node.props.inline === true)).toBe(false);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer)).toBe(false);
     expect(rendered.nodes.some((node) => node.type === LocalBrowserSection)).toBe(true);
   });
 
@@ -807,26 +795,19 @@ describe("the Computer tab", () => {
   it("on this computer still shows a Private desktop bot's own screen, with no dusk cloud offer under it", () => {
     fixture.otherServer = null;
     const rendered = computer(makeBot({ computer: "vm" }));
-    expect(rendered.nodes.find((node) => node.props.inline === true)?.props.bot).toMatchObject({ id: "scout" });
+    expect(rendered.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
     expect(rendered.html).toContain('data-computer-waking=""');
     expect(rendered.html).toContain(">Scout&#x27;s screen<");
     expect(has(rendered, "data-local-browser-first")).toBe(false);
   });
 
-  it.each([["this computer", null], ["a server", "Studio VPS"]] as const)("on %s has no Where it works row", (_where, server) => {
-    fixture.otherServer = server;
-    for (const bot of [makeBot(), makeBot({ computer: "vm" }), makeBot({ computer: "browser" })]) {
-      expect(has(computer(bot), "data-panel-page", "where"), bot.computer ?? "auto").toBe(false);
-    }
-  });
-
   it("on this computer follows an Auto bot's conversation onto the Private desktop and shows its screen", () => {
     fixture.otherServer = null;
     const onDesktop = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "vm", surfaceAuto: true }] as Bot["tasks"] }));
-    expect(onDesktop.nodes.find((node) => node.props.inline === true)?.props.bot).toMatchObject({ id: "scout" });
+    expect(onDesktop.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
     expect(onDesktop.html).toContain(">Scout&#x27;s screen<");
     const inBrowser = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "browser", surfaceAuto: true }] as Bot["tasks"] }));
-    expect(inBrowser.nodes.some((node) => node.props.inline === true)).toBe(false);
+    expect(inBrowser.nodes.some((node) => node.type === OwnComputer)).toBe(false);
   });
 });
 
@@ -853,7 +834,7 @@ describe("the Computer tab on This Mac without screen permission", () => {
 
   it("leads with the browser, with no screen or permission words", () => {
     const { rendered, section } = tab(makeBot({ computer: "local" }));
-    expect(rendered.nodes.some((node) => node.props.inline === true), "never this Mac's screen").toBe(false);
+    expect(rendered.nodes.some((node) => node.type === OwnComputer), "never this Mac's screen").toBe(false);
     for (const gone of ['data-asleep-mascot=""', "Bots can&#x27;t use this Mac yet", "Your dusk cloud has its own computer", "Screen control", 'data-panel-screen-off']) {
       expect(rendered.html, gone).not.toContain(gone);
     }
@@ -870,16 +851,16 @@ describe("the Computer tab on This Mac without screen permission", () => {
 
 });
 
-describe("the Where it works page", () => {
-  const where = (bot: Bot) => capture(() => WherePage({ bot, derived: derived() }));
+describe("the Where it works sheet", () => {
+  const where = (bot: Bot) => capture(() => WhereModal({ bot, derived: derived(), onClose }));
   const choices = (rendered: Rendered) => rendered.nodes.filter((node) => node.props["data-panel-choice"] !== undefined)
     .map((node) => [node.props["data-panel-choice"], node.props.title, Boolean(node.props.disabled), node.props.checked]);
   const choose = (rendered: Rendered, value: string) => click(find(rendered, "data-panel-choice", value));
 
-  it("offers Let it choose, this computer, the bot's browser, the Cloud desktop, the Private desktop and Off, with the chosen one checked", () => {
+  it("offers Let it choose, this computer, the Cloud desktop, the Private desktop and Off, with the chosen one checked", () => {
     // The tests run on no platform in particular, so it reads This computer; a Mac says This Mac and Windows This PC.
     expect(choices(where(makeBot()))).toEqual([
-      ["auto", "Let it choose", false, true], ["local", "This computer", false, false], ["browser", "Browser", false, false], ["cloud", "Cloud desktop", false, false],
+      ["auto", "Let it choose", false, true], ["local", "This computer", false, false], ["cloud", "Cloud desktop", false, false],
       ["vm", "Private desktop", false, false], ["off", "Off", false, false],
     ]);
     expect(where(makeBot()).html).toContain('role="radiogroup"');
@@ -891,8 +872,6 @@ describe("the Where it works page", () => {
     expect(patch).toHaveBeenLastCalledWith({ computer: "cloud" });
     choose(rendered, "local");
     expect(patch).toHaveBeenLastCalledWith({ computer: "local" });
-    choose(rendered, "browser");
-    expect(patch).toHaveBeenLastCalledWith({ computer: "browser", browser: true });
     choose(rendered, "vm");
     expect(patch).toHaveBeenLastCalledWith({ computer: "vm" });
     choose(rendered, "off");
@@ -917,7 +896,7 @@ describe("the Where it works page", () => {
     fixture.places.cloud = [true, false, "not ready"];
     expect(find(where(makeBot()), "data-panel-choice", "cloud").props).toMatchObject({ disabled: true, hint: "not ready." });
     fixture.places.cloud = [false, false, "Not offered"];
-    expect(choices(where(makeBot())).map(([value]) => value)).toEqual(["auto", "local", "browser", "vm", "off"]);
+    expect(choices(where(makeBot())).map(([value]) => value)).toEqual(["auto", "local", "vm", "off"]);
     fixture.places.local = [false, false, "Not offered"];
     fixture.places.browser = [false, false, "Not offered"];
     fixture.places.vm = [false, false, "Not offered"];
@@ -931,12 +910,6 @@ describe("the Where it works page", () => {
     fixture.places.vm = [false, false, "Not offered"];
     expect(choices(where(makeBot())).map(([value]) => value)).not.toContain("vm");
     expect(choices(where(makeBot({ computer: "vm" }))).find(([value]) => value === "vm")).toEqual(["vm", "Private desktop", true, true]);
-  });
-
-  it("names the browser My Chrome when the bot's profile is the person's own Chrome", () => {
-    fixture.storeState = { ...fixture.storeState, config: { browserEngine: { myChrome: true }, browserProfiles: [{ id: "bank", name: "Bank", browser: "chrome" }] } };
-    expect(find(where(makeBot({ browserProfile: "bank" })), "data-panel-choice", "browser").props.title).toBe("My Chrome");
-    expect(find(where(makeBot()), "data-panel-choice", "browser").props.title).toBe("Browser");
   });
 
   it("says where the bot works right now when that is not the place chosen", () => {
@@ -971,32 +944,9 @@ describe("the Where it works page", () => {
 });
 
 
-describe("the Where it works sheet", () => {
-  const sheet = (bot: Bot) => capture(() => WhereModal({ bot, derived: derived(), onClose }));
-  const rows = (rendered: Rendered) => rendered.nodes.filter((node) => node.props["data-panel-choice"] !== undefined)
-    .map((node) => [node.props["data-panel-choice"], node.props.title, node.props.checked]);
-
-  it("lists the chosen place, this computer, the Cloud desktop, the Private desktop and Off, and saves the Private desktop through the bot patch", () => {
-    expect(rows(sheet(makeBot()))).toEqual([
-      ["auto", "Let it choose", true], ["local", "This computer", false], ["cloud", "Cloud desktop", false], ["vm", "Private desktop", false], ["off", "Off", false],
-    ]);
-    expect(find(sheet(makeBot()), "data-panel-choice", "vm").props.hint).toBe("Isolated local desktop");
-    click(find(sheet(makeBot()), "data-panel-choice", "vm"));
-    expect(patch).toHaveBeenLastCalledWith({ computer: "vm" });
-    expect(find(sheet(makeBot({ computer: "vm" })), "data-panel-choice", "vm").props.checked).toBe(true);
-  });
-
-  it("carries the same per-bot server field on the bot panel's Computer tab", () => {
-    fixture.storeState = { ...fixture.storeState, config: { vps: { configured: false, sshAlias: "" } } };
-    const rendered = sheet(makeBot({ computer: "local", vpsAlias: "studio-vps" }));
-    expect(rendered.html).toContain('aria-label="Server (SSH alias)"');
-    expect(rendered.html).toContain('value="studio-vps"');
-    expect(rendered.html).toContain("Type an SSH alias from your SSH config. Only this bot uses it.");
-  });
-});
 describe("the drill-in pages", () => {
   const PAGE = {
-    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, skills: SkillsPage, folder: FolderPage, browser: BrowserPage, where: WherePage,
+    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, skills: SkillsPage, folder: FolderPage, browser: BrowserPage,
   } as const;
   // The walker reads only what a component returns, so each page is called as the function PageBody picks.
   const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);

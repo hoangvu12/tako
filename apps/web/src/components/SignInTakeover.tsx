@@ -146,7 +146,7 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     <div data-sign-in-live="" data-in-control={takeover.here ? "true" : undefined} className="relative aspect-[16/10] w-full overflow-hidden bg-[#000]">
       {LiveDesktop && (
         <LiveDesktop key={target} target={target} threadId={threadId} botId={botId} bot={bot} name={name} poster={poster}
-          viewOnly={!takeover.here} taking={taking} asked originalViewer
+          viewOnly={!takeover.here} taking={taking} asked
           expanded={takeover.expanded} onExpandedChange={takeover.setExpanded} onOpenPreview={() => void open()}
           onTakeControl={() => void open()} onHandBack={() => void done()} handingBack={finishing || takeover.handingBack}
           onReadyChange={setReady}

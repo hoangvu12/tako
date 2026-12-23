@@ -2343,8 +2343,8 @@ describe("bot settings section", () => {
     expect(next.appSettingsOpen).toBe(false);
   });
 
-  it("shows the bot's computer on its panel's Computer tab, never a separate screen panel", () => {
-    const shown = reducer(initialState, { type: "toggleComputer", open: true });
+  it("on the phone, shows the bot's computer on its panel's Computer tab", () => {
+    const shown = reducer({ ...initialState, rightSide: null }, { type: "toggleComputer", open: true });
     expect(shown).toMatchObject({ settingsOpen: true, botSettingsSection: "computer", botSettingsExpandAccordion: true, computerTabRequest: 1 });
     expect("computerOpen" in shown).toBe(false);
     // asked again while the panel is open, it lands on the Computer tab again

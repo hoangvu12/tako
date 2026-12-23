@@ -8,7 +8,6 @@ import type { AppState, Bot, InstanceInfo } from "@/state/store";
 const viewer = vi.hoisted(() => ({ opened: 0, closed: 0, status: {} as Record<string, unknown> }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useCaptionChrome: () => ({ padClass: undefined }),
   useDesktopCapabilities: () => ({
     ready: true,
     capabilities: {
@@ -20,14 +19,12 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("./BrowserPanel", () => ({ BrowserPanel: () => null }));
 vi.mock("./LiveDesktop", () => ({
   LiveDesktop: ({ onReadyChange }: { onReadyChange: (ready: boolean) => void }) => {
     useEffect(() => { viewer.opened++; onReadyChange(true); return () => { viewer.closed++; }; }, []);
     return createElement("div", { "data-watching": "" });
   },
 }));
-vi.mock("./bot-settings/RoutinesSection", () => ({ RoutinesSection: () => null }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: async (path: string) => {
@@ -71,7 +68,7 @@ beforeAll(async () => {
   const state: AppState = { ...initialState, bots: [bot], selectedId: bot.id, instances: [engine], config: { vps: { configured: true } } as AppState["config"] };
   const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ComputerPanel, { bot, inline: true }) })));
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ComputerPanel, { bot }) })));
   await settle();
 });
 afterAll(() => {

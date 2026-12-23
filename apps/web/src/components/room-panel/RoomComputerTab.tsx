@@ -1,14 +1,12 @@
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { ComputerTab } from "../bot-panel/ComputerTab";
 import { PanelEmpty, PanelSections } from "../bot-panel/rows";
 
 function MemberComputer({ bot }: { bot: Bot }) {
-  const derived = useBotSettingsDerived(bot);
   return (
     <div data-room-screen={bot.id} className="has-[>[data-panel-tabpanel]:empty]:hidden">
-      <ComputerTab bot={bot} derived={derived} />
+      <ComputerTab bot={bot} />
     </div>
   );
 }

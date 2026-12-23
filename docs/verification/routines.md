@@ -211,7 +211,7 @@ pnpm exec vp test run apps/server/vps-routing.test.ts apps/server/routine-cron.e
 ```sh
 pnpm exec vp test run apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/server/routine-results.e2e.test.ts apps/server/routine-delegation.e2e.test.ts apps/server/drivers/agents-proxy.test.ts
 pnpm exec vp test run apps/server/routine-concurrency.test.ts apps/server/routine-parallel-approvals.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/RoutineRunCard.test.ts apps/web/src/lib/folder-read.test.ts apps/web/src/lib/computer-panel-view.test.ts apps/web/src/state/store.test.ts
+pnpm exec vp test run apps/web/src/components/RoutineRunCard.test.ts apps/web/src/lib/folder-read.test.ts apps/web/src/state/store.test.ts
 ```
 
 The hand-off integration tests (`apps/server/routine-delegation.e2e.test.ts`,

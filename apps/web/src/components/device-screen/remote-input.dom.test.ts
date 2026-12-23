@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
+import { watchKeysForElsewhere } from "@/lib/keys-elsewhere";
 import type { ScreenInput } from "../../../../../packages/shared/screens";
 import { nearestInPicture, pictureAt, sendInput } from "./remote-input";
 
@@ -9,6 +10,7 @@ let typingField: HTMLTextAreaElement;
 let sent: ScreenInput[];
 let stop: () => void;
 
+beforeAll(watchKeysForElsewhere);
 beforeEach(() => {
   picture = document.body.appendChild(document.createElement("video"));
   typingField = document.body.appendChild(document.createElement("textarea"));

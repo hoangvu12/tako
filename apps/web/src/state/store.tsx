@@ -23,7 +23,7 @@ import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { phoneApp } from "@/lib/store-app";
-import { emptyRightSide, forgetChat, isSideAction, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, withBotTab, type RightSide, type SideAction } from "./right-side";
+import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, withBotTab, type RightSide, type SideAction } from "./right-side";
 import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
@@ -1524,10 +1524,11 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       return state.signInFocus?.requestId === action.requestId
         ? { ...state, signInFocus: { ...state.signInFocus, consumed: true } } : state;
     case "toggleComputer": {
-      // the bot's computer lives on its panel's Computer tab: there is no separate screen panel to open or close
       if (action.open === false) return state;
-      const shown = reducer(state, { type: "toggleSettings", open: true, section: "computer", ...(action.botId !== undefined ? { botId: action.botId } : {}) });
-      return shown === state ? state : { ...shown, computerTabRequest: state.computerTabRequest + 1 };
+      const botId = action.botId ?? state.selectedId, tab = state.rightSide && placeTab(state, botId);
+      if (tab) return reducer(state.selectedId === botId ? state : reducer(state, { type: "select", id: botId }), { type: "openTab", tab });
+      const shown = reducer(state, { type: "toggleSettings", open: true, section: state.rightSide ? "access" : "computer", ...(action.botId !== undefined ? { botId } : {}) });
+      return shown === state || state.rightSide ? shown : { ...shown, computerTabRequest: state.computerTabRequest + 1 };
     }
     case "toggleAppSettings": {
       const open = action.open ?? !state.appSettingsOpen;

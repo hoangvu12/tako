@@ -34,7 +34,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 import { SettingsModal } from "./SettingsModal";
-import { ComputerPanel } from "./ComputerPanel";
 import { AccessSection } from "./bot-settings/AccessSection";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 
@@ -50,7 +49,6 @@ const switchTag = (markup: string, label: string) => {
 };
 const settings = () => renderToStaticMarkup(createElement(SettingsModal));
 const access = () => renderToStaticMarkup(createElement(BotAccess, { bot }));
-const panel = (browser: boolean) => renderToStaticMarkup(createElement(ComputerPanel, { bot: { ...bot, browser } }));
 
 beforeEach(() => {
   fixture.config = { features: { browser: false }, browserEngine: { kind: "unavailable", installable: true } };
@@ -63,19 +61,16 @@ describe("browser installation opt-in", () => {
   it("offers no browser switch or install, in Settings or a bot's settings, while the browser is off", () => {
     expect(settings()).not.toContain("Enable the built-in browser");
     expect(access()).not.toContain("Give this bot a built-in browser");
-    expect(panel(true)).not.toContain("Install the browser");
     expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
-  it("allows an explicitly disabled bot to opt in once the browser is on, leaving its destination to the Computer panel", () => {
+  it("allows an explicitly disabled bot to opt in once the browser is on", () => {
     fixture.config.features = { browser: true };
     const markup = access();
     const toggle = switchTag(markup, "Give this bot a built-in browser");
     expect(toggle).toContain('aria-checked="false"');
     expect(toggle).not.toContain("disabled=");
     expect(markup.match(/<button[^>]*>Browser<\/button>/)).toBeNull();
-    expect(panel(false)).not.toContain("Install the browser");
-    expect(panel(true)).toContain("Install the browser");
     expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
@@ -83,7 +78,6 @@ describe("browser installation opt-in", () => {
     fixture.config.browserEngine = { kind: "unavailable", installable: false, reason: "Unsupported platform" };
     fixture.config.features = { browser: true };
     expect(switchTag(access(), "Give this bot a built-in browser")).toContain("disabled=");
-    expect(panel(true)).not.toContain("Install the browser");
   });
 
   it("preserves the per-bot provider capability gate", () => {

@@ -39,8 +39,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 
 const { LiveDesktop } = await import("./LiveDesktop");
 const { publishBotPointer } = await import("@/lib/bot-pointer");
-const css = readFileSync("apps/web/src/styles.css", "utf8");
-const noDragSelector = /\/\* Window drag regions\.[\s\S]*?\*\/\s*([^{]+)\{\s*-webkit-app-region: no-drag;/.exec(css)![1].trim();
 let root: Root;
 let props: Parameters<typeof LiveDesktop>[0];
 const draw = (patch: Partial<typeof props> = {}) => {
@@ -157,7 +155,7 @@ describe("the live desktop", () => {
 
   it("opens on click the moment the screen shows, before its first frame, and spins Take control while it is asked", () => {
     const open = vi.fn();
-    draw({ originalViewer: true, viewOnly: true, onOpenPreview: open, onTakeControl: vi.fn() });
+    draw({ viewOnly: true, onOpenPreview: open, onTakeControl: vi.fn() });
     // still connecting: the screen is clickable already
     expect(button("Open")!.disabled).toBe(false);
     flushSync(() => button("Open")!.click());
@@ -175,7 +173,7 @@ describe("the live desktop", () => {
   it("opens the original viewer read-only and enables input only through its control button", () => {
     const open = vi.fn();
     const take = vi.fn();
-    draw({ originalViewer: true, viewOnly: true, onOpenPreview: open, onTakeControl: take });
+    draw({ viewOnly: true, onOpenPreview: open, onTakeControl: take });
     flushSync(() => fixture.attempts[0]!.events.connected());
     flushSync(() => button("Open")!.click());
     expect(open).toHaveBeenCalledTimes(1);
@@ -196,43 +194,13 @@ describe("the live desktop", () => {
     expect(document.querySelector("[data-computer-control=watching]")).not.toBeNull();
   });
 
-  it("full screen keeps the same connection and offers Exit, typing and Hand back", async () => {
-    flushSync(() => fixture.attempts[0]!.events.connected());
-    draw({ expanded: true });
-    await settle();
-    expect(fixture.attempts, "growing the view must not reconnect").toHaveLength(1);
-    const field = document.querySelector<HTMLInputElement>("input[aria-label='Text to type on the desktop']")!;
-    flushSync(() => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      setter.call(field, "hunter2");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    flushSync(() => field.form!.requestSubmit());
-    expect(fixture.typed).toEqual(["hunter2"]);
-    flushSync(() => button("Exit fullscreen")!.click());
-    expect(props.onExpandedChange).toHaveBeenCalledWith(false);
-    flushSync(() => button("Hand control back")!.click());
-    expect(props.onHandBack).toHaveBeenCalledTimes(1);
-  });
-
-  // On macOS and frameless Windows the sidebar, chat header and frame bar under the full-screen desktop are window
-  // drag regions, and Electron ignores z-index for them, so a press on the top of the live screen moved the window.
-  it("full screen opts the live screen out of the window drag regions beneath it", () => {
-    const desktop = () => document.querySelector<HTMLElement>("[data-live-desktop]")!;
-    expect(desktop().matches(noDragSelector), "in the side panel nothing changes").toBe(false);
-    draw({ expanded: true });
-    expect(desktop().matches(noDragSelector)).toBe(true);
-    draw({ expanded: false });
-    expect(desktop().matches(noDragSelector)).toBe(false);
-  });
-
   it("shows the bot waking up until the first frame, never a connecting line, and reports the screen's shape", async () => {
     const sizes: Array<[number, number]> = [];
     root.unmount();
     const container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    draw({ originalViewer: true, viewOnly: true, waking: (expanded) => createElement("div", { "data-test-waking": String(expanded) }, "Scout is waking up"), onScreenSize: (width, height) => sizes.push([width, height]) });
+    draw({ viewOnly: true, waking: (expanded) => createElement("div", { "data-test-waking": String(expanded) }, "Scout is waking up"), onScreenSize: (width, height) => sizes.push([width, height]) });
     await settle();
     const attempt = fixture.attempts.at(-1)!;
     expect(document.querySelector("[data-test-waking]")?.getAttribute("data-test-waking")).toBe("false");

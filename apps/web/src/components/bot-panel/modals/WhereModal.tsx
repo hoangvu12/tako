@@ -6,7 +6,7 @@ import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDer
 import { Card, CheckRow, NavRow, SheetPane } from "../../ListRows";
 import type { PlaceActionId } from "../../../../../../packages/shared/place-view";
 import { BotServerField } from "../../bot-settings/AccessSection";
-import { usePlacePicker, type PlaceChoice } from "../ComputerTab";
+import { usePlacePicker, type PlaceChoice } from "../use-place-choices";
 
 const PLACE_LINE: Partial<Record<PlaceChoice, (name: string) => string>> = {
   auto: (name) => `${name} picks the right place for each task`,

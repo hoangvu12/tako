@@ -23,8 +23,9 @@ export interface ScreenStill {
   image: string | null;
 }
 
-/** `POST /api/screens/:device/watch`: WebRTC session descriptions. */
+/** `POST /api/screens/:device/watch`: WebRTC session descriptions. The viewer makes up `id`. */
 export interface ScreenWatch {
+  id: string;
   display: string;
   offer: string;
 }
@@ -32,13 +33,18 @@ export interface ScreenWatching {
   answer: string;
 }
 
+/** `POST /api/screens/:device/stop`: ends the watch with this id, also one that has yet to arrive. */
+export type ScreenStop = Pick<ScreenWatch, "id">;
+
 /** `POST /api/screens/:device/sharing`: without `on` it only reads the switch. */
 export interface ScreenSharing {
   on: boolean;
+  /** False when the switch holds only until the app there restarts, because it couldn't be written down. */
+  saved: boolean;
 }
 
 export type ScreenControlRefusal = "admin" | "prompt";
-export type ScreenEnd = "stopped-there" | "locked" | "asleep" | "display" | "replaced" | "off" | "lost" | "path" | "failed";
+export type ScreenEnd = "stopped-there" | "locked" | "asleep" | "display" | "replaced" | "off" | "app-closed" | "lost" | "path" | "failed";
 
 /** One mouse or keyboard action. Positions are 0 to 1 across the picture, buttons as in `MouseEvent.button`, keys as
  * Windows virtual-key codes. */

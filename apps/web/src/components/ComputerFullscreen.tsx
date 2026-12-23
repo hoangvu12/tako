@@ -285,18 +285,3 @@ function ControlPill({ control, hint, compact = false }: { control: ScreenContro
     </div>
   );
 }
-
-/** What the cover says while there is no screen: the bot's mark over one quiet line, shimmering while it waits. */
-export function ComputerFullscreenNote({ mark, text, busy, children }: { mark: ReactNode; text: ReactNode; busy: boolean; children?: ReactNode }) {
-  return (
-    <>
-      <span className="flex flex-col items-center gap-2" role={busy ? "status" : undefined}>
-        {mark}
-        <span className={cn("max-w-[420px] text-[12px] leading-4 text-white/68 text-pretty", busy && "computer-waking-text")}>{text}</span>
-      </span>
-      {children}
-    </>
-  );
-}
-
-export const fullscreenActionCls = "inline-flex h-[26px] cursor-pointer items-center rounded-full bg-white/12 px-2.5 text-[13px] leading-[18px] text-white transition-[background-color] duration-[120ms] ease-[ease] hover:bg-white/18 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white/70 disabled:opacity-50";
