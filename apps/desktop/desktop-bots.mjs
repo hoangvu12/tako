@@ -2,6 +2,7 @@
 // and the menu's Stop commands, which the page carries out. Only this computer's own page reports busy bots: quitting
 // never stops a turn on a server or Cloud the window shows.
 import { createQuitGuard } from "./quit-guard.mjs";
+import { holdsKeys } from "./reload-keys.mjs";
 
 const MAX_BOTS = 40;
 const name = (value) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 60) : "");
@@ -29,7 +30,7 @@ export function installDesktopBots({ ipcMain, app, window, isLocal, platform = p
     if (event.sender !== page() || !isLocal(event.sender)) return;
     busy = Array.isArray(raw) ? raw.slice(0, MAX_BOTS).map(name).filter(Boolean) : [];
   });
-  app.on("web-contents-created", (_event, contents) => contents.on("before-input-event", (event, input) => guard.input(event, input)));
+  app.on("web-contents-created", (_event, contents) => contents.on("before-input-event", (event, input) => { if (!holdsKeys(contents)) guard.input(event, input); }));
   app.on("browser-window-blur", () => guard.release());
 
   return {

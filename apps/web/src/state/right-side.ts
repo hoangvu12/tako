@@ -1,4 +1,5 @@
 import type { Action, AppState } from "./store";
+import { configOf } from "@/lib/device-facts";
 import { builtInBrowserEnabled } from "@/lib/feature-flags";
 import { hasOwnComputer } from "@/lib/place";
 import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/right-side/tab-kinds";
@@ -68,7 +69,7 @@ export const frontTab = (side: RightSide, chatId: string): SideTab | undefined =
 export function placeTab({ bots, config }: Pick<AppState, "bots" | "config">, botId: string): SideTab | null {
   const bot = bots.find((one) => one.id === botId);
   if (!bot) return null;
-  if (hasOwnComputer(bot, config)) return { kind: "computer", botId, wake: true };
+  if (hasOwnComputer(bot, configOf(bot, config))) return { kind: "computer", botId, wake: true };
   return builtInBrowserEnabled(config) && bot.browser !== false ? { kind: "browser", botId } : null;
 }
 

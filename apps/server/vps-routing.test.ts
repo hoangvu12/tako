@@ -997,7 +997,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const workThread = queued.receipts?.[0]?.threadId ?? "";
       const refused = JSON.stringify(await callTurnComputer(teammate.id));
       expect(refused).toContain("The Takodachi VPS container is stopped");
-      expect(refused).toContain("Wake it from this bot's Computer tab");
+      expect(refused).toContain("set where this bot works to Cloud desktop");
       expect(refused).not.toMatch(/start VPS automatically/i);
       writeFileSync(gateFile, "open");
       const replies = async () => ((await api("GET", `/api/threads/${workThread}/messages?limit=100`)).body.messages as any[]) ?? [];

@@ -55,7 +55,6 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
   const visible = usePageVisible();
   const live = state.watching;
   const [playing, setPlaying] = useState<MediaStream | null>(null);
-  const root = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const typing = useRef<HTMLTextAreaElement>(null);
 
@@ -68,8 +67,7 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
     if (state.control === "no") return;
     const giveBack = () => screen.control(false);
     const outside = (event: Event) => {
-      const target = event.target as Element;
-      if (!root.current?.contains(target) && !target.closest("[role=menu]")) giveBack();
+      if (!(event.target as Element).closest("[data-device-screen-picture], [data-device-screen-bar] button, [role=menu]")) giveBack();
     };
     window.addEventListener("blur", giveBack);
     document.addEventListener("pointerdown", outside, true);
@@ -94,7 +92,6 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
   const sendKeys = (...keys: number[]) => {
     for (const key of keys) screen.act({ key, down: true });
     for (const key of keys.toReversed()) screen.act({ key, down: false });
-    typing.current?.focus({ preventScroll: true });
   };
 
   const chosen = state.displays.find((one) => one.id === state.display);
@@ -105,7 +102,7 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
   const atRest = whyAtRest(state, device);
 
   return (
-    <section ref={root} aria-label={t("deviceScreen.label", { name: device.name })} data-device-screen={device.id}
+    <section aria-label={t("deviceScreen.label", { name: device.name })} data-device-screen={device.id}
       className="flex min-w-0 flex-1 flex-col gap-2 px-3 pb-3 text-ink">
       <p role="status" className="sr-only">{live ? refusal ?? statusOf(state, device.name, pictureShows) : atRest.closed ?? atRest.ended}</p>
       {live && (
@@ -114,6 +111,7 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
           {controlling && (
             <>
               <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
+                onOpenChange={(open) => { if (!open) typing.current?.focus({ preventScroll: true }); }}
                 items={[
                   { key: "alt-tab", label: t("deviceScreen.altTab"), onSelect: () => sendKeys(ALT, TAB) },
                   { key: "windows", label: t("deviceScreen.windowsKey"), onSelect: () => sendKeys(WINDOWS) },
@@ -126,7 +124,7 @@ export function DeviceScreenView({ device }: { device: WatchedDevice }) {
         </div>
       )}
       <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
-        <div className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
+        <div data-device-screen-picture="" className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
           style={{ aspectRatio: String(ratio), width: `min(100cqw, 100cqh * ${ratio})` }}>
           {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
           {live && (

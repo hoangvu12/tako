@@ -105,6 +105,15 @@ describe("letting go", () => {
     expect(sent).toEqual(released);
   });
 
+  it("keeps to itself what is typed here after sending stopped, also once sending starts again", () => {
+    stop();
+    expect(document.activeElement).not.toBe(typingField);
+    writes("secret");
+    stop = sendInput({ picture, typingField, send: (input) => sent.push(input) });
+    writes("a");
+    expect(sent).toEqual([{ text: "a" }]);
+  });
+
   it("ends a drag the system took the pointer from", () => {
     holdShiftAndDrag();
     picture.dispatchEvent(new Event("lostpointercapture"));

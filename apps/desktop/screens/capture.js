@@ -103,7 +103,6 @@ on("watch", async ({ sourceId, offer, path }) => {
     channel.addEventListener("close", () => end("viewer"));
   });
   pc.addEventListener("connectionstatechange", () => {
-    if (pc.connectionState === "connected") heardAt = performance.now();
     if (pc.connectionState === "failed") end("lost");
   });
   setInterval(() => {
@@ -118,6 +117,7 @@ on("watch", async ({ sourceId, offer, path }) => {
 
   try {
     stream = await openScreen(sourceId);
+    heardAt = performance.now();
     if (over) return stopCapture();
     const [track] = stream.getVideoTracks();
     track.contentHint = "motion";
@@ -132,7 +132,6 @@ on("watch", async ({ sourceId, offer, path }) => {
     await sender.setParameters(parameters);
     await candidatesGathered(pc);
     send("answer", keepUdpCandidatesFrom(pc.localDescription.sdp, path.watched));
-    heardAt = performance.now();
   } catch (error) {
     stopCapture();
     send("failed", String(error));

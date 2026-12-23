@@ -476,7 +476,7 @@ describe("what the bot is doing right now", () => {
     const opener = () => host.querySelector("button[aria-label=\"Open Pepper's screen\"]");
     engine({ type: "turn.started" });
     engine({ type: "turn.progress", activity: "tool", tool: "mcp__computer__click" } as Partial<RuntimeEvent>);
-    render({ ...busyBot([ask]), computer: "vm" });
+    render({ ...busyBot([ask]), computer: "cloud", vpsAlias: "desk" });
     expect(opener()).not.toBeNull();
     render({ ...busyBot([ask]), computer: "local" });
     expect(line()).not.toBeNull();

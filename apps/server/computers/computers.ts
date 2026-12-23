@@ -96,6 +96,7 @@ export interface ComputersDeps {
   movedAway(botId: string): boolean;
   language(): string | undefined;
   botChanged(bot: BotRecord): void;
+  hasComputersChanged(): void;
 }
 
 const FELL_BACK: Record<Trouble, ServerLineKey> = {
@@ -246,6 +247,7 @@ export function startComputers(deps: ComputersDeps) {
   }
 
   let settling: Promise<void> | null = null;
+  let offered = current().computers.length > 0;
   const sandboxPlan = (computerId: string, botId: string): SandboxPlan => {
     const bot = deps.store.bot(botId);
     if (!bot) return deps.movedAway(botId) ? "leave" : "remove";
@@ -266,6 +268,10 @@ export function startComputers(deps: ComputersDeps) {
     moveBotsOffRemoved(list);
     auto.keepOnly(new Set(deps.store.bots.map((bot) => bot.id)));
     writeSshHosts(list);
+    if (offered !== list.computers.length > 0) {
+      offered = !offered;
+      deps.hasComputersChanged();
+    }
     settling ??= e2b.settleBots(sandboxPlan, e2bIds(list))
       .catch((error: unknown) => console.warn(`computers: ${(error as Error).message}`))
       .finally(() => { settling = null; });
