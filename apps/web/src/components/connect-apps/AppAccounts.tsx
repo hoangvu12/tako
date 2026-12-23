@@ -50,7 +50,7 @@ export function AppAccounts({ listing, accounts, bots, busy, onReconnect, onAdd 
               setAdding(false);
               setLabel("");
             }}>
-              <input autoFocus value={label} maxLength={64} onChange={(event) => setLabel(event.target.value)}
+              <input autoFocus value={label} maxLength={60} onChange={(event) => setLabel(event.target.value)}
                 placeholder={t("connectors.aliasPlaceholder")} aria-label={t("connectors.aliasAriaAnother", { service: listing.label })} />
               <button type="submit" className="ca-primary" disabled={busy}><span>{t("connectors.action.continue")}</span></button>
               <button type="button" className="ca-link ca-cancel" onClick={() => { setAdding(false); setLabel(""); }}>{t("common.cancel")}</button>

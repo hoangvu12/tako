@@ -6,24 +6,11 @@ import { connectWithKey } from "@/lib/connected-apps";
 import { t } from "@/lib/i18n";
 import type { AppListing, AppWayIn, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { ConnectBlock, type ConnectLine } from "./ConnectBlock";
-import { AppFieldsForm } from "./app-fields";
+import { AppFieldsForm, HelpText } from "./app-fields";
 import type { Primary } from "./PrimaryButton";
 import { keyWay, signInWay, type AppConnections, type AppPhase } from "./use-app-connections";
 
 export interface ConnectTarget { label?: string; replaces?: ConnectedAccount }
-
-function HelpText({ text }: { text: string }) {
-  const parts = text.replace(/\*\*|`/g, "").split(/(\[[^\]]+\]\(https:\/\/[^)\s]+\)|https:\/\/[^\s)]+[^\s).,])/g);
-  return (
-    <>
-      {parts.map((part, index) => {
-        const named = /^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/.exec(part);
-        const url = named?.[2] ?? (part.startsWith("https://") ? part : null);
-        return url ? <a key={index} className="ca-link" href={url} target="_blank" rel="noopener noreferrer">{named?.[1] ?? url}</a> : part;
-      })}
-    </>
-  );
-}
 
 function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
   const id = useId();
