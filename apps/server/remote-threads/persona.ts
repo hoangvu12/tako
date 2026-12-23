@@ -146,6 +146,11 @@ export function createPersonas({ link, store, movedOut, skills, mcp, drainQueue 
     return true;
   }
 
+  function ownerOffline(threadId: string): boolean {
+    const owner = livesElsewhere(threadId)?.ownerDeviceId;
+    return link.devices().some((device) => device.id === owner && !device.online);
+  }
+
   function assertOwnerOnline(threadId: string): void {
     const bot = livesElsewhere(threadId);
     if (!bot) return;
@@ -193,5 +198,5 @@ export function createPersonas({ link, store, movedOut, skills, mcp, drainQueue 
       }
     };
 
-  return { queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), assertOwnerOnline, read, of, memoryRoutes };
+  return { queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), ownerOffline, assertOwnerOnline, read, of, memoryRoutes };
 }

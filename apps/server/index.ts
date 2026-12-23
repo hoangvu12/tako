@@ -3301,7 +3301,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
       (parent && peerReviewNeeded(store.bot(parent.botId) ?? {}) && !node.approvalGranted ? "Sender now requires peer approval; submit a new approved request" : undefined),
     busy: n => {
       const seat = parkedSeats.get(n.id);
-      return Boolean(seat && !turnResources.free(seat)) || !canAdmitDirectTurn(n.botId, n.threadId);
+      return Boolean(seat && !turnResources.free(seat)) || !canAdmitDirectTurn(n.botId, n.threadId) || remoteThreads.personas.ownerOffline(n.threadId);
     },
     changed: (nodes) => {
       for (const node of nodes) jobLines.sync(node);
