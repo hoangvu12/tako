@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { z } from "zod";
 
 import { withSwitch } from "../../../packages/shared/app-skills.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
-import { findSkills, foundSkillText, thisMachine, type SetupMachine } from "../setup-import.ts";
+import { findSkills, foundSkillText, thisMachine, type FoundSkill, type SetupMachine } from "../setup-import.ts";
 import type { BotRecord } from "../store.ts";
-import { APP_SKILLS_DIR, readFileNoFollow, readSkillFolder, type SkillText } from "./files.ts";
+import { APP_SKILLS_DIR, readFileNoFollow, readSkillFolder, revisionOf, type SkillText } from "./files.ts";
 import { linkTarget, unlinkOldSkills } from "./links.ts";
-import { addAppSkill, appSkills, noteOldSkillsMoved, oldSkillsMoved, originSuffix, packageStampSchema, patchAppSkill, setEveryBot, type AppSkill, type NewSkill } from "./list.ts";
+import { addAppSkill, appSkills, namedSkillText, noteOldSkillsMoved, oldSkillsMoved, originSuffix, packageStampSchema, patchAppSkill, replaceAppSkill, setEveryBot, type AppSkill, type NewSkill } from "./list.ts";
 import { piAgentDir, piSettingsSkillFolders, type SkillEngine } from "./project-skills.ts";
 import { skillReferencesSha256 } from "./written.ts";
 
@@ -58,7 +58,7 @@ function importedCopyHash(folder: string): string {
   return sha256(lines(folder, "").join(""));
 }
 
-interface Use { name: string; skill: AppSkill; on: boolean }
+interface Use { names: readonly string[]; skill: AppSkill | null; on: boolean }
 type Choices = z.infer<typeof choicesFile>;
 type OldBotRecord = BotRecord & { assignedSkills?: string[] };
 type Place = (bot: BotRecord, choices: Choices) => Use[];
@@ -74,40 +74,41 @@ const everyBot = (skill: AppSkill): AppSkill => {
   return "error" in changed ? skill : changed;
 };
 
-const borrowedOff = (choices: Choices, name: string, given = false) => choices.off.includes(name) || (!given && choices.onlyOn !== undefined && !choices.onlyOn.includes(name));
+const borrowedOff = (choices: Choices, names: readonly string[], given = false) => names.some((name) => choices.off.includes(name)) || (!given && choices.onlyOn !== undefined && !names.some((name) => choices.onlyOn!.includes(name)));
 
 function fromLibrary(inUse: boolean): Place {
-  const skills = named(read(join(LIBRARY, "index.json"), libraryIndex, {})).flatMap(([name, entry]) => {
+  const skills = named(read(join(LIBRARY, "index.json"), libraryIndex, {})).map(([name, entry]) => {
     const skillMd = readFileNoFollow(join(DATA_DIR, LIBRARY, "skills", name, "SKILL.md"))?.toString("utf8");
-    if (skillMd === undefined) return [];
-    const usable = inUse && entry.reviewState === "approved" && sha256(skillMd) === entry.sha256;
-    const skill = add({ text: { skillMd, files: [] }, source: entry.source, nameSuffix: "library", trusted: usable, ...(entry.package ? { package: entry.package } : {}) });
-    return skill ? [{ name, usable, everyBot: entry.everyBot === true, skill: usable && entry.everyBot ? everyBot(skill) : skill }] : [];
+    const usable = inUse && entry.reviewState === "approved" && skillMd !== undefined && sha256(skillMd) === entry.sha256;
+    const skill = skillMd === undefined ? null : add({ text: { skillMd, files: [] }, source: entry.source, nameSuffix: "library", trusted: usable, ...(entry.package ? { package: entry.package } : {}) });
+    return { name, usable, everyBot: entry.everyBot === true, skill: skill && usable && entry.everyBot ? everyBot(skill) : skill };
   });
   return (bot, choices) => {
     const given = (bot as OldBotRecord).assignedSkills ?? [];
-    return skills.filter(({ name, usable, everyBot: all }) => usable && (all || given.includes(name)))
-      .map(({ name, skill }) => ({ name, skill, on: !borrowedOff(choices, name, given.includes(name)) }));
+    return skills.filter(({ name, everyBot: all }) => inUse && (all || given.includes(name)))
+      .map(({ name, usable, skill }) => ({ names: [name], skill, on: usable && !borrowedOff(choices, [name], given.includes(name)) }));
   };
 }
+
+const importedFrom = (device: string, paths: readonly string[]) => appSkills().find((one) => one.origins.some((origin) => origin.device === device && paths.includes(origin.path)));
 
 function fromImports(device: string): Place {
   const skills = named(read(IMPORTED_INDEX, importedIndex, {})).flatMap(([name, entry]) => {
     const folder = join(DATA_DIR, IMPORTED, name), text = readSkillFolder(folder);
     if (!text) return [];
     const usable = importedCopyHash(folder) === entry.filesSha256, flagged = entry.warnings.length > 0;
-    const skill = add({ text, source: entry.label, nameSuffix: originSuffix(entry.source)!, origin: { device, app: entry.source, path: entry.origin } });
+    const skill = importedFrom(device, [entry.origin]) ?? add({ text, source: entry.label, nameSuffix: originSuffix(entry.source)!, origins: [{ device, app: entry.source, path: entry.origin }] });
     return skill ? [{ name, usable, flagged, was: entry.filesSha256, skill }] : [];
   });
   return (_bot, choices) => skills.filter(({ usable }) => usable).map(({ name, flagged, was, skill }) => {
     const readHere = flagged && choices.on[name] === was;
     if (readHere) patchAppSkill(skill.id, (kept) => { kept.readRevision = kept.revision; });
-    return { name, skill, on: !borrowedOff(choices, name) && (!flagged || readHere) };
+    return { names: [name], skill, on: !borrowedOff(choices, [name]) && (!flagged || readHere) };
   });
 }
 
-function homeFolders(engine: SkillEngine | undefined, claudeSkills: boolean, home: string): string[] {
-  const env = { ...process.env, ...engine?.environment }, shared = join(home, ".agents", "skills");
+function homeFolders(engine: SkillEngine | undefined, claudeSkills: boolean, { home, env }: SetupMachine): string[] {
+  const shared = join(home, ".agents", "skills");
   if (engine?.driverKind === "claudeAgent") return claudeSkills ? [join(home, ".claude", "skills")] : [];
   if (engine?.driverKind === "piAgent") return [...piSettingsSkillFolders(piAgentDir(env, home), home), join(piAgentDir(env, home), "skills"), shared];
   if (engine?.driverKind !== "codex") return [];
@@ -116,16 +117,36 @@ function homeFolders(engine: SkillEngine | undefined, claudeSkills: boolean, hom
   return [join(env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : join(home, ".codex"), "skills"), shared];
 }
 
+const inside = (folder: string, path: string) => {
+  const rest = relative(folder, path);
+  return rest !== "" && !rest.startsWith("..") && !isAbsolute(rest);
+};
+
+/** Claude Code (2.1.304) looks one folder deep; Codex (0.179.0) keeps two of one name, Pi (1.5.2) the first. */
+function loadedFrom(folders: readonly string[], engine: SkillEngine | undefined, found: readonly FoundSkill[]): FoundSkill[] {
+  const claude = engine?.driverKind === "claudeAgent";
+  const lies = (skill: FoundSkill, folder: string) => skill.origins.some(({ path }) => (claude ? dirname(path) === folder : inside(folder, path)));
+  const loaded = [...new Set(folders.flatMap((folder) => found.filter((skill) => skill.folder && (claude || skill.describesItself) && lies(skill, folder))))];
+  return engine?.driverKind === "piAgent" ? loaded.filter((skill, at) => loaded.findIndex((one) => one.name === skill.name) === at) : loaded;
+}
+
 function fromHomeFolders(deps: OldSkillsDeps, claudeSkills: boolean): Place {
-  const machine = deps.machine ?? thisMachine(), found = findSkills(machine), taken = new Map<string, AppSkill | null>();
+  const base = deps.machine ?? thisMachine(), foundWith = new Map<string, FoundSkill[]>(), moved = new Map<FoundSkill, AppSkill | null>();
+  function takeIn(skill: FoundSkill): AppSkill | null {
+    const { text } = foundSkillText(base, skill), origins = skill.origins.map((origin) => ({ device: deps.device, ...origin }));
+    const held = importedFrom(deps.device, origins.map(({ path }) => path));
+    if (!held || held.revision === revisionOf(text)) return add({ text: held ? namedSkillText(text, held.name) : text, source: skill.label, nameSuffix: originSuffix(skill.source)!, trusted: true, origins });
+    const newer = replaceAppSkill(held.id, namedSkillText(text, held.name), { trusted: true, origins });
+    return "error" in newer ? held : newer;
+  }
   return (bot, choices) => {
-    const folders = homeFolders(deps.engineOf(bot), claudeSkills, machine.home);
-    return found.filter((skill) => skill.folder && skill.origins.some((path) => folders.includes(dirname(path)))).flatMap((skill) => {
-      const origin = skill.origins[0]!, held = appSkills().find((one) => one.origin?.device === deps.device && skill.origins.includes(one.origin.path));
-      const kept = taken.get(origin) ?? held
-        ?? add({ text: foundSkillText(machine, skill).text, source: skill.label, nameSuffix: originSuffix(skill.source)!, trusted: true, origin: { device: deps.device, app: skill.source, path: origin } });
-      taken.set(origin, kept);
-      return kept ? [{ name: skill.name, skill: kept, on: !choices.off.includes(skill.name) }] : [];
+    const engine = deps.engineOf(bot), machine = { ...base, env: { ...base.env, ...engine?.environment } };
+    const folders = homeFolders(engine, claudeSkills, machine), key = JSON.stringify([machine.env.CODEX_HOME, machine.env.PI_CODING_AGENT_DIR]);
+    if (folders.length && !foundWith.has(key)) foundWith.set(key, findSkills(machine));
+    return loadedFrom(folders, engine, foundWith.get(key) ?? []).map((skill) => {
+      if (!moved.has(skill)) moved.set(skill, takeIn(skill));
+      const names = [skill.name, ...skill.origins.map(({ path }) => basename(path))];
+      return { names, skill: moved.get(skill)!, on: !borrowedOff(choices, names, engine?.driverKind !== "claudeAgent") };
     });
   };
 }
@@ -140,18 +161,20 @@ function approvedText(folder: string, referencesSha256: string | undefined): Ski
 
 const fromOwn: Place = (bot) => named(ownSkills(bot.id)).flatMap(([name, entry]) => {
   const text = approvedText(join(DATA_DIR, ownFolder(bot.id), entry.storageRevision ? join(".revisions", entry.storageRevision) : name), entry.referencesSha256);
-  if (!text) return [];
+  if (!text) return [{ names: [name], skill: null, on: false }];
   const on = entry.enabled && sha256(text.skillMd) === entry.sha256 && skillReferencesSha256(text.files) === entry.referencesSha256;
   const skill = add({ text, source: entry.source, nameSuffix: bot.name, trusted: on, ...(entry.appliedStageId ? { appliedStageId: entry.appliedStageId } : {}), ...(entry.package ? { package: entry.package } : {}) });
-  return skill ? [{ name, skill, on }] : [];
+  return [{ names: [name], skill, on }];
 });
 
-function setSwitches(bot: BotRecord, uses: readonly Use[], off: readonly string[], save: OldSkillsDeps["save"]): void {
+function setSwitches(bot: BotRecord, places: ReadonlyArray<readonly Use[]>, off: readonly string[], save: OldSkillsDeps["save"]): void {
   const decided = new Set<string>(), wanted = new Map<string, { skill: AppSkill; on: boolean }>();
-  for (const use of uses) {
-    const hiddenByAnEarlierPlace = decided.has(use.name);
-    decided.add(use.name);
-    if (!wanted.has(use.skill.id)) wanted.set(use.skill.id, { skill: use.skill, on: !hiddenByAnEarlierPlace && use.on });
+  for (const uses of places) {
+    for (const { names, skill, on } of uses) {
+      const hiddenByAnEarlierPlace = names.some((name) => decided.has(name));
+      if (skill && !wanted.has(skill.id)) wanted.set(skill.id, { skill, on: !hiddenByAnEarlierPlace && on });
+    }
+    for (const name of uses.flatMap((use) => use.names)) decided.add(name);
   }
   let switches = { skillsOn: bot.skillsOn ?? [], skillsOff: [...new Set([...(bot.skillsOff ?? []), ...off.filter((name) => !decided.has(name))])] };
   for (const { skill, on } of wanted.values()) switches = withSwitch(switches, skill, on);
@@ -181,11 +204,11 @@ function putOldPlacesAside({ bots, save }: OldSkillsDeps): void {
 function moveIntoList(deps: OldSkillsDeps): void {
   const were = oldSettings();
   const imports = fromImports(deps.device), library = fromLibrary(were.library), home = fromHomeFolders(deps, were.claudeSkills);
-  const uses = deps.bots().map((bot) => {
+  const old = deps.bots().map((bot) => {
     const choices = read(join("skill-state", bot.id, "imported-skills.json"), choicesFile, { off: [], on: {} });
-    return { bot, off: choices.off, uses: [fromOwn, library, imports, home].flatMap((place) => place(bot, choices)) };
+    return { bot, off: choices.off, places: [fromOwn, library, home, imports].map((place) => place(bot, choices)) };
   });
-  for (const { bot, uses: its, off } of uses) setSwitches(bot, its, off, deps.save);
+  for (const { bot, places, off } of old) setSwitches(bot, places, off, deps.save);
   const noted = noteOldSkillsMoved();
   if (noted && "error" in noted) throw new Error(noted.error);
 }

@@ -92,7 +92,7 @@ it("rewrites the old names in every place the owner's data keeps them, once, wit
   const withOldNames = propose(bot.id, "update", "clean-notes", [{ path: "SKILL.md", content: skillMd("clean-notes", "Ask manage_dusk.") }]);
   const newSkill = propose(bot.id, "create", "draft-notes", [{ path: "SKILL.md", content: skillMd("draft-notes", "Call dusk_action.") }]);
   setEveryBot(skillInApp("team-settings", { skillMd: skillMd("team-settings", "Use manage_dusk.") }).id, true);
-  skillInApp("brought-in", { skillMd: skillMd("brought-in", "Use manage_dusk."), origin: { device: "laptop", app: "claudeCode", path: "/home/ada/.claude/skills/brought-in" } });
+  skillInApp("brought-in", { skillMd: skillMd("brought-in", "Use manage_dusk."), origins: [{ device: "laptop", app: "claudeCode", path: "/home/ada/.claude/skills/brought-in" }] });
 
   const routine = routines.create({ name: "Morning", prompt: "Run duskbot doctor and fix it with dusk_action.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1] } });
   const webhook = webhooks.create({ name: "Orders", prompt: "Note it with manage_dusk.", botId: bot.id }).webhook;

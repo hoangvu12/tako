@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, statSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSource, ToolSkip } from "../../packages/shared/setup-import.ts";
 import { holdsCredential, redactSecretsInText } from "../../packages/shared/redact.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue } from "../../packages/shared/skill-md.ts";
-import { withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
+import { completeSkillMd, firstLineWithWords, isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue } from "../../packages/shared/skill-md.ts";
+import { revisionOf, withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
 import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
 import { importedMcpServerName, isRemoteMcpServer, MAX_MCP_SERVERS, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { parseToml } from "./toml-lite.ts";
@@ -190,12 +190,16 @@ export interface FoundSkill {
   description: string;
   /** The folder it is read from; null for a command made into a skill, which is one file. */
   folder: string | null;
-  origins: string[];
+  origins: Array<{ app: SkillSource; path: string }>;
   label: string;
   skillMd: string;
+  /** Codex (0.179.0) and Pi (1.5.2) load a skill without a name, but none without a description. */
+  describesItself: boolean;
 }
 
-const MAX_SKILL_FOLDERS = 500;
+const MAX_SKILL_FOLDERS = 2_000;
+/** As deep as Codex (0.179.0) looks. */
+const DEEPEST_SKILL_FOLDER = 6;
 
 const SECRET_WORDS = /(?:^|[^a-z])(?:o?auth|tokens?|sessions?|cookies?|passw\w*|secrets?|credentials?|api[-_]?keys?|keys?|bearer|storage[-_]?state|service[-_]?accounts?|private[-_]?keys?)(?:[^a-z]|$)/;
 const SECRET_FOLDERS = /^(?:secrets?|credentials?|sessions?|cookies?|tokens?|keys?|private[-_]?keys?|service[-_]?accounts?)$/;
@@ -217,7 +221,7 @@ const GUARDED_HOME_FOLDERS = new Set(["desktop", "documents", "downloads", "libr
 const MAX_LINK_HOPS = 16;
 
 interface Places {
-  /** The home folder as given and as it really is: nothing outside them is looked at. */
+  /** The home folder as given and as it really is, and the folders CODEX_HOME and PI_CODING_AGENT_DIR name: nothing outside them is looked at. */
   homes: string[];
   darwin: boolean;
   /** Where the tools keep their logins and history. */
@@ -263,16 +267,16 @@ function locate(machine: SetupMachine, places: Pick<Places, "homes" | "darwin">,
 
 function placesFor(machine: SetupMachine): Places {
   const real = machine.fs.realpath(machine.home);
-  const homes = [...new Set([machine.home, ...(real ? [real] : [])])];
+  const spellings = [...new Set([machine.home, ...(real ? [real] : [])])], paths = setupPaths(machine);
+  const homes = [...new Set([...spellings, paths.codexHome, paths.piDir])];
   const darwin = machine.platform === "darwin";
   /** A path under the home folder in each of its spellings, and where it really is. */
   const forms = (path: string) => {
     const rel = relative(machine.home, path);
-    const spellings = rel.startsWith("..") || isAbsolute(rel) ? [path] : homes.map((home) => join(home, rel));
+    const spelled = rel.startsWith("..") || isAbsolute(rel) ? [path] : spellings.map((home) => join(home, rel));
     const found = locate(machine, { homes, darwin }, path);
-    return [...new Set([...spellings, ...(found ? [found.path] : [])])];
+    return [...new Set([...spelled, ...(found ? [found.path] : [])])];
   };
-  const paths = setupPaths(machine);
   const toolHomes = [join(machine.home, ".claude"), paths.codexHome, paths.piDir, join(machine.home, ".gemini"), join(machine.home, ".cursor")].flatMap(forms);
   const roots = new Map<string, string>();
   for (const { root } of paths.skills) {
@@ -293,27 +297,46 @@ function skillFolderAllowed(places: Places, real: string): boolean {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+function skillFoldersIn(machine: SetupMachine, places: Places, root: string): Array<{ path: string; folder: string }> {
+  const real = places.roots.get(root), found: Array<{ path: string; folder: string }> = [];
+  if (!real) return found;
+  const toLook = [{ path: "", folder: real, depth: 1 }], looked = new Set([real]);
+  let left = MAX_SKILL_FOLDERS;
+  for (const { path, folder, depth } of toLook) {
+    // Dot folders hold the tools' own built-in skills (Codex's .system), not the person's.
+    for (const name of (machine.fs.readdir(folder) ?? []).filter((one) => !one.startsWith(".") && !SKIPPED_FOLDERS.has(one.toLowerCase())).sort()) {
+      const info = machine.fs.lstat(join(folder, name));
+      if (!info?.isDirectory() && !info?.isSymbolicLink()) continue;
+      if (left-- <= 0) return found;
+      const dir = locate(machine, places, join(folder, name));
+      if (!dir?.info.isDirectory() || !skillFolderAllowed(places, dir.path)) continue;
+      const below = path ? `${path}/${name}` : name;
+      if (machine.fs.lstat(join(dir.path, "SKILL.md"))) found.push({ path: below, folder: dir.path });
+      else if (depth < DEEPEST_SKILL_FOLDER && !secretName(name) && !looked.has(dir.path)) {
+        looked.add(dir.path);
+        toLook.push({ path: below, folder: dir.path, depth: depth + 1 });
+      }
+    }
+  }
+  return found;
+}
+
 export function findSkills(machine: SetupMachine): FoundSkill[] {
   const places = placesFor(machine);
   const found: FoundSkill[] = [];
+  const revision = (skill: FoundSkill) => revisionOf(foundSkillText(machine, skill).text);
   const add = (skill: FoundSkill) => {
-    const same = found.find((one) => one.name === skill.name && one.skillMd === skill.skillMd);
+    const same = found.find((one) => one.name === skill.name && one.skillMd === skill.skillMd && (one.folder === skill.folder || revision(one) === revision(skill)));
     if (same) same.origins.push(...skill.origins);
-    else if (!found.some((one) => one.name === skill.name && one.source === skill.source)) found.push(skill);
+    else if (skill.folder || !found.some((one) => one.name === skill.name && one.source === skill.source)) found.push(skill);
   };
   for (const { source, root, label } of setupPaths(machine).skills) {
-    const real = places.roots.get(root);
-    if (!real) continue;
-    // Dot folders hold the tools' own built-in skills (Codex's .system), not the person's.
-    const folders = (machine.fs.readdir(real) ?? []).filter((folder) => !folder.startsWith(".")).sort().slice(0, MAX_SKILL_FOLDERS);
-    for (const folder of folders) {
-      const dir = locate(machine, places, join(real, folder));
-      if (!dir?.info.isDirectory() || !skillFolderAllowed(places, dir.path)) continue;
-      const bytes = machine.fs.read(join(dir.path, "SKILL.md"), SKILL_FILE_MAX_BYTES, false);
-      const text = bytes ? utf8(bytes) : null;
-      const parsed = text === null ? null : parseSkillMd(text);
+    for (const { path, folder } of skillFoldersIn(machine, places, root)) {
+      const bytes = machine.fs.read(join(folder, "SKILL.md"), SKILL_FILE_MAX_BYTES, false);
+      const text = bytes ? utf8(bytes) : null, skillMd = text === null ? null : completeSkillMd(text, commandSkillName(basename(path)));
+      const parsed = skillMd === null ? null : parseSkillMd(skillMd);
       if (!parsed || "error" in parsed) continue;
-      add({ name: parsed.name, source, description: parsed.description, folder: dir.path, origins: [join(root, folder)], label: `${label}/${folder}`, skillMd: text! });
+      add({ name: parsed.name, source, description: parsed.description, folder, origins: [{ app: source, path: join(root, path) }], label: `${label}/${path}`, skillMd: skillMd!, describesItself: Boolean(readSkillFrontmatter(text!)?.fields.description) });
     }
   }
   for (const command of findCommands(machine, places)) add(command);
@@ -334,8 +357,7 @@ export function commandSkillName(path: string): string {
 export function commandSkillMd(input: { name: string; app: string; call: string; command: string; description: string; body: string }): string | null {
   const body = input.body.trim();
   if (!body || !isSkillName(input.name)) return null;
-  const first = body.split("\n").map((line) => line.replace(/^#+\s*/, "").trim()).find(Boolean) ?? input.name;
-  const description = (input.description.trim() || first).replace(/\s+/g, " ").slice(0, 1_000);
+  const description = (input.description.trim() || firstLineWithWords(body) || input.name).replace(/\s+/g, " ").slice(0, 1_000);
   const placeholder = /\$ARGUMENTS|\$[1-9]\b|\{\{args\}\}/.test(body);
   const lead = input.call
     ? `This was the ${input.call}${input.command} command in ${input.app}.${placeholder ? " Where it says $ARGUMENTS, $1 to $9 or {{args}}, use what the person asked for." : ""}`
@@ -384,7 +406,7 @@ function findCommands(machine: SetupMachine, places: Places): FoundSkill[] {
       const text = commandSkillMd({ name, app, call, command, description, body });
       const parsed = text === null ? null : parseSkillMd(text);
       if (!parsed || "error" in parsed) continue;
-      found.push({ name, source, description: parsed.description, folder: null, origins: [join(root, file)], label: `${label}/${file}`, skillMd: text! });
+      found.push({ name, source, description: parsed.description, folder: null, origins: [{ app: source, path: join(root, file) }], label: `${label}/${file}`, skillMd: text!, describesItself: true });
     }
   }
   return found;

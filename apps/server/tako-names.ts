@@ -224,8 +224,8 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       const text = appSkillText(skill.id);
       const files = text?.files.filter((file) => renamed(file.content)) ?? [];
       if (!text || !(renamed(text.skillMd) || files.length)) return;
-      if (skill.origin || waiting.has(skill.name)) {
-        report.left.push(`skill ${skill.name} (${skill.origin ? "imported" : "an update is waiting for approval"})`);
+      if (skill.origins.length || waiting.has(skill.name)) {
+        report.left.push(`skill ${skill.name} (${skill.origins.length ? "imported" : "an update is waiting for approval"})`);
         return;
       }
       step(`skill ${skill.name}`, [], () => {

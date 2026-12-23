@@ -21,10 +21,10 @@ export function takeInFolderSkills(machine: SetupMachine, device: string, bots: 
     const root = join("workspaces", bot.id, "skills");
     if (!machine.fs.lstat(join(DATA_DIR, root))?.isDirectory()) continue;
     for (const path of (machine.fs.readdir(join(DATA_DIR, root)) ?? []).filter(isSkillName).map((name) => join(root, name))) {
-      if (ever.some((skill) => skill.origin?.app === "folder" && skill.origin.path === path)) continue;
+      if (ever.some((skill) => skill.origins.some((origin) => origin.app === "folder" && origin.path === path))) continue;
       const found = readFolderSkill(machine, path);
       if (!found || ever.some((skill) => skill.name.startsWith(found.name) && skill.revision === revisionOf(found.original.text))) continue;
-      addAppSkill({ text: found.original.text, source: "workspace folder", nameSuffix: bot.name, origin: { device, app: "folder", path } });
+      addAppSkill({ text: found.original.text, source: "workspace folder", nameSuffix: bot.name, origins: [{ device, app: "folder", path }] });
     }
   }
 }

@@ -62,7 +62,7 @@ const byUpdate: Versions<{ updatedAt: number }> = { version: (record) => String(
 const byConnect: Versions<{ connectedAt: number }> = { version: (record) => String(record.connectedAt), at: (record) => record.connectedAt };
 const byValue: Versions<unknown> = { version: (record) => JSON.stringify(record) };
 
-export function keyed<V, T>(parse: (value: unknown) => V, entries: (value: V) => Entries<T>, build: (home: V, kept: Entries<T>) => unknown, versions: Versions<T>) {
+function keyed<V, T>(parse: (value: unknown) => V, entries: (value: V) => Entries<T>, build: (home: V, kept: Entries<T>) => unknown, versions: Versions<T>) {
   return {
     merge(home: unknown, theirs: unknown, seen?: AgreedVersions) {
       const ours = parse(home);

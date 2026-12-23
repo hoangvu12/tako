@@ -2,25 +2,34 @@ import { z } from "zod";
 
 import { switchIsOn, withSwitch } from "../../../packages/shared/app-skills.ts";
 import { filesHere, keepSkillFiles, readKeptText, revisionOf } from "../app-skills/files.ts";
-import { appSkills, appSkillSchema, appSkillsEver, onAppSkillsChange, originSuffix, appSkillsOrThrow, skillTextSchema, takeAppSkills, withNamesApart, type AppSkill } from "../app-skills/list.ts";
+import { appSkills, appSkillSchema, appSkillsEver, joinOrigins, onAppSkillsChange, originSuffix, appSkillsOrThrow, placeSkill, skillTextSchema, takeAppSkills, type AppSkill } from "../app-skills/list.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { linkRoute } from "../device-link/route.ts";
 import type { Store } from "../store.ts";
-import { keyed, type AgreedVersions, type SharedDoc } from "./docs.ts";
+import type { AgreedVersions, SharedDoc } from "./docs.ts";
 
 const listFile = z.object({ device: z.string(), skills: z.array(appSkillSchema) });
 type ListFile = z.infer<typeof listFile>;
-const byChange = { version: (skill: AppSkill) => String(skill.changedAt), at: (skill: AppSkill) => skill.changedAt };
-const sameSkill = (a: AppSkill, b: AppSkill) => [a.id, ...(a.aliases ?? [])].some((id) => id === b.id || b.aliases?.includes(id));
+const version = (skill: AppSkill) => String(skill.changedAt);
+const idsOf = (skill: AppSkill) => [skill.id, ...(skill.aliases ?? [])];
+const sameSkill = (a: AppSkill, b: AppSkill) => idsOf(a).some((id) => idsOf(b).includes(id));
+
+function joinNew(skills: AppSkill[], skill: AppSkill, device: string): void {
+  const { skill: kept, added } = placeSkill(skills, skill, (skill.origins[0] && originSuffix(skill.origins[0].app)) ?? device);
+  if (added) return;
+  if (skill.everyBot) kept.everyBot = true;
+  if (skill.readRevision === kept.revision) kept.readRevision = kept.revision;
+  if (!skill.foundBy) delete kept.foundBy;
+  kept.changedAt = Math.max(kept.changedAt + 1, skill.changedAt);
+}
 
 export function skillsDoc({ deviceName, store }: { deviceName(): string; store: Pick<Store, "bots" | "patchBot"> }): SharedDoc {
   const read = (): ListFile => ({ device: deviceName(), skills: appSkillsOrThrow() });
-  const entries = keyed(listFile.parse, (file) => file.skills.map((skill) => [skill.id, skill] as [string, AppSkill]), (_home, kept) => kept.map(([, skill]) => skill), byChange);
 
   function keepSwitches(before: readonly AppSkill[], after: readonly AppSkill[]): void {
     for (const bot of store.bots) {
       const switches = after.reduce((now, skill) => {
-        const had = before.find((one) => sameSkill(one, skill)), on = had !== undefined && switchIsOn(bot, had);
+        const on = before.some((one) => sameSkill(one, skill) && switchIsOn(bot, one));
         return switchIsOn(now, skill) === on ? now : withSwitch(now, skill, on);
       }, { skillsOn: bot.skillsOn, skillsOff: bot.skillsOff });
       store.patchBot(bot.id, switches);
@@ -32,19 +41,33 @@ export function skillsDoc({ deviceName, store }: { deviceName(): string; store: 
     stamp: () => JSON.stringify(appSkillsOrThrow()),
     read,
     write(value, joining) {
-      const { skills } = listFile.parse(value);
-      if (joining) keepSwitches(appSkillsOrThrow(), skills);
+      const { skills } = listFile.parse(value), before = appSkillsOrThrow();
+      const wasForEveryBot = (skill: AppSkill) => before.some((one) => one.everyBot && sameSkill(one, skill));
+      keepSwitches(before, skills.filter((skill) => joining || (skill.everyBotSinceJoin && !wasForEveryBot(skill))));
       const taken = takeAppSkills(skills);
       if ("error" in taken) throw new Error(taken.error);
     },
     merge(home, theirs, seen?: AgreedVersions) {
-      const ours = listFile.parse(home), mine = listFile.parse(theirs);
-      const underOurIds = mine.skills.map((skill) => ({ ...skill, id: ours.skills.find((one) => sameSkill(one, skill))?.id ?? skill.id }));
-      const merged = entries.merge(ours, { ...mine, skills: underOurIds }, seen) as AppSkill[], held = new Set(ours.skills.map((skill) => skill.id));
-      const ordered = [...merged.filter((skill) => held.has(skill.id)), ...merged.filter((skill) => !held.has(skill.id))];
-      return { device: ours.device, skills: withNamesApart(ordered.map((skill) => ({ skill, nameSuffix: (skill.origin && originSuffix(skill.origin.app)) ?? mine.device }))) };
+      const { device, skills } = listFile.parse(home), mine = listFile.parse(theirs), joining = seen === undefined;
+      const forEveryBotHere = new Set(skills.filter((skill) => skill.everyBot).map((skill) => skill.id));
+      const removedThere = new Set(skills.filter((skill) => !mine.skills.some((one) => sameSkill(one, skill)) && idsOf(skill).some((id) => seen?.[id] === version(skill))));
+      for (const skill of mine.skills) {
+        if (seen?.[skill.id] === version(skill)) continue;
+        const held = skills.find((one) => one.id === skill.id) ?? skills.find((one) => sameSkill(one, skill));
+        if (!held) joinNew(skills, skill, mine.device);
+        else if (seen?.[skill.id] === version(held) || skill.changedAt > held.changedAt) {
+          const hasNotTheJoinedListYet = skill.id !== held.id, everyBot = skill.everyBot ?? (hasNotTheJoinedListYet ? held.everyBot : undefined);
+          const aliases = [...new Set([...idsOf(held), ...idsOf(skill)])].filter((id) => id !== held.id);
+          skills[skills.indexOf(held)] = {
+            ...skill, id: held.id, name: held.name, ...(aliases.length ? { aliases } : {}), origins: joinOrigins(held.origins, skill.origins),
+            everyBot, everyBotSinceJoin: everyBot && (held.everyBot ? held : skill).everyBotSinceJoin,
+          };
+        }
+      }
+      return { device, skills: skills.filter((skill) => !removedThere.has(skill))
+        .map((skill) => (joining && skill.everyBot && !forEveryBotHere.has(skill.id) ? { ...skill, everyBotSinceJoin: true } : skill)) };
     },
-    seen: entries.seen,
+    seen: (value) => Object.fromEntries(listFile.parse(value).skills.map((skill) => [skill.id, version(skill)])),
   };
 }
 
