@@ -45,11 +45,8 @@ export function AttachmentStorageSettings() {
 
   return (
     <SettingRow
-      title={t("settings.attachments.title")}
-      subtitle={<>
-        <span data-attachments-used className="block">{t("settings.attachments.used", { used: size(usage.usedBytes), max: size(usage.maxBytes) })}</span>
-        <span className="block">{t(confirming ? "settings.attachments.confirmText" : "settings.attachments.help")}</span>
-      </>}
+      title={t("settings.attachments.used", { used: size(usage.usedBytes), max: size(usage.maxBytes) })}
+      subtitle={confirming ? `${t("settings.attachments.stays")} ${t("settings.attachments.confirmText")}` : t("settings.attachments.help")}
       message={result && <span role={result.kind === "error" ? "alert" : "status"} className={cn("block", result.kind === "error" ? "text-danger" : "text-ink-secondary")}>
         {result.message}
       </span>}
