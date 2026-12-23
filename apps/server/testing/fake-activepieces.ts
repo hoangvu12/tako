@@ -39,7 +39,7 @@ export function fakeActivepieces() {
     secrets.add(made);
     return made;
   };
-  const state = { renewals: 0, down: false, appsDown: false, lifetimeSeconds: 3_600, claims: [] as Record<string, unknown>[] };
+  const state = { renewals: 0, down: false, refusals: "status" as "status" | "in-data" | "unexplained", appsDown: false, lifetimeSeconds: 3_600, claims: [] as Record<string, unknown>[] };
 
   const access = (person: string) => {
     const token = secret("access");
@@ -47,6 +47,11 @@ export function fakeActivepieces() {
     return token;
   };
   const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  const refused = (error_description: string) => {
+    if (state.refusals === "status") return answer(400, { error: "invalid_grant", error_description });
+    return answer(200, { claimed_at: 1_790_000_000, data: state.refusals === "in-data" ? { ok: false, error: "invalid_code" } : {} });
+  };
 
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -59,7 +64,7 @@ export function fakeActivepieces() {
       const known = codes.get(body.code ?? "");
       codes.delete(body.code ?? "");
       const verified = !known?.challenge || createHash("sha256").update(body.codeVerifier ?? "").digest("base64url") === known.challenge;
-      if (!known || !verified) return answer(400, { error: "invalid_grant", error_description: "Malformed auth code." });
+      if (!known || !verified) return refused("Malformed auth code.");
       const refresh = secret("refresh");
       refreshTokens.set(refresh, known.person);
       return answer(200, { access_token: access(known.person), refresh_token: refresh, expires_in: state.lifetimeSeconds, token_type: "Bearer" });
@@ -67,7 +72,7 @@ export function fakeActivepieces() {
     await new Promise((resolve) => setTimeout(resolve, 50));
     state.renewals++;
     const person = refreshTokens.get(body.refreshToken ?? "");
-    if (!person) return answer(400, { error: "invalid_grant", error_description: "Token has been expired or revoked." });
+    if (!person) return refused("Token has been expired or revoked.");
     return answer(200, { access_token: access(person), expires_in: state.lifetimeSeconds, token_type: "Bearer" });
   }) as typeof fetch;
 
