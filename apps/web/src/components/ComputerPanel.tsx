@@ -1,8 +1,7 @@
 import { trailHeaders } from "@/lib/trail";
-import { computerCapableEngine, cloudEngineOf } from "@/lib/remote-desktop";
+import { cloudEngineOf } from "@/lib/remote-desktop";
 import { canWorkOnCloud } from "../../../../packages/shared/cloud-computer";
 import { viewerTargetId } from "../../../../packages/shared/desktop-viewer";
-import { Switch } from "./SettingsPrimitives";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveDesktop } from "./live-desktop-module";
 import { lastScreen, rememberScreen, SteadyImage } from "./bot-panel/last-screen";
@@ -10,61 +9,29 @@ import { phoneApp } from "@/lib/store-app";
 import { confirmWithSystem } from "@/lib/system-dialog";
 import { z } from "zod";
 import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
-import { Globe, Hand, Loader2, Maximize2, Monitor, Moon, Power, X } from "../icons";
 import { api, ApiError, currentTaskBot, useStore, type Bot } from "@/state/store";
-import { ComputerFullscreen, ComputerFullscreenNote, fullscreenActionCls, type ScreenControl } from "./ComputerFullscreen";
-import { MausAvatar } from "./Avatar";
 import { AsleepMascot, COMPUTER_FRAME_CLASS, COMPUTER_SCREEN_ASPECT, COMPUTER_WAKE_BUTTON_CLASS, ComputerWaking } from "./bot-panel/ComputerScreenMascot";
 import { takeQueuedComputerWake } from "./bot-panel/computer-wake-queue";
 import { startComputerWake, useComputerWake } from "./bot-panel/computer-wake";
-import { useOtherDevice, usePlaceName } from "@/lib/other-device";
-import { useBotDeviceConfigSaver } from "@/lib/config-saver";
-import { effectivePlace, isComputerPlace, personPin, placeOffered } from "@/lib/place";
+import { effectivePlace, personPin } from "@/lib/place";
 import type { CloudBackend } from "../../../../packages/shared/wire";
 
-import { cn } from "@/lib/cn";
-import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { usePageVisible } from "@/lib/page-visible";
 import { listenLiveFrames } from "@/lib/live-events";
-import { CloudScreenPreview } from "./CloudScreenPreview";
-import { isRemoteScreenshotContention, isRemoteScreenshotUnconfigured } from "@/lib/remote-desktop";
+import { isRemoteScreenshotContention } from "@/lib/remote-desktop";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { BotRoutines } from "./routines/BotRoutines";
-import { BrowserPanel } from "./BrowserPanel";
-import { browserAvailable, browserUnavailableReason, builtInBrowserEnabled } from "@/lib/feature-flags";
-import { parseComputerHelp, transitionComputerControlLease, type ComputerControlAction } from "@/lib/computer-control";
+import { parseComputerHelp, type ComputerControlAction } from "@/lib/computer-control";
 import { useComputerTakeover } from "./computer-takeover";
-import { SignInBanner } from "./SignInRequestCard";
-import { LocalScreenPreview } from "./LocalScreenPreview";
-import { LinuxLocalControl } from "./LinuxLocalControl";
-import { MacLocalControl } from "./MacLocalControl"; import { WindowsLocalControl } from "./WindowsLocalControl";
 import {
-  instanceSupportsLocalComputer,
-  localComputerDisabledReason,
-  localComputerSelectable,
   persistedComputerSelectionMatches,
   shouldPollCloudPreview,
 } from "@/lib/local-computer";
-import { moveBetweenTabs, PANEL_TABS, panelTabProps, scrollTabsWithWheel, TAB_PANEL_FOCUS, tabPanelProps } from "./computer-panel-tabs";
-import { releaseComputerPanelFocus, useComputerPanelEntry } from "@/lib/computer-panel-focus";
-import { useComputerPanelResize } from "./computer-panel-resize";
-import {
-  computerPanelTabs, panelTakesSignIn,
-  readComputerPanelView,
-  resolveComputerPanelView,
-  writeComputerPanelView,
-  type ComputerPanelView,
-} from "@/lib/computer-panel-view";
-import { lowerFirst } from "@/lib/lower-first";
-import { openPlaceAction, placeBlocked, placeFacts, placeViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
-import { type PlaceActionId, type PlaceFacts, type PlaceView } from "../../../../packages/shared/place-view";
+import { placeBlocked, placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
 import { computerProblem, type ComputerFix } from "@/lib/computer-problem";
 import type { LocaleKey } from "@/locales";
-import { LiveScreenVideo } from "./bot-panel/LiveScreenVideo";
 import { smallButtonCls } from "./ui/GrokDialog";
-import { LIVE_FPS, useLiveScreen } from "./bot-panel/local-screen-stream";
 import { friendlyError } from "@/lib/plain-error";
 
 interface VpsComputerStatus {
@@ -95,7 +62,6 @@ type Phase =
   | "vps-incompatible"
   | "vps-stopped"
   | "local"
-  | "local-unavailable"
   | "auto-unavailable"
   | "browser"
   | "off"
@@ -121,7 +87,6 @@ interface LocalVmStatus {
   target_key: string;
 }
 
-const FULLSCREEN_MARK = "rgb(255 255 255 / 0.88)";
 /** Readiness checks while a cloud computer starts: twenty quick ones, then every two seconds, about half a minute. */
 const STARTING_POLLS = 33;
 const LIVE_RETRY_MS = [1500, 4000, 10_000, 30_000];
@@ -135,21 +100,14 @@ const computerControlSnapshotSchema = z.object({
 
 export function ComputerPanel({
   bot: profileBot,
-  fullscreen,
-  inline = false,
   visible = true,
   onReport,
 }: {
   bot: Bot;
-  inline?: boolean;
   visible?: boolean;
-  /** Inline: the screen's stage and the server's own words for a problem, for the tab's status and its Advanced. */
+  /** The screen's stage and the server's own words for a problem, for the tab's status and its Advanced. */
   onReport?: (report: InlineReport) => void;
-  /** Grok's full view of the screen over the whole window, opened from the bot panel; `wake` wakes a sleeping desktop. */
-  fullscreen?: { wake: boolean; onExit: () => void };
 }) {
-  const { dragProps } = useCaptionChrome();
-  const { panelWidth, separator } = useComputerPanelResize();
   const { state, dispatch, flushBotPatches } = useStore();
   const liveTask = profileBot.tasks?.find((task) => task.threadId === profileBot.threadId);
   const livePin = personPin(liveTask);
@@ -162,18 +120,10 @@ export function ComputerPanel({
   const surfaceReady = livePlace !== "auto" || autoSurfaceCurrent;
   const bot = { ...threadBot, computer: livePlace === "auto"
     ? autoSurfaceCurrent ? autoSurface.surface : undefined : livePlace };
-  const placeLive = Boolean(bot.busy);
   const threadPath = useCallback((suffix: string) =>
     `/api/bots/${profileBot.id}/${suffix}?threadId=${encodeURIComponent(profileBot.threadId)}`,
   [profileBot.id, profileBot.threadId]);
-  const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
-  const device = useOtherDevice();
-  const { save: saveConfig } = useBotDeviceConfigSaver(dispatch);
-  const placeName = usePlaceName();
-  const pictureless = device !== null || capabilities.host.platform === "linux";
-  const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
-  const localSelectable = placeOffered("local", state.config) && localComputerSelectable({ capabilities, providerSupportsLocal });
-  const localDisabledReason = localComputerDisabledReason({ capabilities, providerSupportsLocal, winuse: state.config?.thisComputerWinuse, device });
+  const { capabilities } = useDesktopCapabilities();
   const placeSeat = usePlaceSeat(capabilities.host.platform);
   const canManageCloud = placeSeat.role === "admin" && (livePlace === "cloud" || livePlace === "auto");
   const canManageVm = placeSeat.role === "admin" && profileBot.computer === "vm" && livePlace === "vm";
@@ -190,9 +140,6 @@ export function ComputerPanel({
     computer: Bot["computer"];
     cloudBackend: CloudBackend;
   } | null>(null);
-  const [teamComputer, setTeamComputer] = useState<{
-    id: string; name: string; botId: string; section: string;
-  } | null>(null);
   const cloudBackend: CloudBackend = "vps";
   const computerSelectionPersisted = Boolean(
     persistedComputerSelection
@@ -208,9 +155,6 @@ export function ComputerPanel({
       && resolvedComputerSelection.computer === bot.computer
       && resolvedComputerSelection.cloudBackend === cloudBackend,
   );
-  const currentTeamComputer = computerStatusCurrent && livePlace === "auto"
-    && teamComputer?.botId === bot.id && teamComputer.section === (bot.section?.trim() ?? "")
-    ? teamComputer : null;
   const cloudPreviewReady = computerStatusCurrent && shouldPollCloudPreview({
     computer: bot.computer,
     cloudBackend,
@@ -220,17 +164,11 @@ export function ComputerPanel({
     resolvedComputer: resolvedComputerSelection?.computer ?? null,
     resolvedCloudBackend: resolvedComputerSelection?.cloudBackend ?? null,
   });
-  const updateComputerSelection = useCallback((patch: {
-    computer?: Bot["computer"] | null;
-    cloudBackend?: CloudBackend;
-    browser?: boolean;
-    acknowledgeLocalAuto?: boolean;
-  }) => {
+  const chooseItsComputer = useCallback(() => {
     // Clear in the same render as the optimistic profile change; the resolving effect waits for its PATCH.
     setResolvedComputerSelection(null);
-    setTeamComputer(null);
     setPhase("checking");
-    dispatch({ type: "updateBot", botId: bot.id, patch });
+    dispatch({ type: "updateBot", botId: bot.id, patch: { computer: null } });
   }, [bot.id, dispatch]);
   useEffect(() => {
     let alive = true;
@@ -257,16 +195,12 @@ export function ComputerPanel({
   const [containerState, setContainerState] = useState<string | null>(null);
   const [polledFrame, setPolledFrame] = useState<{ png: string; mime: string } | null>(null);
   const [previewError, setPreviewError] = useState<Error | string | null>(null);
-  const previewUnconfigured = previewError instanceof ApiError && isRemoteScreenshotUnconfigured(previewError);
-  const [previewRefreshing, setPreviewRefreshing] = useState(false);
-  const [previewRetry, setPreviewRetry] = useState(0);
   const [vmFrame, setVmFrame] = useState<string | null>(null);
   const [vmStatus, setVmStatus] = useState<LocalVmStatus | null>(null);
   const [vpsStatus, setVpsStatus] = useState<VpsComputerStatus | null>(null);
   const viewerConnectionKey = `${bot.id}:${bot.threadId}:${bot.computer}:vps:${vpsStatus?.resourceKey ?? ""}:${vpsStatus?.viewerKey ?? ""}`;
-  const [localFrame, setLocalFrame] = useState<string | null>(null);
   const [pending, setPending] = useState<
-    "join" | "sleep" | "provision" | "replace" | "vm-start" | "vm-create" | "vm-recreate" | null
+    "provision" | "replace" | "vm-start" | null
   >(null);
   const [controlPending, setControlPending] = useState(false);
   // the person woke this computer: its picture is asked for beside the wake, keyed to the conversation it began in
@@ -276,7 +210,7 @@ export function ComputerPanel({
   const errorText = panelErrorText(error);
   // the card wakes from its first frame: a click before the status (or this code) arrived waits here for it
   const wakeKey = `${profileBot.id}:${profileBot.threadId}`;
-  const [queuedWake, setQueuedWake] = useState<string | null>(() => inline && takeQueuedComputerWake(profileBot.id) ? wakeKey : null);
+  const [queuedWake, setQueuedWake] = useState<string | null>(() => takeQueuedComputerWake(profileBot.id) ? wakeKey : null);
   // the wake button leaves while a wake waits and a new one comes back if it never woke: the keyboard goes back onto it
   const refocusWake = useRef(false);
   const wakeButton = useCallback((node: HTMLButtonElement | null) => {
@@ -284,14 +218,6 @@ export function ComputerPanel({
     refocusWake.current = false;
     if (!document.activeElement || document.activeElement === document.body) node.focus({ preventScroll: true });
   }, []);
-  const [storedPanelView, setPanelView] = useState<ComputerPanelView>(() => readComputerPanelView(bot.id));
-  const tabsContext = { browser: storedPanelView === "browser" || profileBot.computer === "browser" };
-  const panelTabs = computerPanelTabs(tabsContext);
-  const panelView = fullscreen || inline ? "computer" : resolveComputerPanelView(storedPanelView, tabsContext);
-  const panelRef = useComputerPanelEntry(profileBot.id, panelView);
-  const browserAvailableHere = browserAvailable(state.config);
-  const browserEnabled = builtInBrowserEnabled(state.config) && bot.browser !== false
-    && (browserAvailableHere || state.config?.browserEngine?.installable === true);
   const [retry, setRetry] = useState(0);
   const [livePreviewFailed, setLivePreviewFailed] = useState<string | null>(null);
   const [decodedDesktop, setDecodedDesktop] = useState<{ key: string; ready: boolean } | null>(null);
@@ -299,15 +225,9 @@ export function ComputerPanel({
   const desktopDecoded = decodedDesktop?.key === viewerConnectionKey && decodedDesktop.ready;
   const liveDesktopShown = useRef(desktopDecoded);
   liveDesktopShown.current = desktopDecoded;
-  /** The live view failed for this computer and has not shown a frame since; its automatic retries keep it set. */
-  const [liveDownKey, setLiveDownKey] = useState<string | null>(null);
   // a dropped live watch comes back by itself, sooner after a blip and less often while it stays down
   const liveRetries = useRef(0);
-  useEffect(() => { if (desktopDecoded) { liveRetries.current = 0; setLiveDownKey(null); } }, [desktopDecoded]);
-  const retryLiveView = () => {
-    liveRetries.current = 0;
-    setLivePreviewFailed(null);
-  };
+  useEffect(() => { if (desktopDecoded) liveRetries.current = 0; }, [desktopDecoded]);
   useEffect(() => {
     if (livePreviewFailed === null || livePreviewFailed !== viewerConnectionKey) return;
     const wait = LIVE_RETRY_MS[Math.min(liveRetries.current, LIVE_RETRY_MS.length - 1)];
@@ -345,40 +265,15 @@ export function ComputerPanel({
       setPending(null);
     }
     return () => { vmActionController.current?.abort(); };
-  }, [bot.id, bot.threadId, bot.computer, panelView]);
+  }, [bot.id, bot.threadId, bot.computer]);
   const selectedInstance = state.instances.find(
     (instance) => instance.instanceId === bot.modelSelection.instanceId,
   );
-  const explicitPanelView = useRef(false);
-  const selectPanelView = (view: ComputerPanelView) => {
-    explicitPanelView.current = true;
-    setPanelView(view);
-    writeComputerPanelView(bot.id, view);
-  };
-
-  const previousPanelTarget = useRef<string | null>(null);
-  // Excludes the model and Auto's resolved surface: neither may move the tab.
-  const panelTargetKey = `${profileBot.id}:${profileBot.threadId}:${livePlace}:vps`;
-  useEffect(() => {
-    const previous = previousPanelTarget.current;
-    if (previous === panelTargetKey && (explicitPanelView.current || !(bot.computer === "browser" && browserEnabled))) return;
-    if (previous !== panelTargetKey) explicitPanelView.current = false;
-    previousPanelTarget.current = panelTargetKey;
-    setPanelView(bot.computer === "browser" && browserEnabled ? "browser"
-      : previous === null ? readComputerPanelView(bot.id) : "computer");
-  }, [panelTargetKey, bot.id, bot.computer, browserEnabled]);
-
   const requestedSignIn = state.signInFocus?.botId === bot.id ? state.signInFocus : undefined;
-  const [signInRequest, setSignInRequest] = useState<{ url: string; site: string; nonce: number }>();
   useEffect(() => {
-    if (!requestedSignIn || requestedSignIn.consumed || !panelTakesSignIn(requestedSignIn.place, { fullscreen: Boolean(fullscreen), inline })) return;
-    const view = requestedSignIn.place === "browser" ? "browser" : "computer";
-    explicitPanelView.current = true;
-    setPanelView(view);
-    writeComputerPanelView(bot.id, view);
-    if (view === "browser") setSignInRequest({ url: requestedSignIn.url, site: requestedSignIn.site, nonce: requestedSignIn.requestId });
+    if (!requestedSignIn || requestedSignIn.consumed || requestedSignIn.place === "browser") return;
     dispatch({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
-  }, [bot.id, dispatch, requestedSignIn, fullscreen, inline]);
+  }, [dispatch, requestedSignIn]);
 
   useEffect(() => {
     let alive = true;
@@ -408,26 +303,19 @@ export function ComputerPanel({
       selectedInstance.capabilities?.computerMcp,
   );
   const cloudSupported = canWorkOnCloud(cloudEngineOf(selectedInstance));
-  const cloudRoutineReady = Boolean(
-    state.config?.vps?.configured &&
-      computerCapableEngine(state.instances, bot.modelSelection.instanceId)?.snapshot.state === "available",
-  );
   useEffect(() => {
-    if (panelView !== "computer") return;
     let alive = true;
     const target = `${connectionKey}:${bot.vpsAlias ?? ""}:${bot.section ?? ""}:${state.config?.vps?.sshAlias ?? ""}`;
     if (lastStatusTarget.current !== target) {
       lastStatusTarget.current = target;
       vpsReadinessAttempts.current = 0;
       setResolvedComputerSelection(null);
-      setTeamComputer(null);
       setPhase("checking");
       setPolledFrame(null);
       setPreviewError(null);
       setVmFrame(null);
       setVmStatus(null);
       setVpsStatus(null);
-      setLocalFrame(null);
       setError(null);
     }
     // The selection may be optimistic: never let it choose a provider until the PATCH confirms server state.
@@ -447,10 +335,7 @@ export function ComputerPanel({
       return;
     }
     if (bot.computer === "local") {
-      if (!providerSupportsLocal) {
-        setError(device ? t("computer.problem.deviceAiCannot", { device: device.name }) : new LocalizedPanelError("computer.err.localEngine"));
-      }
-      setPhase(capabilitiesReady && localDisabledReason === null ? "local" : "local-unavailable");
+      setPhase("local");
       setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer, cloudBackend });
       return;
     }
@@ -512,7 +397,6 @@ export function ComputerPanel({
       setPhase("error");
       return;
     }
-    if (bot.computer !== "cloud" && !capabilitiesReady) return;
     let readinessTimer: number | undefined;
     const status = livePlace === "auto" && autoSurfaceCurrent && autoSurface.status
       ? Promise.resolve(autoSurface.status) : api(threadPath("computer"));
@@ -520,7 +404,6 @@ export function ComputerPanel({
         if (!alive) return;
         const status: VpsComputerStatus = rawStatus;
         setVpsStatus(status);
-        setTeamComputer(status.teamComputer ? { ...status.teamComputer, botId: bot.id, section: bot.section?.trim() ?? "" } : null);
         setResolvedComputerSelection({
           botId: bot.id,
           threadId: bot.threadId,
@@ -597,17 +480,11 @@ export function ComputerPanel({
     bot.autoStartVps, bot.vpsAlias,
     cloudBackend,
     retry,
-    capabilitiesReady,
-    localSelectable,
-    localDisabledReason,
-    pictureless,
-    providerSupportsLocal,
     selectedInstance?.driverKind,
     state.hydrated,
     vmSupported,
     cloudSupported,
     state.config?.vps?.sshAlias,
-    panelView,
     computerSelectionPersisted,
     surfaceReady,
     canManageCloud,
@@ -660,14 +537,11 @@ export function ComputerPanel({
   const viewerLoads = viewerCode.kind !== "failed";
   const livePreview = Boolean(liveTarget) && viewerLoads && livePreviewFailed !== viewerConnectionKey && pageVisible;
   const takeover = useComputerTakeover({
-    botId: bot.id, session: `${viewerConnectionKey}:${panelView}`, held: control.held, request: requestControl,
+    botId: bot.id, session: viewerConnectionKey, held: control.held, request: requestControl,
     viewerClose: null,
   });
   const liveHere = takeover.here && Boolean(liveTarget) && viewerLoads;
-  const liveDown = Boolean(liveTarget) && !desktopDecoded && (!viewerLoads || liveDownKey === viewerConnectionKey);
 
-  const liveLocal = useLiveScreen((Boolean(fullscreen) || inline) && phase === "local" && !pictureless && computerStatusCurrent && pageVisible, inline && !takeover.expanded ? LIVE_FPS.preview : LIVE_FPS.full);
-  const localStreaming = (Boolean(fullscreen) || inline) && (liveLocal.status === "live" || liveLocal.status === "starting");
   const lastLiveAt = useRef(0);
   const previewBusy = useRef(bot.busy);
   useEffect(() => { previewBusy.current = bot.busy; }, [bot.busy]);
@@ -680,20 +554,18 @@ export function ComputerPanel({
         lastLiveAt.current = Date.now();
         setPolledFrame({ png: frame.png, mime: frame.mime ?? "image/png" });
         setPreviewError(null);
-        setPreviewRefreshing(false);
       },
     });
   }, [cloudPreviewReady, bot.id, bot.threadId]);
 
   useEffect(() => {
-    if (panelView !== "computer" || !cloudPreviewReady || viewerOpen || liveHere || livePreview || !pageVisible || pending || controlPending) return;
+    if (!cloudPreviewReady || viewerOpen || liveHere || livePreview || !pageVisible || pending || controlPending) return;
     let inFlight = false;
     let lastAttemptAt = -Infinity;
     let retryDelay: number | null = null;
     let contentionSince: number | null = null;
     const controller = new AbortController();
     setPreviewError(null);
-    setPreviewRefreshing(true);
     const shoot = async () => {
       if (inFlight || controller.signal.aborted) return;
       if (Date.now() - lastAttemptAt < (retryDelay ?? (previewBusy.current ? 4000 : 30_000))) return;
@@ -710,7 +582,6 @@ export function ComputerPanel({
           if (typeof png !== "string" || !png.trim()) throw new LocalizedPanelError("computer.err.emptyFrame");
           setPolledFrame({ png, mime: format === "jpeg" ? "image/jpeg" : "image/png" });
           setPreviewError(null);
-          setPreviewRefreshing(false);
           contentionSince = null;
         }
       } catch (e) {
@@ -720,10 +591,8 @@ export function ComputerPanel({
             contentionSince ??= Date.now();
             const prolonged = Date.now() - contentionSince >= 10_000;
             setPreviewError(prolonged ? e : null);
-            setPreviewRefreshing(!prolonged);
           } else {
             contentionSince = null;
-            setPreviewRefreshing(false);
             setPreviewError(e instanceof Error && e.name === "TimeoutError"
               ? new LocalizedPanelError("computer.err.frameTimeout")
               : e instanceof Error ? e : new LocalizedPanelError("computer.err.screenUnavailable"));
@@ -740,10 +609,10 @@ export function ComputerPanel({
       controller.abort();
       clearInterval(timer);
     };
-  }, [panelView, cloudPreviewReady, threadPath, cloudBackend, viewerOpen, liveHere, livePreview, pageVisible, pending, controlPending, previewRetry]);
+  }, [cloudPreviewReady, threadPath, cloudBackend, viewerOpen, liveHere, livePreview, pageVisible, pending, controlPending]);
 
   useEffect(() => {
-    if (panelView !== "computer" || phase !== "vm" || !computerStatusCurrent || viewerOpen || liveHere || livePreview || !pageVisible) return;
+    if (phase !== "vm" || !computerStatusCurrent || viewerOpen || liveHere || livePreview || !pageVisible) return;
     const controller = new AbortController();
     let inFlight = false;
     let lastAttemptAt = -Infinity;
@@ -778,48 +647,19 @@ export function ComputerPanel({
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [panelView, phase, computerStatusCurrent, threadPath, viewerOpen, liveHere, livePreview, pageVisible, bot.busy, setError, setPreviewError, setVmFrame]);
-
-  // The first capture attempt is what makes macOS show the Screen Recording prompt (no reliable pre-grant on macOS
-  // 15+), so repeated empty frames mean denied.
-  const [localMisses, setLocalMisses] = useState(0);
-  useEffect(() => {
-    if (panelView !== "computer" || phase !== "local" || !computerStatusCurrent || !window.duskDesktop || pictureless || !pageVisible || localStreaming) return;
-    let alive = true;
-    setLocalMisses(0);
-    const shoot = async () => {
-      try {
-        const url = await window.duskDesktop!.screenFrame();
-        if (alive && url) setLocalFrame(url);
-        else if (alive) setLocalMisses((n) => n + 1);
-      } catch {
-        if (alive) setLocalMisses((n) => n + 1);
-      }
-    };
-    void shoot();
-    const timer = setInterval(shoot, fullscreen ? 1000 : bot.busy ? 3000 : 30_000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [panelView, phase, computerStatusCurrent, pictureless, pageVisible, bot.busy, bot.id, bot.threadId, localStreaming, fullscreen]);
+  }, [phase, computerStatusCurrent, threadPath, viewerOpen, liveHere, livePreview, pageVisible, bot.busy, setError, setPreviewError, setVmFrame]);
 
   const frameSrc = !computerStatusCurrent ? null :
     phase === "vm"
       ? vmFrame
-      : phase === "local" && !pictureless
-      ? localFrame
       : cloudPreviewReady || (bot.computer === "cloud" && phase === "starting")
         ? polledFrame && `data:${polledFrame.mime};base64,${polledFrame.png}`
         : null;
-  const previewOpensDesktop = Boolean(frameSrc && (liveTarget || cloudPreviewReady));
   // the phone shows an awake computer's last picture while its view comes back, and each new one only once it is decoded
   const phone = phoneApp();
   useEffect(() => { if (phone) rememberScreen(bot.id, bot.threadId, frameSrc); }, [phone, bot.id, bot.threadId, frameSrc]);
   const picture = frameSrc ?? (phone && computerStatusCurrent && (cloudPreviewReady || phase === "vm") ? lastScreen(bot.id, bot.threadId) : null);
 
-  const signInHelp = control.help ?? null;
-  const signInAsker = signInHelp ? state.bots.find((candidate) => candidate.id === signInHelp.botId)?.name ?? bot.name : bot.name;
   useEffect(() => {
     let alive = true;
     api(`/api/bots/${bot.id}/computer/control`)
@@ -841,67 +681,15 @@ export function ComputerPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id]);
 
-  const setNativeBrowserControl = useCallback(async (): Promise<boolean> => true, []);
-
-  const transitionControl = useCallback(async (action: ComputerControlAction) => {
-    // Security: every computer surface must gate Electron's direct browser host; the server hold is bot-wide, and a
-    // shell-capable agent could otherwise bypass the server proxy while the person drives.
-    return transitionComputerControlLease({
-      action,
-      syncNativeBrowser: panelView !== "browser",
-      requestControl,
-      setNativeBrowserControl,
-    });
-  }, [panelView, requestControl, setNativeBrowserControl]);
-
-  const controlAction = useCallback(async (action: ComputerControlAction): Promise<boolean> => {
-    setControlPending(true);
-    setError(null);
-    try {
-      await transitionControl(action);
-      return true;
-    } catch (cause) {
-      setError(friendlyError(cause));
-      return false;
-    } finally {
-      setControlPending(false);
-    }
-  }, [transitionControl]);
-
-  const bannerTakesControl = Boolean(signInHelp && signInHelp.place !== "browser" && signInHelp.place !== "local" &&
-    (cloudPreviewReady || phase === "vm" || currentTeamComputer));
-  const signInBanner = (take?: () => void) => signInHelp && (
-    <SignInBanner
-      help={signInHelp}
-      askerName={signInAsker}
-      takeControl={take && { onClick: take, disabled: controlPending || pending === "join", pending: pending === "join" }}
-      onError={setError}
-    />
-  );
-
-  // this computer: the person drives with their own mouse, so taking control only makes the bot's hands wait
-  const takeLocal = async () => {
-    setControlPending(true);
-    setError(null);
-    try {
-      await takeover.take();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause : String(cause));
-    } finally {
-      setControlPending(false);
-    }
-  };
-
-  const takeControl = async (expand = false) => {
-    if (phase === "local" && !liveTarget) return takeLocal();
+  const takeControl = async () => {
     if (!liveTarget) return;
     if (!desktopDecoded) { setLivePreviewFailed(null); return; }
-    if (takeover.here) return takeover.setExpanded(expand || takeover.expanded);
+    if (takeover.here) return takeover.setExpanded(true);
     setLivePreviewFailed(null);
     setControlPending(true);
     setError(null);
     try {
-      await takeover.take(expand);
+      await takeover.take(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause : String(cause));
     } finally {
@@ -912,7 +700,6 @@ export function ComputerPanel({
   const desktopUnreachable = () => {
     setDecodedDesktop(null);
     setLivePreviewFailed(viewerConnectionKey);
-    setLiveDownKey(viewerConnectionKey);
     setRetry(value => value + 1);
     if (takeover.here) {
       takeover.leave();
@@ -925,42 +712,32 @@ export function ComputerPanel({
     await takeover.handBack(keepExpanded).catch((cause) => setError(cause instanceof Error ? cause : String(cause)));
   };
 
-  const run = (kind: "sleep" | "provision") => {
+  const wakeCloudComputer = () => {
     if (computerAction.current) return;
-    const controller = new AbortController();
-    if (kind === "sleep") return follow(kind, api(threadPath("computer/sleep"), { method: "POST", signal: controller.signal }), controller);
-    const path = threadPath("computer/provision");
-    return follow(kind, startComputerWake(wakeKey, "provision", viewerConnectionKey, () => api(path, { method: "POST" })), controller, viewerConnectionKey);
+    void follow(startComputerWake(wakeKey, "provision", viewerConnectionKey, () => api(threadPath("computer/provision"), { method: "POST" })), new AbortController(), viewerConnectionKey);
   };
 
-  /** Shows an action through to its answer. A wake is not this view's to cancel: leaving only stops the following. */
-  const follow = (kind: "sleep" | "provision", request: Promise<VpsComputerStatus>, controller: AbortController, viewer?: string) => {
+  /** Shows a wake through to its answer. It is not this view's to cancel: leaving only stops the following. */
+  const follow = (request: Promise<VpsComputerStatus>, controller: AbortController, viewer: string) => {
     computerAction.current = controller;
-    if (kind === "provision") { setPhase("starting"); setWakeViewer(viewer ?? viewerConnectionKey); setLivePreviewFailed(null); }
-    setPending(kind);
+    setPhase("starting");
+    setWakeViewer(viewer);
+    setLivePreviewFailed(null);
+    setPending("provision");
     setError(null);
     return request
       .then((result) => {
         if (controller.signal.aborted) return;
         setVpsStatus(result);
-        setTeamComputer(result.teamComputer ? { ...result.teamComputer, botId: bot.id, section: bot.section?.trim() ?? "" } : null);
-        if (kind === "provision") {
-          setContainerState(result.container ?? null);
-          if (result.ready) {
-            if (bot.computer === "cloud") {
-              setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer, cloudBackend });
-            }
-            setPhase("ready");
+        setContainerState(result.container ?? null);
+        if (result.ready) {
+          if (bot.computer === "cloud") {
+            setResolvedComputerSelection({ botId: bot.id, threadId: bot.threadId, computer: bot.computer, cloudBackend });
           }
-          else {
-            setError(result.problem ?? new LocalizedPanelError("computer.err.vpsNotReady"));
-            setPhase("error");
-          }
-        }
-        if (kind === "sleep") {
-          setResolvedComputerSelection(null);
-          setContainerState("stopped");
-          setPhase("vps-stopped");
+          setPhase("ready");
+        } else {
+          setError(result.problem ?? new LocalizedPanelError("computer.err.vpsNotReady"));
+          setPhase("error");
         }
       })
       .catch((e) => {
@@ -970,8 +747,6 @@ export function ComputerPanel({
         if (computerAction.current === controller) { computerAction.current = null; setPending(null); }
       });
   };
-
-  const startCloudComputer = () => run("provision");
 
   // a new computer from the current version: the old one goes, then provision makes it again on the bot's home volume
   const replaceComputer = async (keepsFiles: boolean) => {
@@ -989,39 +764,20 @@ export function ComputerPanel({
     } finally {
       if (computerAction.current === controller) { computerAction.current = null; setPending(null); }
     }
-    if (!controller.signal.aborted) void run("provision");
+    if (!controller.signal.aborted) wakeCloudComputer();
   };
 
-  const runVmAction = async (action: "vm-start" | "vm-create" | "vm-recreate") => {
-    if (
-      action === "vm-recreate" &&
-      !(await confirmWithSystem(
-        t("computer.confirm.replaceVm", { name: bot.name }),
-        t("common.ok"),
-        { cancelLabel: t("common.cancel") },
-      ))
-    ) return;
+  const startVm = () => {
     if (vmActionController.current) return;
-    const lifecyclePath = action === "vm-start" && vmStatus?.mode !== "per-bot"
-      ? "/api/local-computer/start"
-      : `/api/bots/${bot.id}/local-computer/${action === "vm-start" ? "start" : "run"}`;
+    const lifecyclePath = vmStatus?.mode === "per-bot" ? `/api/bots/${bot.id}/local-computer/start` : "/api/local-computer/start";
     const statusPath = threadPath("local-computer");
-    const startAndWait = async (signal: AbortSignal): Promise<LocalVmStatus> => {
-      if (action === "vm-recreate") {
-        await api(`/api/bots/${bot.id}/local-computer/remove`, { method: "POST", body: "{}", signal });
-      }
-      const started: LocalVmStatus = await api(lifecyclePath, { method: "POST", body: "{}", signal });
-      return waitForLocalVmReady(started, () => api(statusPath, { signal }), signal);
-    };
-    const controller = new AbortController();
-    return followVm(action, action === "vm-start"
-      ? startComputerWake(wakeKey, "vm-start", viewerConnectionKey, () => startAndWait(new AbortController().signal))
-      : startAndWait(controller.signal), controller);
+    void followVm(startComputerWake(wakeKey, "vm-start", viewerConnectionKey, async () =>
+      waitForLocalVmReady(await api(lifecyclePath, { method: "POST", body: "{}" }), () => api(statusPath), new AbortController().signal)), new AbortController());
   };
 
-  const followVm = async (action: "vm-start" | "vm-create" | "vm-recreate", request: Promise<LocalVmStatus>, controller: AbortController) => {
+  const followVm = async (request: Promise<LocalVmStatus>, controller: AbortController) => {
     vmActionController.current = controller;
-    setPending(action);
+    setPending("vm-start");
     setError(null);
     vmReadinessAttempts.current = 0;
     try {
@@ -1043,132 +799,26 @@ export function ComputerPanel({
     }
   };
 
-  const openVmSettings = () => {
-    window.sessionStorage.setItem("duskbot.settings.section", "computer");
-    dispatch({ type: "toggleAppSettings", open: true });
-  };
-
   const openConnectionSettings = () => dispatch({ type: "toggleAppSettings", open: true, section: "computer" });
 
-  const browserCanTurnOn = browserAvailableHere || state.config?.browserEngine?.installable === true;
-  const [browserTurningOn, setBrowserTurningOn] = useState(false);
-  const turnOnBrowser = async () => {
-    if (browserTurningOn) return;
-    setBrowserTurningOn(true);
-    setError(null);
-    try {
-      if (!builtInBrowserEnabled(state.config)) {
-        await saveConfig({ features: { browser: true } });
-      }
-      if (profileBot.browser === false) dispatch({ type: "updateBot", botId: profileBot.id, patch: { browser: true } });
-    } catch (cause) {
-      setError(friendlyError(cause, t("settings.experimental.error")));
-    } finally {
-      setBrowserTurningOn(false);
-    }
-  };
-
-  const turnOffBrowser = () => {
-    setError(null);
-    dispatch({ type: "updateBot", botId: profileBot.id, patch: { browser: false } });
-  };
-  const browserSwitchRow = (
-    <div data-testid="browser-switch-row" className="mb-3 flex items-center gap-3 rounded-xl bg-card px-3 py-2.5">
-      <Globe size={15} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-ink">{t("computer.browserSwitch.title", { name: bot.name })}</div>
-        {!browserCanTurnOn && <div className="text-[12px] text-ink-secondary">{browserUnavailableReason(state.config)}</div>}
-      </div>
-      <Switch
-        checked={browserEnabled}
-        disabled={browserTurningOn || (!browserEnabled && !browserCanTurnOn)}
-        aria-label={t("computer.browserSwitch.title", { name: bot.name })}
-        onClick={() => (browserEnabled ? turnOffBrowser() : void turnOnBrowser())}
-      />
-    </div>
-  );
-
-  const cloudComputer: PlaceFacts["computer"] = !computerStatusCurrent ? undefined
-    : phase === "starting" ? "starting" : phase === "ready" ? "on"
-      : phase === "vps-stopped" ? "asleep" : containerState === "missing" ? "none" : undefined;
-  const viewOf = (place: PlaceFacts["place"]): PlaceView => placeViewFor({
+  const cloudView = placeViewFor({
     ...placeFacts({
-      bot, place, seat: placeSeat, config: state.config, instances: state.instances,
-      local: { ready: localSelectable, reason: localDisabledReason ?? t("computer.unavailableLocal") },
-      ...(place === "cloud" ? { computer: cloudComputer } : {}),
-      ...(place === "auto" && currentTeamComputer ? { teamComputer: currentTeamComputer.name } : {}),
+      bot, place: "cloud", seat: placeSeat, config: state.config, instances: state.instances,
+      computer: !computerStatusCurrent ? undefined
+        : phase === "starting" ? "starting" : phase === "ready" ? "on"
+          : phase === "vps-stopped" ? "asleep" : containerState === "missing" ? "none" : undefined,
     }),
-    ...(place === "cloud" && vpsStatus ? { vpsConfigured: vpsStatus.configured } : {}),
+    ...(vpsStatus ? { vpsConfigured: vpsStatus.configured } : {}),
   });
-  const cloudView = viewOf("cloud");
-  const autoView = viewOf("auto");
-  const placeOptions = ([null, "cloud", "vm", "local", "browser", "off"] as const)
-    .filter((mode) => mode === null || mode === "off" || (placeOffered(mode, state.config) && !(mode === "local" && capabilities.localComputer.reasonCode === "remote-server")))
-    .map((mode) => ({
-      mode,
-      simpleLabel: worksOnSimpleLabel(mode ?? undefined, capabilities.host.platform, device),
-      selected: mode === null ? !profileBot.computer : profileBot.computer === mode,
-      view: mode === null ? autoView : mode === "cloud" ? cloudView : viewOf(mode),
-    }));
-  const worksOnView = placeOptions.find(({ selected }) => selected)?.view ?? autoView;
-  const runPlaceAction = (id: PlaceActionId) => {
-    if (id === "start" || id === "wake") return startCloudComputer();
-    if (id === "try-again") return setRetry((n) => n + 1);
-    if (id === "turn-on-browser") return void turnOnBrowser();
-    if (id === "open-vm-settings") return openVmSettings();
-    openPlaceAction(id, { botId: profileBot.id, threadId: profileBot.threadId }, dispatch);
-  };
-  const panelOffers = (id: PlaceActionId | undefined): id is PlaceActionId => Boolean(id) && id !== "watch" && id !== "open-computer-panel"
-    && ((id !== "start" && id !== "wake") || (canManageCloud && !profileBot.busy));
-  const placeActionButton = (view: PlaceView, className = "mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover") =>
-    view.action && panelOffers(view.action.id) ? (
-      <button type="button" data-testid="place-action" onClick={() => runPlaceAction(view.action!.id)} className={className}>
-        {view.action.label}
-      </button>
-    ) : null;
-  const heldPin = livePin && profileBot.computer !== "off" && livePin !== profileBot.computer ? livePin : undefined;
-
-  const tabClass = (active: boolean) => cn(
-    "flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[13px] transition-colors @max-[28rem]/paneltabs:[&>svg]:hidden @max-[22rem]/paneltabs:px-2",
-    active ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink",
-  );
-
-  const chooseTab = (view: ComputerPanelView) => {
-    if (view === "browser") setError(null);
-    selectPanelView(view);
-  };
-
-  const emptyState = {
-    checking: t("computer.phase.checking"),
-    starting: t("computer.phase.starting"),
-    "auto-unavailable": autoView.line,
-    "vps-unconfigured": cloudView.line,
-    "vps-incompatible": t("computer.phase.vpsIncompatible"),
-    "vps-stopped": t("computer.phase.vpsStopped"),
-    "local-unavailable": localDisabledReason ?? t("computer.phase.localUnavailable"),
-    "vm-unavailable": t("computer.phase.vmUnavailable"),
-    browser: viewOf("browser").line,
-    off: viewOf("off").line,
-    error: bot.computer === "cloud" && placeBlocked(cloudView) ? cloudView.line : t("computer.phase.error"),
-  } satisfies Record<Exclude<Phase, "ready" | "local" | "vm">, string>;
-
-  const screenLine = currentTeamComputer
-    ? autoView.line
-    : cloudPreviewReady
-    ? t("computer.waitingFrame")
-    : phase === "ready"
-      ? t("computer.autoChooseCloudOpen")
-    : phase === "vm"
-      ? t("computer.capturingVm")
-    : phase === "local"
-      ? pictureless
-        ? device ? t("computer.screenThere", { device: device.name }) : t("computer.linuxReady")
-        : localMisses >= 3
-        ? t("computer.needsScreenPerm")
-        : t("computer.capturingLocal")
-      : vmResumable
-        ? t(pending === "vm-start" ? "vm.setup.starting" : "computer.phase.vmStopped")
-        : emptyState[phase];
+  const screenLine = cloudPreviewReady ? t("computer.waitingFrame")
+    : phase === "ready" ? t("computer.autoChooseCloudOpen")
+    : phase === "vm" ? t("computer.capturingVm")
+    : vmResumable ? t("computer.phase.vmStopped")
+    : phase === "vm-unavailable" ? t("computer.phase.vmUnavailable")
+    : phase === "vps-incompatible" ? t("computer.phase.vpsIncompatible")
+    : phase === "vps-unconfigured" || (bot.computer === "cloud" && placeBlocked(cloudView)) ? cloudView.line
+    : phase === "off" ? t("botPanel.ui.placeViewOffShort")
+    : t("computer.phase.error");
 
   // a wake still on its way from before this view (another tab, the panel closed and opened): it shows here again
   const wakeOnWay = useComputerWake(wakeKey);
@@ -1177,8 +827,8 @@ export function ComputerPanel({
     const following = wakeOnWay.kind === "provision" ? computerAction.current : vmActionController.current;
     if (following && !following.signal.aborted) return;
     const controller = new AbortController();
-    if (wakeOnWay.kind === "provision") void follow("provision", wakeOnWay.promise as Promise<VpsComputerStatus>, controller, wakeOnWay.viewer);
-    else void followVm("vm-start", wakeOnWay.promise as Promise<LocalVmStatus>, controller);
+    if (wakeOnWay.kind === "provision") void follow(wakeOnWay.promise as Promise<VpsComputerStatus>, controller, wakeOnWay.viewer);
+    else void followVm(wakeOnWay.promise as Promise<LocalVmStatus>, controller);
   }, [wakeOnWay, pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wakeCloud = canManageCloud && vpsStatus?.configured && (phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "error");
@@ -1188,476 +838,90 @@ export function ComputerPanel({
     if (queuedWake !== wakeKey) return setQueuedWake(null);
     if (phase === "checking" || pending !== null) return;
     setQueuedWake(null);
-    if (wakeCloud) void run("provision");
-    else if (wakeVm) void runVmAction("vm-start");
-  });
-
-  const wokeOnOpen = useRef(false);
-  useEffect(() => {
-    if (!fullscreen?.wake || wokeOnOpen.current || pending !== null) return;
-    const id = cloudView.action?.id;
-    if ((phase === "vps-stopped" || phase === "vps-unconfigured") && vpsStatus?.configured && panelOffers(id)) {
-      wokeOnOpen.current = true;
-      runPlaceAction(id);
-    } else if (vmResumable && canManageVm && vmStatus.mode !== "pool") {
-      wokeOnOpen.current = true;
-      void runVmAction("vm-start");
-    }
+    if (wakeCloud) wakeCloudComputer();
+    else if (wakeVm) startVm();
   });
 
   // a wake that updates the computer says so, rather than "waking up" for minutes
   const updatingComputer = Boolean(vpsStatus?.updating);
   const wakingView = (cover = false) => <ComputerWaking bot={bot} cover={cover} updating={updatingComputer} />;
   const LiveDesktop = viewerCode.kind === "ready" ? viewerCode.LiveDesktop : null;
-  // inline, the panel itself holds the waking picture, so it plays once through the whole wake
+  // the panel itself holds the waking picture, so it plays once through the whole wake
   const remoteFrame = (liveHere || livePreview) && liveTarget ? !LiveDesktop ? <span data-live-desktop-loading="" /> : (
-        <LiveDesktop key={viewerConnectionKey} waking={(expanded) => (inline && !expanded ? null : wakingView(expanded || Boolean(fullscreen)))} onScreenSize={(width, height) => setScreenAspect(width / height)}
+        <LiveDesktop key={viewerConnectionKey} waking={(expanded) => (expanded ? wakingView(true) : null)} onScreenSize={(width, height) => setScreenAspect(width / height)}
           target={liveTarget} threadId={bot.threadId} botId={bot.id} bot={profileBot} name={bot.name} poster={picture} viewOnly={!liveHere} wake={wakingHere} taking={controlPending} asked={Boolean(control.helpReason)}
           expanded={takeover.expanded} onExpandedChange={(expanded) => {
-            if (!expanded && inline && takeover.here) void handBack(); else takeover.setExpanded(expanded);
+            if (!expanded && takeover.here) void handBack(); else takeover.setExpanded(expanded);
           }}
-          originalViewer={inline} onOpenPreview={() => takeover.setExpanded(true)}
-          onHandBack={() => void handBack(inline)} handingBack={takeover.handingBack}
+          onOpenPreview={() => takeover.setExpanded(true)}
+          onHandBack={() => void handBack(true)} handingBack={takeover.handingBack}
           onUnreachable={desktopUnreachable}
           onReadyChange={(ready) => setDecodedDesktop({ key: viewerConnectionKey, ready })}
-          onTakeControl={() => void takeControl(inline || takeover.expanded)}
+          onTakeControl={() => void takeControl()}
         />
   ) : null;
 
-  if (inline) {
-    const localPicture = phase === "local" && !pictureless && Boolean(liveLocal.stream || localFrame);
-    const wakeQueued = queuedWake === wakeKey;
-    // still checking looks and acts asleep: a click queues the wake instead of waiting out the status
-    const checking = phase === "checking" && pending === null;
-    const waking = pending === "provision" || pending === "replace" || pending === "vm-start" || phase === "starting" || wakeQueued;
-    // a problem in plain words with one way out; the server's own words go to the tab's Advanced
-    const problem = phase === "vps-stopped" || phase === "vps-unconfigured" || waking ? null
-      : computerProblem({ phase, failed: Boolean(errorText), vps: vpsStatus })
-        ?? (errorText ? { line: "computer.problem.failed" as const, fix: "retry" as const, keepsFiles: true } : null);
-    const fix = (kind: ComputerFix, keepsFiles: boolean) => {
-      if (kind === "replace") void replaceComputer(keepsFiles);
-      else if (kind === "settings") openConnectionSettings();
-      else if (wakeCloud) void run("provision");
-      else if (wakeVm) void runVmAction("vm-start");
-      else { setError(null); setRetry(value => value + 1); }
-    };
-    const noComputer = phase === "browser" || phase === "auto-unavailable" || (phase === "off" && profileBot.computer !== "off");
-    const ownComputer = noComputer && profileBot.computer === "browser" && Boolean(state.config?.vps?.configured);
-    if (noComputer && !ownComputer && !remoteFrame) {
-      return onReport ? <InlineReporter stage="asleep" detail={null} noComputer onReport={onReport} /> : null;
-    }
-    const needsAdmin = placeSeat.role !== "admin" && (noComputer || phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "vps-incompatible");
-    const wake = () => {
-      if (checking) setQueuedWake(wakeKey);
-      else if (wakeCloud) void run("provision");
-      else if (wakeVm) void runVmAction("vm-start");
-      else if (ownComputer) { updateComputerSelection({ computer: null }); setQueuedWake(wakeKey); }
-      else if (phase === "vps-incompatible" && problem) fix(problem.fix, problem.keepsFiles);
-      else if (phase === "vps-unconfigured") openConnectionSettings();
-      else setRetry(value => value + 1);
-    };
-    const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud || wakeVm || ownComputer ? t("botPanel.screen.wake")
-      : needsAdmin ? t("place.askAdmin")
-      : phase === "vps-incompatible" && problem ? t(problem.line, { name: bot.name }) : screenLine;
-    const frame = remoteFrame ?? (localPicture && liveLocal.stream
-      ? <LiveScreenVideo stream={liveLocal.stream} playing={pageVisible} className="absolute inset-0 size-full object-contain" />
-      : !waking && picture ? phone
-        ? <SteadyImage src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" />
-        : <img src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" /> : null);
-    // awake, with its picture still on the way (the live screen dropped, a first picture not back yet): never the asleep card
-    const pictureOnWay = !frame && !waking && (cloudPreviewReady || phase === "vm") && !previewError;
-    const stage = remoteFrame ? desktopDecoded ? "screen" : "loading" : frame ? "screen" : waking || pictureOnWay ? "loading" : phase === "off" && !noComputer ? "off" : "asleep";
-    // a wake the person asked for shows the bot waking up until the live screen paints itself over it; one element in
-    // one place for the whole wake, so its animation never starts over
-    const wakeRequested = !frame && (waking || pictureOnWay);
-    // on the phone a reconnecting screen keeps its last picture under it rather than the waking card over it
-    const wakingShown = wakeRequested || Boolean(remoteFrame && !desktopDecoded && !takeover.expanded && !(phone && picture));
-    return (
-      <div data-inline-computer="" data-stage={stage}>
-        <div data-panel-screen="" aria-busy={stage === "loading" || undefined} className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(screenAspect) }}>
-          {wakeRequested ? null : frame ?? (
-            <button type="button" ref={wakeButton} data-panel-action="open-computer" data-stage={stage} onClick={(event) => { refocusWake.current = document.activeElement === event.currentTarget; wake(); }} disabled={waking || (phase === "off" && !noComputer) || needsAdmin || (phase === "error" && !vpsStatus?.configured)}
-              aria-label={frameActionLabel}
-              className={COMPUTER_WAKE_BUTTON_CLASS}>
-              <AsleepMascot bot={bot} />
-              <span className="max-w-[80%] font-medium text-ink">{needsAdmin ? frameActionLabel : checking || ownComputer || phase === "vps-stopped" ? t("botPanel.screen.resting") : frameActionLabel}</span>
-            </button>
-          )}
-          {wakingShown ? wakingView() : null}
-        </div>
-        {problem && <ProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix, problem.keepsFiles)} />}
-        {/* an update needs no explanation: the server's own words stay out of the panel */}
-        {onReport && <InlineReporter stage={stage} detail={phase === "vps-incompatible" ? null : errorText || null} noComputer={false} onReport={onReport} />}
-      </div>
-    );
+  const wakeQueued = queuedWake === wakeKey;
+  // still checking looks and acts asleep: a click queues the wake instead of waiting out the status
+  const checking = phase === "checking" && pending === null;
+  const waking = pending === "provision" || pending === "replace" || pending === "vm-start" || phase === "starting" || wakeQueued;
+  // a problem in plain words with one way out; the server's own words go to the tab's Advanced
+  const problem = phase === "vps-stopped" || phase === "vps-unconfigured" || waking ? null
+    : computerProblem({ phase, failed: Boolean(errorText), vps: vpsStatus })
+      ?? (errorText ? { line: "computer.problem.failed" as const, fix: "retry" as const, keepsFiles: true } : null);
+  const fix = (kind: ComputerFix, keepsFiles: boolean) => {
+    if (kind === "replace") void replaceComputer(keepsFiles);
+    else if (kind === "settings") openConnectionSettings();
+    else if (wakeCloud) wakeCloudComputer();
+    else if (wakeVm) startVm();
+    else { setError(null); setRetry(value => value + 1); }
+  };
+  const noComputer = phase === "browser" || phase === "local" || phase === "auto-unavailable" || (phase === "off" && profileBot.computer !== "off");
+  const ownComputer = noComputer && profileBot.computer === "browser" && Boolean(state.config?.vps?.configured);
+  if (noComputer && !ownComputer && !remoteFrame) {
+    return onReport ? <InlineReporter stage="asleep" detail={null} noComputer onReport={onReport} /> : null;
   }
-
-  if (fullscreen) {
-    const held = liveHere || control.held;
-    const waking = pending === "provision" || pending === "vm-start" || phase === "checking" || phase === "starting";
-    const localScreen = phase === "local" && !pictureless;
-    const screenControl: ScreenControl = held
-      ? { held: true, onDone: () => void handBack(), asked: Boolean(control.helpReason), busy: controlPending || takeover.handingBack }
-      : { held: false, onTake: liveTarget || cloudPreviewReady || localScreen ? () => void takeControl() : undefined, busy: controlPending || pending === "join" || Boolean(liveTarget && !desktopDecoded), pending: controlPending };
-    const frame = remoteFrame ?? (localScreen && liveLocal.stream ? (
-      <LiveScreenVideo stream={liveLocal.stream} label={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" />
-    ) : frameSrc ? <img src={frameSrc} alt={t("computer.screenOf", { name: bot.name })} draggable={false} className="absolute inset-0 size-full object-contain" /> : null);
-    const busy = waking || cloudPreviewReady || phase === "vm" || (localScreen && (localMisses < 3 || liveLocal.status === "starting"));
-    const nextStep = currentTeamComputer ? autoView : bot.computer === "cloud" ? cloudView : worksOnView;
-    return (
-      <ComputerFullscreen
-        label={t("computer.screenOf", { name: bot.name })}
-        bot={profileBot}
-        name={bot.name}
-        connecting={phone && busy && !frame}
-        onExit={fullscreen.onExit}
-        frame={frame}
-        control={frame ? screenControl : null}
-        alert={frame ? errorText : null}
-        note={(
-          <ComputerFullscreenNote
-            busy={busy}
-            text={waking ? t("computer.wakingUp") : screenLine}
-            mark={<MausAvatar color={bot.color} look={bot.look} body={bot.takoBody} gradient={[FULLSCREEN_MARK, FULLSCREEN_MARK, FULLSCREEN_MARK]} size={56} state={busy ? "thinking" : "idle"} label={bot.name} />}
-          >
-            {!busy && placeActionButton(nextStep, fullscreenActionCls)}
-            {phase === "local" && !pictureless && localMisses >= 3 && (
-              <button type="button" onClick={() => window.duskDesktop?.permOpenSettings?.("screen")} className={fullscreenActionCls}>{t("computer.openSettings")}</button>
-            )}
-          </ComputerFullscreenNote>
-        )}
-      />
-    );
-  }
-
+  const needsAdmin = placeSeat.role !== "admin" && (noComputer || phase === "vps-stopped" || phase === "vps-unconfigured" || phase === "vps-incompatible");
+  const wake = () => {
+    if (checking) setQueuedWake(wakeKey);
+    else if (wakeCloud) wakeCloudComputer();
+    else if (wakeVm) startVm();
+    else if (ownComputer) { chooseItsComputer(); setQueuedWake(wakeKey); }
+    else if (phase === "vps-incompatible" && problem) fix(problem.fix, problem.keepsFiles);
+    else if (phase === "vps-unconfigured") openConnectionSettings();
+    else setRetry(value => value + 1);
+  };
+  const frameActionLabel = waking ? t("computer.wakingUp") : checking || wakeCloud || wakeVm || ownComputer ? t("botPanel.screen.wake")
+    : needsAdmin ? t("place.askAdmin")
+    : phase === "vps-incompatible" && problem ? t(problem.line, { name: bot.name }) : screenLine;
+  const frame = remoteFrame ?? (!waking && picture ? phone
+      ? <SteadyImage src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" />
+      : <img src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" /> : null);
+  // awake, with its picture still on the way (the live screen dropped, a first picture not back yet): never the asleep card
+  const pictureOnWay = !frame && !waking && (cloudPreviewReady || phase === "vm") && !previewError;
+  const stage = remoteFrame ? desktopDecoded ? "screen" : "loading" : frame ? "screen" : waking || pictureOnWay ? "loading" : phase === "off" && !noComputer ? "off" : "asleep";
+  // a wake the person asked for shows the bot waking up until the live screen paints itself over it; one element in
+  // one place for the whole wake, so its animation never starts over
+  const wakeRequested = !frame && (waking || pictureOnWay);
+  // on the phone a reconnecting screen keeps its last picture under it rather than the waking card over it
+  const wakingShown = wakeRequested || Boolean(remoteFrame && !desktopDecoded && !takeover.expanded && !(phone && picture));
   return (
-    <>
-    <aside
-      className={cn(
-        "relative flex h-full shrink-0 flex-col border-l border-transparent bg-panel",
-        "max-md:absolute max-md:inset-0 max-md:z-40 max-md:w-full!",
-      )}
-      ref={panelRef}
-      data-computer-panel
-      style={{ width: panelWidth }}
-    >
-      <div
-        {...separator}
-        aria-label={t("computer.resizeAria")}
-        className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus max-md:hidden"
-      />
-      {/* ml-1.5 keeps the drag region clear of the resize handle: a later drag region in the DOM wins. */}
-      <div {...dragProps} className="@container/paneltabs ml-1.5 py-3 pl-2.5 pr-4">
-        <div className="relative flex min-h-7 items-center justify-center">
-          <div className="mx-9 flex min-w-0 touch-pan-x gap-0.5 overflow-x-auto whitespace-nowrap rounded-full bg-inset p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-tour="computer-tabs" data-testid="computer-tabs" role="tablist" aria-label={t("computer.tabsAria")} onWheel={scrollTabsWithWheel} onKeyDown={(event) => moveBetweenTabs(event, panelTabs, chooseTab)}>
-            {panelTabs.map((view) => {
-              const { Icon, label, tour } = PANEL_TABS[view];
-              const live = !placeLive ? undefined
-                : view === "computer" && isComputerPlace(livePlace) ? "computer-tab-live"
-                : view === "browser" && livePlace === "browser" ? "browser-tab-live" : undefined;
-              return (
-                <button key={view} type="button" data-tour={tour} {...panelTabProps(view, view === panelView)} title={t(label)} onClick={() => chooseTab(view)} className={tabClass(view === panelView)}>
-                  <Icon size={13} /> {t(label)}
-                  {live && <span className="size-1.5 animate-pulse rounded-full bg-success" role="img" aria-label={t("place.live")} data-testid={live} />}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            data-computer-panel-close
-            onClick={() => {
-              releaseComputerPanelFocus(panelRef.current, bot.id);
-              dispatch({ type: "toggleComputer", open: false });
-            }}
-            className="absolute right-0 top-1/2 -translate-y-1/2 rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
-            aria-label={t("computer.close")}
-            title={t("computer.close")}
-          >
-            <X size={18} />
+    <div data-inline-computer="" data-stage={stage}>
+      <div data-panel-screen="" aria-busy={stage === "loading" || undefined} className={COMPUTER_FRAME_CLASS} style={{ aspectRatio: String(screenAspect) }}>
+        {wakeRequested ? null : frame ?? (
+          <button type="button" ref={wakeButton} data-panel-action="open-computer" data-stage={stage} onClick={(event) => { refocusWake.current = document.activeElement === event.currentTarget; wake(); }} disabled={waking || (phase === "off" && !noComputer) || needsAdmin || (phase === "error" && !vpsStatus?.configured)}
+            aria-label={frameActionLabel}
+            className={COMPUTER_WAKE_BUTTON_CLASS}>
+            <AsleepMascot bot={bot} />
+            <span className="max-w-[80%] font-medium text-ink">{needsAdmin ? frameActionLabel : checking || ownComputer || phase === "vps-stopped" ? t("botPanel.screen.resting") : frameActionLabel}</span>
           </button>
-        </div>
+        )}
+        {wakingShown ? wakingView() : null}
       </div>
-
-      {panelView === "routines" ? (
-        <div {...tabPanelProps("routines")} className={cn("min-h-0 flex-1 overflow-y-auto px-4 pb-4", TAB_PANEL_FOCUS)}>
-          <BotRoutines key={bot.id} bot={bot} defaultRunOn={cloudRoutineReady ? "cloud" : "maus"} />
-        </div>
-      ) : panelView === "browser" && browserEnabled ? (
-        <div {...tabPanelProps("browser")} className={cn("flex min-h-0 flex-1 flex-col px-4 pb-4", TAB_PANEL_FOCUS)}>
-          {browserSwitchRow}
-          {signInHelp?.place === "browser" && <div className="-mt-1 mb-3">{signInBanner()}</div>}
-          <BrowserPanel bot={bot} signIn={signInRequest} />
-          {errorText && (
-            <div role="alert" className="mt-2 text-[12px] text-danger">
-              {errorText}
-            </div>
-          )}
-        </div>
-      ) : panelView === "browser" ? (
-        <div {...tabPanelProps("browser")} className={cn("flex-1 overflow-y-auto px-5 pb-5", TAB_PANEL_FOCUS)} data-testid="browser-off">
-          {browserSwitchRow}
-          <div className="mt-2 flex flex-col items-center gap-3 px-6 py-8 text-center">
-            <Globe size={22} className="text-ink-secondary" aria-hidden="true" />
-            <div className="text-[14px] font-medium text-ink">{t("computer.browserOff.title")}</div>
-            <p className="text-[12px] leading-5 text-ink-secondary">
-              {browserCanTurnOn ? t("computer.browserOff.body", { name: bot.name }) : browserUnavailableReason(state.config)}
-            </p>
-            {errorText && (
-              <div role="alert" className="w-full text-[12px] text-danger">
-                {errorText}
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-      <div {...tabPanelProps("computer")} className={cn("flex-1 overflow-y-auto px-5 pb-5", TAB_PANEL_FOCUS)}>
-          <div className="mb-1.5 mt-2 flex items-center justify-between text-[13px] text-ink-secondary">
-            <span>{t("computer.screenOf", { name: bot.name })}</span>
-            {currentTeamComputer && <span className="text-[11px]">{autoView.short}</span>}
-            {phase === "local" && <span className="text-[11px]">{device?.name ?? t("computer.badge.local")}</span>}
-            {liveHere && <span className="flex items-center gap-1.5 text-[11px] font-medium text-ink"><span className="size-1.5 rounded-full bg-success" />{t("computer.inControl")}</span>}
-            {phase === "vm" && !liveHere && <span className="text-[11px]">{t("vm.dest.vm")}</span>}
-            {computerStatusCurrent && bot.computer === "cloud" && (phase === "ready" || phase === "starting") && !liveHere && <span className="text-[11px]">{t("computer.badge.vps")}</span>}
-        </div>
-        <div className={cn("relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-xl bg-card")}>
-          {remoteFrame ?? (cloudPreviewReady || (bot.computer === "cloud" && phase === "starting") ? (
-            <CloudScreenPreview
-              key={`${bot.id}:${bot.threadId}:${bot.computer}:${cloudBackend}`}
-              src={frameSrc}
-              name={bot.name}
-              error={panelErrorText(previewError)}
-              fix={previewUnconfigured && placeSeat.role === "admin"
-                ? { label: t(vpsStatus?.configured ? "computer.openVpsSettings" : "vpsLink.add"), onClick: openConnectionSettings }
-                : undefined}
-              refreshing={previewRefreshing}
-              retry={previewRetry}
-              starting={phase === "starting"}
-              opening={pending === "join"}
-              disabled={controlPending}
-              canOpen={!liveDown}
-              onOpen={() => void takeControl()}
-              onRetry={(discardFrame) => {
-                setLivePreviewFailed(null);
-                lastLiveAt.current = 0;
-                if (discardFrame) setPolledFrame(null);
-                setPreviewError(null);
-                setPreviewRefreshing(true);
-                setPreviewRetry((n) => n + 1);
-              }}
-            />
-          ) : frameSrc && previewOpensDesktop ? (
-            <button
-              type="button"
-              onClick={() => void takeControl()}
-              disabled={controlPending || pending === "join"}
-              className="group relative flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait"
-              aria-label={t("computer.openLiveDesktopAria", { name: bot.name })}
-              title={t("computer.openLiveDesktop")}
-            >
-              <img
-                src={frameSrc}
-                alt={t("computer.screenOf", { name: bot.name })}
-                className="h-full w-full object-contain transition group-hover:brightness-75 group-focus-visible:brightness-75"
-              />
-              <span className="pointer-events-none absolute right-2 top-2 flex items-center gap-1 rounded-md bg-black/70 px-2 py-1 text-[11px] font-medium text-white opacity-80 shadow-sm transition group-hover:opacity-100 group-focus-visible:opacity-100">
-                {pending === "join" ? <Loader2 size={12} className="animate-spin" /> : <Maximize2 size={12} />}
-                {t("computer.open")}
-              </span>
-            </button>
-          ) : frameSrc ? (
-            <img
-              src={frameSrc}
-              alt={t("computer.screenOf", { name: bot.name })}
-              className="h-full w-full object-contain"
-              title={phase === "vm" ? t("computer.watchOnly") : undefined}
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-2 px-6 text-center text-ink-secondary">
-              {phase === "checking" || phase === "starting" || phase === "vm" || (phase === "local" && !pictureless) ? (
-                <Loader2 size={18} className="animate-spin" />
-              ) : phase === "off" ? (
-                <Power size={22} />
-              ) : (
-                <Monitor size={22} />
-              )}
-              <span className="text-[12px]">{screenLine}</span>
-              {currentTeamComputer && placeActionButton(autoView)}
-              {bot.computer === "cloud" && phase === "error" && placeActionButton(cloudView)}
-              {phase === "local" && !pictureless && localMisses >= 3 && (
-                <button
-                  onClick={() => window.duskDesktop?.permOpenSettings?.("screen")}
-                  className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
-                >
-                  {t("computer.openSettings")}
-                </button>
-              )}
-              {phase === "browser" && browserEnabled && (
-                <button
-                  onClick={() => selectPanelView("browser")}
-                  className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
-                >
-                  {t("computer.openBrowserTab")}
-                </button>
-              )}
-              {vmResumable && pending !== "vm-start" && (
-                <p className="text-[12px]">{t(vmStatus?.stop_reason === "idle" ? "vm.stopped.idle" : "vm.stopped.detail")}</p>
-              )}
-              {phase === "vm-unavailable" && (
-                canManageVm && vmResumable && vmStatus.mode !== "pool" ? (
-                  <button
-                    onClick={() => void runVmAction("vm-start")}
-                    disabled={pending !== null}
-                    aria-busy={pending === "vm-start"}
-                    className="mt-1 flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-50"
-                  >
-                    {pending === "vm-start" && <Loader2 size={13} className="animate-spin" />}
-                    {t(pending === "vm-start" ? "vm.setup.starting" : "vm.setup.start")}
-                  </button>
-                ) : canManageVm && vmStatus?.mode === "per-bot" && vmStatus.image && vmStatus.create_supported ? (
-                  <button
-                    onClick={() => void runVmAction(vmStatus.container === "missing" ? "vm-create" : "vm-recreate")}
-                    disabled={pending !== null}
-                    className="mt-1 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-50"
-                  >
-                    {(pending === "vm-create" || pending === "vm-recreate") && (
-                      <Loader2 size={13} className="mr-1.5 inline animate-spin" />
-                    )}
-                    {vmStatus.container === "missing"
-                      ? t("computer.createVm", { name: bot.name })
-                      : t("computer.replaceVm", { name: bot.name })}
-                  </button>
-                ) : (
-                  <button
-                    onClick={openVmSettings}
-                    className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
-                  >
-                    {t("computer.openVmSetup")}
-                  </button>
-                )
-              )}
-              {computerStatusCurrent && (phase === "vps-unconfigured" || phase === "vps-stopped" || phase === "vps-incompatible") && (
-                <>
-                  {vpsStatus?.configured && <p className="text-[12px]">{t("computer.simple.needsSetup", { name: bot.name })}{placeSeat.role !== "admin" && ` ${t("place.askAdmin")}`}</p>}
-                  {placeSeat.role === "admin" && <button
-                    type="button"
-                    onClick={openConnectionSettings}
-                    className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
-                  >
-                    {t(vpsStatus?.configured ? "computer.openVpsSettings" : "vpsLink.add")}
-                  </button>}
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-
-        {errorText && (
-          <div className="mt-2 text-[12px] text-danger">
-            {errorText}
-          </div>
-        )}
-
-        {signInHelp && signInHelp.place !== "browser" && signInBanner(bannerTakesControl && !control.held
-          ? () => phase === "vm" || cloudPreviewReady ? void takeControl() : void controlAction("take")
-          : undefined)}
-        {(cloudPreviewReady || phase === "vm" || currentTeamComputer) && control.held && (
-          <div className="mt-3 rounded-xl border border-accent/25 bg-accent/10 p-4">
-            <div className="text-[13px] leading-relaxed text-ink">
-              {t("computer.youHaveWheel")}
-              {cloudPreviewReady && !liveTarget && ` ${t("computer.simple.useFullScreen")}`}
-            </div>
-            <button
-              onClick={() => void handBack()}
-              disabled={controlPending || takeover.handingBack}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-50"
-            >
-              <Hand size={14} />
-              {t("computer.handBack")}
-            </button>
-          </div>
-        )}
-
-        {(cloudPreviewReady || phase === "vm") && !previewUnconfigured && (
-          <div className="mt-3 flex gap-2" data-testid="computer-actions">
-            {!control.held && !bannerTakesControl && (
-              <button
-                type="button"
-                onClick={() => void takeControl()}
-                disabled={controlPending || pending === "join" || !desktopDecoded}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-accent py-2 text-[13px] font-medium text-accent-ink hover:brightness-110 disabled:opacity-50"
-                title={t(liveDown ? "computer.liveDown" : "computer.takeControlTitle")}
-              >
-                {pending === "join" ? <Loader2 size={14} className="animate-spin" /> : <Hand size={14} />}
-                {t("computer.takeControl")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => takeover.setExpanded(true)}
-              disabled={pending === "join" || (!control.held && controlPending) || (phase === "vm" && !liveTarget) || liveDown}
-              className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-control py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
-              title={t(liveDown ? "computer.liveDown" : "computer.openLiveDesktop")}
-            >
-              <Maximize2 size={14} />
-              {t("computer.fullScreen")}
-            </button>
-            {cloudPreviewReady && canManageCloud && (
-              <button
-                type="button"
-                onClick={() => run("sleep")}
-                disabled={pending === "sleep" || profileBot.busy}
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
-                title={t("computer.sleepTitle")}
-              >
-                {pending === "sleep" ? <Loader2 size={14} className="animate-spin" /> : <Moon size={14} />}
-                {t("vm.cloud.sleep")}
-              </button>
-            )}
-          </div>
-        )}
-        {(cloudPreviewReady || phase === "vm") && liveDown && (
-          <div role="status" className="mt-2 flex items-center justify-between gap-2 text-[12px] text-ink-secondary">
-            <span>{t("computer.liveDown")}</span>
-            {viewerLoads && (
-              <button type="button" onClick={retryLiveView} className="shrink-0 rounded-md bg-control px-3 py-1.5 text-ink hover:bg-raised-hover">
-                {t("computer.retryLive")}
-              </button>
-            )}
-          </div>
-        )}
-
-        {(bot.computer !== undefined || computerStatusCurrent) && <>
-          <LocalScreenPreview />
-          <LinuxLocalControl />
-          <MacLocalControl /><WindowsLocalControl />
-        </>}
-
-        {heldPin && (
-          <div className="mt-3 flex items-center gap-2 px-1">
-            <p className="min-w-0 flex-1 text-[12px] leading-5 text-ink-secondary" data-testid="place-pinned-note">
-              {t("place.pinnedNoteSimple", {
-                place: placeOptions.find(({ mode }) => mode === heldPin)?.simpleLabel ?? placeName(heldPin),
-              })}
-            </p>
-            <button
-              type="button"
-              disabled={Boolean(bot.busy)}
-              title={bot.busy ? t("place.busy") : undefined}
-              onClick={() => dispatch({ type: "updateTask", botId: profileBot.id, threadId: profileBot.threadId, patch: { surface: null } })}
-              className="shrink-0 rounded-md px-2 py-0.5 text-[12px] font-medium leading-5 text-accent-text transition-colors hover:bg-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
-              data-testid="place-unpin"
-            >
-              {t("place.unpinSimple", {
-                place: device && profileBot.computer === "local" ? device.name : lowerFirst(placeOptions.find(({ selected }) => selected)?.simpleLabel ?? placeName(profileBot.computer ?? "auto")),
-              })}
-            </button>
-          </div>
-        )}
-      </div>
-      )}
-
-    </aside>
-    </>
+      {problem && <ProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix, problem.keepsFiles)} />}
+      {/* an update needs no explanation: the server's own words stay out of the panel */}
+      {onReport && <InlineReporter stage={stage} detail={phase === "vps-incompatible" ? null : errorText || null} noComputer={false} onReport={onReport} />}
+    </div>
   );
 }
 

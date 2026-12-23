@@ -13,6 +13,6 @@ export function screenViewAllowed(): boolean {
 
 /** The bot and room panel tabs this app shows. */
 export function panelTabs(of: "bot" | "room" = "bot"): readonly PanelTab[] {
-  const shown: Partial<Record<PanelTab, boolean>> = { computer: screenViewAllowed(), designs: of === "bot" && !phoneApp() };
+  const shown: Partial<Record<PanelTab, boolean>> = { computer: phoneApp() && screenViewAllowed(), designs: of === "bot" && !phoneApp() };
   return PANEL_TABS.filter((tab) => shown[tab] !== false);
 }

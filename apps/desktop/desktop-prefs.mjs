@@ -68,7 +68,7 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
     try { raw = read(); } catch {}
     return (record = parse(raw));
   };
-  const save = next => { record = next; try { write(next); } catch {} };
+  const save = next => { record = next; try { write(next); return true; } catch { return false; } };
   return {
     seen: () => [...current().seen],
     markSeen(id) {
@@ -85,7 +85,7 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
     talkShortcut: () => current().talkShortcut ?? false,
     setTalkShortcut(enabled) { save({ ...current(), talkShortcut: enabled === true }); },
     screensShared: () => current().screensShared ?? true,
-    setScreensShared(on) { save({ ...current(), screensShared: on === true }); },
+    setScreensShared(on) { return save({ ...current(), screensShared: on === true }); },
     talkKey: () => current().talkKey ?? DEFAULT_TALK_KEY,
     setTalkKey(id) {
       if (!isTalkKey(id)) return false;

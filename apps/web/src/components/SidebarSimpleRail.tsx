@@ -4,6 +4,7 @@ import { SidebarConnectApps } from "./SidebarConnectApps";
 import { useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { SidebarPlaceStatus } from "./SidebarFooter";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
+import { SidebarScreensButton } from "./SidebarScreensButton";
 import { RailSpot } from "./SidebarSpot";
 
 export function SidebarRailSeparator() {
@@ -19,6 +20,7 @@ export function SimpleRailFooter({ archived, plus }: {
   return (
     <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-2 pb-4 pt-2">
       <RailSpot />
+      <SidebarScreensButton />
       {plus}
       <SidebarConnectApps circle />
       <SidebarProfileMenu iconOnly rail simple={account} />

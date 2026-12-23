@@ -35,7 +35,7 @@ afterAll(async () => { await linked?.close(); }, 60_000);
 describe("another device's screen", () => {
   it("is refused to a bot, with its token or from its shell, whatever it asks for", async () => {
     const token = await botToken();
-    const asks = { open: {}, still: { display: "1" }, watch: { display: "1", offer: "v=0" }, sharing: { on: true } };
+    const asks = { open: {}, still: { display: "1" }, watch: { id: "a", display: "1", offer: "v=0" }, stop: { id: "a" }, sharing: { on: true } };
     for (const [action, body] of Object.entries(asks)) {
       expect(await screens(action, body, token), action).toEqual(REFUSED);
       expect(await screens(action, body), action).toEqual(REFUSED);

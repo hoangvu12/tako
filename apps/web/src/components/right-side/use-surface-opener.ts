@@ -1,4 +1,3 @@
-import { writeComputerPanelView } from "@/lib/computer-panel-view";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
 
@@ -12,9 +11,6 @@ export function useSurfaceOpener(bot: Pick<Bot, "id" | "threadId" | "name">) {
     open: () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id, threadId: bot.threadId } }),
   } : {
     label: t("chat.openComputer", { name: bot.name }),
-    open: () => {
-      writeComputerPanelView(bot.id, "computer");
-      dispatch({ type: "toggleComputer", open: true, botId: bot.id });
-    },
+    open: () => dispatch({ type: "openTab", tab: { kind: "computer", botId: bot.id, wake: true } }),
   };
 }

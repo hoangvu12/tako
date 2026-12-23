@@ -1,11 +1,13 @@
+import { randomUuid } from "@/lib/random-uuid";
 import type { DeviceDisplay, ScreenControlRefusal, ScreenEnd, ScreenInput, ScreenOpened, ScreenPath, ScreenStill, ScreenWatching, ViewerMessage, WatchedMessage } from "../../../../../packages/shared/screens";
 import { candidatesGathered, watchForOtherPath, keepUdpCandidatesFrom } from "../../../../desktop/screens/tailnet-path.mjs";
 import { ApiError, api } from "@/state/api";
-import { LIVE_LINGER_MS } from "../bot-panel/local-screen-stream";
 
+const LIVE_LINGER_MS = 10_000;
 const PING_MS = 500;
 const SILENT_MS = 5_000;
 const CONNECT_WITHIN_MS = 15_000;
+const CONTROL_WITHIN_MS = 5_000;
 const LOOK_AGAIN_MS = 5_000;
 
 export type ScreenProblem = "older" | "app-closed" | "no-answer";
@@ -46,6 +48,10 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
   let state = FRESH;
   let path: ScreenPath | null = null;
   let connection: { close(): void; tell(message: ViewerMessage): void } | null = null;
+  let watchOnceOpen = false;
+  let opening = false;
+  let takingControl: ReturnType<typeof setTimeout> | undefined;
+  let lastStopHeard: Promise<unknown> = Promise.resolve();
   let showing = 0;
   let leaving: ReturnType<typeof setTimeout> | undefined;
   let lookingAgain: ReturnType<typeof setTimeout> | undefined;
@@ -59,13 +65,17 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
 
   const takeDisplays = (displays: DeviceDisplay[]) => set({ displays, display: displays.some((one) => one.id === state.display) ? state.display : displays[0]?.id ?? null });
   const loadStill = async (display: string | null) => {
-    if (!display) return;
+    if (!display || !showing) return;
     const { image } = await ask<ScreenStill>("still", { display }).catch(() => ({ image: null }));
-    if (image) set({ stills: { ...state.stills, [display]: image } });
+    if (state.access !== "ready") return;
+    const { [display]: _, ...others } = state.stills;
+    set({ stills: image ? { ...others, [display]: image } : others });
   };
 
   async function open() {
     clearTimeout(lookingAgain);
+    if (opening) return;
+    opening = true;
     try {
       const opened = await ask<ScreenOpened>("open");
       path = opened.path;
@@ -73,21 +83,38 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       if (opened.state === "ready") {
         takeDisplays(opened.displays);
         void loadStill(state.display);
-      }
+      } else set({ stills: {} });
     } catch (error) {
-      set({ access: problemOf(error) });
+      set({ access: problemOf(error), stills: {} });
+    }
+    opening = false;
+    if (watchOnceOpen) {
+      watchOnceOpen = false;
+      if (state.access === "ready" && state.display) startWatching(state.display, path!);
+      else set({ watching: false });
     }
     if (showing && state.access !== "ready") lookingAgain = setTimeout(() => void open(), LOOK_AGAIN_MS);
   }
 
-  function end(reason: ScreenEnd | null) {
+  function startWatching(display: string, along: ScreenPath) {
+    clearTimeout(takingControl);
     connection?.close();
     connection = null;
+    set({ ...AT_REST, watching: true, ended: null });
+    void connect(display, along);
+  }
+
+  function end(reason: ScreenEnd | null) {
+    clearTimeout(takingControl);
+    connection?.close();
+    connection = null;
+    watchOnceOpen = false;
     set({ ...AT_REST, ended: reason });
     if (showing && reason) void open();
   }
 
   async function connect(display: string, along: ScreenPath) {
+    const id = randomUuid();
     const pc = new RTCPeerConnection();
     const channel = pc.createDataChannel("control");
     const tell = (message: ViewerMessage) => { if (channel.readyState === "open") channel.send(JSON.stringify(message)); };
@@ -96,12 +123,14 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       if (performance.now() - heardAt > SILENT_MS) return ended("lost");
       tell({ ping: true });
     }, PING_MS);
+    let asked = false;
     const own = {
       tell,
       close() {
         clearInterval(pinging);
         window.removeEventListener("pagehide", own.close);
-        tell({ stop: true });
+        if (channel.readyState === "open") tell({ stop: true });
+        else if (asked) lastStopHeard = ask("stop", { id }).catch(() => {});
         pc.close();
       },
     };
@@ -114,10 +143,11 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       const message = JSON.parse(data as string) as WatchedMessage;
       if (connection !== own) return;
       if ("ended" in message) ended(message.ended);
-      else if ("control" in message) set({ control: message.control === "on" ? "yes" : "no", controlLost: message.because ?? null, refused: null });
+      else if ("control" in message) controlIs(message.control === "on", message.because);
       else if ("refused" in message) set({ refused: message.refused });
       else if ("displays" in message) takeDisplays(message.displays);
     });
+    channel.addEventListener("open", () => { if (state.control === "starting") tell({ control: true }); });
     channel.addEventListener("close", () => ended("lost"));
     pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") ended("lost"); });
     pc.addEventListener("track", ({ receiver, track }) => {
@@ -129,7 +159,10 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       video.setCodecPreferences(RTCRtpReceiver.getCapabilities("video")!.codecs.filter((codec) => /\/(H264|rtx)$/i.test(codec.mimeType)));
       await pc.setLocalDescription();
       await candidatesGathered(pc);
-      const { answer } = await ask<ScreenWatching>("watch", { display, offer: keepUdpCandidatesFrom(pc.localDescription!.sdp, along.viewer) });
+      await lastStopHeard;
+      if (connection !== own) return;
+      asked = true;
+      const { answer } = await ask<ScreenWatching>("watch", { id, display, offer: keepUdpCandidatesFrom(pc.localDescription!.sdp, along.viewer) });
       if (connection !== own) return;
       await pc.setRemoteDescription({ type: "answer", sdp: keepUdpCandidatesFrom(answer, along.watched) });
       // Chromium 150 hides the peer's address when its check arrives before this answer, so the watched side checks both.
@@ -138,6 +171,13 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       console.warn("[screens]", error);
       ended("failed");
     }
+  }
+
+  function controlIs(on: boolean, because: DeviceScreenState["controlLost"] = null) {
+    if (on && state.control === "no") return connection?.tell({ control: false });
+    if (!on && state.control === "no") return;
+    clearTimeout(takingControl);
+    set({ control: on ? "yes" : "no", controlLost: because, refused: null });
   }
 
   return {
@@ -149,32 +189,38 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
     retain() {
       showing += 1;
       clearTimeout(leaving);
-      if (showing === 1 && !state.watching) void open();
+      if (showing === 1 && !connection) void open();
       return () => {
         showing -= 1;
         if (showing) return;
         clearTimeout(lookingAgain);
-        leaving = setTimeout(() => end(null), LIVE_LINGER_MS);
+        leaving = setTimeout(() => {
+          end(null);
+          set({ access: "opening", stills: {} });
+        }, LIVE_LINGER_MS);
       };
     },
     choose(display) {
       if (display === state.display) return;
       set({ display });
       void loadStill(display);
-      if (state.watching) this.watch();
+      if (connection) this.watch();
     },
     watch() {
-      if (!state.display || !path) return;
-      connection?.close();
-      connection = null;
-      set({ ...AT_REST, watching: true, ended: null });
-      void connect(state.display, path);
+      if (state.access === "ready" && state.display && path) return startWatching(state.display, path);
+      watchOnceOpen = true;
+      set({ watching: true, ended: null });
     },
     stop: () => end(null),
     control(on) {
-      if (on && state.watching && state.control === "no") set({ control: "starting", controlLost: null, refused: null });
-      if (!on) set({ control: "no", refused: null });
+      if (on !== (state.control === "no") || (on && !state.watching)) return;
+      clearTimeout(takingControl);
+      set({ control: on ? "starting" : "no", controlLost: null, refused: null });
       connection?.tell({ control: on });
+      if (on) takingControl = setTimeout(() => {
+        connection?.tell({ control: false });
+        controlIs(false, "failed");
+      }, CONTROL_WITHIN_MS);
     },
     act: (input) => connection?.tell({ input }),
   };

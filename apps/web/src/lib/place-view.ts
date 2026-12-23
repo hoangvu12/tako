@@ -1,7 +1,6 @@
 import { activeLocale, t } from "@/lib/i18n";
 import { engineSignedOut } from "@/lib/failed-turn";
 import { browserAvailable, builtInBrowserEnabled, type FeatureFlagConfig } from "@/lib/feature-flags";
-import { writeComputerPanelView } from "@/lib/computer-panel-view";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { openBotSettings } from "@/components/bot-panel/panel-link";
 import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
@@ -114,8 +113,7 @@ export function openPlaceAction(
     case "watch":
     case "open-computer-panel":
     case "turn-on-browser":
-      writeComputerPanelView(target.botId, id === "turn-on-browser" ? "browser" : "computer");
-      dispatch({ type: "toggleComputer", open: true });
+      dispatch({ type: "toggleComputer", open: true, botId: target.botId });
       return true;
     default:
       return false;

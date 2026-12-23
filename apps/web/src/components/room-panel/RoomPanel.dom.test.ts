@@ -98,6 +98,7 @@ beforeEach(() => {
   flushSync(() => openRoomPanel("desk", opener));
 });
 afterEach(() => {
+  delete document.documentElement.dataset.mobileApp;
   flushSync(() => root.unmount());
   host.remove();
   opener.remove();
@@ -152,10 +153,10 @@ describe("the Room panel's card", () => {
 });
 
 describe("the tabs", () => {
-  it("are the bot panel's Details, Computer and Advanced", () => {
+  it("are Details and Advanced", () => {
     render(room());
     const tabs = [...document.querySelectorAll("[data-panel-tab]")].map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]);
-    expect(tabs).toEqual([["Details", "true"], ["Computer", "false"], ["Advanced", "false"]]);
+    expect(tabs).toEqual([["Details", "true"], ["Advanced", "false"]]);
   });
 
   it("keep each bot's model one level down, with no room-wide picker", async () => {
@@ -168,7 +169,8 @@ describe("the tabs", () => {
     expect([...document.querySelectorAll("[data-room-model]")].map((row) => row.textContent)).toEqual(["Desk Manager", "Vendor Bench", "Paperwork", "Matcher"]);
   });
 
-  it("show each member's computer on Computer, one after another", () => {
+  it("show each member's computer on the phone's Computer tab, one after another", () => {
+    document.documentElement.dataset.mobileApp = "ios";
     render(room());
     click($('[data-panel-tab="computer"]'));
     const screens = [...document.querySelectorAll("[data-room-screen]")].map((card) => card.querySelector("[data-panel-screen-of]")?.textContent);

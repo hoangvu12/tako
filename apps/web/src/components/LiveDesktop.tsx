@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Hand, Loader2, Minimize2, RefreshCw, Send } from "../icons";
+import { RefreshCw } from "../icons";
 import type RFB from "@novnc/novnc";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
@@ -15,12 +15,11 @@ import { BotPointer } from "./BotPointer";
 import { ComputerFullscreen } from "./ComputerFullscreen";
 import { Icon } from "./Icon";
 import { useLaunchFeedback } from "./launch-feedback";
-import { useCaptionChrome, useDesktopCapabilities } from "./DesktopCapabilities";
 
 type Connection = "connecting" | "connected" | "disconnected";
 
 /** The computer the person took control of, live and drivable where they were watching it. */
-export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, originalViewer = false, viewOnly = false, wake = false, taking = false, asked = false }: {
+export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, viewOnly = false, wake = false, taking = false, asked = false }: {
   target: string;
   /** Whose pointer to draw over the screen while it is watched. */
   botId?: string;
@@ -39,7 +38,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   onReadyChange?: (ready: boolean) => void;
   onTakeControl?: () => void;
   onOpenPreview?: () => void;
-  originalViewer?: boolean;
   threadId: string;
   name: string;
   /** The last watched frame, shown until the first live one arrives. */
@@ -59,14 +57,11 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const [retryState, setRetry] = useState({ identity, attempt: 0 });
   const attempt = retryState.identity === identity ? retryState.attempt : 0;
   const reconnect = () => setRetry({ identity, attempt: attempt + 1 });
-  const [text, setText] = useState("");
   const live = useRef<string | null>(null);
   const watching = useRef(viewOnly);
   watching.current = viewOnly;
   const wakeRequest = useRef(wake);
   wakeRequest.current = wake;
-  const { dragProps, noDragStyle } = useCaptionChrome();
-  const macInset = useDesktopCapabilities().capabilities.windowChrome === "mac-inset";
   const readyChanged = useRef(onReadyChange);
   readyChanged.current = onReadyChange;
   const unreachable = useRef(onUnreachable);
@@ -109,11 +104,9 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       ended = true;
       reportReady?.(false);
       setConnection("disconnected");
-      setText("");
       if (live.current !== identity || attempt > 0) unreachable.current();
       else if (attempt === 0) retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
     };
-    setText("");
     setConnection("connecting");
     void connectDesktop(screen.current!, target, {
       threadId,
@@ -165,7 +158,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       if (decoded && owner && phoneApp()) {
         try { rememberScreen(owner, threadId, screen.current?.querySelector("canvas")?.toDataURL("image/jpeg", 0.8)); } catch { /* a canvas it cannot read */ }
       }
-      setText("");
       reportReady?.(false);
       controller.abort();
       clearTimeout(retry);
@@ -189,8 +181,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     client.focusOnClick = !client.viewOnly;
     if (connection === "connected" && !viewOnly) client.focus({ preventScroll: true });
   }, [expanded, connection, viewOnly]);
-
-  useEffect(() => { if (viewOnly) setText(""); }, [viewOnly]);
 
   // the person's paste shortcut pastes their clipboard into the desktop instead of reaching the guest as Alt+V or Ctrl+V
   useEffect(() => {
@@ -222,33 +212,8 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   }, [viewOnly, connection]);
 
   const label = t("computer.viewerTitle", { name });
-  const pill = (
-    <span className="pointer-events-none flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
-      <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-      {t(viewOnly ? "computer.watching" : "computer.inControl")}
-    </span>
-  );
-  const iconButton = "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50";
-
-  const typingForm = (
-    <form style={noDragStyle} className="ml-auto flex min-w-0 items-center gap-1" onSubmit={(event) => {
-      event.preventDefault();
-      if (viewOnly || !rfb.current || connection !== "connected" || !text) return;
-      typeOnDesktop(rfb.current, text);
-      setText("");
-    }}>
-      <input value={text} onChange={(event) => setText(event.target.value)} maxLength={4096}
-        autoComplete="off" autoCapitalize="off" spellCheck={false}
-        placeholder={t("desktopViewer.text")} aria-label={t("desktopViewer.text")}
-        className={cn("min-w-0 rounded-lg border border-transparent bg-inset px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-focus", "w-44 max-sm:w-28")} />
-      <button type="submit" disabled={connection !== "connected" || !text} title={t("desktopViewer.send")} aria-label={t("desktopViewer.send")} className={cn(iconButton, "bg-control text-ink hover:bg-raised-hover")}>
-        <Send size={14} aria-hidden="true" />
-      </button>
-    </form>
-  );
-
   const launching = useLaunchFeedback(screen, !viewOnly && connection === "connected");
-  const phoneTrackpad = Boolean(platform) && originalViewer && expanded && !viewOnly && connection === "connected";
+  const phoneTrackpad = Boolean(platform) && expanded && !viewOnly && connection === "connected";
 
   const handlePhoneKeyboard = useCallback(() => {
     const field = phoneKeyboard.current;
@@ -310,14 +275,12 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
             <span className="absolute inset-0 rounded-full border-2 border-white/25 border-t-white/90 drop-shadow-[0_0_2px_rgb(0_0_0/0.6)] motion-safe:animate-spin" />
           </span>
         )}
-        {viewOnly && (originalViewer ? !expanded && onOpenPreview : onTakeControl) && (
-          <button type="button" data-panel-action={originalViewer ? "open-computer" : undefined} aria-label={originalViewer ? t("computer.open") : t("computer.takeControl")}
-            title={originalViewer ? t("computer.open") : t("computer.takeControl")}
-            onClick={originalViewer ? onOpenPreview : onTakeControl} disabled={!originalViewer && connection !== "connected"}
-            className="group/screen absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait">
-            {originalViewer && <span data-panel-open-pill="" aria-hidden="true" className="pointer-events-none relative z-[2] inline-flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-2.5 py-2 text-[13px] font-medium leading-4 tracking-[0.01em] text-white opacity-0 transition-opacity duration-[120ms] ease-out group-hover/screen:opacity-100 group-focus-within/screen:opacity-100 touch:opacity-100">
+        {viewOnly && !expanded && onOpenPreview && (
+          <button type="button" data-panel-action="open-computer" aria-label={t("computer.open")} title={t("computer.open")} onClick={onOpenPreview}
+            className="group/screen absolute inset-0 flex cursor-pointer items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <span data-panel-open-pill="" aria-hidden="true" className="pointer-events-none relative z-[2] inline-flex items-center gap-1.5 rounded-full bg-[rgb(0_0_0/0.9)] px-2.5 py-2 text-[13px] font-medium leading-4 tracking-[0.01em] text-white opacity-0 transition-opacity duration-[120ms] ease-out group-hover/screen:opacity-100 group-focus-within/screen:opacity-100 touch:opacity-100">
               <Icon name="arrows-expand-simple" size={12} />{t("computer.open")}
-            </span>}
+            </span>
           </button>
         )}
         {connection === "connecting" && waking?.(expanded)}
@@ -332,7 +295,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         )}
       </div>
   );
-  if (originalViewer) return (
+  return (
     <div data-live-desktop="" data-state={connection} data-view-only={viewOnly ? "true" : undefined}
       data-expanded={expanded ? "true" : undefined} className="relative h-full w-full">
       <ComputerFullscreen
@@ -357,37 +320,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           ? { held: false, onTake: onTakeControl, busy: connection !== "connected" || handingBack || taking, pending: taking }
           : { held: true, onDone: onHandBack, asked, busy: handingBack }}
       />
-    </div>
-  );
-
-  return (
-    <div
-      data-live-desktop
-      data-state={connection}
-      data-view-only={viewOnly ? "true" : undefined}
-      data-expanded={expanded ? "true" : undefined}
-      className={cn(expanded ? "fixed inset-0 z-[65] flex flex-col bg-app" : "relative h-full w-full")}
-      onKeyDown={(event) => {
-        if (expanded && event.key === "Escape" && !(event.target instanceof HTMLCanvasElement)) onExpandedChange(false);
-      }}
-    >
-      {expanded && (
-        <header {...dragProps} className={cn("flex shrink-0 flex-wrap items-center gap-2 border-b border-transparent bg-panel pb-2 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+8px)] pe-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)]", macInset ? "pl-[86px]" : "ps-[calc(var(--safe-area-inset-left,env(safe-area-inset-left,0px))+12px)]")}>
-          <span className="min-w-0 truncate text-[13px] font-medium text-ink">{label}</span>
-          {!viewOnly && pill}
-          {viewOnly && onTakeControl && <button type="button" style={noDragStyle} onClick={onTakeControl} disabled={connection !== "connected"} className={cn(iconButton, "ml-auto bg-control text-ink hover:bg-raised-hover")}>{t("computer.takeControl")}</button>}
-          {!viewOnly && typingForm}
-          <button type="button" style={noDragStyle} onClick={() => onExpandedChange(false)} className={cn(iconButton, "bg-control text-ink hover:bg-raised-hover")}>
-            <Minimize2 size={14} aria-hidden="true" />
-            <span className="max-sm:hidden">{t("desktopViewer.exitFullscreen")}</span>
-          </button>
-          {!viewOnly && <button type="button" style={noDragStyle} onClick={onHandBack} disabled={handingBack} className={cn(iconButton, "bg-accent font-medium text-accent-ink hover:brightness-110")}>
-            {handingBack ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Hand size={14} aria-hidden="true" />}
-            {t("computer.handBack")}
-          </button>}
-        </header>
-      )}
-      {desktopFrame}
     </div>
   );
 }

@@ -36,7 +36,6 @@ vi.mock("../ComputerPanel", () => ({
 
 const { ComputerTab } = await import("./ComputerTab");
 const { linkTarget, usePanelLink } = await import("./panel-link");
-const { pendingPanelModal, takePanelModalRequest } = await import("./modals/panel-modal");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,7 +43,6 @@ const BOT = {
   id: "pepper", threadId: "t1", name: "Pepper", title: "", description: "", color: "orange", notifications: true,
   unread: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
 } as never;
-const DERIVED = { patch: vi.fn(), approvalMode: "ask" } as never;
 
 let host: HTMLDivElement, root: Root;
 let link: ReturnType<typeof usePanelLink> = null;
@@ -62,16 +60,13 @@ afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 describe("the Computer tab of a bot with no computer here", () => {
   it("says so and opens Where it works from its button, instead of a caption over nothing", async () => {
-    await act(async () => { root.render([createElement(ComputerTab, { key: "tab", bot: BOT, derived: DERIVED }), createElement(LinkProbe, { key: "probe" })]); });
+    await act(async () => { root.render([createElement(ComputerTab, { key: "tab", bot: BOT }), createElement(LinkProbe, { key: "probe" })]); });
     expect(host.querySelector("[data-panel-screen-of]")).toBeNull();
     expect(host.querySelector("[data-panel-empty=no-computer]")?.textContent).toContain("Pepper has no computer to use here yet.");
 
     const button = [...host.querySelectorAll("button")].find((one) => one.textContent === "Choose where it works");
     await act(async () => { button!.click(); });
     expect(f.dispatch).toHaveBeenCalledWith({ type: "toggleSettings", open: true, section: "access", botId: "pepper" });
-    linkTarget("access", link);
-    const asked = pendingPanelModal();
-    expect(asked?.page).toBe("where");
-    takePanelModalRequest(asked!);
+    expect(linkTarget("access", link)).toEqual({ tab: "advanced", sheet: "where" });
   });
 });

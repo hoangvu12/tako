@@ -5,9 +5,9 @@ import { openPage } from "./window.mjs";
 const HEIGHT = 40;
 const FROM_TOP = 12;
 
-export async function showWatchedBar({ displayId, onStop }) {
+export async function showWatchedBar({ displayId, signal, onStop }) {
   const win = await openPage("./bar.html", {
-    width: 200, height: HEIGHT, focusable: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    signal, width: 200, height: HEIGHT, focusable: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
   });
   let width = 200;
   const place = () => {
@@ -19,6 +19,8 @@ export async function showWatchedBar({ displayId, onStop }) {
   win.setContentProtection(true);
   win.setAlwaysOnTop(true, "screen-saver");
   win.webContents.ipc.on("stop", onStop);
+  win.webContents.on("render-process-gone", onStop);
+  win.on("closed", onStop);
   win.webContents.ipc.on("size", (_event, next) => {
     if (win.isDestroyed()) return;
     width = next;

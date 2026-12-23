@@ -4,7 +4,7 @@ import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
-import { Keyboard, Maximize2, Minimize2, Play } from "../../icons";
+import { Keyboard, Play } from "../../icons";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { dialogPrimaryCls, rowButtonCls } from "../ui/GrokDialog";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
@@ -23,6 +23,7 @@ const ENDED = {
   lost: "deviceScreen.ended.lost",
   path: "deviceScreen.ended.path",
   failed: "deviceScreen.ended.failed",
+  "app-closed": "deviceScreen.ended.appClosed",
 } as const;
 const CLOSED = {
   locked: "deviceScreen.locked",
@@ -32,6 +33,8 @@ const CLOSED = {
   "no-answer": "deviceScreen.noAnswer",
 } as const;
 
+type WatchedDevice = Pick<WireDevice, "id" | "name" | "online" | "unreachablePort">;
+
 function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean): string {
   if (!pictureShows) return t("deviceScreen.starting");
   if (state.control === "yes") return t("deviceScreen.controlling", { name });
@@ -40,18 +43,17 @@ function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean)
   return t("deviceScreen.clickToControl");
 }
 
-function whyAtRest(state: DeviceScreenState, { name, online }: Pick<WireDevice, "name" | "online">): { closed: string | null; ended: string | null } {
-  if (!online) return { closed: t("deviceScreen.offline", { name }), ended: null };
+function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: WatchedDevice): { closed: string | null; ended: string | null } {
+  if (!online) return { closed: t(unreachablePort === undefined ? "deviceScreen.offline" : "deviceScreen.appClosed", { name }), ended: null };
   if (state.access !== "ready" && state.access !== "opening") return { closed: t(CLOSED[state.access], { name }), ended: null };
   return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
 }
 
-export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "name" | "online"> }) {
+export function DeviceScreenView({ device }: { device: WatchedDevice }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
   const visible = usePageVisible();
   const live = state.watching;
-  const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState<MediaStream | null>(null);
   const root = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -60,23 +62,25 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
   const shown = visible && (device.online || live);
   useEffect(() => (shown ? screen.retain() : undefined), [screen, shown]);
   useEffect(() => { if (video.current) video.current.srcObject = state.stream; }, [state.stream]);
-  useEffect(() => { if (!live) setExpanded(false); }, [live]);
 
   const controlling = state.control === "yes";
   useEffect(() => {
     if (state.control === "no") return;
     const giveBack = () => screen.control(false);
-    const outside = (event: PointerEvent) => {
+    const outside = (event: Event) => {
       const target = event.target as Element;
       if (!root.current?.contains(target) && !target.closest("[role=menu]")) giveBack();
     };
     window.addEventListener("blur", giveBack);
     document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside, true);
     return () => {
       window.removeEventListener("blur", giveBack);
       document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside, true);
     };
   }, [screen, state.control]);
+  useEffect(() => () => screen.control(false), [screen]);
   useEffect(() => {
     if (!controlling) return;
     window.duskDesktop?.holdKeys?.(true);
@@ -95,14 +99,14 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
 
   const chosen = state.displays.find((one) => one.id === state.display);
   const ratio = chosen ? chosen.width / chosen.height : 16 / 9;
-  const still = state.display ? state.stills[state.display] : undefined;
+  const still = (device.online || live) && state.display ? state.stills[state.display] : undefined;
   const pictureShows = live && playing !== null && playing === state.stream;
   const refusal = pictureShows && state.refused ? t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name: device.name }) : null;
   const atRest = whyAtRest(state, device);
 
   return (
     <section ref={root} aria-label={t("deviceScreen.label", { name: device.name })} data-device-screen={device.id}
-      className={cn("flex min-w-0 flex-col gap-2 text-ink", expanded && "fixed inset-0 z-50 bg-app p-2")}>
+      className="flex min-w-0 flex-1 flex-col gap-2 px-3 pb-3 text-ink">
       <p role="status" className="sr-only">{live ? refusal ?? statusOf(state, device.name, pictureShows) : atRest.closed ?? atRest.ended}</p>
       {live && (
         <div data-device-screen-bar="" className="flex min-h-9 items-center gap-1.5">
@@ -119,26 +123,24 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
             </>
           )}
           <button type="button" onClick={screen.stop} className={rowButtonCls}>{t("deviceScreen.stop")}</button>
-          <button type="button" onClick={() => setExpanded(!expanded)} aria-label={t(expanded ? "deviceScreen.collapse" : "deviceScreen.expand")}
-            title={t(expanded ? "deviceScreen.collapse" : "deviceScreen.expand")} className={iconButtonCls}>
-            {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
-          </button>
         </div>
       )}
-      <div className={cn("relative w-full overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black", expanded && "min-h-0 flex-1 bg-black")}
-        style={expanded ? undefined : { aspectRatio: String(ratio) }}>
-        {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
-        {live && (
-          <video ref={video} muted autoPlay playsInline disablePictureInPicture aria-label={t("deviceScreen.picture", { name: device.name })}
-            onLoadedData={() => setPlaying(state.stream)}
-            onPointerDown={() => { if (state.control === "no" && pictureShows) screen.control(true); }}
-            className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
-        )}
-        {refusal && <p className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">{refusal}</p>}
-        {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
-        {!live && <AtRest name={device.name} {...atRest} ready={state.access === "ready"} onWatch={screen.watch} onImage={Boolean(still)} />}
-        <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
-          className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
+      <div className="flex min-h-0 flex-1 items-center justify-center [container-type:size]">
+        <div className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
+          style={{ aspectRatio: String(ratio), width: `min(100cqw, 100cqh * ${ratio})` }}>
+          {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
+          {live && (
+            <video ref={video} muted autoPlay playsInline disablePictureInPicture aria-label={t("deviceScreen.picture", { name: device.name })}
+              onLoadedData={() => setPlaying(state.stream)}
+              onPointerDown={() => { if (state.control === "no" && pictureShows) screen.control(true); }}
+              className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
+          )}
+          {refusal && <p className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">{refusal}</p>}
+          {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
+          {!live && <AtRest name={device.name} {...atRest} ready={state.access === "ready"} onWatch={screen.watch} onImage={Boolean(still)} />}
+          <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+            className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
+        </div>
       </div>
       {state.displays.length > 1 && state.access === "ready" && (
         <SegmentedTabs label={t("deviceScreen.screens")} className="self-center" value={state.display ?? ""} onChange={(display) => screen.choose(display)}

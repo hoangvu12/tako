@@ -3,7 +3,7 @@ export function keepUdpCandidatesFrom(sdp, address) {
     if (!line.startsWith("a=candidate:")) return true;
     const [, , protocol, , from] = line.split(" ");
     return protocol.toLowerCase() === "udp" && from === address;
-  }).join("\r\n");
+  }).map((line) => (line.startsWith("c=IN ") ? "c=IN IP4 0.0.0.0" : line)).join("\r\n");
 }
 
 export function watchForOtherPath(pc, { own, peer = null }, onLeftPath) {

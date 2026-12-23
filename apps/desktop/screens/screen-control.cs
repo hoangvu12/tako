@@ -46,6 +46,9 @@ static class ScreenControl {
   static readonly object Gate = new object();
   static readonly HashSet<int> HeldKeys = new HashSet<int>();
   static readonly HashSet<int> HeldButtons = new HashSet<int>();
+  static readonly HashSet<int> LateKeys = new HashSet<int>();
+  static readonly HashSet<int> LateButtons = new HashSet<int>();
+  const int ReleaseWithinMs = 2000;
   const int SilentMs = 2000;
   static readonly Stopwatch SinceHeard = Stopwatch.StartNew();
   static readonly uint OwnLevel = LevelOf((uint)Process.GetCurrentProcess().Id);
@@ -86,13 +89,6 @@ static class ScreenControl {
     return input;
   }
 
-  static void ReleaseAll() {
-    foreach (int button in HeldButtons) Send(Mouse(ButtonUp[button], ButtonData[button]));
-    foreach (int key in HeldKeys) Send(Key(key, false));
-    HeldButtons.Clear();
-    HeldKeys.Clear();
-  }
-
   static uint LevelOf(uint process) {
     IntPtr handle = OpenProcess(0x1000, false, process), token = IntPtr.Zero, data = IntPtr.Zero;
     try {
@@ -126,6 +122,22 @@ static class ScreenControl {
     return now == null;
   }
 
+  // SendInput may report success for input that Windows kept from an administrator window, so what has the input counts too.
+  static void ReleaseLate() {
+    Point at;
+    GetCursorPos(out at);
+    foreach (int button in new List<int>(LateButtons)) {
+      if (!(Send(Mouse(ButtonUp[button], ButtonData[button])) & Allowed(WindowFromPoint(at)))) continue;
+      LateButtons.Remove(button);
+      HeldButtons.Remove(button);
+    }
+    foreach (int key in new List<int>(LateKeys)) {
+      if (!(Send(Key(key, false)) & Allowed(GetForegroundWindow()))) continue;
+      LateKeys.Remove(key);
+      HeldKeys.Remove(key);
+    }
+  }
+
   static Point PointAt(string x, string y) {
     Point point;
     point.X = left + Math.Min(width - 1, (int)(double.Parse(x, CultureInfo.InvariantCulture) * width));
@@ -145,10 +157,13 @@ static class ScreenControl {
         int button = int.Parse(line[1]);
         Point at = PointAt(line[3], line[4]);
         if (line[2] == "0") {
-          if (HeldButtons.Remove(button)) Send(Move(at), Mouse(ButtonUp[button], ButtonData[button]));
-        } else if (Allowed(WindowFromPoint(at))) {
+          if (!HeldButtons.Contains(button)) break;
+          Send(Move(at));
+          LateButtons.Add(button);
+          ReleaseLate();
+        } else if (Allowed(WindowFromPoint(at)) && Send(Move(at), Mouse(ButtonDown[button], ButtonData[button]))) {
           HeldButtons.Add(button);
-          Send(Move(at), Mouse(ButtonDown[button], ButtonData[button]));
+          LateButtons.Remove(button);
         }
         break;
       }
@@ -163,10 +178,12 @@ static class ScreenControl {
       case "key": {
         int key = int.Parse(line[1]);
         if (line[2] == "0") {
-          if (HeldKeys.Remove(key)) Send(Key(key, false));
-        } else if (Allowed(GetForegroundWindow())) {
+          if (!HeldKeys.Contains(key)) break;
+          LateKeys.Add(key);
+          ReleaseLate();
+        } else if (Allowed(GetForegroundWindow()) && Send(Key(key, true))) {
           HeldKeys.Add(key);
-          Send(Key(key, true));
+          LateKeys.Remove(key);
         }
         break;
       }
@@ -187,8 +204,15 @@ static class ScreenControl {
     lock (Gate) {
       if (over) return;
       over = true;
-      ReleaseAll();
       if (news != null) Say(news);
+      LateButtons.UnionWith(HeldButtons);
+      LateKeys.UnionWith(HeldKeys);
+      Stopwatch trying = Stopwatch.StartNew();
+      ReleaseLate();
+      while (HeldButtons.Count + HeldKeys.Count > 0 && trying.ElapsedMilliseconds < ReleaseWithinMs) {
+        Thread.Sleep(50);
+        ReleaseLate();
+      }
     }
     Environment.Exit(0);
   }
@@ -242,11 +266,15 @@ static class ScreenControl {
     }
   }
 
-  static void LeaveWhenSilent() {
+  static void KeepUp() {
     while (true) {
       Thread.Sleep(100);
       bool silent;
-      lock (Gate) silent = SinceHeard.ElapsedMilliseconds > SilentMs;
+      lock (Gate) {
+        if (over) return;
+        ReleaseLate();
+        silent = SinceHeard.ElapsedMilliseconds > SilentMs;
+      }
       if (silent) Leave(null);
     }
   }
@@ -257,7 +285,7 @@ static class ScreenControl {
     Thread reader = new Thread(ReadLines);
     reader.IsBackground = true;
     reader.Start();
-    Thread listener = new Thread(LeaveWhenSilent);
+    Thread listener = new Thread(KeepUp);
     listener.IsBackground = true;
     listener.Start();
     Say("ready");

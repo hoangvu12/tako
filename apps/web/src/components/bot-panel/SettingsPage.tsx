@@ -17,6 +17,7 @@ import { BotConversations } from "./Conversations";
 import type { SheetPage } from "./modals/panel-modal";
 import { Card, NavRow } from "../ListRows";
 import { useMemoryCount } from "./use-memory-library";
+import { usePlaceChoices } from "./use-place-choices";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -39,6 +40,7 @@ export function SettingsPage({ bot, onOpen, more }: {
   const skills = useManagedSkills(bot);
   const { capabilities } = useDesktopCapabilities();
   const memoryLine = useMemoryLine(bot);
+  const { currentLabel } = usePlaceChoices(bot);
   const clearThreads = useDeleteAllThreads(true);
   const team = useTeamName();
   const open = (page: SheetPage) => () => onOpen?.(page);
@@ -59,6 +61,7 @@ export function SettingsPage({ bot, onOpen, more }: {
       </Card>
 
         <Card label={t("botPanel.ui.botSettingsSectionsAccess")} anchor="access">
+          <NavRow data-panel-page="where" title={t("botPanel.ui.computerSimpleWhereWorks", { name: bot.name })} value={currentLabel} onClick={open("where")} />
           <NavRow data-panel-page="tools" title={t("botPanel.page.tools")} value={bot.toolScope !== undefined ? t("botPanel.tools.custom") : undefined} onClick={open("tools")} />
           <NavRow data-panel-page="permissions" title={t("botPanel.ui.botSettingsSectionsPermissions")} value={bot.chiefOfStaff ? t("botPanel.ui.permissionsChiefTitle") : undefined} onClick={open("permissions")} />
           <NavRow data-panel-page="folder" title={t("botPanel.page.folder")} value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")} tooltip={bot.cwd ?? undefined} onClick={open("folder")} />

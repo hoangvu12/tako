@@ -1,4 +1,6 @@
 import type { Action, AppState } from "./store";
+import { builtInBrowserEnabled } from "@/lib/feature-flags";
+import { hasOwnComputer } from "@/lib/place";
 import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/right-side/tab-kinds";
 
 const isAppTab = (tab: SideTab): boolean => kindOf(tab).belongsTo === "app";
@@ -56,6 +58,14 @@ export const frontId = (side: RightSide, chatId: string): string => side.appFron
 export const chatTabs = (side: RightSide, chatId: string): SideTab[] => chatSide(side, chatId).tabs;
 export const openTabs = (side: RightSide, chatId: string): SideTab[] => [BOT_TAB, ...chatTabs(side, chatId), ...side.appTabs];
 export const frontTab = (side: RightSide, chatId: string): SideTab | undefined => openTabs(side, chatId).find((tab) => tabId(tab) === frontId(side, chatId));
+
+/** The tab that shows the place a bot works in: a computer of its own, or else its browser. */
+export function placeTab({ bots, config }: Pick<AppState, "bots" | "config">, botId: string): SideTab | null {
+  const bot = bots.find((one) => one.id === botId);
+  if (!bot) return null;
+  if (hasOwnComputer(bot, config)) return { kind: "computer", botId, wake: true };
+  return builtInBrowserEnabled(config) && bot.browser !== false ? { kind: "browser", botId, threadId: bot.threadId } : null;
+}
 
 export function sideExpanded(side: RightSide, chatId: string): boolean {
   const front = frontTab(side, chatId);

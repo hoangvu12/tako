@@ -25,20 +25,20 @@ describe("the bot panel's page registry", () => {
     ["overview", { tab: "details" }], ["identity", { tab: "advanced", sheet: "identity" }],
     ["soul", { tab: "details", page: "instructions" }],
     ["skills", { tab: "advanced", page: "skills" }], ["memory", { tab: "advanced", page: "memory" }], ["routines", { tab: "details", page: "routines" }],
-    ["access", { tab: "computer", page: "where" }], ["model", { tab: "details", anchor: "model" }], ["permissions", { tab: "advanced", sheet: "permissions" }],
+    ["access", { tab: "advanced", sheet: "where" }], ["model", { tab: "details", anchor: "model" }], ["permissions", { tab: "advanced", sheet: "permissions" }],
     ["voice", { tab: "advanced", anchor: "call" }], ["visibility", { tab: "details" }], ["history", { tab: "details" }], ["usage", { tab: "details", anchor: "model" }],
     ["library", { tab: "advanced", anchor: "library" }],
   ] as const)("sends a %s link to %o", (section, target) => {
     expect(sectionTarget(section)).toEqual(target);
   });
 
-  it("draws the Simple pages on their tabs: settings, what it keeps and its Library on Advanced, where it works on Computer", () => {
-    expect(SIMPLE_PAGES).toEqual(["settings", "apps", "routines", "memory", "skills", "folder", "browser", "where", "instructions", "backups", "threads", "api", "library", "files", "document"]);
+  it("draws the Simple pages on their tabs: settings, what it keeps and its Library on Advanced", () => {
+    expect(SIMPLE_PAGES).toEqual(["settings", "apps", "routines", "memory", "skills", "folder", "browser", "instructions", "backups", "threads", "api", "library", "files", "document"]);
     const home = Object.fromEntries(SIMPLE_PAGES.map((page) => [page, PAGES[page].home]));
     expect(home).toEqual({
       settings: "advanced", apps: "details", routines: "details",
       memory: "advanced", skills: "advanced", folder: "advanced", library: "advanced", files: "advanced", document: "advanced",
-      browser: "computer", where: "computer",
+      browser: "advanced",
       instructions: "details", backups: "details", threads: "details", api: "details",
     });
     expect(isSimplePage("mcp")).toBe(false);
@@ -68,7 +68,5 @@ describe("the bot panel's page registry", () => {
       expect(request?.page).toBe(page);
       takePanelModalRequest(request!);
     }
-    expect(resolveTarget({ tab: "computer", page: "where", anchor: "conversations" })).toEqual({ tab: "advanced", anchor: "conversations" });
-    takePanelModalRequest(pendingPanelModal()!);
   });
 });

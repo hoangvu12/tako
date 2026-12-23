@@ -1,3 +1,4 @@
+import { takeKeys } from "@/lib/keys-elsewhere";
 import type { ScreenInput } from "../../../../../packages/shared/screens";
 
 type Position = [x: number, y: number];
@@ -36,12 +37,26 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
   const heldButtons = new Set<number>();
   let waitingAlt: number | null = null;
   let wheel: Position = [0, 0];
+  let lastAt: Position = [0.5, 0.5];
 
-  const at = (event: MouseEvent) => (heldButtons.size > 0 ? nearestInPicture : pictureAt)(picture.getBoundingClientRect(), { width: picture.videoWidth, height: picture.videoHeight }, { x: event.clientX, y: event.clientY });
+  const at = (event: MouseEvent) => {
+    const point = (heldButtons.size > 0 ? nearestInPicture : pictureAt)(picture.getBoundingClientRect(), { width: picture.videoWidth, height: picture.videoHeight }, { x: event.clientX, y: event.clientY });
+    if (point) lastAt = point;
+    return point;
+  };
+  const releaseButtons = () => {
+    for (const button of heldButtons) send({ button, down: false, at: lastAt });
+    heldButtons.clear();
+  };
   const press = (key: number, down: boolean) => {
     if (down) heldKeys.add(key);
     else if (!heldKeys.delete(key)) return;
     send({ key, down });
+  };
+  const releaseEverything = () => {
+    releaseButtons();
+    for (const key of heldKeys) press(key, false);
+    waitingAlt = null;
   };
   const pressWaitingAlt = () => {
     if (waitingAlt === null) return;
@@ -73,6 +88,7 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
     heldButtons.delete(event.button);
     send({ button: event.button, down: false, at: point });
   }, { signal, capture: true });
+  picture.addEventListener("lostpointercapture", releaseButtons, { signal });
   picture.addEventListener("contextmenu", (event) => event.preventDefault(), { signal });
   picture.addEventListener("wheel", (event) => {
     event.preventDefault();
@@ -85,6 +101,7 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
     if (whole[0] || whole[1]) send({ wheel: whole });
   }, { signal, passive: false });
 
+  typingField.addEventListener("blur", releaseEverything, { signal });
   const typed = () => {
     const text = typingField.value;
     typingField.value = "";
@@ -93,9 +110,7 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
   typingField.addEventListener("input", (event) => { if (!(event as InputEvent).isComposing) typed(); }, { signal });
   typingField.addEventListener("compositionend", typed, { signal });
 
-  window.addEventListener("keydown", (event) => {
-    if (event.target !== typingField) return;
-    event.stopImmediatePropagation();
+  const keyDown = (event: KeyboardEvent) => {
     if (event.isComposing || STAY_HERE.has(event.key) || typesText(event)) return;
     event.preventDefault();
     const key = keyCode(event);
@@ -105,17 +120,19 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
     }
     pressWaitingAlt();
     press(key, true);
-  }, { signal, capture: true });
-  window.addEventListener("keyup", (event) => {
-    if (event.target !== typingField) return;
-    event.stopImmediatePropagation();
+  };
+  const keyUp = (event: KeyboardEvent) => {
     if (event.key === "Alt") {
       event.preventDefault();
       pressWaitingAlt();
     }
     press(keyCode(event), false);
-  }, { signal, capture: true });
+  };
+  signal.addEventListener("abort", takeKeys(typingField, (event) => (event.type === "keydown" ? keyDown : keyUp)(event)));
 
   typingField.focus({ preventScroll: true });
-  return () => stopping.abort();
+  return () => {
+    releaseEverything();
+    stopping.abort();
+  };
 }

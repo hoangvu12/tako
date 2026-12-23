@@ -15,7 +15,6 @@ import { useBotApps, type BotApp } from "../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { BotRoutines } from "../routines/BotRoutines";
 import { BrowserLogins } from "./browser-logins";
-import { useOpenComputer, WherePage } from "./ComputerTab";
 import { ApiPage, BackupsPage, InstructionsPage, SettingsPage, ThreadsPage } from "./SettingsPage";
 import { LibraryPage } from "./LibraryTab";
 import { FilesPage } from "../documents/FilesSection";
@@ -228,8 +227,8 @@ export function FolderPage({ bot }: PageContext) {
 }
 
 export function BrowserPage({ bot, derived }: PageContext) {
-  const openComputer = useOpenComputer(bot);
-  return <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => openComputer("browser")} />;
+  const { state, dispatch } = useStore();
+  return <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => dispatch(state.rightSide ? { type: "openTab", tab: { kind: "browser", botId: bot.id, threadId: bot.threadId } } : { type: "toggleComputer", open: true })} />;
 }
 
 export function PageBody({ page, onOpen, editingInstructions: _editing, onEditInstructions: _onEdit, ...context }: PageContext & {
@@ -241,8 +240,6 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
   switch (page) {
     case "settings":
       return <SettingsPage {...context} />;
-    case "where":
-      return <WherePage {...context} />;
     case "apps":
       return <AppsPage {...context} />;
     case "routines":
