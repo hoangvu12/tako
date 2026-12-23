@@ -637,7 +637,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (member === "memory_update") {
     const { ok, body: r } = await apiResponse("/api/internal/memory", {
       method: "POST",
-      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, ...(jsonRecord(args.meta) ? { meta: args.meta } : {}) }),
+      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, replaces: args.replaces, ...(jsonRecord(args.meta) ? { meta: args.meta } : {}) }),
     });
     if (!ok || r.ok !== true) return { text: String(r.error ?? "Memory update was not confirmed."), isError: true };
     if (r.status === "unconfirmed") return { text: String(r.note) };
