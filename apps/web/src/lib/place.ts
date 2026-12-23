@@ -33,6 +33,10 @@ export function hasOwnComputer(bot: Pick<Bot, "computer" | "vpsAlias" | "threadI
   return ownsCloudDesktop({ ...bot, computer: personPin(task) ?? bot.computer ?? task?.surface }, config);
 }
 
+export function hasOwnBrowser(bot: Pick<Bot, "computer" | "browser">, config: FeatureFlagConfig | null | undefined): boolean {
+  return builtInBrowserEnabled(config) && bot.browser !== false && bot.computer !== "off";
+}
+
 export function isComputerPlace(place: EffectivePlace): place is "cloud" | "vm" | "local" {
   return place === "cloud" || place === "vm" || place === "local";
 }
