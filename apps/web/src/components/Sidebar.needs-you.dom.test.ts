@@ -145,6 +145,18 @@ describe("Needs you in the sidebar", () => {
     expect(ids(group("Work"))).toEqual(["planner", "helper", "scribe"]);
   });
 
+  it("a bot asked by another bot quotes its question for the person, and pressing the row opens their chat at that question", () => {
+    const withScout = task("helper-with-scout", 2, { activity: "waiting-on-you", openedBy: { kind: "pair", botId: "scout", name: "Scout", threadId: "scout-thread", at: 1 } } as Partial<Task>);
+    const jobLine = { ...said("helper-job", "Banner"), botJob: { id: "job-1", side: "received", state: "needs-answer", title: "Banner", peer: { botId: "scout", name: "Scout" }, at: { botId: "helper", threadId: "helper-with-scout", messageId: "ask-1", label: "How long should the banner be?" } } } as unknown as Message;
+    change((bots) => bots.map((each) => each.id === "helper" ? { ...each, activity: "waiting-on-you", messages: [...each.messages, jobLine], tasks: [...each.tasks!, withScout] } : each));
+    expect(ids(needsYou())).toEqual(["helper"]);
+    expect(row("helper").textContent).toContain("How long should the banner be?");
+
+    act(() => row("helper").click());
+    expect(state.selectedId).toBe("helper");
+    expect(state.dm).toMatchObject({ botId: "helper", withBotId: "scout", at: { threadId: "helper-with-scout", messageId: "ask-1" } });
+  });
+
   it("lists the newest first with how long ago right of the name, and its rows can't be dragged while group rows can", () => {
     change(patchTask("scout", { unread: true }));
     change(patchTask("scribe", { activity: "waiting-on-you" }));

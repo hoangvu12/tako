@@ -115,3 +115,15 @@ export function openThread(
   dispatch({ type: "notice", notice: { kind: "thread-gone", botName: named?.name ?? null } });
   return false;
 }
+
+export function openJobAsk(
+  dispatch: (action: Action) => void,
+  bot: NotificationThreadOwner & { name: string; yourAccess?: string },
+  ask: { threadId: string; messageId: string } | undefined,
+): boolean {
+  if (!ask) return false;
+  openBot(dispatch, bot);
+  openThread(dispatch, { botId: bot.id, threadId: ask.threadId }, { bots: [bot] });
+  dispatch({ type: "focusMessage", threadId: ask.threadId, messageId: ask.messageId });
+  return true;
+}

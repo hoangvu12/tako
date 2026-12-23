@@ -136,3 +136,12 @@ describe("a card the person settled where two bots talk", () => {
     expect(settledCardLine({ ...permission, expired: true }, asker)?.words).toBe("Juno didn't get an answer");
   });
 });
+
+describe("a turn whose reply came back but a step failed", () => {
+  it("is one quiet line with the cause behind it, and nothing under a reply that already said what failed", () => {
+    const cause = "Stopped because the tool call “read_file” failed.";
+    const row = (more: object): Message => ({ id: "m1", role: "bot", kind: "activity", at: 1, tool: { name: `error: ${cause}`, ok: false, partial: true, ...more } });
+    expect(eventOf(row({}), { botId: "fox" })).toMatchObject({ words: "Partly done", tone: "quiet", opens: { kind: "text", text: cause } });
+    expect(eventOf(row({ owned: true }), { botId: "fox" })).toBeNull();
+  });
+});

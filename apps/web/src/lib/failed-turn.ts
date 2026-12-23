@@ -18,10 +18,6 @@ export function engineSignedOut(engine: InstanceInfo | undefined): boolean {
   return Boolean(engine?.snapshot) && offersSignIn(engine);
 }
 
-export function signedOutEngine(tool: ActivityTool, engine: InstanceInfo | undefined): InstanceInfo | undefined {
-  return tool.setup && !tool.claudeUpdate && engineSignedOut(engine) ? engine : undefined;
-}
-
 export function claudeUpdateTarget(engine: InstanceInfo | undefined): InstanceInfo | undefined {
   return engine?.driverKind === "claudeAgent" ? engine : undefined;
 }
