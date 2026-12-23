@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   bot: null as unknown as Bot,
   vault: [] as Array<{ label: string; bots: string[]; sealed: { purpose: string; target: readonly string[]; values: Record<string, string> } }>,
   refuse: null as Error | null,
+  saving: null as Promise<void> | null,
 }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -31,6 +32,7 @@ vi.mock("@/state/api", async (importOriginal) => ({
   api: async (path: string, init: { method?: string; body?: string }) => {
     if (path !== "/api/saved-secrets" || init.method !== "POST") throw new Error(`unexpected ${path}`);
     if (fixture.refuse) throw fixture.refuse;
+    await fixture.saving;
     fixture.vault.push(JSON.parse(init.body!));
     return { secret: {} };
   },
@@ -154,7 +156,7 @@ describe("a key typed into the composer", () => {
   };
 
   describe("with no Secrets card waiting", () => {
-    afterEach(() => { fixture.vault = []; fixture.refuse = null; });
+    afterEach(() => { fixture.vault = []; fixture.refuse = null; fixture.saving = null; });
 
     it("a pasted key opens That looks like a key with the key masked and a suggested name, and lands nowhere yet", () => {
       mount([]);
@@ -176,6 +178,26 @@ describe("a key typed into the composer", () => {
       expect(fixture.vault).toEqual([{ label: "OPENROUTER_API_KEY", bots: [base.id], sealed: { purpose: "vault.secret", target: ["openrouter_api_key"], values: { value: VAULT_KEY } } }]);
       expect(sends()).toEqual([expect.objectContaining({ botId: base.id, text: "use [OPENROUTER_API_KEY](duskbot://vault/OPENROUTER_API_KEY)" })]);
       expect(JSON.stringify(sends())).not.toContain(MARKER);
+      await expect.poll(dialog).toBeNull();
+    });
+
+    it.each([
+      ["closing the question", () => { flushSync(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))); }, `deploy with ${VAULT_KEY}`],
+      ["changing the words", () => { fill("never mind"); }, "never mind"],
+    ])("%s while the Vault is saving sends nothing and leaves the words", async (_kind, meanwhile, left) => {
+      mount([]);
+      const input = fill(`deploy with ${VAULT_KEY}`);
+      enter(input);
+      const vault = Promise.withResolvers<void>();
+      fixture.saving = vault.promise;
+      press("[data-vault-key-store]");
+      await settle();
+      meanwhile();
+      vault.resolve();
+      await settle();
+      expect(fixture.vault).toHaveLength(1);
+      expect(sends()).toEqual([]);
+      expect(input.value).toBe(left);
       await expect.poll(dialog).toBeNull();
     });
 

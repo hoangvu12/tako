@@ -66,6 +66,7 @@ import {
 } from "@/lib/composer-attachments";
 import { attachNotice, imagesAsFilesNotice, imagesThatFit, intakeFiles, uploadFailure, type AttachNotice } from "@/lib/intake-files";
 import { removePlacedAttachment, retryPlacedUpload, sendPlacedUpload } from "@/lib/placed-upload";
+import { takeMarkedPictures } from "@/lib/unsent-marks";
 import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMPLE_CONTROL, slotColors } from "./composer-simple"; import { ComposerSendButton, ComposerStopButton, FollowUpKeyHint } from "./ComposerSendButton"; import { Icon } from "./Icon";
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
@@ -676,11 +677,12 @@ export const Composer = memo(function Composer({
     const onSettled = phoneApp() || phoneOffline() ? () => {} : holdSend(sendId); // the phone turns its button with the send
     if (bot) {
       const isGoal = effectiveChannelMode === "goal", points = isGoal ? null : takePointedChips(threadId), inView = isGoal || points ? undefined : canvasInView(threadId);
+      const putMarksBack = takeMarkedPictures(attachments.flatMap((one) => attachmentUnsent(one) ? [] : [one.id]));
       noteSendLaunch(sendId);
       dispatch({
         type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, threadId, mode: effectiveChannelMode, mentions: sentDraft.mentions, refs: refsForSend(sentDraft.refs),
         ...(points ? { pointed: points.pointed } : {}), ...(inView ? { inView } : {}), ...(followUp ? { followUp } : {}),
-        onError: () => { points?.restore(); restoreDraft(sentDraft); }, onSettled,
+        onError: () => { points?.restore(); restoreDraft(sentDraft); putMarksBack(); }, onSettled,
       });
     }
     setText("");
@@ -885,7 +887,7 @@ export const Composer = memo(function Composer({
       <div className="group/dock pointer-events-auto relative w-full">
         {keyGate.warning(send)}
         <ComposerFailedSends sends={failedSends} onRetry={retryFailedSend} onEdit={editFailedSend} onDismiss={(failed) => forgetFailedComposerSend(draftId, failed.id)} />
-        <ComposerMarksNotSent draftId={draftId} attachments={attachments} />
+        <ComposerMarksNotSent draftId={draftId} />
         <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}

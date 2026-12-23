@@ -756,6 +756,8 @@ function transcriptBlockStarting(line: string): TranscriptBlock | null {
 const TRANSCRIPT_ATTACHMENT_TAG =
   /^<attached-(image|file)[\t ]+path="([^"\r\n]*)"(?:[\t ]+name="([^"\r\n]*)")?[\t ]*\/>[\t ]*$/;
 
+export const readsAsAttachment = (line: string): boolean => TRANSCRIPT_ATTACHMENT_TAG.test(line) || PASTED_TEXT_OPEN.test(line);
+
 export function splitTranscriptAttachments(
   text: string,
   trimDisplay = true,

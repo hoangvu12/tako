@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { AnimatePresence } from "motion/react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -112,6 +113,11 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
 }) {
   const [holding, setHeld] = useState<Held | null>(null);
   const held = holding?.at === clearOnChange ? holding : null;
+  const asking = useRef<Held | null>(null);
+  useLayoutEffect(() => {
+    asking.current = held;
+    return () => { asking.current = null; };
+  }, [held]);
   const [resend, setResend] = useState<{ followUp: FollowUp | undefined } | null>(null);
   const passing = useRef(false);
   const sendsAsIs = useRef(new Set<string>());
@@ -137,9 +143,11 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
     try { send(followUp); } finally { passing.current = false; }
   };
 
+  const card = held?.cardId ? messages?.find((message) => message.id === held.cardId)?.secret?.label : undefined;
+  const dismiss = () => { setHeld(null); focus(); };
+
   const warning = (send: (followUp: FollowUp | undefined) => void): ReactNode => {
     sendNow.current = send;
-    const card = held?.cardId ? messages?.find((message) => message.id === held.cardId)?.secret?.label : undefined;
     return <>
       {held && card && (
         <ComposerKeyWarning
@@ -151,7 +159,7 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
             removeFromDraft(held.key);
           }}
           onSendAnyway={() => sendAsIs(send, held.followUp)}
-          onDismiss={() => { setHeld(null); focus(); }}
+          onDismiss={dismiss}
         />
       )}
       <AnimatePresence>
@@ -164,10 +172,13 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
             asIsLabel={t(held.pasted ? "composer.vault.pasteAsIs" : "composer.vault.sendAsIs")}
             onStore={async (name) => {
               await storeInVault(name, held.key, bots);
-              setHeld(null);
-              if (held.pasted) landPaste(withVaultRef(held.pasted.text, held.key, name), held.pasted.start, held.pasted.end);
-              else replaceInDraft(held.key, vaultRef(name));
-              setResend({ followUp: held.followUp });
+              if (asking.current !== held) return;
+              flushSync(() => {
+                setHeld(null);
+                if (held.pasted) landPaste(withVaultRef(held.pasted.text, held.key, name), held.pasted.start, held.pasted.end);
+                else replaceInDraft(held.key, vaultRef(name));
+                setResend({ followUp: held.followUp });
+              });
             }}
             onAsIs={() => {
               setHeld(null);
@@ -176,11 +187,11 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, remov
               landPaste(held.pasted.text, held.pasted.start, held.pasted.end);
               focus();
             }}
-            onClose={() => { setHeld(null); focus(); }}
+            onClose={dismiss}
           />
         )}
       </AnimatePresence>
     </>;
   };
-  return { holds, holdsPaste, warning, asking: held !== null };
+  return { holds, holdsPaste, warning, dialogOpen: Boolean(held && !held.cardId), dismissCard: held && card ? dismiss : null };
 }

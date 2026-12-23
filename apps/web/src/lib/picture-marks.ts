@@ -1,5 +1,5 @@
 import type { Point, Size } from "@/mobile/viewers/image-gesture";
-import { IMAGE_MAX_BYTES } from "./composer-attachments";
+import { IMAGE_MAX_BYTES, readsAsAttachment } from "./composer-attachments";
 
 const COLOURS = ["#3a96dd", "#9b59b6", "#27ae60", "#f2994a", "#00b8a9", "#db4486", "#eb5757", "#aaaf12"] as const;
 const MAX_MARKS = 64;
@@ -75,10 +75,11 @@ export function editsOf(marks: readonly Mark[]): Edit[] {
   return edits;
 }
 
-const BREAK_BEFORE_ATTACHMENT_TAG = /\n(?=[\t ]*<(?:attached-(?:image|file)|pasted-text)\b)/gi;
+const tagsAsWords = (note: string): string =>
+  note.split("\n").reduce((words, line) => `${words}${readsAsAttachment(line) ? " " : "\n"}${line}`);
 
 export function notesText(marks: readonly Mark[]): string {
-  return marks.filter(isNoted).map(({ note }, index) => `${index + 1}. ${note.trim().replace(BREAK_BEFORE_ATTACHMENT_TAG, " ")}`).join("\n");
+  return marks.filter(isNoted).map(({ note }, index) => `${index + 1}. ${tagsAsWords(note.trim())}`).join("\n");
 }
 
 export const inkScale = (picture: Size): number => Math.max(1, Math.min(picture.w, picture.h) / UNSCALED_SIDE);
