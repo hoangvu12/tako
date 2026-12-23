@@ -3,7 +3,7 @@ import { isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
-import { FileText, Globe, Inbox, Monitor, Palette, type GlyphIcon } from "../../icons";
+import { FileText, Globe, Inbox, ListChecks, Monitor, Palette, type GlyphIcon } from "../../icons";
 import { lazyScreen, type LazyScreen } from "../lazy-screen";
 
 export type DesignLook = Pick<DesignCardPayload, "revision" | "screens"> & { takesFocus: boolean };
@@ -11,6 +11,7 @@ export type DesignLook = Pick<DesignCardPayload, "revision" | "screens"> & { tak
 interface TabContents {
   bot: Record<never, never>;
   inbox: Record<never, never>;
+  tasks: Record<never, never>;
   browser: { botId: string };
   design: { botId: string; designId: string; name: string; look?: DesignLook };
   document: { botId: string; documentId: string; name: string };
@@ -24,7 +25,7 @@ export type TabKind = keyof TabContents;
 export type TabOf<Kind extends TabKind> = { kind: Kind } & TabContents[Kind];
 export type SideTab = { [Kind in TabKind]: TabOf<Kind> }[TabKind];
 
-export const OFFER_GROUPS = ["chat", "devices", "new"] as const;
+export const OFFER_GROUPS = ["chat", "bots", "devices", "new"] as const;
 
 interface Kind<Tab> {
   belongsTo: "bot" | "app";
@@ -95,6 +96,12 @@ const KINDS: { [K in TabKind]: Kind<TabOf<K>> } = {
     belongsTo: "app", size: "narrow", expands: () => false, identity: [], named: false,
     icon: () => Inbox, title: () => t("inbox.panel.title"),
     Draw: lazyScreen("InboxPanel", async () => (await import("../inbox/InboxPanel")).InboxPanel),
+  },
+  tasks: {
+    belongsTo: "app", size: "wide", expands: () => false, identity: [], named: false,
+    icon: () => ListChecks, title: () => t("side.tab.tasks"),
+    Draw: lazyScreen("TasksTab", async () => (await import("../tasks/TasksTab")).TasksTab),
+    offers: { under: "bots", Rows: lazyScreen("TasksOffer", async () => (await import("../tasks/TasksOffer")).TasksOffer) },
   },
 };
 
