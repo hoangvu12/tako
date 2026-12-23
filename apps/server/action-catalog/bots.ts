@@ -89,7 +89,6 @@ export const BOTS: readonly Action[] = [
   action("skill.read", "GET /api/bots/:id/skills/:name", "Read one of a bot's skills", {}, { risk: "everyday" }),
   action("skill.import", "POST /api/bots/:id/skills", "Import a skill from a link", { source: z.string() }, { risk: "everyday", writesInstructions: true }),
   action("skill.add-text", "POST /api/bots/:id/skill-template", "Add a skill from the text of its SKILL.md", { text: z.string() }, { risk: "everyday", writesInstructions: true }),
-  action("skill.set-enabled", "PATCH /api/bots/:id/skills/:name", "Switch a skill on or off", { enabled: z.boolean() }, { risk: "everyday", writesInstructions: switchesOn }),
   action("skill.remove", "DELETE /api/bots/:id/skills/:name", "Remove a skill", {}, { risk: "approval" }),
   action("library.list", "GET /api/skills-library", "Browse the skills library", {}, { risk: "everyday" }),
   action("library.read", "GET /api/skills-library/:name", "Read a library skill", {}, { risk: "everyday" }),
