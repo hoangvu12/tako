@@ -59,7 +59,7 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
       const { left, right } = strip.getBoundingClientRect();
       strip.scrollLeft += Math.min(0, pill.left - left) + Math.max(0, pill.right - right);
     });
-    keepFrontInView.observe(strip);
+    for (const sized of [strip, ...strip.children]) keepFrontInView.observe(sized);
     return () => keepFrontInView.disconnect();
   }, [frontId]);
   return (

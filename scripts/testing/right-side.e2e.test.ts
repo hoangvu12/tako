@@ -336,6 +336,10 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot(name("wide-design"));
     await press(`[data-thread-chip="${work}"]`);
     await app.until(`document.querySelector('${HELPER_BOX}')`, "the helper's message box");
+    await expect.poll(async () => {
+      const [front, strip] = [await app.box(`${SIDE} [role=tab][aria-selected=true]`), await app.box(`${SIDE} [role=tablist]`)];
+      return front.x >= strip.x && front.x + front.width + 30 <= strip.x + strip.width + 1;
+    }, { message: "the front tab stays in view with its close button" }).toBe(true);
     await shot(name("wide-helper"));
     await press(PLUS);
     await shot(name("plus"));

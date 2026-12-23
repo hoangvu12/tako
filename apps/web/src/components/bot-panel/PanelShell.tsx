@@ -127,8 +127,11 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lea
   }, [bot.id, tab, stack, linkedSection, link, computerRequest]);
 
   useLayoutEffect(() => {
-    if (left) bodyRef.current?.scrollTo({ top: scrolledTo.get(bot.id) ?? 0 });
-    return () => { scrolledTo.set(bot.id, bodyRef.current?.scrollTop ?? 0); };
+    const onceTheColumnIsSized = requestAnimationFrame(() => { if (left) bodyRef.current?.scrollTo({ top: scrolledTo.get(bot.id) ?? 0 }); });
+    return () => {
+      cancelAnimationFrame(onceTheColumnIsSized);
+      scrolledTo.set(bot.id, bodyRef.current?.scrollTop ?? 0);
+    };
   }, [left, bot.id]);
 
   useEffect(() => {
