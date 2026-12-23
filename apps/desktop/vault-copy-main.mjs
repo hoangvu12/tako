@@ -21,7 +21,7 @@ const ids = (value, pattern) => (Array.isArray(value) ? [...new Set(value.filter
  *   handoff(what: object): Promise<any>,
  *   fetch: typeof fetch,
  *   environments(): any[],
- *   ownServers: { owns(place: any): boolean },
+ *   ownServers: { owns(place: any): boolean, answered(): Promise<unknown> },
  *   log?(line: string): void,
  * }} deps
  */
@@ -35,6 +35,7 @@ export function installVaultCopyMain({ ipcMain, isLocal, pageOrigin, localReques
     }
   };
   const places = async () => {
+    await ownServers.answered();
     const all = [
       { key: "local", kind: "local", label: "This computer" },
       ...ownRemotePlaces({ fetch: fetchImpl, environments, ownServers }).map((place) => ({ ...place, kind: "remote", shown: place.kind })),

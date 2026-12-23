@@ -50,3 +50,25 @@ test("a server that does not answer is asked once at a time, and again only afte
   await settled();
   assert.deepEqual([times(garage), times(family)], [4, 2], "the silent one's first ask still waits");
 });
+
+test("a server asked before the person signed in there is asked again right after, and only then", async (t) => {
+  const answers = { [garage.origin]: { signedOut: true }, [family.origin]: { own: false } };
+  const { own, times } = ask(t, answers);
+  own.refresh();
+  answers[garage.origin] = { own: true };
+  await own.signedIn("garage.example.test");
+  await own.answered();
+  assert.equal(own.owns(garage), true);
+  await own.signedIn("garage.example.test");
+  await own.signedIn("family.example.test");
+  await own.answered();
+  assert.deepEqual([times(garage), times(family)], [4, 2], "a sign-in it already knew of asks nothing");
+});
+
+test("whoever needs the list can wait for the check that is going", async (t) => {
+  const { own } = ask(t, { [garage.origin]: { own: true } });
+  own.refresh();
+  assert.equal(own.owns(garage), false);
+  await own.answered();
+  assert.equal(own.owns(garage), true);
+});

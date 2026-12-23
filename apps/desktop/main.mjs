@@ -2303,6 +2303,8 @@ app.whenReady().then(async () => {
   });
   // Registry before lease: the lease and the child's DUSK_DATA_DIR both follow a named environment.
   environmentsState = environmentsStore.read();
+  ownServers.refresh();
+  session.defaultSession.cookies.on("changed", (_event, cookie, _cause, removed) => { if (!removed && cookie.name.startsWith("dusk_session_")) void ownServers.signedIn(cookie.domain); });
   let bootDataDir = desktopDataDir();
   if (app.isPackaged) {
     const boot = bootEnvironmentDir(environmentsState, desktopDataDir());
