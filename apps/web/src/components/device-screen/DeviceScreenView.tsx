@@ -117,9 +117,9 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
           </button>
         </div>
       )}
-      <div className={cn("relative w-full overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", expanded && "min-h-0 flex-1 bg-black")}
+      <div className={cn("relative w-full overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black", expanded && "min-h-0 flex-1 bg-black")}
         style={expanded ? undefined : { aspectRatio: String(ratio) }}>
-        {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-75" />}
+        {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
         {live && (
           <video ref={video} muted autoPlay playsInline disablePictureInPicture aria-label={t("deviceScreen.picture", { name: device.name })}
             onLoadedData={() => setPlaying(state.stream)}
