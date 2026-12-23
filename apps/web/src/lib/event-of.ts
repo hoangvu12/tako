@@ -19,6 +19,8 @@ export type DmPlace = { jobId: string } | { time: number } | { threadId: string;
 export type LineOpens =
   | { kind: "dm"; withBotId: string; at: DmPlace }
   | { kind: "thread"; botId: string; threadId: string; name: string; messageId?: string }
+  | { kind: "bot"; botId: string }
+  | { kind: "settings"; botId: string }
   | { kind: "text"; text: string }
   | { kind: "message" };
 
@@ -82,6 +84,16 @@ function jobLine(job: WireBotJob): EventLine {
     case "failed": return asked(t("chat.line.failed", { name }), { tone: "failed" });
     case "withheld": return asked(t("chat.line.withheld", { name }), { tone: "failed" });
     case "stopped": return asked(by?.kind === "bot" ? t("chat.line.stopped", { name }) : t("chat.line.youStopped", { name }));
+  }
+}
+
+export function endedJobLine(job: WireBotJob, worker: BotRef): EventLine | null {
+  const failed = { tone: "failed" as const, ...(job.why ? { opens: { kind: "text" as const, text: job.why } } : {}) };
+  switch (job.state) {
+    case "failed": return line(face(worker), t("chat.line.failed", { name: worker.name }), failed);
+    case "withheld": return line(face(worker), t("chat.line.withheld", { name: worker.name }), failed);
+    case "stopped": return line(null, job.stoppedBy?.kind === "bot" ? t("chat.line.stoppedThis", { name: job.stoppedBy.name }) : t("chat.line.youStoppedThis"));
+    default: return null;
   }
 }
 

@@ -5,26 +5,13 @@ import { ChatBusyContext, MESSAGE_ROW, MessageActions, messageActionClass, Reply
 import { ReactAction, ReactionChips } from "@/components/Reactions";
 import { copyItem, useAskedTruncate, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
 import { useSpeech } from "@/lib/tts/useSpeech";
-import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
-import { api, useStore, formatTime, type Action, type Bot, type ConfigStatus, type InstanceInfo, type Message, type AppState } from "@/state/store";
-import { EngineSetupCard } from "@/components/lazy-screens";
-import { CHATGPT_USAGE_URL, ManageUsageLink } from "./ChatGptPlanStatus";
-import { CODEX_USAGE_URL, codexUsageLimitReached } from "../../../../packages/shared/codex-usage-limit";
-import { ClaudeUpdatePrompt } from "./ClaudeUpdatePrompt";
-import { MacCuaRecoveryActions } from "./MacCuaRecoveryActions";
-import { macCuaPermissionMessage, missingMacCuaPermissions } from "@/lib/mac-cua-permissions";
-import { claudeUpdateTarget, failedTurnCause, signedOutEngine } from "@/lib/failed-turn";
-import { blockerDetail, failedReplyDetail, failedReplyKind, ownKeyCommand } from "@/lib/failed-reply";
-import { resetTime } from "@/lib/limit-resets";
+import { api, formatTime, type Action, type Bot, type ConfigStatus, type Message, type AppState } from "@/state/store";
+
 import { openBotSettings } from "./bot-panel/panel-link";
-import { providerName } from "@/lib/simple-model-menu";
-import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
-import type { PlaceRow } from "../../../../packages/shared/place-view";
+
 import { botTextForDisplay, isPureLeakedBotText } from "../../../../packages/shared/system-message-guard.ts";
 import { ConversationalReply, QuickModelNote, useReplySegments } from "./ConversationalReply";
-import { isProviderSafetyBlock, PROVIDER_SAFETY_GUIDANCE, PROVIDER_SAFETY_HELP_URL } from "../../../../packages/shared/provider-safety";
 import { isCancelledTranscriptRow, PERSON_STOPPED_TURN_NAME } from "../../../../packages/shared/client-cancel";
-import { isThisComputerNotGranted, isThisComputerNotReady } from "../../../../packages/shared/your-computer";
 import { BotAvatar } from "./Avatar";
 import { normalizeState } from "@/lib/mascot";
 import { peerLine, peerRequest, threadMail, type PeerLine } from "@/lib/peer-message";
@@ -47,9 +34,7 @@ import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
 import { MessageBoundary } from "./MessageBoundary";
 import { RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SetupOffer } from "./SetupOffer";
 import { FoldedNoticesContext } from "./FailedReplyCard";
-import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 import { isAutoSummaryRow } from "@/lib/auto-summary";
-import { useLimitResetContinue } from "./EngineUsage";
 import { QuotedText, ReplyQuote } from "./ReplyQuote"; import { useQuotedMessage } from "@/lib/quoted-messages";
 import { ConnectorCard } from "./ConnectorCard";
 import { SecretRequestCard } from "./SecretRequestCard";
@@ -112,129 +97,6 @@ function useChatRows(): ChatRows {
   if (!rows) throw new Error("a chat row outside ChatView");
   return rows;
 }
-
-export function ErrorRow({
-  message,
-  headline: plainHeadline,
-  onRetry,
-  action,
-  setupInstance,
-  claudeUpdateInstance,
-  classifiedFailure,
-}: {
-  message: string;
-  headline?: string;
-  classifiedFailure?: { tone?: "info"; errorRef?: string };
-  onRetry?: () => void;
-  action?: { label: string; onClick: () => void } | null;
-  setupInstance?: InstanceInfo;
-  claudeUpdateInstance?: InstanceInfo;
-}) {
-  const { capabilities, ready } = useDesktopCapabilities();
-  const failedPermissions = missingMacCuaPermissions(message);
-  const currentPermissions = missingMacCuaPermissions(capabilities.localComputer.message);
-  const macCuaReason = ready && capabilities.host.platform === "darwin" &&
-    capabilities.localComputer.available === false && capabilities.localComputer.reasonCode !== "remote-server" &&
-    isThisComputerNotReady(message) &&
-    failedPermissions.length > 0 && failedPermissions.join(",") === currentPermissions.join(",")
-    ? macCuaPermissionMessage(currentPermissions, capabilities.localComputer.message)
-    : null;
-  const notGranted = isThisComputerNotGranted(message);
-  const headline = macCuaReason ?? (notGranted ? t(capabilities.host.platform === "darwin" ? "chat.error.cantUseThisMac" : "chat.error.cantUseThisComputer") : null) ?? plainHeadline ?? message;
-  const pageIsOnAnotherServer = notGranted && ready && capabilities.localComputer.available;
-  const details = pageIsOnAnotherServer ? t("chat.error.notTheAppsServer") : message;
-  const usageUrl = action ? null : message.includes("subscription_sharing_usage_limit_exceeded") ? CHATGPT_USAGE_URL : codexUsageLimitReached(message) ? CODEX_USAGE_URL : null;
-  const setup = setupInstance && !(setupInstance.snapshot.state === "available" && setupInstance.snapshot.authenticated !== false);
-  const safety = !usageUrl && !claudeUpdateInstance && isProviderSafetyBlock(message);
-  const button = usageUrl ? (
-    <ManageUsageLink href={usageUrl} className="ui-button ui-button-pill border-transparent bg-ink text-app hover:brightness-110" />
-  ) : claudeUpdateInstance || safety || setup ? null : action !== undefined ? (
-    action && <button type="button" onClick={action.onClick} className={CARD_ACTION}>{action.label}</button>
-  ) : onRetry ? (
-    <button type="button" onClick={onRetry} className={CARD_ACTION}><RefreshCw size={14} aria-hidden="true" /> {t("chat.retry")}</button>
-  ) : null;
-  return (
-    <div className="flex justify-start">
-      <ChatErrorCard
-        className="w-fit max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))]"
-        tone={classifiedFailure?.tone}
-        icon={classifiedFailure?.tone === "info" ? "gauge" : undefined}
-        title={headline}
-        details={!classifiedFailure && headline !== message ? details : null}
-        actions={button}
-      >
-        {classifiedFailure?.errorRef && <span data-error-ref="" title={t("failedReply.refTitle")} className="block text-[12px] text-ink-tertiary tabular-nums">{t("failedReply.ref", { ref: classifiedFailure.errorRef })}</span>}
-        {macCuaReason && <MacCuaRecoveryActions reason={message} />}
-        {!usageUrl && claudeUpdateInstance ? (
-          <ClaudeUpdatePrompt instance={claudeUpdateInstance} onRetry={onRetry} />
-        ) : safety ? (
-          <p className="mt-1 text-ink-secondary">
-            {PROVIDER_SAFETY_GUIDANCE}{" "}
-            <a href={PROVIDER_SAFETY_HELP_URL} target="_blank" rel="noreferrer" className="underline">{t("chat.error.providerSafetyLink")}</a>
-          </p>
-        ) : !usageUrl && setup ? (
-          <EngineSetupCard instance={setupInstance} className="mt-2 text-ink-secondary" />
-        ) : null}
-      </ChatErrorCard>
-    </div>
-  );
-}
-
-function PlaceFailedRow({ place, botId, threadId, onRetry }: {
-  place: PlaceRow;
-  botId: string;
-  threadId?: string;
-  onRetry?: () => void;
-}) {
-  const { state, dispatch } = useStore();
-  const { capabilities } = useDesktopCapabilities();
-  const seat = usePlaceSeat(capabilities.host.platform);
-  const bot = state.bots.find((candidate) => candidate.id === botId);
-  const view = placeRowViewFor(place, seat, useWorksOnInline(bot?.computer));
-  const id = view.action?.id;
-  const onClick = !id ? undefined
-    : id === "try-again" ? onRetry
-    : () => { openPlaceAction(id, { botId, threadId }, dispatch); };
-  const label = id === "open-computer-panel" ? t("chat.error.openScreen") : view.action?.label;
-  return <ErrorRow message={view.line} action={label && onClick ? { label, onClick } : null} />;
-}
-
-export function FailedTurnRow({ tool, engine, onRetry, botId, threadId }: {
-  tool: NonNullable<Message["tool"]>;
-  engine: InstanceInfo | undefined;
-  onRetry?: () => void;
-  botId?: string;
-  threadId?: string;
-}) {
-  const resume = useLimitResetContinue(botId, threadId, tool.limitResetsAt);
-  const { dispatch } = useStore();
-  if (tool.place && botId) return <PlaceFailedRow place={tool.place} botId={botId} threadId={threadId} onRetry={onRetry} />;
-  const cause = failedTurnCause(tool.name) ?? tool.name;
-  if (tool.partial) return null;
-  const kind = failedReplyKind(tool, engine, true);
-  const signedOut = kind === "signed_out" ? signedOutEngine(tool, engine) : undefined;
-  const fix = kind === "key_rejected" ? { label: t("failedReply.updateKey"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "connections" }) }
-    : kind === "folder_gone" && botId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId, page: "folder" }) }
-    : undefined;
-  const limited = kind === "usage_limit";
-  const ai = engine ? providerName(engine) : t("failedReply.limitHold.anAi");
-  const headline = signedOut ? t("chat.error.signedOut", { name: signedOut.displayName })
-    : limited ? (tool.limitResetsAt ? t("failedReply.limitHit", { ai, time: resetTime(tool.limitResetsAt) }) : t("failedReply.limitHitUnknown", { ai }))
-    : tool.blocker ? blockerDetail(tool.blocker)
-    : failedReplyDetail(kind, engine?.displayName ?? t("failedReply.yourAi"), false, ownKeyCommand(engine));
-  return (
-    <ErrorRow
-      message={cause}
-      headline={headline}
-      classifiedFailure={{ ...(limited ? { tone: "info" as const } : {}), ...(tool.errorRef && !limited ? { errorRef: tool.errorRef } : {}) }}
-      onRetry={onRetry}
-      action={fix ?? resume}
-      setupInstance={tool.setup && !fix ? engine : undefined}
-      claudeUpdateInstance={tool.claudeUpdate ? claudeUpdateTarget(engine) : undefined}
-    />
-  );
-}
-
 
 const Bubble = memo(function Bubble({
   message,
@@ -596,7 +458,6 @@ export const MessagesList = memo(function MessagesList({
   lastBotTextId,
   emergingId,
   canRetryLast,
-  engine,
   unreadDividerId,
   unreadDividerFading,
   onStartEdit,
@@ -616,7 +477,6 @@ export const MessagesList = memo(function MessagesList({
   lastBotTextId: string | undefined;
   emergingId?: string | null;
   canRetryLast: boolean;
-  engine: InstanceInfo | undefined;
   unreadDividerId: string | null;
   unreadDividerFading: boolean;
   onStartEdit: (id: string) => void;
@@ -632,9 +492,15 @@ export const MessagesList = memo(function MessagesList({
   const linePlace = useMemo(() => ({ botId, titleOf: taskTitles(bots) }), [botId, bots]);
   const lines = useMemo(() => {
     const rows = items.flatMap((item) => item.kind === "message" ? [item.message] : []);
-    const lineOf = new Map(rows.map((row) => [row.id, hiddenChatRow(row, botId, showToolCalls) ? null : eventOf(row, linePlace)] as const));
-    const runs = linesInARow(rows, (row) => hiddenChatRow(row, botId, showToolCalls) ? "skip" : lineOf.get(row.id) ?? null);
-    return { lineOf, runs };
+    const opened = new Set(rows.flatMap((row) => row.opened ? [row.opened.threadId] : []));
+    const saidByItsOpenedLine = (row: Message) => {
+      const mail = threadMail(row, linePlace);
+      return mail?.kind === "result" && opened.has(mail.threadId);
+    };
+    const drawsNothing = new Set(rows.filter((row) => hiddenChatRow(row, botId, showToolCalls) || saidByItsOpenedLine(row)).map((row) => row.id));
+    const lineOf = new Map(rows.map((row) => [row.id, drawsNothing.has(row.id) ? null : eventOf(row, linePlace)] as const));
+    const runs = linesInARow(rows, (row) => drawsNothing.has(row.id) ? "skip" : lineOf.get(row.id) ?? null);
+    return { lineOf, runs, drawsNothing };
   }, [items, botId, showToolCalls, linePlace]);
   const { traces, details } = useMemo(() => turnExtras(messages), [messages]);
   const newestMessageId = messages.at(-1)?.id;
@@ -661,8 +527,7 @@ export const MessagesList = memo(function MessagesList({
     <Bubble message={{ ...m, text }} editing={false} pinned={m.id === pinnedMessageId} onStartEdit={onStartEdit} onCancelEdit={onCancelEdit} onSubmitEdit={onSubmitEdit} onReply={onReply} underItsLine />
   );
   const lineRow = (m: Message, line: EventLine) => {
-    if (line.signIn && m.tool?.setup === true) return null;
-    if (statusActivity(m)?.kind === "notice" && (m.tool?.rescue || folded.has(m.id))) return null;
+    if (statusActivity(m)?.kind === "notice" && (m.tool?.setup || m.tool?.rescue || folded.has(m.id))) return null;
     const said = line.opens?.kind !== "message" ? null
       : m.compacted ? m.compacted.summary?.trim() ?? ""
       : m.role === "user" ? threadMail(m, linePlace)?.body ?? peerLine(m)?.body ?? "" : m.text ?? "";
@@ -699,7 +564,7 @@ export const MessagesList = memo(function MessagesList({
         }
         const m = item.message;
         const row = (() => {
-          if (hiddenChatRow(m, botId, showToolCalls)) return null;
+          if (lines.drawsNothing.has(m.id)) return null;
           const run = lines.runs.get(m);
           if (run === "joined") return null;
           if (run) return <EventRow line={run.line} botId={botId} data-line-of={m.id} behind={run.rows.map((one) => <div key={one.id} className="contents" data-mid={one.id}>{lineRow(one, lines.lineOf.get(one.id)!)}</div>)} />;
@@ -713,7 +578,7 @@ export const MessagesList = memo(function MessagesList({
             case "connector":
               return m.connector ? <ConnectorCard botId={botId} color={botColor} threadId={threadId} message={m} hideNote={m.id !== connectorNoteMessageId} /> : null;
             case "options":
-              if (m.card && settledCardGoes(m)) return showsSettledChange(m.card) ? <SettledChangeEvent bot={{ name: botName }} message={m} threadId={threadId} /> : null;
+              if (m.card && settledCardGoes(m)) return showsSettledChange(m.card) ? <SettledChangeEvent message={m} threadId={threadId} /> : null;
               return optionsCardRow({ message: m, transcript, botId, botName, botColor: bots.find((one) => one.id === m.inbox?.from.botId)?.color ?? botColor, threadId, asker: bots.find((one) => one.id === (m.inbox?.from.botId ?? botId)) });
             case "widget":
             case "app":
@@ -726,17 +591,6 @@ export const MessagesList = memo(function MessagesList({
               return m.call ? <CallRecordRow message={m} transcript={transcript} botName={botName} threadId={threadId} busy={busy} hasMore={hasMore} /> : null;
             case "activity": {
               if (m.dataResult) return <DataResultChip message={m} />;
-              if (m.tool && failedTurnCause(m.tool.name) !== null) {
-                return (
-                  <FailedTurnRow
-                    tool={m.tool}
-                    engine={engine}
-                    botId={botId}
-                    threadId={threadId}
-                    onRetry={m.id === lookups.retryableId && canRetryLast ? onRegenerate : undefined}
-                  />
-                );
-              }
               return <ActivityChip message={m} place={place} />;
             }
             case "screen":

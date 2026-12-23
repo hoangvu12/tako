@@ -111,7 +111,6 @@ function useDrawnBots(bots: readonly Bot[]): readonly Bot[] {
   return cache.current.bots;
 }
 
-export { ErrorRow, FailedTurnRow } from "./ChatRows";
 export { MessageBoundary };
 
 /** True while `on`, and for `ms` after it goes false: what is still on screen while it leaves. */
@@ -629,7 +628,6 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
               lastBotTextId={lastBotTextId}
               emergingId={null}
               canRetryLast={!bot.busy && canRegenerate}
-              engine={state.instances.find((i) => i.instanceId === bot.modelSelection.instanceId)}
               unreadDividerId={unreadDivider.messageId}
               unreadDividerFading={unreadDivider.fading}
               onStartEdit={startEdit}
