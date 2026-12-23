@@ -28,6 +28,7 @@ import { PROVIDER_ICON_PRESETS, providerIconError } from "../../packages/shared/
 import { helperStoredShape, type HelperConfig } from "./side-jobs.ts";
 import { loopGuardConfigSchema, type LoopGuardConfig } from "./host/loop-guard-config.ts";
 import { migrateLegacyFeatureFlags } from "./legacy-feature-flags.ts";
+import { moveComputerNameToDevices } from "./computer-name-moved.ts";
 import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
@@ -646,6 +647,7 @@ export function ensureDirs() {
   for (const dir of [DATA_DIR, EVENTS_DIR, NATIVE_DIR]) mkdirSync(dir, { recursive: true });
   migrateLegacyFeatureFlags(DATA_DIR);
   dropRetiredDesktopToken(DATA_DIR);
+  moveComputerNameToDevices(DATA_DIR);
 }
 
 /** The retired paid desktop provider's token is removed from config.json, never kept or read. */
