@@ -213,7 +213,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const form = useProfileForm(onClose);
   return (
-    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.submitLabel} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
+    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.saving ? t("common.save") : form.submitLabel} busyLabel={t("settings.profile.saving")} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
       {form.body}
     </FormDialog>
   );
