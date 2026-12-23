@@ -4876,5 +4876,7 @@
   "botPanel.backups.useAutomatic": "Wybieraj zapasowe AI automatycznie",
   "whatsNew.loadFailed": "Nie udało się wczytać informacji o zmianach",
   "botPanel.sheet.researchOnlyX": "Bez klucza treg działa tylko X",
-  "botPanel.approval.newChats": "Tylko dla nowych czatów."
+  "botPanel.approval.newChats": "Tylko dla nowych czatów.",
+  "defaultBot.hideHint": "Dalej działa. Znajdziesz go w wyszukiwaniu, a „Name and role” w jego ustawieniach przywraca go na pasek.",
+  "defaultBot.hidden": "{name} nie jest już na pasku bocznym. Znajdziesz go w wyszukiwaniu, a „Name and role” w jego ustawieniach przywraca go na pasek."
 }

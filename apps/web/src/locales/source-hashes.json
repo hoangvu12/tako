@@ -4846,8 +4846,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.hi.helper": "e9df5ce236bb064ba10368df8dee23868a0b34c43d91ee8437b5f756b36ff6a0",
@@ -6693,7 +6691,6 @@
       "botPanel.place.vm": "a33080e717be875b81b257426fc4f5ac0224d4a67f3b6019aa9f27ba21bb70b6",
       "botPanel.place.browser": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
       "botPanel.place.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
-      "botPanel.ui.defaultBotHide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
       "botPanel.ui.botAccessMcpAllow": "e0f45a00dee5b8f2d75b495b0b1999aeae03564c74c632ed8dac0c90e6f98f08",
       "botPanel.ui.botAccessMcpAdd": "45145bd0485daff71eb2704a3a059d73b6ea482d46212ae121125147cac08904",
       "botPanel.ui.researchSwitch": "2e90c4b9548b4abaf693f599a77331208e59f2de226e2943e43e6421cb9306a9",
@@ -7606,7 +7603,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -12467,8 +12466,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.hi.helper": "e9df5ce236bb064ba10368df8dee23868a0b34c43d91ee8437b5f756b36ff6a0",
@@ -14340,7 +14337,6 @@
       "botPanel.place.vm": "a33080e717be875b81b257426fc4f5ac0224d4a67f3b6019aa9f27ba21bb70b6",
       "botPanel.place.browser": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
       "botPanel.place.off": "ca7981b46ecf2c1787b6d76d81d9fd7fa0ca95842e2fcc2a452869891a9334d1",
-      "botPanel.ui.defaultBotHide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
       "botPanel.ui.botAccessMcpAllow": "e0f45a00dee5b8f2d75b495b0b1999aeae03564c74c632ed8dac0c90e6f98f08",
       "botPanel.ui.botAccessMcpAdd": "45145bd0485daff71eb2704a3a059d73b6ea482d46212ae121125147cac08904",
       "botPanel.ui.researchSwitch": "2e90c4b9548b4abaf693f599a77331208e59f2de226e2943e43e6421cb9306a9",
@@ -15111,7 +15107,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -16147,8 +16145,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -17775,7 +17771,9 @@
       "botAccess.cloud.serverSave": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -18811,8 +18809,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -20438,7 +20434,9 @@
       "botAccess.cloud.serverSave": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -23524,8 +23522,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -25192,7 +25188,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -28358,8 +28356,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -30096,7 +30092,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -33682,8 +33680,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.hi.helper": "e9df5ce236bb064ba10368df8dee23868a0b34c43d91ee8437b5f756b36ff6a0",
@@ -35354,7 +35350,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -40234,7 +40232,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -43254,8 +43254,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -45014,7 +45012,9 @@
       "botAccess.cloud.serverSave": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -48219,8 +48219,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -49901,7 +49899,9 @@
       "botAccess.cloud.serverNoDefault": "3c8941e8cec32ef410bee602fa06ccf8b3a0cdea6bd5de63646b6c2177680fb2",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -52421,8 +52421,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -54035,7 +54033,9 @@
       "botAccess.cloud.serverSave": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -55338,8 +55338,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -56965,7 +56963,9 @@
       "botAccess.cloud.serverSave": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -59485,8 +59485,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -61099,7 +61097,9 @@
       "botAccess.cloud.serverSave": "1509f561f2416598629b886ad7d3c05a7e221e4e0675c84bbff4ee6d9e03913d",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -62572,8 +62572,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -67131,7 +67129,9 @@
       "botPanel.where.off": "cf5b58b1e38531e38407b6b8df1cfd14b7d50dfa3eb5f4696c4bf80ecc5eaada",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -69293,8 +69293,6 @@
       "mascotColor.lime": "c9665c96a8678e037a9ca363b9b6fbf0b7942ae352f1f6c807f45f9094c9ec9a",
       "mascotColor.grey": "88237d4bde6a4586017a63fe99980291c596fa366b5679bd4d5c76d490d3f19e",
       "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
-      "defaultBot.hideHint": "5d06246aea483a919e51d152eb91300ba87a2088fe24ae7f14e434b4d4fb58f3",
-      "defaultBot.hidden": "9aa45d47d308bdca73cd4002719d07478d8e76e7898f5d22f35e6e35eb65fc1d",
       "defaultBot.show.title": "ee9cd4c2dd305577c5de97eb9cb5d91481492ab6a6a245e48f96dab40039a6c4",
       "defaultBot.show.subtitle": "885e2b31ef7c5daae6f5023b4bd96735612c84f1f8da60c53cfe50d605c37605",
       "helperIntro.team": "5f5f1a923096ccc996e1a0edcb2eb92e9d853999808cb8581c15e503cfcc52cd",
@@ -71995,7 +71993,9 @@
       "botPanel.where.off": "cf5b58b1e38531e38407b6b8df1cfd14b7d50dfa3eb5f4696c4bf80ecc5eaada",
       "whatsNew.loadFailed": "36ebe61a4e191191ae1b6d5f5a8ba02004a0d083167d9b1aad70609eac77c892",
       "botPanel.approval.newChats": "1965bbb043fcd8773be925dc3b8340c9728cd48d93e5113bef20176b484ed068",
-      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6"
+      "botPanel.folder.chats": "45275f0f6a5f6d5510b8176c1b44f2180555f6abb5af4d2a1ad9650780a0c2f6",
+      "defaultBot.hideHint": "84b46de2a40f66f43171fd06a0a909631d349ec65c50d0b49ddd75d2aa4d996d",
+      "defaultBot.hidden": "2b5cd98da87cee0d34a18f411b2b3283c8d5f863129385f3faa7becf1829f597"
     }
   }
 }
