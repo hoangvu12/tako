@@ -51,6 +51,7 @@
 .point-bar[data-stacked] .point-field { left: 16px; right: auto; height: auto; bottom: 54px; }
 .point-bot { position: absolute; left: 8px; bottom: 8px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; transition: background-color 120ms; }
 .point-bot > span, .point-who > span, .point-working-face { display: grid; place-items: center; }
+:is(.point-bot, .point-who, .point-working) > span:has(svg) { margin-bottom: 4px; }
 .point-round { position: absolute; bottom: 10px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; }
 .point-round:active:enabled, .point-corner:active { transform: scale(.96); }
 .point-send { right: 10px; background: var(--fill); color: #fff; opacity: 0; transition: opacity 66ms linear; }
@@ -93,7 +94,6 @@
 .point-bubble blockquote { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--base) 20%, transparent); }
 .point-bubble a { color: inherit; text-decoration-color: color-mix(in srgb, var(--base) 45%, transparent); text-underline-offset: 2px; }
 .point-working { height: 22px; margin-top: 3.6px; padding-left: 1px; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; }
-.point-working-face { margin-bottom: 4px; }
 .point-doing { position: relative; flex: 1; min-width: 0; height: 18px; }
 .point-doing > span {
   position: absolute; left: 0; top: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: transparent;
