@@ -15,7 +15,7 @@ import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, lentBotFo
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
-import { botSettingsFor, compactionSettingsFor, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
+import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts"; import { turnScratchFolder } from "../scratch-folders.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
@@ -53,6 +53,7 @@ import type {
 import { appMountFor, customServerGate, gateServer } from "../mcp-gate-config.ts";
 import { botBox } from "../bot-box/box.ts";
 import { claudeDenyRules, engineReadScope } from "./engine-read-scope.ts";
+import { importedMcpServerName } from "../../../packages/shared/mcp-name.ts";
 import { allowsTool, canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { newEventId, newId } from "../contracts.ts";
@@ -68,7 +69,7 @@ import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
 import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
 export { claudeCostSnapshot, restoredCostBase, turnCostFromRunningTotal, type ClaudeCostSnapshot } from "./claude-cost-history.ts";
-import { CLAUDE_FLAG_FLOORS, claudeCliSupports, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
+import { CLAUDE_FLAG_FLOORS, claudeCliSupports, claudeMcpWait, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
 export { CLAUDE_FLAG_FLOORS, claudeCliSupports, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
 import {
   applyClaudeInject,
@@ -417,12 +418,7 @@ export function hookTokenFile(threadId: string, botId?: string): string {
 /** Hooks for the private --settings file. Claude Code runs each command with the event JSON on
  * stdin and applies any hookSpecificOutput it prints. */
 export function claudeHookSettings(helperPath: string, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
-  // Claude Code runs `command` as a shell line: sh on macOS and Linux; on Windows Git Bash, or PowerShell
-  // when Git Bash is missing, and the two quote differently. Given `args` (2.1.139), it starts `command` itself.
-  // JSON quoting is not shell quoting: $(), backticks and $names expand inside double quotes.
-  const hook = platform === "win32"
-    ? { type: "command", command: process.execPath, args: [helperPath], timeout: 5 }
-    : { type: "command", command: [process.execPath, helperPath].map(path => `'${path.replace(/'/g, "'\\''")}'`).join(" "), timeout: 5 };
+  const hook = { type: "command", ...nodeHook(helperPath, [], platform), timeout: 5 };
   const entry = [{ matcher: "", hooks: [hook] }];
   return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: entry, Stop: entry };
 }
@@ -965,11 +961,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         mcpServers[name] = { ...server };
         botOwned.add(name);
       }
-      // --strict-mcp-config makes this the CLI's only MCP source, so the bot project's servers and the person's Claude Code
-      // servers chosen for it merge last, never shadowing a harness mount, the project's over the person's as the CLI ranks
-      // them. Never for a guest: its folder could declare a command.
-      if (isolated && !turn.guestConfined) {
-        for (const [name, server] of Object.entries({ ...turn.claudeCodeMcp, ...(turn.cwd ? projectMcpServers(turn.cwd) : {}) })) {
+      // --strict-mcp-config makes this the CLI's only MCP source. Never for a guest: its folder could declare a command.
+      if (isolated && !turn.guestConfined && turn.cwd) {
+        const personal = new Set(turn.ownMcpNames);
+        for (const [name, server] of Object.entries(projectMcpServers(turn.cwd))) {
+          const theirs = importedMcpServerName(name);
+          if (personal.delete(theirs) && botOwned.has(theirs)) { mcpServers[theirs] = server; continue; }
           if (Object.hasOwn(mcpServers, name)) continue;
           mcpServers[name] = server;
           botOwned.add(name);
@@ -1024,7 +1021,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const cwd = turn.cwd ?? homedir();
       // Every MCP server without alwaysLoad loads on demand behind ToolSearch (claude-tool-search.ts).
       const toolSearch = claudeToolSearchSetting(cwd, env);
-      const own: Record<string, unknown> = { ...(apiKeyHelper ? { apiKeyHelper } : {}), env: { ENABLE_TOOL_SEARCH: toolSearch, ...(isolated ? CLAUDE_OWN_MEMORY_OFF : {}) } };
+      const own: Record<string, unknown> = { ...(apiKeyHelper ? { apiKeyHelper } : {}), env: { ENABLE_TOOL_SEARCH: toolSearch, ...claudeMcpWait(cliVersion), ...(isolated ? CLAUDE_OWN_MEMORY_OFF : {}) } };
       // Project-only settings still find the personal memory via ancestors when the bot lives under HOME.
       if (isolated) own.claudeMdExcludes = [join(homedir(), ".claude", "CLAUDE.md")];
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
@@ -1046,9 +1043,10 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (!movesCommandsToBackground) env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS = "1";
       // Never for a guest: --restricted leaves project settings out, and a hook is a command.
       const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
+      if (userSetupDir && process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
       const botSettings = withBotSettings(isolated ? compactionSettingsFor(resolveClaudeConfigDir(undefined, env)) : {},
-        turn.guestConfined ? {} : withBotSettings(userSetupDir ? userSettingsFor(userSetupDir, env, CLAUDE_ACCOUNT_ENV_KEYS) : {}, botSettingsFor(turn.botSettingsFile, cwd, env)));
+        turn.guestConfined ? {} : withBotSettings(userSetupDir ? userSettingsFor(userSetupDir, env, turn.claudeMcpNames) : {}, botSettingsFor(turn.botSettingsFile, cwd, env)));
       const settings = withBotSettings(botSettings, own);
       const authSettingsPath = mcpConfigPath && Object.keys(settings).length
         ? join(dirname(mcpConfigPath), "auth-settings.json") : null;

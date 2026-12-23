@@ -11,7 +11,6 @@ vi.mock("@/state/store", () => ({
   useStore: () => ({ state: { config: null }, dispatch: vi.fn() }),
 }));
 vi.mock("./ConfirmDialog", () => ({ askConfirm: async () => true }));
-vi.mock("./ClaudeCodeSwitches", () => ({ ClaudeCodeSwitches: () => null }));
 import { publishLiveFrame } from "@/lib/live-events";
 import { McpServersPanel } from "./McpServersPanel";
 
@@ -64,4 +63,31 @@ it("leaves a panel's own step alone when a change arrives in the middle of it", 
   expect(button(/edit.*notes/i).disabled).toBe(true);
   await act(async () => { finish({ servers: [] }); });
   expect(host.textContent).not.toContain("notes");
+});
+
+it("shows the servers of the person's AI apps with where they come from, and signs in to one without testing or adding it", async () => {
+  let signedIn = false;
+  const own = () => [
+    { name: "files", source: "cursor", problem: "not-starting" },
+    { name: "tracker", source: "claudeCode", ...(signedIn ? { signedIn: true } : { problem: "sign-in" }) },
+  ];
+  api.mockImplementation(async (path: string) => {
+    if (path.endsWith("/sign-in")) { signedIn = true; return { auth: { phase: "succeeded", flowId: null, authorizationUrl: null } }; }
+    if (path.endsWith("/sign-out")) signedIn = false;
+    return { servers: [], own: own() };
+  });
+  publishLiveFrame({ kind: "mcp.changed" });
+  await flush();
+  expect(host.textContent).toContain("From Cursor. It doesn't start, so no bot gets it.");
+  expect(host.textContent).toContain("From Claude Code");
+  expect(host.textContent).not.toContain("No custom MCP servers yet");
+  const named = (label: string) => [...host.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
+  api.mockClear();
+  await act(async () => { named("Sign in")!.click(); });
+  await flush();
+  expect(host.textContent).toContain("Signed in");
+  expect(api.mock.calls.map(([path]) => path)).toEqual(["/api/mcp/servers/tracker/sign-in", "/api/mcp/servers"]);
+  await act(async () => { named("Sign out")!.click(); });
+  await flush();
+  expect(host.textContent).toContain("Needs sign-in");
 });

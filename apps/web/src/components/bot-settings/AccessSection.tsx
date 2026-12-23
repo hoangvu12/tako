@@ -7,7 +7,7 @@ import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
+import { useBotMcpServers } from "@/lib/own-mcp-servers";
 import { placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../../../packages/shared/thread-folder";
@@ -120,23 +120,9 @@ export function WorkingFolder({ bot }: { bot: Bot }) {
   );
 }
 
-/**
- * Absent list = all enabled; the first flip writes an explicit list so servers added later never silently reach this
- * bot.
- */
-export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpServers: string[] | null }) => void }) {
-  const { state, dispatch } = useStore();
-  const { servers: all, claudeCode, error, refresh } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
-  const mounted = new Set((servers ? mcpServersForBot(servers, bot.mcpServers, bot.id) : []).map((server) => server.name));
-  const usesAll = bot.mcpServers == null;
-
-  const toggle = (name: string) => {
-    if (!servers || bot.busy || error) return;
-    const current = usesAll ? servers.filter((server) => server.enabled).map((server) => server.name) : [...(bot.mcpServers ?? [])];
-    const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
-    patch({ mcpServers: next });
-  };
+export function McpServersCard({ bot, patch }: { bot: Bot; patch: Parameters<typeof useBotMcpServers>[1] }) {
+  const { dispatch } = useStore();
+  const { servers, error, refresh, locked, usesAll, useAll, alsoStartedByItsAi } = useBotMcpServers(bot, patch);
   const openPlugins = () => {
     dispatch({ type: "togglePlugins", open: true, surface: "mcp" });
   };
@@ -166,29 +152,30 @@ export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpS
           {servers.map((server) => (
             <div key={server.name} className="flex items-center justify-between gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[13px] text-ink">{mcpServerLabel(server)}</div>
-                {server.claudeCode && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpClaudeCode")}</div>}
-                {!server.enabled && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
-                {server.enabled && server.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
+                <div className="truncate font-mono text-[13px] text-ink">{server.name}</div>
+                {server.ownHint && <div className="text-[12px] text-ink-secondary">{server.ownHint}</div>}
+                {server.added?.enabled === false && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
+                {server.added?.enabled && server.added.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
               </div>
               <Switch
-                checked={mounted.has(server.name)}
-                disabled={!server.enabled || !!bot.busy || error}
-                aria-label={t("botAccess.mcpAllow", { name: mcpServerLabel(server) })}
-                onClick={() => toggle(server.name)}
+                checked={server.on}
+                disabled={server.locked}
+                aria-label={t("botAccess.mcpAllow", { name: server.name })}
+                onClick={server.toggle}
                 className="disabled:cursor-not-allowed"
               />
             </div>
           ))}
         </div>
       )}
+      {alsoStartedByItsAi && <p className="mt-2 text-[12px] text-ink-secondary">{alsoStartedByItsAi}</p>}
       <ToolBudgetLine botId={bot.id} busy={!!bot.busy} />
       <div className="mt-3 flex items-center gap-2">
         <button type="button" onClick={openPlugins} className="flex items-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover">
           <Plus size={14} /> {t("botAccess.mcpAdd")}
         </button>
         {!usesAll && servers && servers.length > 0 && (
-          <button type="button" disabled={!!bot.busy || error} onClick={() => { if (!bot.busy && !error) patch({ mcpServers: null }); }} className="rounded-lg px-2 py-2 text-[13px] text-ink-secondary hover:text-ink disabled:opacity-50">
+          <button type="button" disabled={locked} onClick={useAll} className="rounded-lg px-2 py-2 text-[13px] text-ink-secondary hover:text-ink disabled:opacity-50">
             {t("botAccess.mcpUseAll")}
           </button>
         )}

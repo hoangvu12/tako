@@ -34,7 +34,10 @@ function fixtureHome() {
     mkdirSync(dirname(join(home, path)), { recursive: true });
     writeFileSync(join(home, path), text);
   };
-  put(".cursor/mcp.json", JSON.stringify({ mcpServers: { notion: { url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer notion_secret" } } } }));
+  put(".cursor/mcp.json", JSON.stringify({ mcpServers: {
+    notion: { url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer notion_secret" }, disabled: true },
+    linear: { url: "https://mcp.linear.app/mcp" },
+  } }));
   return home;
 }
 
@@ -46,7 +49,6 @@ async function serve({ local = true, home = fixtureHome(), dataDir, connectChann
   const routes = [createSetupImportRoutes({
     local,
     cfg,
-    claudeUserMcp: async () => false,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     persistMcpServers: (next) => { cfg.mcpServers = next; },
     botExists: (id) => id === bot.id,
@@ -130,7 +132,7 @@ describe("the setup import routes", () => {
     expect(local.cfg.mcpServers).toEqual({});
   });
 
-  it("finds by name, brings in on POST, and leaves other paths to the next handler", async () => {
+  it("finds by name what the MCP list doesn't have yet, brings it in on POST, and leaves other paths to the next handler", async () => {
     const { call, cfg } = await serve();
     const found = await call("GET", "/api/setup-import");
     expect(found.status).toBe(200);
@@ -140,7 +142,7 @@ describe("the setup import routes", () => {
     const brought = await call("POST", "/api/setup-import", { body: { tools: true } });
     expect(brought.status).toBe(200);
     const text = await brought.text();
-    expect(JSON.parse(text)).toEqual({ tools: { added: ["notion"], present: [], skipped: [] } });
+    expect(JSON.parse(text)).toEqual({ tools: { added: ["notion"], present: ["linear"], skipped: [] } });
     expect(text).not.toContain("notion_secret");
     expect(cfg.mcpServers).toEqual({ notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer notion_secret" }, enabled: false } });
     expect(await (await call("GET", "/api/setup-import")).json()).toMatchObject({ tools: [] });
@@ -149,10 +151,23 @@ describe("the setup import routes", () => {
     expect((await call("DELETE", "/api/setup-import")).status).toBe(405);
   });
 
+  it("never offers a switched-off entry that would stand in for a server in the MCP list", async () => {
+    const home = fixtureHome();
+    writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: {
+      "my-linear": { url: "https://mcp.linear.app/mcp", disabled: true },
+      linear: { url: "https://linear.example.com/mcp", disabled: true },
+    } }));
+    const { call, cfg } = await serve({ home });
+    expect(await (await call("GET", "/api/setup-import")).json()).toMatchObject({ tools: [{ name: "notion", source: "cursor" }] });
+    expect(await (await call("POST", "/api/setup-import", { body: { tools: true, sources: ["claudeCode"] } })).json())
+      .toEqual({ tools: { added: [], present: ["my-linear"], skipped: [{ name: "linear", reason: "conflict" }] } });
+    expect(cfg.mcpServers).toEqual({});
+  });
+
   it("brings in only the kinds asked for, and refuses a body it does not understand", async () => {
     const { call, cfg } = await serve();
     const tools = await call("POST", "/api/setup-import", { body: { tools: true } });
-    expect(await tools.json()).toEqual({ tools: { added: ["notion"], present: [], skipped: [] } });
+    expect(await tools.json()).toEqual({ tools: { added: ["notion"], present: ["linear"], skipped: [] } });
     expect(Object.keys(cfg.mcpServers ?? {})).toEqual(["notion"]);
 
     expect((await call("POST", "/api/setup-import", { body: {} })).status).toBe(400);

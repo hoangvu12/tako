@@ -2875,8 +2875,6 @@
   "mcp.oauth.scopes": "Области доступа · через пробел",
   "mcp.oauth.saved": "Приложение для входа: {clientId}",
   "mcp.oauth.savedWithSecret": "Приложение для входа: {clientId} · секрет сохранён",
-  "mcp.claude.aria": "Использовать мои MCP-серверы Claude Code",
-  "mcp.claude.error": "Не удалось сохранить этот параметр. Повторите попытку.",
   "mcp.paste.prompt": "Вставьте ссылку на сервер или команду установки, которую вам выдали",
   "mcp.paste.label": "Ссылка на сервер или команда установки",
   "mcp.paste.foundOne": "Готово к добавлению: {name} ({where}).",

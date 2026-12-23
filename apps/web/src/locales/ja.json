@@ -2902,8 +2902,6 @@
   "mcp.oauth.scopes": "スコープ · スペースで区切る",
   "mcp.oauth.saved": "サインインアプリ: {clientId}",
   "mcp.oauth.savedWithSecret": "サインインアプリ: {clientId} · シークレット保存済み",
-  "mcp.claude.aria": "自分の Claude Code の MCP サーバーを使う",
-  "mcp.claude.error": "この設定を保存できませんでした。もう一度お試しください。",
   "mcp.paste.prompt": "サーバーのリンク、または受け取ったセットアップ用コマンドを貼り付けてください",
   "mcp.paste.label": "サーバーのリンクまたはセットアップ用コマンド",
   "mcp.paste.foundOne": "{name}（{where}）を追加する準備ができました。",

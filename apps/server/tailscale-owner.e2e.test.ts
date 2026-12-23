@@ -73,7 +73,6 @@ describe("Home signed in to another Tailscale account", () => {
   it("picks up where it left off when it is back under the owner's account, with everything written meanwhile", async () => {
     expect((await api(laptop, "PATCH", `bots/${scout.id}`, { name: "Scout renamed" })).status).toBe(200);
     expect((await api(home, "PATCH", `bots/${writer.id}`, { name: "Writer renamed" })).status).toBe(200);
-    expect((await api(laptop, "PATCH", "app-settings", { language: "vi" })).status).toBeLessThan(500);
     home.signInToTailscale(OWNER_USER);
     home.inTailnet(true);
     for (const server of [home, laptop]) {

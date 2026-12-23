@@ -311,6 +311,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   cacheKeepWarm?: boolean | null;
   helperModel?: boolean;
   mcpServers?: string[] | null;
+  mcpServersOff?: string[];
   browserProfile?: string | null;
   visibility?: BotVisibility;
   installedPackage?: InstalledPackageMetadata;

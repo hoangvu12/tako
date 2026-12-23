@@ -415,6 +415,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields, SkillSwitche
   helperModel?: boolean;
   /** Which of the app-wide MCP servers this bot mounts, by name. */
   mcpServers?: string[];
+  /** The MCP servers from the person's own AI apps that are off for this bot, by name; every other one is on. */
+  mcpServersOff?: string[];
   /** Owner-selected original tool identities. An empty allowlist permits none. */
   toolScope?: ToolScope;
   /** Id of a named browser profile; absent = the bot's own private session. */

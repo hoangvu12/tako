@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { THIS_DEVICE } from "@/lib/device-facts";
 import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import type { api } from "@/state/api";
-import { CLAUDE_CODE_MCP_PREFIX } from "../../../../packages/shared/app-settings";
+import type { OwnMcpServerRow } from "../../../../packages/shared/own-mcp-servers";
 
 export interface McpServerSummary {
   name: string;
@@ -12,12 +12,11 @@ export interface McpServerSummary {
   bot?: string;
   /** The bots it is off for, because it doesn't start for them. */
   offFor?: string[];
-  claudeCode?: true;
 }
 
-interface Inventory { servers: McpServerSummary[] | null; claudeCode: string[]; error: boolean }
+interface Inventory { servers: McpServerSummary[] | null; own: OwnMcpServerRow[]; error: boolean }
 
-const UNREAD: Inventory = { servers: null, claudeCode: [], error: false };
+const UNREAD: Inventory = { servers: null, own: [], error: false };
 const inventories = new Map<string, Inventory>();
 const reads = new Map<string, Promise<McpServerSummary[]>>();
 const listeners = new Set<() => void>();
@@ -37,12 +36,15 @@ export function updateMcpServers(servers: McpServerSummary[], device = THIS_DEVI
   note(device, { servers: servers.map(({ name, enabled, bot, offFor }) => ({ name, enabled: Boolean(enabled), ...(bot ? { bot } : {}), ...(offFor?.length ? { offFor } : {}) })), error: false });
 }
 
+export function mcpServersRead(answer: { servers?: McpServerSummary[]; own?: OwnMcpServerRow[] }, device = THIS_DEVICE): void {
+  note(device, { own: answer.own ?? [] });
+  updateMcpServers(answer.servers ?? [], device);
+}
+
 function loadMcpServers(request: typeof api, device: string): Promise<McpServerSummary[]> {
   const read: Promise<McpServerSummary[]> = request("/api/mcp/servers").then(
     (result) => {
-      if (reads.get(device) !== read) return;
-      note(device, { claudeCode: result.claudeCode ?? [] });
-      updateMcpServers(result.servers ?? [], device);
+      if (reads.get(device) === read) mcpServersRead(result, device);
     },
     () => { if (reads.get(device) === read) note(device, { error: true }); },
   ).then(() => inventoryOf(device).servers ?? []);
@@ -59,15 +61,9 @@ export function useMcpServers(): Inventory & { refresh: () => Promise<McpServerS
   return { ...current, refresh: () => loadMcpServers(request, device) };
 }
 
-export function mcpServersOfBot(all: McpServerSummary[], botId: string, claudeCode: readonly string[] = []): McpServerSummary[] {
-  return [...all.filter((server) => !server.bot || server.bot === botId), ...claudeCode.map((name) => ({ name, enabled: true, claudeCode: true as const }))];
+export function mcpServersOfBot(all: McpServerSummary[], botId: string): McpServerSummary[] {
+  return all.filter((server) => !server.bot || server.bot === botId);
 }
-
-export function claudeCodeFor(claudeCode: readonly string[], instances: ReadonlyArray<{ instanceId: string; driverKind: string }>, bot: { modelSelection: { instanceId: string } }): readonly string[] {
-  return instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId)?.driverKind === "claudeAgent" ? claudeCode : [];
-}
-
-export const mcpServerLabel = (server: McpServerSummary): string => (server.claudeCode ? server.name.slice(CLAUDE_CODE_MCP_PREFIX.length) : server.name);
 
 export function mcpServersForBot(all: McpServerSummary[], own: string[] | null | undefined, botId: string): McpServerSummary[] {
   const enabled = mcpServersOfBot(all, botId).filter((server) => server.enabled);

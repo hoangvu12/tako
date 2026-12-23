@@ -1,4 +1,8 @@
 export type SetupSource = "claudeCode" | "claudeDesktop" | "cursor" | "codex" | "gemini" | "windsurf" | "vscode" | "openhands" | "pi";
+export const SETUP_APP_NAMES: Readonly<Record<SetupSource, string>> = {
+  claudeCode: "Claude Code", claudeDesktop: "Claude Desktop", cursor: "Cursor", codex: "Codex", gemini: "Gemini CLI", windsurf: "Windsurf",
+  vscode: "VS Code", openhands: "OpenHands", pi: "Pi",
+};
 /** Skills come as skill folders, and as the tools' own saved commands, prompts and workflows made into skills. */
 export type SkillSource = Extract<SetupSource, "claudeCode" | "codex" | "gemini" | "windsurf" | "openhands" | "pi">;
 export const SETUP_SOURCES = ["claudeCode", "claudeDesktop", "cursor", "codex", "gemini", "windsurf", "vscode", "openhands", "pi"] as const satisfies readonly SetupSource[];

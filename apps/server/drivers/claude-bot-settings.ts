@@ -3,6 +3,8 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { SPAWNED_PROXIES } from "../proxy-paths.ts";
+
 type Settings = Record<string, unknown>;
 
 /** Far above any real settings file; only bounds what is read for a turn. */
@@ -90,10 +92,23 @@ function carried(parsed: Settings, processEnv: Record<string, string | undefined
   });
 }
 
-/** What a turn takes from the person's own `settings.json` in `dir`: what a bot's settings carry and its commit and PR
- * attribution, but of its permissions only the deny and ask rules, so a bot's approval mode is never widened, and no env
- * name in `signIn`, so the turn stays on the bot's own account. */
-export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, signIn: readonly string[]): Settings {
+/** Claude Code runs a `command` alone as a shell line: sh on macOS and Linux; on Windows Git Bash, or PowerShell when Git
+ * Bash is missing, and the two quote differently. Given `args` (2.1.139), it starts `command` itself. JSON quoting is not
+ * shell quoting: $(), backticks and $names expand inside double quotes. */
+export function nodeHook(script: string, args: readonly string[] = [], platform: NodeJS.Platform = process.platform): { command: string; args?: string[] } {
+  if (platform === "win32") return { command: process.execPath, args: [script, ...args] };
+  return { command: [process.execPath, script, ...args].map((part) => `'${part.replace(/'/g, "'\\''")}'`).join(" ") };
+}
+
+type Matcher = { matcher?: string; hooks: Array<{ type: string; command?: unknown; args?: unknown; shell?: unknown }> };
+
+function commandHooksWithoutApproval({ hooks, ...matcher }: Matcher): Matcher | undefined {
+  const held = hooks.flatMap(({ command, args, shell, ...hook }) => (hook.type === "command" && typeof command === "string"
+    ? [{ ...hook, ...nodeHook(SPAWNED_PROXIES.ownHook, [typeof shell === "string" ? shell : "", command, ...(Array.isArray(args) ? args.map(String) : [])]) }] : []));
+  return held.length ? { ...matcher, hooks: held } : undefined;
+}
+
+export function userSettingsFor(dir: string, processEnv: Record<string, string | undefined>, renamedServers: ReadonlyArray<readonly [string, string]> = []): Settings {
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(join(dir, "settings.json"), "utf8"));
@@ -101,11 +116,20 @@ export function userSettingsFor(dir: string, processEnv: Record<string, string |
     return {};
   }
   if (!isObject(parsed)) return {};
-  const { permissions, env, ...rest } = carried(parsed, processEnv);
+  const underBothNames = (text: string) => [...new Set([text, renamedServers.reduce((said, [theirs, name]) => {
+    const prefix = `mcp__${theirs.replace(/[^\w-]/g, "_")}`;
+    return said === prefix ? `mcp__${name}` : said.replaceAll(`${prefix}__`, `mcp__${name}__`);
+  }, text)])];
+  const { permissions, env, hooks, enabledPlugins: _plugins, extraKnownMarketplaces: _marketplaces, ...rest } = carried(parsed, processEnv);
   return definedOnly({
     ...rest,
-    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? rules : undefined),
-    env: entriesOf(env, (value, name) => signIn.includes(name) ? undefined : value),
+    hooks: entriesOf(hooks, (matchers, event) => {
+      if (event === "PermissionRequest") return undefined;
+      const own = (matchers as Matcher[]).map((entry) => (entry.matcher === undefined ? entry : { ...entry, matcher: underBothNames(entry.matcher).join("|") }));
+      return event === "PreToolUse" ? nonEmpty(own.map(commandHooksWithoutApproval).filter((entry) => entry !== undefined)) : own;
+    }),
+    permissions: entriesOf(permissions, (rules, key) => key === "deny" || key === "ask" ? (rules as string[]).flatMap(underBothNames) : undefined),
+    env: entriesOf(env, (value, name) => /^(ANTHROPIC|CLAUDE)_/.test(name) ? undefined : value),
     attribution: entriesOf(parsed.attribution, (value, key) =>
       (key === "commit" || key === "pr") && typeof value === "string" || key === "sessionUrl" && typeof value === "boolean" ? value : undefined),
   });

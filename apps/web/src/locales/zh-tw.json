@@ -2606,8 +2606,6 @@
   "mcp.oauth.scopes": "範圍・以空格分隔",
   "mcp.oauth.saved": "登入應用程式：{clientId}",
   "mcp.oauth.savedWithSecret": "登入應用程式：{clientId}・已儲存密鑰",
-  "mcp.claude.aria": "使用我的 Claude Code MCP 伺服器",
-  "mcp.claude.error": "無法儲存此設定，請再試一次。",
   "mcp.paste.prompt": "貼上伺服器的連結，或你拿到的設定指令",
   "mcp.paste.label": "伺服器連結或設定指令",
   "mcp.paste.foundOne": "可以新增 {name}（{where}）。",

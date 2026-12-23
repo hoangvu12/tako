@@ -22,7 +22,6 @@ vi.mock("@/state/store", () => ({
   useStore: () => ({ state: { config: fixture.config, bots: fixture.bots }, dispatch: vi.fn() }),
 }));
 vi.mock("@/lib/app-links", () => ({ openExternalLink: vi.fn(async () => {}) }));
-vi.mock("@/lib/mcp-servers", () => ({ updateMcpServers: vi.fn() }));
 
 import { McpServersPanel, SWITCH_SETTLE_MS } from "./McpServersPanel";
 

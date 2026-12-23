@@ -9,7 +9,7 @@ import { parseBotProfilePatch } from "../bot-profile.ts";
 import { parseVisibility } from "../bot-visibility.ts";
 import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
-import { botMcpListError } from "../claude-code-mcp.ts";
+import { botMcpListError, MAX_MCP_SERVERS_OFF } from "../mcp-registry.ts";
 import { resolveBotCreationDefaults } from "../new-bot-defaults.ts";
 import { appSkills, keepOnlyAppSkills } from "../app-skills/list.ts";
 import type { AppSkillsHost } from "../host/app-skills.ts";
@@ -113,7 +113,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       if (settings.browserProfile && settings.browserProfile !== "guest" && !(cfg.browserProfiles ?? []).some(profile => profile.id === settings.browserProfile)) {
         return json(res, 400, { error: "browserProfile must name an existing browser profile" });
       }
-      if (settings.mcpServers && botMcpListError(settings.mcpServers)) {
+      if (botMcpListError(settings.mcpServers ?? []) || botMcpListError(settings.mcpServersOff ?? [], MAX_MCP_SERVERS_OFF)) {
         return json(res, 400, { error: "Invalid MCP server selection" });
       }
       const checkedCwd = validateBotCwd(settings.cwd ?? null);
@@ -180,7 +180,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           mascotExpression: ordinary.mascotExpression ?? undefined,
           avatarUrl: ordinary.avatarUrl || undefined,
           computer: ordinary.computer ?? undefined, cwd: checkedCwd.cwd ?? undefined,
-          peers: ordinary.peers ?? undefined, mcpServers: ordinary.mcpServers ?? undefined,
+          peers: ordinary.peers ?? undefined, mcpServers: ordinary.mcpServers ?? undefined, mcpServersOff: ordinary.mcpServersOff ?? undefined,
           browserProfile: ordinary.browserProfile || undefined,
           autoApprove: ordinary.approvalMode === "auto",
         });

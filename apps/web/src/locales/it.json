@@ -2787,8 +2787,6 @@
   "mcp.oauth.scopes": "Ambiti · separati da spazi",
   "mcp.oauth.saved": "App di accesso: {clientId}",
   "mcp.oauth.savedWithSecret": "App di accesso: {clientId} · segreto salvato",
-  "mcp.claude.aria": "Usa i miei server MCP di Claude Code",
-  "mcp.claude.error": "Impossibile salvare questa impostazione. Riprova.",
   "engineSetup.device.description": "Collega il tuo account ChatGPT a Codex. Completa l'accesso nel tuo browser; non serve il terminale né condividere la password.",
   "engineSetup.chatgpt.start": "Continua con ChatGPT",
   "engineSetup.antigravity.addAccount": "Aggiungi account Google",

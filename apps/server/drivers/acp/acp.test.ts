@@ -1212,6 +1212,15 @@ describe("ACP turns (fake CLI)", () => {
     for (const name of Object.keys(CONTROL_PLANE_FIXTURE)) expect(seen.env[name]).toBeUndefined();
   });
 
+  it("tells Grok not to start the servers in Claude Code's and Cursor's own files", async () => {
+    await create(GrokAgentDriver);
+    const dump = join(scratch, "grok-env.json");
+    process.env.FAKE_ACP_DUMP = dump;
+    await instance.adapter.sendTurn({ threadId: "t-grok-env", text: "go" });
+    await recorder.until((event) => event.type === "turn.completed");
+    expect(JSON.parse(readFileSync(dump, "utf8")).env).toMatchObject({ GROK_CLAUDE_MCPS_ENABLED: "false", GROK_CURSOR_MCPS_ENABLED: "false" });
+  });
+
   it("mounts connected apps as a stdio MCP server", async () => {
     await create();
     const dump = join(scratch, "apps.json");

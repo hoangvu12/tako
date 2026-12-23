@@ -3086,8 +3086,6 @@
   "mcp.oauth.scopes": "범위 · 공백으로 구분",
   "mcp.oauth.saved": "로그인 앱: {clientId}",
   "mcp.oauth.savedWithSecret": "로그인 앱: {clientId} · 시크릿 저장됨",
-  "mcp.claude.aria": "내 Claude Code MCP 서버 사용",
-  "mcp.claude.error": "이 설정을 저장하지 못했어요. 다시 시도하세요.",
   "mcp.paste.prompt": "서버 링크나 받은 설정 명령을 붙여 넣으세요",
   "mcp.paste.label": "서버 링크 또는 설정 명령",
   "mcp.paste.foundOne": "{name}({where})을(를) 추가할 준비가 됐어요.",

@@ -18,12 +18,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "read from and saved on Home by its own module",
-    routes: [
-      "GET /api/app-settings", "PATCH /api/app-settings",
-    ],
-  },
-  {
     because: "the app accounts set up here",
     routes: [
       "GET /api/app-tokens", "POST /api/app-tokens/([a-z]{2,20})", "GET /api/app-tokens/([a-z]{2,20})", "DELETE /api/app-tokens/([a-z]{2,20})",

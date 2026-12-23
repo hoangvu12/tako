@@ -22,7 +22,7 @@ vi.mock("./useBotApps", async (importOriginal) => ({
 }));
 vi.mock("@/lib/mcp-servers", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/mcp-servers")>(),
-  useMcpServers: () => ({ servers: fixture.servers, error: fixture.mcpError, refresh: vi.fn() }),
+  useMcpServers: () => ({ servers: fixture.servers, own: [], error: fixture.mcpError, refresh: vi.fn() }),
 }));
 
 // DesktopCapabilities reads window.duskDesktop at module scope, and this suite runs in the node environment.

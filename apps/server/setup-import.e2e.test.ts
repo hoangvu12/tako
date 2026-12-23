@@ -71,24 +71,24 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     await fixture?.close();
   });
 
-  it("finds skills and an MCP server, has one copy of each skill on for the bots it is given to only, and adds the server switched off", async () => {
+  it("finds skills and an MCP server, has one copy of each skill on for the bots it is given to only, and doesn't offer the server, which every bot already has", async () => {
     put(".claude/skills/release-notes/SKILL.md", "---\nname: release-notes\ndescription: Writes release notes from merged changes.\n---\n\nRun scripts/collect.sh first.\n");
     put(".claude/skills/release-notes/scripts/collect.sh", "git log --oneline\n");
     put(".codex/skills/review-pr/SKILL.md", "---\nname: review-pr\ndescription: Reviews a pull request.\n---\n\nRead the diff.\n");
     put(".claude.json", JSON.stringify({
       oauthAccount: { accessToken: SENTINEL },
       skillUsage: { "release-notes": { usageCount: 7, lastUsedAt: 1 } },
-      mcpServers: { github: { type: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: { GITHUB_TOKEN: "ghp_e2e_secret" } } },
+      mcpServers: { github: { type: "stdio", command: "github-mcp-of-this-test", args: [], env: { GITHUB_TOKEN: "ghp_e2e_secret" } } },
     }));
     put(".codex/auth.json", SENTINEL);
     put(".claude/.credentials.json", SENTINEL);
 
     const found = await api("GET", "/api/setup-import");
     expect(found.status).toBe(200);
-    expect(JSON.parse(found.text)).toMatchObject({ tools: [{ name: "github", source: "claudeCode" }] });
+    expect(JSON.parse(found.text)).toMatchObject({ tools: [] });
     const brought = await api("POST", "/api/setup-import", { tools: true });
     expect(brought.status).toBe(200);
-    expect(JSON.parse(brought.text)).toEqual({ tools: { added: ["github"], present: [], skipped: [] } });
+    expect(JSON.parse(brought.text)).toEqual({ tools: { added: [], present: ["github"], skipped: [] } });
 
     // The starter bot the welcome flow names, and a bot made afterwards the way the New bot dialog makes one.
     const starter = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string; threadId: string }> }).bots[0]!;
@@ -121,11 +121,8 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
       JSON.stringify(`The user ran your review-pr skill with /review-pr. Read ${JSON.stringify(join(toldFolder(called.system, "review-pr"), "SKILL.md"))}`).slice(1, -1),
     );
     const mcp = await api("GET", "/api/mcp/servers");
-    expect(JSON.parse(mcp.text).servers).toEqual([
-      expect.objectContaining({ name: "github", command: "npx", envKeys: ["GITHUB_TOKEN"], enabled: false }),
-    ]);
+    expect(JSON.parse(mcp.text)).toMatchObject({ servers: [], own: [{ name: "github", source: "claudeCode" }] });
 
-    expect(JSON.parse((await api("GET", "/api/setup-import")).text)).toMatchObject({ tools: [] });
     for (const said of [found.text, brought.text, imported.text, mcp.text]) {
       expect(said).not.toContain(SENTINEL);
       expect(said).not.toContain("ghp_e2e_secret");

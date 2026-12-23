@@ -7,8 +7,10 @@ import { afterEach, expect, it } from "vite-plus/test";
 
 import type { AppConfig } from "../config.ts";
 import { mcpServerConfigHash } from "../mcp-app-catalog.ts";
+import type { OwnMcpServers } from "../own-mcp-servers.ts";
 import { claimedNotice, createMcpServersHost, startCheckTimeout, urlServerAnswers } from "./mcp-servers-host.ts";
 
+const NONE: OwnMcpServers = { servers: {}, entries: [] };
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
@@ -22,7 +24,8 @@ function script(data: string, ...parts: string[]): string {
   return path;
 }
 
-function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: string; name: string; mcpServers?: string[]; toolScope?: unknown }>; checksUrl?: (name: string) => boolean } = {}) {
+function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: string; name: string; mcpServers?: string[]; toolScope?: unknown }>; checksUrl?: (name: string) => boolean; own?: OwnMcpServers; signedIn?: string[] } = {}) {
+  const waiting = new Set<string>();
   const data = options.data ?? mkdtempSync(join(tmpdir(), "dusk-mcp-host-"));
   if (!options.data) dirs.push(data);
   const cfg: AppConfig = {
@@ -44,6 +47,7 @@ function setup(options: { boxed?: boolean; data?: string; bots?: Array<{ id: str
     startsServers: (botId) => botId !== NO_SERVERS.id,
     boxed: () => options.boxed ?? true,
     tell: (text, about) => told.push({ text, about: about.id }),
+    own: () => options.own ?? NONE, authState: (name) => (waiting.has(name) ? "needs-sign-in" : options.signedIn?.includes(name) ? "signed-in" : "none"), signInRefused: (name) => void waiting.add(name),
     ...(options.checksUrl ? { checksUrl: (name: string) => options.checksUrl!(name) } : {}),
     // The image's python has no `mcp` module: these start only in Iris's own box, where it is installed.
     start: async (name, server, botId) => {
@@ -95,7 +99,7 @@ it("moves servers over once: a server added in Settings afterwards stays every b
   first.cfg.mcpServers!.shared = { command: "/usr/bin/python3", args: [script(first.data, "workspaces", "iris", "tools", "shared", "server.py")], enabled: true };
   const again = createMcpServersHost({
     dataDir: first.data, cfg: () => first.cfg, persist: (next) => { first.cfg.mcpServers = next; }, bots: () => [IRIS, PAUL],
-    tell: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
+    tell: () => {}, own: () => NONE, authState: () => "none", signInRefused: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
   });
   again.boot();
   expect(first.cfg.mcpServers!.shared).not.toHaveProperty("bot");
@@ -182,7 +186,7 @@ it("counts a URL server as up when it answers, even to refuse its keys, and as d
     const missing = await listen((_req, res) => { res.writeHead(404).end(); });
     const closed = await listen(() => {});
     await new Promise<void>((resolve) => servers.pop()!.close(() => resolve()));
-    expect(await urlServerAnswers({ type: "http", url: refusing, headers: { authorization: "Bearer wrong" } })).toEqual({ ok: true });
+    expect(await urlServerAnswers({ type: "http", url: refusing, headers: { authorization: "Bearer wrong" } })).toEqual({ ok: true, refused: true });
     expect(await urlServerAnswers({ type: "http", url: silent, headers: {} }, 300)).toEqual({ ok: false, error: "The server did not answer in time." });
     expect(await urlServerAnswers({ type: "http", url: closed, headers: {} })).toEqual({ ok: false, error: "Could not reach this address. Check the URL and your network." });
     expect(await urlServerAnswers({ type: "http", url: missing, headers: {} })).toEqual({ ok: false, error: "The server answered HTTP 404. Check the address and headers." });
@@ -195,4 +199,67 @@ it("counts a URL server as up when it answers, even to refuse its keys, and as d
 it("a package runner's first check waits for its download; any other program's keeps the short wait", () => {
   for (const command of ["uvx", "npx", "/opt/homebrew/bin/uvx", "npx.cmd"]) expect(startCheckTimeout(command), command).toBe(120_000);
   for (const command of ["node", "python3", "/usr/local/bin/my-server"]) expect(startCheckTimeout(command), command).toBeUndefined();
+});
+
+const OWN: OwnMcpServers = {
+  servers: {
+    files: { source: "cursor", spec: { command: "files-mcp", args: [], env: { KEY: "files-key" } } },
+    docs: { source: "codex", spec: { type: "http", url: "https://docs.example.com/mcp", headers: { Authorization: "Bearer docs-key" } } },
+    down: { source: "claudeCode", spec: { command: "down-mcp", args: [], env: {} } },
+    keyless: { source: "claudeCode", spec: "value-missing" },
+  },
+  entries: [
+    { source: "claudeCode", theirName: "down", name: "down", runsSameServer: true },
+    { source: "claudeCode", theirName: "Files At Home", name: "files", runsSameServer: true },
+    { source: "cursor", theirName: "files", name: "files", runsSameServer: true },
+    { source: "codex", theirName: "docs", name: "docs", runsSameServer: true },
+    { source: "codex", theirName: "notes", name: "notes", runsSameServer: false },
+  ],
+};
+const QUINN = { id: "quinn", name: "Quinn", mcpServers: [] as string[], mcpServersOff: ["docs"] }, SAGE: { id: string; name: string; mcpServers: string[]; mcpServersOff?: string[] } = { id: "sage", name: "Sage", mcpServers: [] };
+
+it("gives every bot the servers of the person's AI apps that start, but the ones off for it, and no turn waits for them", async () => {
+  const { host, told } = setup({ boxed: false, bots: [QUINN, SAGE], own: OWN, checksUrl: () => true });
+  await host.prepare(SAGE);
+  expect(host.mounted(SAGE), "not checked yet").toEqual({});
+  await host.health.settled();
+  expect(Object.keys(host.mounted(SAGE)).sort()).toEqual(["docs", "files"]);
+  expect(Object.keys(host.mounted(QUINN))).toEqual(["files"]);
+  expect(told).toEqual([]);
+});
+
+it("lists them with where they come from and why one doesn't work, and none of what they hold", async () => {
+  const { host } = setup({ boxed: false, bots: [QUINN, SAGE], own: OWN, checksUrl: () => true });
+  host.boot();
+  await host.health.settled();
+  const listed = [
+    { name: "files", source: "cursor", startedBy: ["cursorAgent"] }, { name: "docs", source: "codex" },
+    { name: "down", source: "claudeCode", problem: "not-starting" }, { name: "keyless", source: "claudeCode", problem: "value-missing" },
+  ];
+  expect(host.ownRows()).toEqual(listed);
+  expect(setup({ own: OWN, signedIn: ["docs"] }).host.ownRows()[1]).toEqual({ name: "docs", source: "codex", signedIn: true });
+  expect(host.ownForBot(QUINN, "claudeAgent").map(({ name, on }) => [name, on])).toEqual([["files", true], ["docs", false], ["down", true], ["keyless", true]]);
+  expect(host.ownForBot({ mcpServersOff: ["files"] }, "cursorAgent")[0], "Cursor starts what is in its own file").toEqual({ name: "files", source: "cursor", on: true, startedByItsEngine: true });
+});
+
+it("a guest's turn gets none of them, and a thread for another computer's bot gets this one's but those off for the bot", () => {
+  const { host } = setup({ boxed: false, bots: [QUINN, SAGE], own: OWN });
+  const names = (bot: Parameters<typeof host.mounted>[0]) => Object.keys(host.mounted(bot));
+  const all = Object.keys(OWN.servers);
+  expect(host.turnBot(SAGE, { guest: true }).mcpServersOff).toEqual(all);
+  expect(host.withoutOwnMcpServers(SAGE).mcpServersOff).toEqual(all);
+  expect(names(host.withoutOwnMcpServers(SAGE))).toEqual([]);
+  expect(host.turnBot({ ...SAGE, mcpServers: ["notes"] }, { guest: false, carried: { mcpServersOff: ["docs"] } })).toEqual({ ...SAGE, mcpServers: [], mcpServersOff: ["docs"] });
+  expect(host.turnBot(SAGE, { guest: false, carried: {} }).mcpServersOff, "a task that is no bot's").toEqual(all);
+});
+
+it("tells Codex which of its own entries are off for the bot, and Claude the names its servers go by here", () => {
+  const { host } = setup({ boxed: false, bots: [QUINN], own: OWN });
+  expect(host.turnFields(QUINN)).toEqual({
+    ownMcpNames: ["files", "docs", "down", "keyless"],
+    codexMcpEntries: [{ theirName: "docs", on: false, standsFor: "docs" }, { theirName: "notes", on: false }],
+    claudeMcpNames: [["Files At Home", "files"]],
+  });
+  expect(host.turnFields({ ...QUINN, mcpServers: undefined, mcpServersOff: undefined }).codexMcpEntries!.map((entry) => entry.on)).toEqual([true, true]);
+  expect(host.turnFields(SAGE, { files: {} }).ownMcpNames, "the bot's computer sent its own files server").toEqual(["docs", "down", "keyless"]);
 });

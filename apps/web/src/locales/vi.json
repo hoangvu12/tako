@@ -2385,8 +2385,6 @@
   "mcp.oauth.scopes": "Scope · phân tách bằng dấu cách",
   "mcp.oauth.saved": "Ứng dụng đăng nhập: {clientId}",
   "mcp.oauth.savedWithSecret": "Ứng dụng đăng nhập: {clientId} · secret đã lưu",
-  "mcp.claude.aria": "Sử dụng máy chủ MCP Claude Code của tôi",
-  "mcp.claude.error": "Không thể lưu cài đặt này. Hãy thử lại.",
   "engineSetup.device.description": "Kết nối tài khoản ChatGPT của bạn với Codex. Hoàn tất đăng nhập trong trình duyệt của riêng bạn; không cần chia sẻ terminal hay mật khẩu.",
   "engineSetup.chatgpt.start": "Tiếp tục với ChatGPT",
   "engineSetup.antigravity.addAccount": "Thêm tài khoản Google",
