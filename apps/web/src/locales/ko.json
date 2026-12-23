@@ -5247,7 +5247,7 @@
   "settings.ambient.display.dock": "봇 Dock에 적용돼요.",
   "settings.docs.sendKey.hint": "보내는 키예요. {key}도 항상 보내요.",
   "botPanel.instructions.tooLong": "너무 길어서 저장할 수 없어요. {count} / {limit}",
-  "botPanel.folder.chats": "새 채팅과 비공개 폴더만 쓰던 채팅은 여기서 작업해요. 이미 다른 폴더에 있는 채팅은 그대로 있어요.",
+  "botPanel.folder.chats": "새 채팅과 아직 비공개 폴더에 있는 채팅에 적용돼요.",
   "botPanel.where.auto": "{name}이(가) 작업마다 알맞은 곳을 골라요",
   "botPanel.where.local": "내 앱, 파일, 화면을 바로 여기서",
   "botPanel.where.cloud": "내 데스크톱이 잠든 동안에도 돌아가는 클라우드 데스크톱",
@@ -5257,5 +5257,5 @@
   "botPanel.backups.useAutomatic": "자동 백업 사용",
   "whatsNew.loadFailed": "새 소식을 불러오지 못했어요",
   "botPanel.sheet.researchOnlyX": "treg 키가 없으면 X만 작동해요",
-  "botPanel.approval.newChats": "새 채팅에 적용돼요. 이미 있는 채팅은 각자의 설정을 유지해요."
+  "botPanel.approval.newChats": "새 채팅에만 적용돼요."
 }

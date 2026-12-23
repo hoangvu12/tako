@@ -4771,12 +4771,12 @@
   "botAccess.cloud.serverSave": "Salvar",
   "botPanel.backups.useAutomatic": "Usar backups automáticos",
   "whatsNew.loadFailed": "Não foi possível carregar as novidades",
-  "botPanel.folder.chats": "Os novos chats trabalham aqui, e também os que só tinham a pasta privada. Os chats que já estão em outra pasta continuam nela.",
+  "botPanel.folder.chats": "Para novos chats e os que ainda estão na pasta privada.",
   "botPanel.where.auto": "{name} escolhe o lugar certo para cada tarefa",
   "botPanel.where.local": "Seus apps, arquivos e tela, aqui mesmo",
   "botPanel.where.cloud": "Um desktop na nuvem que funciona enquanto o seu dorme",
   "botPanel.where.off": "{name} trabalha sem computador",
   "botPanel.instructions.tooLong": "Longo demais para salvar. {count} / {limit}",
   "botPanel.sheet.researchOnlyX": "Sem uma chave treg, só o X funciona",
-  "botPanel.approval.newChats": "Vale para novos chats. Os que você já tem mantêm o próprio nível."
+  "botPanel.approval.newChats": "Só para novos chats."
 }

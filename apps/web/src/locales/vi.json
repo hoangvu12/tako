@@ -4124,12 +4124,12 @@
   "botAccess.cloud.serverSave": "Lưu",
   "botPanel.backups.useAutomatic": "Dùng AI dự phòng tự động",
   "whatsNew.loadFailed": "Không tải được ghi chú",
-  "botPanel.folder.chats": "Cuộc trò chuyện mới làm việc ở đây, cả những cuộc trò chuyện chỉ có thư mục riêng. Cuộc trò chuyện đang ở thư mục khác vẫn ở đó.",
+  "botPanel.folder.chats": "Cho cuộc trò chuyện mới và cuộc trò chuyện vẫn ở thư mục riêng.",
   "botPanel.where.auto": "{name} chọn nơi phù hợp cho từng việc",
   "botPanel.where.local": "Ứng dụng, tệp và màn hình của bạn, ngay tại đây",
   "botPanel.where.cloud": "Một desktop trên đám mây vẫn chạy khi máy của bạn ngủ",
   "botPanel.where.off": "{name} làm việc không cần máy tính",
   "botPanel.instructions.tooLong": "Quá dài để lưu. {count} / {limit}",
   "botPanel.sheet.researchOnlyX": "Không có khóa treg thì chỉ X hoạt động",
-  "botPanel.approval.newChats": "Áp dụng cho cuộc trò chuyện mới. Các cuộc trò chuyện đã có giữ thiết lập riêng."
+  "botPanel.approval.newChats": "Chỉ áp dụng cho cuộc trò chuyện mới."
 }

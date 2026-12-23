@@ -464,7 +464,6 @@
   transition: none;
 }
 :root .settings-dialog .settings-pane [data-panel-card-surface] > ol { gap: 2px; }
-:root .settings-dialog .settings-pane [data-panel-card-surface] > ol > li > button:first-child { padding-right: 0; }
 :root .settings-dialog .settings-pane [data-settings-rows] > [data-setting-row] > div:first-child { min-height: 30px; align-items: center; column-gap: 16px; flex-wrap: nowrap; }
 :root .settings-dialog .settings-pane [data-settings-rows] > div:not([data-setting-row]):has(> [data-setting-row]:only-child) { display: block; }
 :root .settings-dialog .settings-pane [data-settings-rows] > div > [data-setting-row]:only-child { padding: 0; }

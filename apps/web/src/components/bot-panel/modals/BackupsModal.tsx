@@ -74,7 +74,7 @@ export function BackupsModal({ bot, derived }: {
             {chain.map((entry, index) => {
               const { instance, name, short } = describe(entry);
               return (
-                <li key={modelKey(entry.instanceId, entry.model)} data-backup={entry.instanceId} className="flex items-center rounded-[10px] pr-2.5 has-[>button:first-child:hover]:bg-ink/[0.035] has-[>button[aria-expanded=true]]:bg-ink/[0.035]">
+                <li key={modelKey(entry.instanceId, entry.model)} data-backup={entry.instanceId} className="relative flex items-center rounded-[10px] has-[>button:first-child:hover]:bg-ink/[0.035] has-[>button[aria-expanded=true]]:bg-ink/[0.035]">
                   <BackupChooser
                     bot={bot}
                     current={entry}
@@ -90,10 +90,11 @@ export function BackupsModal({ bot, derived }: {
                     {instance
                       ? <span data-panel-value="" className={providerCls}>{instance.displayName}</span>
                       : <span className="shrink-0 text-[12px] text-warning">{t("botPanel.ui.modelSimpleUnavailable")}</span>}
+                    {editable && <span aria-hidden="true" className={cn("shrink-0", chain.length > 1 ? "w-[84px]" : "w-7")} />}
                     <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                   </BackupChooser>
                   {editable && (
-                    <span className="-mr-[7px] ml-1 flex shrink-0 items-center">
+                    <span className={cn("absolute flex items-center", phoneApp() ? "right-[38px]" : "right-10")}>
                       {chain.length > 1 && (
                         <>
                           <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />

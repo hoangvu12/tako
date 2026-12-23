@@ -2919,12 +2919,12 @@
   "botAccess.cloud.serverSave": "Зберегти",
   "botPanel.backups.useAutomatic": "Вибирати запасні ШІ автоматично",
   "whatsNew.loadFailed": "Не вдалося завантажити список змін",
-  "botPanel.folder.chats": "Нові чати працюють тут, як і чати, що мали лише приватну папку. Чати, які вже в іншій папці, залишаються там.",
+  "botPanel.folder.chats": "Для нових чатів і тих, що досі у своїй приватній папці.",
   "botPanel.where.auto": "{name} вибирає відповідне місце для кожного завдання",
   "botPanel.where.local": "Ваші застосунки, файли й екран просто тут",
   "botPanel.where.cloud": "Робочий стіл у хмарі, який працює, поки ваш спить",
   "botPanel.where.off": "{name} працює без комп'ютера",
   "botPanel.instructions.tooLong": "Задовго, щоб зберегти. {count} / {limit}",
   "botPanel.sheet.researchOnlyX": "Без ключа treg працює лише X",
-  "botPanel.approval.newChats": "Діє для нових чатів. Наявні чати зберігають власне налаштування."
+  "botPanel.approval.newChats": "Лише для нових чатів."
 }
