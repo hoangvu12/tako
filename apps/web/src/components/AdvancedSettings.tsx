@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
 import { ADVANCED_FEATURES, advancedModePatch, type AdvancedFeatureKey, type AdvancedGroup } from "../../../../packages/shared/advanced-features";
-import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
+import { SettingRow, SettingsFold, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import type { IconName } from "./Icon";
 
 const GROUPS: ReadonlyArray<{ id: AdvancedGroup; label: LocaleKey }> = [
@@ -66,6 +66,7 @@ export function useAdvancedSwitches() {
 /** Settings > Advanced: the top switch that turns on the usual set, then each piece on its own. Off is normal mode. */
 export function AdvancedSwitches() {
   const { error, master, toggleMaster, groups } = useAdvancedSwitches();
+  const [developer, setDeveloper] = useState(false);
   const alert = error ? <p role="alert" className="text-danger">{error}</p> : null;
   return (
     <>
@@ -76,17 +77,20 @@ export function AdvancedSwitches() {
           </SettingRow>
         </SettingsRows>
       </SettingsGroup>
-      {groups.map((group) => (
-        <SettingsGroup key={group.id} label={group.label} block={`advanced-${group.id}`}>
+      {groups.map(({ id, label, rows }) => {
+        const switches = (
           <SettingsRows>
-            {group.rows.map((row) => (
+            {rows.map((row) => (
               <SettingRow key={row.key} icon={row.icon} title={row.title} subtitle={row.hint}>
                 <Switch checked={row.on} aria-label={row.title} data-advanced-switch={row.key} onClick={row.toggle} />
               </SettingRow>
             ))}
           </SettingsRows>
-        </SettingsGroup>
-      ))}
+        );
+        return id === "developer"
+          ? <SettingsFold key={id} title={label} hint={t("settings.advancedTab.group.developer.hint")} open={developer} onToggle={() => setDeveloper(!developer)}>{switches}</SettingsFold>
+          : <SettingsGroup key={id} label={label} block={`advanced-${id}`}>{switches}</SettingsGroup>;
+      })}
     </>
   );
 }

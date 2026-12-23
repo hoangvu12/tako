@@ -542,6 +542,9 @@ const support: AcpSupport = {
     delete env.XAI_API_KEY;
   },
   applyTurnEnv: (env, { toolScope }) => {
+    // Without these grok 1.0.116 also starts every server in Claude Code's and Cursor's own files.
+    env.GROK_CLAUDE_MCPS_ENABLED = "false";
+    env.GROK_CURSOR_MCPS_ENABLED = "false";
     if (toolScope !== undefined) {
       // These env switches outrank account defaults in the verified runtime.
       env.GROK_MANAGED_MCPS_ENABLED = "false";

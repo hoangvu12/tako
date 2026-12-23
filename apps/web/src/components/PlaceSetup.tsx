@@ -6,6 +6,9 @@ import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { pairingLink, serverInstallCommand } from "@/lib/place-setup";
 import { BackLink, Heading } from "./cloud-buy/parts";
+import { Card, CopyRow, fieldRowCls, NoteRow } from "./ListRows";
+import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { Choice, RailSheet } from "./PlaceAddSheet";
 import { message } from "./vps-link/parts";
 import { Icon } from "./Icon";
@@ -54,8 +57,6 @@ function CopyLine({ text, label }: { text: string; label: string }) {
   </div>;
 }
 
-const FIELD = "w-full rounded-lg border border-transparent bg-inset px-3 py-2 text-[14px] font-normal text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus/60";
-
 export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: boolean; title?: string; onBack?: () => void; onClose: () => void }) {
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
@@ -78,15 +79,41 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
       setBusy(false);
     }
   };
-  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? INLINE : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
+  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? "m-0 px-3.5 max-sm:px-4" : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
     { text: t("placeSetup.own.install"), line: serverInstallCommand(window.duskDesktop.app?.version ?? "") },
     { text: t("placeSetup.own.serve"), line: "tako service install --tailscale" },
     { text: t("placeSetup.own.pair"), line: "tako pair --label desktop" },
   ];
-  return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={inline ? INLINE : BODY}>
+  const fields = <>
+    <label className="flex flex-col gap-1"><span className={fieldLabelCls}>{t("placeSetup.addressLabel")}</span>
+      <input data-autofocus="" data-setup-address="" value={address} disabled={busy} onChange={(event) => { setAddress(event.target.value); setError(null); }}
+        placeholder="https://my-server.tailnet.ts.net" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
+        aria-invalid={error?.field === "address" || undefined} aria-describedby={error?.field === "address" ? "setup-error setup-address-hint" : "setup-address-hint"} className={textFieldCls} />
+      <span id="setup-address-hint" className="px-2.5 text-[12px] leading-4 text-ink-secondary">{t("placeSetup.addressHint")}</span>
+    </label>
+    {!linked && <label className="flex flex-col gap-1"><span className={fieldLabelCls}>{t("placeSetup.codeLabel")}</span>
+      <input data-setup-code="" value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setError(null); }}
+        placeholder="ABCD-2345-EFGH" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
+        aria-invalid={error?.field === "code" || undefined} aria-describedby={error?.field === "code" ? "setup-error setup-code-hint" : "setup-code-hint"} className={cn(textFieldCls, "font-mono")} />
+      <span id="setup-code-hint" className="px-2.5 text-[12px] leading-4 text-ink-secondary">{t("placeSetup.codeHint")}</span>
+    </label>}
+    {error && <p id="setup-error" role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger [overflow-wrap:anywhere]">{error.text}</p>}
+    <div><button type="submit" disabled={busy || !address.trim()} className="ui-button ui-button-primary inline-flex items-center gap-2">
+      {busy && <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}<SteadyLabel words={[t("placeSetup.connecting"), t("placeSetup.connect")]}>{busy ? t("placeSetup.connecting") : t("placeSetup.connect")}</SteadyLabel>
+    </button></div>
+  </>;
+  if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={INLINE}>
+    <p className="m-0 px-3.5 max-sm:px-4 text-[12px] leading-4 text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>
+    <Card>
+      {steps.map((step, index) => <CopyRow key={index} title={`${index + 1}. ${step.text}`} text={step.line} multiline copyLabel={t("vpsLink.copyAria")} />)}
+      <NoteRow>{`4. ${t("placeSetup.own.paste")}`}</NoteRow>
+      <div className={fieldRowCls}>{fields}</div>
+    </Card>
+  </form>;
+  return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={BODY}>
     {onBack && <BackLink label={t("rail.back")} onClick={onBack} />}
-    {inline ? <p className="text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p> : <Heading title={title ?? t("vpsLink.add")} sub={t("placeSetup.own.sub")} />}
+    <Heading title={title ?? t("vpsLink.add")} sub={t("placeSetup.own.sub")} />
     <ol data-setup-steps="" className="flex list-none flex-col gap-3 text-[13px] leading-[18px] text-ink-secondary">
       {steps.map((step, index) => <li key={index} className="flex flex-col gap-1.5">
         <span className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-ink-tertiary">{index + 1}</span><span className="[text-wrap:pretty]">{step.text}</span></span>
@@ -94,21 +121,6 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
       </li>)}
       <li className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-ink-tertiary">4</span><span className="[text-wrap:pretty]">{t("placeSetup.own.paste")}</span></li>
     </ol>
-    <label className="flex flex-col gap-1.5 text-[13px] text-ink">{t("placeSetup.addressLabel")}
-      <input data-autofocus="" data-setup-address="" value={address} disabled={busy} onChange={(event) => { setAddress(event.target.value); setError(null); }}
-        placeholder="https://my-server.tailnet.ts.net" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
-        aria-invalid={error?.field === "address" || undefined} aria-describedby={error?.field === "address" ? "setup-error setup-address-hint" : "setup-address-hint"} className={FIELD} />
-      <span id="setup-address-hint" className="text-[12px] leading-4 text-ink-secondary">{t("placeSetup.addressHint")}</span>
-    </label>
-    {!linked && <label className="flex flex-col gap-1.5 text-[13px] text-ink">{t("placeSetup.codeLabel")}
-      <input data-setup-code="" value={code} disabled={busy} onChange={(event) => { setCode(event.target.value); setError(null); }}
-        placeholder="ABCD-2345-EFGH" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false}
-        aria-invalid={error?.field === "code" || undefined} aria-describedby={error?.field === "code" ? "setup-error setup-code-hint" : "setup-code-hint"} className={cn(FIELD, "font-mono")} />
-      <span id="setup-code-hint" className="text-[12px] leading-4 text-ink-secondary">{t("placeSetup.codeHint")}</span>
-    </label>}
-    {error && <p id="setup-error" role="alert" className="text-[13px] leading-[18px] text-danger [overflow-wrap:anywhere]">{error.text}</p>}
-    <div><button type="submit" disabled={busy || !address.trim()} className="ui-button ui-button-primary inline-flex items-center gap-2">
-      {busy && <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}{busy ? t("placeSetup.connecting") : t("placeSetup.connect")}
-    </button></div>
+    {fields}
   </form>;
 }

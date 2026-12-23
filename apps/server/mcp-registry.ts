@@ -80,6 +80,7 @@ export function mcpServerServes(server: object & { bot?: string }, botId: string
 }
 
 export const MAX_MCP_SERVERS = 20;
+export const MAX_MCP_SERVERS_OFF = 100;
 const MAX_ARGS = 64;
 const MAX_ENV = 64;
 const MAX_HEADERS = 32;
@@ -496,3 +497,7 @@ export function parseMcpServersImport(
   return { ok: true, servers };
 }
 
+export function botMcpListError(names: readonly unknown[], most = MAX_MCP_SERVERS): string | null {
+  if (names.some((name) => typeof name !== "string" || mcpServerNameError(name) !== null)) return "Send a list of MCP server names, or null";
+  return names.length > most ? `Select at most ${most} MCP servers.` : null;
+}

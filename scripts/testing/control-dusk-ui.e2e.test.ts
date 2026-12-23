@@ -211,11 +211,9 @@ describe("control-dusk ui drives the real renderer", () => {
       };
       return true;
     })()`);
-    // API keys sit in Settings > Models, under the model providers.
     await openSettings((verb, ...args) => ui(verb, info.ui, ...args), "Models");
-    await clickByName((verb, ...args) => ui(verb, info.ui, ...args), "API keys", "button");
-    await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-settings-block="connections"]'))`), { timeout: 10_000 }).toBe(true);
-    // The servers section opens on its own, because a key is saved there.
+    await clickByName((verb, ...args) => ui(verb, info.ui, ...args), "Add your own server", "button");
+    await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-settings-block="ownServer"]'))`), { timeout: 10_000 }).toBe(true);
     await expect.poll(masked, { timeout: 10_000 }).toContain("••••••••-key");
 
     await replace();

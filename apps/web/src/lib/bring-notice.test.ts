@@ -9,8 +9,8 @@ describe("the bring card", () => {
     setLocale("en");
     const memory = [{ source: "claudeCode" as const, files: 4, notes: 40, topics: { preferences: true, aboutYou: false, workStyle: true, projects: 0 } }];
     expect(bringNoticeFind(null, NOW)).toBeNull();
-    expect(bringNoticeFind({ tools: [], memory, usage: { claudeCode: 3 } }, NOW), "used on 3 days only").toBeNull();
-    expect(bringNoticeFind({ tools: Array.from({ length: 20 }, (_, i) => ({ name: `t${i}`, source: "codex" as const })), usage: { codex: 20 } }, NOW), "tools, no memory").toBeNull();
-    expect(bringNoticeFind({ tools: [], memory, usage: { claudeCode: 18 } }, NOW)).toMatchObject({ app: "Claude Code", activeDays: 18 });
+    expect(bringNoticeFind({ memory, usage: { claudeCode: 3 } }, NOW), "used on 3 days only").toBeNull();
+    expect(bringNoticeFind({ usage: { codex: 20 } }, NOW), "used, no memory").toBeNull();
+    expect(bringNoticeFind({ memory, usage: { claudeCode: 18 } }, NOW)).toMatchObject({ app: "Claude Code", activeDays: 18 });
   });
 });

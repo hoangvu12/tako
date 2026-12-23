@@ -1,3 +1,4 @@
+import { api } from "@/state/api";
 import { compareVersions } from "../../../../packages/shared/update-guard";
 import { appVersion } from "./app-links";
 import { t } from "./i18n";
@@ -14,7 +15,7 @@ export type ServerUpdatePhase = "idle" | "checking" | "up-to-date" | "available"
  */
 export function serverCheckPhase(check: ServerUpdateCheck, bundle = appVersion(), appBuild = desktopAppBuild()): ServerUpdatePhase {
   if (check.available) return "available";
-  if (check.install === "desktop" || check.install === "managed") return "up-to-date";
+  if (check.install === "desktop") return "up-to-date";
   // the desktop app shows its own build for every server: a reload brings back the same build, only the app's update helps
   if (appBuild && appBuild === bundle) return "up-to-date";
   return bundle !== "dev" && compareVersions(check.current, bundle) > 0 ? "reload" : "up-to-date";
@@ -23,6 +24,35 @@ export function serverCheckPhase(check: ServerUpdateCheck, bundle = appVersion()
 /** the desktop app's version when this page runs inside it */
 function desktopAppBuild(): string | null {
   return typeof window !== "undefined" ? window.duskDesktop?.app?.version ?? null : null;
+}
+
+const FOLLOW_EVERY_MS = 4000;
+const FOLLOW_FOR_MS = 25 * 60_000;
+const SILENT_FOR_MS = 120_000;
+
+/** Follows a server that is updating itself. `onEnd` gets the check it finished with, or null when the server never
+ * answered again. Returns the way to stop. */
+export function followServerUpdate(target: ServerUpdateCheck, onEnd: (check: ServerUpdateCheck | null) => void): () => void {
+  let active = true;
+  let timer: ReturnType<typeof setTimeout>;
+  let silentSince = 0;
+  const deadline = Date.now() + FOLLOW_FOR_MS;
+  const ask = async () => {
+    try {
+      const status = await api<Pick<ServerUpdateCheck, "current" | "compose">>("/api/updates/compose", { timeoutMs: 15_000 });
+      if (!active) return;
+      if (!status.current || !status.compose || (!status.compose.supported && status.compose.phase !== "failed")) throw new Error("Reconnecting");
+      silentSince = 0;
+      if (status.compose.phase !== "updating") return onEnd({ ...target, ...status, available: target.latest !== status.current && target.available });
+    } catch {
+      if (!active) return;
+      silentSince ||= Date.now();
+    }
+    if (Date.now() >= deadline || (silentSince && Date.now() - silentSince > SILENT_FOR_MS)) return onEnd(null);
+    timer = setTimeout(() => void ask(), FOLLOW_EVERY_MS);
+  };
+  timer = setTimeout(() => void ask(), FOLLOW_EVERY_MS);
+  return () => { active = false; clearTimeout(timer); };
 }
 
 /** `otherServer`: the name of the server the desktop app's window shows when it isn't this computer's own; its update is
@@ -39,7 +69,6 @@ export function serverUpdateRow(
     if (phase !== "available" || !check.latest || !check.releaseUrl) return { label: t("sidebar.update.howDesktop") };
     return { label: t("sidebar.update.availableServer", { version: check.latest }), subtitle: t("sidebar.update.howDownload", { site: check.releaseUrl.replace(/^https:\/\//, "") }) };
   }
-  if (check?.install === "managed") return { label: t("sidebar.update.managed") };
   if (phase === "available" && check?.latest) {
     const how = otherServer
       ? (check.restart ? "sidebar.update.howOtherRestart" : "sidebar.update.howOther")

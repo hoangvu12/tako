@@ -175,7 +175,7 @@ describe("in the chat (Simple mode)", () => {
     f.state = { ...f.state, instances: [claude(false)] };
     await show();
     await act(async () => { host.querySelector<HTMLElement>('[data-helper-step="phone"]')!.click(); });
-    expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", section: "companion", phonePairing: true }));
+    expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", section: "companion" }));
     expect(chips()).toEqual(["ai", "apps", "phone"]);
   });
 
@@ -197,7 +197,7 @@ describe("in the chat (Simple mode)", () => {
 
   it("offers to bring in what this computer has, looking only from its own window", async () => {
     f.local = true;
-    f.found = { tools: [{ name: "github", source: "claudeCode" }] };
+    f.found = { memory: [{ source: "claudeCode", files: 1, notes: 2 }] };
     await show();
     expect(chips()).toEqual(["apps", "import", "phone"]);
     expect(chipAction("import")).toEqual({ type: "toggleAppSettings", open: true, section: "import" });
@@ -235,7 +235,7 @@ describe("in the chat (Simple mode)", () => {
 
   it("opens the app's own flow for each chip", () => {
     expect(chipAction("apps")).toEqual({ type: "togglePlugins", open: true, surface: "apps" });
-    expect(chipAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "companion", phonePairing: true });
+    expect(chipAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "companion" });
   });
 
   it("says nothing while the Chief step still introduces Dusk", async () => {

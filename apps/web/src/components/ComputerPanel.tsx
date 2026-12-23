@@ -31,7 +31,7 @@ import { t } from "@/lib/i18n";
 import { LocalizedPanelError, panelErrorText } from "@/lib/computer-messages";
 import { computerProblem, type ComputerFix } from "@/lib/computer-problem";
 import type { LocaleKey } from "@/locales";
-import { smallButtonCls } from "./ui/GrokDialog";
+import { rowButtonCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 interface VpsComputerStatus {
@@ -933,7 +933,7 @@ function ProblemLine({ problem, name, lineShown, disabled, onFix }: {
       <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink/[0.68]">
         {lineShown ? problem.fix === "replace" && !problem.keepsFiles && t("computer.problem.losesFiles") : t(problem.line, { name })}
       </span>
-      <button type="button" data-panel-action="fix" disabled={disabled} onClick={onFix} className={smallButtonCls}>{t(FIX_LABEL[problem.fix])}</button>
+      <button type="button" data-panel-action="fix" disabled={disabled} onClick={onFix} className={rowButtonCls}>{t(FIX_LABEL[problem.fix])}</button>
     </div>
   );
 }

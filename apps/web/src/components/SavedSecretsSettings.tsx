@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { SavedSecretSummary } from "../../../../packages/shared/saved-secrets";
 import { cn } from "@/lib/cn";
@@ -10,7 +10,7 @@ import { friendlyError } from "@/lib/plain-error";
 // Security: nothing here ever holds a value, which no route returns. A saved secret is only ever removed.
 
 /** The Vault's saved secrets, by label and the bots that may use them. */
-export function useSavedSecrets(enabled: boolean) {
+export function useSavedSecrets() {
   const [secrets, setSecrets] = useState<SavedSecretSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const load = async () => {
@@ -23,7 +23,6 @@ export function useSavedSecrets(enabled: boolean) {
       setError(friendlyError(cause, t("settings.secrets.loadError")));
     }
   };
-  useEffect(() => { if (enabled) void load(); }, [enabled]);
   const remove = async (secret: SavedSecretSummary) => {
     try {
       await api(`/api/saved-secrets/${encodeURIComponent(secret.id)}`, { method: "DELETE" });
@@ -32,7 +31,7 @@ export function useSavedSecrets(enabled: boolean) {
       setError(t("settings.secrets.removeError", { label: secret.label }));
     }
   };
-  return { secrets, error, remove };
+  return { secrets, error, load, remove };
 }
 
 /** A saved secret opened from the Vault: what it is, who may use it, and Remove (twice, like a login's Delete). */
@@ -47,7 +46,7 @@ export function SavedSecretDialog({ secret, hint, onClose, onRemove }: { secret:
   return (
     <DialogPane.Provider value={false}>
       <GrokDialog data-panel-modal="saved-secret" title={secret.label} description={t("settings.secrets.footnote")} onClose={onClose}>
-        <p className="m-0 text-[13px] leading-[18px] text-ink-secondary" dir="auto">{hint}</p>
+        <p className="m-0 px-2.5 text-[13px] leading-[18px] text-ink-secondary" dir="auto">{hint}</p>
         <div className="mt-3 flex justify-start">
           <button type="button" disabled={busy} onClick={() => void remove()}
             aria-label={confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.removeFor", { label: secret.label })}

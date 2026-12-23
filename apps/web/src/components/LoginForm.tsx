@@ -21,6 +21,7 @@ export function LoginForm({
   submitLabel,
   onSubmit,
   onCancel,
+  remove,
   children,
   autoFocus = false,
   compact = false,
@@ -31,14 +32,15 @@ export function LoginForm({
   submitLabel: string;
   onSubmit: (fields: LoginFieldsInput) => Promise<void>;
   onCancel?: () => void;
+  remove?: ReactNode;
   children?: ReactNode;
   autoFocus?: boolean;
-  /** Settings' Grok fields: 32px white fields, 11px labels, no hints under them. */
   compact?: boolean;
 }) {
   const id = useId();
   const field = compact ? textFieldCls : FIELD;
-  const label = compact ? cn("flex flex-col gap-1", fieldLabelCls) : LABEL;
+  const label = compact ? "flex flex-col gap-1" : LABEL;
+  const caption = compact ? fieldLabelCls : undefined;
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
@@ -63,10 +65,10 @@ export function LoginForm({
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2.5" aria-busy={pending} data-login-form>
+    <form onSubmit={(event) => void submit(event)} className={cn("flex flex-col", compact ? "gap-3" : "gap-2.5")} aria-busy={pending} data-login-form>
       {site && (
         <label className={label}>
-          {t("logins.site")}
+          <span className={caption}>{t("logins.site")}</span>
           <input name="site" type="text" inputMode="url" autoComplete="off" spellCheck={false} required maxLength={2048}
             placeholder={t("logins.sitePlaceholder")} value={site.value} onChange={(event) => site.onChange(event.target.value)}
             disabled={pending} className={field} autoFocus={autoFocus} aria-describedby={compact ? undefined : `${id}-site`} />
@@ -75,31 +77,32 @@ export function LoginForm({
       )}
       {username && (
         <label className={label}>
-          {t("logins.username")}
+          <span className={caption}>{t("logins.username")}</span>
           <input name="username" type="text" autoComplete="off" spellCheck={false} maxLength={512} value={user}
             onChange={(event) => setUser(event.target.value)} disabled={pending} className={field} autoFocus={autoFocus && !site} />
         </label>
       )}
       <label className={label}>
-        {t(replacing ? "logins.passwordKeep" : "logins.password")}
+        <span className={caption}>{t(replacing ? "logins.passwordKeep" : "logins.password")}</span>
         <input name="password" type="password" autoComplete="new-password" spellCheck={false} maxLength={512} value={password}
           required={!replacing} placeholder="••••••••" onChange={(event) => setPassword(event.target.value)} disabled={pending} className={field}
           autoFocus={autoFocus && !site && !username} />
       </label>
       <label className={label}>
-        {t(replacing ? "logins.totpKeep" : "logins.totp")}
+        <span className={caption}>{t(replacing ? "logins.totpKeep" : "logins.totp")}</span>
         <input name="totp" type="password" autoComplete="off" spellCheck={false} maxLength={2048} value={totp}
           onChange={(event) => setTotp(event.target.value)} disabled={pending} className={field} aria-describedby={compact ? undefined : `${id}-totp`} />
         {!compact && <span id={`${id}-totp`} className="text-[12px] font-normal leading-snug text-ink-tertiary">{t("logins.totpHint")}</span>}
       </label>
-      {children}
+      {compact ? <div className="flex flex-col gap-2.5 px-2.5 empty:hidden">{children}</div> : children}
       {!compact && (
         <p className="flex items-start gap-1 text-[12px] leading-snug text-ink-tertiary">
           <LockKeyhole size={11} aria-hidden="true" className="mt-[3px] shrink-0" /> {t("logins.private")}
         </p>
       )}
-      {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
+      {error && <p role="alert" className={cn("text-[12px] text-danger", compact && "px-2.5")}>{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
+        {remove && <div className="me-auto max-sm:order-last max-sm:basis-full">{remove}</div>}
         {onCancel && (
           <button type="button" onClick={onCancel} disabled={pending} className={cn("ui-button", !compact && "ui-button-md")}>{t("logins.cancel")}</button>
         )}

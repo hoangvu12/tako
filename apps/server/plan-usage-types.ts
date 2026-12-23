@@ -1,4 +1,4 @@
-import type { PlanDriver } from "../../packages/shared/limit-reset.ts";
+import type { PlanDriver, PlanSpend } from "../../packages/shared/limit-reset.ts";
 import type { AntigravityUsageReader } from "./drivers/antigravity-usage.ts";
 import type {
   CredentialStoreTarget,
@@ -7,21 +7,13 @@ import type {
   PlanHttpResponse,
 } from "./plan-usage-renewal.ts";
 
-export type { PlanDriver };
+export type { PlanDriver, PlanSpend };
 
 export interface PlanWindow {
   available: boolean;
   remainingPercent: number | null;
   usedPercent: number | null;
   resetsAt: string | null;
-}
-
-/** Money in the provider's minor units: 4631 with exponent 2 is 46.31. */
-export interface PlanSpend {
-  usedMinor: number;
-  limitMinor: number;
-  currency: string;
-  exponent: number;
 }
 
 export interface PlanExtra {

@@ -12,6 +12,7 @@ import { createCardSealer, CardSealError } from "./card-seal.ts";
 import { HeldSecrets } from "./login-store.ts";
 import { addHeldSecretScrubber, redactSecretsInText } from "./redact.ts";
 import { desktopSavedSecretsKey, fileSavedSecretsKey, SAVED_SECRETS_FILE, SavedSecretStore, SavedSecretsUnavailable } from "./saved-secrets.ts";
+import { vaultOps } from "./vault-ops.ts";
 import { excludedWorkspaceAuthPath } from "./workspace-backup-policy.ts";
 
 // never a real secret: a fresh random canary per run
@@ -54,6 +55,16 @@ describe("saved secrets at rest", () => {
     expect(new SavedSecretStore({ dataDir, key }).list().map(({ label, bots }) => [label, bots])).toEqual([
       ["Made after", ["heron"]], ["Moved in again", ["heron"]], ["Saved again", ["heron"]], ["Shared", ["egret"]],
     ]);
+  });
+
+  it("leaves the keys of added computers out of the list a person sees, and still finds them to connect", () => {
+    const { dataDir, keyFile } = homes();
+    const store = new SavedSecretStore({ dataDir, key: fileSavedSecretsKey(dataDir, keyFile) });
+    const vault = vaultOps({ logins: {} as never, onePassword: {} as never, secrets: store });
+    vault.secretAdopt({ label: "Computer key 0a1b2c3d4e5f", bots: ["computers"], value: CANARY });
+    vault.secretSave({ label: "Shop key", botId: "heron", value: "another value" });
+    expect(vault.secretList().map((secret) => secret.label)).toEqual(["Shop key"]);
+    expect(store.find("Computer key 0a1b2c3d4e5f", "computers")?.value).toBe(CANARY);
   });
 
   it("a headless server from before the rename keeps its Vault: the old key file is found and copied, never replaced", () => {

@@ -12,55 +12,37 @@ const fixture = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
   dispatch: vi.fn(),
   ownerOrAdmin: null as boolean | null,
-  sounds: true,
   advancedMode: false,
-  bots: [] as unknown[],
 }));
 
-vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
+vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" }, localComputer: { available: false, support: "unsupported", enabled: false, status: "unavailable" } } }) }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: vi.fn(async () => ({})),
-  useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: fixture.bots, config: fixture.config }, dispatch: fixture.dispatch }),
+  useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: [], config: fixture.config }, dispatch: fixture.dispatch }),
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
-vi.mock("@/lib/notification-preferences", () => ({
-  useNotificationSounds: () => fixture.sounds,
-  setNotificationSounds: vi.fn(),
-  notificationSoundsEnabled: () => fixture.sounds,
-  useFinishedNotifications: () => true,
-  setFinishedNotifications: vi.fn(),
-}));
 const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
 vi.mock("./EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
-vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKeys") }));
+vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKeys"), KeyCatalogRow: marker("keyRow") }));
 vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("remoteClient") }));
-vi.mock("./CompanionSection", () => ({ CompanionSection: marker("companion") }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
-vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("computer") }));
-vi.mock("./ActivitySection", () => ({ ActivitySection: marker("activity") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
 vi.mock("./LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));
-const sharing = vi.hoisted(() => ({ on: false }));
-vi.mock("../../../../packages/shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../../../packages/shared/bot-sharing")>(), get BOT_SHARING_ENABLED() { return sharing.on; } }));
-vi.mock("./bot-access/AccessOverview", () => ({ AccessOverview: marker("botAccess") }));
 vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
 vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));
 
 beforeEach(() => {
-  sharing.on = false;
-  fixture.bots = [];
   vi.clearAllMocks();
   fixture.section = "general";
   fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
   fixture.ownerOrAdmin = null;
-  fixture.sounds = true;
   fixture.advancedMode = false;
   // these drawings are of the phone app offered; one test hides it
   vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-  vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {} } });
+  vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {} } });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
   setLocale("en");
 });
@@ -85,9 +67,9 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(title(html)).toBe("General");
   });
 
-  it("opens General with bring your stuff first for someone new, then you, how it looks, typing and sending, and notifications", () => {
+  it("opens General with bring your stuff first for someone new, then you, how it looks, how your bots behave, typing and sending, and notifications", () => {
     const html = open("general");
-    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "Typing and sending", "Notifications"]);
+    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "How your bots behave", "Typing and sending", "Notifications", "This computer"]);
     expect(html).not.toContain("data-settings-fold");
     expect(html).toContain("Bring in from other apps");
     // the import row names the apps it brings bots from; the Grok move itself lives on the import page
@@ -97,28 +79,22 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(markers(open("import"))).toEqual(["import"]);
     for (const label of ["Theme", "Language"]) expect(html).toContain(`role="combobox" aria-label="${label}`);
     expect(html).toContain('role="radiogroup" aria-label="Your message color"');
-    expect(html).toContain("Play sound for notifications");
     expect(html).toContain('aria-label="Notification sound"');
     expect(html).toContain("Chime B");
     expect(html, "advanced mode lives on its own tab").not.toContain('aria-label="Advanced mode"');
   });
 
-  it("hides the ping picker while notification sounds are off", () => {
-    fixture.sounds = false;
-    expect(open("general")).not.toContain('aria-label="Notification sound"');
-  });
-
   it("opens Advanced on its switches, all off in normal mode but steps in threads, then one titled group of its rarer pages, with no shortcuts to places the sidebar already has", () => {
     const html = open("advanced");
     expect(title(html)).toBe("Advanced");
-    expect(groups(html), "the phone app's developer switch is only for a build that hides it").toEqual(["What you see", "Controls", "Developer", "Everything else"]);
+    expect(groups(html), "the phone app's developer switch is only for a build that hides it").toEqual(["What you see", "Controls", "Everything else"]);
     const switches = [...html.matchAll(/aria-checked="(true|false)"[^>]*data-advanced-switch="([^"]+)"|data-advanced-switch="([^"]+)"[^>]*aria-checked="(true|false)"/g)]
       .map((match) => `${match[2] ?? match[3]}:${match[1] ?? match[4]}`);
     expect(switches).toEqual(["advancedMode:false", "advancedSteps:false", "threadSteps:true",
       "advancedModelName:false", "advancedTurnUsage:false", "advancedStopStep:false", "advancedStopInComposer:false", "advancedTrace:false", "advancedTurnTiming:false", "acpPlanLines:false"]);
     expect([...html.matchAll(/data-settings-open="([^"]+)"/g)].map((match) => match[1])).toEqual([]);
     expect([...html.matchAll(/data-settings-advanced="([^"]+)"/g)].map((match) => match[1]))
-      .toEqual(["apps", "data"]);
+      .toEqual(["apps", "backups"]);
     expect(markers(html)).toEqual([]);
     expect(html).not.toContain("data-settings-back");
   });
@@ -136,7 +112,13 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(title(html)).toBe("Models");
     expect(html).not.toContain("data-settings-back");
     expect(markers(html)).toEqual(["engines"]);
-    expect(html).toContain('data-panel-page="keys"');
+    expect([...html.matchAll(/data-panel-page="(companies|own-server|keys)"/g)].map((match) => match[1])).toEqual(["companies", "own-server", "keys"]);
+    const companies = open("companies");
+    expect(title(companies)).toBe("More AI companies");
+    expect(markers(companies)).toEqual([]);
+    const ownServer = open("ownServer");
+    expect(title(ownServer)).toBe("Add your own server");
+    expect(markers(ownServer)).toEqual(["keyRow"]);
     expect(html).not.toContain('data-panel-page="decision"');
     expect(html).not.toContain('data-panel-page="recovery"');
     expect(markers(open("connections"))).toEqual(["apiKeys"]);
@@ -157,14 +139,19 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(open("looks"))).toBe("general");
     expect(open("looks")).toContain('data-settings-block="appearance"');
     expect(open("engines")).toContain('data-settings-block="bot-defaults"');
-    expect(markers(open("backups"))).toEqual(["backups"]);
+    const backups = open("backups");
+    expect(title(backups)).toBe("Backups");
+    expect(markers(backups)).toEqual(["backups"]);
+    expect(current(backups)).toBe("advanced");
   });
 
   it("keeps how sending works on General, and who you are only on the account row", () => {
     expect(open("general")).toContain("Sending while a bot works");
-    const bots = open("bots");
-    expect(bots).not.toContain("Sending while a bot works");
-    expect(bots).not.toContain('data-settings-block="profile"');
+    expect(open("general")).not.toContain('data-settings-block="profile"');
+  });
+
+  it("lands on General when it is asked for a bot's settings with no bot", () => {
+    expect(current(open("bots"))).toBe("general");
   });
 
   it("hides Phone only in a build that hides the phone app, and a link to the phone then lands on General", () => {
@@ -172,7 +159,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(panes(open("companion"))).not.toContain("texting");
     expect(current(open("companion"))).toBe("general");
     expect(current(open("texting"))).toBe("general");
-    expect(markers(open("companion"))).not.toContain("pairing");
     // a build that offers the phone app keeps Phone
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
@@ -182,55 +168,52 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("draws Computer's connect from elsewhere as its one simple page, without the phones", () => {
-    const remoteAccess = { pairing: "PAIRING_BLOCK", companion: "PHONES", client: "CLIENT", desktopPairing: "DESKTOP_PAIRING", elsewhere: "ELSEWHERE" };
+    const remoteAccess = { phones: "PHONES", client: "CLIENT", elsewhere: "ELSEWHERE" };
     const elsewhere = renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: "elsewhere", open: () => {}, back: () => {} } },
       createElement(ComputerPane, { has: () => true, remoteAccess })));
     expect(elsewhere).toContain("ELSEWHERE");
-    expect(elsewhere).not.toContain("DESKTOP_PAIRING");
     expect(elsewhere).not.toContain("PHONES");
   });
 
   it("puts the phone on Phone, the bots' computer and servers on Computer, and logins in the Vault", () => {
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-    expect(markers(open("companion"))).toEqual(["pairing", "companion"]);
     expect(current(open("companion"))).toBe("texting");
-    expect(open("computer")).toContain('data-panel-page="computers"');
+    expect(open("computer")).toContain('data-panel-page="elsewhere"');
     expect(markers(open("desktopWorkspaces"))).toEqual(["pairing"]);
     expect(markers(open("logins"))).toEqual(["logins"]);
     expect(current(open("logins"))).toBe("vault");
   });
 
-  it("draws the pairing block and the phones on the pane itself, and nothing when there is no phone to pair", () => {
-    const remoteAccess = { pairing: "PAIRING_BLOCK", companion: "PHONES", client: null };
+  it("draws the phones on the pane itself, and nothing when there is no phone to pair", () => {
+    const remoteAccess = { phones: "PHONES", client: null, elsewhere: "ELSEWHERE" };
     const without = renderToStaticMarkup(createElement(TextingPane, { has: (id) => id !== "companion", remoteAccess }));
     expect(without).toBe("");
     const paired = renderToStaticMarkup(createElement(TextingPane, { has: () => true, remoteAccess }));
-    expect(paired.indexOf("PAIRING_BLOCK")).toBeLessThan(paired.indexOf("PHONES"));
+    expect(paired).toContain("PHONES");
     expect(paired).not.toContain("data-panel-page");
   });
 
-  it("gives a team's admins Bot access on Permissions once bot sharing is on, and hides the pane when it would be empty", () => {
-    expect(markers(open("botAccess"))).not.toContain("botAccess");
-    expect(panes(open("general"))).not.toContain("permissions");
-    fixture.config = { ...fixture.config, team: { name: "Acme" } };
-    fixture.ownerOrAdmin = true;
-    expect(markers(open("botAccess"))).not.toContain("botAccess");
-    // with sharing off the pane stays only while a bot is still shared with someone, so they can be taken off
-    fixture.bots = [{ id: "payroll", name: "Payroll", access: { everyone: "none", people: { "bob@acme.test": "chat" } } }];
-    expect(markers(open("botAccess"))).toContain("botAccess");
-    fixture.bots = [];
-    sharing.on = true;
-    expect(open("permissions")).toContain('data-panel-page="botAccess"');
-    expect(markers(open("botAccess"))).toContain("botAccess");
-    expect(panes(open("general"))).toContain("permissions");
-  });
-
   it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
-    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
-    expect(groups(open("general"))).toEqual(["How it looks", "Notifications"]);
+    expect(groups(open("general"))).toEqual(["How it looks", "How your bots behave", "Notifications"]);
     expect(current(open("looks"))).toBe("general");
     expect(current(open("engines"))).toBe("general");
+  });
+
+  it("shows a paired remote client the computer it is connected to, in place of where its own bots live", () => {
+    expect(groups(open("computer"))).toContain("Where your bots live");
+    expect(markers(open("computer"))).not.toContain("remoteClient");
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
+    expect(current(open("desktopWorkspaces"))).toBe("computer");
+    expect(markers(open("desktopWorkspaces"))).toContain("remoteClient");
+    expect(groups(open("desktopWorkspaces"))).not.toContain("Where your bots live");
+  });
+
+  it("keeps the built-in browser's switch on Computer while it is off, where this server has one", () => {
+    expect(groups(open("computer"))).not.toContain("Browser");
+    fixture.config = { features: { browser: false }, browserEngine: { kind: "unavailable", offered: true } };
+    expect(groups(open("computer"))).toContain("Browser");
   });
 
 
@@ -238,9 +221,9 @@ describe("Settings, drawn as Grok Bot's", () => {
 
 describe("where every section lives now", () => {
   const every: AppSettingsSection[] = [
-    "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines",
-    "companion", "remote", "computer", "logins", "usage", "botAccess", "activity", "backups", "skills", "import", "updates",
-    "texting", "permissions", "advanced", "apps", "looks", "bots", "data", "builder", "about", "voice",
+    "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines", "companies", "ownServer",
+    "companion", "remote", "computer", "logins", "usage", "backups", "skills", "import", "updates",
+    "texting", "advanced", "apps", "looks", "bots", "storage", "builder", "about", "voice",
   ];
 
   it("lands every old and new deep link on a pane, and Advanced's on a page", () => {
@@ -258,7 +241,6 @@ describe("where every section lives now", () => {
   });
 
   it("opens Settings at a pane, an Advanced page or a section", () => {
-    expect(openSettings("permissions")).toEqual({ type: "toggleAppSettings", open: true, section: "permissions" });
     expect(openSettings("ai")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
     expect(openSettings("billing")).toEqual({ type: "toggleAppSettings", open: true, section: "usage" });
     expect(openSettings("models")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });

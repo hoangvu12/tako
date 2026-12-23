@@ -46,6 +46,7 @@ export type BotPatch = Partial<
     | "recordBrowserSteps"
     | "readsOtherChats"
     | "mcpServers"
+    | "mcpServersOff"
     | "modelSelection"
   >
 > & {

@@ -7,7 +7,7 @@ import { importNoteText } from "./import-note.ts";
 describe("the first bot's note after a bring-in", () => {
   it("says briefly what came in and where it went, in sentence case, never an em dash", () => {
     const text = importNoteText({
-      from: ["Hermes Agent", "Claude Code"], bots: ["Hermes", "Coder", "Code Reviewer"], facts: 3, memories: 5, skills: 4, tools: 2,
+      from: ["Hermes Agent", "Claude Code"], bots: ["Hermes", "Coder", "Code Reviewer"], facts: 3, memories: 5, skills: 4,
       routines: 2, instructions: ["Claude Code"], reconnect: 1,
     })!;
     expect(text).toBe([
@@ -17,7 +17,6 @@ describe("the first bot's note after a bring-in", () => {
       "- 5 memories, kept in memory",
       "- Your instructions from Claude Code, in my notes",
       "- 4 skills",
-      "- 2 tools, switched off until you turn them on in apps",
       "",
       "2 routines came over paused: switch one on when you want it. Connect 1 app again in apps for the bot that used it. Ask me about any of it.",
     ].join("\n"));
@@ -32,7 +31,7 @@ describe("the first bot's note after a bring-in", () => {
     expect(importNoteText({ from: ["Grok Bot"], bots: ["Kiln"], partial: true })).toMatch(/The end of your notes was cut off\. Ask for the rest and paste it here too\. Ask me about any of it\.$/);
     expect(importNoteText({ from: ["Claude"], joined: 2 })).toContain("\n- 2 bots already here, with more of what they knew\n");
     expect(importNoteText({ from: ["Grok Bot"], nothingNew: true })).toBe("Nothing new from Grok Bot: it was all here already.");
-    expect(importNoteText({ from: ["Grok Bot"], nothingNew: true, failed: true })).toBe("A few things couldn't come in. Try again from settings → general → import.");
+    expect(importNoteText({ from: ["Grok Bot"], nothingNew: true, failed: true })).toBe("A few things couldn't come in. Try again from settings → general → bring in from other apps.");
   });
 
   it("says where facts that didn't fit in About me went", () => {

@@ -14,12 +14,10 @@ import { SettingsSelect } from "./SettingsSelect";
 
 export function NotificationRows() {
   const [permission, setPermission] = useNotificationPermission();
-  const silenced = soundsSilenced(permission);
   return (
     <>
       <DeviceNotificationsRow permission={permission} onPermission={setPermission} />
-      <NotificationSoundsRow silenced={silenced} />
-      <NotificationSoundPickerRow silenced={silenced} />
+      <NotificationSoundRow silenced={soundsSilenced(permission)} />
     </>
   );
 }
@@ -67,30 +65,13 @@ export function DeviceNotificationsRow({ permission, onPermission }: { permissio
     <SettingRow
       icon="bell"
       title={t("settings.deviceNotifications.title")}
-      subtitle={blocked ? t("settings.deviceNotifications.blocked") : undefined}
+      subtitle={t(blocked ? "settings.deviceNotifications.blocked" : "settings.deviceNotifications.hint")}
     >
       <Switch
         checked={permission === "granted" && enabled}
         disabled={blocked}
         aria-label={t("settings.deviceNotifications.title")}
         onClick={() => void toggle()}
-      />
-    </SettingRow>
-  );
-}
-
-function NotificationSoundsRow({ silenced }: { silenced: boolean }) {
-  const enabled = useNotificationSounds();
-  return (
-    <SettingRow icon="volume" title={t("settings.notificationSound.playTitle")} subtitle={silenced ? t("settings.notificationSound.needsNotifications") : undefined}>
-      <Switch
-        checked={enabled && !silenced}
-        disabled={silenced}
-        aria-label={t("settings.notificationSound.playTitle")}
-        onClick={() => {
-          setNotificationSounds(!enabled);
-          if (!enabled) play(chosenSound(), { force: true });
-        }}
       />
     </SettingRow>
   );
@@ -104,24 +85,25 @@ const SOUND_LABELS: Record<UiSoundName, LocaleKey> = {
   "chime-b": "settings.notificationSound.chimeB",
 };
 
-/** Grok's ping picker: which of its five pings plays, heard once as it is chosen. Hidden while sounds are off. */
-export function NotificationSoundPickerRow({ silenced = false }: { silenced?: boolean }) {
+const NO_SOUND = "none";
+
+function NotificationSoundRow({ silenced }: { silenced: boolean }) {
   const enabled = useNotificationSounds();
   const [sound, setSound] = useState<UiSoundName>(chosenSound);
-  if (!enabled) return null;
   return (
-    <SettingRow icon="music" title={t("settings.notificationSound.title")}>
+    <SettingRow icon="volume" title={t("settings.notificationSound.title")} subtitle={silenced ? t("settings.notificationSound.needsNotifications") : undefined}>
       <SettingsSelect
-        value={sound}
+        value={enabled ? sound : NO_SOUND}
         disabled={silenced}
         aria-label={t("settings.notificationSound.title")}
-        options={UI_SOUND_NAMES.map((name) => ({ value: name, label: t(SOUND_LABELS[name]) }))}
+        options={[{ value: NO_SOUND, label: t("settings.notificationSound.none") }, ...UI_SOUND_NAMES.map((name) => ({ value: name, label: t(SOUND_LABELS[name]) }))]}
         onChange={(event) => {
           const name = UI_SOUND_NAMES.find((candidate) => candidate === event.target.value);
+          setNotificationSounds(name !== undefined);
           if (!name) return;
           chooseSound(name);
           setSound(name);
-          play(name, { force: true });
+          play(name);
         }}
       />
     </SettingRow>

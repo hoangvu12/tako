@@ -105,8 +105,7 @@ one line is logged naming the kind of error and nothing of what was read.
 Claude Code is not bridged when any of these holds:
 
 - The bot inherits this machine's own Claude Code setup
-  (`DUSK_CLAUDE_INHERIT_USER_CONFIG=1`, or **Also use my Claude Code MCP
-  servers**).
+  (`DUSK_CLAUDE_INHERIT_USER_CONFIG=1`).
 - An entry of the engine's `tools` or `disallowedTools`, which go to the CLI as
   written (`apps/server/drivers/claude.ts:1580-1583`), names the agents server or
   has a wildcard in a tool's name.

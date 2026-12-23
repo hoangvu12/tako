@@ -3,7 +3,7 @@ import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from ".
 
 export interface FeatureFlagConfig {
   features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; suggestions?: boolean };
-  browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; installing?: boolean; installError?: string };
+  browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; offered?: boolean; installing?: boolean; installError?: string };
 }
 
 /** a build made with `VITE_DUSK_PHONE_APP=0`: no phone app anywhere */
@@ -44,6 +44,10 @@ export function browserUnavailableReason(config: FeatureFlagConfig | null | unde
 
 export function skillAuthoringEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.skillAuthoring !== false;
+}
+
+export function builtInBrowserOffered(config: FeatureFlagConfig | null | undefined): boolean {
+  return config?.browserEngine?.offered === true;
 }
 
 export function builtInBrowserEnabled(config: FeatureFlagConfig | null | undefined): boolean {

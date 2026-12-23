@@ -30,7 +30,7 @@ export function aboutPanelOptions(version) {
   };
 }
 
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, openAtLogin = null, onQuit = null, onStop = null, onExportUsageLog = null }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, openAtLogin = null, onQuit = null, onStop = null, onSaveLogs = null }) {
   const isMac = process.platform === "darwin";
   const quit = onQuit
     ? { id: "quit", label: isMac ? `Quit ${app.name}` : process.platform === "win32" ? "Exit" : "Quit", ...(process.platform === "win32" ? {} : { accelerator: "CmdOrCtrl+Q" }), click: (_item, _window, event) => onQuit(event?.triggeredByAccelerator === true) }
@@ -78,7 +78,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     { role: "windowMenu" },
     { role: "help", submenu: [
       { label: "What's new", click: () => void shell.openExternal("https://github.com/hoangvu12/takodachi/releases") },
-      ...(onExportUsageLog ? [{ type: "separator" }, { label: "Export usage log…", click: () => onExportUsageLog() }] : []),
+      ...(onSaveLogs ? [{ type: "separator" }, { label: "Save logs…", click: () => onSaveLogs() }] : []),
     ] },
   ];
   return Menu.buildFromTemplate(template);

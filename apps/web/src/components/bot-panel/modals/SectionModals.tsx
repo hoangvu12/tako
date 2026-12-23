@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
+import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { showDefaultBot } from "../../DefaultBotControls";
-import { Card, FormDialog, FormField, NavRow, SheetPane } from "../../ListRows";
+import { Card, FormDialog, FormField, NavRow, SheetPane, SwitchRow } from "../../ListRows";
 import { textAreaCls, textFieldCls } from "../../ui/GrokDialog";
 import { PermissionsSheet } from "./PermissionsSheet";
 import { ToolsSheet } from "./ToolsSheet";
@@ -32,7 +34,8 @@ export function PermissionsModal({ bot, derived }: { bot: Bot; derived: Derived;
 type ProfileField = "name" | "title" | "description";
 
 export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; onClose: () => void }) {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
+  const helper = myDefaultBot(state.bots, useViewerEmail())?.id === bot.id;
   const [editing, setEditing] = useState<ProfileField | null>(null);
   const editable = bot.yourAccess !== "view";
   const rows: { field: ProfileField; title: string; value: string }[] = [
@@ -47,9 +50,14 @@ export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; on
           <NavRow key={row.field} data-sheet-row={row.field} disabled={!editable} title={row.title} value={row.value} onClick={() => setEditing(row.field)} />
         ))}
       </Card>
-      {bot.defaultBot && !bot.sidebarHidden && (
+      {helper && !phoneApp() && (
         <Card>
-          <NavRow drill={false} data-sheet-row="default-bot-hide" title={t("botPanel.ui.defaultBotHide")} onClick={() => showDefaultBot(dispatch, bot, false)} />
+          <SwitchRow
+            data-sheet-row="default-bot-shown"
+            title={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })}
+            checked={!bot.sidebarHidden}
+            onChange={() => showDefaultBot(dispatch, bot, Boolean(bot.sidebarHidden))}
+          />
         </Card>
       )}
       <AnimatePresence>{editing && <ProfileDialog key="profile-dialog" bot={bot} focus={editing} onSave={(patch) => { derived.patch(patch); setEditing(null); }} onClose={() => setEditing(null)} />}</AnimatePresence>

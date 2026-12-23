@@ -67,6 +67,20 @@ describe("engineLimitFromUsage", () => {
     expect(engineLimitFromUsage(weeklyOnly)).toMatchObject({ window: "weekly", windows: [{ window: "weekly", usedPercent: 30, resetsAt: null }] });
   });
 
+  it("carries each model's own limit and the money spent on top for showing, and a full model holds nothing", () => {
+    const max = row("claude", "claude", parseClaudeUsage({
+      five_hour: { utilization: 38, resets_at: iso(NOW + 2 * HOUR) }, seven_day: { utilization: 18, resets_at: iso(NOW + 50 * HOUR) },
+      seven_day_opus: { utilization: 100, resets_at: iso(NOW + 50 * HOUR) },
+      extra_usage: { is_enabled: true, used_credits: 4_631, monthly_limit: 50_000, utilization: 9.262, currency: "USD", decimal_places: 2 },
+    }));
+    expect(engineLimitFromUsage(max)).toEqual({
+      engine: "claude", name: "Claude", driver: "claude", window: "5-hour", usedPercent: 38, resetsAt: NOW + 2 * HOUR, blocked: false,
+      windows: [{ window: "5-hour", usedPercent: 38, resetsAt: NOW + 2 * HOUR }, { window: "weekly", usedPercent: 18, resetsAt: NOW + 50 * HOUR }],
+      models: [{ name: "Opus", window: "weekly", usedPercent: 100, resetsAt: NOW + 50 * HOUR }],
+      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, kind: "onTop" },
+    });
+  });
+
   it("includes Antigravity, Cursor monthly, Claude Enterprise monthly spend, and OpenCode Go windows", () => {
     const closed = { available: false, remainingPercent: null, usedPercent: null, resetsAt: null };
     const cursorRow: PlanProviderRow = {
@@ -97,7 +111,7 @@ describe("engineLimitFromUsage", () => {
       spend: { enabled: true, used: { amount_minor: 10_000, currency: "USD", exponent: 2 }, limit: { amount_minor: 50_000, currency: "USD", exponent: 2 } },
     }));
     expect(engineLimitFromUsage(enterpriseRow)).toMatchObject({
-      engine: "claude", window: "monthly", usedPercent: 20,
+      engine: "claude", window: "monthly", usedPercent: 20, spend: { usedMinor: 10_000, limitMinor: 50_000, kind: "budget" },
     });
 
     const goRow: PlanProviderRow = {
@@ -457,6 +471,19 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("drops a model's own limit once it has reset, while reads are refused", () => {
+    let now = NOW;
+    const instance = new LimitResetClock({ accounts: () => accounts, now: () => now });
+    instance.noteUsage(report(row("claude", "claude", parseClaudeUsage({
+      seven_day: { utilization: 18, resets_at: iso(NOW + 50 * HOUR) },
+      seven_day_opus: { utilization: 60, resets_at: iso(NOW + HOUR) }, seven_day_sonnet: { utilization: 20, resets_at: iso(NOW + 50 * HOUR) },
+    }))));
+    expect(instance.limit("claude")?.models?.map((model) => model.name)).toEqual(["Opus", "Sonnet"]);
+    now = NOW + 2 * HOUR;
+    instance.noteUsage(report({ ...claude([0, null], [0, null]), ok: false, error: "Claude returned an unexpected usage response" }));
+    expect(instance.limit("claude")?.models?.map((model) => model.name)).toEqual(["Sonnet"]);
   });
 
   it("holds the engine until it is checked again when its refusal names a reset that already passed", () => {

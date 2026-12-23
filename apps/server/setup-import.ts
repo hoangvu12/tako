@@ -3,14 +3,14 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdi
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
-import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSource, ToolSkip } from "../../packages/shared/setup-import.ts";
+import type { ActivitySource, InstructionsSource, MemoryTopics, SetupDetection, SetupImportRequest, SetupImportResult, SetupSource, SkillSource } from "../../packages/shared/setup-import.ts";
+import { SETUP_APP_NAMES } from "../../packages/shared/setup-import.ts";
 import { holdsCredential, redactSecretsInText } from "../../packages/shared/redact.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { completeSkillMd, firstLineWithWords, isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, yamlFrontmatterValue } from "../../packages/shared/skill-md.ts";
 import { revisionOf, withDistinctPaths, type SkillFile, type SkillText } from "./app-skills/files.ts";
 import { piAgentDir, piSettingsSkillFolders } from "./app-skills/project-skills.ts";
-import { importedMcpServerName, isRemoteMcpServer, MAX_MCP_SERVERS, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { parseToml } from "./toml-lite.ts";
 import { annotateFact } from "./memory-facts.ts";
 import { factIdentity } from "./memory-entries.ts";
@@ -36,14 +36,6 @@ export interface SetupMachine {
   platform: NodeJS.Platform;
   env: Record<string, string | undefined>;
   fs: SetupFs;
-}
-
-export interface SetupHost {
-  mcpServers(): Record<string, unknown>;
-  persistMcpServers(next: Record<string, unknown>): void;
-  mcpConfigBusy: { get(): boolean; set(busy: boolean): void };
-  /** "Also use my Claude Code MCP servers" is on: Claude bots already run Claude Code's own, so they are not offered. */
-  claudeUserMcp?(): boolean;
 }
 
 const nodeFs: SetupFs = {
@@ -157,18 +149,15 @@ export function setupPaths(machine: SetupMachine) {
     /** Looked at for when each app was last used, by their change time only: never listed or opened. */
     activity: {
       claudeCode: [join(home, ".claude", "history.jsonl"), join(home, ".claude", "projects"), join(home, ".claude", "CLAUDE.md"), join(home, ".claude", "skills"), join(home, ".claude", "agents")],
-      claudeDesktop: [join(desktop, "claude_desktop_config.json")],
       codex: [join(codexHome, "history.jsonl"), join(codexHome, "sessions"), join(codexHome, "AGENTS.md"), join(codexHome, "skills"), join(home, ".agents", "skills")],
-      cursor: [join(home, ".cursor", "mcp.json"), join(home, ".cursor", "rules")],
       gemini: [join(home, ".gemini", "tmp"), join(home, ".gemini", "history"), join(home, ".gemini", "GEMINI.md"), join(home, ".gemini", "commands")],
       windsurf: [join(home, ".codeium", "windsurf"), join(home, ".codeium", "windsurf", "memories"), join(home, ".codeium", "windsurf", "global_workflows")],
-      vscode: [join(vscode, "mcp.json")],
       openhands: [join(home, ".openhands")],
       pi: [join(piDir, "skills")],
       openclaw: [join(home, ".openclaw"), join(home, ".openclaw", "workspace"), join(home, ".openclaw", "agents")],
       hermes: [join(home, ".hermes", "state.db"), join(home, ".hermes", "sessions"), join(home, ".hermes", "memories")],
       openmausbot: [join(home, ".openmausbot"), join(home, ".opengrokbot")],
-    } satisfies Record<ActivitySource, string[]>,
+    } satisfies Partial<Record<ActivitySource, string[]>>,
     /** Where each app keeps its conversations: listed by name and dated by change time, never opened. */
     usage: {
       claudeCode: { root: join(home, ".claude", "projects"), shape: "projectFiles" },
@@ -437,7 +426,7 @@ function textFile(name: string): boolean {
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
-function utf8(bytes: Buffer): string | null {
+export function utf8(bytes: Buffer): string | null {
   try {
     const text = decoder.decode(bytes);
     return text.includes("\u0000") ? null : text;
@@ -499,14 +488,7 @@ export function foundSkillText(machine: SetupMachine, skill: Pick<FoundSkill, "f
 const fromSources = <Item extends { source: SetupSource }>(items: Item[], sources?: readonly SetupSource[]) =>
   (sources ? items.filter((item) => sources.includes(item.source)) : items);
 
-interface FoundTool {
-  name: string;
-  source: SetupSource;
-  server: StoredMcpServer;
-  identity: string;
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 function skipString(text: string, start: number): number {
@@ -628,136 +610,6 @@ export function withoutTrailingCommas(text: string): string {
   return out;
 }
 
-/** Strings, numbers and booleans as text; anything else is dropped. */
-function textValues(value: unknown): Record<string, string> | undefined {
-  if (!isRecord(value)) return undefined;
-  const out: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean") out[key] = String(entry);
-  }
-  return out;
-}
-
-/** Each tool's entry in the {"mcpServers": …} shape Paste config takes. Token variables are not resolved: the person
- * adds the token as a header when they test the server. */
-function pasteEntry(source: SetupSource, raw: Record<string, unknown>): Record<string, unknown> {
-  const headers = textValues(source === "codex" ? raw.http_headers : raw.headers);
-  const remote = (type: "http" | "sse", url: unknown) => ({ type, url, ...(headers ? { headers } : {}) });
-  if (source === "gemini") {
-    if (typeof raw.httpUrl === "string") return remote("http", raw.httpUrl);
-    if (typeof raw.url === "string") return remote(raw.type === "http" ? "http" : "sse", raw.url);
-  } else if (typeof raw.url === "string" || (source === "windsurf" && typeof raw.serverUrl === "string")) {
-    return remote(typeof raw.type === "string" && /sse/i.test(raw.type) ? "sse" : "http", raw.url ?? raw.serverUrl);
-  }
-  const env = textValues(raw.env);
-  return {
-    command: raw.command,
-    ...(Array.isArray(raw.args) ? { args: raw.args.map((arg) => (typeof arg === "number" ? String(arg) : arg)) } : {}),
-    ...(env ? { env } : {}),
-  };
-}
-
-function identity(server: StoredMcpServer): string {
-  if (!isRemoteMcpServer(server)) return `command ${JSON.stringify([server.command, ...server.args])}`;
-  try {
-    return `url ${new URL(server.url).href}`;
-  } catch {
-    return `url ${server.url.trim()}`;
-  }
-}
-
-/** The raw {name: entry} map one tool keeps; null when the file is missing or cannot be read. */
-function toolEntries(machine: SetupMachine, tool: ReturnType<typeof setupPaths>["tools"][number]): Record<string, unknown> | null {
-  const bytes = machine.fs.read(tool.path, tool.max);
-  const text = bytes ? utf8(bytes) : null;
-  if (text === null) return null;
-  try {
-    if (tool.format === "claudeJson") {
-      const servers = topLevelJsonMember(text, "mcpServers");
-      return isRecord(servers) ? servers : null;
-    }
-    const parsed: unknown = tool.format === "toml" ? parseToml(text) : JSON.parse(withoutTrailingCommas(withoutJsonComments(text)));
-    const servers = isRecord(parsed) ? parsed[tool.format === "toml" ? "mcp_servers" : tool.format === "vscode" ? "servers" : "mcpServers"] : undefined;
-    return isRecord(servers) ? servers : null;
-  } catch {
-    return null;
-  }
-}
-
-/** One tool's entry as Paste config reads it; null for one it cannot, which leaves the others alone. */
-function foundTool(source: SetupSource, rawName: string, raw: Record<string, unknown>): FoundTool | null {
-  try {
-    const parsed = parseMcpServersImport(JSON.stringify({ mcpServers: { [importedMcpServerName(rawName)]: pasteEntry(source, raw) } }));
-    if (!parsed.ok) return null;
-    const [name, server] = Object.entries(parsed.servers)[0]!;
-    return { name, source, server, identity: identity(server) };
-  } catch {
-    return null;
-  }
-}
-
-function findTools(machine: SetupMachine, current: Record<string, unknown>, host: Pick<SetupHost, "claudeUserMcp">, sources?: readonly SetupSource[]) {
-  const existing = Object.entries(current).flatMap(([name, raw]) => {
-    const parsed = parseStoredMcpServer(name, raw);
-    return parsed.ok ? [identity(parsed.server)] : [];
-  });
-  const takenNames = new Set(Object.keys(current));
-  const takenIds = new Set(existing);
-  const seenNames = new Set<string>();
-  const seenIds = new Set<string>();
-  const fresh: FoundTool[] = [];
-  const present: FoundTool[] = [];
-  const conflicts: FoundTool[] = [];
-  const inPlace = host.claudeUserMcp?.() === true;
-  for (const tool of setupPaths(machine).tools) {
-    if ((inPlace && tool.source === "claudeCode") || (sources && !sources.includes(tool.source))) continue;
-    const entries = toolEntries(machine, tool);
-    for (const [rawName, raw] of Object.entries(entries ?? {})) {
-      if (!isRecord(raw)) continue;
-      const found = foundTool(tool.source, rawName, raw);
-      if (!found || seenNames.has(found.name) || seenIds.has(found.identity)) continue;
-      seenNames.add(found.name);
-      seenIds.add(found.identity);
-      if (takenIds.has(found.identity)) present.push(found);
-      else if (takenNames.has(found.name)) conflicts.push(found);
-      else fresh.push(found);
-    }
-  }
-  return { fresh, present, conflicts };
-}
-
-function importTools(machine: SetupMachine, host: SetupHost, sources?: readonly SetupSource[]): NonNullable<SetupImportResult["tools"]> {
-  const skipped = (tools: FoundTool[], reason: ToolSkip) => tools.map((tool) => ({ name: tool.name, reason }));
-  // Single-flight with the MCP servers routes: a read of the list must not interleave with another save.
-  if (host.mcpConfigBusy.get()) {
-    return { added: [], present: [], skipped: skipped(findTools(machine, host.mcpServers(), host, sources).fresh, "busy") };
-  }
-  host.mcpConfigBusy.set(true);
-  try {
-    const current = host.mcpServers();
-    const { fresh, present, conflicts } = findTools(machine, current, host, sources);
-    const room = Math.max(0, MAX_MCP_SERVERS - Object.keys(current).length);
-    const adding = fresh.slice(0, room);
-    let saved = true;
-    if (adding.length) {
-      try {
-        host.persistMcpServers({ ...current, ...Object.fromEntries(adding.map((tool) => [tool.name, { ...tool.server, enabled: false }])) });
-      } catch {
-        saved = false;
-      }
-    }
-    return {
-      added: saved ? adding.map((tool) => tool.name) : [],
-      present: present.map((tool) => tool.name),
-      skipped: [
-        ...(saved ? [] : skipped(adding, "failed")), ...skipped(fresh.slice(room), "limit"), ...skipped(conflicts, "conflict"),
-      ],
-    };
-  } finally {
-    host.mcpConfigBusy.set(false);
-  }
-}
-
 export const MEMORY_LIMITS = {
   /** Project memory files read per tool. */
   files: 400,
@@ -768,7 +620,6 @@ export const MEMORY_LIMITS = {
   chars: 160 * 1024,
 };
 
-const APP_NAMES: Record<InstructionsSource, string> = { claudeCode: "Claude Code", codex: "Codex", gemini: "Gemini CLI", windsurf: "Windsurf" };
 const MEMORY_TOPICS: Record<InstructionsSource, string> = {
   claudeCode: "imported-claude-code.md", codex: "imported-codex.md", gemini: "imported-gemini-cli.md", windsurf: "imported-windsurf.md",
 };
@@ -961,7 +812,7 @@ function findUsage(machine: SetupMachine, now = Date.now()): Partial<Record<Acti
 /** The notes as one topic of the bot's memory per tool, kept beside what an earlier import left there: recalled when a
  * message needs them, never loaded every session, and each one recorded in the fact store as imported. */
 function keepMemory(botId: string, found: FoundMemory): number {
-  const app = APP_NAMES[found.source];
+  const app = SETUP_APP_NAMES[found.source];
   const topic = MEMORY_TOPICS[found.source];
   const existing = readMemoryTopic(botId, topic);
   const held = new Set((existing ?? "").split("\n").map((line) => factIdentity(line.replace(/^- \d{4}-\d{2}-\d{2} · (?:from [^·\n]* · )?/, ""))));
@@ -1066,37 +917,19 @@ function findActivity(machine: SetupMachine): Partial<Record<ActivitySource, num
   return activity;
 }
 
-export function detectSetup(machine: SetupMachine, host: SetupHost): SetupDetection {
-  const current = host.mcpServers();
-  const tools = Object.keys(current).length < MAX_MCP_SERVERS
-    ? findTools(machine, current, host).fresh.map(({ name, source }) => ({ name, source }))
-    : [];
+export function detectSetup(machine: SetupMachine): SetupDetection {
   const instructions = findInstructions(machine).map(({ name, source }) => ({ name, source }));
   const memory = findMemory(machine).map(({ source, files, notes, topics }) => ({ source, files, notes: notes.length, topics }));
   const activity = findActivity(machine);
   const usage = findUsage(machine);
   return {
-    tools, ...(instructions.length ? { instructions } : {}), ...(memory.length ? { memory } : {}),
+    ...(instructions.length ? { instructions } : {}), ...(memory.length ? { memory } : {}),
     ...(Object.keys(activity).length ? { activity } : {}), ...(Object.keys(usage).length ? { usage } : {}),
   };
 }
 
 /** Each kind on its own: one that fails reports what it was bringing in as failed, and the other still comes in. */
-export function applySetupImport(machine: SetupMachine, host: SetupHost, request: SetupImportRequest): SetupImportResult {
-  const failed = <Reason extends string>(names: () => string[], reason: Reason) => {
-    try {
-      return names().map((name) => ({ name, reason }));
-    } catch {
-      return [];
-    }
-  };
-  const tools = (): NonNullable<SetupImportResult["tools"]> => {
-    try {
-      return importTools(machine, host, request.sources);
-    } catch {
-      return { added: [], present: [], skipped: failed(() => findTools(machine, host.mcpServers(), host).fresh.map((tool) => tool.name), "failed") };
-    }
-  };
+export function applySetupImport(machine: SetupMachine, request: SetupImportRequest): SetupImportResult {
   const instructions = () => {
     try {
       return importInstructions(machine, request.sources);
@@ -1112,7 +945,6 @@ export function applySetupImport(machine: SetupMachine, host: SetupHost, request
     }
   };
   return {
-    ...(request.tools ? { tools: tools() } : {}),
     ...(request.instructions ? { instructions: instructions() } : {}),
     ...(request.memory ? { memory: memory() } : {}),
   };

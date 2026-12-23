@@ -33,15 +33,13 @@ export function loadReleases(options: { native?: boolean; fetch?: typeof fetch }
 export function resetReleasesForTests() { releasesRead = null; }
 
 /** the releases this surface shows (null while reading) */
-export function useReleases(areas: readonly ReleaseArea[], options: { native?: boolean; enabled?: boolean } = {}): Release[] | null {
+export function useReleases(areas: readonly ReleaseArea[]): Release[] | null {
   const [releases, setReleases] = useState<Release[] | null>(null);
-  const enabled = options.enabled !== false;
   useEffect(() => {
-    if (!enabled) return;
     let active = true;
-    void loadReleases({ native: options.native }).then((list) => { if (active) setReleases(list); });
+    void loadReleases().then((list) => { if (active) setReleases(list); });
     return () => { active = false; };
-  }, [enabled, options.native]);
+  }, []);
   return releases ? releasesFor(releases, areas) : null;
 }
 

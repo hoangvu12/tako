@@ -43,8 +43,8 @@ export function chooseSound(name: UiSoundName): void {
   }
 }
 
-export function play(name: UiSoundName = chosenSound(), { force = false, volume = DEFAULT_UI_VOLUME }: { force?: boolean; volume?: number } = {}): void {
-  if (!force && !notificationSoundsEnabled()) return;
+export function play(name: UiSoundName = chosenSound(), { volume = DEFAULT_UI_VOLUME }: { volume?: number } = {}): void {
+  if (!notificationSoundsEnabled()) return;
   if (typeof Audio === "undefined") return;
   audio ??= new Audio();
   audio.pause();

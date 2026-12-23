@@ -4,9 +4,7 @@ vi.mock("@/state/store", () => ({ api: vi.fn() }));
 import type { SetupDetection } from "../../../../packages/shared/setup-import";
 import { detectSetupWithin, localSetupImport, type SetupImportClient } from "./setup-import";
 
-const FOUND: SetupDetection = {
-  tools: [{ name: "notion", source: "cursor" }],
-};
+const FOUND: SetupDetection = { memory: [{ source: "claudeCode", files: 1, notes: 2 }] };
 
 function client(detect: SetupImportClient["detect"]): SetupImportClient {
   return { detect, apply: vi.fn() };
@@ -24,9 +22,10 @@ describe("looking for another AI tool's setup without holding up the welcome flo
 
   it("settles to nothing for an empty, failed or malformed answer", async () => {
     for (const answer of [
-      async () => ({ tools: [] }),
+      async () => ({}),
+      async () => ({ tools: [{ name: "notion", source: "cursor" }] }) as SetupDetection,
       async () => { throw new Error("403"); },
-      async () => ({ tools: "pdf" }) as unknown as SetupDetection,
+      async () => "pdf" as unknown as SetupDetection,
       async () => null as unknown as SetupDetection,
     ]) {
       expect(await detectSetupWithin(client(answer)).found).toBeNull();

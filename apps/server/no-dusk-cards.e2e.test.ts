@@ -1,4 +1,4 @@
-// Real server, fake engine: a bot at Full access and one at Approve for me (auto) change a profile, a working folder,
+// Real server, fake engine: a bot at Full access and one at Decide for me (auto) change a profile, a working folder,
 // a teammate's profile, a skill, the team and team memory with no card of dusk bot's own. Each change leaves one
 // applied notice in the conversation, and its Undo puts the change back.
 import { spawn, type ChildProcess } from "node:child_process";

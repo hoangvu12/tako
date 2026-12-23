@@ -3,10 +3,8 @@ import { EyeOff } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { useStore, type Action, type Bot } from "@/state/store";
 import { Card, NavRow } from "./bot-panel/rows";
-import { SettingRow, Switch } from "./SettingsPrimitives";
 
 /** Hiding Dusk is the Settings switch turned off: one place says whether it is in the sidebar. */
 export function showDefaultBot(dispatch: (action: Action) => void, bot: Pick<Bot, "id" | "name">, shown: boolean): void {
@@ -28,24 +26,6 @@ export function HideDefaultBotItem({ bot, onDone, className = "flex w-full items
       {icon ?? <EyeOff size={16} className="text-ink-secondary" />}
       <span className={labelClassName}>{t("defaultBot.hide")}</span>
     </button>
-  );
-}
-
-/** Settings → Models, under New bots: whether the viewer's own Dusk has a row in the sidebar. */
-export function DefaultBotSidebarRow({ simple = false }: { simple?: boolean }) {
-  const { state, dispatch } = useStore();
-  const bot = myDefaultBot(state.bots, useViewerEmail());
-  if (!bot) return null;
-  const shown = !bot.sidebarHidden;
-  return (
-    <SettingRow title={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })} subtitle={simple ? undefined : t("defaultBot.show.subtitle")}>
-      <Switch
-        checked={shown}
-        data-default-bot-shown=""
-        aria-label={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })}
-        onClick={() => showDefaultBot(dispatch, bot, !shown)}
-      />
-    </SettingRow>
   );
 }
 

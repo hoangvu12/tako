@@ -63,13 +63,9 @@ describe("trace helpers", () => {
     expect(traceBadges([chief], T0 + 51_000)).toEqual({ slowest: "w-s1", costliest: "c-s1" });
   });
 
-  it("names the groupings that are not a person in plain words", () => {
-    expect(usageGroupLabel("user", { key: "owner", label: "this computer" })).toBe("This computer");
-    expect(usageGroupLabel("user", { key: "bot", label: "bot to bot" })).toBe("Bot to bot");
-    expect(usageGroupLabel("user", { key: "upkeep", label: "Background work" })).toBe("Background work");
-    expect(usageGroupLabel("user", { key: "routine:r1", label: "Routine: Morning digest" })).toBe("Routine: Morning digest");
-    expect(usageGroupLabel("user", { key: "user:ada@example.test", label: "ada@example.test" })).toBe("ada@example.test");
+  it("names the work that came from no routine in plain words", () => {
     expect(usageGroupLabel("routine", { key: "manual", label: "not from a routine" })).toBe("Not from a routine");
+    expect(usageGroupLabel("routine", { key: "r1", label: "Morning digest" })).toBe("Morning digest");
   });
 
   it("ranks models by tokens, so a subscription model with no price still shows", () => {

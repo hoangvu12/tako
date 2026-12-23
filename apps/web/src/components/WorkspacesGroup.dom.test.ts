@@ -24,21 +24,30 @@ async function addRow(desktop: unknown) {
   const root = createRoot(host);
   const onAdd = vi.fn();
   await act(async () => root.render(createElement(WorkspacesGroup, { onAdd })));
+  const text = host.textContent;
   const row = host.querySelector<HTMLElement>('[data-settings-open="add-workspace"]');
   if (row) await act(async () => row.click());
   await act(async () => root.unmount());
-  return { shown: Boolean(row), onAdd };
+  return { shown: Boolean(row), onAdd, text };
 }
 
-it("offers adding a server of one's own on this computer's own page, as before", async () => {
-  const { shown, onAdd } = await addRow({ app: { version: "1", ownPage: true }, workspaces: {} });
+it("offers adding a server of one's own on this computer's own page", async () => {
+  const { shown, onAdd } = await addRow({ app: { version: "1", ownPage: true }, workspaces: { add: vi.fn() } });
   expect(shown).toBe(true);
   expect(onAdd).toHaveBeenCalledTimes(1);
 });
 
-it("leaves the row out entirely in a server window and in a remote client", async () => {
-  expect((await addRow({ app: { version: "1", ownPage: false }, workspaces: {} })).shown).toBe(false);
-  expect((await addRow({ app: { version: "1", ownPage: true }, remoteClient: { active: true } })).shown).toBe(false);
+it("leaves the row out entirely in a server window, in a remote client and in a browser, which can't add one", async () => {
+  expect((await addRow({ app: { version: "1", ownPage: false }, workspaces: { add: vi.fn() } })).shown).toBe(false);
+  expect((await addRow({ app: { version: "1", ownPage: true }, workspaces: { add: vi.fn() }, remoteClient: { active: true } })).shown).toBe(false);
+  expect((await addRow(undefined)).shown).toBe(false);
+});
+
+it("talks of switching only when there is another place to switch to", async () => {
+  expect((await addRow(undefined)).text).not.toContain("switch");
+  const { host, root } = await serverWindow(vi.fn(async () => {}), vi.fn(async () => {}));
+  expect(host.textContent).toContain("Click one to switch to it.");
+  await act(async () => root.unmount());
 });
 
 async function serverWindow(open: (id: string) => Promise<void>, menu: () => Promise<void>) {

@@ -109,11 +109,12 @@ from a temporary preview entry, not reached through a hosted sign-in.
 
 ## Bring what you already use (Oct 16 2026)
 
-Memory and MCP servers another AI tool keeps on this computer, brought in with
-one button: in Settings → General → Bring in from other apps, and offered by
+Bots and memory another AI tool keeps on this computer, brought in with one
+button: in Settings → General → Bring in from other apps, and offered by
 Dusk's first message as a chip when its look around finds some within two
 seconds. Desktop app only. Skills have their own import, in the first run and in
-Settings → Skills ([skills](../skills.md)).
+Settings → Skills ([skills](../skills.md)), and its MCP servers are in every bot's list without
+bringing them in ([MCP servers](../custom-mcp-servers.md#the-mcp-servers-of-your-own-ai-apps)).
 
 ```sh
 pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/list.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
@@ -123,7 +124,7 @@ Every test builds its own temporary home; none reads the real `~/.claude`,
 `~/.codex` or other dotfiles. The detector test plants credential, session,
 history and transcript files holding a sentinel, records every path the step
 touches, and checks that none of them was listed or opened and that the
-sentinel reaches no answer, saved server or copied skill. The route test
+sentinel reaches no answer, own MCP server or copied skill. The route test
 refuses a paired device, a service loopback and a hosted or Cloud server; the
 end-to-end test runs the real server from `launchVerificationServer` against a
 planted home, as the desktop app runs it (`DUSK_TEST_DESKTOP_OWNER_TOKEN`), checks
@@ -164,7 +165,7 @@ For a look without the app, `pnpm dev` and open `/src/windows/previews/island-in
 
 ## Bring your bots from another app (Nov 12 2026)
 
-On the desktop app, Settings → General → Bring in from other apps → Start import looks (within 2.5 s) for bots another
+On the desktop app, Settings → General → Bring in from other apps → Open looks (within 2.5 s) for bots another
 agent app keeps on this computer and, when it finds some, offers each app with what comes over in counts. Progress names each bot as it moves; the done line says what moved and what stayed behind. The first
 run does not look. A dusk cloud the desktop app set up gets the same offer as a step of its own first run (`bring`).
 

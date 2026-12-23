@@ -44,7 +44,6 @@ const LINES: Record<string, number> = {
   "apps/web/src/components/Composer.tsx": 1168,
   "apps/server/browser-live.ts": 1100,
   "apps/server/browser/viewers/core.ts": 1030,
-  "apps/server/setup-import.ts": 1201,
   "apps/server/store.ts": 1936,
   "apps/web/src/components/Sidebar.tsx": 1091,
 };

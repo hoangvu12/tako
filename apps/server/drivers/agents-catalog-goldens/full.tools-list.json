@@ -3357,7 +3357,7 @@
           "name": {
             "type": "string",
             "maxLength": 76,
-            "description": "Server name: up to 32 of a-z, 0-9, _ and -, starting with a letter; or a claude-code: name from list."
+            "description": "Server name: up to 32 of a-z, 0-9, _ and -, starting with a letter."
           },
           "reason": {
             "type": "string",

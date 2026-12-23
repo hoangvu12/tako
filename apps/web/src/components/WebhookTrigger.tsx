@@ -14,7 +14,7 @@ import type { RoutineRunOn } from "@/lib/routines";
 import { WEBHOOK_DEFAULT_MAX_PENDING_RUNS, WEBHOOK_MAX_PENDING_RUNS_LIMIT, webhookActivationDefaults, webhookMaxPendingRunsInput, type WebhookCredential, type WebhookTrigger, type WebhookTriggerInput } from "@/lib/webhooks";
 import { api, useStore, type Bot } from "@/state/store";
 import { Icon } from "./Icon";
-import { fieldLabelCls, formBodyCls, formCloseCls, formFooterCls, formHeaderCls, formSheetCls, formTitleCls, rowButtonCls, rowPrimaryCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
+import { fieldLabelCls, formBodyCls, formCloseCls, formFooterCls, formHeaderCls, formSheetCls, formTitleCls, mdPrimaryCls, mdSecondaryCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 /** A name when the person gives none: the instructions' first words, or the bot's. */
@@ -105,8 +105,8 @@ export function WebhookEditor({ webhook, bots, initialBotId, onClose, onCredenti
           </div></StaysOff>
         </div>
         <div className={formFooterCls}>
-          <button type="button" onClick={onClose} className={rowButtonCls}>{t("automations.newBox.cancel")}</button>
-          <StaysOff><button type="button" disabled={saving || !botId} onClick={() => void save()} className={cn(rowPrimaryCls, "gap-1.5")}>{saving && <Loader2 size={14} className="animate-spin" />}{webhook ? t("automations.editor.app.save") : t("automations.editor.app.create")}</button></StaysOff>
+          <button type="button" onClick={onClose} className={mdSecondaryCls}>{t("automations.newBox.cancel")}</button>
+          <StaysOff><button type="button" disabled={saving || !botId} onClick={() => void save()} className={cn(mdPrimaryCls, "gap-1.5")}>{saving && <Loader2 size={14} className="animate-spin" />}{webhook ? t("automations.editor.app.save") : t("automations.editor.app.create")}</button></StaysOff>
         </div>
       </div>
     </div></ModalLayer>

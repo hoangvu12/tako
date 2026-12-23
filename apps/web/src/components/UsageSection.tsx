@@ -11,17 +11,18 @@ import type { TraceList, TraceRootSummary } from "../../../../packages/shared/us
 import { BotAvatar } from "./Avatar";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
 import { MissingDevicesLine } from "./MissingDevicesLine";
-import { PlanUsage } from "./PlanUsage";
 import { DeviceSplit } from "./usage/DeviceSplit";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "./ListRows";
 import { TraceView } from "./usage/TraceView";
 import { LiveBadge, modelName, totalsStats } from "./usage/TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
+import { useLoadedState } from "@/lib/spend";
+import { LoadFailedRow } from "./usage/LoadFailedRow";
 import { ArtState } from "./ui/Art";
 
-export type UsageGroupBy = "bot" | "model" | "user" | "day" | "engine" | "routine" | "department";
-const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "user", "department", "day", "engine", "routine"];
+export type UsageGroupBy = "bot" | "model" | "day" | "engine" | "routine";
+const OTHER_GROUPINGS: readonly UsageGroupBy[] = ["model", "day", "engine", "routine"];
 
 export interface UsageGroup {
   key: string;
@@ -43,11 +44,9 @@ interface UsageSummary extends MissingDevices {
 const GROUP_LABEL_KEYS: Record<UsageGroupBy, LocaleKey> = {
   bot: "usage.history.byBot",
   model: "usage.history.byModel",
-  user: "usage.history.byUser",
   day: "usage.history.byDay",
   engine: "usage.history.byEngine",
   routine: "usage.history.byRoutine",
-  department: "usage.history.byDepartment",
 };
 
 const PERIOD_LABEL_KEYS: Record<UsagePeriod, LocaleKey> = {
@@ -61,26 +60,18 @@ const PERIOD_LABEL_KEYS: Record<UsagePeriod, LocaleKey> = {
 const LIVE_REFRESH_MS = 2_000;
 
 export function usageGroupLabel(groupBy: UsageGroupBy, group: Pick<UsageGroup, "key" | "label">): string {
-  if (groupBy === "routine") return group.key === "manual" ? t("usage.history.notRoutine") : group.label;
-  if (groupBy === "department") return group.label || t("usage.history.noDepartment");
-  if (groupBy !== "user") return group.label;
-  if (group.key === "owner") return t("usage.history.owner");
-  if (group.key === "bot") return t("usage.history.botToBot");
-  if (group.key === "upkeep") return t("usage.history.upkeep");
-  if (group.key.startsWith("routine:")) return t("usage.history.routine", { name: group.label.replace(/^Routine: /, "") });
-  return group.label;
+  return groupBy === "routine" && group.key === "manual" ? t("usage.history.notRoutine") : group.label;
 }
 
-function useUsageGroups(range: { from: string; to: string }, groupBy: UsageGroupBy, version: number): UsageSummary | null {
-  const [summary, setSummary] = useState<UsageSummary | null>(null);
-  useEffect(() => {
-    let current = true;
-    void api(`/api/usage?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&groupBy=${groupBy}`)
-      .then((next: UsageSummary) => { if (current) setSummary(next); })
-      .catch(() => { if (current) setSummary(null); });
-    return () => { current = false; };
-  }, [range.from, range.to, groupBy, version]);
-  return summary;
+function useUsageGroups(range: { from: string; to: string }, groupBy: UsageGroupBy, version: number) {
+  return useLoadedState<UsageSummary>(
+    () => api(`/api/usage?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}&groupBy=${groupBy}`),
+    `${range.from} ${range.to} ${groupBy} ${version}`,
+  );
+}
+
+function UsageNotShown({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  return failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={onRetry} /> : <NoteRow>{t("common.checking")}</NoteRow>;
 }
 
 function usageAmount(group: UsageGroup): string {
@@ -119,12 +110,12 @@ export function GroupBars({ groupBy, groups, missing }: { groupBy: UsageGroupBy;
 
 function WhereItWent({ range, version }: { range: { from: string; to: string }; version: number }) {
   const [other, setOther] = useState<UsageGroupBy>("model");
-  const byBot = useUsageGroups(range, "bot", version);
-  const byOther = useUsageGroups(range, other, version);
+  const { value: byBot, ...botRead } = useUsageGroups(range, "bot", version);
+  const { value: byOther, ...otherRead } = useUsageGroups(range, other, version);
   return (
     <>
       <RowsCard label={t("usage.page.where")}>
-        {byBot ? <>{byBot.devices && <ul className="contents"><DeviceSplit total={usageAmount(byBot.total)} devices={byBot.devices.map((device) => ({ ...device, amount: usageAmount(device.total) }))} /></ul>}<GroupBars groupBy="bot" groups={byBot.groups} missing={byBot.missingDevices} /></> : <NoteRow>{t("common.checking")}</NoteRow>}
+        {byBot ? <>{byBot.devices && <ul className="contents"><DeviceSplit total={usageAmount(byBot.total)} devices={byBot.devices.map((device) => ({ ...device, amount: usageAmount(device.total) }))} /></ul>}<GroupBars groupBy="bot" groups={byBot.groups} missing={byBot.missingDevices} /></> : <UsageNotShown failed={botRead.failed} onRetry={botRead.retry} />}
       </RowsCard>
       <RowsCard label={t(GROUP_LABEL_KEYS[other])} action={(
         <div role="tablist" aria-label={t("usage.history.groupBy")} className="flex flex-wrap justify-end gap-0.5">
@@ -136,7 +127,7 @@ function WhereItWent({ range, version }: { range: { from: string; to: string }; 
           ))}
         </div>
       )}>
-        {byOther?.groupBy === other ? <GroupBars groupBy={other} groups={byOther.groups} missing={byOther.missingDevices} /> : <NoteRow>{t("common.checking")}</NoteRow>}
+        {byOther?.groupBy === other ? <GroupBars groupBy={other} groups={byOther.groups} missing={byOther.missingDevices} /> : <UsageNotShown failed={otherRead.failed} onRetry={otherRead.retry} />}
       </RowsCard>
     </>
   );
@@ -149,20 +140,18 @@ function startedLabel(at: number): string {
 export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () => void }) {
   const { state } = useStore();
   const title = traceRootTitle(root);
+  const lead = root.bots[0];
+  const bot = state.bots.find((item) => item.id === lead?.id);
   return (
     <li>
-      <button type="button" onClick={onOpen} className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")} data-testid="usage-run">
-        <span className="flex w-[38px] shrink-0 -space-x-1.5 sm:w-[74px]">
-          {root.bots.slice(0, 4).map((entry, index) => {
-            const bot = state.bots.find((item) => item.id === entry.id);
-            return bot
-              ? <span key={entry.id} className={cn("rounded-full ring-2 ring-card", index > 1 && "hidden sm:block")}><BotAvatar bot={bot} state="idle" size={20} animated={false} /></span>
-              : <span key={entry.id} className={cn("flex size-5 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary ring-2 ring-card", index > 1 && "hidden sm:flex")}>{entry.name.slice(0, 1).toUpperCase()}</span>;
-          })}
-        </span>
-        <span className="min-w-0">
-          <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{title}</span>
-          <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((bot) => bot.name).join(", ")}</span>
+      <button type="button" onClick={onOpen} className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")} data-testid="usage-run">
+        <span className="flex min-w-0 items-center gap-2">
+          {lead && (bot ? <BotAvatar bot={bot} state="idle" size={18} animated={false} />
+            : <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary">{lead.name.slice(0, 1).toUpperCase()}</span>)}
+          <span className="min-w-0">
+            <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{title}</span>
+            <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>
+          </span>
         </span>
         <span className="flex items-center gap-3 text-[13px] leading-[18px] tabular-nums text-ink-secondary">
           {root.running && <LiveBadge />}
@@ -170,7 +159,7 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
           {root.timed ? <span className="hidden min-w-[3.5rem] text-right sm:inline">{formatDuration(root.durationMs)}</span>
             : <span className="hidden rounded bg-raised px-1.5 text-[11px] sm:inline">{t("trace.notTimed")}</span>}
           <span className="min-w-[3.5rem] text-end text-ink-secondary">{formatCost(root.costUsd)}</span>
-          <ChevronRight size={14} className="text-ink-tertiary" />
+          <ChevronRight size={14} className="-me-0.5 text-ink-tertiary" />
         </span>
       </button>
     </li>
@@ -183,6 +172,7 @@ export function UsageSection() {
   const range = useMemo(() => usagePeriodRange(period), [period]);
   const [list, setList] = useState<TraceList | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -208,7 +198,10 @@ export function UsageSection() {
 
   const more = () => {
     if (!list?.next) return;
-    void fetchTraces(range, list.next).then((page) => setList((current) => current ? { ...page, roots: [...current.roots, ...page.roots] } : page));
+    setMoreError(null);
+    void fetchTraces(range, list.next)
+      .then((page) => setList((current) => current ? { ...page, roots: [...current.roots, ...page.roots] } : page))
+      .catch((cause) => setMoreError(friendlyError(cause)));
   };
   const untimed = list?.roots.some((root) => !root.timed);
 
@@ -222,7 +215,7 @@ export function UsageSection() {
           </SettingsSelect>
           <a href={usageExportHref(range)} download className="ui-button">{t("usage.history.export")}</a>
         </div>
-        {error && <NoteRow tone="danger">{error}</NoteRow>}
+        {error && list && <NoteRow tone="danger">{error}</NoteRow>}
         <MissingDevicesLine devices={list?.missingDevices} />
       </RowsCard>
       {open ? (
@@ -237,23 +230,23 @@ export function UsageSection() {
                 <div key={item.label} title={item.hint} className="contents">
                   <ItemRow title={item.label} value={<span className={cn("tabular-nums", "tone" in item && item.tone === "danger" && "text-danger")}>{item.value}</span>} />
                 </div>
-              )) : <NoteRow>{t("common.checking")}</NoteRow>}
+              )) : <UsageNotShown failed={error !== null} onRetry={() => { setError(null); setVersion((value) => value + 1); }} />}
             </RowsCard>
           </section>
           <WhereItWent range={range} version={version} />
-          <section aria-label={t("usage.page.runs")} className="contents">
+          {list && <section aria-label={t("usage.page.runs")} className="contents">
             <RowsCard label={t("usage.page.runs")} footnote={untimed ? t("usage.page.untimedNote") : undefined}>
-              {list && !list.roots.length && <MissingDevicesLine devices={list.missingDevices} />}
-              {list && !list.roots.length && !list.missingDevices?.length && <ArtState data-art-state="runs" art="receipt" title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</ArtState>}
+              {!list.roots.length && <MissingDevicesLine devices={list.missingDevices} />}
+              {!list.roots.length && !list.missingDevices?.length && <ArtState data-art-state="runs" art="receipt" title={t("empty.runs.title")} className="py-6">{t("empty.runs.hint")}</ArtState>}
               <ul className="contents">
-                {list?.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}
+                {list.roots.map((root) => <RunRow key={root.id} root={root} onOpen={() => setOpen({ id: root.id, at: root.startedAt })} />)}
               </ul>
-              {list?.next !== undefined && <NavRow drill={false} title={t("usage.page.more")} onClick={more} />}
+              {list.next !== undefined && <NavRow drill={false} title={t("usage.page.more")} onClick={more} />}
+              {moreError && <NoteRow tone="danger">{moreError}</NoteRow>}
             </RowsCard>
-          </section>
+          </section>}
         </>
       )}
-      <PlanUsage />
     </div>
   );
 }

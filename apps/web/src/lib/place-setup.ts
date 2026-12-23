@@ -54,9 +54,13 @@ export function pairingLink(address: string, code: string): { link: string } | {
   return withCode(url.origin, code);
 }
 
-export function thisComputerPage(): boolean {
+export function canAddOwnServer(): boolean {
   if (typeof window === "undefined" || window.duskDesktop?.remoteClient?.active) return false;
-  return !(window.duskDesktop?.app && window.duskDesktop.app.ownPage === false);
+  return Boolean(window.duskDesktop?.workspaces?.add) && window.duskDesktop?.app?.ownPage !== false;
+}
+
+export function pageIsOnThisComputer(): boolean {
+  return typeof window === "undefined" || LOOPBACK.has(window.location.hostname);
 }
 
 export function serverInstallCommand(version: string): string {

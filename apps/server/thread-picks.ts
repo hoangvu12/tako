@@ -35,7 +35,12 @@ export function addThreadMcpServer(botId: string, threadId: string, name: string
   servers.set(botId, threadId, [...new Set([...servers.of(botId, threadId), name])]);
 }
 
-export function withThreadMcp<Bot extends { id: string; mcpServers?: string[] }>(bot: Bot, threadId: string): Bot {
+export function withThreadMcp<Bot extends { id: string; mcpServers?: string[]; mcpServersOff?: string[] }>(bot: Bot, threadId: string): Bot {
   const added = servers.of(bot.id, threadId);
-  return added.length && bot.mcpServers ? { ...bot, mcpServers: [...new Set([...bot.mcpServers, ...added])] } : bot;
+  if (!added.length) return bot;
+  return {
+    ...bot,
+    ...(bot.mcpServers ? { mcpServers: [...new Set([...bot.mcpServers, ...added])] } : {}),
+    ...(bot.mcpServersOff ? { mcpServersOff: bot.mcpServersOff.filter((name) => !added.includes(name)) } : {}),
+  };
 }

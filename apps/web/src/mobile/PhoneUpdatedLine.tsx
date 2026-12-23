@@ -3,7 +3,6 @@
 // are the releases since the last ones this phone showed.
 import { useEffect, useState } from "react";
 import { PHONE_AREAS, loadReleases, notesForUpdate, updateToTell, updateTold, updatedThisLaunch, type Release } from "@/lib/release-notes";
-import { useAiConsent } from "./consent/AiConsent";
 import { usePlatform } from "./platform";
 import { WhatsNewPage } from "./sheets/UpdatesPage";
 
@@ -11,7 +10,6 @@ const RELEASE_KEY = "dusk-whats-new:phone-release";
 
 export function PhoneUpdatedLine() {
   const platform = usePlatform();
-  const consent = useAiConsent();
   const [notes, setNotes] = useState<Release[] | null>(null);
   useEffect(() => {
     const updated = updatedThisLaunch("phone", platform.appVersion);
@@ -32,6 +30,6 @@ export function PhoneUpdatedLine() {
     });
     return () => { active = false; };
   }, [platform.appVersion, platform.native]);
-  if (!notes || (consent && (consent.asking || !consent.consent))) return null;
+  if (!notes) return null;
   return <WhatsNewPage notes={notes} updatedTo={platform.appVersion} onClose={() => setNotes(null)} />;
 }

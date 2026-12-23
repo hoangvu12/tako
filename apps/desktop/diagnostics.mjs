@@ -267,10 +267,11 @@ export function buildDiagnosticsReport({
   configSummary = {},
   desktopLogTail,
   logTail,
+  usageLog = "",
   now = new Date().toISOString(),
 } = {}) {
   const lines = [];
-  lines.push("Takodachi diagnostics");
+  lines.push("Takodachi logs");
   lines.push(`Generated: ${now}`);
   lines.push("");
   lines.push("## App");
@@ -304,13 +305,16 @@ export function buildDiagnosticsReport({
     lines.push("(server log unavailable)");
   }
   lines.push("");
+  lines.push("## App actions, one JSON line each");
+  lines.push(usageLog.trim() || "(none recorded)");
+  lines.push("");
   return lines.join("\n");
 }
 
 export function diagnosticsFileName(date = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   return (
-    `duskbot-diagnostics-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
+    `takodachi-logs-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
     `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.txt`
   );
 }

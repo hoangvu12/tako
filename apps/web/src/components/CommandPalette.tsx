@@ -41,7 +41,7 @@ type PaletteEntry =
 
 const OPEN_EVENT = "dusk:open-command-palette";
 
-const IDLE_COMMANDS = new Set(["new-bot", "shortcuts", "settings-general", "settings-texting", "settings-computer", "settings-permissions"]);
+const IDLE_COMMANDS = new Set(["new-bot", "shortcuts", "settings-general", "settings-texting", "settings-computer"]);
 
 export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
@@ -180,7 +180,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     { id: "shortcuts", name: t("sidebar.menu.shortcuts"), detail: t("settings.w6.group.help"), also: t("palette.also.shortcuts"), icon: "keyboard", run: () => dispatch({ type: "toggleShortcuts", open: true }) },
     ...settingsCommands().map(({ target, ...command }): Command => ({ ...command, run: () => dispatch(openSettings(target)) })),
     ...(currentBot ? [{ id: "bot-settings", name: t("sidebar.grok.botSettings"), detail: currentBot.name, icon: "settings-gear" as const, run: () => openBotSettingsPage(dispatch, currentBot.id) }] : []),
-    { id: "connect-apps", name: t("sidebar.connectApps"), detail: t("palette.connectApps.detail"), also: t("palette.also.connectApps"), icon: "storefront", run: () => dispatch(settings("apps")) },
+    { id: "connect-apps", name: t("sidebar.connectApps"), detail: t("settings.hint.appsPage"), also: t("palette.also.connectApps"), icon: "storefront", run: () => dispatch(settings("apps")) },
     { id: "theme-system", name: t("palette.theme", { theme: t("settings.language.system") }), detail: appearance, also: t("palette.also.theme"), icon: "display", run: () => applySkinChoice("system") },
     { id: "theme-dark", name: t("palette.theme", { theme: t("settings.theme.dark") }), detail: appearance, also: t("palette.also.theme"), icon: "moon", run: () => applySkinChoice(THEME_SKINS.dark) },
     { id: "theme-light", name: t("palette.theme", { theme: t("settings.theme.light") }), detail: appearance, also: t("palette.also.theme"), icon: "sun", run: () => applySkinChoice(THEME_SKINS.light) },

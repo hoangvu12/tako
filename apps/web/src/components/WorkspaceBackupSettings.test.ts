@@ -61,11 +61,11 @@ describe("Settings full backups", () => {
     expect(html.match(/type="password"/g)).toBeNull();
     expect(html).toContain("Sign-ins and keys are left out");
     expect(html).toContain("can&#x27;t be recovered");
-    expect(html).not.toContain("Replace installation");
+    expect(html).not.toContain("Replace everything here");
     pill("Export full backup").props.onClick!();
     expect(render().html.match(/type="password"/g)).toHaveLength(2);
     const preview = renderToStaticMarkup(createElement(WorkspaceBackupSummaryView, { summary }));
-    for (const text of ["Validated backup", "0.1.71", "Bots", "Threads", "Messages", "Fixture warning", "External CLI sign-ins"]) expect(preview).toContain(text);
+    for (const text of ["In this backup", "0.1.71", "Bots", "Threads", "Messages", "1.2 KB", "Fixture warning", "External CLI sign-ins"]) expect(preview).toContain(text);
   });
 
   it("exports encrypted state by POST and downloads without putting the password in a URL or storage", async () => {
@@ -99,7 +99,7 @@ describe("Settings full backups", () => {
     expect(fixture.api.mock.calls[1]).toEqual(["/api/workspace-backup/upload", { method: "POST", headers: { "content-type": "application/octet-stream" }, body: file }]);
     expect(JSON.parse(fixture.api.mock.calls[2][1].body)).toEqual({ id: "upload-id", password: "correct horse battery" });
     const restore = () => dialogs()[0]!.props as unknown as { canSave: boolean; saveLabel: string };
-    expect(restore().saveLabel).toBe("Replace installation");
+    expect(restore().saveLabel).toBe("Replace everything here");
     expect(restore().canSave).toBe(false);
     const confirm = render().nodes.filter((node) => node.type === "input" && !node.props.type)[0];
     change(confirm, "replace"); expect(restore().canSave).toBe(false);
@@ -118,7 +118,7 @@ describe("Settings full backups", () => {
     fixture.api.mockResolvedValueOnce({ id: "upload" }).mockRejectedValueOnce(new Error("Wrong password"));
     void save(dialogs()[0]!); await flush();
     const html = render().html;
-    expect(html).toContain('role="alert"'); expect(html).toContain("Wrong password"); expect(html).not.toContain("Replace installation");
+    expect(html).toContain('role="alert"'); expect(html).toContain("Wrong password"); expect(html).not.toContain("Replace everything here");
   });
 
   it("reuploads the selected file if its upload or validated stage expires", async () => {
@@ -134,11 +134,11 @@ describe("Settings full backups", () => {
     change(render().nodes.find((node) => node.type === "input" && !node.props.type)!, "REPLACE");
     fixture.api.mockRejectedValueOnce(expired);
     void save(dialogs()[0]!); await flush();
-    expect(render().html).not.toContain("Validated backup");
+    expect(render().html).not.toContain("In this backup");
     fixture.api.mockResolvedValueOnce({ id: "upload-final" }).mockResolvedValueOnce({ id: "stage-final", summary });
     await validate();
     expect(fixture.api.mock.calls.filter(([path]) => path.endsWith("/upload"))).toHaveLength(3);
-    expect(render().html).toContain("Validated backup");
+    expect(render().html).toContain("In this backup");
   });
 
   it("does not restore client state before restart, then replaces only the initiating browser's allowlist", async () => {

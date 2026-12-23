@@ -11,7 +11,7 @@ import {
 } from "../../../../packages/shared/vault-contacts";
 import { askConfirm } from "./ConfirmDialog";
 import { Card, FormDialog, FormField, LabelAction, NavRow, NoteRow } from "./ListRows";
-import { mdSecondaryCls, RowIconButton, textFieldCls } from "./ui/GrokDialog";
+import { fieldLabelCls, mdSecondaryCls, RowIconButton, textFieldCls } from "./ui/GrokDialog";
 
 const CONTACTS = "/api/vault/contacts";
 
@@ -93,30 +93,30 @@ function ContactDialog({ contact, onSaved, onClose }: { contact: VaultContact | 
       onClose={onClose}
     >
       <FormField label={t("settings.vault.contacts.name")}>
-        <input data-autofocus data-contact-field="name" value={draft.name} maxLength={CONTACT_NAME_MAX} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={cn(textFieldCls, "bg-ink/[0.04]")} />
+        <input data-autofocus data-contact-field="name" value={draft.name} maxLength={CONTACT_NAME_MAX} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className={textFieldCls} />
       </FormField>
       <FormField label={t("settings.vault.contacts.relation")}>
         <input data-contact-field="relation" value={draft.relation} maxLength={CONTACT_NAME_MAX} placeholder={t("settings.vault.contacts.relationExample")}
-          onChange={(event) => setDraft({ ...draft, relation: event.target.value })} className={cn(textFieldCls, "bg-ink/[0.04]")} />
+          onChange={(event) => setDraft({ ...draft, relation: event.target.value })} className={textFieldCls} />
       </FormField>
       {FIELDS.map((field) => {
         const values = draft[LIST_OF[field]];
         const words = FIELD_WORDS[field];
         return (
           <fieldset key={field} data-contact-list={field} className="m-0 flex flex-col gap-1 border-0 p-0">
-            <legend className="mb-1 px-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary">{t(words.label)}</legend>
+            <legend className={cn(fieldLabelCls, "mb-1")}>{t(words.label)}</legend>
             {values.map((value, index) => (
               <div key={index} className="flex items-center gap-1">
                 <input data-contact-field={`${field}:${index}`} value={value} maxLength={CONTACT_VALUE_MAX}
                   type={field === "email" ? "email" : field === "phone" ? "tel" : "text"}
                   aria-label={`${t(words.label)} ${index + 1}`}
                   onChange={(event) => setValues(field, values.map((old, at) => at === index ? event.target.value : old))}
-                  className={cn(textFieldCls, "bg-ink/[0.04]")} />
+                  className={textFieldCls} />
                 <RowIconButton icon="close" label={t(words.remove)} onClick={() => setValues(field, values.filter((_, at) => at !== index))} />
               </div>
             ))}
             {values.length < CONTACT_VALUES_MAX && (
-              <div><LabelAction data-panel-action={`add-${field}`} onClick={() => setValues(field, [...values, ""])}>{t(words.add)}</LabelAction></div>
+              <div className="ps-1"><LabelAction data-panel-action={`add-${field}`} onClick={() => setValues(field, [...values, ""])}>{t(words.add)}</LabelAction></div>
             )}
           </fieldset>
         );

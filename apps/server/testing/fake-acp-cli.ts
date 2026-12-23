@@ -252,6 +252,8 @@ const dumpEnv = Object.fromEntries(
     "ANTHROPIC_API_KEY",
     "XAI_API_KEY",
     "GROK_AGENT",
+    "GROK_CLAUDE_MCPS_ENABLED",
+    "GROK_CURSOR_MCPS_ENABLED",
     "BOX_TOKEN",
     "DUSK_TTS_KEY",
     "DUSK_FISH_AUDIO_API_KEY",

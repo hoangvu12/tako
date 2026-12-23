@@ -305,7 +305,7 @@ describe("the Connect Apps window", () => {
 
     expect(await search()).toEqual(["Plugins", "Categories"]);
     await open({ kind: "yours" });
-    expect(dialog().textContent).not.toContain("invoice-chaser");
+    expect(dialog().textContent).not.toMatch(/invoice-chaser|skill/i);
     delete document.documentElement.dataset.mobileApp;
     await open({ kind: "yours" });
     expect(button("Open invoice-chaser"), "the computer keeps it").toBeDefined();

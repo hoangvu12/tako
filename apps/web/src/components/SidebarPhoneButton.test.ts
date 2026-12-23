@@ -106,7 +106,6 @@ describe("sidebar phone status", () => {
       type: "toggleAppSettings",
       open: true,
       section: "companion",
-      phonePairing: true,
     });
   });
 });

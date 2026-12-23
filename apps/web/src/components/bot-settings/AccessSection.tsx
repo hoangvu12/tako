@@ -7,12 +7,14 @@ import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
+import { useBotMcpServers } from "@/lib/own-mcp-servers";
 import { placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../../../packages/shared/thread-folder";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
+import { Card, NoteRow, pillCls, rowCls } from "../ListRows";
 import { Switch } from "../SettingsPrimitives";
+import { textAreaCls } from "../ui/GrokDialog";
 import { ProposalStatus } from "./ProposalStatus";
 import { ToolSelectionCard } from "./ToolSelectionCard";
 import { BotApiCard } from "./BotApiCard";
@@ -118,23 +120,9 @@ export function WorkingFolder({ bot }: { bot: Bot }) {
   );
 }
 
-/**
- * Absent list = all enabled; the first flip writes an explicit list so servers added later never silently reach this
- * bot.
- */
-export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpServers: string[] | null }) => void }) {
-  const { state, dispatch } = useStore();
-  const { servers: all, claudeCode, error, refresh } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
-  const mounted = new Set((servers ? mcpServersForBot(servers, bot.mcpServers, bot.id) : []).map((server) => server.name));
-  const usesAll = bot.mcpServers == null;
-
-  const toggle = (name: string) => {
-    if (!servers || bot.busy || error) return;
-    const current = usesAll ? servers.filter((server) => server.enabled).map((server) => server.name) : [...(bot.mcpServers ?? [])];
-    const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
-    patch({ mcpServers: next });
-  };
+export function McpServersCard({ bot, patch }: { bot: Bot; patch: Parameters<typeof useBotMcpServers>[1] }) {
+  const { dispatch } = useStore();
+  const { servers, error, refresh, locked, usesAll, useAll, alsoStartedByItsAi } = useBotMcpServers(bot, patch);
   const openPlugins = () => {
     dispatch({ type: "togglePlugins", open: true, surface: "mcp" });
   };
@@ -164,29 +152,30 @@ export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpS
           {servers.map((server) => (
             <div key={server.name} className="flex items-center justify-between gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[13px] text-ink">{mcpServerLabel(server)}</div>
-                {server.claudeCode && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpClaudeCode")}</div>}
-                {!server.enabled && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
-                {server.enabled && server.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
+                <div className="truncate font-mono text-[13px] text-ink">{server.name}</div>
+                {server.ownHint && <div className="text-[12px] text-ink-secondary">{server.ownHint}</div>}
+                {server.added?.enabled === false && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
+                {server.added?.enabled && server.added.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
               </div>
               <Switch
-                checked={mounted.has(server.name)}
-                disabled={!server.enabled || !!bot.busy || error}
-                aria-label={t("botAccess.mcpAllow", { name: mcpServerLabel(server) })}
-                onClick={() => toggle(server.name)}
+                checked={server.on}
+                disabled={server.locked}
+                aria-label={t("botAccess.mcpAllow", { name: server.name })}
+                onClick={server.toggle}
                 className="disabled:cursor-not-allowed"
               />
             </div>
           ))}
         </div>
       )}
+      {alsoStartedByItsAi && <p className="mt-2 text-[12px] text-ink-secondary">{alsoStartedByItsAi}</p>}
       <ToolBudgetLine botId={bot.id} busy={!!bot.busy} />
       <div className="mt-3 flex items-center gap-2">
         <button type="button" onClick={openPlugins} className="flex items-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover">
           <Plus size={14} /> {t("botAccess.mcpAdd")}
         </button>
         {!usesAll && servers && servers.length > 0 && (
-          <button type="button" disabled={!!bot.busy || error} onClick={() => { if (!bot.busy && !error) patch({ mcpServers: null }); }} className="rounded-lg px-2 py-2 text-[13px] text-ink-secondary hover:text-ink disabled:opacity-50">
+          <button type="button" disabled={locked} onClick={useAll} className="rounded-lg px-2 py-2 text-[13px] text-ink-secondary hover:text-ink disabled:opacity-50">
             {t("botAccess.mcpUseAll")}
           </button>
         )}
@@ -305,43 +294,34 @@ export function VpsAliasField({ bot }: { bot: Bot }) {
   };
   const value = draft ?? bot.vpsAlias ?? "";
   return (
-    <div className="mt-3 rounded-lg bg-inset p-3">
-      <div className="text-[13px] text-ink">{t("botAccess.cloud.server")}</div>
-      <div className="mt-0.5 text-[12px] text-ink-secondary">
-        {defaultAlias
-          ? t("botAccess.cloud.serverDefault", { alias: defaultAlias })
-          : t("botAccess.cloud.serverNoDefault")}
-      </div>
-      <form
-        className="mt-2 flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(value.trim() || null);
-        }}
-      >
-        <input
-          className={cn(inputCls, "font-mono text-[13px]")}
-          placeholder={defaultAlias || t("botAccess.cloud.serverPlaceholder")}
-          value={value}
-          aria-label={t("botAccess.cloud.server")}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <button
-          type="submit"
-          disabled={saving || draft === null}
-          className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+    <Card
+      label={t("botAccess.cloud.server")}
+      footnote={defaultAlias ? t("botAccess.cloud.serverDefault", { alias: defaultAlias }) : t("botAccess.cloud.serverNoDefault")}
+    >
+      <div className={rowCls}>
+        <form
+          className="flex min-w-0 flex-1 items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(value.trim() || null);
+          }}
         >
-          {t("botAccess.cloud.serverSave")}
-        </button>
-      </form>
-      {error && <div className="mt-2 text-[12px] text-danger">{error}</div>}
-      {notice && <div role="status" className="mt-2 break-words text-[12px] text-ink-secondary">{notice}</div>}
-    </div>
+          <input
+            className={cn(textAreaCls, "min-w-0 flex-1 border-0 bg-transparent px-0 font-mono focus:border-0!")}
+            placeholder={defaultAlias || t("botAccess.cloud.serverPlaceholder")}
+            value={value}
+            aria-label={t("botAccess.cloud.server")}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button type="submit" disabled={saving || draft === null} className={pillCls}>{t("botAccess.cloud.serverSave")}</button>
+        </form>
+      </div>
+      {error && <NoteRow tone="danger">{error}</NoteRow>}
+      {notice && <div role="status" className={cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary [overflow-wrap:anywhere]")}>{notice}</div>}
+    </Card>
   );
 }
 
-/** A saved bot's own server, offered wherever the person picks where it works: before any server is named the cloud row
- * cannot be chosen, so the field shows whatever the bot's place is. */
 export function BotServerField({ bot }: { bot: Bot }) {
   const { draft } = useBotEditor();
   if (draft || bot.yourAccess === "view") return null;

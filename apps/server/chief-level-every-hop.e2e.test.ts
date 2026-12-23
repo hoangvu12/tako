@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 
-// A Chief's level reached the teammate it handed work to and stopped there: Clive on Approve for me, Ada ran at auto,
+// A Chief's level reached the teammate it handed work to and stopped there: Clive on Decide for me, Ada ran at auto,
 // and the work Ada handed Bea ran at Ask ("default").
 it("carries a Chief's level down every hop it hands out, in threads, and never an ordinary bot's", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
@@ -38,7 +38,7 @@ it("carries a Chief's level down every hop it hands out, in threads, and never a
     const ada = (await cli("new-bot", "--name", "Ada", "--section", "Operations")).bot;
     const bea = (await cli("new-bot", "--name", "Bea", "--section", "Operations")).bot;
     const ola = (await cli("new-bot", "--name", "Ola", "--section", "Operations")).bot;
-    // The person put Clive, and Ola, an ordinary bot, on Approve for me; Ada and Bea on Ask, below the Full default.
+    // The person put Clive, and Ola, an ordinary bot, on Decide for me; Ada and Bea on Ask, below the Full default.
     for (const auto of [chief, ola]) await api("PATCH", `/api/bots/${auto.id}`, { approvalMode: "auto", acknowledgeLocalAuto: true, applyToAllThreads: true });
     for (const teammate of [ada, bea]) await api("PATCH", `/api/bots/${teammate.id}`, { approvalMode: "ask" });
 
@@ -62,10 +62,10 @@ it("carries a Chief's level down every hop it hands out, in threads, and never a
     expect(current.find(bot => bot.id === ada.id).approvalMode).toBe("ask");
     expect(current.find(bot => bot.id === bea.id).approvalMode).toBe("ask");
     expect(current.find(bot => bot.id === bea.id).tasks.find((task: any) => task.threadId === beaTurn.threadId).approvalMode ?? "ask").toBe("ask");
-    expect(await chips(adaTurn.threadId)).toEqual(["Approve for me: handed on by Clive, a Chief of Staff on Approve for me"]);
-    expect(await chips(beaTurn.threadId)).toEqual(["Approve for me: handed on by Ada, from Clive, a Chief of Staff on Approve for me"]);
+    expect(await chips(adaTurn.threadId)).toEqual(["Decide for me: handed on by Clive, a Chief of Staff on Decide for me"]);
+    expect(await chips(beaTurn.threadId)).toEqual(["Decide for me: handed on by Ada, from Clive, a Chief of Staff on Decide for me"]);
 
-    // Ola's own Approve for me came from the person, not a Chief: the work she hands Bea stays on Bea's level.
+    // Ola's own Decide for me came from the person, not a Chief: the work she hands Bea stays on Bea's level.
     plan(ola.id,
       { steps: [coordinate(bea.id, "ordinary-bea", "Run the check and report the result.")], reply: "Handed to Bea." },
       { reply: "Bea ran the check." });

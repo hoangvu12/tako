@@ -6,7 +6,6 @@ import {
   approvalModeOptionsFor,
   approvalModeSelectionRequiresLocalDesktop,
   shownApprovalMode,
-  simpleApprovalName,
 } from "@/lib/approval-mode-options";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -62,16 +61,14 @@ export function GoalToggle({ on, onToggle, compact = false }: { on: boolean; onT
 
 const check = <Check size={15} className="shrink-0 text-accent" aria-hidden="true" />;
 
-/** The thread's approval level: the level shown and its menu, the levels named as the bot panel names them. */
+/** The thread's approval level: the level shown and its menu. */
 function approvalMenu(choice: ApprovalChoice) {
   const trusted = choice.trustedModesAvailable ?? true;
   const mode = shownApprovalMode(choice.driverKind, approvalModeFor({ approvalMode: choice.approvalMode, autoApprove: choice.autoApprove }));
   const all = approvalModeOptions();
-  const shown = approvalModeOptionsFor(choice.driverKind).find((option) => option.mode === mode)
+  const current = approvalModeOptionsFor(choice.driverKind).find((option) => option.mode === mode)
     ?? all.find((option) => option.mode === mode)
     ?? all[0];
-  const name = (option: typeof shown) => simpleApprovalName(option.mode, choice.driverKind);
-  const current = { ...shown, label: name(shown), chip: name(shown) };
   const localOnly = approvalModeSelectionRequiresLocalDesktop(mode, trusted);
   return {
     current,
@@ -81,7 +78,7 @@ function approvalMenu(choice: ApprovalChoice) {
         const Icon = option.Icon;
         return {
           key: `approval:${option.mode}`,
-          label: name(option),
+          label: option.label,
           note: option.description,
           icon: <Icon size={16} />,
           active: option.mode === mode,
@@ -101,9 +98,9 @@ function approvalMenu(choice: ApprovalChoice) {
   };
 }
 
-/** The thread's approval level as a small pill that opens its choices: in the Simple composer while it is not the
- * default, and on the bot panel's Details. */
-export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice; quiet?: boolean }) {
+/** The thread's approval level as a small pill that opens its choices, in the composer while it differs from
+ * the bot's default. */
+export function ApprovalChip({ choice }: { choice: ApprovalChoice }) {
   const { current, note, items } = approvalMenu(choice);
   const CurrentIcon = current.Icon;
   return (
@@ -117,11 +114,11 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
           data-approval-chip={current.mode}
           className={cn(
             "flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] transition-colors",
-            open ? "bg-ink/[0.11] text-ink" : quiet ? "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink" : "bg-ink/[0.06] text-ink-secondary hover:bg-ink/[0.11] hover:text-ink",
+            open ? "bg-ink/[0.11] text-ink" : "bg-ink/[0.06] text-ink-secondary hover:bg-ink/[0.11] hover:text-ink",
           )}
         >
           <CurrentIcon size={14} aria-hidden="true" />
-          {current.chip}
+          {current.label}
         </span>
       )}
     />

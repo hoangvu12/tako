@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
 import { wakeSystemControls } from "@/lib/system-control";
-import { rowPrimaryCls, fieldLabelCls, footnoteCls, formBodyCls, formCloseCls, formHeaderCls, formSheetCls, formTitleCls, listCardCls, rowHintCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
+import { fieldLabelCls, footnoteCls, formBodyCls, formCloseCls, formHeaderCls, formSheetCls, formTitleCls, listCardCls, mdPrimaryCls, rowHintCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 import { RevealedText } from "./RevealedText";
 import { StaysOff } from "./OfflineDevice";
@@ -195,7 +195,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
                   className={cn(textFieldCls, "font-mono text-[12px] tracking-normal")} />
               </label>
               <div className="flex justify-end pt-1">
-                <button type="submit" disabled={Boolean(saving) || !command.trim() || !cwd.trim()} className={rowPrimaryCls}>
+                <button type="submit" disabled={Boolean(saving) || !command.trim() || !cwd.trim()} className={mdPrimaryCls}>
                   {t(saving === "add" ? "commandAllowlist.adding" : "commandAllowlist.add")}
                 </button>
               </div>

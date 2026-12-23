@@ -31,7 +31,6 @@ export function ApprovalModeSelector({
   wide = false,
   busy = false,
   trustedModesAvailable = true,
-  trustedModesNotice,
   onManageCommandAllowlist,
 }: {
   approvalMode?: ApprovalMode;
@@ -44,7 +43,6 @@ export function ApprovalModeSelector({
   wide?: boolean;
   busy?: boolean;
   trustedModesAvailable?: boolean;
-  trustedModesNotice?: string;
   onManageCommandAllowlist?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -104,7 +102,7 @@ export function ApprovalModeSelector({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t("approvalMode.triggerAria", { mode: current.label, provider: providerName })}
-        title={wide ? undefined : current.chip}
+        title={wide ? undefined : current.label}
         onClick={() => setOpen((value) => !value)}
         className={cn(
           wide
@@ -181,9 +179,9 @@ export function ApprovalModeSelector({
               );
             })}
             {!visibleOptions.some((option) => option.mode === "full") && allowlistAction}
-            {!trustedModesAvailable && (trustedModesNotice || driverKind === "codex" || requiresLocalDesktop) && (
+            {!trustedModesAvailable && (driverKind === "codex" || requiresLocalDesktop) && (
               <div className="px-2 py-1.5 text-[12px] leading-snug text-ink-tertiary">
-                {trustedModesNotice ?? t("approvalMode.customLocalOnlyDot")}
+                {t("approvalMode.customLocalOnlyDot")}
               </div>
             )}
           </div>

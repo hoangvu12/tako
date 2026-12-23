@@ -5,16 +5,21 @@ import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
 import { t } from "@/lib/i18n";
-import { addLogin, changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
+import { changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
+import { onePasswordSummary } from "@/lib/one-password-summary";
 import { relativeTime } from "@/lib/relative-time";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore } from "@/state/store";
+import { AddLoginDialog, ExactHostChoice } from "./AddLoginDialog";
+import { askConfirm } from "./ConfirmDialog";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { SavedSecretDialog, useSavedSecrets } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../packages/shared/saved-secrets";
-import { ItemRow, NavRow, NoteRow, SwitchRow } from "./ListRows";
+import { ItemRow, NavRow, NoteRow, OpenRow, SwitchRow } from "./ListRows";
 import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
-import { DialogPane, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
+import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
+import { SearchField } from "./ui/SearchField";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { Select } from "./Select";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
@@ -54,7 +59,7 @@ export function VaultNewItem() {
   const pick = (kind: VaultRequest["kind"]) => { setOpen(false); requestVault(kind); };
   const item = "relative flex min-h-[30px] w-full cursor-pointer items-center gap-2 px-3.5 py-1.5 text-start text-[13px] leading-[18px] text-ink before:pointer-events-none before:absolute before:inset-y-0 before:inset-x-1.5 before:rounded-[10px] hover:before:bg-ink/[0.06] focus-visible:outline-none focus-visible:before:bg-ink/[0.06]";
   return (
-    <div ref={root} className="relative" data-vault-new="">
+    <div ref={root} className="relative sm:-my-[3px]" data-vault-new="">
       <button type="button" aria-label={t("settings.vault.newItem")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
         className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-ink px-3 text-[13px] leading-[18px] text-app hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         {t("settings.vault.newItem")}<Icon name="chevron-down" size={12} />
@@ -76,35 +81,15 @@ function CheckRemove({ label, confirming, disabled, onPress }: { label: string; 
   return (
     <button type="button" data-vault-remove="" disabled={disabled} onClick={onPress}
       aria-label={confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.removeFor", { label })}
-      className={cn("me-1 inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default",
+      className={cn("relative inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default",
         confirming && "bg-danger text-danger-ink hover:bg-danger hover:text-danger-ink")}>
-      {confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.remove")}
+      <SteadyLabel words={[t("settings.secrets.removeConfirm"), t("settings.secrets.remove")]}>{confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.remove")}</SteadyLabel>
     </button>
   );
 }
 
 /** "needs checking", after a hint, for an item a bot's last use may have found wrong. */
 const checkTag = (marked: number | undefined) => marked === undefined ? null : <span className="text-danger" data-vault-needs-check=""> · {t("settings.vault.needsCheck")}</span>;
-
-/** One Vault item as Grok draws it: a 24px tile, the name, one grey line, a chevron; ink 6% on hover. */
-function VaultRow({ tile, title, hint, detail, onClick, disabled, label }: {
-  tile: ReactNode; title: ReactNode; hint: ReactNode; detail?: string; onClick?: () => void; disabled?: boolean; label?: string;
-}) {
-  const body = (
-    <>
-      <span aria-hidden="true" className="flex w-[30px] shrink-0 justify-center">{tile}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13px] font-medium leading-[18px] text-ink">{title}</span>
-        <span className="truncate text-[12px] leading-4 text-ink-secondary">{hint}</span>
-      </span>
-      {onClick && <Icon name="chevron-right" size={12} className="shrink-0 text-ink/[0.56]" />}
-    </>
-  );
-  const cls = "flex min-h-[50px] w-full items-center gap-3 rounded-md p-2 text-start";
-  return onClick
-    ? <button type="button" title={detail} aria-label={label} disabled={disabled} onClick={onClick} className={cn(cls, "cursor-pointer hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus disabled:cursor-default")}>{body}</button>
-    : <div title={detail} className={cls}>{body}</div>;
-}
 
 function KeyTile() {
   return <span className="flex size-6 items-center justify-center rounded-md border border-transparent bg-app text-ink/[0.68]"><Icon name="key" size={14} /></span>;
@@ -136,9 +121,6 @@ export function LoginsSettings() {
   const [onePassword, setOnePassword] = useState<OnePasswordStatus>({ connected: false });
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [site, setSite] = useState("");
-  const [addBots, setAddBots] = useState<LoginBots>("all");
-  const [addExact, setAddExact] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [editBots, setEditBots] = useState<LoginBots>("all");
   const [editExact, setEditExact] = useState(false);
@@ -147,7 +129,7 @@ export function LoginsSettings() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<VaultTab>("all");
   const [query, setQuery] = useState("");
-  const saved_secrets = useSavedSecrets(ownerOrAdmin === true);
+  const saved_secrets = useSavedSecrets();
   const [openSecret, setOpenSecret] = useState<SavedSecretSummary | null>(null);
   const [removingSecret, setRemovingSecret] = useState<string | null>(null);
   const [connectNonce, setConnectNonce] = useState(0);
@@ -158,6 +140,7 @@ export function LoginsSettings() {
   if (request && request.nonce !== seen) {
     setSeen(request.nonce);
     if (request.kind === "login") { setEditing(null); setDeleting(null); setAdding(true); }
+    else if (onePassword.connected) setTab("onepassword");
     else setConnectNonce(request.nonce);
   }
 
@@ -170,7 +153,8 @@ export function LoginsSettings() {
     }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.loadError"))); }
   };
-  useEffect(() => { if (ownerOrAdmin) void load(); }, [ownerOrAdmin]);
+  const loadAll = () => { void load(); void saved_secrets.load(); };
+  useEffect(() => { if (ownerOrAdmin !== false) loadAll(); }, [ownerOrAdmin]);
 
   if (ownerOrAdmin === false) {
     return <Card subtitle={t("settings.logins.adminOnly")} />;
@@ -232,33 +216,29 @@ export function LoginsSettings() {
   return (
     <>
       <section data-settings-block="logins" aria-label={t("settings.section.logins")} className="flex scroll-mt-4 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="tablist" aria-label={t("settings.section.logins")} className="flex items-center gap-1">
+        <div className="mb-0.5 flex flex-wrap items-center justify-between gap-2">
+          <div role="tablist" aria-label={t("settings.section.logins")} className="flex flex-wrap items-center gap-1">
             {tabs.map((entry) => (
               <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} data-vault-tab={entry.id} onClick={() => setTab(entry.id)}
                 className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:text-ink aria-selected:bg-ink/[0.06] aria-selected:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
-                {entry.label}<span className={cn("min-w-[1ch] text-ink/[0.56] tabular-nums", !ready && "invisible")}>{entry.count}</span>
+                {entry.label}<span className={cn("min-w-[1ch] text-ink/[0.56] tabular-nums", logins === null && "invisible")}>{entry.count}</span>
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:w-full">
             {!!copyPlaces?.length && !nothing && (
               <button type="button" data-vault-copy="" disabled={busy} onClick={() => setCopyOpen(true)}
                 className="inline-flex h-7 cursor-pointer items-center rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default">
                 {t("settings.vault.copyTo")}
               </button>
             )}
-            <label className="flex h-8 w-[160px] max-w-full items-center gap-2 rounded-full border border-transparent bg-ink/[0.04] ps-[7px] pe-2 text-ink-secondary">
-              <Icon name="search" size={14} />
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("settings.vault.search")} placeholder={t("settings.vault.search")}
-                className="h-full min-w-0 flex-1 border-0! bg-transparent p-0 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-secondary [&::-webkit-search-cancel-button]:hidden" />
-            </label>
+            <SearchField value={query} onChange={setQuery} label={t("settings.vault.search")} className="w-[180px] max-w-full max-sm:flex-1" />
           </div>
         </div>
         {nothing ? <ArtState data-art-state="vault" art="key" title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</ArtState> : <>
-          <div aria-busy={!ready || busy} className={SIMPLE_CARD}>
-            {ready && logins !== null && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
-            {ready && !!shown.length && (
+          {(logins !== null || !!shownSecrets.length) && <div aria-busy={busy} data-settings-rows="" className={SIMPLE_CARD}>
+            {logins !== null && shown.length + shownSecrets.length === 0 && <NoteRow>{words ? t("settings.vault.noMatch") : t("settings.vault.noneHere")}</NoteRow>}
+            {!!shown.length && (
               <ul className="flex flex-col" data-logins-list>
                 {shown.map((login) => {
                   const details = [t(SOURCE_KEYS[login.source]), botNames(login.bots),
@@ -267,79 +247,57 @@ export function LoginsSettings() {
                   const title = <span dir="ltr">{login.site}{login.hasTotp && <span className="font-normal text-ink-secondary"> · {t("settings.logins.twoFactor")}</span>}</span>;
                   const hint = <span dir="auto">{login.username || t("settings.logins.noUsername")}{hosts && <span data-login-hosts> · {hosts}</span>}{checkTag(login.needsCheck)}</span>;
                   return (
-                    <li key={login.id} className="flex items-center" data-login-row={login.site} data-login-detail={details}>
-                      <div className="min-w-0 flex-1">
-                        <VaultRow tile={<SiteTile site={login.site} />} title={title} hint={hint} detail={details}
-                          {...(login.source === "1password" ? {} : { onClick: () => startEdit(login), disabled: busy, label: t("settings.logins.changeFor", { site: login.site }) })} />
-                      </div>
+                    <OpenRow as="li" key={login.id} data-login-row={login.site} data-login-detail={details} leading={<SiteTile site={login.site} />} title={title} hint={hint} tooltip={details}
+                      {...(login.source === "1password" ? {} : { onOpen: () => startEdit(login), disabled: busy, label: t("settings.logins.changeFor", { site: login.site }) })}>
                       {login.needsCheck !== undefined && login.source !== "1password" &&
                         <CheckRemove label={login.site} confirming={deleting === login.id && !editing} disabled={busy} onPress={() => { setEditing(null); void remove(login.id); }} />}
-                    </li>
+                    </OpenRow>
                   );
                 })}
               </ul>
             )}
-            {ready && !!shownSecrets.length && (
+            {!!shownSecrets.length && (
               <ul className="flex flex-col" data-saved-secrets="">
                 {shownSecrets.map((secret) => (
-                  <li key={secret.id} className="flex items-center" data-saved-secret={secret.label}>
-                    <div className="min-w-0 flex-1">
-                      <VaultRow tile={<KeyTile />} title={secret.label} hint={<>{secretHint(secret)}{checkTag(secret.needsCheck)}</>} onClick={() => setOpenSecret(secret)} label={secret.label} />
-                    </div>
+                  <OpenRow as="li" key={secret.id} data-saved-secret={secret.label} leading={<KeyTile />} title={secret.label} hint={<>{secretHint(secret)}{checkTag(secret.needsCheck)}</>} onOpen={() => setOpenSecret(secret)} label={secret.label}>
                     {secret.needsCheck !== undefined && <CheckRemove label={secret.label} confirming={removingSecret === secret.id} disabled={busy} onPress={() => void removeSecret(secret)} />}
-                  </li>
+                  </OpenRow>
                 ))}
               </ul>
             )}
-          </div>
-          <p data-settings-footnote="" className="-mt-2 px-2 text-[12px] leading-4 text-ink/[0.56]">{t("settings.vault.footnote")}</p>
+          </div>}
+          <p data-settings-footnote="" className="mt-0! px-2 text-[12px] leading-4 text-ink/[0.56]">{t("settings.vault.footnote")}</p>
         </>}
         {(error ?? saved_secrets.error) && (
-          <div className="flex items-center justify-between gap-2 px-3">
+          <div className="flex items-center justify-between gap-2 px-3.5">
             <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error ?? saved_secrets.error}</p>
-            {logins === null && error && <button type="button" className="ui-button shrink-0" onClick={() => void load()}>{t("common.tryAgain")}</button>}
+            {logins === null && error && <button type="button" className="ui-button shrink-0" onClick={loadAll}>{t("common.tryAgain")}</button>}
           </div>
         )}
       </section>
       <AnimatePresence>{openSecret && <SavedSecretDialog key="saved-secret" secret={openSecret} hint={secretHint(openSecret)} onClose={() => setOpenSecret(null)}
         onRemove={async () => { await saved_secrets.remove(openSecret); setOpenSecret(null); }} />}</AnimatePresence>
-      <AnimatePresence>{adding && loginForm(t("settings.logins.add"), () => setAdding(false),
-        <LoginForm site={{ value: site, onChange: setSite }} compact submitLabel={t("settings.logins.save")} autoFocus
-          onCancel={() => setAdding(false)}
-          onSubmit={async (fields) => {
-            await addLogin(site, fields, addBots, addExact);
-            setAdding(false);
-            setSite("");
-            setAddBots("all");
-            setAddExact(false);
-            await load();
-          }}>
-          <ExactHostChoice checked={addExact} onChange={setAddExact} label={t("settings.logins.exactHost")} />
-          <LoginBotPicker value={addBots} onChange={setAddBots} bots={bots} />
-        </LoginForm>,
-      )}</AnimatePresence>
+      <AnimatePresence>{adding && <AddLoginDialog bots={bots} onAdded={load} onClose={() => setAdding(false)} />}</AnimatePresence>
       <AnimatePresence>{editingLogin && loginForm(editingLogin.site, () => setEditing(null),
-        <>
-          <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
-            onCancel={() => setEditing(null)}
-            onSubmit={async (fields) => {
-              await changeLogin(editingLogin.id, { password: fields.password, totp: fields.totp, removeTotp, bots: editBots, ...(editExact === editingLogin.exactHost ? {} : { exactHost: editExact }) });
-              setEditing(null);
-              await load();
-            }}>
-            {editingLogin.hasTotp && <div className="-mx-2"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
-            <ExactHostChoice checked={editExact} onChange={setEditExact}
-              label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
-            <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
-          </LoginForm>
-          <div className="mt-3 flex justify-start">
+        <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
+          onCancel={() => setEditing(null)}
+          remove={(
             <button type="button" className={cn(mdSecondaryCls, deleting === editingLogin.id && "bg-danger text-danger-ink enabled:hover:bg-danger")} disabled={busy}
               onClick={() => void remove(editingLogin.id)}
               aria-label={deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.deleteFor", { site: editingLogin.site })}>
               {deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.delete")}
             </button>
-          </div>
-        </>,
+          )}
+          onSubmit={async (fields) => {
+            await changeLogin(editingLogin.id, { password: fields.password, totp: fields.totp, removeTotp, bots: editBots, ...(editExact === editingLogin.exactHost ? {} : { exactHost: editExact }) });
+            setEditing(null);
+            await load();
+          }}>
+          {editingLogin.hasTotp && <div className="-mx-2.5"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
+          <ExactHostChoice checked={editExact} onChange={setEditExact}
+            label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
+          <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
+        </LoginForm>,
       )}</AnimatePresence>
       <OnePasswordConnection status={onePassword} disabled={logins === null} bots={bots} botNames={botNames} openNonce={connectNonce}
         onChange={async (next) => { setOnePassword(next); await load(); }} />
@@ -431,19 +389,19 @@ function VaultCopyDialog({
     }
   };
 
-  const row = "flex min-w-0 items-center gap-2 text-[13px] text-ink";
+  const row = "flex min-w-0 items-center gap-2 px-2.5 text-[13px] text-ink";
   return (
     <DialogPane.Provider value={false}>
       <GrokDialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
         <div className="flex flex-col gap-4" data-vault-copy-dialog="">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-ink-secondary">{t("settings.vault.copyWhere")}</span>
+            <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
             <Select variant="quiet" value={dest} onChange={(event) => setDest(event.target.value)} disabled={busy || !!done} data-vault-copy-dest="">
               {places.map((place) => <option key={place.key} value={place.key}>{place.label}</option>)}
             </Select>
           </label>
           <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
-            <legend className="mb-1 px-0 text-[12px] font-medium text-ink-secondary">{t("settings.vault.copyItems")}</legend>
+            <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
             <div className={cn("flex flex-col gap-1.5", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
               {logins.map((login) => (
                 <label key={login.id} className={row}>
@@ -466,9 +424,9 @@ function VaultCopyDialog({
               )}
             </div>
           </fieldset>
-          {botsThere.length > 0 && <LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} />}
-          {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
-          {done && <p role="status" className="m-0 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
+          {botsThere.length > 0 && <div className="px-2.5"><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></div>}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
+          {done && <p role="status" className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className={mdSecondaryCls} onClick={onClose}>{done ? t("common.done") : t("common.cancel")}</button>
             {!done && (
@@ -488,15 +446,6 @@ function signInHostsLine(login: LoginSummary): string | null {
   if (login.exactHost) return t("settings.logins.onlyOn", { hosts: login.hosts.join(", ") });
   const elsewhere = login.hosts.filter((host) => host !== login.site);
   return elsewhere.length ? t("settings.logins.signsInOn", { hosts: elsewhere.join(", ") }) : null;
-}
-
-function ExactHostChoice({ checked, onChange, label }: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
-  return (
-    <label className="flex items-start gap-2 text-[13px] leading-[18px] text-ink">
-      <input type="checkbox" name="exactHost" className="mt-[2px]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      {label}
-    </label>
-  );
 }
 
 function VaultAccess({ vault, bots, botNames, disabled, onChange }: {
@@ -519,7 +468,7 @@ function VaultAccess({ vault, bots, botNames, disabled, onChange }: {
   };
   return (
     <li className="flex flex-col" data-vault={vault.title}>
-      <NavRow title={vault.title} hint={t("settings.logins.onePassword.vaultUse", { count: String(vault.items), who: botNames(vault.bots) })}
+      <NavRow title={vault.title} hint={t(vault.items === 1 ? "settings.logins.onePassword.vaultUse.one" : "settings.logins.onePassword.vaultUse", { count: String(vault.items), who: botNames(vault.bots) })}
         disabled={disabled || busy} aria-expanded={editing} aria-label={t("settings.logins.onePassword.changeVault", { vault: vault.title })}
         onClick={() => { setValue(vault.bots); setEditing(!editing); }} />
       {editing && (
@@ -550,7 +499,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
   const [error, setError] = useState<string | null>(null);
   // New item → 1Password opens the token dialog; nothing about 1Password shows until it is connected.
   const [seenNonce, setSeenNonce] = useState(openNonce);
-  if (openNonce !== seenNonce) { setSeenNonce(openNonce); if (!status.connected) setConnecting(true); }
+  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setConnecting(true); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {
     if (busy) return;
     setBusy(kind);
@@ -558,6 +507,14 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
     try { await onChange(await work()); if (kind === "connect") { setToken(""); setConnecting(false); } }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.onePassword.error"))); }
     finally { setBusy(null); }
+  };
+  const disconnect = async () => {
+    const sure = await askConfirm({
+      title: t("settings.logins.onePassword.disconnectTitle"),
+      body: t("settings.logins.onePassword.disconnectBody"),
+      confirmLabel: t("settings.logins.onePassword.disconnect"),
+    });
+    if (sure) await run("disconnect", disconnectOnePassword);
   };
   const connect = (event: FormEvent) => {
     event.preventDefault();
@@ -571,7 +528,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
             onChange={(event) => setToken(event.target.value)} disabled={disabled || busy !== null}
             aria-label={t("settings.logins.onePassword.token")} placeholder={t("settings.logins.onePassword.token")}
             className={textFieldCls} />
-          {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className={mdSecondaryCls} onClick={() => setConnecting(false)}>{t("common.cancel")}</button>
             <button type="submit" className={mdPrimaryCls} disabled={disabled || busy !== null || !token.trim()}>
@@ -589,7 +546,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
         <SettingsRows>
           <>
               <ItemRow title={t("settings.logins.onePassword.title")}
-                hint={t("settings.logins.onePassword.connected", { vaults: (status.vaults ?? []).map((vault) => vault.title).join(", ") || "-", count: String(status.items ?? 0) })} />
+                hint={onePasswordSummary(status)} />
               {status.error && <NoteRow tone="danger">{status.error}</NoteRow>}
               {!!status.vaults?.length && (
                 <ul className="flex flex-col" aria-label={t("settings.logins.onePassword.vaults")}>
@@ -598,10 +555,10 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
               )}
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
                 value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", refreshOnePassword)} />
-              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void run("disconnect", disconnectOnePassword)} />
+              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
           </>
         </SettingsRows>
-        {error && !connecting && <p role="alert" className="mt-2 px-3 text-[12px] leading-4 text-danger">{error}</p>}
+        {error && !connecting && <p role="alert" className="mt-2 px-3.5 text-[12px] leading-4 text-danger">{error}</p>}
       </section>
     </SettingsGroup>
   );

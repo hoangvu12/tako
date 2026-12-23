@@ -16,17 +16,20 @@ import {
   type RemoteVoiceProvider,
 } from "@/lib/local-voice";
 import { t } from "@/lib/i18n";
+import { modelsPageHere } from "@/lib/open-settings";
 import { useOwnConfigSaver } from "@/lib/config-saver";
 import { useOtherDevice } from "@/lib/other-device";
 import { cn } from "@/lib/cn";
 import { voiceKeyDraftValue, type VoiceKeyDraft } from "@/lib/voice-key-draft";
 import { VoicePicker, type PickerVoice } from "./VoicePicker";
 import { SettingRow, SettingsGroup, SettingsRows, SIMPLE_BUTTONS, Switch } from "./SettingsPrimitives";
+import { textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { SettingsSelect } from "./SettingsSelect";
 import { KeysLink } from "./keys/KeysLink";
 import { friendlyError } from "@/lib/plain-error";
 
-const FIELD = "h-[30px] w-[150px] min-w-0 rounded-lg border-0 bg-ink/[0.06] px-2.5 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary hover:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const FIELD = cn(textFieldCls, "w-[150px]");
 const SAMPLE = "Morning. Overnight the tests went green, and I left two notes for you in the thread.";
 const FISH_MODELS = [
   { value: "s2.1-pro", label: "voice.fish.modelPro" },
@@ -287,7 +290,7 @@ export function VoiceSettings({
     ...PROVIDERS.map((option) => ({ value: option.value, label: option.label() })),
   ];
   const voiceHint = selectedDescription && !searchable ? selectedDescription : t("voice.description");
-  const saveLabel = (busy: boolean) => (busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save"));
+  const saveLabel = (busy: boolean) => <SteadyLabel words={[t("common.save")]}>{busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save")}</SteadyLabel>;
 
   return (
     <div data-settings-look="simple" className={cn("flex flex-col gap-7", SIMPLE_BUTTONS)}>
@@ -337,7 +340,7 @@ export function VoiceSettings({
                   {other && <span className="block">{t("voice.keyKeptHere", { device: other.name })}</span>}
                 </>}
               >
-                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
+                <form className="flex items-center gap-2 [&_.ui-button]:h-8!" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
                   <input
                     type="password"
                     value={key}
@@ -367,21 +370,21 @@ export function VoiceSettings({
           {provider === "xai" && (
             <SettingRow
               title={t("voice.providerKey", { provider: "Grok" })}
-              subtitle={hostConfigured ? t("voice.grok.ready") : <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></>}
+              subtitle={hostConfigured ? t("voice.grok.ready") : modelsPageHere() ? <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></> : t("voice.keyOnBotsComputer", { service: "xAI" })}
             >{null}</SettingRow>
           )}
 
           {provider === "openai" && (
             <SettingRow
               title={t("voice.providerKey", { provider: "OpenAI" })}
-              subtitle={hostConfigured ? t("voice.openai.ready") : <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></>}
+              subtitle={hostConfigured ? t("voice.openai.ready") : modelsPageHere() ? <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></> : t("voice.keyOnBotsComputer", { service: "OpenAI" })}
             >{null}</SettingRow>
           )}
 
           {!workspaceConfigurationLocked && provider === "chatterbox" && (
             <>
               <SettingRow title={t("voice.chatterboxServer")} subtitle={configured ? t("common.saved") : undefined}>
-                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void saveServer(); }}>
+                <form className="flex items-center gap-2 [&_.ui-button]:h-8!" onSubmit={(e) => { e.preventDefault(); void saveServer(); }}>
                   <input
                     type="url"
                     value={serverUrl}
@@ -513,7 +516,7 @@ export function VoiceSettings({
             />
           </SettingRow>
         </SettingsRows>
-        {error && <div role="alert" className="px-3 text-[12px] leading-4 text-danger">{error}</div>}
+        {error && <div role="alert" className="px-3.5 text-[12px] leading-4 text-danger">{error}</div>}
       </SettingsGroup>
     </div>
   );

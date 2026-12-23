@@ -129,7 +129,7 @@ export function deciderSavePatch(
     next.jobs = { ...current?.jobs, ...patch.jobs };
   }
   if (next.enabled === true && !saving && !ownAfter && !fallbackHere) {
-    return { ok: false, error: "Save a Vercel AI Gateway, OpenRouter, Jev or Cloudflare Workers AI key before turning on fast decisions." };
+    return { ok: false, error: "Save a Jev, OpenRouter or Vercel AI Gateway key before turning on fast decisions." };
   }
   return { ok: true, patch: next };
 }

@@ -9,11 +9,11 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { ClaudeSignIn } from "./ClaudeSignIn";
 import { DeviceSignIn, deviceSignInProvider } from "./DeviceSignIn";
 import { ChatGptPlanStatus } from "./ChatGptPlanStatus";
-import { EngineCard, engineReady, providerName, type EngineCardSummary } from "./EngineLibrary";
+import { EngineCard, engineReady } from "./EngineLibrary";
 import { CommandRow, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
 import { MENU_SHEET } from "./menu-recipe";
 import { useMenuMotion } from "./MenuMotion";
-import { Card as RowsCard, FormDialog, FormField, NavRow, rowCls } from "./ListRows";
+import { Card as RowsCard, FormDialog, FormField, NavRow, RowMark, rowCls } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -35,10 +35,7 @@ function accountState(instance: InstanceInfo): AccountState {
   return instance.snapshot.authenticated === true ? "signedIn" : instance.snapshot.authenticated === false ? "signedOut" : "unknown";
 }
 
-const COPY: Record<AccountGroup, Record<"title" | "add", LocaleKey>> = {
-  claude: { title: "accounts.claude", add: "accounts.addClaude" },
-  chatgpt: { title: "accounts.chatgpt", add: "accounts.addChatgpt" },
-};
+const ADD_ACCOUNT: Record<AccountGroup, LocaleKey> = { claude: "accounts.addClaude", chatgpt: "accounts.addChatgpt" };
 
 /** What an account's menu offers. Only accounts added here can be removed; each provider's first account stays. */
 export function accountActions(group: AccountGroup, instance: InstanceInfo): { signOut: boolean; remove: boolean } {
@@ -62,22 +59,6 @@ export function accountInUse(
 /** Ready while any account can run a turn: the same rule a single provider card uses. */
 export function accountsReady(accounts: InstanceInfo[]): boolean {
   return accounts.some(engineReady);
-}
-
-function summaryFor(group: AccountGroup, accounts: InstanceInfo[]): EngineCardSummary {
-  const signedIn = accounts.filter((instance) => accountState(instance) === "signedIn");
-  const ready = accountsReady(accounts);
-  const installed = accounts.some((instance) => instance.snapshot.state === "available");
-  const subtitle = accounts.length > 1
-    ? t("accounts.count", { count: String(accounts.length), signedIn: String(signedIn.length) })
-    : signedIn[0]?.snapshot.account?.email ?? providerName(accounts[0]!);
-  return {
-    title: t(COPY[group].title),
-    subtitle,
-    ready,
-    status: ready ? t("onboarding.engines.ready") : installed ? t("model.signInRequired") : t("onboarding.engines.needsSetup"),
-    action: ready ? t("engines.library.manage") : installed ? t("accounts.signIn") : t("engines.library.setup"),
-  };
 }
 
 function AccountMenu({ group, instance, onRename }: { group: AccountGroup; instance: InstanceInfo; onRename: () => void }) {
@@ -132,7 +113,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
       </button>}
       <button type="button" onClick={() => setOpen((value) => !value)} disabled={busy} aria-haspopup="menu" aria-expanded={open}
         aria-label={t("accounts.menu", { name: instance.displayName })}
-        className="flex size-8 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-control hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
+        className="-me-2 flex size-8 items-center justify-center rounded-lg text-ink-secondary outline-none hover:bg-control hover:text-ink focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <MoreHorizontal size={16} />}
       </button>
       {menu.shown && (
@@ -217,8 +198,8 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
 
   return (
     <li data-account={instance.instanceId} data-account-state={state} className={cn(rowCls, "flex-col items-stretch gap-1.5")}>
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", state === "signedIn" ? "bg-success" : state === "signedOut" ? "bg-warning" : "bg-ink-tertiary")} />
+      <div className="flex min-w-0 items-center gap-[var(--row-gap,8px)]">
+        <RowMark><span className={cn("size-1.5 rounded-full", state === "signedIn" ? "bg-success" : state === "signedOut" ? "bg-warning" : "bg-ink-tertiary")} /></RowMark>
         <div className="min-w-0 flex-1">
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink" title={instance.displayName}>{instance.displayName}</div>
           <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary" title={detail}>{detail}</div>
@@ -232,7 +213,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
       </div>
       <AnimatePresence>{renaming && <RenameForm key="rename-form" instance={instance} onDone={() => setRenaming(false)} />}</AnimatePresence>
       {signingIn && (
-        <div className="ps-4">
+        <div className="ps-[calc(24px+var(--row-gap,8px))]">
           {group === "claude"
             ? <>
               <ClaudeSignIn instanceId={instance.instanceId} autoStart onDone={onSignInDone} />
@@ -243,7 +224,7 @@ function AccountRow({ group, instance, signingIn, onSignIn, onSignInDone }: {
         </div>
       )}
       {group === "chatgpt" && state === "signedIn" && instance.snapshot.chatgptPlan && (
-        <div className="ps-4"><ChatGptPlanStatus instanceId={instance.instanceId} welcome={false} /></div>
+        <div className="ps-[calc(24px+var(--row-gap,8px))]"><ChatGptPlanStatus instanceId={instance.instanceId} welcome={false} /></div>
       )}
     </li>
   );
@@ -314,13 +295,13 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
 }
 
 /** One card for a provider's accounts: who is signed in, one button for whoever is not, and one way to add another. */
-export function AccountsCard({ group, accounts, advanced, bare = false }: { group: AccountGroup; accounts: InstanceInfo[]; advanced?: ReactNode; bare?: boolean }) {
+export function AccountsCard({ group, accounts, advanced }: { group: AccountGroup; accounts: InstanceInfo[]; advanced?: ReactNode }) {
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const primary = accounts[0]!;
   const installed = accounts.some((instance) => instance.snapshot.state === "available");
   return (
-    <EngineCard instance={primary} summary={summaryFor(group, accounts)} bare={bare}>
-      {!installed ? <EngineSetup instance={primary} unframed rows={bare} /> : (
+    <EngineCard instance={primary}>
+      {!installed ? <EngineSetup instance={primary} unframed rows /> : (
         <RowsCard>
           <ul data-accounts={group} className="contents">
             {accounts.map((instance) => (
@@ -330,7 +311,7 @@ export function AccountsCard({ group, accounts, advanced, bare = false }: { grou
                 onSignInDone={() => setSigningIn((current) => current === instance.instanceId ? null : current)} />
             ))}
           </ul>
-          {!primary.snapshot.authenticationUnavailableReason && <AddAccount label={t(COPY[group].add)} endpoint={`/api/instances/${group}-accounts`} folder={group === "claude"} onAdded={setSigningIn} />}
+          {!primary.snapshot.authenticationUnavailableReason && <AddAccount label={t(ADD_ACCOUNT[group])} endpoint={`/api/instances/${group}-accounts`} folder={group === "claude"} onAdded={setSigningIn} />}
         </RowsCard>
       )}
       {(primary.snapshot.update || primary.snapshot.warning) && (

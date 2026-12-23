@@ -20,7 +20,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 
 const { ShareBotButton } = await import("./ShareBotButton");
 const { ShareBotDialog } = await import("./ShareBotDialog");
-const { hasSharedPeople } = await import("./access");
 const { setTeamPeople } = await import("@/state/team-people");
 const { ChatShareMenu } = await import("../ChatMoreMenu");
 const { DefaultBotSettings } = await import("../NewBotDialog");
@@ -92,12 +91,6 @@ describe("taking people off a bot that is already shared", () => {
     dialog({ ...shared, access: { everyone: "chat", people: {} } });
     expect(document.querySelector('input[role="combobox"]')).toBeNull();
     expect(document.querySelector("[data-share-general='chat']")).not.toBeNull();
-  });
-
-  it("keeps the Bot access pane on only while someone is still added to a bot", () => {
-    expect(hasSharedPeople([payroll])).toBe(false);
-    expect(hasSharedPeople([shared])).toBe(true);
-    expect(hasSharedPeople([{ ...shared, hidden: true }])).toBe(false);
   });
 
   it("draws no Share button in the panel for a team bot", () => {
