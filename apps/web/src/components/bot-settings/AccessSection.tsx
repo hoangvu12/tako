@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { browserUnavailableReason } from "@/lib/feature-flags";
 import { ChevronDown, ChevronRight, FolderOpen, Plus } from "../../icons";
 
-import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf } from "@/lib/device-api";
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 import { cn } from "@/lib/cn";

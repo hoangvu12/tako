@@ -1,6 +1,7 @@
 import type { Dispatch } from "react";
 
-import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf } from "@/lib/device-api";
 import { useOtherDevice } from "@/lib/other-device";
 import { putConfig } from "@/lib/sealed-send";
 import type { ConfigStatus } from "@/state/config-status";

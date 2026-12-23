@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { activeLocale } from "@/lib/i18n";
-import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf } from "@/lib/device-api";
 import { api } from "@/state/api";
 import type { BotFiles, BotFilesCleaned, BotFilesReport } from "../../../../packages/shared/storage-api";
 
