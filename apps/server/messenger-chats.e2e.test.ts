@@ -179,7 +179,7 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
 
   const lastWritten = () => (JSON.parse(readFileSync(join(bot.server.dataDir, "bots.json"), "utf8")) as BotRecord[]).find((one) => one.id === bot.id)!.tasks!
     .filter((task) => task.askedAt !== undefined).map((task) => task.threadId);
-  await soon(lastWritten).toContain(bot.threadId);
+  await soon(() => lastWritten().includes(bot.threadId)).toEqual(true);
   expect(lastWritten()).not.toContain(group!.threadId);
 }, 120_000);
 
