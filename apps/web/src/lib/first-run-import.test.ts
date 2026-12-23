@@ -133,7 +133,7 @@ describe("bringing the chosen in", () => {
       moved: [], unreadable: [], failed: ["Pip"] } }]);
     const finds = localFinds(plan(app("Grok Bot", ["Ada", "Fen", "Pip"])), null, { now: NOW });
     await bringChosen(finds, { dispatch: vi.fn(), firstBotId: "dusk", client: { detect: vi.fn(), apply: vi.fn() } });
-    expect(bringRunNow()).toMatchObject({ kind: "done", known: 13, line: "Your bots now know 13 things about you. Also brought in 2 bots, 3 skills, and 3 paused routines. Some of it couldn't come in. Try again from settings → general → import." });
+    expect(bringRunNow()).toMatchObject({ kind: "done", known: 13, line: "Your bots now know 13 things about you. Also brought in 2 bots, 3 skills, and 3 paused routines. Some of it couldn't come in. Try again from settings → general → bring in from other apps." });
     await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/dusk/import-note", expect.anything()));
     const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/dusk/import-note")![1].body);
     expect(note, "Priya's name once, not once per bot; Pip failed, so what it knew didn't come").toMatchObject({ facts: 3, skills: 3, memories: 10, routines: 3 });
@@ -169,7 +169,7 @@ describe("bringing the chosen in", () => {
     const apply = vi.fn(async () => { throw new Error("offline"); });
     f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
     await bringChosen(localFinds(plan(app("OpenClaw", ["Atlas"])), DETECTION, { now: NOW }), { dispatch: vi.fn(), firstBotId: null, client: { detect: vi.fn(), apply } });
-    expect(bringRunNow()).toMatchObject({ kind: "done", failed: true, line: "Brought in 1 bot. Some of it couldn't come in. Try again from settings → general → import." });
+    expect(bringRunNow()).toMatchObject({ kind: "done", failed: true, line: "Brought in 1 bot. Some of it couldn't come in. Try again from settings → general → bring in from other apps." });
     expect(bringRunNow(), "a failed find stays one to import again").toMatchObject({ brought: [] });
   });
 

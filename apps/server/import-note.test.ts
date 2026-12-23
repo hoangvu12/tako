@@ -32,7 +32,7 @@ describe("the first bot's note after a bring-in", () => {
     expect(importNoteText({ from: ["Grok Bot"], bots: ["Kiln"], partial: true })).toMatch(/The end of your notes was cut off\. Ask for the rest and paste it here too\. Ask me about any of it\.$/);
     expect(importNoteText({ from: ["Claude"], joined: 2 })).toContain("\n- 2 bots already here, with more of what they knew\n");
     expect(importNoteText({ from: ["Grok Bot"], nothingNew: true })).toBe("Nothing new from Grok Bot: it was all here already.");
-    expect(importNoteText({ from: ["Grok Bot"], nothingNew: true, failed: true })).toBe("A few things couldn't come in. Try again from settings → general → import.");
+    expect(importNoteText({ from: ["Grok Bot"], nothingNew: true, failed: true })).toBe("A few things couldn't come in. Try again from settings → general → bring in from other apps.");
   });
 
   it("says where facts that didn't fit in About me went", () => {

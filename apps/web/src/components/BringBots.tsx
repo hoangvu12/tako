@@ -10,15 +10,18 @@ import { api, useStore } from "@/state/store";
 export function useBotMove(options: { look?: boolean; downloads?: boolean; ms?: number } = {}) {
   const { state } = useStore();
   const [plan, setPlan] = useState<BotMovePlan | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
   const bots = useRef(state.bots);
   bots.current = state.bots;
 
   const look = useCallback(async () => {
+    setPlan(null);
     const [found, servers] = await Promise.all([
       lookForOtherBots(options.ms, { downloads: options.downloads !== false }),
       api<{ servers?: Array<{ name: string }> }>("/api/mcp/servers", { timeoutMs: options.ms ?? BOTS_LOOK_TIME_BOX_MS }).then((answer) => answer.servers ?? [], () => []),
     ]);
     const next = planBotMove(found, { bots: bots.current, servers: new Set(servers.map((server) => server.name)), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    setIncomplete(found.incomplete);
     setPlan(next);
     return next;
   }, [options.downloads, options.ms]);
@@ -27,5 +30,5 @@ export function useBotMove(options: { look?: boolean; downloads?: boolean; ms?: 
     if (options.look !== false) void look();
   }, [look, options.look]);
 
-  return { plan, look };
+  return { plan, incomplete, look };
 }
