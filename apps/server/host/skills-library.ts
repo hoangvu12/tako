@@ -12,7 +12,7 @@ import {
   setImportedSkillEnabled, type ImportedSkillView, type SkillTurnEngine,
 } from "../imported-skills.ts";
 import { bm25Ranker } from "../mcp-directory.ts";
-import { nativeSkillListing, nativeSkills, readNativeSkillFile, type NativeSkill } from "../native-skills.ts";
+import { nativeSkillListing, nativeSkills, readNativeSkillFile } from "../native-skills.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { librarySkillDirectory, skillsLibraryRoot, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, skillPages, skillsLibraryEnabled, type BundledSkill } from "../skill-library.ts";
 import {
@@ -26,7 +26,7 @@ import {
   updateSharedLearnedSkill,
   type ShareBot,
 } from "../skill-share.ts";
-import { setSkillOff, borrowedSkillOffFor, chosenSkills } from "../skill-choices.ts";
+import { setSkillOff, borrowedSkillOffFor } from "../skill-choices.ts";
 import { skillCurator } from "../skill-curator.ts";
 import { skillIndexBlock } from "../skill-index.ts";
 import { enabledSkillFiles, listSkills, readSkillFile, readSkillReferences, resolveBotSkills, setSkillEnabled, skillsSystemPrompt, type SkillListing } from "../skills.ts";
@@ -179,12 +179,6 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
   const importsFor = (bot: BotRecord, assigned: readonly string[] | undefined, instance: TurnInstance | undefined): ImportedSkillView[] =>
     importedSkillsFor(bot.id, new Set(resolveBotSkills(bot.id, assigned).map((skill) => skill.name)),
       nativeSkillFolders(engineOf(instance), { claudeUserSkills: deps.claudeUserSkills() }));
-
-  const chosenButHiddenFromModel = (bot: BotRecord, threadId: string | undefined, instance: TurnInstance | undefined, taken: ReadonlySet<string>): NativeSkill[] => {
-    const chosen = chosenSkills(bot.id);
-    if (!chosen.size) return [];
-    return nativesFor(bot, threadId, instance).filter((skill) => skill.hiddenFromModel && chosen.has(skill.name) && !taken.has(skill.name));
-  };
 
   /** The folder a thread's turns run in, as the store pins it on its first turn; null for a thread pinned to none. */
   const threadFolder = (bot: BotRecord, threadId: string): string | null => {
@@ -365,10 +359,8 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
     skillsIndex(bot: BotRecord, threadId: string | undefined, instance?: TurnInstance): string {
       const assigned = threadId === undefined ? (skillsLibraryEnabled(cfg) ? bot.assignedSkills ?? [] : undefined) : conversationSkills(bot, threadId);
       const reading = readingFor(instance);
-      const imports = importsFor(bot, assigned, instance);
-      const taken = new Set([...resolveBotSkills(bot.id, assigned), ...imports].map((skill) => skill.name));
       return onDemandSkillLines(bot, threadId) + skillsSystemPrompt(bot.id, assigned, threadId === undefined ? undefined : conversationStartedAt(threadId), reading) +
-        importedSkillsPrompt([...imports, ...chosenButHiddenFromModel(bot, threadId, instance, taken)], reading, usesOf(bot.id)) + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId));
+        importedSkillsPrompt(importsFor(bot, assigned, instance), reading, usesOf(bot.id)) + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId));
     },
 
     async readSkillTool(bot: BotRecord, threadId: string, request: { name?: string; file?: string; query?: string }): Promise<{ text: string; isError?: true }> {
