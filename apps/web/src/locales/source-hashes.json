@@ -5604,11 +5604,11 @@
       "settings.vault.footnote": "e6df170878d78b1dbe0d94f7a72061e2720973db0096cfeb012f5d2051e95587",
       "settings.hint.desktops": "850e3bf24be09f582344d9eddbc7cd6815e3a0ab76e8a3ab5d25625097761415",
       "settings.hint.profiles": "c5ce664238f74b3a675522247ad7825083384bcd33ca4ade874b3a5715257437",
-      "settings.elsewhere.intro": "1bd6ce3b5adc88b602ff8c74dcc30a6d834baf7469c6ae08bae4985a6c9c46c4",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.code": "70eaa2f7a48999cef5ad2b1797c4978fe913ce04ddfbabfd40c10a156cbfa649",
       "settings.elsewhere.codeHint": "2e875aa1daeda00e6100b97c6a54557b4d76d08af7bff9c491c43ef6e1190499",
       "settings.elsewhere.codeLive": "cd047baeb0bef3be78f6c6bdcbd2cc37878637dd3a753ab4a806c03f129a6cde",
-      "settings.elsewhere.noAddress": "38a91ef38c7d9ad14a9acd0ca3ce48ef687449c4ae4a095a6a8368225f48b3d9",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.elsewhere.copy": "e21f935f11d7e966dbbae78da9daa378fe8142a14e7c0cd7434183005faa6c5c",
       "settings.elsewhere.connectHint": "7024cf41f4584e83055e55ae719b1713e8e4d75b610fd79e206aba8a32720eb1",
       "settings.hint.elsewhere": "bcca66f0805ea14e2432839189796952118221a1d1b4b1481c7802c5c31765e3",
@@ -7628,7 +7628,8 @@
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "tokenApps.gmail.work": "5e9d60ee10b489676923db967fd287187a6f9bd7cd99c4e39d40e7349857569f",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
-      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3"
+      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -13247,11 +13248,11 @@
       "settings.vault.footnote": "e6df170878d78b1dbe0d94f7a72061e2720973db0096cfeb012f5d2051e95587",
       "settings.hint.desktops": "850e3bf24be09f582344d9eddbc7cd6815e3a0ab76e8a3ab5d25625097761415",
       "settings.hint.profiles": "c5ce664238f74b3a675522247ad7825083384bcd33ca4ade874b3a5715257437",
-      "settings.elsewhere.intro": "1bd6ce3b5adc88b602ff8c74dcc30a6d834baf7469c6ae08bae4985a6c9c46c4",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
       "settings.elsewhere.code": "70eaa2f7a48999cef5ad2b1797c4978fe913ce04ddfbabfd40c10a156cbfa649",
       "settings.elsewhere.codeHint": "2e875aa1daeda00e6100b97c6a54557b4d76d08af7bff9c491c43ef6e1190499",
       "settings.elsewhere.codeLive": "cd047baeb0bef3be78f6c6bdcbd2cc37878637dd3a753ab4a806c03f129a6cde",
-      "settings.elsewhere.noAddress": "38a91ef38c7d9ad14a9acd0ca3ce48ef687449c4ae4a095a6a8368225f48b3d9",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.elsewhere.copy": "e21f935f11d7e966dbbae78da9daa378fe8142a14e7c0cd7434183005faa6c5c",
       "settings.elsewhere.connectHint": "7024cf41f4584e83055e55ae719b1713e8e4d75b610fd79e206aba8a32720eb1",
       "settings.hint.elsewhere": "bcca66f0805ea14e2432839189796952118221a1d1b4b1481c7802c5c31765e3",
@@ -15155,7 +15156,8 @@
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "tokenApps.gmail.work": "5e9d60ee10b489676923db967fd287187a6f9bd7cd99c4e39d40e7349857569f",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
-      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3"
+      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17765,6 +17767,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "hi": {
@@ -20374,6 +20379,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "it": {
@@ -25086,6 +25094,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "ja": {
@@ -29948,6 +29959,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "ko": {
@@ -35165,6 +35179,9 @@
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "pl": {
@@ -40003,6 +40020,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "pt-br": {
@@ -44738,6 +44758,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "ru": {
@@ -49583,6 +49606,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "tr": {
@@ -53666,6 +53692,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "uk": {
@@ -56542,6 +56571,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "vi": {
@@ -60625,6 +60657,9 @@
       "connectedWorkspaces.switchError": "3c1e913a59f91f58de0a7793510f906cf282418dc56f3b2324b9af9243c675a5",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
       "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.phone.open": "c99f0b51ec9954c743ff4fe6c7dab3b74a5496a4b17f703a58045e4b48b2e6c8"
     },
     "zh": {
@@ -66083,8 +66118,8 @@
       "settings.elsewhere.codeLive": "cd047baeb0bef3be78f6c6bdcbd2cc37878637dd3a753ab4a806c03f129a6cde",
       "settings.elsewhere.connectHint": "7024cf41f4584e83055e55ae719b1713e8e4d75b610fd79e206aba8a32720eb1",
       "settings.elsewhere.copy": "e21f935f11d7e966dbbae78da9daa378fe8142a14e7c0cd7434183005faa6c5c",
-      "settings.elsewhere.intro": "1bd6ce3b5adc88b602ff8c74dcc30a6d834baf7469c6ae08bae4985a6c9c46c4",
-      "settings.elsewhere.noAddress": "38a91ef38c7d9ad14a9acd0ca3ce48ef687449c4ae4a095a6a8368225f48b3d9",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.experimental.shareSkills": "5f8b0c02c465af488275c80aeb10b6bce70a0e58ff6bb0ddb18c706ab618abee",
       "settings.experimental.shareSkillsAria": "c2c783a761631956e3296ad68ea81b486ae86771d2d85096a75e2a70cd11185c",
       "settings.grok.account.copied": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
@@ -66661,7 +66696,8 @@
       "chat.suggestedRoutine.title": "dca6889a1b73c07d66fe56d814aecd4b0fe8ab7f291aa21b719713ace2540383",
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
-      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3"
+      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -70753,8 +70789,8 @@
       "settings.elsewhere.codeLive": "cd047baeb0bef3be78f6c6bdcbd2cc37878637dd3a753ab4a806c03f129a6cde",
       "settings.elsewhere.connectHint": "7024cf41f4584e83055e55ae719b1713e8e4d75b610fd79e206aba8a32720eb1",
       "settings.elsewhere.copy": "e21f935f11d7e966dbbae78da9daa378fe8142a14e7c0cd7434183005faa6c5c",
-      "settings.elsewhere.intro": "1bd6ce3b5adc88b602ff8c74dcc30a6d834baf7469c6ae08bae4985a6c9c46c4",
-      "settings.elsewhere.noAddress": "38a91ef38c7d9ad14a9acd0ca3ce48ef687449c4ae4a095a6a8368225f48b3d9",
+      "settings.elsewhere.intro": "7bbffe9c4a5a2beae11c1eef09e80c93c614902cbaa2c4b2ea362dd2d058a959",
+      "settings.elsewhere.noAddress": "a5f56e6ae072f870ef35744f1285ae0900d3b874f3263240dc47ddc034363a39",
       "settings.experimental.newBrowser": "d976dfbc5034b2f1fcf38c0655daaf020d9eba042560d0126ae9c323243937a6",
       "settings.experimental.newBrowserAria": "fcdb8171543d7ab519bf7e4a888909eff00b6b68dfaf124969ff755d33219d08",
       "settings.experimental.shareSkills": "5f8b0c02c465af488275c80aeb10b6bce70a0e58ff6bb0ddb18c706ab618abee",
@@ -71528,7 +71564,8 @@
       "chat.suggestedRoutine.title": "dca6889a1b73c07d66fe56d814aecd4b0fe8ab7f291aa21b719713ace2540383",
       "chat.suggestedRoutine.dismiss": "48845bff334a50a59aaecf499f28a7a24c3b4b891b8b18a9f1169ad8e8a6b261",
       "settings.logins.onePassword.disconnectTitle": "281ff8be7bc718d548488c9c3664e900c14db0fd4f46d6fce0a01fc6825d14a9",
-      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3"
+      "settings.logins.onePassword.disconnectBody": "82023b0bbb4b27b56676f87a112767f53853fd62599050858fc8c1fcc2a852e3",
+      "settings.devices.alwaysOnHint": "a9f04b8c89c01674560b483b916fb509da2e418aaf1cab7159619e097031ab3b"
     }
   }
 }
