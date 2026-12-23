@@ -1,16 +1,20 @@
 import { t } from "@/lib/i18n";
+import { hasOwnComputer } from "@/lib/place";
 import { useStore, type Bot } from "@/state/store";
 
 export interface SurfaceOpener { label: string; open: () => void }
 
-export function useSurfaceOpener(bot: Pick<Bot, "id" | "name">) {
+export function useSurfaceOpener(bot: Bot) {
   const { state, dispatch } = useStore();
   if (!state.rightSide) return null;
-  return (surface: "browser" | "computer"): SurfaceOpener => surface === "browser" ? {
-    label: t("chat.openBrowser", { name: bot.name }),
-    open: () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id } }),
-  } : {
-    label: t("chat.openComputer", { name: bot.name }),
-    open: () => dispatch({ type: "openTab", tab: { kind: "computer", botId: bot.id, wake: true } }),
+  return (surface: "browser" | "computer"): SurfaceOpener | undefined => {
+    if (surface === "browser") return {
+      label: t("chat.openBrowser", { name: bot.name }),
+      open: () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id } }),
+    };
+    if (hasOwnComputer(bot, state.config)) return {
+      label: t("chat.openComputer", { name: bot.name }),
+      open: () => dispatch({ type: "openTab", tab: { kind: "computer", botId: bot.id, wake: true } }),
+    };
   };
 }
