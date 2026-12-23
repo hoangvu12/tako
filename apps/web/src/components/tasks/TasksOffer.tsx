@@ -6,10 +6,12 @@ import { ListChecks } from "../../icons";
 import { OfferRow } from "../right-side/offers";
 
 export function TasksOffer() {
+  return useOwnerOrAdmin() === true && <TasksRow />;
+}
+
+function TasksRow() {
   const { state, dispatch } = useStore();
-  const mayReadTasks = useOwnerOrAdmin() !== false;
   const { tasks } = useTrackedTasks();
-  if (!mayReadTasks) return null;
   const count = jobsForReview(jobsOf(state.bots, tasks ?? [])).length;
   return (
     <OfferRow kind="tasks" icon={<ListChecks size={16} aria-hidden="true" />} title={t("side.tab.tasks")} note={count ? t("tasks.forReview", { count }) : undefined}
