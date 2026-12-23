@@ -1,6 +1,7 @@
 {
   "updates.updated": "Оновлено до {version}",
   "updates.rolledBack": "Оновлення скасовано, нічого не втрачено",
+  "connectedWorkspaces.switchError": "Не вдалося перемкнутися. Спробуйте ще раз.",
   "voice.gemini.keyPlaceholder": "Вставте свій API-ключ Google AI Studio",
   "voice.gemini.model": "Модель синтезу мовлення Gemini",
   "keys.label.geminiTts": "API-ключ синтезу мовлення Gemini",

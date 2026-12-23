@@ -1,6 +1,7 @@
 {
   "updates.updated": "Atualizado para {version}",
   "updates.rolledBack": "Atualização desfeita, nada foi perdido",
+  "connectedWorkspaces.switchError": "Não foi possível trocar. Tente novamente.",
   "voice.gemini.keyPlaceholder": "Cole sua chave de API do Google AI Studio",
   "voice.gemini.model": "Modelo de voz do Gemini",
   "keys.label.geminiTts": "Chave de API de voz do Gemini",

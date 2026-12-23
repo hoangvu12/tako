@@ -1,6 +1,7 @@
 {
   "updates.updated": "{version} पर अपडेट किया गया",
   "updates.rolledBack": "अपडेट वापस लिया गया, कुछ भी नहीं खोया",
+  "connectedWorkspaces.switchError": "स्विच नहीं हो सका। फिर से कोशिश करें।",
   "voice.gemini.keyPlaceholder": "अपनी Google AI Studio API कुंजी पेस्ट करें",
   "voice.gemini.model": "Gemini वाक् मॉडल",
   "keys.label.geminiTts": "Gemini वाक् API कुंजी",

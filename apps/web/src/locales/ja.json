@@ -1,6 +1,7 @@
 {
   "updates.updated": "{version} に更新しました",
   "updates.rolledBack": "更新を元に戻しました。失われたものはありません",
+  "connectedWorkspaces.switchError": "切り替えられませんでした。もう一度お試しください。",
   "voice.gemini.keyPlaceholder": "Google AI Studio の API キーを貼り付け",
   "voice.gemini.model": "Gemini 音声合成モデル",
   "keys.label.geminiTts": "Gemini 音声合成 API キー",

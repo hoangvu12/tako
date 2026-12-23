@@ -18,7 +18,7 @@
   "connectedWorkspaces.switchTitle": "切換到 {name}？",
   "connectedWorkspaces.switchBody": "應用程式將在那裡重新啟動。正在執行的回合會停止。",
   "connectedWorkspaces.switchAction": "切換",
-  "connectedWorkspaces.switchError": "無法切換環境。請重試。",
+  "connectedWorkspaces.switchError": "無法切換。請重試。",
   "connectedWorkspaces.forgetName": "移除 {name}",
   "connectedWorkspaces.forgetError": "無法移除該環境。請重試。",
   "connectedWorkspaces.createError": "無法建立環境。請檢查資料夾，然後重試。",

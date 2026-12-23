@@ -264,7 +264,7 @@ describe("Settings → General → Appearance", () => {
     expect(local).toContain("Use your bots from your phone or another computer.");
     expect(local).not.toContain("Your servers");
     fixture.section = "computer";
-    vi.stubGlobal("window", { duskDesktop: { workspaces: {} } });
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, duskDesktop: { workspaces: {} } });
     expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');
   });
 });

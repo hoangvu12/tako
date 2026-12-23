@@ -1,6 +1,7 @@
 {
   "updates.updated": "Zaktualizowano do {version}",
   "updates.rolledBack": "Aktualizacja wycofana, nic nie zginęło",
+  "connectedWorkspaces.switchError": "Nie udało się przełączyć. Spróbuj ponownie.",
   "voice.gemini.keyPlaceholder": "Wklej swój klucz API Google AI Studio",
   "voice.gemini.model": "Model syntezy mowy Gemini",
   "keys.label.geminiTts": "Klucz API syntezy mowy Gemini",

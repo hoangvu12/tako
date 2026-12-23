@@ -40,7 +40,7 @@
   "connectedWorkspaces.switchTitle": "Zu {name} wechseln?",
   "connectedWorkspaces.switchBody": "Die App startet dort neu. Laufende Durchläufe werden beendet.",
   "connectedWorkspaces.switchAction": "Wechseln",
-  "connectedWorkspaces.switchError": "Die Umgebung konnte nicht gewechselt werden. Versuch es erneut.",
+  "connectedWorkspaces.switchError": "Wechseln nicht möglich. Versuch es erneut.",
   "connectedWorkspaces.forgetName": "{name} vergessen",
   "connectedWorkspaces.forgetError": "Die Umgebung konnte nicht vergessen werden. Versuch es erneut.",
   "connectedWorkspaces.createError": "Die Umgebung konnte nicht erstellt werden. Prüfe den Datenordner und versuch es dann erneut.",

@@ -33,8 +33,8 @@ import { EnginesSettings, enginePageOf } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { LocalComputerSection } from "./LocalComputerSection";
-import { ADD_PLACE_PAGE, CLOUD_SETUP_PAGE, PHONE_ADVANCED_PAGE, PRIVATE_SETUP_PAGE } from "./settings-page-ids";
-import { AddPlacePage, isAddPlacePage } from "./AddPlaceSettings";
+import { CLOUD_SETUP_PAGE, PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE, PRIVATE_SETUP_PAGE } from "./settings-page-ids";
+import { AddOwnServerPage } from "./AddPlaceSettings";
 import { CloudDesktopKeys } from "./keys/KeysPage";
 import { WorkspacesGroup } from "./WorkspacesSettings";
 import { DevicesGroup } from "./DevicesSettings";
@@ -253,12 +253,12 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const browserOffered = builtInBrowserOffered(useStore().state.config);
   if (at === "computers" || at === PRIVATE_SETUP_PAGE) return <div data-settings-block="computer" className="flex flex-col gap-5"><AdminOnly><LocalComputerSection /></AdminOnly></div>;
   if (at === CLOUD_SETUP_PAGE) return <AdminOnly><CloudDesktopKeys /></AdminOnly>;
-  if (isAddPlacePage(at)) return <AddPlacePage />;
+  if (at === PLACE_SERVER_PAGE) return <AddOwnServerPage />;
   if (at === "elsewhere") return <div data-settings-block="remote" className="flex flex-col gap-5">{remoteAccess.elsewhere}</div>;
   const elsewhere = has("companion") || has("desktopWorkspaces");
   return (
     <>
-      <WorkspacesGroup onAdd={() => sub.open(ADD_PLACE_PAGE, t("placeSetup.title"))} />
+      {remoteAccess.client ?? <WorkspacesGroup onAdd={() => sub.open(PLACE_SERVER_PAGE, t("placeSetup.server"))} />}
       <DevicesGroup />
       <HomeGroup />
       <ComputersGroup />

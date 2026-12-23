@@ -40,7 +40,7 @@
   "connectedWorkspaces.switchTitle": "Switch to {name}?",
   "connectedWorkspaces.switchBody": "The app restarts there. Running turns stop.",
   "connectedWorkspaces.switchAction": "Switch",
-  "connectedWorkspaces.switchError": "Couldn't switch environments. Try again.",
+  "connectedWorkspaces.switchError": "Couldn't switch. Try again.",
   "connectedWorkspaces.forgetName": "Forget {name}",
   "connectedWorkspaces.forgetError": "Couldn't forget the environment. Try again.",
   "connectedWorkspaces.createError": "Couldn't create the environment. Check the data folder, then try again.",

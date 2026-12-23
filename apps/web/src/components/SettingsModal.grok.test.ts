@@ -61,7 +61,7 @@ beforeEach(() => {
   fixture.advancedMode = false;
   // these drawings are of the phone app offered; one test hides it
   vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-  vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {} } });
+  vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { environments: {} } });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
   setLocale("en");
 });
@@ -227,11 +227,20 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
-    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
     expect(groups(open("general"))).toEqual(["How it looks", "Notifications"]);
     expect(current(open("looks"))).toBe("general");
     expect(current(open("engines"))).toBe("general");
+  });
+
+  it("shows a paired remote client the computer it is connected to, in place of where its own bots live", () => {
+    expect(groups(open("computer"))).toContain("Where your bots live");
+    expect(markers(open("computer"))).not.toContain("remoteClient");
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
+    expect(current(open("desktopWorkspaces"))).toBe("computer");
+    expect(markers(open("desktopWorkspaces"))).toContain("remoteClient");
+    expect(groups(open("desktopWorkspaces"))).not.toContain("Where your bots live");
   });
 
   it("keeps the built-in browser's switch on Computer while it is off, where this server has one", () => {

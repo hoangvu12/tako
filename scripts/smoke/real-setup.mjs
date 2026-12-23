@@ -241,8 +241,6 @@ async function main() {
     await openSettings();
     await click("computer", { scope: "[role=dialog]" });
     await clickSelector('[data-settings-open="add-workspace"]');
-    await waitFor(`Boolean(document.querySelector('[data-settings-block="add-place"]'))`, "the add-a-place page");
-    await clickSelector('[data-settings-open="add-own-server"]');
     await waitFor(`Boolean(document.querySelector('[data-settings-block="add-place-server"]'))`, "the add-a-server sheet");
     // the page slides in: judge it once it has settled
     await sleep(1500);

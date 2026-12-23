@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
-import { thisComputerPage } from "@/lib/place-setup";
+import { canAddOwnServer, pageIsOnThisComputer } from "@/lib/place-setup";
 import { Plus, Trash2 } from "../icons";
 import { askConfirm } from "./ConfirmDialog";
 import { openServerMenu, useWorkspacePlace } from "./DesktopWorkspaceSwitcher";
@@ -23,7 +23,7 @@ export function placeTitle(name: string, kind: string): string {
 export const KIND_ICON: Record<RailPlace["kind"], IconName> = { computer: "laptop", server: "server" };
 
 export function currentKind(current: { local?: boolean } | null): RailPlace["kind"] {
-  return !current || current.local ? "computer" : "server";
+  return (current ? current.local : pageIsOnThisComputer()) ? "computer" : "server";
 }
 
 function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onOpen: () => void; onRemove?: () => void; busy: boolean }) {
@@ -109,7 +109,7 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
           <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}
             onRemove={place.forget ? () => void remove(place) : undefined} />
         ))}
-        {thisComputerPage() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
+        {canAddOwnServer() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
         {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}
       </SettingsRows>
     </SettingsGroup>

@@ -30,15 +30,16 @@ async function addRow(desktop: unknown) {
   return { shown: Boolean(row), onAdd };
 }
 
-it("offers adding a server of one's own on this computer's own page, as before", async () => {
-  const { shown, onAdd } = await addRow({ app: { version: "1", ownPage: true }, workspaces: {} });
+it("offers adding a server of one's own on this computer's own page", async () => {
+  const { shown, onAdd } = await addRow({ app: { version: "1", ownPage: true }, workspaces: { add: vi.fn() } });
   expect(shown).toBe(true);
   expect(onAdd).toHaveBeenCalledTimes(1);
 });
 
-it("leaves the row out entirely in a server window and in a remote client", async () => {
-  expect((await addRow({ app: { version: "1", ownPage: false }, workspaces: {} })).shown).toBe(false);
-  expect((await addRow({ app: { version: "1", ownPage: true }, remoteClient: { active: true } })).shown).toBe(false);
+it("leaves the row out entirely in a server window, in a remote client and in a browser, which can't add one", async () => {
+  expect((await addRow({ app: { version: "1", ownPage: false }, workspaces: { add: vi.fn() } })).shown).toBe(false);
+  expect((await addRow({ app: { version: "1", ownPage: true }, workspaces: { add: vi.fn() }, remoteClient: { active: true } })).shown).toBe(false);
+  expect((await addRow(undefined)).shown).toBe(false);
 });
 
 async function serverWindow(open: (id: string) => Promise<void>, menu: () => Promise<void>) {

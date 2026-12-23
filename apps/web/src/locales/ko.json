@@ -20,7 +20,7 @@
   "connectedWorkspaces.create": "만들기",
   "connectedWorkspaces.switchTo": "{name}(으)로 전환",
   "connectedWorkspaces.switchConfirm": "{name}(으)로 전환할까요? 앱이 해당 환경으로 다시 시작되고, 실행 중인 턴은 중지돼요.",
-  "connectedWorkspaces.switchError": "전환하지 못했어요.",
+  "connectedWorkspaces.switchError": "전환하지 못했어요. 다시 시도하세요.",
   "connectedWorkspaces.forgetName": "{name} 목록에서 제거",
   "connectedWorkspaces.forgetError": "환경을 목록에서 제거하지 못했어요.",
   "connectedWorkspaces.createError": "환경을 만들지 못했어요.",

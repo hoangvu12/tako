@@ -40,7 +40,7 @@
   "connectedWorkspaces.switchTitle": "¿Cambiar a {name}?",
   "connectedWorkspaces.switchBody": "La app se reinicia allí. Los turnos en curso se detienen.",
   "connectedWorkspaces.switchAction": "Cambiar",
-  "connectedWorkspaces.switchError": "No se pudo cambiar de entorno. Inténtalo de nuevo.",
+  "connectedWorkspaces.switchError": "No se pudo cambiar. Inténtalo de nuevo.",
   "connectedWorkspaces.forgetName": "Olvidar {name}",
   "connectedWorkspaces.forgetError": "No se pudo olvidar el entorno. Inténtalo de nuevo.",
   "connectedWorkspaces.createError": "No se pudo crear el entorno. Revisa la carpeta de datos e inténtalo de nuevo.",
