@@ -63,6 +63,8 @@ it("tracks a thread's job from launch to review, keeps the thread from writing m
     expect((await tracked()).find((task) => task.title === "Long build")?.status).toBe("canceled");
 
     expect((await api(`/api/bots/${planner.id}/tracked-tasks/PLA-1/finish`, "POST")).task).toMatchObject({ status: "done" });
+    const again = await fetch(`${session.info.url}/api/bots/${planner.id}/tracked-tasks/PLA-1/finish`, { method: "POST" });
+    expect([again.status, await again.json()]).toEqual([409, expect.objectContaining({ notForReview: true })]);
     expect(turns().some((turn) => turn.unplanned)).toBe(false);
   } finally {
     await session.close();

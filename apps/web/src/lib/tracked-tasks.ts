@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
-import { TRACKED_TASKS_FRAME, type TrackedTaskView } from "../../../../packages/shared/tracked-task-view";
-import { api } from "@/state/api";
+import { TRACKED_TASKS_FRAME, type NotForReview, type TrackedTaskView } from "../../../../packages/shared/tracked-task-view";
+import { api, ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { listenLiveFrames } from "./live-events";
 
@@ -15,14 +15,18 @@ let unlisten: (() => void) | null = null;
 const listeners = new Set<() => void>();
 const LIST_CHANGED: ReadonlySet<string> = new Set([TRACKED_TASKS_FRAME, "lists.stale"]);
 
+function show(next: Read): void {
+  read = next;
+  for (const listener of listeners) listener();
+}
+
 export function loadTrackedTasks(): Promise<void> {
   if (loading) { changedWhileLoading = true; return loading; }
   loading = api<{ tasks: TrackedTaskView[] } & MissingDevices>("/api/tracked-tasks")
-    .then(({ tasks, missingDevices = [] }) => { read = { tasks, missing: missingDevices, failed: false }; })
-    .catch(() => { read = { ...read, failed: true }; })
+    .then(({ tasks, missingDevices = [] }) => show({ tasks, missing: missingDevices, failed: false }))
+    .catch(() => show({ ...read, failed: true }))
     .finally(() => {
       loading = null;
-      for (const listener of listeners) listener();
       if (changedWhileLoading) { changedWhileLoading = false; void loadTrackedTasks(); }
     });
   return loading;
@@ -45,9 +49,16 @@ export function useTrackedTasks(): Read {
 }
 
 export async function finishTrackedTask({ botId, key }: TrackedTaskView): Promise<void> {
-  await api(`/api/bots/${encodeURIComponent(botId)}/tracked-tasks/${key}/finish`, { method: "POST" });
-  await loadTrackedTasks();
+  try {
+    const { task } = await api<{ task: TrackedTaskView }>(`/api/bots/${encodeURIComponent(botId)}/tracked-tasks/${key}/finish`, { method: "POST" });
+    show({ ...read, tasks: read.tasks?.map((one) => (one.botId === botId && one.key === key ? task : one)) ?? null });
+  } catch (error) {
+    if (!isNotForReview(error)) throw error;
+    await loadTrackedTasks();
+  }
 }
+
+const isNotForReview = (error: unknown): boolean => error instanceof ApiError && (error.body as Partial<NotForReview> | undefined)?.notForReview === true;
 
 export type JobState = "needs-ok" | "review" | "working" | "waiting" | "queued" | "done" | "canceled";
 export interface Job { bot: Bot; task: TrackedTaskView; threadId: string; state: JobState }

@@ -1,4 +1,4 @@
-import type { TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
+import type { NotForReview, TrackedTaskView } from "../../../packages/shared/tracked-task-view.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { everyBotsTasks, firstLine, setTrackedState, type TaskHeadline, trackedTask } from "../tracked-tasks.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -26,7 +26,7 @@ export function createTrackedTaskViewRoutes(deps: TrackedTaskViewDeps): RouteHan
     const [, botId, key] = finish as unknown as [string, string, string];
     const task = deps.sees(auth)(botId) ? trackedTask(botId, key) : undefined;
     if (!task) return json(res, 404, { error: "no such task" });
-    if (task.status !== "review") return json(res, 409, { error: "only a task waiting for review can be finished" });
+    if (task.status !== "review") return json(res, 409, { error: "only a task waiting for review can be finished", notForReview: true } satisfies NotForReview);
     const finished = setTrackedState(botId, key, "done", null, undefined, "person");
     deps.changed(botId);
     return json(res, 200, { task: trackedTaskView(botId, finished!) });

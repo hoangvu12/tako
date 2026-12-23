@@ -12,4 +12,7 @@ export interface TrackedTaskView {
   workerThreadId?: string;
 }
 
+/** The body of a refused finish when the task is no longer waiting for review. */
+export interface NotForReview { error: string; notForReview: true }
+
 export const TRACKED_TASKS_FRAME = "trackedTasks";

@@ -25,6 +25,8 @@ const task = (botId: string, title: string, status: TrackedTaskView["status"], c
 const VENUES = task("nova", "Venue shortlist", "review", { firstLine: "Three venues near the office", workerThreadId: "nova-job" });
 
 let onServer: { tasks: TrackedTaskView[]; missingDevices?: Array<{ id: string; name: string }> };
+let listFails: boolean;
+let finishRefused: { status: number; body: object } | null;
 let root: Root;
 let screen: HTMLElement;
 
@@ -34,20 +36,26 @@ function App() {
   const front = state.bots.find((one) => one.id === state.selectedId)!;
   return createElement(BotEditorStore, { value, children: [
     createElement("main", { key: "chat" }, `Chat with ${front.name}`),
+    createElement("output", { key: "error" }, state.error),
     createElement("button", { key: "plus", onClick: () => dispatch({ type: "frontTab", id: "new" }) }, "Plus"),
     createElement("aside", { key: "side" }, createElement(RightSide, { bot: front, chatId: front.id })),
   ] });
 }
 
 beforeEach(() => {
+  listFails = false;
+  finishRefused = null;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
+    const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     const finished = /\/api\/bots\/(.+)\/tracked-tasks\/(.+)\/finish$/.exec(path);
     if (finished && init?.method === "POST") {
+      if (finishRefused) return json(finishRefused.body, finishRefused.status);
       onServer = { ...onServer, tasks: onServer.tasks.map((one) => (one.botId === finished[1] && one.key === finished[2] ? { ...one, status: "done" as const } : one)) };
+      return json({ task: onServer.tasks.find((one) => one.botId === finished[1] && one.key === finished[2])! });
     }
-    const answer = path.endsWith("/api/tracked-tasks") ? onServer : path.endsWith("/api/devices") ? { devices: [] } : {};
-    return new Response(JSON.stringify(answer), { headers: { "content-type": "application/json" } });
+    if (path.endsWith("/api/tracked-tasks")) return listFails ? json({ error: "busy" }, 503) : json(onServer);
+    return json(path.endsWith("/api/devices") ? { devices: [] } : {});
   });
   screen = document.createElement("div");
   document.body.append(screen);
@@ -128,9 +136,24 @@ describe("the list of every bot's tasks", () => {
     await openTasks({ tasks: [VENUES, task("rivet", "Send the invoice", "started", { workerThreadId: "rivet-job" }), task("nova", "Shorter prompts", "queued")] });
     await until(showsJob("Venue shortlist"));
     expect([...screen.querySelectorAll("button")].map((one) => one.getAttribute("aria-label")).filter((name) => name?.startsWith("Mark"))).toEqual(["Mark “Venue shortlist” as done"]);
+    listFails = true;
     await press("Mark “Venue shortlist” as done");
     await until(() => shown().some(({ group }) => group === "Closed1"));
     expect(shown()[0]!.jobs).toEqual(["Send the invoiceNeeds your OKRivet"]);
+  });
+
+  it("moves a task that was finished elsewhere to where it belongs without an error, and says why any other finish failed", async () => {
+    await openTasks({ tasks: [VENUES] });
+    await until(showsJob("Venue shortlist"));
+    finishRefused = { status: 409, body: { error: "This bot is on Studio" } };
+    await press("Mark “Venue shortlist” as done");
+    await until(() => screen.querySelector("output")!.textContent === "This bot is on Studio");
+    expect(shown().map(({ group }) => group)).toEqual(["For review1"]);
+    onServer = { tasks: [{ ...VENUES, status: "canceled" }] };
+    finishRefused = { status: 409, body: { error: "only a task waiting for review can be finished", notForReview: true } };
+    await press("Mark “Venue shortlist” as done");
+    await until(() => shown().some(({ group }) => group === "Closed1"));
+    expect(screen.querySelector("output")!.textContent).toBe("This bot is on Studio");
   });
 
   it("opens the job's chat beside its own bot, and keeps the Tasks tab", async () => {
