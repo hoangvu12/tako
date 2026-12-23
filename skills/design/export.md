@@ -3,9 +3,10 @@
 `export_design` saves a Design as files in a new folder of yours and answers with their paths.
 
 - `design` takes its id or name, with `bot` when it is another bot's.
-- `node` is one Screen, or for a picture any part of one. Without it you get a file for every Screen.
-- `format` is `png`, `jpeg`, `webp` or `html`.
-- `scale`, for pictures, is 1, 2 or 3: a Screen 390 wide becomes 390, 780 or 1170 pixels wide.
+- `node` is one Screen, or for a picture or an SVG any part of one. Without it you get every Screen: a file for each, or
+  one PDF.
+- `format` is `png`, `jpeg`, `webp`, `svg`, `pdf` or `html`.
+- `scale`, for `png`, `jpeg` and `webp`, is 1, 2 or 3: a Screen 390 wide becomes 390, 780 or 1170 pixels wide.
 
 Nothing is written over: each export has a folder of its own, and a change to the Design needs a new export.
 
@@ -15,8 +16,23 @@ A file has the name of its Screen, such as `trip.png`, or `trip@2x.png` at scale
 background stays see-through; in JPEG it is white. A part of a Screen comes without what lies behind it, with its shadow
 around it.
 
-`attach_file` puts one picture in the chat. A sheet for a print shop is a picture at scale 3, which is 288 dots per
-inch.
+`attach_file` puts one picture in the chat.
+
+## SVG
+
+A file for one Screen or one part of it, such as a logo or an icon, sharp at every size. Letters are outlines, so it
+looks the same where the font is missing, and nobody can change the words in it. Images are inside the file. What SVG
+can't hold is in it as a picture, and the answer says so.
+
+## PDF
+
+One file with a page for each Screen, in the order they lie on the Canvas, left to right and top to bottom. With `node`,
+one page.
+
+- A page is as large as its Screen, 96 pixels to the inch: 794 x 1123 is A4, 816 x 1056 is US Letter.
+- Text can be selected and searched, and letters and shapes stay sharp at every size. An image has the pixels it has in
+  the Design. What lies blurred behind glass (`backdropFilter`) is a picture.
+- `attach_file` puts it in the chat.
 
 ## Web pages
 

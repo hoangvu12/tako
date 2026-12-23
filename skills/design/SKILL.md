@@ -17,7 +17,7 @@ A Design shows how something looks. Nothing in it runs or can be clicked: a page
 - `draw_design` runs a block of JavaScript you write against one Design, new or existing.
 - `read_design` lists your Designs or another bot's, or shows one as its nodes, its sizes or a picture. It changes
   nothing.
-- `export_design` saves one as pictures or web pages among your files.
+- `export_design` saves one as pictures, SVG, a PDF or web pages among your files.
 
 If one isn't in your tool list, look it up by its name. If it isn't found either, this bot's tool selection leaves it
 out: tell the person. Drawing doesn't work in a group room: offer to do it in your own chat with them.
@@ -110,7 +110,7 @@ Open the ones this job needs, with `read_skill`, name `design` and the file.
 | `shared-parts.md` | For colours, sizes and pieces kept once in the Design, which change everywhere when you change them there |
 | `images-and-fonts.md` | For images, maps, icons, drawn shapes, arrows, or a font other than Inter |
 | `checking.md` | Before you say it is done |
-| `export.md` | For a Design as files: pictures, or web pages with their styles, images and fonts |
+| `export.md` | For a Design as files: pictures, SVG, a PDF, or web pages with their styles, images and fonts |
 
 ## Looks
 
