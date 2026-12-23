@@ -15,7 +15,7 @@ import { workThreadFor } from "../host/work-thread.ts";
 import { reachRefusal, type RosterMember } from "../peer-roster.ts";
 import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
-import { lastOutcome } from "../remote-threads/remote-threads.ts";
+import { endedWithoutReply, lastOutcome, STOPPED_BEFORE_ANSWER } from "../remote-threads/remote-threads.ts";
 import { queuedThreadPosition } from "../steer-queue.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 
@@ -90,10 +90,12 @@ export interface TeammatesDeps {
   threadState(botId: string, threadId: string): Exclude<ThreadState, "closed">;
   canStart(botId: string, threadId: string): boolean;
   stop(botId: string, threadId: string): Promise<void>;
+  stoppedByPerson(threadId: string): boolean;
   answered(nodeId: string, answer: string, deviceId: string): boolean;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+const mayHaveArrived = (error: unknown) => error instanceof DeviceLinkError && error.status >= 500 && error.status !== 503;
 const askerOf = (from: BotRecord, threadId: string): z.input<typeof asker> => ({ botId: from.id, name: from.name, threadId, peers: from.peers, visibility: from.visibility });
 
 export function createTeammates(deps: TeammatesDeps) {
@@ -145,11 +147,13 @@ export function createTeammates(deps: TeammatesDeps) {
   };
 
   async function run(to: Teammate, node: Pick<HandoffView, "id" | "threadId" | "answer" | "passedOn">, from: BotRecord, fromThreadId: string, brief: string, origin: WorkOrigin, signal: AbortSignal): Promise<{ ok: boolean; text: string; hostError?: boolean }> {
+    let unconfirmed: unknown;
     try {
       await link.call(to.owner, teammateRun, { nodeId: node.id, botId: to.id, threadId: node.threadId, from: askerOf(from, fromThreadId), text: brief, ...(node.answer !== undefined ? { answer: node.answer } : {}), origin, passedOn: node.passedOn, carried: NOTHING_CARRIED });
       answered(node.id);
     } catch (error) {
-      return { ok: false, text: failure(to, error).message, hostError: true };
+      if (!mayHaveArrived(error)) return { ok: false, text: failure(to, error).message, hostError: true };
+      unconfirmed = error;
     }
     for (;;) {
       await new Promise<void>((resolve) => {
@@ -163,9 +167,10 @@ export function createTeammates(deps: TeammatesDeps) {
       try {
         const state = await link.call(to.owner, teammateState, { nodeId: node.id }, { timeoutMs: STATE_TIMEOUT_MS });
         answered(node.id);
+        unconfirmed = undefined;
         if (state.state === "done") return { ok: state.ok, text: state.result, ...(state.hostError ? { hostError: true } : {}) };
       } catch (error) {
-        if (error instanceof DeviceLinkError && error.status === 404) return { ok: false, text: `${to.device} no longer has this work: ${error.message}`, hostError: true };
+        if (error instanceof DeviceLinkError && error.status === 404) return { ok: false, text: unconfirmed ? failure(to, unconfirmed).message : `${to.device} no longer has this work: ${error.message}`, hostError: true };
       }
     }
   }
@@ -299,7 +304,8 @@ export function createTeammates(deps: TeammatesDeps) {
       const ended = lastOutcome(rows);
       record.asked = asked?.id;
       record.done = asked?.card ? { ok: true, result: `NEEDS INPUT: ${asked.card.subtitle || asked.card.title}` }
-        : ended ? { ok: ended.ok, result: ended.result, ...(ended.hostError ? { hostError: true } : {}) } : { ok: false, result: "The thread ended without a reply.", hostError: true };
+        : deps.stoppedByPerson(record.threadId) && !rows.some((row) => row.turnTerminal) ? { ...STOPPED_BEFORE_ANSWER }
+        : ended ? { ok: ended.ok, result: ended.result, ...(ended.hostError ? { hostError: true } : {}) } : endedWithoutReply(rows);
       record.at = Date.now();
       save();
     }
@@ -323,7 +329,7 @@ export function createTeammates(deps: TeammatesDeps) {
         record.done = { ok: false, result: "Stopped before it started." };
         save();
       }
-    } else if (!work?.over && !work?.rows[0]!.steered && deps.unsettled(record.botId, record.threadId)) await deps.stop(record.botId, record.threadId);
+    } else if (!work?.over && deps.unsettled(record.botId, record.threadId)) await deps.stop(record.botId, record.threadId);
     return {};
   });
 

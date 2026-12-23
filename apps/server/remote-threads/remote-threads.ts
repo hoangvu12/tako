@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { approvalModeFor, approvalModeWidens } from "../../../packages/shared/approval-mode.ts";
 import { DEVICE_THREAD_CARD } from "../../../packages/shared/ask-first.ts";
-import { PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
+import { isStoppedTurnName, PERSON_STOPPED_TURN_NAME } from "../../../packages/shared/client-cancel.ts";
 import { failedTurnCause } from "../../../packages/shared/failed-turn.ts";
 import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
@@ -114,8 +114,13 @@ const REPORT_CAP = 16_000;
 export const clippedReport = (result: string) => result.length <= REPORT_CAP ? result
   : `${result.slice(0, REPORT_CAP)}\n\n[Cut at ${REPORT_CAP.toLocaleString("en")} characters: read the whole report with read_thread.]`;
 
+export const STOPPED_BEFORE_ANSWER = { ok: false, result: "It was stopped in that thread before it answered." };
+const stopped = (message: Message) => message.kind === "activity" && isStoppedTurnName(message.tool?.name ?? "");
+export const endedWithoutReply = (rows: readonly Message[]): { ok: boolean; result: string; hostError?: true } =>
+  rows.some(stopped) ? STOPPED_BEFORE_ANSWER : { ok: false, result: "The thread ended without a reply.", hostError: true };
+
 export function lastOutcome(path: readonly Message[], deliveredThrough?: string): { messageId: string; ok: boolean; result: string; hostError?: boolean } | null {
-  const sent = path.findLastIndex((message) => message.role === "user");
+  const sent = path.findLastIndex((message) => message.role === "user" && !message.steered);
   const delivered = deliveredThrough === undefined ? -1 : path.findIndex((message) => message.id === deliveredThrough);
   const after = sent < 0 ? [] : path.slice(Math.max(sent, delivered) + 1);
   const last = after.at(-1);
@@ -130,7 +135,7 @@ export function lastOutcome(path: readonly Message[], deliveredThrough?: string)
   if (report && !failure && report.turnSucceeded !== false) return { messageId: last.id, ok: true, result: text };
   if (report) return { messageId: last.id, ok: false, result: `${failure ?? "The turn failed"} after this reply:\n\n${text}` };
   if (delivered > sent) return null;
-  return failure ? { messageId: last.id, ok: false, result: failure } : { messageId: last.id, ok: false, result: "The thread ended without a reply.", hostError: true };
+  return { messageId: last.id, ...(failure ? { ok: false, result: failure } : endedWithoutReply(after)) };
 }
 
 const isHolder = (bot: BotRecord) => (bot as { hostsThreads?: unknown }).hostsThreads === true;

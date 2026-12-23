@@ -62,7 +62,7 @@ export interface HostedHere {
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listUnavailable(): boolean; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -266,6 +266,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   const listGap = () => (link.devices().some((device) => !device.self) ? index.gap() : null);
+  const listsIncomplete = () => listGap() !== null || index.awaitsRows();
   let shownGap: SharedListGap = null;
   const tick = () => {
     const known = [...link.devices().filter((device) => !device.self).map((device) => device.id), ...(index.lastRead()?.devices ?? []).map((device) => device.id)];
@@ -619,7 +620,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   const places = createPlaces({
     askMoved,
-    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, listsIncomplete: () => listGap() !== null || index.awaitsRows(), readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
+    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, listsIncomplete, readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "thread") {
         return threadIsHere(id) ? link.id : owners.threads.get(id) ?? (store.botByThread(id) ? link.id : undefined);
@@ -734,5 +735,5 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
     return livesElsewhere(ctx);
   };
-  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, listUnavailable: () => listGap() !== null, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
+  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
 }
