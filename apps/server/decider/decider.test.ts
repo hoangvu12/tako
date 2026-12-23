@@ -468,7 +468,7 @@ describe("OpenRouter as the provider", () => {
         .toEqual({ ok: true, patch: { openrouterKey: "", enabled: false } });
       expect(deciderSavePatch({ enabled: true }, { key: KEY }, fallback)).toMatchObject({ ok: true });
       expect(deciderSavePatch({ enabled: true }, {}, fallback)).toMatchObject({ ok: true });
-      expect(deciderSavePatch({ enabled: true }, {}, {})).toMatchObject({ ok: false, error: expect.stringContaining("Workers AI") });
+      expect(deciderSavePatch({ enabled: true }, {}, {})).toMatchObject({ ok: false });
     });
   });
 
@@ -523,7 +523,7 @@ describe("settings rules with two providers", () => {
       .toEqual({ ok: true, patch: { openrouterModel: "typesafe/jev-1.13", openrouterApi: "decisions" } });
   });
 
-  it("switching on needs some key, and the error names every kind", () => {
+  it("switching on needs some key, and the error names every kind API keys offers", () => {
     expect(deciderSavePatch({ provider: "openrouter", enabled: true }, { enabled: false, key: KEY })).toEqual({ ok: true, patch: { provider: "openrouter", enabled: true } });
     expect(deciderSavePatch({ enabled: true }, { provider: "openrouter", openrouterKey: "sk-or" })).toEqual({ ok: true, patch: { enabled: true } });
     expect(deciderSavePatch({ enabled: true }, {})).toEqual({ ok: false, error: "Save a Jev, OpenRouter or Vercel AI Gateway key before turning on fast decisions." });
