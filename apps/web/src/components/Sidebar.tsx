@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
 import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
-import { awayFromMainThread, openBotRow, openJobAsk } from "@/state/thread-navigation";
+import { awayFromMainThread } from "@/state/thread-navigation";
+import { listedMessages, openListedBot } from "./open-listed-bot";
 import { apartThread } from "../../../../packages/shared/wire";
 import { useMainThreadLine } from "./main-thread-line";
 import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
@@ -20,7 +21,7 @@ import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
-import { botPreview, jobAsk, lastLine, lastPreviewable, openWait, sidebarPreviewMessages, waitingLine, withNewerPreview } from "./sidebar-preview";
+import { botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
 import { localizedRelativeTime } from "@/lib/relative-time";
 import type { LocaleKey } from "@/locales";
@@ -172,9 +173,7 @@ export function botRowProps(
 
 export function useVisibleMessages(bot: Bot): Message[] {
   const { messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale } = bot;
-  return useMemo(() => transcriptLoaded === false ? sidebarPreviewMessages(bot)
-    : transcriptStale ? sidebarPreviewMessages({ messages: visibleMessages({ messages, activeLeafId }), previewMessages, transcriptStale })
-    : visibleMessages({ messages, activeLeafId }), [messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale]);
+  return useMemo(() => listedMessages({ messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale }), [messages, activeLeafId, previewMessages, transcriptLoaded, transcriptStale]);
 }
 
 /** grok's waiting row names what it waits on: "Waiting for you: send the reply?" */
@@ -384,11 +383,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const onContextMenu = (event: React.MouseEvent) => {
     openBotContextMenu(onMenu, bot.id, event);
   };
-  const openRow = () => {
-    const ask = waiting ? openWait(bot, visible) : undefined;
-    if (waiting && !ask && openJobAsk(dispatch, bot, jobAsk(visible))) return;
-    if (openBotRow(dispatch, bot, selected) === bot.threadId && ask && ask.messageId !== lastPreviewable(visible)?.id) dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: ask.messageId });
-  };
+  const openRow = () => openListedBot(dispatch, bot, selected);
   const onSelect = (event: React.MouseEvent) => {
     if (renaming) return;
     const insideRenameInput = event.target instanceof HTMLInputElement;
@@ -858,7 +853,7 @@ export function Sidebar({ open, onClose }: {
           {!q && <NeedsYouButton compact={rail} />}{!q && <SidebarPeople compact={rail} />}
           {primary && !primaryHeadless && <BotListItem {...botRow(primary)} />}
           {unsectionedChief && (phone ? (
-            <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openBotRow(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />
+            <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />
           ) : (
             <div className="mb-1.5">
               <BotListItem {...botRow(unsectionedChief)} />
