@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { Socket } from "node:net";
 import { Readable } from "node:stream";
 import tls from "node:tls";
+import { isDeepStrictEqual } from "node:util";
 
 import type { AppRunFailure } from "./contract.ts";
 import type { DescribedAuth, RunnerAnswer, RunnerRequest, WireFile } from "./runner-protocol.ts";
@@ -127,8 +128,16 @@ function hide(text: string, secrets: string[]): string {
   return secrets.reduce((shown, secret) => shown.replaceAll(JSON.stringify(secret).slice(1, -1), "•••").replaceAll(secret, "•••"), text);
 }
 
+const choicesOf = (prop: Prop) => (isRecord(prop.options) ? (prop.options as { options?: { label: string; value: unknown }[] }).options : undefined) ?? [];
+
+function chosen(prop: Prop, value: unknown): unknown {
+  const choices = choicesOf(prop);
+  if (!choices.length || value === prop.defaultValue) return value;
+  return choices.find((choice) => isDeepStrictEqual(choice.value, value) || (typeof value !== "object" && String(choice.value) === String(value)))?.value;
+}
+
 function schemaOfProp(prop: Prop, name: string): Json | null {
-  const choices = isRecord(prop.options) ? (prop.options as { options?: { label: string; value: unknown }[] }).options ?? [] : [];
+  const choices = choicesOf(prop);
   const listed = choices.length
     ? { enum: choices.map((choice) => choice.value), ...(choices.some((choice) => String(choice.value) !== choice.label) ? { labels: choices.map((choice) => choice.label) } : {}) }
     : {};
@@ -252,12 +261,14 @@ function fitted(prop: Prop, value: unknown, files: Map<string, WireFile>, where:
     case "OBJECT": case "DYNAMIC": case "DATE_RANGE": { const object = typeof value === "string" ? parsed(value) : value; return isRecord(object) ? object : undefined; }
     case "JSON": { const json = typeof value === "string" ? parsed(value) : value; return json && typeof json === "object" ? json : undefined; }
     case "FILE": return fileFrom(value, prop, files);
-    case "MULTI_SELECT_DROPDOWN": case "STATIC_MULTI_SELECT_DROPDOWN": return Array.isArray(value) ? value : [value];
+    case "STATIC_DROPDOWN": return chosen(prop, value);
+    case "STATIC_MULTI_SELECT_DROPDOWN": { const values = (Array.isArray(value) ? value : [value]).map((one) => chosen(prop, one)); return values.includes(undefined) ? undefined : values; }
+    case "MULTI_SELECT_DROPDOWN": return Array.isArray(value) ? value : [value];
     case "ARRAY": {
       if (!Array.isArray(value)) return undefined;
       return prop.properties ? value.map((item, index) => isRecord(item) ? prepared(prop.properties!, item, files, `${where}[${index}].`) : undefined) : value;
     }
-    case "DROPDOWN": case "STATIC_DROPDOWN": return value;
+    case "DROPDOWN": return value;
     default: return typeof value === "object" ? JSON.stringify(value) : String(value);
   }
 }

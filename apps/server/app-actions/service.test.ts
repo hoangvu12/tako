@@ -60,8 +60,13 @@ describe("running an app's action", () => {
     const before = app.requests.length;
     expect(await run("add_note", {})).toMatchObject({ ok: false, why: "wrong-input", message: expect.stringContaining("text") });
     expect(await run("add_note", { text: "a", colour: "blue" })).toMatchObject({ ok: false, why: "wrong-input", message: expect.stringContaining("colour") });
+    expect(await run("add_note", { text: "a", color: "green" })).toMatchObject({ ok: false, why: "wrong-input", message: expect.stringContaining('"yellow","blue"') });
     expect(await run("wait_for_reply")).toMatchObject({ ok: false, why: "wrong-input" });
     expect(app.requests.length).toBe(before);
+  });
+
+  it("takes each choice a field offers", async () => {
+    expect(await run("add_note", { text: "Tea", color: "blue" })).toMatchObject({ ok: true, output: { color: "blue" } });
   });
 
   it("doesn't call it wrong input once the app has been asked for something", async () => {

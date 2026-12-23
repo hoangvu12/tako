@@ -8,6 +8,9 @@ export interface MessageReview {
   /** Where it goes as the app's arguments name it: a channel, a chat, a handle or a number; empty for a public post. */
   to: string;
   text: string;
+  /** What it goes out as, where the app has several: a number or a Page. */
+  from?: string;
+  subject?: string;
   /** A public post on the person's profile rather than a message to someone. */
   post?: true;
   /** A reply in an existing thread. */
@@ -34,6 +37,8 @@ interface Fields {
   /** Turns the raw recipient into what the person reads. */
   where?: (value: string) => string;
   text: readonly string[];
+  from?: string;
+  subject?: string;
   reply?: readonly string[];
   attachments?: readonly string[];
   post?: true;
@@ -46,9 +51,9 @@ const handle = (value: string) => /^[A-Za-z][\w.]*$/u.test(value) && !/^\d+$/u.t
 
 const redditUser = (value: string) => value.startsWith("u/") ? value : `u/${value}`;
 
-const SLACK: Fields = { app: "Slack", to: ["channel"], where: slackChannel, text: ["text"], reply: ["threadTs"], notShowable: ["blocks"] };
-const TELEGRAM: Fields = { app: "Telegram", to: ["chat_id"], where: handle, text: ["message"], reply: ["reply_to_message_id"], notShowable: ["reply_markup"], html: "format" };
-const TEAMS: Fields = { app: "Microsoft Teams", to: ["channelId"], text: ["content"], html: "contentType", notShowable: ["mentions", "subject"] };
+const SLACK: Fields = { app: "Slack", to: ["channel"], where: slackChannel, text: ["text"], reply: ["threadTs"], notShowable: ["blocks", "replyBroadcast"] };
+const TELEGRAM: Fields = { app: "Telegram", to: ["chat_id"], where: handle, text: ["message"], reply: ["reply_to_message_id"], notShowable: ["reply_markup", "message_thread_id"], html: "format" };
+const TEAMS: Fields = { app: "Microsoft Teams", to: ["channelId"], text: ["content"], subject: "subject", html: "contentType", notShowable: ["mentions"] };
 
 const SLUGS: Readonly<Record<string, Fields>> = {
   "slack/slack_post_message": SLACK,
@@ -73,21 +78,21 @@ const SLUGS: Readonly<Record<string, Fields>> = {
   "twitter/create-reply": { app: "X", text: ["text"], reply: ["tweet_id"], attachments: ["image_1", "image_2", "image_3"], post: true },
   "linkedin/create_member_post": { app: "LinkedIn", text: ["text"], attachments: ["image", "image_urn"], post: true, notShowable: ["link"] },
   "bluesky/bluesky_create_post": { app: "Bluesky", text: ["text"], reply: ["replyTo"], attachments: ["imageUrls"], post: true, notShowable: ["quote", "linkUrl"] },
-  "facebook-pages/create_page_post": { app: "Facebook", text: ["message"], post: true, notShowable: ["link", "scheduledPublishTime"] },
-  "facebook-pages/create_page_photo_post": { app: "Facebook", text: ["caption"], attachments: ["photoUrl"], post: true },
+  "facebook-pages/create_page_post": { app: "Facebook", from: "pageId", text: ["message"], post: true, notShowable: ["link", "scheduledPublishTime"] },
+  "facebook-pages/create_page_photo_post": { app: "Facebook", from: "pageId", text: ["caption"], attachments: ["photoUrl"], post: true },
   "reddit/reddit_create_comment": { app: "Reddit", text: ["text"], reply: ["parent_id"] },
-  "reddit/reddit_send_message": { app: "Reddit", to: ["to"], where: redditUser, text: ["text"] },
-  "twilio/send_sms": { app: "SMS", to: ["to"], text: ["body"] },
-  "telnyx/send_sms": { app: "SMS", to: ["to"], text: ["text"] },
+  "reddit/reddit_send_message": { app: "Reddit", to: ["to"], where: redditUser, subject: "subject", text: ["text"] },
+  "twilio/send_sms": { app: "SMS", from: "from", to: ["to"], text: ["body"] },
+  "telnyx/send_sms": { app: "SMS", from: "from", to: ["to"], text: ["text"] },
   "smsmode/sendMessage": { app: "SMS", to: ["to"], text: ["text"] },
   "messagebird/send-sms": { app: "SMS", to: ["recipient"], text: ["message"], notShowable: ["scheduledFor"] },
-  "kudosity/sendSms": { app: "SMS", to: ["recipient"], text: ["message"] },
+  "kudosity/sendSms": { app: "SMS", from: "sender", to: ["recipient"], text: ["message"] },
 };
 
 const MAX_TEXT = 40_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const present = (value: unknown) => value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
+const present = (value: unknown) => value !== undefined && value !== null && value !== false && value !== "" && !(Array.isArray(value) && !value.length);
 const scalar = (value: unknown) => typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
 const plain = (html: string) => html.replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)>/giu, "\n").replace(/<[^>]+>/gu, "")
   .replace(/&nbsp;/gu, " ").replace(/&lt;/gu, "<").replace(/&gt;/gu, ">").replace(/&quot;/gu, "\"").replace(/&#39;/gu, "'").replace(/&amp;/gu, "&").trim();
@@ -118,8 +123,9 @@ export function messageReviewOf(calls: readonly ConnectorCall[]): MessageReview 
     const value = args[name];
     return sum + (Array.isArray(value) ? value.length : present(value) ? 1 : 0);
   }, 0);
+  const [from, subject] = [fields.from, fields.subject].map((name) => name ? scalar(args[name]) : "");
   return {
-    app: fields.app, to, text,
+    app: fields.app, to, text, ...(from ? { from } : {}), ...(subject ? { subject } : {}),
     ...(fields.post ? { post: true as const } : {}),
     ...(fields.reply?.some((name) => present(args[name])) ? { reply: true as const } : {}),
     ...(attachments ? { attachments } : {}),
