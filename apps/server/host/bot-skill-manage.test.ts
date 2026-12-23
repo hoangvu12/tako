@@ -20,11 +20,27 @@ const OWNER_TURN: ControlTurn = {
   writesInstructions: false,
 };
 
-function call(sender: RosterMember, bots: RosterMember[], body: unknown, turn: ControlTurn = OWNER_TURN) {
-  const manage = createBotSkillManage({
-    bots: () => bots, ownerControl: (_bot, _thread, writesInstructions) => ownerControlRefusal({ ...turn, writesInstructions: Boolean(writesInstructions) }),
+type Link = Parameters<typeof createBotSkillManage>[0]["link"];
+
+function linkedDevices(...names: string[]) {
+  const handlers = new Map<string, (input: unknown) => Promise<unknown>>();
+  return names.map((name): Link => ({
+    id: name, name,
+    devices: () => names.map((one) => ({ id: one, name: one, online: true, alwaysOn: false, self: one === name })),
+    handle: (_route, handler) => { handlers.set(name, (input) => handler(input as never, { id: name, address: "", ownAddress: "" })); },
+    call: async (deviceId, route, input) => route.output.parse(await handlers.get(deviceId)!(route.input.parse(input))) as never,
+  }));
+}
+
+function manageOn(link: Link, botsHere: RosterMember[], elsewhere: (RosterMember & { owner: string; device: string })[] = [], turn: ControlTurn = OWNER_TURN) {
+  return createBotSkillManage({
+    link, botsHere: () => botsHere, everyBot: async () => ({ members: [...botsHere.map((bot) => ({ ...bot, owner: link.id, device: link.name })), ...elsewhere] }),
+    ownerControl: (_bot, _thread, writesInstructions) => ownerControlRefusal({ ...turn, writesInstructions: Boolean(writesInstructions) }),
     skills: (bot) => listSkills(bot.id), switchSkill: (bot, name, enabled) => setSkillEnabled(bot.id, name, enabled),
   });
+}
+
+function ask(manage: ReturnType<typeof manageOn>, sender: RosterMember, body: unknown) {
   let answer: { status: number; body: Record<string, unknown> } | null = null;
   const json = ((_res: ServerResponse, status: number, payload: unknown) => {
     answer = { status, body: payload as Record<string, unknown> };
@@ -32,6 +48,8 @@ function call(sender: RosterMember, bots: RosterMember[], body: unknown, turn: C
   return manage.internal({ method: "POST", path: BOT_SKILLS_PATH, res: {} as ServerResponse, json, botId: sender.id, threadId: "t", readBody: async () => body })
     .then((result) => ({ result, answer: answer! }));
 }
+
+const call = (sender: RosterMember, bots: RosterMember[], body: unknown, turn?: ControlTurn) => ask(manageOn(linkedDevices("Laptop")[0]!, bots, [], turn), sender, body);
 
 describe("manage_bot_skills: which turns may change another bot's skills", () => {
   it("shares the owner gate: webhook, API, guest, Team Cloud, chat apps and handed-off work are refused", () => {
@@ -117,8 +135,18 @@ describe("manage_bot_skills: the internal route", () => {
     expect(listSkills(theirs.id)).toEqual([]);
   });
 
+  it("leaves it to the device a bot lives on to refuse someone else's bot, which the list of bots doesn't say", async () => {
+    const [laptop, server] = linkedDevices("Laptop", "Server") as [Link, Link];
+    const chief = { id: id("chief"), name: "Chief" };
+    const theirs = { id: id("theirs"), name: "Theirs", createdBy: "b@example.test" };
+    manageOn(server, [theirs]);
+    const { answer } = await ask(manageOn(laptop, [chief], [{ id: theirs.id, name: theirs.name, owner: "Server", device: "Server" }]), chief, { action: "install", forBotId: theirs.id, skillMd: SKILL("blog-writer") });
+    expect(answer).toMatchObject({ status: 403, body: { error: expect.stringContaining("belongs to someone else") } });
+    expect(listSkills(theirs.id)).toEqual([]);
+  });
+
   it("passes other paths through untouched", async () => {
-    const manage = createBotSkillManage<RosterMember>({ bots: () => [], ownerControl: () => null, skills: () => [], switchSkill: () => ({ error: "unused" }) });
+    const manage = manageOn(linkedDevices("Laptop")[0]!, []);
     const result = await manage.internal({ method: "POST", path: "/api/internal/other", res: {} as ServerResponse, json: (() => {}) as never, botId: "x", threadId: "t", readBody: async () => ({}) });
     expect(result).toBe(PASS);
   });
