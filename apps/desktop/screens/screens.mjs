@@ -63,7 +63,7 @@ function createScreens({ prefs, log }) {
       sayWho();
     }
     function takeControl() {
-      if (control) return;
+      if (control || watch.ended) return;
       const own = control = startControl({
         page: page.webContents,
         area: area(),
@@ -82,6 +82,7 @@ function createScreens({ prefs, log }) {
       if (current === watch) current = null;
       stopControl();
       bar?.close();
+      bar = null;
       failStart(new Error(`The stream ended before it started: ${reason}`));
       log(`screens: watch ended (${reason})`);
       if (!page || page.isDestroyed()) return;
