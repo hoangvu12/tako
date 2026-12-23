@@ -17,6 +17,7 @@ export { installCommandFor };
 export { isApiKeyEngine, needsCli, needsSignIn, offersSignIn } from "@/lib/engine-needs";
 import { keyEntry, keyForInstance, type KeyId } from "./keys/key-catalog";
 import { openKeySettings } from "./keys/key-focus";
+import { ConnectionKey } from "./keys/ConnectionKey";
 import { KeyRow, SavedKeyLine } from "./keys/KeyRow";
 import { OpenAiCompatUrl } from "./keys/KeyPanels";
 import { Card, CopyRow, ItemRow, NavRow, NoteRow, rowCls } from "./ListRows";
@@ -592,11 +593,13 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
   const { dispatch } = useStore();
   const remote = window.duskDesktop?.remoteClient?.active === true;
   const inline = remote ? undefined : inlineKey(instance);
+  const added = !remote && instance.addedConnection !== undefined;
+  const keyless = instance.addedConnection?.key === "none";
   const copy = configured
-    ? { title: "engineSetup.apiKey.configuredTitle", description: remote ? "engineSetup.apiKey.configuredRemote" : inline ? null : "engineSetup.apiKey.configuredDescription", action: "engineSetup.apiKey.change" } as const
+    ? { title: keyless ? "engineSetup.apiKey.noneTitle" : "engineSetup.apiKey.configuredTitle", description: remote === keyless ? null : remote ? "engineSetup.apiKey.configuredRemote" : "engineSetup.apiKey.noneDescription" } as const
     : inline === "openaiCompat"
-      ? { title: "engineSetup.apiKey.compatTitle", description: "engineSetup.apiKey.inlineCompat", action: "engineSetup.apiKey.open" } as const
-      : { title: "engineSetup.apiKey.title", description: remote ? "engineSetup.apiKey.remote" : inline ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description", action: "engineSetup.apiKey.open" } as const;
+      ? { title: "engineSetup.apiKey.compatTitle", description: "engineSetup.apiKey.inlineCompat" } as const
+      : { title: "engineSetup.apiKey.title", description: remote ? "engineSetup.apiKey.remote" : inline || added ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description" } as const;
   return (
     <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} unframed={unframed} className={className}>
       <SetupHead rows={rows} icon={KeyRound} title={t(copy.title, { name: instance.displayName })} description={copy.description && t(copy.description)} />
@@ -606,14 +609,16 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
         <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
       )}
       {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-mx-2.5")}><OpenAiCompatUrl /></div>}
-      {inline ? <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-mx-2.5")} /> : !remote && (
+      {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-mx-2.5")} />}
+      {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-mx-2.5")} />}
+      {!inline && !added && !configured && !remote && (
         <button
           type="button"
           onClick={() => dispatch(openKeysFor(instance))}
           className={rows ? "ui-button mt-3 self-start" : "mt-3 flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
         >
           <KeyRound size={13} aria-hidden="true" />
-          {t(copy.action)}
+          {t("engineSetup.apiKey.open")}
         </button>
       )}
     </SetupFrame>

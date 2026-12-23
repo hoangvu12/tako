@@ -7,9 +7,11 @@ import {
   instanceSettingsSchema,
   newClaudeAccount,
 } from "../claude-accounts.ts";
+import type { CardSealer } from "../card-seal.ts";
 import { updateClaudeCli } from "../claude-update.ts";
 import { persistableInstanceConfigs, saveConfig, withInstanceCli, type AppConfig } from "../config.ts";
-import { addEndpoint, addEndpointSchema, isAddedEndpoint, withEndpointUrls } from "../openai-compat-endpoints.ts";
+import { addEndpoint, addEndpointSchema, isAddedEndpoint } from "../openai-compat-endpoints.ts";
+import { addedConnection, setConnectionKey, withAddedConnections } from "../connection-key.ts";
 import type { InstanceConfigMap, ModelSelection, ProviderInstance } from "../contracts.ts";
 import { removeAntigravityProfile } from "../drivers/antigravity-acp.ts";
 import { BUILT_IN_DRIVERS } from "../drivers/builtIn.ts";
@@ -17,9 +19,12 @@ import { findCliCandidates, resetPathCache } from "../env-path.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { CATALOG_PICKER_MAX_AGE_MS } from "../model-catalog/catalog.ts";
 import { checkEngine, type EngineCheck } from "../engine-check.ts";
+import { verifyProviderKey, type KeyVerdict } from "../key-check.ts";
+import { forgetKey } from "../key-rejections.ts";
 import type { ProviderAuthSessions } from "../provider-auth-sessions.ts";
 import { providerIconPatchSchema, withInstanceIcon } from "../provider-icon.ts";
 import { isLoopbackHost, isProxied } from "../request-auth.ts";
+import { unsealFields } from "../sealed-fields.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import type { Store } from "../store.ts";
 import type { BusyFlag, ConfigStatus } from "./config.ts";
@@ -35,9 +40,10 @@ export interface InstanceRouteDeps {
   registry: Pick<ProviderRegistry, "get" | "refreshModels" | "installRuntime" | "cliTarget" | "forgetSnapshots"> & Partial<Pick<ProviderRegistry, "freshenModelLists">>;
   sessions: Pick<SessionRegistry, "isLive">;
   providerAuthSessions: Pick<ProviderAuthSessions, "status" | "start" | "revokeOwner" | "signOut" | "complete" | "cancel" | "abandon">;
+  sealer: CardSealer;
   providerConfigBusy: BusyFlag;
   providerInstancesChanging: Pick<Set<string>, "add" | "delete">;
-  describeInstances(): Promise<unknown>;
+  describeInstances(): Promise<ReadonlyArray<{ instanceId: string }>>;
   persistProviderInstance(instanceId: string, instances: InstanceConfigMap): Promise<void>;
   configStatus(): ConfigStatus;
   broadcast(payload: Record<string, unknown>): void;
@@ -72,7 +78,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     persistProviderInstance, configStatus, broadcast, testCliBinary, cliProbeEnvironment, threadBusy,
     botForThread,
   } = deps;
-  const describeInstances = async () => withEndpointUrls(await deps.describeInstances(), cfg.instances ?? {});
+  const describeInstances = async () => withAddedConnections(await deps.describeInstances(), cfg.instances ?? {});
   /** Bots, their backups and threads, the new-bot default, or a turn running on it: a provider in use can't go away. */
   const providerInUse = (instanceId: string): boolean => cfg.defaultModelSelection?.instanceId === instanceId || store.bots.some((bot) =>
     bot.modelSelection.instanceId === instanceId || bot.fallback?.some(candidate => candidate.instanceId === instanceId) || store.tasks(bot.id).some((task) => task.modelSelection?.instanceId === instanceId)) ||
@@ -386,10 +392,19 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
-      const parsed = instanceSettingsSchema.safeParse(await readBody(req, 16384));
-      if (!parsed.success) return json(res, 400, { error: "Supply a valid CLI path, account name, configuration directory, boolean tools setting or a reply wait of 1 to 60 minutes." });
-      const body = parsed.data;
       const instanceId = instancePatch[1];
+      const opened = await unsealFields(await readBody(req, 16384) ?? {}, { auth, sealer: deps.sealer, purpose: "instance.key", target: [instanceId], fields: ["key"] });
+      if (!opened.ok) return json(res, opened.status, opened.body);
+      const parsed = instanceSettingsSchema.safeParse(opened.body);
+      if (!parsed.success) return json(res, 400, { error: "Supply a valid CLI path, account name, configuration directory, boolean tools setting, API key or a reply wait of 1 to 60 minutes." });
+      const body = parsed.data;
+      let keyCheck: KeyVerdict | undefined;
+      if (body.key !== undefined) {
+        const connection = addedConnection(instanceId, cfg.instances?.[instanceId]);
+        if (!connection) return json(res, 400, { error: "Only the key of a server or provider you added can be changed here." });
+        if (!body.saveKeyAnyway) keyCheck = await verifyProviderKey({ ...connection, key: body.key });
+        if (keyCheck?.ok === false && keyCheck.reason !== "address") return json(res, 400, { error: "The new key did not pass its check, so the saved one stays.", keyCheck });
+      }
       if (providerConfigBusy.get()) return json(res, 409, { error: "provider settings are already being updated" });
       if (busyProviderSelections().some((selection) => selection.instanceId === instanceId)) {
         return json(res, 409, { error: "Wait for bots using this account to finish before changing its settings." });
@@ -429,6 +444,10 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           const { replyWaitMinutes: _previous, ...rest } = (entry.config ?? {}) as Record<string, unknown>;
           entry.config = body.replyWaitMinutes === null ? rest : { ...rest, replyWaitMinutes: body.replyWaitMinutes };
         }
+        if (body.key !== undefined) {
+          setConnectionKey(entry, body.key);
+          forgetKey(body.key);
+        }
         if (body.displayName !== undefined) entry.displayName = body.displayName;
         if (body.configDir !== undefined) {
           let previousDir: string | undefined;
@@ -442,7 +461,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           }
         }
         await persistProviderInstance(instanceId, instances);
-        return json(res, 200, { instances: await describeInstances() });
+        return json(res, 200, { instances: await describeInstances(), ...(keyCheck?.ok ? { keyCheck } : {}) });
       } finally {
         providerInstancesChanging.delete(instanceId);
         providerConfigBusy.set(false);
