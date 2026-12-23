@@ -27,21 +27,21 @@ export interface Asset {
 export function releaseAssets(version: string): Asset[] {
   const v = version;
   return [
-    { name: "Takodachi.dmg", kind: "mac", label: "Mac, Apple silicon", stable: true, public: true },
-    { name: "Takodachi-intel.dmg", kind: "mac", label: "Mac, Intel", stable: true, public: true },
-    { name: `Takodachi-${v}-arm64.dmg`, kind: "mac", label: "Mac, Apple silicon", public: false },
-    { name: `Takodachi-${v}-x64.dmg`, kind: "mac", label: "Mac, Intel", public: false },
-    { name: `Takodachi-${v}-arm64.zip`, kind: "mac", label: "Mac update, Apple silicon", public: true },
-    { name: `Takodachi-${v}-x64.zip`, kind: "mac", label: "Mac update, Intel", public: true },
-    { name: "Takodachi-setup.exe", kind: "windows", label: "Windows 10 and 11, installer", stable: true, public: true },
-    { name: `Takodachi-${v}-setup.exe`, kind: "windows", label: "Windows installer", public: false },
-    { name: "Takodachi-windows.zip", kind: "windows", label: "Windows, portable", stable: true, public: true },
-    { name: `Takodachi-${v}-win-x64.zip`, kind: "windows", label: "Windows, portable", public: false },
-    { name: "Takodachi-amd64.deb", kind: "linux", label: "Linux x64, Ubuntu and Debian", stable: true, public: true },
-    { name: "Takodachi.AppImage", kind: "linux", label: "Linux x64, other distros", stable: true, public: true },
-    { name: `Takodachi-${v}-amd64.deb`, kind: "linux", label: "Linux .deb", public: false },
-    { name: `Takodachi-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage", public: false },
-    { name: "Takodachi.apk", kind: "android", label: "Android phone", stable: true, public: true },
+    { name: "Tako.dmg", kind: "mac", label: "Mac, Apple silicon", stable: true, public: true },
+    { name: "Tako-intel.dmg", kind: "mac", label: "Mac, Intel", stable: true, public: true },
+    { name: `Tako-${v}-arm64.dmg`, kind: "mac", label: "Mac, Apple silicon", public: false },
+    { name: `Tako-${v}-x64.dmg`, kind: "mac", label: "Mac, Intel", public: false },
+    { name: `Tako-${v}-arm64.zip`, kind: "mac", label: "Mac update, Apple silicon", public: true },
+    { name: `Tako-${v}-x64.zip`, kind: "mac", label: "Mac update, Intel", public: true },
+    { name: "Tako-setup.exe", kind: "windows", label: "Windows 10 and 11, installer", stable: true, public: true },
+    { name: `Tako-${v}-setup.exe`, kind: "windows", label: "Windows installer", public: false },
+    { name: "Tako-windows.zip", kind: "windows", label: "Windows, portable", stable: true, public: true },
+    { name: `Tako-${v}-win-x64.zip`, kind: "windows", label: "Windows, portable", public: false },
+    { name: "Tako-amd64.deb", kind: "linux", label: "Linux x64, Ubuntu and Debian", stable: true, public: true },
+    { name: "Tako.AppImage", kind: "linux", label: "Linux x64, other distros", stable: true, public: true },
+    { name: `Tako-${v}-amd64.deb`, kind: "linux", label: "Linux .deb", public: false },
+    { name: `Tako-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage", public: false },
+    { name: "Tako.apk", kind: "android", label: "Android phone", stable: true, public: true },
     { name: "duskbot.tgz", kind: "cli", label: "Server and CLI (Node 24+, any OS)", stable: true, public: true },
     { name: `duskbot-${v}.tgz`, kind: "cli", label: "Server and CLI", public: true },
     ...updateFiles(v).map((name): Asset => ({ name: blocksName(name), kind: "blocks", label: "Block map for delta updates", public: true })),
@@ -51,7 +51,7 @@ export function releaseAssets(version: string): Asset[] {
 }
 
 /** the files the apps update themselves from, each with a block map beside it */
-export const updateFiles = (v: string) => [`Takodachi-${v}-arm64.zip`, `Takodachi-${v}-x64.zip`, `Takodachi-${v}-setup.exe`, `Takodachi-${v}-x86_64.AppImage`];
+export const updateFiles = (v: string) => [`Tako-${v}-arm64.zip`, `Tako-${v}-x64.zip`, `Tako-${v}-setup.exe`, `Tako-${v}-x86_64.AppImage`];
 
 /** writes `<file>.blocks` beside each of `version`'s update files in `dir`; returns the maps written */
 export async function writeBlockMaps(dir: string, version: string): Promise<string[]> {
