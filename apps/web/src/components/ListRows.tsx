@@ -19,7 +19,8 @@ import { useOffReason } from "./OfflineDevice";
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
    soft rounded pill on hover. Nothing else sits in a row; anything bigger opens a menu, a page or a small form. */
 
-export const rowCls = "flex min-h-[30px] items-center gap-2 rounded-lg px-2 py-1.5";
+/** The card a row sits in sets its measures (`--row-*`); the values here are the docked panel's. */
+export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
@@ -46,7 +47,7 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
 
 export function LabelAction({ children, onClick, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "aria-label"?: string; "data-panel-action"?: string; "data-panel-page"?: string }) {
   return (
-    <button type="button" {...rest} onClick={onClick} className="-my-px shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
+    <button type="button" {...rest} onClick={onClick} className="-my-px -me-1.5 shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
       {children}
     </button>
   );
@@ -323,7 +324,7 @@ export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: 
 export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone?: "warn" | "danger"; "data-sheet-row"?: string }) {
   return (
     <div {...rest} role={tone ? "alert" : undefined} className={rowCls}>
-      <div className={cn("min-w-0 text-[13px] leading-[18px] tracking-[0.015em] [overflow-wrap:anywhere]", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>
+      <div data-row-note="" className={cn("min-w-0 text-[13px] leading-[18px] tracking-[0.015em] [overflow-wrap:anywhere]", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>
     </div>
   );
 }
@@ -421,7 +422,7 @@ export function BackButton({ onBack, label = t("common.back") }: { onBack: () =>
       aria-label={label}
       title={label}
       className={cn(
-        "-ms-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.56] transition-colors duration-150 ease-[ease] hover:bg-ink/[0.06] hover:text-ink-secondary",
+        "-ms-[11px] me-px inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.56] transition-colors duration-150 ease-[ease] hover:bg-ink/[0.06] hover:text-ink-secondary",
         "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
       )}
     >
@@ -435,9 +436,9 @@ export function BackButton({ onBack, label = t("common.back") }: { onBack: () =>
 export function PaneHeader({ title, onBack, backLabel, headingId, children }: { title: ReactNode; onBack?: () => void; backLabel?: string; headingId?: string; children?: ReactNode }) {
   return (
     <header className="settings-pane-header">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-center max-sm:gap-1.5">
         {onBack && <BackButton onBack={onBack} label={backLabel} />}
-        <h2 id={headingId} className={cn("settings-pane-title truncate outline-none", onBack && "ps-0")}>{title}</h2>
+        <h2 id={headingId} className="settings-pane-title truncate outline-none">{title}</h2>
       </div>
       {children}
     </header>

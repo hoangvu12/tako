@@ -15,7 +15,7 @@ import { RowIconButton } from "../../ui/GrokDialog";
 import { BackupChooser, MAX_BACKUPS, modelKey, type Backup } from "../BackupAis";
 import { LimitModeCard } from "../SettingsPage";
 
-const chooserRowCls = cn(rowCls, "min-w-0 flex-1 cursor-pointer text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-default");
+const addRowCls = cn(rowCls, "w-full cursor-pointer text-left outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus aria-expanded:bg-ink/[0.035] disabled:cursor-default");
 const nameCls = "min-w-0 flex-1 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const providerCls = "min-w-0 max-w-[45%] shrink-0 truncate text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
@@ -74,7 +74,7 @@ export function BackupsModal({ bot, derived }: {
             {chain.map((entry, index) => {
               const { instance, name, short } = describe(entry);
               return (
-                <li key={modelKey(entry.instanceId, entry.model)} data-backup={entry.instanceId} className="flex items-center rounded-[10px] pr-2.5 has-[>button:first-child:hover]:bg-ink/[0.035] has-[>button[aria-expanded=true]]:bg-ink/[0.035]">
+                <li key={modelKey(entry.instanceId, entry.model)} data-backup={entry.instanceId} className={cn(rowCls, "relative has-[>button:first-child:hover]:bg-ink/[0.035] has-[>button[aria-expanded=true]]:bg-ink/[0.035]")}>
                   <BackupChooser
                     bot={bot}
                     current={entry}
@@ -83,7 +83,7 @@ export function BackupsModal({ bot, derived }: {
                     label={t("botPanel.backups.row", { position: index + 1, model: name })}
                     title={instance ? `${instance.displayName}: ${name}` : name}
                     data-panel-action="backup-change"
-                    className={chooserRowCls}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-x-[var(--row-gap,8px)] text-left outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default"
                   >
                     {mark(instance)}
                     <span data-row-title="" className={nameCls}>{short}</span>
@@ -93,7 +93,7 @@ export function BackupsModal({ bot, derived }: {
                     <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>
                   </BackupChooser>
                   {editable && (
-                    <span className="-mr-[7px] ml-1 flex shrink-0 items-center">
+                    <span className="relative -me-[7px] flex shrink-0 items-center">
                       {chain.length > 1 && (
                         <>
                           <RowIconButton icon="arrow-up" data-modal-action="backup-up" label={t("botPanel.backups.moveUp", { model: name })} disabled={index === 0} onClick={() => move(index, index - 1)} />
@@ -125,7 +125,7 @@ export function BackupsModal({ bot, derived }: {
             label={t("botPanel.ui.modelFallbackAdd")}
             buttonRef={addRef}
             data-panel-action="backup-add"
-            className={cn(chooserRowCls, "flex-none hover:bg-ink/[0.035] aria-expanded:bg-ink/[0.035]")}
+            className={addRowCls}
           >
             <span data-row-title="" className={nameCls}>{t("botPanel.ui.modelFallbackAdd")}</span>
             <span aria-hidden="true" className="flex shrink-0 text-ink-tertiary"><Icon name={phoneApp() ? "chevron-right" : "chevron-down-small"} size={14} /></span>

@@ -42,7 +42,7 @@
 .dusk-mobile :is(.mobile-panel-sheet, [data-phone-bot-page]) [data-panel-empty] > p,
 .dusk-mobile .mobile-panel-sheet [data-panel-tabpanel] > p,
 .dusk-mobile :is(.mobile-panel-sheet, [data-phone-bot-page]) [data-panel-page-view] > p,
-.dusk-mobile .mobile-panel-sheet [data-settings-footnote] { font-size: 15px; line-height: 22px; color: color-mix(in srgb, var(--color-ink) 64%, transparent); }
+.dusk-mobile .mobile-panel-sheet [data-settings-footnote] { font-size: 14px; line-height: 20px; color: color-mix(in srgb, var(--color-ink) 64%, transparent); }
 
 /* in a light skin the computer tab's 6%-ink fills (the browser's frame, its closed note) are the page's own grey: they
    take the white segment fill the Details tab's rows sit on. Dark skins already lift them off the page */
@@ -170,30 +170,36 @@ html[data-native-chrome] .dusk-mobile [data-phone-bot-page] .settings-pane {
   color: color-mix(in srgb, var(--color-ink) 60%, transparent);
 }
 .dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-settings-footnote] {
-  margin-top: 8px;
+  margin-top: 10px;
   padding-inline: 16px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   color: color-mix(in srgb, var(--color-ink) 56%, transparent);
 }
 .dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) {
+  --row-x: 16px;
+  --row-y: 12px;
+  --row-min: 52px;
+  --row-gap: 16px;
+  --row-radius: 4px;
   gap: 2px;
   padding: 0;
   border: 0;
   outline: 0;
-  border-radius: 0;
+  border-radius: 16px;
   background: transparent;
   box-shadow: none;
-  overflow: visible;
+  overflow: clip;
 }
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label, p):not(.contents, [hidden], [data-settings-rows]),
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > .contents > :is(button, a, div, label, p):not([hidden]),
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > ol > li {
+.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label, p):not(.contents, [hidden], [data-settings-rows], .list-row, :has(.list-row)),
+.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > .contents > :is(button, a, div, label, p):not([hidden], .list-row, :has(.list-row)) {
   min-height: 52px;
   padding: 12px 16px;
   border-radius: 4px;
   background-color: var(--color-menu);
 }
+.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) .list-row { background-color: var(--color-menu); }
+.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) > :is(ol, ul, div):not(.contents, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: 2px; }
 .dusk-mobile :is(.mobile-panel-sheet, [data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) > :is([data-setting-row], p):not([hidden]) {
   display: flex;
   flex-direction: column;
@@ -201,30 +207,8 @@ html[data-native-chrome] .dusk-mobile [data-phone-bot-page] .settings-pane {
 }
 .dusk-mobile :is(.mobile-panel-sheet, [data-phone-bot-page], [data-settings-look="simple"]) [data-setting-row] > div:first-child {
   width: 100%;
-  column-gap: 12px;
 }
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > ol { gap: 2px; }
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > ol > li > button:first-child {
-  min-height: 52px;
-  margin: -12px 0 -12px -16px;
-  padding: 12px 0 12px 16px;
-}
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > :is(button, a, div, label):not(.contents, [hidden]):first-child,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-settings-rows] > :is(button, a, div, label):not(.contents, [hidden]):first-child,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > .contents:first-child > :is(button, a, div, label):not([hidden]):first-child,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > ol:first-child > li:first-child {
-  border-top-left-radius: 16px;
-  border-top-right-radius: 16px;
-}
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > :is(button, a, div, label):not(.contents, [hidden]):last-child,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-settings-rows] > :is(button, a, div, label):not(.contents, [hidden]):last-child,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > .contents:last-child > :is(button, a, div, label):not([hidden]):last-child,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > ol:last-child > li:last-child {
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 16px;
-}
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a):enabled:active,
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) [data-panel-card-surface] > .contents > :is(button, a):enabled:active {
+.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active {
   background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu));
 }
 .dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-row-title], [data-setting-title]) {
@@ -232,11 +216,11 @@ html[data-native-chrome] .dusk-mobile [data-phone-bot-page] .settings-pane {
   line-height: 22px;
   font-weight: 500;
 }
-.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-row-hint], [data-setting-hint]) {
+.dusk-mobile :is([data-phone-bot-page], [data-settings-look="simple"]) :is([data-row-hint], [data-row-note], [data-setting-hint]) {
   font-size: 14px;
   line-height: 20px;
 }
-.dusk-mobile [data-settings-look="simple"] [data-row-hint] {
+.dusk-mobile :is(.mobile-panel-sheet, [data-phone-bot-page], [data-settings-look="simple"]) [data-row-hint] {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
@@ -290,6 +274,7 @@ html[data-mobile-glass] .dusk-mobile .mobile-panel-sheet [data-panel-card-surfac
 html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface],
 html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-panel-card-surface],
 html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-settings-rows] {
+  --row-radius: 0px;
   gap: 0;
   padding: 0;
   border: 0;
@@ -302,13 +287,13 @@ html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-setting
   isolation: isolate;
 }
 
-html[data-mobile-glass] .dusk-mobile .mobile-panel-sheet [data-panel-card-surface] > :not(.contents, ol, [hidden], :empty),
-html[data-mobile-glass] .dusk-mobile .mobile-panel-sheet [data-panel-card-surface] > .contents > :not([hidden], :empty),
-html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface] > :not(.contents, ol, [hidden], :empty),
-html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface] > .contents > :not([hidden], :empty),
+html[data-mobile-glass] .dusk-mobile .mobile-panel-sheet [data-panel-card-surface] > :not(.contents, ol, [hidden], :empty, :has(.list-row)),
+html[data-mobile-glass] .dusk-mobile .mobile-panel-sheet [data-panel-card-surface] > .contents > :not([hidden], :empty, :has(.list-row)),
+html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface] > :not(.contents, ol, [hidden], :empty, :has(.list-row)),
+html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface] > .contents > :not([hidden], :empty, :has(.list-row)),
 html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface] > ol > li,
-html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-panel-card-surface] > :not(.contents, ol, [hidden], :empty),
-html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-settings-rows] > :not(.contents, [hidden], :empty) {
+html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-panel-card-surface] > :not(.contents, ol, [hidden], :empty, :has(.list-row)),
+html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-settings-rows] > :not(.contents, [hidden], :empty, :has(.list-row)) {
   min-height: 52px;
   padding: 12px 16px;
   border-radius: 0;
@@ -318,6 +303,7 @@ html[data-mobile-glass] .dusk-mobile [data-settings-look="simple"] [data-setting
   letter-spacing: -0.024em;
   transition: background-color 220ms ease-out;
 }
+html[data-mobile-glass] .dusk-mobile :is([data-panel-card-surface], [data-settings-rows]) .list-row { background-color: transparent; }
 html[data-mobile-glass] .dusk-mobile [data-phone-bot-page] [data-panel-card-surface] > ol {
   gap: 0;
 }
