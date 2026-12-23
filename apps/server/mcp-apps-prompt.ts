@@ -1,5 +1,4 @@
 import type { DirectoryApp } from "../../packages/shared/connector-directory.ts";
-import { isComposioConnectUrl } from "./composio-connect.ts";
 import { mcpServerLabel, remoteMcpAppFor } from "./remote-mcp-label.ts";
 import { customMcpPrompt } from "./system-prompt.ts";
 
@@ -31,7 +30,6 @@ export function mcpServersPrompt({ mounted, configured, off = [], needsSignIn = 
   const others: string[] = [];
   for (const name of mounted) {
     const url = urlOf(configured[name]);
-    if (isComposioConnectUrl(url)) continue;
     const app = remoteMcpAppFor(url);
     if (app) apps.push({ name, app });
     else others.push(name);

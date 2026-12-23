@@ -2,7 +2,6 @@
 import "./engine-guard.ts"; import "./system-proxy.ts";import { aliasLegacyCookies, aliasLegacyHeaders, fromLegacyPath } from "../desktop/legacy-names.mjs";
 import { wslPortShareWarning } from "./wsl-port-share.ts";
 import { resolveMentions } from "../../packages/shared/bot-mentions.ts";
-import { reserveGmailDrafts } from "./gmail-draft-policy.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -28,7 +27,7 @@ import { createPersonWaits } from "./host/person-waits.ts"; import { askToolName
 import { assertRequestTarget, guardedRequestPath, requestConflict, requestNeedsInput } from "./guarded-requests.ts";
 import { botAvatarUrlFromStoredPath } from "../../packages/shared/bot-avatar.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
-import { ERROR_DUMP_REFUSAL, sendsErrorDump, withoutEchoedPrompt } from "../../packages/shared/failed-turn.ts"; import { failedTurnRow } from "./failed-turn-row.ts"; import { turnEndsUnread, turnShows } from "./turn-unread.ts"; import { hasHiddenCharacters } from "../../packages/shared/hidden-characters.ts";
+import { withoutEchoedPrompt } from "../../packages/shared/failed-turn.ts"; import { failedTurnRow } from "./failed-turn-row.ts"; import { turnEndsUnread, turnShows } from "./turn-unread.ts"; import { hasHiddenCharacters } from "../../packages/shared/hidden-characters.ts";
 import { plainComputerFailure } from "../../packages/shared/computer-unreachable.ts";
 import { routinePromptName, routineStartMark, routineStartOf } from "../../packages/shared/routine-run.ts";
 import { assistantTranscript, errorTranscript } from "../../packages/shared/client-cancel.ts"; import { PersonStops, stoppedTurnRow } from "./person-stops.ts"; import { LiveTurns } from "./live-turns.ts"; import { askedElsewhereAt, personClock, previousPersonMessageAt, withoutStaleGreetingIn } from "./turn-gap.ts";
@@ -78,7 +77,7 @@ import { routeDirectTurn } from "./turn-route.ts"; import { QuickModelFallback }
 import { settleChatFolder } from "./own-folders.ts";
 import { createPersonStop } from "./host/person-stop.ts"; import { createTurnOrder } from "./host/turn-order.ts"; import { createWaitWords } from "./host/wait-words.ts"; import { settleParkedFiles, type ParkedTurnAttachment } from "./host/turn-attachments.ts"; import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
 import { crossReadTarget } from "./cross-bot-read.ts"; import { createStreamedReply, runsNotice } from "./host/streamed-reply.ts"; import { createTurnSends } from "./host/turn-sends.ts"; import { sentEvent } from "./harness/status-calls.ts"; import { cleanBotVoice } from "./bot-voice.ts"; import { pickComputer } from "./computer-selection.ts";
-import { keyHint, keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
+import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { chartRenderer, compileChart, dataEngine, validateVegaLite } from "./data/deps.ts";
 import { BUILT_IN_DATA_SYSTEM_PROMPT } from "./data/instructions.ts";
 import { DATA_INTERNAL_MCP_PATH, dataRpc } from "./data/rpc.ts";
@@ -109,8 +108,6 @@ import type { TeamComputersPayload } from "../../packages/shared/team-computer.t
 import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
 import { vpsLeftBehindNotice } from "./cloud-backend.ts";
 import * as composio from "./composio.ts";
-import { connectorCallFromFrame, connectorRefusalText, connectorScopeRefusalText, connectorUnrecognizedText, evaluateConnectorTools } from "./connector-verdict.ts";
-import { connectorCardDescription, connectorCardText } from "./connector-card-text.ts";
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot, renameLegacyDefaultBots } from "./default-bot.ts";
 import { recallThreadIds } from "./recall.ts";
 import { aboutOwner } from "./memory-facts.ts";
@@ -208,7 +205,6 @@ import {
   isRemoteMcpServer,
   parseStoredMcpServer,
 } from "./mcp-registry.ts"; import { sharedServerJoins } from "./mcp-shared-join.ts";
-import { createComposioConnectApps } from "./composio-connect-apps.ts";
 import { attachCustomMcp } from "./mcp-result-budget.ts";
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthManager } from "./mcp-oauth.ts";
 import { groupGoalCompletionTurnId, parseGroupGoalDecision } from "./group-goal-run.ts";
@@ -357,7 +353,7 @@ import {
   buildSystemPrompt,
   userProfileSystemPrompt,
   computerPrompt,
-  composioSystemPrompt, composioConnectSystemPrompt,
+  connectedAppsPrompt,
   CREDENTIAL_PROMPT, oneToOneCredentialPrompt,
   longCommandsPrompt, HOST_SHELL_PROMPT, SANDBOX_ESCALATION_PROMPT,
   WIDGET_PROMPT, JUST_DO_IT_PROMPT, EXECUTION_PROMPT,
@@ -420,7 +416,7 @@ import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits
 import { screenFrameHash, screenSurfaceForTool, screenTouchingTool, settledFrameIsNews } from "./screen-frame-gate.ts";
 import { RoutineRequestService } from "./routine-requests.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
 import { createRefusedHandoffs } from "./host/refused-handoffs.ts"; import { automationContextText, createAutomationReports, newestAutomationLines } from "./automation-reports.ts"; import { hideBotMadeChats } from "./background-threads.ts"; import { createAutomationDestinations } from "./automation-destinations.ts"; import { readableRoutineChat, routineChatNote, type RoutineChatGate } from "./routine-chat-since.ts"; import { chainRefusal, requestedChain, routineChainHost } from "./routine-chain.ts"; import { localMinute, routineNewsHeld } from "./host/proactive-prefs.ts"; import { createProactive } from "./host/proactive.ts"; import { READ_AND_DRAFT_PARTS, READ_AND_DRAFT_REFUSAL, READ_AND_DRAFT_TOOLS } from "./read-and-draft.ts"; import { createPresenceRoutes } from "./routes/presence.ts"; import { needsYouNow } from "./today.ts";
-import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createComputerEgress } from "./computer-egress.ts"; import { createComputerEgressRoutes } from "./routes/computer-egress.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
+import { toolkitName } from "./activity.ts"; import { aiProductName, engineLabel, LimitResetClock, nearLimitNote } from "./limit-resets.ts"; import { clearPlanUsageCache, loadPlanUsage, planAccountsFromInstances } from "./plan-usage.ts"; import { LimitFailovers, limitBackupAllowed } from "./limit-failover.ts"; import { createLimitResetRoutes } from "./routes/limit-resets.ts"; import { createComputerEgress } from "./computer-egress.ts"; import { createComputerEgressRoutes } from "./routes/computer-egress.ts"; import { createMobileLink, notifyPhones, phoneFrame, readOnPhones, turnActivityToPhones } from "./mobile/link.ts"; import { phonePushLog } from "./mobile/push-log.ts"; import { turnActivityAttributes } from "./mobile/turn-activity.ts"; import { isThisServerVps } from "./vps-local.ts";
 import { listTriggers, parseTriggerRequest, triggerTarget, type TriggerReach, type TriggerTarget } from "./trigger-tools.ts"; import { WebhookRequestError, WebhookRequestService } from "./webhook-requests.ts"; import { createTriggerInfoHost } from "./trigger-info-host.ts";
 import { appliesNow, directApply, UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { createAgentCard } from "./chat-widgets.ts";
@@ -432,12 +428,9 @@ import { TeamSetupError, TeamSetupRequestService } from "./team-setup-requests.t
 import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 import { profileRevision, profileSnapshot } from "./profile-revision.ts";
 import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
-import { describeTool } from "./activity.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS, type OutboundHoldAnswer } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { readGmailDraft } from "./gmail-draft-read.ts"; import { relaySendResult } from "./relay-send-result.ts";
-import { connectorCallsIn, outboundCallsIn } from "../../packages/shared/outbound.ts";
-import { connectorAccessDecision, describeConnectorScopes } from "../../packages/shared/connector-scopes.ts";
+import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { createAppsHost } from "./app-door/host.ts";
 import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
 import { listenWebhookIngress, type WebhookIngress } from "./webhook-ingress.ts"; import { createBotApiHost } from "./bot-api-host.ts"; import { BOT_API_ENGINE_REFUSAL, BOT_API_PARTS, BOT_API_REFUSAL, BOT_API_TOOLS, botApiRouteRefused } from "./bot-api-fence.ts";
 import { addressFor } from "./webhook-address.ts";
@@ -523,9 +516,9 @@ import {
 import { deliverSseFrame, openSseHeartbeat } from "./sse-fanout.ts";
 import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret.ts";
 // Keep these two last, so loading the route table leaves module start-up order as is.
-import { gzipTunnelReplies, json, onJsonBody, onParsedBody, readBody } from "./harness/http.ts"; import { DECLINED_BEFORE, declinedBefore } from "../../packages/shared/declined-sends.ts"; import { declinedInternalSend } from "./host/declined-sends.ts"; import { openEventStream, type EventStreamOut } from "./harness/sse-gzip.ts";
+import { gzipTunnelReplies, json, jsonWhenReady, onJsonBody, onParsedBody, readBody } from "./harness/http.ts"; import { DECLINED_BEFORE, declinedBefore } from "../../packages/shared/declined-sends.ts"; import { declinedInternalSend } from "./host/declined-sends.ts"; import { openEventStream, type EventStreamOut } from "./harness/sse-gzip.ts";
 import { createMovingBots, type MovingBot } from "./device-bots/moving-bots.ts"; import { PASS, ROUTES, dispatchRoutes } from "./routes/table.ts"; import { createOwnMcpHttpRoutes, type OwnMcpKind } from "./routes/own-mcp-http.ts"; import { createSecretCards, mcpSecretField } from "./host/secret-cards.ts"; import { createInternalCredentialRequestRoutes, createSavedSecretRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts"; import { SavedSecretStore, desktopSavedSecretsKey, fileSavedSecretsKey } from "./saved-secrets.ts"; import { createVaultCopyRoutes } from "./vault-copy.ts"; import { createInternalToolRoutes } from "./routes/internal-tools.ts"; import { createPurchaseRoutes } from "./routes/purchases.ts"; import { createHelperSuggestionRoutes } from "./routes/helper-suggestion.ts"; import { createWatchSuggestionRoutes } from "./routes/watch-suggestion.ts"; import { applyPendingStartFresh, createStartFreshRoutes } from "./start-fresh.ts"; import { assertBotHere } from "./bot-moves.ts";  import { createCardSealer, loadSealIdentity } from "./card-seal.ts"; import { createSealKeyRoutes } from "./routes/seal-key.ts";
-import { createConnectorDirectoryRoutes } from "./routes/connector-directory.ts"; import { composioConnectActive, composioConnectServer, createComposioConnectRoutes, hasComposioConnectMounted } from "./composio-connect.ts"; import { withMcpSignIn as signedInMcp } from "./mcp-oauth.ts"; import { harnessPort } from "./harness-port.ts"; import { composioProvider } from "./connectors/composio-provider.ts"; import { remoteMcpProvider } from "./connectors/remote-mcp.ts"; import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
+import { createConnectorDirectoryRoutes } from "./routes/connector-directory.ts"; import { withMcpSignIn as signedInMcp } from "./mcp-oauth.ts"; import { harnessPort } from "./harness-port.ts"; import { remoteMcpProvider } from "./connectors/remote-mcp.ts"; import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createBotFilesRoutes } from "./routes/bot-files.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
 import { createBotCreateRoutes } from "./routes/bots-create.ts";
 import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
@@ -534,7 +527,7 @@ import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
-import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { claudeCodeSkillInputs } from "./setup-import.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createSettingsSync, createSettingsSyncRoutes, type SettingsSync } from "./settings-sync.ts"; import { onAccountChoice, readAccountChoices, removeAccountAndForget, setAccountChoice } from "./connector-account-choice.ts";
+import { createDeciderRoutes } from "./routes/decider.ts"; import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { claudeCodeSkillInputs } from "./setup-import.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createSettingsSync, createSettingsSyncRoutes, type SettingsSync } from "./settings-sync.ts"; import { onAccountChoice, readAccountChoices, setAccountChoice } from "./connector-account-choice.ts";
 import { serverUpdatesFor } from "./routes/update-check.ts"; import { adoptsOwnerTimeZone, createTimeZoneRoutes } from "./routes/time-zone.ts";
 import { createBrowserSiteRoutes } from "./routes/browser-sites.ts";
 import { createInternalSignInRoutes } from "./routes/sign-in.ts";
@@ -574,7 +567,7 @@ import { createLiveRoutes } from "./routes/live.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
 import { createTodayRoutes } from "./routes/today.ts"; import { createInboxRoutes } from "./routes/inbox.ts"; import { createSidebarSectionRoutes } from "./routes/sidebar-sections.ts";
 import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import { createTrackedTasks, type LedgerContext, trackedTask } from "./tracked-tasks.ts";
-import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard, DRY_RUN_REFUSAL } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { appLabel, reconnectCard, signedOutApps } from "./host/routine-auth.ts";
+import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { reconnectCard, signedOutApps } from "./host/routine-auth.ts";
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { createCutOffContinue } from "./host/cut-off-continue.ts"; import { connectedTools, createToolFirst } from "./tools-before-computer.ts"; import { createTurnWorkers } from "./host/turn-workers.ts"; import { runsCommands } from "./bot-reach.ts"; import { createLimitHold, probeEngine, refusedStartWaits } from "./host/limit-hold.ts"; import { createBatchContinue } from "./host/batch-continue.ts"; import { checklistDir, readChecklist } from "./batch-checklist.ts"; import { createChecklistRoutes } from "./routes/checklist.ts"; import { createDocumentRoutes } from "./routes/bot-documents.ts"; import { BotDocuments } from "./bot-documents.ts"; import { carryIntoNextTurn } from "./drivers/openai-chat-carry.ts";
 import { createBrowserLoops } from "./host/browser-loops.ts"; import { createBotMessageRoutes, type CompactOutcome } from "./routes/bot-messages.ts";
@@ -589,8 +582,6 @@ import { createAppSettings } from "./host/app-settings.ts"; import { createDuskM
 import { createCardRequester, linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts"; import { createActingPeople, HANDED_PEOPLE_FILE, HandedPeople, withPerson } from "./host/acting-person.ts";
 import { createThreadRoutes } from "./routes/threads.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
-import { withBrowserFallback, withScopeHint } from "./connector-scope-hint.ts";
-import { connectorRequestItems } from "./connector-request-items.ts";
 import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind, waitTravels } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { homeElsewhere, leaveToHomesMainBot, retireDuskBotOffHome } from "./one-dusk-bot.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startAppSettings } from "./home/app-settings.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { shareComposioKey } from "./home/composio-key.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { winuseExe, winuseHere, winuseNote, winuseRunsThisComputer } from "./winuse.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts";
 
 let recheckRemoteViewers = () => {};
@@ -987,7 +978,7 @@ function beginAdminAudit(req: IncomingMessage, res: ServerResponse, method: stri
 
 
 const spend = createSpend({ dataDir: DATA_DIR, onHit: (hit) => routineGuard.capHit(hit), onSpike: (hit) => routineGuard.spike(hit) }); let routineGone = (_id: string) => {};const routineGuard = createRoutineGuard({ dataDir: DATA_DIR, routine: (id) => routines?.listRoutines().find((one) => one.id === id), runs: () => routines?.listRuns() ?? [], pause: (id) => { try { routines?.update(id, { enabled: false }); } catch (error) { console.error(`routines: could not pause ${id}: ${error instanceof Error ? error.message : String(error)}`); } }, recheck: (id, at) => void routines?.deferNextRun(id, at, true), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), spendOver: (botId, routineId) => spend.over(botId, routineId), allowanceHeld: (run, language) => routineHost.allowanceHeld(run, language), signedOut: (run) => (run.threadId ? signedOutApps(store.messagesFor(run.threadId), run) : []), resume: (id) => { try { routines?.update(id, { enabled: true }); } catch (error) { console.error(`routines: could not resume ${id}: ${error instanceof Error ? error.message : String(error)}`); } },
-  reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: appLabel(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.DUSK_PROBE_LOOPBACK_ORIGIN });
+  reconnect: (routine, threadId, slug) => { const bot = store.bot(routine.botId); if (!bot) return; const thread = threadId && store.taskByThread(bot.id, threadId) ? threadId : bot.threadId, text = serverLine(conversationLanguage(thread), "server.routine.signedOut", { routine: routine.name, app: toolkitName(slug), count: 3 }); store.appendMessage(thread, reconnectCard(routine.id, slug, text)); notify(buildNoticeNotification(bot, thread, text)); }, tell: (...said) => appLines.tell(...said) }); const routineHost = createRoutineHost({ dataDir: DATA_DIR, workspace: workspaceDir, spend, routines: () => routines, botName: (id) => store.bot(id)?.name, model: (botId) => { const selection = store.bot(botId)?.modelSelection; return selection ? { driverKind: registry.get(selection.instanceId)?.driverKind ?? "unknown", model: selection.model } : undefined; }, tell: (botId, threadId, text) => routineGuard.tell(botId, threadId, text), language: (threadId) => (threadId ? conversationLanguage(threadId) : undefined), probeLoopbackOrigin: process.env.DUSK_PROBE_LOOPBACK_ORIGIN });
 const attributeUsage = createUsageAttribution({ threadTrigger: (threadId) => turnTriggers.get(threadId), routineWriter: () => undefined }); function bookTurnUsage(row: Omit<UsageRow, "at" | "costSource">, tokensReported = true): void {
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, null) : { costUsd: null };
   const booked = attributeUsage({ ...row, ...cost, ...usageTrace.settle(row.threadId), at: new Date().toISOString() });
@@ -1004,7 +995,7 @@ let settingsSyncRef: SettingsSync | null = null;
 const mcpOAuth = new McpOAuthManager({
   file: join(DATA_DIR, "mcp-oauth.json"),
   isOwnerLive: (owner) => owner === "loopback" || sessions.isLive(owner) || isCardOwnerLive(store, owner),
-  onSettled: (name, phase, owner) => { mcpSignInCards.settled(name, phase, owner); if (phase === "succeeded") { const signedInTo = cfg.mcpServers?.[name]; const signedInUrl = signedInTo === undefined ? null : parseStoredMcpServer(name, signedInTo); if (signedInUrl?.ok && isRemoteMcpServer(signedInUrl.server)) connectorSyncRef?.signedIn(signedInUrl.server.url); reconnectResume.reconnected(name); if (composioConnectServer(cfg.mcpServers)?.name === name) broadcast({ kind: "config", ...configStatus() }); } },
+  onSettled: (name, phase, owner) => { mcpSignInCards.settled(name, phase, owner); if (phase === "succeeded") { const signedInTo = cfg.mcpServers?.[name]; const signedInUrl = signedInTo === undefined ? null : parseStoredMcpServer(name, signedInTo); if (signedInUrl?.ok && isRemoteMcpServer(signedInUrl.server)) connectorSyncRef?.signedIn(signedInUrl.server.url); reconnectResume.reconnected(name); } },
   // Read the registered app when needed; never copy its secret into the token store.
   clients: (name, url) => {
     const raw = cfg.mcpServers?.[name];
@@ -1012,10 +1003,7 @@ const mcpOAuth = new McpOAuthManager({
     return parsed?.ok && isRemoteMcpServer(parsed.server) && parsed.server.url === url ? parsed.server.oauth : undefined;
   },
 });
-// Connector tool grants only filter tools/list; the relay's verdict decides each call.
-const connections = createConnectionsHost({ cfg: () => cfg, harnessUrl: `http://127.0.0.1:${PORT}`,
-  mint: (capability) => mintInternalCapability({ ...capability, depth: 0, kind: "connectors", skillAuthoring: false, createdBots: 0 }), mcpOAuth,
-  botMcp: (bot) => mcpServersHost.mounted(bot), appSignInOpen: () => appSignIns.active(), composio }); connections.primeApps();
+const connections = createConnectionsHost({ mcpOAuth, botMcp: (bot) => mcpServersHost.mounted(bot) });
 const firstEngineRead = holdUntilFirstEngineRead();
 await registry.load(instanceConfigs(cfg));
 const bundledSkills = loadBundledSkills().filter((skill) => skill.manifest.id !== TAKO_COMMAND || takoBotCliOn());
@@ -1142,6 +1130,7 @@ type InternalCapability = {
   turnStartedAt?: number;
   externalRuntime?: ExternalRuntimeGrant;
   gmailDrafts?: Set<string>;
+  appToolNames?: "dotted" | "plain";
   tako?: TakoTurn;
 };
 const MAX_ATTACHED_FILES_PER_TURN = 10;
@@ -1998,10 +1987,8 @@ function setupConnectedApps(bot: Pick<BotRecord, "composio" | "connectorTools">,
   return connectedAppsForSetup({
     mounted,
     engine,
-    configured: composio.configured(cfg) || composioConnectActive(cfg.mcpServers, (name, server) => mcpOAuth.authState(name, server.url) === "signed-in"),
     enabled: bot.composio !== false,
     grants: bot.connectorTools,
-    host: DESKTOP_MANAGED ? "desktop" : "server",
   });
 }
 
@@ -2471,7 +2458,7 @@ const { stopThreadForPerson, stopOnTypedCommand, restartForPerson } = createPers
 const botNameClash = createBotNameClash({ store, profileName: () => cfg.profile?.name });
 const refusedHandoffs = createRefusedHandoffs({ bots: () => store.bots, runOf: (threadId) => (routines?.isActiveThread(threadId) ? routines.runForThread(threadId) ?? undefined : undefined), language: conversationLanguage });
 const skillsHost = createSkillsLibraryHost({ store, cfg, bundled: availableSkills, claudeUserSkills: () => homeSettings.lastRead().claudeUserSkills, appendSkillRequestCard, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
-const { listBotSkills, readBotSkillFile } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectorSync: () => connectorSyncRef, settingsSync: () => settingsSyncRef, vaultSecrets: () => savedSecrets.movable() });
+const { listBotSkills, readBotSkillFile } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectedApps: () => appsHost.connectedApps(), connectorSync: () => connectorSyncRef, settingsSync: () => settingsSyncRef, vaultSecrets: () => savedSecrets.movable() });
 const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id) => store.bot(id), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), messages: (threadId) => store.messagesFor(threadId), createThread: (botId, title) => store.createTask(botId, title, false, undefined, undefined, "ask")?.threadId ?? null, threadExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, answerCard: (threadId, requestId, reply) => respondToCard({ auth: LOOPBACK_ADMIN, threadId, requestId, ...reply }), send: async ({ botId, threadId, text, sendId, person, outside }) => { if (outside) outsideLineage.mark(threadId); await acceptDirectSend({ botId, threadId, text, sendId, ...messengerSendAs(outside, person.name) }); }, clear: clearConversation, hookBase: () => null, smsHookBase: () => (WEBHOOK_PUBLIC_URL?.startsWith("https://") ? WEBHOOK_PUBLIC_URL.replace(/\/+$/, "") : null), toolRefusal: (botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
 let updateState: UpdateState | null = null;
 const teamComputers = new TeamComputers(join(DATA_DIR, "team-computers.json"), ENVIRONMENT_ID);
@@ -2610,14 +2597,14 @@ async function previewSystemPrompt(bot: BotRecord) {
     vmPrivate: localVmMode(cfg) === "per-bot",
   });
   const coordination = chiefLevel(bot) ? chiefOfStaffSystemPrompt(bot.id, store.bots, true) : peerRosterSystemPrompt(bot);
-  const agentsMounted = caps?.agentsMcp === true;
+  const agentsMounted = caps?.agentsMcp === true, appsMounted = caps?.appsMcp === true && bot.composio !== false && appsHost.available();
   const previewPlan = resolveSurface({
     destination: previewComputer,
     browserOn: caps?.browserMcp === true && builtInBrowserEnabled(cfg) && bot.browser !== false, engineShell: Boolean(instance && supportsWorkspaceFiles(instance.driverKind)),
   });
   const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind);
   const built = buildSystemPrompt(persona, bot.soul ?? "", [
-    aboutYou(bot, { computer: computerPromptKind, browser: Boolean(previewPlan.browser), routines: agentsMounted, apps: Boolean((caps?.composioMcp && bot.composio !== false && composio.configured(cfg)) || (caps?.customMcp && hasComposioConnectMounted(engineMcpServers(bot), cfg.mcpServers))), managedWrites: agentsMounted }),
+    aboutYou(bot, { computer: computerPromptKind, browser: Boolean(previewPlan.browser), routines: agentsMounted, apps: appsMounted, managedWrites: agentsMounted }),
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
     {
       id: "setup",
@@ -2625,8 +2612,7 @@ async function previewSystemPrompt(bot: BotRecord) {
       text: setupSystemPrompt(agentsMounted && setupModeActive({ soul: bot.soul, description: bot.description, text: "" }), {
         skills: skillAuthoringEnabled(cfg),
         cwd: bot.cwd,
-        connectedApps: setupConnectedApps(bot, caps?.composioMcp === true || caps?.customMcp === true,
-          Boolean((caps?.composioMcp === true && bot.composio !== false && composio.configured(cfg)) || (caps?.customMcp === true && hasComposioConnectMounted(engineMcpServers(bot), cfg.mcpServers)))),
+        connectedApps: setupConnectedApps(bot, caps?.appsMcp === true, appsMounted),
       }),
     },
     { id: "shell", label: "Long-running commands", text: privateWorkspace ? longCommandsPrompt(computerPromptKind) : "" },
@@ -2637,7 +2623,7 @@ async function previewSystemPrompt(bot: BotRecord) {
       computer: previewPlan.computer && previewPlan.computer !== "off" && computerPromptKind ? previewPlan.computer : null,
       browser: previewPlan.computer === undefined ? false : previewPlan.browser,
     }, { note: previewPlan.note, browserInComputerTab }) },
-    { id: "composio", label: "Connected apps", text: caps?.composioMcp && bot.composio !== false && composio.configured(cfg) ? composioSystemPrompt(bot.connectorTools, previewPlan.computer !== undefined && Boolean(previewPlan.browser)) + describeConnectorScopes(bot.connectorScopes) : caps?.customMcp && hasComposioConnectMounted(engineMcpServers(bot), cfg.mcpServers) ? composioConnectSystemPrompt(previewPlan.computer !== undefined && Boolean(previewPlan.browser)) : "" },
+    { id: "apps", label: "Connected apps", text: appsMounted ? connectedAppsPrompt(bot, previewPlan.computer !== undefined && Boolean(previewPlan.browser)) : "" },
     { id: "email", label: "Email", text: caps?.emailMcp === true ? emailHost.prompt(bot) : "" },
     { id: "mcp", label: "MCP servers", text: caps?.customMcp ? mcpPrompt(bot, engineMcpServers(bot)) : "" }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(bot) },
     { id: "browser", label: "Browser", text: previewPlan.browser ? browserPromptFor(bot, agentsMounted, vaultSays) : "" },
@@ -2659,11 +2645,7 @@ async function previewSystemPrompt(bot: BotRecord) {
 }
 
 async function botOverview(bot: BotRecord): Promise<BotOverview> {
-  const connectedApps = await connectedAppsFacts(
-    composio.configured(cfg),
-    composio.connectorAvailability(cfg),
-    () => composio.connectedServices(cfg),
-  );
+  const connectedApps = await connectedAppsFacts(appsHost.available(), appsHost.connectedApps);
   const engine = registry.get(bot.modelSelection.instanceId)?.adapter.capabilities ?? null;
   const sectionPeers = reachablePeers(store.bots, bot).length;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -4055,7 +4037,7 @@ function contactCall(bot: BotRecord, threadId: string, body: Record<string, unkn
   return { text: `${saved.created ? "Added" : "Updated"} ${saved.contact.name} in Vault → Contacts. Confirm it in one short line.` };
 }
 const setupSuggestions = setupSuggestionsFor({ store, config: () => cfg, shared: sharedMembership, languageCode: () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale, engine: (bot) => registry.get(bot.modelSelection.instanceId)?.adapter.capabilities, browserOn: () => builtInBrowserEnabled(cfg),
-  writer: (botId) => sideJobs.text("setup-suggestions", botId), apps: { configured: () => composio.configured(cfg), mode: () => composio.connectionMode(cfg), connected: () => composio.connectedServices(cfg) }, log: (line) => console.log(line) });
+  writer: (botId) => sideJobs.text("setup-suggestions", botId), apps: { available: () => appsHost.available(), connected: () => appsHost.connectedApps() }, log: (line) => console.log(line) });
 
 const memoryUpkeep = createMemoryUpkeep({
   bots: () => store.bots,
@@ -6871,11 +6853,10 @@ const introTurns = new Set<string>();
 const imageRefusedThreads = new Set<string>();
 
 async function introApps(bot: BotRecord, instance: ProviderInstance): Promise<string[] | null> {
-  if (!instance.adapter.capabilities.composioMcp || bot.composio === false || !composio.configured(cfg)) return [];
+  if (!instance.adapter.capabilities.appsMcp || bot.composio === false || !appsHost.available()) return [];
   const timeout = new Promise<null>((resolve) => setTimeout(resolve, 4_000, null).unref?.());
-  const services = await Promise.race([composio.connectedServices(cfg).catch(() => null), timeout]);
-  if (!services) return null;
-  return Object.entries(services).filter(([slug, state]) => state.connected && (!bot.connectorTools || Object.hasOwn(bot.connectorTools, slug))).map(([slug]) => slug);
+  const apps = await Promise.race([appsHost.connectedApps().catch(() => null), timeout]);
+  return apps?.filter((app) => !bot.connectorTools || Object.hasOwn(bot.connectorTools, app)) ?? null;
 }
 
 function introPlace(): string {
@@ -7355,9 +7336,10 @@ async function beginTurn(
         ],
         skills,
       );
-      const appsBot = carried ? { ...bot, composio: carried.apps.composio, connectorTools: carried.apps.connectorTools, connectorScopes: carried.apps.connectorScopes } : bot;
-      if (appsBot.composio !== false && composio.configured(cfg) && instance.adapter.capabilities.composioMcp === true) {
-        Object.assign(integrations, await connections.appsIntegrations(appsBot, threadId, dispatchClaimId, instance.adapter.capabilities.mcpToolsFoundByName ? "dotted" : "plain"));
+      const appBot = instance.adapter.capabilities.appsMcp === true ? botHere(bot.id, threadId) : null;
+      if (appBot && appBot.composio !== false && appsHost.available()) {
+        const names = instance.adapter.capabilities.mcpToolsFoundByName ? "dotted" : "plain";
+        integrations.apps = await appsHost.mount({ bot: appBot, names, token: mintInternalCapability({ botId: bot.id, threadId, generation: dispatchClaimId, depth: 0, kind: "connectors", skillAuthoring: false, createdBots: 0, appToolNames: names }) });
       }
       // User MCP servers' tools are never pre-allowed: every call rides the normal permission flow.
       if (instance.adapter.capabilities.customMcp === true && !proactive.fence.confines(threadId) && !botApiThread(threadId)) {
@@ -7823,9 +7805,9 @@ async function beginTurn(
         { id: "setup", label: "Setup", text: setupSystemPrompt(setupMode, {
           skills: skillAuthoring, chief: Boolean((liveBot ?? bot).chiefOfStaff),
           cwd: liveBot?.cwd ?? bot.cwd,
-          connectedApps: setupConnectedApps(bot, instance.adapter.capabilities.composioMcp === true || instance.adapter.capabilities.customMcp === true, Boolean(integrations.composio || hasComposioConnectMounted(integrations.custom, cfg.mcpServers))),
+          connectedApps: setupConnectedApps(bot, instance.adapter.capabilities.appsMcp === true, Boolean(integrations.apps)),
         }) },
-        aboutYou({ ...(liveBot ?? bot), ...(carried?.name ? { name: carried.name } : {}) }, { computer: computerPromptKind, browser: Boolean(integrations.browser), routines: Boolean(integrations.agents), apps: Boolean(integrations.composio || hasComposioConnectMounted(integrations.custom, cfg.mcpServers)), managedWrites: Boolean(integrations.agents) }),
+        aboutYou({ ...(liveBot ?? bot), ...(carried?.name ? { name: carried.name } : {}) }, { computer: computerPromptKind, browser: Boolean(integrations.browser), routines: Boolean(integrations.agents), apps: Boolean(integrations.apps), managedWrites: Boolean(integrations.agents) }),
         { id: "user-profile", label: "About the user", text: heldTurnMemory.about },
         { id: "files", label: "File locations", text: worksInWorkspace ? workspaceLocationsPrompt(bot.id, cwd, liveBot?.cwd ?? bot.cwd, { attachFile: Boolean(integrations.agents), lostFolder: settledFolder?.lost, scratchFolder: touchScratchFolder(bot.id, threadId) }) : "" },
         { id: "shell", label: "Long-running commands", text: worksInWorkspace ? longCommandsPrompt(computerPromptKind) + (instance.driverKind === "codex" && liveApprovalMode(bot, threadId, commsDepth > 0) !== "full" ? SANDBOX_ESCALATION_PROMPT : "") : integrations.shell ? HOST_SHELL_PROMPT : "" },
@@ -7833,7 +7815,7 @@ async function beginTurn(
         { id: "team-computer", label: "Team computer", text: teamComputerPrompt(teamComputer) },
         { id: "route-traffic", label: "Network", text: computerEgress.prompt() },
         { id: "plan", label: "Surface", text: surfacePrompt({ computer: mountedComputer, browser: Boolean(integrations.browser) }, { pinned: hostScreenMissing ? null : plan.pinned, note: plan.note + vpsUnavailableNote + vmUpdateNote + (winuse ? winuseNote(winuseExe()) : "") + (hostScreenMissing ? screenAccessMissingNote(Boolean(integrations.browser), missingScreenPermissions(), Boolean(integrations.agents), worksInWorkspace || Boolean(integrations.shell)) : "") + (computerSkipped && plan.computer !== "off" ? computerSkippedNote(redactSecretsInText(computerSkipped), answer.incident, computerGone) : ""), canSelect: computerSelectionTurns.has(threadId), botOpened: plan.botOpened, browserInComputerTab }) },
-        { id: "composio", label: "Connected apps", text: integrations.composio ? composioSystemPrompt(liveBot?.connectorTools ?? bot.connectorTools, Boolean(integrations.browser)) + describeConnectorScopes((liveBot ?? bot).connectorScopes) : hasComposioConnectMounted(integrations.custom, cfg.mcpServers) ? composioConnectSystemPrompt(Boolean(integrations.browser)) : "" },
+        { id: "apps", label: "Connected apps", text: integrations.apps ? connectedAppsPrompt(botHere(bot.id, threadId) ?? bot, Boolean(integrations.browser)) : "" },
         { id: "mcp", label: "MCP servers", text: mcpPrompt(bot, integrations.custom ?? {}) }, { id: "to-connect", label: "Connections to make", text: await cloudConnections.prompt(liveBot ?? bot) },
         { id: "browser", label: "Browser", text: integrations.browser ? browserPromptFor(bot, Boolean(integrations.agents), vaultSays, modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)) !== "hosted") : browserMissing ? browserMissingPrompt(browserMissing) : "" },
         { id: "data", label: "Data", text: integrations.data ? BUILT_IN_DATA_SYSTEM_PROMPT : "" },
@@ -8572,6 +8554,13 @@ const outsideWrites = createOutsideWrites({ store, notify, language: (threadId) 
 const outboundRequests = new OutboundRequestService();
 const outboundCounts = new OutboundCounts(join(DATA_DIR, "outbound-counts.json"));
 const outboundHold = createOutboundHold({ store, dataDir: DATA_DIR, outboundRequests, outboundCounts, holdMs: OUTBOUND_HOLD_MS, notify });
+const appsHost = createAppsHost({
+  dataDir: DATA_DIR, harnessUrl: `http://127.0.0.1:${PORT}`, actions: appActions, accounts: appAccounts, store, hold: outboundHold, requests: outboundRequests, holdMs: OUTBOUND_HOLD_MS, notify,
+  decide: (row) => appendDecision(DATA_DIR, row), bot: botHere, fullAccess: (botId, threadId) => sourceApprovalMode(botId, threadId) === "full",
+  testRun: (threadId) => routineGuard.dryRun(routines?.runForThread(threadId) ?? null), unattended: proactive.fence, outsideDriven: cloudGuestDriven,
+  fileRoots: (botId, threadId) => [join(workspaceDir(botId), "files"), join(TASK_WORKSPACES_DIR, botId, threadId)],
+  language: (threadId) => threadLanguage(threadId), waitingThreads: threadsWithOpenCards, resume: maybeResumeConnectors,
+});
 const xAccountCards = createXAccountCards({ store, holdMs: OUTBOUND_HOLD_MS });
 const xRouter = createServerXRouter({ dataDir: DATA_DIR, askPerson: (input) => xAccountCards.ask(input), target: xSessionTarget, readResponses: xSessionRead, research: (credential) => createResearchClient(credential) });
 
@@ -8582,9 +8571,9 @@ function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: s
     return true;
   }
   const outboundCard = store.messagesFor(threadId).find(
-    (message) => message.card?.requestId === requestId && message.card.outboundRequest,
+    (message) => message.card?.requestId === requestId && (message.card.outboundRequest || outboundRequests.pending(threadId).includes(requestId)),
   );
-  if (outboundCard?.card?.outboundRequest) {
+  if (outboundCard?.card) {
     const outboundBot = outboundCard.from?.botId ? store.bot(outboundCard.from.botId) : store.botByThread(threadId);
     const result = outboundRequests.resolve({ threadId, requestId, behavior, edits });
     if (!result.claimed) {
@@ -9355,6 +9344,18 @@ function connectorMessage(botId: string, threadId: string, messageId: string) {
   return message?.kind === "connector" && message.connector ? message : null;
 }
 
+/** The bot as it is in this conversation: one that runs here for another device keeps the app limits it has there. */
+function botHere(id: string, threadId?: string): BotRecord | null {
+  const bot = store.bot(id), carried = threadId ? remoteThreads.personas.of(threadId) : undefined;
+  return bot && carried?.name ? { ...bot, composio: carried.apps.composio, connectorTools: carried.apps.connectorTools, connectorScopes: carried.apps.connectorScopes } : bot ?? null;
+}
+
+function threadsWithOpenCards(): Set<string> {
+  const open = new Set(coordinator.active().map((node) => node.threadId));
+  for (const bot of store.bots) for (const threadId of [bot.threadId, ...store.tasks(bot.id).filter((task) => !task.archivedAt).map((task) => task.threadId)]) open.add(threadId);
+  return open;
+}
+
 function connectorCards(threadId: string, resumeKey: string) {
   return store.messagesFor(threadId).filter(
     (message) => message.kind === "connector" && message.connector?.resumeKey === resumeKey,
@@ -9600,10 +9601,6 @@ function configStatus() {
     decisions: { retentionDays: decisionRetentionDays(cfg.decisions?.retentionDays) },
     safetyFloor: { enabled: safetyFloorOn() },
     openaiCompat: { ...keyStatus(cfg.openaiCompat?.key), url: cfg.openaiCompat?.url ?? "" },
-    composio: {
-      ...(composio.connectionMode(cfg) === "self-hosted" ? keyHint(cfg.composio?.apiKey) : {}),
-      configured: composio.configured(cfg), mode: composio.connectionMode(cfg), ...(composioConnectActive(cfg.mcpServers, (name, server) => mcpOAuth.authState(name, server.url) === "signed-in") ? { viaConnect: true } : {}),
-    },
     vps: { ...vpsDefaults(), configured: Boolean(vpsSshAlias(cfg)), anyBot: Boolean(vpsSshAlias(cfg)) || anyBotGetsHost(), sshAlias: vpsSshAlias(cfg) ?? "" },
     opencodeGo: { ...keyStatus(cfg.opencodeGo?.apiKey), providerKeys: Object.keys(openCodeProviderKeys(cfg)) },
     tts: tts.describeVoice(cfg),
@@ -9694,8 +9691,8 @@ function mcpPrompt(bot: BotRecord, mounted: Readonly<Record<string, unknown>>): 
 }
 
 function persistMcpServers(next: Record<string, unknown>, newServers: "join-every-bot" | "for-their-own-bots" = "join-every-bot"): void {
-  const hadConnect = Boolean(composioConnectServer(cfg.mcpServers)), joins = newServers === "join-every-bot" ? sharedServerJoins(cfg.mcpServers, next, store.bots) : []; saveConfig({ mcpServers: next });
-  cfg.mcpServers = next; for (const join of joins) store.patchBot(join.botId, { mcpServers: join.mcpServers }); if (hadConnect || composioConnectServer(next)) broadcast({ kind: "config", ...configStatus() });
+  const joins = newServers === "join-every-bot" ? sharedServerJoins(cfg.mcpServers, next, store.bots) : []; saveConfig({ mcpServers: next });
+  cfg.mcpServers = next; for (const join of joins) store.patchBot(join.botId, { mcpServers: join.mcpServers });
 }
 
 async function describeInstances() {
@@ -9850,7 +9847,7 @@ const workspaceBackupAccess = {
 const workspaceCopyAccess = { dataDir: DATA_DIR, appVersion: serverVersion(), readBody, restored: workspaceRestore, ...workspaceBackupAccess };
 const workspaceBackupRoutes = createWorkspaceBackupRoutes(workspaceCopyAccess);
 let restartRequested = false;
-ROUTES.push(createStopLineRoutes()); ROUTES.push(createUpdateRoutes(() => updateState, () => updateHolds())); ROUTES.push(createConnectorDirectoryRoutes({ providers: () => [composioProvider(cfg), remoteMcpProvider] })); ROUTES.push(createComposioConnectRoutes({ servers: () => cfg.mcpServers, signedIn: (name, server) => mcpOAuth.authState(name, server.url) === "signed-in", withToken: async (name, server) => { const spec = (await signedInMcp({ [name]: server }, mcpOAuth))[name]; return spec && "url" in spec ? spec : null; }, warm: (url) => mcpOAuth.warm(url), noted: (slug, status) => composioConnectApps.noted(slug, status) }));
+ROUTES.push(createStopLineRoutes()); ROUTES.push(createUpdateRoutes(() => updateState, () => updateHolds())); ROUTES.push(createConnectorDirectoryRoutes({ providers: () => [remoteMcpProvider] }));
 ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(createBotFilesRoutes({ dataDir: DATA_DIR, scratchRoot: scratchRoot(), bots: () => store.bots, chatOwning: (botId, chatId) => {
   const chat = store.taskByThread(botId, chatId);
   if (!chat) return null;
@@ -10114,10 +10111,6 @@ const modelProviderRoutes = createModelProviderRoutes({
   catalog: modelCatalog, place: placeFromEnv(process.env), describeInstances, instances: () => persistableInstanceConfigs(cfg),
   persistProviderInstance, busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, sealer,
 }); ROUTES.push(modelProviderRoutes);
-// a dusk cloud with no Composio key connects apps through the person's own Composio, signed in from their browser
-const composioConnectApps = createComposioConnectApps({ dataDir: DATA_DIR, servers: () => cfg.mcpServers,
-  signedIn: (name, server) => mcpOAuth.authState(name, server.url) === "signed-in",
-  withToken: async (name, server) => { const spec = (await signedInMcp({ [name]: server }, mcpOAuth))[name]; return spec && "url" in spec ? spec : null; } });
 const connectorSync = createConnectorSync({ dataDir: DATA_DIR, config: () => cfg, mcpConfig, mcpOAuth,
   place: { id: ENVIRONMENT_ID, label: (process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "Takodachi" } });
 connectorSyncRef = connectorSync;
@@ -11626,169 +11619,8 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       if (method === "POST" && path === "/api/internal/connectors/mcp") {
         const body = await readInternalBody();
-        // Re-read the live bot right before relay, so turning Connected Apps off wins over a request authenticated under the old value.
-        let currentSender = store.bot(internalCapability.botId);
-        if (!currentSender || currentSender.composio === false || !composio.configured(cfg)) {
-          return json(res, 403, { error: "connected apps are not enabled for this bot" });
-        }
-        // Verdict every tools/call frame against connectorTools; a grants record makes every unrecognized shape a deny.
-        const call = connectorCallFromFrame(body);
-        let serviceSlugs: readonly string[] = [];
-        if (call.kind === "unrecognized" && currentSender.connectorTools !== undefined) {
-          appendDecision(DATA_DIR, {
-            threadId: internalCapability.threadId,
-            botId: currentSender.id,
-            botName: currentSender.name,
-            tool: call.invoked,
-            summary: call.reason,
-            decision: "auto-denied",
-            source: "connector-scope",
-            rule: "connectorTools",
-          });
-          const refusal = connectorUnrecognizedText(call.invoked, call.reason);
-          res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-          return res.end(JSON.stringify({
-            jsonrpc: "2.0",
-            id: (body as { id?: unknown }).id ?? null,
-            result: { content: [{ type: "text", text: refusal }], isError: true },
-          }));
-        }
-        if (call.kind === "tools") {
-          // Real connected-service slugs, so an underscored service (bland_ai) is not captured by a plain-prefix grant (bland).
-          serviceSlugs = await composio.connectedServiceSlugs(cfg);
-          requireActiveInternalCapability();
-          currentSender = store.bot(internalCapability.botId);
-          if (!currentSender || currentSender.composio === false || !composio.configured(cfg)) return json(res, 403, { error: "connected apps are no longer enabled for this bot" });
-          const verdict = evaluateConnectorTools(call.names, currentSender.connectorTools, serviceSlugs);
-          if (!verdict.allowed) {
-            for (const denial of verdict.denials) {
-              appendDecision(DATA_DIR, {
-                threadId: internalCapability.threadId,
-                botId: currentSender.id,
-                botName: currentSender.name,
-                tool: denial.tool,
-                summary: denial.service === null
-                  ? "tool name does not name a service"
-                  : denial.onGrantedService
-                    ? "tool is not in this service's grant"
-                    : "service is not granted",
-                decision: "auto-denied",
-                source: "connector-scope",
-                rule: denial.service ? "connectorTools." + denial.service : "connectorTools",
-              });
-            }
-            const refusal = connectorRefusalText(verdict.denials);
-            res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-            return res.end(JSON.stringify({
-              jsonrpc: "2.0",
-              id: (body as { id?: unknown }).id ?? null,
-              result: { content: [{ type: "text", text: refusal }], isError: true },
-            }));
-          }
-          appendDecision(DATA_DIR, {
-            threadId: internalCapability.threadId,
-            botId: currentSender.id,
-            botName: currentSender.name,
-            tool: call.names[0],
-            summary: ("allowed " + call.names.join(", ")).slice(0, 240),
-            decision: "auto-approved",
-            source: "connector-scope",
-            rule: verdict.rule,
-          });
-        }
-        const rpc = body && typeof body === "object" && !Array.isArray(body)
-          ? (body as { id?: unknown; method?: unknown; params?: unknown })
-          : null;
-        const rpcParams = rpc?.params && typeof rpc.params === "object" && !Array.isArray(rpc.params)
-          ? (rpc.params as { name?: unknown; arguments?: unknown })
-          : null;
-        const outboundCalls = rpc?.method === "tools/call" && typeof rpcParams?.name === "string"
-          ? outboundCallsIn(rpcParams.name, rpcParams.arguments)
-          : [];
-        const outboundTool = outboundCalls.length ? outboundCalls[0].slug : null;
-        const refuseOutbound = (text: string) => {
-          res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-          return res.end(JSON.stringify({ jsonrpc: "2.0", id: rpc?.id ?? null, result: { content: [{ type: "text", text }], isError: true } }));
-        };
-        if (sendsErrorDump(outboundCalls)) return refuseOutbound(ERROR_DUMP_REFUSAL);
-        // An app this bot may not touch is refused outright, never turned into a question for the person.
-        const connectorCalls = rpc?.method === "tools/call" && typeof rpcParams?.name === "string"
-          ? connectorCallsIn(rpcParams.name, rpcParams.arguments)
-          : [];
-        if (proactive.fence.refusesConnectorCall(currentSender, internalCapability.threadId, body)) return refuseOutbound(READ_AND_DRAFT_REFUSAL); if (outboundTool && routineGuard.dryRun(routines?.runForThread(internalCapability.threadId) ?? null)) return refuseOutbound(DRY_RUN_REFUSAL);
-        const access = connectorAccessDecision(currentSender.connectorScopes, connectorCalls, serviceSlugs);
-        if (!access.ok) {
-          const described = describeTool(access.slug);
-          const appName = described.app ?? access.toolkit;
-          appendDecision(DATA_DIR, {
-            threadId: internalCapability.threadId, botId: currentSender.id, botName: currentSender.name,
-            tool: access.slug, decision: "auto-denied", source: "connector-scope", rule: `scope:${access.toolkit}:${access.reason}`,
-          });
-          return refuseOutbound(connectorScopeRefusalText(call, access.reason, currentSender.name, appName, described.label));
-        }
-        const opaque = connectorCalls.some(call => call.slug === "COMPOSIO_PROXY_EXECUTE");
-        if (opaque && currentSender.connectorTools !== undefined) return refuseOutbound("Takodachi cannot verify this code against this bot's tool grants. Use a direct app tool.");
-        // At Full access a send asks nobody (outbound-hold.ts sets its daily cap).
-        const sendsFreely = () => sourceApprovalMode(internalCapability.botId, internalCapability.threadId) === "full";
-        const fullAccess = outboundTool !== null && sendsFreely();
-        const held: OutboundHoldAnswer = outboundTool
-          ? await outboundHold.hold({
-            bot: currentSender, threadId: internalCapability.threadId, tool: outboundTool, calls: outboundCalls, nonSendingCalls: connectorCalls.length - outboundCalls.length, opaque, fullAccess, readDraft: (draftId) => readGmailDraft((payload) => composio.relayMcp(cfg, payload as never, Array.isArray(req.headers["mcp-session-id"]) ? req.headers["mcp-session-id"][0] : req.headers["mcp-session-id"], requireActiveInternalCapability), draftId),
-            active: () => internalCapabilityIsActive(internalCapability),
-          })
-          : { ok: true, approved: false };
-        if (outboundTool) requireActiveInternalCapability();
-        if (!held.ok) return refuseOutbound(held.text);
-        const outboundApproved = held.approved;
-        let dispatchRefusal: string | undefined, dispatched = false;
-        const refuseDispatch: (text: string) => never = (text) => {
-          dispatchRefusal = text;
-          throw new Error(text);
-        };
-        let upstream: Awaited<ReturnType<typeof composio.relayMcp>>;
-        try { upstream = await composio.relayMcp(
-          cfg, body,
-          Array.isArray(req.headers["mcp-session-id"]) ? req.headers["mcp-session-id"][0] : req.headers["mcp-session-id"],
-          () => {
-            requireActiveInternalCapability();
-            const fresh = store.bot(internalCapability.botId);
-            if (!fresh || fresh.composio === false || !composio.configured(cfg)) refuseDispatch("Connected apps were disabled while this call waited.");
-            const freshAccess = connectorAccessDecision(fresh.connectorScopes, connectorCalls, serviceSlugs);
-            if (!freshAccess.ok || (opaque && fresh.connectorTools !== undefined) ||
-                (call.kind === "tools" && !evaluateConnectorTools(call.names, fresh.connectorTools, serviceSlugs).allowed) ||
-                (call.kind === "unrecognized" && fresh.connectorTools !== undefined)) {
-              refuseDispatch("This bot's connected-app permissions changed. The call was not run.");
-            }
-            const reservedDrafts = internalCapability.gmailDrafts ??= new Set();
-            const nextDrafts = new Set(reservedDrafts);
-            const draftReservation = reserveGmailDrafts(connectorCalls, nextDrafts);
-            if (draftReservation) refuseDispatch(draftReservation);
-            if (outboundTool) {
-              try {
-                outboundHold.reserve({
-                  bot: fresh, threadId: internalCapability.threadId, tool: outboundTool, calls: outboundCalls, opaque,
-                  fullAccess: fullAccess && sendsFreely(), approved: outboundApproved,
-                });
-              } catch (error) {
-                refuseDispatch(error instanceof Error ? error.message : String(error));
-              }
-            }
-            for (const key of nextDrafts) reservedDrafts.add(key);
-            dispatched = true;
-          }, undefined, true,
-        ); } catch (error) {
-          outboundHold.showSendResult(internalCapability.threadId, held.approvedCardId, { state: dispatched ? "unknown" : "failed" });
-          if (dispatchRefusal) return refuseOutbound(dispatchRefusal);
-          throw error;
-        }
-        if (held.approvedCardId) outboundHold.showSendResult(internalCapability.threadId, held.approvedCardId, relaySendResult(upstream));
-        const headers: Record<string, string> = {
-          "content-type": upstream.contentType,
-          "cache-control": "no-store",
-        };
-        if (upstream.transportSessionId) headers["mcp-session-id"] = upstream.transportSessionId;
-        res.writeHead(upstream.status, headers);
-        return res.end(Buffer.from(withBrowserFallback(withScopeHint(upstream.bytes, upstream.contentType, connectorCalls.map((call) => call.slug)), upstream.contentType, connectorCalls.map((call) => call.slug), currentSender.browser !== false && currentSender.computer !== "off" && builtInBrowserEnabled(cfg) && !proactive.fence.confines(internalCapability.threadId))));
+        const turn = { botId: internalCapability.botId, threadId: internalCapability.threadId, active: () => internalCapabilityIsActive(internalCapability), drafts: internalCapability.gmailDrafts ??= new Set() };
+        return jsonWhenReady(res, appsHost.handle(body, turn, internalCapability.appToolNames ?? "plain").then((result) => ({ result })));
       }
       if (path === "/api/internal/computer-control") {
         const botId = url.searchParams.get("botId") ?? "";
@@ -11800,68 +11632,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           return json(res, 200, computerPurchasePasses.hold(internalCapability.threadId, url.searchParams) ?? await computerCallGate(internalCapability, abort.signal, yourComputerCallFrom(url.searchParams)));
         }
         return method === "POST" ? json(res, ...answerBotPointer(await readInternalBody(), (pointer) => broadcast({ kind: "computer-pointer", botId, threadId: internalCapability.threadId, ...pointer }))) : json(res, 405, { error: "method not allowed" });
-      }
-      if (method === "POST" && path === "/api/internal/connectors/request") {
-        const body = await readInternalBody();
-        const botId = String(body.botId ?? "");
-        const threadId = String(body.threadId ?? "");
-        const resumeKey = String(body.resumeKey ?? "");
-        const items = connectorRequestItems(Array.isArray(body.items) ? body.items : Array.isArray(body.slugs) ? body.slugs : []);
-        const slugs = [...new Set(items.map((item) => item.slug))];
-        const owner = connectorThread(botId, threadId);
-        if (!owner) return json(res, 403, { error: "conversation does not belong to this bot" });
-        if (!/^[\w-]{8,100}$/.test(resumeKey)) return json(res, 400, { error: "invalid resume key" });
-        if (!items.length || items.length > 12) return json(res, 400, { error: "one to twelve valid connection requests are required" });
-        if (!composio.configured(cfg) || owner.bot.composio === false) {
-          return json(res, 409, { error: "connected apps are not enabled for this bot" });
-        }
-        if (owner.bot.connectorScopes) {
-          const outside = slugs.find((slug) => !owner.bot.connectorScopes?.apps[slug]);
-          if (outside) {
-            appendDecision(DATA_DIR, {
-              threadId, botId: owner.bot.id, botName: owner.bot.name,
-              tool: "COMPOSIO_MANAGE_CONNECTIONS", summary: outside, decision: "auto-denied", source: "connector-scope", rule: `scope:${outside}:app`,
-            });
-            return json(res, 403, { error: `${owner.bot.name} has not been given access to ${outside}; allow it under the bot's Access settings first` });
-          }
-        }
-        const authConfigNote = await composio.prepareConnectionAuthConfigs(cfg, items);
-        const connectionState: Record<string, { connected?: boolean }> = await composio.connectionStatus(cfg, slugs).catch(() => ({}));
-        requireActiveInternalCapability();
-        const messageIds: string[] = [];
-        for (const item of items) {
-          const existing = store.messagesFor(threadId).find(
-            (message) => message.connector?.resumeKey === resumeKey && message.connector.slug === item.slug
-              && (message.connector.alias ?? "").toLowerCase() === (item.alias ?? "").toLowerCase(),
-          );
-          if (existing) {
-            messageIds.push(existing.id);
-            continue;
-          }
-          const toolkit = await composio.toolkitCard(cfg, item.slug);
-          requireActiveInternalCapability();
-          const connected = connectionState[item.slug]?.connected === true;
-          const status = item.alias ? "required" : connected ? "connected" : "required";
-          const language = threadLanguage(threadId);
-          // The app catalog's own words, when it has some, are English; ours are in the person's language.
-          const description = item.alias ? connectorCardDescription(toolkit.label, item.alias, language) : toolkit.blurb || connectorCardDescription(toolkit.label, undefined, language);
-          const message = store.appendMessage(threadId, {
-            role: "bot",
-            kind: "connector",
-            text: connectorCardText(toolkit.label, item.alias, language),
-            connector: {
-              slug: item.slug,
-              label: toolkit.label,
-              description,
-              status,
-              resumeKey,
-              ...(item.alias ? { alias: item.alias } : {}),
-            },
-          });
-          messageIds.push(message.id);
-        }
-        maybeResumeConnectors(threadId, resumeKey);
-        return json(res, 200, { messageIds, ...(authConfigNote ? { authConfigNote } : {}) });
       }
       return json(res, 404, { error: "unknown internal endpoint" });
     }
@@ -12212,69 +11982,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       return json(res, 200, { ok: true, outcome: "stopped" });
     }
 
-    if (method === "GET" && path === "/api/connectors/catalog") {
-      const { cards, source, pagination } = await composio.listToolkits(cfg);
-      return json(res, 200, {
-        configured: composio.configured(cfg),
-        mode: composio.connectionMode(cfg),
-        setup: composio.connectorSetup(cfg),
-        source,
-        cards,
-        ...(pagination ? { pagination } : {}),
-      });
-    }
-    if (method === "GET" && path === "/api/connectors/connected") {
-      const availability = composio.connectorAvailability(cfg);
-      if (availability !== "configured") {
-        return json(res, 200, {
-          configured: false,
-          credentialStore: availability === "unreadable" ? "unavailable" : "ok",
-          services: {}, composioConnect: await composioConnectApps.connectedSlugs(),
-        });
-      }
-      const [inventory, composioConnect] = await Promise.all([composio.connectedServicesInventory(cfg), composioConnectApps.connectedSlugs()]);
-      return json(res, 200, {
-        configured: true,
-        credentialStore: "ok",
-        inventoryComplete: inventory.complete,
-        services: inventory.services, composioConnect,
-      });
-    }
     if (method === "GET" && path === "/api/connectors/tools") {
-      const availability = composio.connectorAvailability(cfg);
-      const nativeTools = { ...emailHost.toolListing() };
-      if (availability !== "configured") {
-        return json(res, 200, { configured: Object.keys(nativeTools).length > 0, services: nativeTools });
-      }
-      try {
-        return json(res, 200, { configured: true, services: { ...await composio.listConnectorTools(cfg), ...nativeTools } });
-      } catch (e) {
-        return json(res, 502, { configured: true, services: {}, error: e instanceof Error ? e.message : String(e) });
-      }
+      const services = { ...emailHost.toolListing() };
+      return json(res, 200, { configured: Object.keys(services).length > 0, services });
     }
-    if (method === "GET" && path === "/api/connectors") {
-      const services = (url.searchParams.get("services") ?? "").split(",").filter(Boolean);
-      const availability = composio.connectorAvailability(cfg);
-      if (availability !== "configured") {
-        return json(res, 200, {
-          configured: false,
-          credentialStore: availability === "unreadable" ? "unavailable" : "ok",
-          services: {},
-        });
-      }
-      const status = await composio.connectionStatus(cfg, services.length ? services : composio.CURATED_SLUGS);
-      if (appSignIns.settled(Object.entries(status).filter(([, state]) => (state as { connected?: boolean }).connected).map(([slug]) => slug))) connections.appsChanged();
-      return json(res, 200, { configured: true, services: status });
-    }
-    m = path.match(/^\/api\/connectors\/([\w-]+)\/authorize$/);
-    if (m && method === "POST") {
-      const body = await readBody(req);
-      const started = await composio.authorizeService(cfg, m[1], body.alias); appSignIns.started(m[1]); return json(res, 200, started);
-    }
-    m = path.match(/^\/api\/connectors\/([\w-]+)\/accounts\/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$/);
-    if (m && method === "DELETE") { const [, slug, accountId] = m; const removed = await removeAccountAndForget(slug, accountId, () => composio.removeAccount(cfg, slug, accountId)); connections.appsChanged(); return json(res, 200, removed); }
-    m = path.match(/^\/api\/connectors\/([\w-]+)$/);
-    if (m && method === "DELETE") { const removed = await composio.removeService(cfg, m[1]); connections.appsChanged(); return json(res, 200, removed); }
 
     // The browser auth URL goes only to this local UI and is never stored in the transcript.
     m = path.match(/^\/api\/bots\/([\w-]+)\/connector-cards\/([\w-]+)\/(authorize|status|resume|dismiss)$/);
@@ -12289,41 +12000,10 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         return json(res, answer.status, answer.body);
       }
       const connector = message.connector;
-      // Members reach authorize for an MCP server's Sign in card; connecting an app stays an admin's.
-      if (m[3] === "authorize" && !auth.scopes.includes("admin")) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
-      if (m[3] === "authorize" && method === "POST") {
-        const alias = composio.normalizeAccountAlias(typeof body.alias === "string" ? body.alias : undefined) ?? connector.alias;
-        store.patchMessage(threadId, message.id, { connector: { ...connector, alias, status: "authorizing", error: undefined, dismissed: false } });
-        try {
-          const started = await composio.authorizeService(cfg, connector.slug, alias); appSignIns.started(connector.slug); return json(res, 200, started);
-        } catch (error) {
-          const detail = error instanceof Error ? error.message : String(error);
-          store.patchMessage(threadId, message.id, {
-            connector: { ...connector, status: "failed", error: detail.slice(0, 180) },
-          });
-          throw error;
-        }
-      }
       if (m[3] === "status" && method === "GET") {
-        const service = (await composio.connectionStatus(cfg, [connector.slug]))[connector.slug];
-        // A different active account must never complete a second-account card; missing alias metadata stays pending.
-        const account = connector.alias
-          ? service?.accounts?.find((item) => item.alias?.trim().toLowerCase() === connector.alias!.toLowerCase())
-          : undefined;
-        const state = connector.alias ? {
-          connected: /^active$/i.test(account?.status ?? ""),
-          pending: /^(initiated|initializing|pending)$/i.test(account?.status ?? ""),
-          status: account?.status ?? "not_connected",
-        } : service;
-        const failed = /failed|expired|revoked|error/i.test(state?.status ?? "");
-        const next = {
-          ...connector,
-          status: state?.connected ? ("connected" as const) : failed ? ("failed" as const) : ("authorizing" as const),
-          error: failed ? `Connection ${state?.status ?? "failed"}` : undefined,
-        };
-        store.patchMessage(threadId, message.id, { connector: next });
-        if (state?.connected) maybeResumeConnectors(threadId, connector.resumeKey);
-        return json(res, 200, { connected: Boolean(state?.connected), pending: Boolean(state?.pending), status: state?.status });
+        await appsHost.checkCards(connector.slug);
+        const status = connectorMessage(m[1], threadId, m[2])?.connector?.status;
+        return json(res, 200, { connected: status === "connected", pending: status !== "connected", status });
       }
       if (m[3] === "resume" && method === "POST") {
         const resumed = maybeResumeConnectors(threadId, connector.resumeKey);

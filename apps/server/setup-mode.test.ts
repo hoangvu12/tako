@@ -14,8 +14,6 @@ const EVERY_STATE: Array<[string, SetupConnectedApps]> = [
   ["available", AVAILABLE],
   ["switched off", { state: "off", noTools: false }],
   ["no tools", { state: "off", noTools: true }],
-  ["server without a key", { state: "not-configured", host: "server" }],
-  ["desktop service down", { state: "not-configured", host: "desktop" }],
   ["model cannot", { state: "unsupported" }],
 ];
 
@@ -133,7 +131,7 @@ describe("setupSystemPrompt for a Chief of Staff", () => {
 });
 
 describe("connectedAppsForSetup", () => {
-  const facts = { mounted: true, engine: true, configured: true, enabled: true, grants: undefined, host: "server" as const };
+  const facts = { mounted: true, engine: true, enabled: true, grants: undefined };
 
   it("is available when the turn mounted the tools and the bot has any connected-app tools", () => {
     expect(connectedAppsForSetup(facts)).toEqual({ state: "available" });
@@ -146,17 +144,9 @@ describe("connectedAppsForSetup", () => {
     expect(connectedAppsForSetup({ ...facts, mounted: false, enabled: false, grants: {} })).toEqual({ state: "off", noTools: true });
   });
 
-  it("is not configured when there is no connection service, saying where the bot runs", () => {
-    for (const host of ["server", "desktop"] as const) {
-      expect(connectedAppsForSetup({ ...facts, mounted: false, configured: false, enabled: false, host }))
-        .toEqual({ state: "not-configured", host });
-    }
-    expect(connectedAppsForSetup({ ...facts, mounted: false, host: "desktop" })).toEqual({ state: "not-configured", host: "desktop" });
-  });
-
   it("is unsupported when the bot's model cannot mount connected apps at all", () => {
     expect(connectedAppsForSetup({ ...facts, mounted: false, engine: false })).toEqual({ state: "unsupported" });
-    expect(connectedAppsForSetup({ ...facts, mounted: false, engine: false, configured: false, enabled: false })).toEqual({ state: "unsupported" });
+    expect(connectedAppsForSetup({ ...facts, mounted: false, engine: false, enabled: false })).toEqual({ state: "unsupported" });
   });
 });
 
@@ -166,7 +156,7 @@ describe("setupSystemPrompt connected apps", () => {
   it("starts the connection in this same turn when the tools are mounted, instead of sending the user to settings", () => {
     const text = prompt(AVAILABLE);
     expect(text).toContain("yourself rather than sending the user to settings");
-    expect(text).toContain("in this same turn, even with questions still open, make COMPOSIO_MANAGE_CONNECTIONS for its toolkit (for example gmail) your last tool call");
+    expect(text).toContain("in this same turn, even with questions still open, make a connect_apps call for it your last tool call");
     expect(text).toContain("The user gets a Connect card in this chat; end the turn there, and you continue automatically once it is connected.");
   });
 
@@ -179,21 +169,15 @@ describe("setupSystemPrompt connected apps", () => {
     );
   });
 
-  it("says in one sentence where connected apps are set up when this dusk bot has none", () => {
-    expect(prompt({ state: "not-configured", host: "server" })).toContain(
-      "Connected apps are not set up here, so you cannot connect an app such as Gmail yourself. If the job needs one, say so in one sentence: they are set up by adding a Composio project key in Settings → Models → API keys, under Apps and tools.",
-    );
-    expect(prompt({ state: "not-configured", host: "desktop" })).toContain(
-      "restarting Takodachi usually brings them back, or they can add their own Composio project key in Settings → Models → API keys, under Apps and tools.",
-    );
+  it("says so when the model cannot use connected apps", () => {
     expect(prompt({ state: "unsupported" })).toContain("Your current model cannot use connected apps");
   });
 
   it("never names a connected-app tool the turn did not mount", () => {
     for (const [name, connectedApps] of EVERY_STATE) {
       const text = prompt(connectedApps);
-      if (connectedApps.state === "available") expect(text, name).toContain("COMPOSIO_MANAGE_CONNECTIONS");
-      else expect(text, name).not.toMatch(/COMPOSIO_/);
+      if (connectedApps.state === "available") expect(text, name).toContain("connect_apps");
+      else expect(text, name).not.toContain("connect_apps");
       expect(text, name).not.toContain("skill_manage");
     }
   });

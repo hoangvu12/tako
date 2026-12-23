@@ -2079,15 +2079,10 @@ describe("Antigravity driver over shared ACP", () => {
     await started.startupModelRefresh;
     rmSync(launches, { force: true });
     const events = recorder = recordEvents(started.adapter);
-    const connectorBridge = (token: string, appTools?: string[]) => ({
+    const appsBridge = (token: string, appTools: string[]) => ({
       command: process.execPath,
-      args: [join(fake.directory, "connector-proxy.ts")],
-      env: {
-        DUSK_CONNECTOR_TOKEN: token,
-        DUSK_CONNECTOR_UPSTREAM_HEADERS: JSON.stringify({ authorization: `Bearer ${token}` }),
-        DUSK_THREAD_ID: "thread-apps",
-        ...(appTools ? { DUSK_CONNECTOR_APP_TOOLS: JSON.stringify(appTools) } : {}),
-      },
+      args: [join(fake.directory, "apps-bridge.ts")],
+      env: { DUSK_MCP_TOKEN_CONNECTORS: token, DUSK_APP_TOOLS: appTools.join(",") },
     });
     const turn = async (text: string, integrations: Integrations, resumeCursor?: string) => {
       const { turnId } = await started.adapter.sendTurn({
@@ -2101,34 +2096,34 @@ describe("Antigravity driver over shared ACP", () => {
     const prompt = () => JSON.stringify(JSON.parse(readFileSync(`${dump}.prompt.json`, "utf8")));
     const launchCount = () => Number(readFileSync(launches, "utf8"));
     const methods = () => JSON.parse(readFileSync(rpcDump, "utf8")) as string[];
-    return { fake, connectorBridge, turn, mounted, prompt, launchCount, methods };
+    return { fake, appsBridge, turn, mounted, prompt, launchCount, methods };
   };
   const agentsOnly = (token: string): Integrations => ({ agents: { command: "agents-mcp", args: [], env: { DUSK_COMMS_TOKEN: token } } });
 
   it("hands a fresh chat the connected-apps server, fitted to Antigravity's schema check", async () => {
-    const { connectorBridge, turn, mounted, methods } = await appsDriver("antigravity-apps-fresh");
-    await turn("read my latest email", { composio: connectorBridge("session-bearer", ["gmail.search_emails"]) });
+    const { appsBridge, turn, mounted, methods } = await appsDriver("antigravity-apps-fresh");
+    await turn("read my latest email", { apps: appsBridge("session-bearer", ["gmail.search_emails"]) });
     expect(methods()).toContain("session/new");
-    const composio = mounted().find((server) => server.name === "composio");
-    expect(composio).toMatchObject({ command: process.execPath, args: [expect.stringMatching(/connector-proxy\.ts$/u)] });
-    const env = Object.fromEntries(composio!.env.map(({ name, value }) => [name, value]));
-    expect(env).toMatchObject({ DUSK_CONNECTOR_APP_TOOLS: JSON.stringify(["gmail.search_emails"]), DUSK_TOOL_SCHEMA_PROFILE: "antigravity" });
+    const apps = mounted().find((server) => server.name === "apps");
+    expect(apps).toMatchObject({ command: process.execPath, args: [expect.stringMatching(/apps-bridge\.ts$/u)] });
+    const env = Object.fromEntries(apps!.env.map(({ name, value }) => [name, value]));
+    expect(env).toMatchObject({ DUSK_APP_TOOLS: "gmail.search_emails", DUSK_TOOL_SCHEMA_PROFILE: "antigravity" });
   });
 
   it("mounts an app connected mid-chat on the next turn, in a new session that carries the conversation", async () => {
-    const { connectorBridge, turn, mounted, prompt, launchCount, methods } = await appsDriver("antigravity-apps-mid-chat");
+    const { appsBridge, turn, mounted, prompt, launchCount, methods } = await appsDriver("antigravity-apps-mid-chat");
     const first = await turn("hi", agentsOnly("a"));
     expect(mounted().map((server) => server.name)).toEqual(["agents"]);
     // Gmail connects between turns; the bearers rotate too.
-    const second = await turn("now check my gmail", { ...agentsOnly("b"), composio: connectorBridge("b", ["gmail.search_emails"]) }, first.sessionId);
+    const second = await turn("now check my gmail", { ...agentsOnly("b"), apps: appsBridge("b", ["gmail.search_emails"]) }, first.sessionId);
     expect(launchCount()).toBe(2);
     expect(methods()).toContain("session/new");
     expect(methods()).not.toContain("session/resume");
-    expect(mounted().map((server) => server.name)).toEqual(["agents", "composio"]);
+    expect(mounted().map((server) => server.name)).toEqual(["agents", "apps"]);
     expect(second).toMatchObject({ rebuilt: true });
     expect(prompt()).toContain("Earlier in this chat: hi");
     // A later turn whose only change is a rotated bearer stays in that session on the warm process.
-    const third = await turn("and the one before", { ...agentsOnly("c"), composio: connectorBridge("c", ["gmail.search_emails"]) }, second.sessionId);
+    const third = await turn("and the one before", { ...agentsOnly("c"), apps: appsBridge("c", ["gmail.search_emails"]) }, second.sessionId);
     expect(launchCount()).toBe(2);
     expect(third.sessionId).toBe(second.sessionId);
     expect(third.rebuilt).toBeUndefined();
@@ -2140,15 +2135,15 @@ describe("Antigravity driver over shared ACP", () => {
     await instance!.dispose();
     recorder!.stop();
     const after = await appsDriver("antigravity-apps-restart", before.fake);
-    const second = await after.turn("now check my gmail", { ...agentsOnly("b"), composio: after.connectorBridge("b", ["gmail.search_emails"]) }, first.sessionId);
+    const second = await after.turn("now check my gmail", { ...agentsOnly("b"), apps: after.appsBridge("b", ["gmail.search_emails"]) }, first.sessionId);
     expect(after.methods()).not.toContain("session/resume");
-    expect(after.mounted().map((server) => server.name)).toEqual(["agents", "composio"]);
+    expect(after.mounted().map((server) => server.name)).toEqual(["agents", "apps"]);
     expect(second).toMatchObject({ rebuilt: true });
     // Nothing changed since: the next restart resumes the saved session as before.
     await instance!.dispose();
     recorder!.stop();
     const again = await appsDriver("antigravity-apps-restart", before.fake);
-    const third = await again.turn("thanks", { ...agentsOnly("c"), composio: again.connectorBridge("c", ["gmail.search_emails"]) }, second.sessionId);
+    const third = await again.turn("thanks", { ...agentsOnly("c"), apps: again.appsBridge("c", ["gmail.search_emails"]) }, second.sessionId);
     expect(again.methods()).toContain("session/resume");
     expect(third.sessionId).toBe(second.sessionId);
   });

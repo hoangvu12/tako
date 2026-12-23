@@ -125,18 +125,19 @@ const row = (tool: NonNullable<Message["tool"]>, extra: Partial<Message> = {}): 
   ({ id: `m-${Math.random()}`, role: "bot", kind: "activity", at: 1, tool, ...extra }) as Message;
 const call = (name: string, ok: boolean, fields: Partial<NonNullable<Message["tool"]>> = {}) => row({ name, ok, itemId: `i-${Math.random()}`, ...fields });
 
+const app = (id: string, action: string, ok = true) => call("mcp__apps__run_app_action", ok, { input: JSON.stringify({ app: id, action, input: {} }, null, 2) });
+
 describe("outwardActions", () => {
   it("names the sends, posts and payments a turn completed, once each, in order", () => {
     const rows = [call("GMAIL_SEND_EMAIL", true), call("GMAIL_FETCH_EMAILS", true), call("mcp__composio__SLACK_SEND_MESSAGE", true),
-      call("GMAIL_SEND_EMAIL", true), call("COMPOSIO_PROXY_EXECUTE", true), call("Read", true), call("mcp__agents__coordinate_bots", true)];
-    expect(outwardActions(rows)).toEqual(["GMAIL_SEND_EMAIL", "mcp__composio__SLACK_SEND_MESSAGE", "COMPOSIO_PROXY_EXECUTE"]);
+      call("GMAIL_SEND_EMAIL", true), app("gmail", "gmail_send_email"), app("gmail", "gmail_search_email"), app("slack", "send_channel_message", false), call("Read", true), call("mcp__agents__coordinate_bots", true)];
+    expect(outwardActions(rows)).toEqual(["GMAIL_SEND_EMAIL", "mcp__composio__SLACK_SEND_MESSAGE", "gmail/gmail_send_email"]);
   });
 
   it("reads a commit, a push or a payment out of a shell command, by any engine's name for the shell", () => {
     expect(outwardActions([call("Bash", true, { input: '{\n  "command": "git add -A && git commit -m \\"export\\""\n}' })])).toEqual(["git commit"]);
     expect(outwardActions([call("shell", true, { summary: "git push origin main" })])).toEqual(["git push"]);
     expect(outwardActions([call("mcp__dev-tools__exec", true, { input: "stripe charge create --amount 500" })])).toEqual(["charge"]);
-    expect(outwardActions([call("COMPOSIO_REMOTE_BASH_TOOL", true, { input: "git commit -am x && git push" })])).toEqual(["git commit", "git push"]);
     expect(outwardActions([call("Bash", true, { input: "git log --oneline | grep pushed" })])).toEqual([]);
     expect(outwardActions([call("Read", true, { input: "docs/git push.md" })])).toEqual([]);
     expect(outwardActions([call("Bash", true, { input: "echo hi" })])).toEqual([]);

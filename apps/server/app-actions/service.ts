@@ -17,6 +17,8 @@ const ENDED = {
   "not-started": { why: "not-started", message: "The action couldn't be started." },
 } as const;
 
+const ACTIONS_OF = /^\/api\/connectors\/apps\/([^/]+)\/actions$/u;
+
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export function createAppActions(deps: { dataDir: string; catalog?: Catalog; timeLimitMs?: number }): AppActions & { routes: RouteHandler } {
@@ -100,9 +102,8 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
     },
 
     routes: async ({ res, path, method, json }) => {
-      if (method !== "GET") return PASS;
-      if (path === "/api/connectors/apps") return json(res, 200, catalog.apps.map(listing));
-      const id = /^\/api\/connectors\/apps\/([^/]+)\/actions$/u.exec(path)?.[1];
+      if (path === "/api/connectors/apps" && method === "GET") return json(res, 200, catalog.apps.map(listing));
+      const id = method === "GET" ? ACTIONS_OF.exec(path)?.[1] : undefined;
       if (!id) return PASS;
       const actions = catalog.actions[decodeURIComponent(id)];
       return actions ? json(res, 200, actions) : json(res, 404, { error: "There is no such app." });

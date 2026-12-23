@@ -1,5 +1,6 @@
 // An email a bot is about to send through a connected app, as the person reviews it on the "Send this email?" card,
 // and the edits they make there before tapping Send.
+import { appMailOf, editedAppMail } from "./app-mail.ts";
 import { isOutboundTool, type ConnectorCall, type SendResult } from "./outbound.ts";
 
 export interface EmailFile {
@@ -24,6 +25,7 @@ export interface EmailReview {
 }
 
 export function gmailDraftIdOf(call: ConnectorCall): string | null {
+  if (call.app) return appMailOf(call)?.draftId ?? null;
   if (slugOf(call.slug) !== "GMAIL_SEND_DRAFT") return null;
   const id = isRecord(call.arguments) ? call.arguments.draft_id : undefined;
   return typeof id === "string" && id.trim() ? id.trim() : null;
@@ -140,6 +142,7 @@ function filesIn(value: unknown): EmailFile[] | null {
 }
 
 export function mailOf(call: ConnectorCall): { review: EmailReview | null } | null {
+  if (call.app) return appMailOf(call);
   const slug = slugOf(call.slug);
   const fields = SLUGS[slug];
   if (fields) return { review: reviewOf(fields, call.arguments) };
@@ -186,6 +189,7 @@ export function normalizeEmailEdits(value: unknown): EmailEdits | null {
 
 /** The arguments the send goes out with once the person's edits are in, written where that app reads them. */
 export function editedEmailArguments(call: ConnectorCall, edits: EmailEdits): Record<string, unknown> | null {
+  if (call.app) return editedAppMail(call, edits);
   const fields = SLUGS[slugOf(call.slug)];
   if (!fields || !isRecord(call.arguments)) return null;
   const next: Record<string, unknown> = { ...call.arguments };

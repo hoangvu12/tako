@@ -30,10 +30,9 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/app-tokens/([a-z]{2,20})/device", "GET /api/app-tokens/([a-z]{2,20})/device", "DELETE /api/app-tokens/([a-z]{2,20})/device",
       "DELETE /api/app-tokens/accounts/([a-f0-9]{16})", "POST /api/app-tokens/accounts/([a-f0-9]{16})", "GET /api/app-tokens/accounts/([a-f0-9]{16})",
       "POST /api/app-tokens/callback", "GET /api/app-tokens/callback", "GET /api/app-tokens/device/([a-f0-9]{32})", "POST /api/app-tokens/device/([a-f0-9]{32})",
-      "DELETE /api/app-tokens/device/([a-f0-9]{32})", "GET /api/connectors", "DELETE /api/connectors/([\\w-]+)",
-      "DELETE /api/connectors/([\\w-]+)/accounts/([A-Za-z0-9][A-Za-z0-9_-]{0,127})", "POST /api/connectors/([\\w-]+)/authorize", "GET /api/connectors/catalog",
+      "DELETE /api/app-tokens/device/([a-f0-9]{32})",
       "GET /api/connectors/composio-connect", "POST /api/connectors/composio-connect/apps/([a-z0-9_][a-z0-9_-]{0,63})",
-      "GET /api/connectors/composio-connect/apps/([a-z0-9_][a-z0-9_-]{0,63})", "GET /api/connectors/connected", "GET /api/connectors/directory",
+      "GET /api/connectors/composio-connect/apps/([a-z0-9_][a-z0-9_-]{0,63})", "GET /api/connectors/directory",
       "GET /api/connectors/tools",
     ],
   },
@@ -48,7 +47,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "the list of apps is in the build",
     routes: [
-      "GET /api/connectors/apps",
+      "GET /api/connectors/apps", "GET /api/connectors/apps/([^/]+)/actions",
     ],
   },
   {

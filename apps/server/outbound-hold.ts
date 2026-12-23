@@ -1,3 +1,4 @@
+import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
 import { DECLINED_BEFORE, declinedBefore, sendKey } from "../../packages/shared/declined-sends.ts";
 
 import { gmailDraftIdOf, editedEmailArguments, editedEmailReview, mailOf, type EmailEdits, type EmailFile, type EmailReview } from "../../packages/shared/email-review.ts";
@@ -53,8 +54,8 @@ type Sending = { kind: "purchase" } | { kind: "email"; review: EmailReview | nul
 
 function sendingOf(calls: ConnectorCall[], nonSendingCalls = 0): Sending {
   const mail = calls.map(mailOf).find((one) => one !== null);
-  if (mail) return calls.length + nonSendingCalls > 1 ? { kind: "email-with-other-calls" } : { kind: "email", ...mail };
-  if (calls.some((call) => isPurchaseTool(call.slug))) return { kind: "purchase" };
+  if (mail) return calls.length + nonSendingCalls > 1 ? { kind: "email-with-other-calls" } : { kind: "email", review: mail.review };
+  if (calls.some((call) => call.app ? buysWithApp(call as AppCall) : isPurchaseTool(call.slug))) return { kind: "purchase" };
   const message = messageReviewOf(calls);
   return message ? { kind: "message", message } : { kind: "send" };
 }

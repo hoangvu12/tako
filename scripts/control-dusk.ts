@@ -194,6 +194,7 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (isAbsolute(parentEnv.DUSK_TAILSCALE_CLI ?? "") && !relative(tmpdir(), parentEnv.DUSK_TAILSCALE_CLI!).startsWith("..")) childEnv.DUSK_TAILSCALE_CLI = parentEnv.DUSK_TAILSCALE_CLI;
   if (/^\d{1,5}$/.test(parentEnv.DUSK_LINK_PORT ?? "")) childEnv.DUSK_LINK_PORT = parentEnv.DUSK_LINK_PORT;
   // Composio on a loopback stand-in only: a test's project key never reaches the real one.
+  if (parentEnv.DUSK_APP_CATALOG_DIR) childEnv.DUSK_APP_CATALOG_DIR = parentEnv.DUSK_APP_CATALOG_DIR;
   const composioApi = parentEnv.DUSK_COMPOSIO_API?.trim() ?? "";
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(composioApi) && parentEnv.COMPOSIO_API_KEY) {
     childEnv.DUSK_COMPOSIO_API = composioApi;

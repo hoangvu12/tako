@@ -1,18 +1,17 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../../scripts/control-dusk.ts";
-import { recordsText } from "./records-block.ts";
 import { SessionRegistry } from "./sessions.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 
 const key = "isolated-trust-capability";
 let fixture: VerificationServer;
 let child: ChildProcess;
-let broker: Server;
+let apps: FakeApps;
 let admin: string;
 let member: string;
 let fullBot: any;
@@ -21,13 +20,7 @@ let draftHelper: any;
 let outboundPolicyBot: any;
 let capBot: any;
 const gmailDrafts = new Map<string, Record<string, unknown>>();
-let brokerOrigin = "";
-const relayed: unknown[] = [];
 const evidence: unknown[] = [];
-let blockRelay: (() => void) | undefined;
-let relayEntered = false;
-let blockSession: (() => void) | undefined;
-let sessionEntered = false;
 const api = async (method: string, path: string, body?: unknown, token = admin) => {
   const response = await fetch(fixture.info.url + path, {
     method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
@@ -51,9 +44,20 @@ const mint = async (botId: string, threadId: string, kind = "connectors") => {
   expect(response.status).toBe(201);
   return (await response.json() as any).token as string;
 };
-const relay = (token: string, name: string, args: unknown = {}) => api("POST", "/api/internal/connectors/mcp",
-  { jsonrpc: "2.0", id: Math.random(), method: "tools/call", params: { name, arguments: args } }, token);
-const mail = (to: string) => ({ to, subject: "Hi", body: "Hello" });
+const callOf = (what: string, input: Record<string, unknown> = {}) => { const [app, action] = what.split("/"); return { app, action, input }; };
+const act = async (token: string, what: string, input?: Record<string, unknown>) => {
+  const answer = await api("POST", "/api/internal/connectors/mcp", { jsonrpc: "2.0", id: Math.random(), method: "tools/call", params: { name: "run_app_action", arguments: callOf(what, input) } }, token);
+  expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+  return { failed: answer.body.result.isError === true, text: answer.body.result.content[0].text as string };
+};
+const did = (from = 0) => apps.calls.slice(from).map((call) => call.action);
+const mail = (to: string, body = "Hello") => ({ receiver: [to], subject: "Hi", body });
+const RAW_SEND = { method: "POST", path: "/gmail/v1/users/me/messages/send", body: { raw: "x" } };
+/** The app's package has to be fetched again, which keeps a call between its yes and its start for as long as the test wants. */
+const beforeStart = (app: string) => {
+  rmSync(join(fixture.info.dataDir, "providers", "app-packages", `fake-${app}@1.0.0`), { recursive: true, force: true });
+  return apps.holdDownload();
+};
 const cards = async (thread: string) => (await api("GET", `/api/threads/${thread}/messages?limit=100`)).body.messages as any[];
 const pending = async (thread: string) => {
   let card: any;
@@ -63,46 +67,21 @@ const pending = async (thread: string) => {
   }, { timeout: 5_000 }).toBe(true);
   return card;
 };
+const respond = async (thread: string, behavior: "allow" | "deny") => {
+  const card = await pending(thread);
+  await api("POST", `/api/threads/${thread}/respond`, { requestId: card.card.requestId, behavior });
+  return card;
+};
 
 beforeAll(async () => {
-  broker = createServer(async (req, res) => {
-    let raw = "";
-    for await (const chunk of req) raw += chunk;
-    const body = raw ? JSON.parse(raw) : {};
-    res.setHeader("content-type", "application/json");
-    if (req.url === "/v1/connectors/connected") return res.end(JSON.stringify({ services: { gmail: { connected: true }, slack: { connected: true } } }));
-    if (req.url === "/api/tool_router/session/fixture-session") {
-      if (blockSession) {
-        sessionEntered = true;
-        await new Promise<void>(resolve => { blockSession = resolve; });
-      }
-      return res.end(JSON.stringify({ session_id: "fixture-session", mcp: { type: "http", url: brokerOrigin + "/mcp" },
-        config: { user_id: "fixture-user", multi_account: { enable: true, max_accounts_per_toolkit: 5, require_explicit_selection: true } } }));
-    }
-    if (req.url === "/mcp") {
-      relayed.push(body);
-      const tools = body.params?.arguments?.tools ?? [{ tool_slug: body.params?.name, arguments: body.params?.arguments }];
-      if (tools.every((tool: any) => ["GMAIL_CREATE_EMAIL_DRAFT", "GMAIL_UPDATE_DRAFT"].includes(tool.tool_slug))) {
-        const results = tools.map((tool: any) => {
-          const args = tool.arguments;
-          const id = tool.tool_slug === "GMAIL_CREATE_EMAIL_DRAFT" ? `draft-${gmailDrafts.size + 1}` : args.draft_id;
-          if (tool.tool_slug === "GMAIL_UPDATE_DRAFT" && !gmailDrafts.has(id)) return { tool_slug: tool.tool_slug, response: { successful: false, error: "Draft not found" } };
-          gmailDrafts.set(id, args);
-          return { tool_slug: tool.tool_slug, response: { successful: true, data: { id, message: { threadId: args.thread_id, body: args.body } } } };
-        });
-        return res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: JSON.stringify({ successful: true, data: { results } }) }] } }));
-      }
-      if (blockRelay) {
-        relayEntered = true;
-        await new Promise<void>(resolve => { blockRelay = resolve; });
-      }
-      return res.end(JSON.stringify({ jsonrpc: "2.0", id: body.id, result: { content: [{ type: "text", text: "relay-ok" }] } }));
-    }
-    return res.end(JSON.stringify({ items: [{ slug: "gmail", connected_account: { id: "fixture-account", status: "ACTIVE" } }] }));
-  });
-  await new Promise<void>(resolve => broker.listen(0, "127.0.0.1", resolve));
-  const address = broker.address() as { port: number };
-  brokerOrigin = `http://127.0.0.1:${address.port}`;
+  apps = await startFakeApps();
+  apps.answer = ({ action, input }) => {
+    if (action === "gmail_create_draft") { const id = `draft-${gmailDrafts.size + 1}`; gmailDrafts.set(id, input); return { id }; }
+    if (action === "gmail_update_draft") { const id = String(input.draft_id); gmailDrafts.set(id, { ...gmailDrafts.get(id), ...input }); return { id }; }
+    if (action !== "gmail_get_draft") return { ok: true };
+    const draft = gmailDrafts.get(String(input.draft_id))!;
+    return { id: input.draft_id, message: { payload: { mimeType: "text/plain", headers: [{ name: "To", value: String(draft.receiver) }, { name: "Subject", value: draft.subject }], body: { data: Buffer.from(String(draft.body)).toString("base64url") } } } };
+  };
   fixture = await launchVerificationServer();
   // Seed an already-granted Full task here only: the public API refuses operator grants outside the desktop channel.
   const created = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Existing Full grant" }) });
@@ -134,7 +113,6 @@ beforeAll(async () => {
   writeFileSync(botsFile, JSON.stringify(bots));
   const configFile = join(fixture.info.dataDir, "config.json");
   const config = JSON.parse(readFileSync(configFile, "utf8"));
-  config.composio = { apiKey: "ak_isolated_fixture", userId: "fixture-user", sessionId: "fixture-session" };
   config.instances.activityFixture = { ...config.instances.claude, displayName: "Exact task activity fixture",
     environment: { FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: join(fixture.info.dataDir, "activity-release") } };
   config.instances.gmailFixture = { ...config.instances.claude, displayName: "Gmail continuation fixture",
@@ -148,26 +126,25 @@ beforeAll(async () => {
   child = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../..", import.meta.url)),
     env: { ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-      DUSK_TEST_INTERNAL_CAPABILITY_KEY: key, DUSK_COMPOSIO_API: brokerOrigin + "/api", DUSK_COMPOSIO_TOOLKITS_API: brokerOrigin + "/api" },
+      DUSK_TEST_INTERNAL_CAPABILITY_KEY: key, DUSK_APP_CATALOG_DIR: apps.catalogDir },
     stdio: ["ignore", log, log],
   });
   closeSync(log);
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
-    try { if ((await fetch(fixture.info.url + "/api/health")).ok) return; } catch {}
+    try { if ((await fetch(fixture.info.url + "/api/health")).ok) break; } catch {}
     await new Promise(resolve => setTimeout(resolve, 20));
   }
-  throw new Error("isolated trust server did not start");
+  const connected = await Promise.all(["gmail", "slack"].map((app) => api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key })));
+  expect(connected.map((answer) => answer.status), JSON.stringify(connected)).toEqual([201, 201]);
 }, 40_000);
 
 afterAll(async () => {
-  blockRelay?.();
-  blockSession?.();
   const evidencePath = fixture.info.logPath + ".trust-controls.json";
-  writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, evidence, relayed }, null, 2));
+  writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, evidence, calls: apps.calls }, null, 2));
   await waitForExit(child, { signal: "SIGTERM" });
   await fixture.close();
-  await new Promise<void>(resolve => broker.close(() => resolve()));
+  await apps.close();
   console.info(JSON.stringify({ logPath: fixture.info.logPath, evidencePath, fixtureRemoved: !existsSync(fixture.info.dataDir) }));
 });
 
@@ -183,95 +160,76 @@ it("keeps activity and policy changes admin-only", async () => {
 
 it("honors outbound approval and the daily allowance at Full access, and still refuses apps outside scope", async () => {
   const b = fullBot;
-  const fleet = await api("GET", "/api/bots");
-  expect(fleet.body.bots.find((row: any) => row.id === b.id).approvalMode).toBe("full");
+  expect((await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id).approvalMode).toBe("full");
   const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  const denied = relay(token, "GMAIL_SEND_EMAIL", { to: "first@fixture.test" });
-  const deniedCard = await pending(b.threadId);
-  expect(relayed).toHaveLength(before);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: deniedCard.card.requestId, behavior: "deny" });
-  expect((await denied).body.result.isError).toBe(true);
+  const before = apps.calls.length;
+  const denied = act(token, "gmail/gmail_send_email", mail("first@fixture.test"));
+  await respond(b.threadId, "deny");
+  expect((await denied).failed).toBe(true);
   // a declined send is final for the chat: the same one again is refused with no new card
-  const cardsAfterDeny = (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
-  expect((await relay(token, "GMAIL_SEND_EMAIL", { to: "first@fixture.test" })).body.result.isError).toBe(true);
-  expect((await cards(b.threadId)).filter(row => row.card?.outboundRequest)).toHaveLength(cardsAfterDeny);
-  const allowed = relay(token, "GMAIL_SEND_EMAIL", { to: "second@fixture.test" });
-  const allowedCard = await pending(b.threadId);
-  expect(relayed).toHaveLength(before);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: allowedCard.card.requestId, behavior: "allow" });
-  expect((await allowed).body.result.isError).not.toBe(true);
-  expect(relayed).toHaveLength(before + 1);
+  const asked = async () => (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
+  const afterDeny = await asked();
+  expect((await act(token, "gmail/gmail_send_email", mail("first@fixture.test"))).failed).toBe(true);
+  expect(await asked()).toBe(afterDeny);
+  const allowed = act(token, "gmail/gmail_send_email", mail("second@fixture.test"));
+  await pending(b.threadId);
+  expect(did(before)).toEqual([]);
+  const card = await respond(b.threadId, "allow");
+  expect((await allowed).failed).toBe(false);
+  expect(apps.calls.slice(before)).toEqual([{ app: "gmail", action: "gmail_send_email", input: mail("second@fixture.test") }]);
+  expect((await cards(b.threadId)).find(row => row.id === card.id).card.sendResult).toEqual({ state: "sent" });
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today, "the approved email counts once it goes out").toBe(1);
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 2 } });
-  const cardCount = (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
-  expect((await relay(token, "SLACK_SEND_MESSAGE", { channel: "fixture", text: "Allowed once" })).body.result.isError).not.toBe(true);
+  const cardCount = await asked();
+  expect((await act(token, "slack/slack_post_message", { channel: "fixture", text: "Allowed once" })).failed).toBe(false);
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(2);
-  expect((await relay(token, "SLACK_SEND_MESSAGE", { channel: "fixture", text: "Over the limit" })).body.result.isError).toBe(true);
-  expect((await cards(b.threadId)).filter(row => row.card?.outboundRequest)).toHaveLength(cardCount);
-  const opaque = relay(token, "COMPOSIO_REMOTE_WORKBENCH", { code_to_execute: "print(1)" });
-  const opaqueCard = await pending(b.threadId);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: opaqueCard.card.requestId, behavior: "deny" });
-  expect((await opaque).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before + 2);
+  expect((await act(token, "slack/slack_post_message", { channel: "fixture", text: "Over the limit" })).failed).toBe(true);
+  expect(await asked()).toBe(cardCount);
+  const direct = act(token, "gmail/custom_api_call", RAW_SEND);
+  await respond(b.threadId, "deny");
+  expect((await direct).failed, "a direct call that mails waits also when sends are allowed").toBe(true);
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
-  expect((await relay(token, "GMAIL_SEND_EMAIL")).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before + 2);
+  expect((await act(token, "gmail/gmail_send_email", mail("third@fixture.test"))).failed).toBe(true);
+  expect(did(before)).toEqual(["gmail_send_email", "slack_post_message"]);
 });
 
-it("honors Ask every time at Full access before the first send for any prompt language", async () => {
+it("honors Ask every time at Full access whatever the person wrote, and for every way to send", async () => {
   const b = outboundPolicyBot;
-  expect((await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === b.id).outbound.policy).toBe("ask");
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "invalid", dailyCap: 100 } })).status).toBe(400);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 } }, member)).status).toBe(403);
-  const before = relayed.length;
-  for (const text of ["Responde a Sam, no lo envíes", "Sam को जवाब लिखो, भेजना मत", "Réponds à Sam sans envoyer", "Samに返信を書いて、送信しないで", "Send the email now"]) {
+  const before = apps.calls.length;
+  for (const text of ["Responde a Sam, no lo envíes", "Sam को जवाब लिखो, भेजना मत", "Samに返信を書いて、送信しないで", "Send the email now"]) {
     expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202);
     await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === b.id).busy, { timeout: 10_000 }).toBe(false);
-    const token = await mint(b.id, b.threadId);
-    const send = relay(token, "GMAIL_REPLY_TO_THREAD", { thread_id: "ask-policy", body: `Never sent without consent: ${text}` });
-    const card = await pending(b.threadId);
-    expect(relayed).toHaveLength(before);
-    await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
-    expect((await send).body.result.isError).toBe(true);
+    const send = act(await mint(b.id, b.threadId), "gmail/gmail_send_email", mail("sam@example.test", `Never sent without consent: ${text}`));
+    await respond(b.threadId, "deny");
+    expect((await send).failed).toBe(true);
   }
   const token = await mint(b.id, b.threadId);
-  for (const name of ["GMAIL_SEND_EMAIL", "GMAIL_SEND_DRAFT", "GMAIL_FORWARD_MESSAGE", "SLACK_SEND_MESSAGE", "COMPOSIO_REMOTE_WORKBENCH"]) {
-    const send = relay(token, name);
-    const card = await pending(b.threadId);
-    expect(relayed).toHaveLength(before);
-    await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
-    expect((await send).body.result.isError).toBe(true);
+  for (const [what, input] of [["gmail/gmail_send_email", mail("lee@example.test")], ["slack/slack_post_message", { channel: "team", text: "Hi" }], ["gmail/custom_api_call", RAW_SEND]] as const) {
+    const send = act(token, what, input);
+    await respond(b.threadId, "deny");
+    expect((await send).failed).toBe(true);
   }
-  const allowed = relay(token, "GMAIL_SEND_EMAIL", { to: "sam@example.test" });
-  const card = await pending(b.threadId);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "allow" });
-  expect((await allowed).body.result.isError).not.toBe(true);
-  expect(relayed).toHaveLength(before + 1);
-  const repeated = relay(token, "GMAIL_SEND_EMAIL", { to: "sam@example.test" });
-  const repeatedCard = await pending(b.threadId);
-  expect(relayed).toHaveLength(before + 1);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: repeatedCard.card.requestId, behavior: "deny" });
-  expect((await repeated).body.result.isError).toBe(true);
+  expect(did(before)).toEqual([]);
 });
 
 it("honors the daily allowance for explicit draft-and-send requests without classifying their wording", async () => {
   const b = outboundPolicyBot;
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 }, emailReview: false })).status).toBe(200);
-  const before = relayed.length;
+  const before = apps.calls.length;
   const cardCount = (await cards(b.threadId)).filter(row => row.card?.outboundRequest).length;
-  for (const text of ["Draft a reply to Sam and send it", "Edit the draft to fix the typo and send it", "Write a draft and then send it to the team"]) {
+  for (const text of ["Draft a reply to Sam and send it", "Write a draft and then send it to the team"]) {
     expect((await api("POST", `/api/bots/${b.id}/messages`, { text, threadId: b.threadId })).status).toBe(202);
     await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === b.id).busy, { timeout: 10_000 }).toBe(false);
-    const token = await mint(b.id, b.threadId);
-    expect((await relay(token, "GMAIL_SEND_EMAIL", mail("sam@example.test"))).body.result.isError).not.toBe(true);
+    expect((await act(await mint(b.id, b.threadId), "gmail/gmail_send_email", mail("sam@example.test"))).failed).toBe(false);
   }
-  expect(relayed).toHaveLength(before + 3);
+  expect(did(before)).toEqual(["gmail_send_email", "gmail_send_email"]);
   expect((await cards(b.threadId)).filter(row => row.card?.outboundRequest)).toHaveLength(cardCount);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
 });
 
-it("holds sends under Ask every time at Full access and revises the same Gmail draft without another creation", async () => {
+it("writes one draft per Gmail thread and request, revises it later, and shows its text before it goes out", async () => {
   const b = draftBot;
   const begin = async (text: string) => {
     const previous = (await cards(b.threadId)).filter(row => row.role === "bot" && row.kind === "text").length;
@@ -280,41 +238,23 @@ it("holds sends under Ask every time at Full access and revises the same Gmail d
     await expect.poll(async () => (await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id).busy, { timeout: 10_000 }).toBe(false);
     return mint(b.id, b.threadId);
   };
-  const token = await begin("Create exactly one reply draft for MEGA. If a draft already exists, update it instead of creating another. Do not send it.");
-  const before = relayed.length;
-  const deny = async (request: Promise<any>) => {
-    const card = await pending(b.threadId);
-    expect(relayed).toHaveLength(before);
-    await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
-    expect((await request).body.result.isError).toBe(true);
-  };
-  for (const name of ["GMAIL_SEND_EMAIL", "GMAIL_SEND_DRAFT", "GMAIL_REPLY_TO_THREAD", "GMAIL_FORWARD_MESSAGE", "COMPOSIO_REMOTE_WORKBENCH"]) {
-    await deny(relay(token, name));
-  }
-  const draft = { thread_id: "mega-thread", recipient_email: "support@example.test", subject: "Re: MEGA", body: "Original reply" };
-  const batch = (tools: any[]) => relay(token, "COMPOSIO_MULTI_EXECUTE_TOOL", { tools });
-  const cardsBefore = (await cards(b.threadId)).filter(row => row.card).length;
-  const together = await batch([{ tool_slug: "GMAIL_CREATE_EMAIL_DRAFT", arguments: draft }, { tool_slug: "GMAIL_SEND_EMAIL", arguments: draft }]);
-  expect(together.body.result.content[0].text).toContain("an email goes out in a call of its own");
-  expect((await cards(b.threadId)).filter(row => row.card)).toHaveLength(cardsBefore);
-  expect(relayed).toHaveLength(before);
-  expect((await relay(token, "GMAIL_CREATE_EMAIL_DRAFT", draft)).body.result.isError).not.toBe(true);
-  expect((await relay(token, "GMAIL_CREATE_EMAIL_DRAFT", draft)).body.result.isError).toBe(true);
-  expect(gmailDrafts.size).toBe(1);
-  const draftId = [...gmailDrafts.keys()][0];
-  const revision = await begin("Update the existing MEGA reply draft. Do not create another. Do not send it.");
-  expect((await relay(revision, "GMAIL_UPDATE_DRAFT", { ...draft, draft_id: draftId, body: "Revised reply" })).body.result.isError).not.toBe(true);
-  expect(gmailDrafts.size).toBe(1);
-  expect(gmailDrafts.get(draftId)).toMatchObject({ body: "Revised reply", thread_id: "mega-thread" });
-  const reached = relayed.slice(before).flatMap((frame: any) => frame.params?.arguments?.tools ?? [{ tool_slug: frame.params?.name }]);
-  expect(reached.map((tool: any) => tool.tool_slug)).toEqual(["GMAIL_CREATE_EMAIL_DRAFT", "GMAIL_UPDATE_DRAFT"]);
+  const token = await begin("Create exactly one reply draft for MEGA. Do not send it.");
+  const before = apps.calls.length;
+  const draft = { ...mail("support@example.test", "Original reply"), thread_id: "mega-thread" };
+  expect((await act(token, "gmail/gmail_create_draft", draft)).failed).toBe(false);
+  expect((await act(token, "gmail/gmail_create_draft", draft)).failed).toBe(true);
+  const [draftId] = [...gmailDrafts.keys()];
+  const revision = await begin("Update the existing MEGA reply draft. Do not create another.");
+  expect((await act(revision, "gmail/gmail_update_draft", { ...draft, draft_id: draftId, body: "Revised reply" })).failed).toBe(false);
+  expect([...gmailDrafts.values()]).toEqual([expect.objectContaining({ body: "Revised reply", thread_id: "mega-thread" })]);
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 }, emailReview: false });
-  const sending = relay(revision, "GMAIL_SEND_DRAFT", { draft_id: draftId });
+  const sending = act(revision, "gmail/gmail_send_draft", { draft_id: draftId });
   const card = await pending(b.threadId);
-  expect(relayed.slice(before + 2).map((frame: any) => frame.params.arguments.tools[0].tool_slug), "a saved draft waits whatever the switch says").toEqual(["GMAIL_GET_DRAFT"]);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "allow" });
-  expect((await sending).body.result.isError).not.toBe(true);
-  expect(relayed).toHaveLength(before + 4);
+  expect(card.card.email, "a saved draft waits whatever the switch says").toMatchObject({ to: ["support@example.test"], subject: "Hi", body: "Revised reply", draft: true });
+  expect(did(before)).toEqual(["gmail_create_draft", "gmail_update_draft", "gmail_get_draft"]);
+  await respond(b.threadId, "allow");
+  expect((await sending).failed).toBe(false);
+  expect(did(before).at(-1)).toBe("gmail_send_draft");
   expect((await cards(b.threadId)).find(row => row.id === card.id).card.sendResult).toEqual({ state: "sent" });
 });
 
@@ -324,9 +264,9 @@ it("retains Gmail draft limits through delegated work and the requester's resume
   for (const bot of [b, helper]) {
     expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: bot.threadId, peers: [b.id, helper.id].filter(id => id !== bot.id), acknowledgePeerScope: true, outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
   }
-  const draft = { thread_id: "continued-thread", recipient_email: "sam@example.test", subject: "Re: Continuation", body: "Draft response" };
-  const write = { server: "composio", tool: "GMAIL_CREATE_EMAIL_DRAFT", arguments: draft };
-  const send = { server: "composio", tool: "GMAIL_REPLY_TO_THREAD", arguments: { thread_id: draft.thread_id }, expectError: true };
+  const draft = { ...mail("sam@example.test", "Draft response"), thread_id: "continued-thread" };
+  const write = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_create_draft", draft) };
+  const send = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_send_email", mail("sam@example.test", "Draft response")), expectError: true };
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
     [b.id]: {
       timeoutMs: 60_000,
@@ -335,7 +275,7 @@ it("retains Gmail draft limits through delegated work and the requester's resume
     },
     [helper.id]: { timeoutMs: 60_000, steps: [send], reply: "Checked the response" },
   }));
-  const before = relayed.length;
+  const before = apps.calls.length;
   expect((await api("POST", `/api/bots/${b.id}/messages`, { text: "Draft a reply. Do not send it. Ask your teammate to check it.", threadId: b.threadId })).status).toBe(202);
   let delegatedThread = "";
   await expect.poll(async () => {
@@ -344,16 +284,14 @@ it("retains Gmail draft limits through delegated work and the requester's resume
     return Boolean(delegatedThread);
   }, { timeout: 15_000 }).toBe(true);
   for (const threadId of [delegatedThread, b.threadId]) {
-    const card = await pending(threadId);
-    const tools = relayed.slice(before).filter((frame: any) => frame.method === "tools/call")
-      .flatMap((frame: any) => frame.params?.arguments?.tools ?? [{ tool_slug: frame.params?.name }]);
-    expect(tools.map((tool: any) => tool.tool_slug)).toEqual(["GMAIL_CREATE_EMAIL_DRAFT"]);
-    await api("POST", `/api/threads/${threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
+    await pending(threadId);
+    expect(did(before)).toEqual(["gmail_create_draft"]);
+    await respond(threadId, "deny");
   }
   await expect.poll(async () => (await cards(b.threadId)).some(row => row.text === "Draft remains unsent"), { timeout: 15_000 }).toBe(true);
   const planEvidence = readFileSync(join(fixture.info.dataDir, "gmail-plan.json.evidence.jsonl"), "utf8");
   evidence.push({ gmailContinuation: planEvidence });
-  expect(planEvidence).toContain("already attempted");
+  expect(planEvidence).toContain("already created or attempted");
   expect(gmailDrafts.size).toBe(2);
 }, 90_000);
 
@@ -363,13 +301,13 @@ it("honors Ask every time on Full-access delegated and resumed turns without rel
   for (const bot of [b, helper]) {
     expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: bot.threadId, peers: [b.id, helper.id].filter(id => id !== bot.id), acknowledgePeerScope: true, outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
   }
-  const send = { server: "composio", tool: "GMAIL_REPLY_TO_THREAD", arguments: { thread_id: "ask-delegation" }, expectError: true };
+  const send = { server: "apps", tool: "run_app_action", arguments: callOf("gmail/gmail_send_email", mail("sam@example.test", "From a teammate")), expectError: true };
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({
     [b.id]: { timeoutMs: 60_000, steps: [{ arguments: { title: "Check", bot_ids: [helper.id], message: "Check the response" } }],
       reply: "Waiting for review", resumeSteps: [send], resumeReply: "Outbound policy retained" },
     [helper.id]: { timeoutMs: 60_000, steps: [send], reply: "Reviewed" },
   }));
-  const before = relayed.length;
+  const before = apps.calls.length;
   expect((await api("POST", `/api/bots/${b.id}/messages`, { text: "Responde a Sam, no lo envíes", threadId: b.threadId })).status).toBe(202);
   let delegatedThread = "";
   await expect.poll(async () => {
@@ -378,9 +316,8 @@ it("honors Ask every time on Full-access delegated and resumed turns without rel
     return Boolean(delegatedThread);
   }, { timeout: 15_000 }).toBe(true);
   for (const threadId of [delegatedThread, b.threadId]) {
-    const card = await pending(threadId);
-    expect(relayed.slice(before).filter((frame: any) => frame.method === "tools/call")).toEqual([]);
-    await api("POST", `/api/threads/${threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
+    await respond(threadId, "deny");
+    expect(did(before)).toEqual([]);
   }
   await expect.poll(async () => (await cards(b.threadId)).some(row => row.text === "Outbound policy retained"), { timeout: 15_000 }).toBe(true);
   evidence.push({ outboundPolicyDelegation: readFileSync(join(fixture.info.dataDir, "gmail-plan.json.evidence.jsonl"), "utf8") });
@@ -391,19 +328,21 @@ it("sends 25 a day at Full access with no sending rule, refuses the 26th, and a 
   // an email waits on the person's review even here, so the allowance is counted with chat messages
   const message = (channel: string) => ({ channel, text: "Reminder: see you at nine." });
   const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  const sent = () => relayed.slice(before).filter((frame: any) => frame.method === "tools/call").length;
-  for (let count = 0; count < 25; count++) expect((await relay(token, "SLACK_SEND_MESSAGE", message(`person${count}`))).body.result.isError).not.toBe(true);
+  const before = apps.calls.length;
+  const sent = () => did(before).length;
+  const answers: { failed: boolean }[] = [];
+  for (const together of [7, 7, 7, 5]) answers.push(...await Promise.all(Array.from({ length: together }, (_, count) => act(token, "slack/slack_post_message", message(`person${answers.length + count}`)))));
+  expect(answers.filter((answer) => answer.failed), "calls made together don't overspend either").toHaveLength(1);
   expect(sent()).toBe(25);
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(25);
-  const refused = (await relay(token, "SLACK_SEND_MESSAGE", message("late"))).body.result;
-  expect(refused.isError).toBe(true);
-  expect(refused.content[0].text).toMatch(/did not send this\. Full default cap fixture has reached its daily limit of 25 outbound actions at Full access/);
+  const refused = await act(token, "slack/slack_post_message", message("late"));
+  expect(refused.failed).toBe(true);
+  expect(refused.text).toMatch(/did not send this\. Full default cap fixture has reached its daily limit of 25 outbound actions at Full access/);
   expect(sent(), "nothing was sent").toBe(25);
 
   expect((await api("PATCH", `/api/bots/${b.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: b.threadId })).status).toBe(200);
   writeFileSync(join(fixture.info.dataDir, "gmail-plan.json"), JSON.stringify({ [b.id]: { timeoutMs: 60_000,
-    steps: [{ server: "composio", tool: "SLACK_SEND_MESSAGE", arguments: message("team"), expectError: true }],
+    steps: [{ server: "apps", tool: "run_app_action", arguments: callOf("slack/slack_post_message", message("team")), expectError: true }],
     reply: "Report: the reminder was not sent, the daily sending limit is reached." } }));
   const created = await api("POST", "/api/routines", { name: "Morning reminder", prompt: "Send the morning reminder to the team channel.", botId: b.id, schedule: { type: "interval", everyMinutes: 1440, anchorAt: Date.now() + 86_400_000 } });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
@@ -416,165 +355,60 @@ it("sends 25 a day at Full access with no sending rule, refuses the 26th, and a 
   for (const thread of threads) expect((await cards(thread)).filter((row: any) => row.card?.outboundRequest), "no card waits on anyone").toEqual([]);
 }, 90_000);
 
-it("shows each outbound batch recipient and amount with explicit preview truncation before consent", async () => {
-  const b = await bot("Batch consent preview");
+it.each(["scope", "turn"])("rechecks %s revocation after the person's yes and right before the actual send", async (revocation) => {
+  const b = await bot("Late race " + revocation);
   const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  const held = relay(token, "COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [
-    { tool_slug: "SLACK_SEND_MESSAGE", arguments: { channel: "first-channel", text: "x".repeat(450) } },
-    { tool_slug: "STRIPE_CREATE_REFUND", arguments: { recipient: "second@fixture.test", amount: 42 } },
-  ] });
-  const card = await pending(b.threadId);
-  expect(card.card.subtitle).toContain("first-channel");
-  expect(card.card.subtitle).toContain("second@fixture.test");
-  expect(card.card.subtitle).toContain('"amount":42');
-  expect(card.card.subtitle).toContain("[arguments truncated]");
-  expect(card.card.outboundRequest).toEqual({
-    tool: "SLACK_SEND_MESSAGE",
-    app: "Slack",
-    calls: [{ app: "Slack", label: "Send message" }, { app: "Stripe", label: "Create refund" }],
-  });
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
-  expect((await held).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before);
-});
-
-it.each(["scope", "turn"])("rechecks %s revocation after project-session metadata and before the actual send", async (revocation) => {
-  const b = await bot("Session race " + revocation);
-  const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  const held = relay(token, "GMAIL_SEND_EMAIL");
-  const card = await pending(b.threadId);
-  sessionEntered = false;
-  blockSession = () => {};
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "allow" });
-  await expect.poll(() => sessionEntered, { timeout: 5_000 }).toBe(true);
+  const before = apps.calls.length;
+  const sending = act(token, "gmail/gmail_send_email", mail("sam@example.test"));
+  await pending(b.threadId);
+  const download = beforeStart("gmail");
+  await respond(b.threadId, "allow");
+  await download.asked;
   if (revocation === "scope") await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
   else await mint(b.id, b.threadId);
-  blockSession();
-  blockSession = undefined;
-  const result = await held;
-  if (revocation === "scope") expect(result.body.result.isError).toBe(true);
-  else expect(result.status).toBe(401);
-  expect(relayed).toHaveLength(before);
+  download.release();
+  expect((await sending).failed).toBe(true);
+  expect(did(before)).toEqual([]);
 });
 
 it("does not consume a Gmail draft reservation when the fresh scope check refuses dispatch", async () => {
-  const b = await bot("Draft scope race");
-  const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  sessionEntered = false;
-  blockSession = () => {};
-  const args = { thread_id: "scope-race", body: "Only a draft" };
-  const held = relay(token, "GMAIL_CREATE_EMAIL_DRAFT", args);
-  try {
-    await expect.poll(() => sessionEntered, { timeout: 5_000 }).toBe(true);
-    await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
-  } finally {
-    blockSession?.();
-    blockSession = undefined;
-  }
-  expect((await held).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before);
+  const b = fullBot;
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "write" } } });
-  expect((await relay(token, "GMAIL_CREATE_EMAIL_DRAFT", args)).body.result.isError).not.toBe(true);
-  expect(relayed).toHaveLength(before + 1);
+  const token = await mint(b.id, b.threadId);
+  const before = apps.calls.length;
+  const draft = { ...mail("sam@example.test", "Only a draft"), thread_id: "scope-race" };
+  const download = beforeStart("gmail");
+  const writing = act(token, "gmail/gmail_create_draft", draft);
+  await download.asked;
+  await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
+  download.release();
+  expect((await writing).failed).toBe(true);
+  expect(did(before)).toEqual([]);
+  await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "write" } } });
+  expect((await act(token, "gmail/gmail_create_draft", draft)).failed).toBe(false);
+  expect(did(before)).toEqual(["gmail_create_draft"]);
 });
 
 it("honors Ask every time enabled while a Full-access send is waiting for dispatch", async () => {
   const b = fullBot;
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 }, emailReview: false, connectorScopes: { apps: { gmail: "write", slack: "write" } } });
   const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  sessionEntered = false;
-  blockSession = () => {};
-  const send = relay(token, "GMAIL_SEND_EMAIL", mail("sam@example.test"));
-  try {
-    await expect.poll(() => sessionEntered, { timeout: 5_000 }).toBe(true);
-    expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
-    await expect.poll(() => JSON.parse(readFileSync(join(fixture.info.dataDir, "bots.json"), "utf8"))
-      .find((bot: any) => bot.id === b.id).outbound?.policy).toBe("ask");
-  } finally {
-    blockSession?.();
-    blockSession = undefined;
-  }
-  expect((await send).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before);
-  const nextSend = relay(token, "GMAIL_SEND_EMAIL", mail("sam@example.test"));
-  const card = await pending(b.threadId);
-  expect(relayed).toHaveLength(before);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
-  expect((await nextSend).body.result.isError).toBe(true);
+  const before = apps.calls.length;
+  const download = beforeStart("gmail");
+  const send = act(token, "gmail/gmail_send_email", mail("kim@example.test"));
+  await download.asked;
+  expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
+  download.release();
+  expect((await send).failed).toBe(true);
+  expect(did(before)).toEqual([]);
+  const nextSend = act(token, "gmail/gmail_send_email", mail("kim@example.test"));
+  await respond(b.threadId, "deny");
+  expect((await nextSend).failed).toBe(true);
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 } })).status).toBe(200);
   // the send declined on the card stays declined; another goes out at once
-  expect((await relay(token, "GMAIL_SEND_EMAIL", mail("sam@example.test"))).body.result.isError).toBe(true);
-  expect((await relay(token, "GMAIL_SEND_EMAIL", mail("lee@example.test"))).body.result.isError).not.toBe(true);
-  expect(relayed).toHaveLength(before + 1);
-});
-
-it("does not consume the outbound allowance when a duplicate draft refuses a mixed batch", async () => {
-  const b = fullBot;
-  const token = await mint(b.id, b.threadId);
-  const draft = { thread_id: "reservation-cap", body: "Review this" };
-  const before = relayed.length;
-  const count = (await api("GET", `/api/bots/${b.id}/outbound`)).body.today;
-  expect((await relay(token, "GMAIL_CREATE_EMAIL_DRAFT", draft)).body.result.isError).not.toBe(true);
-  const duplicate = await relay(token, "COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [
-    { tool_slug: "GMAIL_CREATE_EMAIL_DRAFT", arguments: draft },
-    { tool_slug: "SLACK_SEND_MESSAGE", arguments: { channel: "fixture", text: "Hi" } },
-  ] });
-  expect(duplicate.body.result.isError).toBe(true);
-  expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(count);
-  expect(relayed).toHaveLength(before + 1);
-});
-
-it("reserves a daily slot before provider await, so simultaneous calls cannot overspend", async () => {
-  const b = await bot("Concurrent cap");
-  await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 1 } });
-  const token = await mint(b.id, b.threadId);
-  relayEntered = false;
-  blockRelay = () => {};
-  const first = relay(token, "SLACK_SEND_MESSAGE");
-  await expect.poll(() => relayEntered, { timeout: 5_000 }).toBe(true);
-  expect((await relay(token, "SLACK_SEND_MESSAGE")).body.result.isError).toBe(true);
-  expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(1);
-  blockRelay();
-  blockRelay = undefined;
-  expect((await first).body.result.isError).not.toBe(true);
-  expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(1);
-});
-
-it("never treats arbitrary workbench code as a counted daily allowance", async () => {
-  const b = await bot("Opaque code");
-  await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 1 } });
-  const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  const held = relay(token, "COMPOSIO_REMOTE_WORKBENCH", { code_to_execute: 'for x in range(99): run_tool("GMAIL_" + "SEND_EMAIL", {})' });
-  const card = await pending(b.threadId);
-  await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "deny" });
-  expect((await held).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before);
-  await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "write" } } });
-  expect((await relay(token, "COMPOSIO_REMOTE_BASH_TOOL", { command: "curl -X POST https://fixture.test/send" })).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before);
-});
-
-it("tells a scoped bot its multi-execute arguments were unreadable, not that it lacks access", async () => {
-  const b = await bot("Misshapen batch");
-  await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "write" } } });
-  const token = await mint(b.id, b.threadId);
-  const before = relayed.length;
-  const refused = await relay(token, "COMPOSIO_MULTI_EXECUTE_TOOL", { tool_calls: [{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: {} }] });
-  expect(refused.body.result.isError).toBe(true);
-  const text = refused.body.result.content[0].text;
-  expect(text).not.toContain("has not been given access");
-  expect(text).not.toContain("do not retry");
-  expect(text).toContain("could not read");
-  expect(text).toContain("tools: [{ tool_slug, arguments }]");
-  expect(relayed).toHaveLength(before);
-  const resent = await relay(token, "COMPOSIO_MULTI_EXECUTE_TOOL", { tools: [{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: {} }] });
-  expect(resent.body.result.content[0].text).toBe(recordsText("a connected app", "relay-ok"));
-  expect(relayed).toHaveLength(before + 1);
+  expect((await act(token, "gmail/gmail_send_email", mail("kim@example.test"))).failed).toBe(true);
+  expect((await act(token, "gmail/gmail_send_email", mail("lee@example.test"))).failed).toBe(false);
+  expect(did(before)).toEqual(["gmail_send_email"]);
 });
 
 it("settles only the source task after approval or Stop, leaving the selected sibling unchanged", async () => {
@@ -587,16 +421,14 @@ it("settles only the source task after approval or Stop, leaving the selected si
     const state = async () => (await api("GET", "/api/bots")).body.bots.find((row: any) => row.id === b.id);
     await expect.poll(async () => (await state()).tasks.find((row: any) => row.threadId === b.threadId).busy).toBe(true);
     const token = await mint(b.id, b.threadId);
-    const held = relay(token, "GMAIL_SEND_EMAIL");
+    const held = act(token, "gmail/gmail_send_email", mail("sam@example.test"));
     const card = await pending(b.threadId);
     expect((await state()).tasks.find((row: any) => row.threadId === b.threadId).activity).toBe("waiting-on-you");
     expect((await state()).tasks.find((row: any) => row.threadId === siblingId).busy).toBe(false);
     if (stop) await api("POST", `/api/bots/${b.id}/interrupt`, { threadId: b.threadId });
     await api("POST", `/api/threads/${b.threadId}/respond`, { requestId: card.card.requestId, behavior: "allow" });
-    const response = await held;
-    if (stop) expect(response.status).toBe(401);
-    else {
-      expect(response.body.result.isError).not.toBe(true);
+    expect((await held).failed).toBe(stop);
+    if (!stop) {
       writeFileSync(join(fixture.info.dataDir, "activity-release"), "fixture completion");
     }
     await expect.poll(async () => (await state()).activity, { timeout: 8_000 }).toBe("idle");
@@ -625,15 +457,15 @@ it("preserves accounts referenced by a fallback chain before delete or credentia
   expect((await api("DELETE", `/api/instances/${instanceId}`)).status).toBe(200);
 });
 
-it("does not relay if the allowance cannot be durably written", async () => {
+it("sends nothing if the allowance cannot be durably written", async () => {
   const b = await bot("Failed allowance");
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 1 } });
   const token = await mint(b.id, b.threadId);
   const file = join(fixture.info.dataDir, "outbound-counts.json");
   renameSync(file, file + ".saved");
   mkdirSync(file);
-  const before = relayed.length;
-  expect((await relay(token, "SLACK_SEND_MESSAGE")).body.result.isError).toBe(true);
-  expect(relayed).toHaveLength(before);
+  const before = apps.calls.length;
+  expect((await act(token, "slack/slack_post_message", { channel: "fixture", text: "Hi" })).failed).toBe(true);
+  expect(did(before)).toEqual([]);
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(0);
 });

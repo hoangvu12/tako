@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { createReadAndDraft, draftReply, READ_AND_DRAFT_REFUSAL, refusedConnectorCall } from "./read-and-draft.ts";
+import { createReadAndDraft, draftReply, READ_AND_DRAFT_REFUSAL } from "./read-and-draft.ts";
+import type { AppCall } from "../../packages/shared/app-calls.ts";
 import type { RoutineRun } from "./routines.ts";
 
-const call = (slug: string, args: Record<string, unknown> = {}) => ({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "COMPOSIO_MULTI_EXECUTE_TOOL", arguments: { tools: [{ tool_slug: slug, arguments: args }] } } });
+const call = (slug: string, args: Record<string, unknown> = {}, effect: AppCall["app"]["effect"] = "read"): AppCall => {
+  const [id, action] = slug.split("/") as [string, string];
+  return { slug, arguments: args, app: { id, action, label: action, effect, account: "a", connectedAt: 1, version: "1" } };
+};
 const run = (access?: "read-and-draft"): RoutineRun => ({
   id: "r1", routineId: "watch", routineName: "Keep an eye on my day", target: "bot", botId: "chief", runOn: "maus", scheduledFor: 0, status: "running",
   manual: false, createdAt: 0, threadId: "run-thread", checkKey: "chk-1", ...(access ? { access } : {}),
@@ -24,27 +28,30 @@ function fence(access: "read-and-draft" | null = "read-and-draft") {
 }
 const bot = { id: "chief", name: "Chief", modelSelection: { instanceId: "claude" } };
 
-describe("what a read-and-draft run may do through the connected-apps relay", () => {
-  it("reads Gmail and Calendar, describes tools, and nothing else", () => {
-    const never = () => false;
-    expect(refusedConnectorCall(call("GMAIL_FETCH_EMAILS"), never)).toBeNull();
-    expect(refusedConnectorCall(call("GOOGLECALENDAR_EVENTS_LIST"), never)).toBeNull();
-    expect(refusedConnectorCall({ method: "tools/call", params: { name: "COMPOSIO_SEARCH_TOOLS", arguments: {} } }, never)).toBeNull();
-    expect(refusedConnectorCall({ method: "initialize" }, never)).toBeNull();
-    expect(refusedConnectorCall(call("GMAIL_SEND_EMAIL"), never)).toBe("GMAIL_SEND_EMAIL");
-    expect(refusedConnectorCall(call("GMAIL_DELETE_MESSAGE"), never)).toBe("GMAIL_DELETE_MESSAGE");
-    expect(refusedConnectorCall(call("GOOGLECALENDAR_CREATE_EVENT"), never)).toBe("GOOGLECALENDAR_CREATE_EVENT");
-    expect(refusedConnectorCall(call("SLACK_FETCH_CONVERSATION_HISTORY"), never)).toBe("SLACK_FETCH_CONVERSATION_HISTORY");
-    expect(refusedConnectorCall({ method: "tools/call", params: { name: "COMPOSIO_REMOTE_WORKBENCH", arguments: { code: "x" } } }, never)).toBe("COMPOSIO_PROXY_EXECUTE");
-    expect(refusedConnectorCall({ method: "tools/call", params: { name: "COMPOSIO_MANAGE_CONNECTIONS", arguments: {} } }, never)).toBe("COMPOSIO_MANAGE_CONNECTIONS");
+describe("what a read-and-draft run may do through the connected apps", () => {
+  it("reads Gmail and Google Calendar, and nothing else", () => {
+    const { gate, decided } = fence();
+    const refuses = (...given: Parameters<typeof call>) => gate.refusesAppCall(bot, "run-thread", call(...given));
+    expect(refuses("gmail/gmail_search_email")).toBe(false);
+    expect(refuses("googlecalendar/google_calendar_list_events")).toBe(false);
+    expect(decided).toEqual([]);
+    expect(refuses("gmail/gmail_send_email", {}, "write")).toBe(true);
+    expect(refuses("gmail/gmail_search_email", {}, "write")).toBe(true);
+    expect(refuses("googlecalendar/create_google_calendar_event", {}, "write")).toBe(true);
+    expect(refuses("slack/slack_get_message")).toBe(true);
+    expect(gate.refusesConnecting(bot, "run-thread")).toBe(true);
+    expect(gate.refusesConnecting(bot, "main-chat")).toBe(false);
   });
 
   it("a draft must reply in one thread to one person, with nobody else on it", () => {
-    expect(draftReply({ thread_id: "t", recipient_email: "a@x.test", body: "hi" })).toEqual({ threadId: "t", to: "a@x.test" });
-    expect(draftReply({ recipient_email: "a@x.test" })).toBeNull();
-    expect(draftReply({ thread_id: "t", recipient_email: "a@x.test", cc: ["b@x.test"] })).toBeNull();
+    expect(draftReply({ thread_id: "t", receiver: ["a@x.test"], body: "hi" })).toEqual({ threadId: "t", to: "a@x.test" });
+    expect(draftReply({ receiver: "a@x.test" })).toBeNull();
+    expect(draftReply({ thread_id: "t", receiver: ["a@x.test"], cc: ["b@x.test"] })).toBeNull();
     expect(draftReply({ thread_id: "t", bcc: "b@x.test" })).toBeNull();
-    expect(draftReply({ thread_id: "t", extra_recipients: [] })).toEqual({ threadId: "t" });
+    expect(draftReply({ thread_id: "t", receiver: ["a@x.test", "b@x.test"] })).toBeNull();
+    expect(draftReply({ thread_id: "t", receiver: "a@x.test, b@x.test" })).toBeNull();
+    expect(draftReply({ thread_id: "t", attachments: [{ file: "x" }] })).toBeNull();
+    expect(draftReply({ thread_id: "t", cc: [] })).toEqual({ threadId: "t" });
   });
 });
 
@@ -79,10 +86,11 @@ describe("the fence around a read-and-draft run", () => {
 
   it("counts an allowed reply draft, so the same thread is never drafted twice", () => {
     const { gate, drafted } = fence();
-    expect(gate.refusesConnectorCall(bot, "run-thread", call("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "t-ada", recipient_email: "ada@x.test" }))).toBe(false);
+    const draft = (thread: string) => call("gmail/gmail_create_draft", { thread_id: thread, receiver: ["ada@x.test"] }, "write");
+    expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(false);
     expect(drafted).toEqual(["t-ada"]);
-    expect(gate.refusesConnectorCall(bot, "run-thread", call("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "t-ada", recipient_email: "ada@x.test" }))).toBe(true);
-    expect(gate.refusesConnectorCall(bot, "run-thread", call("GMAIL_CREATE_EMAIL_DRAFT", { thread_id: "t-other", recipient_email: "ada@x.test" }))).toBe(true);
-    expect(gate.refusesConnectorCall(bot, "main-chat", call("GMAIL_SEND_EMAIL"))).toBe(false);
+    expect(gate.refusesAppCall(bot, "run-thread", draft("t-ada"))).toBe(true);
+    expect(gate.refusesAppCall(bot, "run-thread", draft("t-other"))).toBe(true);
+    expect(gate.refusesAppCall(bot, "main-chat", call("gmail/gmail_send_email", {}, "write"))).toBe(false);
   });
 });

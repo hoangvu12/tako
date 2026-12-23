@@ -3,6 +3,7 @@ import { soulSystemPrompt } from "./bot-folder.ts";
 import { agentsToolBridged } from "./drivers/agents-bridge.ts";
 import { MEMORY_TOOL_NAMES } from "./drivers/agents-catalog.ts";
 import { catalogProfileFromEnv } from "./drivers/agents-catalog-profile.ts";
+import { describeConnectorScopes, type ConnectorScopes } from "../../packages/shared/connector-scopes.ts";
 import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 import { loginLabel, type LoginPlace } from "../../packages/shared/logins.ts";
 import { SECRET_RUN_COMMAND } from "./secret-run-command.ts";
@@ -192,45 +193,32 @@ export function computerPrompt(kind: ComputerPromptKind | null): string {
   return COMPUTER_PARAGRAPH[kind] + SIGN_IN_PROMPT;
 }
 
-/** Slack's send tool takes a channel or a person in one field, so the place it posts is easy to get wrong. */
-export const SLACK_PLACE_NOTE = " In Slack, a message sent to a channel id or #name is posted in that channel and one sent to a person's user id is a direct message to them: send it to the place they asked for, and find a channel's id by listing channels, not by messaging a member.";
+export const APPS_PROMPT =
+  " The person's apps (mail, calendars, chat, documents, CRMs and hundreds more) are yours to use through find_app_actions, read_app_action and run_app_action. Reach for them before you say you have no access to a service. When one isn't connected or is signed out, connect_apps shows the person a card.";
 
-/** What a bot does when a connected app's call fails, so a lapsed sign-in becomes a Reconnect card instead of retries. */
-export const CONNECTED_APP_FAILURE_NOTE = " When a connected app's call says its connection expired, was revoked, is missing or needs signing in again (401, invalid_grant, no connected account), do not retry it or ask for a password: call COMPOSIO_MANAGE_CONNECTIONS for that app so the person gets a Reconnect card, do the parts that do not need it, and say in one line what waits on reconnecting. A call that timed out or hit a rate limit may go once more after a short pause; a call refused for its arguments goes again only after reading the tool's schema with COMPOSIO_GET_TOOL_SCHEMAS.";
-
-export const APPS_READY_NOTE = " An app connected, reconnected or switched during this chat is ready from your next reply in it: look for its tools again then, and never tell the person to start a new chat to get a tool.";
-
-export const COMPOSIO_PROMPT =
-  " The user's connected apps (Gmail, Calendar, Slack, Notion, and the rest) are reachable through the composio tools: find the right one with COMPOSIO_SEARCH_TOOLS, read its arguments with COMPOSIO_GET_TOOL_SCHEMAS, then run it with COMPOSIO_MULTI_EXECUTE_TOOL. Reach for them before telling the user you have no access to a service." + CONNECTED_APP_FAILURE_NOTE + APPS_READY_NOTE + SLACK_PLACE_NOTE;
-
-/** The app tools a bot with these apps can call by name, on every engine. */
-const APP_TOOLS_PROMPT: Record<string, { label: string; tools: string; note?: string }> = {
-  gmail: { label: "Gmail", tools: "gmail.search_emails, gmail.read_email, gmail.read_email_thread, gmail.create_draft, gmail.list_drafts, gmail.read_draft and gmail.update_draft", note: "Draft requests never authorize sending. Revisions update the existing draft ID; creation always makes another draft. If an action fails or accidentally sends, report that fact accurately; a later draft does not undo a send" },
+/** The plain tools of an app, on every engine, for a bot that may use it. */
+const PLAIN_TOOLS_PROMPT: Record<string, { label: string; tools: string; note?: string }> = {
+  gmail: { label: "Gmail", tools: "gmail.search_emails, gmail.search_threads, gmail.read_email, gmail.read_email_thread, gmail.create_draft, gmail.list_drafts, gmail.read_draft, gmail.update_draft and gmail.send_email", note: "Being asked for a draft never allows sending. Change a draft by its id; creating always makes another." },
   googlecalendar: { label: "Google Calendar", tools: "googlecalendar.list_events and googlecalendar.list_calendars" },
 };
 
-function appToolsPrompt(apps: readonly string[]): string {
-  const named = apps.filter((app) => Object.hasOwn(APP_TOOLS_PROMPT, app)).map((app) => APP_TOOLS_PROMPT[app]!);
+function plainToolsPrompt(open: (app: string) => boolean): string {
+  const named = Object.entries(PLAIN_TOOLS_PROMPT).filter(([app]) => open(app)).map(([, app]) => app);
   if (!named.length) return "";
-  const one = named.length === 1;
-  return ` ${named.map((app) => app.label).join(" and ")}, when connected, ${one ? "has tools of its" : "have tools of their"} own: call ${named.map((app) => app.tools).join(", and ")} directly (your engine may show them behind its own prefix, with _ for the dot), and use the composio tools for everything else.${named.map((app) => (app.note ? ` ${app.note}` : "")).join("")}`;
+  return ` ${named.map((app) => app.label).join(" and ")}, when connected, also ${named.length === 1 ? "has" : "have"} tools to call directly: ${named.map((app) => app.tools).join(", and ")} (your engine may show them behind its own prefix, with _ for the dot).${named.map((app) => (app.note ? ` ${app.note}` : "")).join("")}`;
 }
 
 export const BROWSER_FALLBACK_PROMPT = " When a connected app has no tool for what is needed, or its tool cannot do it, do that step in your browser on the app's own website with the same account instead of refusing; if the site asks to sign in, ask the person to sign in there once.";
 
-export function composioConnectSystemPrompt(browser = false): string {
-  return browser ? `${COMPOSIO_PROMPT.trimEnd().replace(/\.?$/, ".")}${BROWSER_FALLBACK_PROMPT}` : COMPOSIO_PROMPT;
-}
-
-export function composioSystemPrompt(grants: Record<string, ConnectorToolGrant> | undefined, browser = false): string {
-  const withFallback = (text: string) => (browser ? `${text.trimEnd().replace(/\.?$/, ".")}${BROWSER_FALLBACK_PROMPT}` : text);
-  if (grants === undefined) return withFallback(COMPOSIO_PROMPT + appToolsPrompt(Object.keys(APP_TOOLS_PROMPT)));
-  const services = Object.keys(grants);
-  if (services.length === 0) {
-    return " No connected apps are assigned to this bot. If a task needs one, or an app's sign-in has expired, call COMPOSIO_MANAGE_CONNECTIONS to show the user a card that connects it, and ask them to allow that app for this bot in Takodachi." + APPS_READY_NOTE;
+/** What a bot is told about the person's apps, by its own limits. */
+export function connectedAppsPrompt({ connectorTools, connectorScopes }: { connectorTools?: Record<string, ConnectorToolGrant>; connectorScopes?: ConnectorScopes }, browser = false): string {
+  const granted = connectorTools && Object.keys(connectorTools);
+  if (granted?.length === 0 || (connectorScopes && !Object.keys(connectorScopes.apps).length)) {
+    return " You may use none of the person's apps. When a task needs one, say which and ask them to allow it in your Access settings.";
   }
-  const named = services.map(connectorServiceLabel).join(", ");
-  return withFallback(` The user's connected apps assigned to this bot (${named}) are reachable through the composio tools: find the right one with COMPOSIO_SEARCH_TOOLS, read its arguments with COMPOSIO_GET_TOOL_SCHEMAS, then run it with COMPOSIO_MULTI_EXECUTE_TOOL. Only the tools this bot was granted will run; when a needed tool is refused, tell the user and ask them to grant it in Takodachi. Reach for the granted services before telling the user you have no access.${CONNECTED_APP_FAILURE_NOTE}${APPS_READY_NOTE}${services.includes("slack") ? SLACK_PLACE_NOTE : ""}${appToolsPrompt(services)}`);
+  const open = (app: string) => (!connectorTools || Object.hasOwn(connectorTools, app)) && (!connectorScopes || Object.hasOwn(connectorScopes.apps, app));
+  const limits = granted ? ` Of these apps you may use only ${granted.map(connectorServiceLabel).join(", ")}; when you need more, ask the person to allow it in your Access settings.` : "";
+  return APPS_PROMPT + limits + describeConnectorScopes(connectorScopes) + plainToolsPrompt(open) + (browser ? BROWSER_FALLBACK_PROMPT : "");
 }
 
 function connectorServiceLabel(slug: string): string {

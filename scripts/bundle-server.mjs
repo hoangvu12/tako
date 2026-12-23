@@ -61,7 +61,6 @@ const ENTRY_POINTS = [
   "container-mcp.ts",
   "vps-container-mcp.ts",
   "e2b-ssh-bridge.ts",
-  "connector-proxy.ts",
   "mcp-gate.ts",
   "dry-run-mcp.ts",
   "host-shell-mcp.ts",
