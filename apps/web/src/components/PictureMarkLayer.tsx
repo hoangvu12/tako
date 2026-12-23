@@ -145,7 +145,7 @@ function NoteBox({ mark, marks, style, reduced }: { mark: NotedMark; marks: Pict
       data-picture-note=""
       style={{ ...style, "--mark": mark.colour } as CSSProperties}
       className={cn(
-        "absolute z-[3] rounded-[14px] border border-ink/[0.12] bg-composer/92 text-ink backdrop-blur-[16px] backdrop-saturate-[1.2]",
+        "absolute z-[3] rounded-[14px] border border-ink/[0.12] bg-composer/[0.92] text-ink backdrop-blur-[16px] backdrop-saturate-[1.2]",
         "shadow-[0_0_0_1px_color-mix(in_srgb,var(--mark)_40%,transparent),0_8px_24px_-6px_rgb(0_0_0/0.1)] [:root[data-scheme=dark]_&]:shadow-[0_0_0_1px_color-mix(in_srgb,var(--mark)_40%,transparent),0_8px_24px_-6px_rgb(0_0_0/0.4)]",
         "transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0",
         !reduced && "starting:scale-[0.94]",
@@ -197,6 +197,7 @@ export function PictureMarkLayer({ marks, placement, onContextMenu }: { marks: P
         style={placement.picture}
         className={cn("absolute left-1/2 top-1/2 overflow-hidden", !marks.drawing ? "pointer-events-none" : marks.full ? "cursor-not-allowed touch-none" : "cursor-crosshair touch-none")}
         onContextMenu={onContextMenu}
+        onMouseDown={(event) => event.preventDefault()}
         {...pointer}
       >
         <Shapes marks={marks} natural={natural} scale={view.scale} lineWidth={(LINE_WIDTH * ink) / fit} reduced={reduced} />
@@ -214,7 +215,7 @@ export function PictureMarkLayer({ marks, placement, onContextMenu }: { marks: P
             disabled={marks.sending}
             onClick={() => marks.openNote(mark)}
             style={{ transform: `translate(${origin.x + corner.x}px, ${origin.y + corner.y}px)`, transition, backgroundColor: mark.colour }}
-            className="group/badge absolute left-0 top-0 z-[2] flex size-[22px] items-center justify-center rounded-[11px_11px_11px_2px] text-[12px] font-semibold tabular-nums text-white shadow-[0_0_0_2px_#fff,0_1px_2px_rgb(0_0_0/0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+            className="group/badge absolute left-0 top-0 z-[2] flex size-[22px] select-none items-center justify-center rounded-[11px_11px_11px_2px] text-[12px] font-semibold tabular-nums text-white shadow-[0_0_0_2px_#fff,0_1px_2px_rgb(0_0_0/0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
           >
             <span className={cn(CENTRED_LABEL, "group-active/badge:scale-95", !reduced && "transition-[scale] duration-[120ms] ease-out")}>{number}</span>
           </button>

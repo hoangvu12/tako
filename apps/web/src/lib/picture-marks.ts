@@ -5,6 +5,7 @@ const COLOURS = ["#3a96dd", "#9b59b6", "#27ae60", "#f2994a", "#00b8a9", "#db4486
 const MAX_MARKS = 64;
 const LONGEST_SIDE = 2048;
 const UNSCALED_SIDE = 600;
+const ROOM_FOR_BADGES = 320;
 export const NOTE_LIMIT = 280;
 export const BADGE = 22;
 export const LINE_WIDTH = 2.5;
@@ -151,7 +152,8 @@ export async function paintedPicture(picture: { src: string; name: string }, nat
   const original = new Image();
   original.src = picture.src;
   await original.decode();
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(natural.w, natural.h));
+  const enlarged = Math.max(1, ROOM_FOR_BADGES / Math.min(natural.w, natural.h));
+  const scale = Math.min(enlarged, LONGEST_SIDE / Math.max(natural.w, natural.h));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(natural.w * scale));
   canvas.height = Math.max(1, Math.round(natural.h * scale));
@@ -159,6 +161,7 @@ export async function paintedPicture(picture: { src: string; name: string }, nat
   if (!pen) throw new Error("the picture could not be painted");
   const size = { w: canvas.width, h: canvas.height };
   const ink = inkScale(size);
+  pen.imageSmoothingEnabled = scale < 1;
   pen.imageSmoothingQuality = "high";
   pen.drawImage(original, 0, 0, size.w, size.h);
   for (const mark of marks) {
