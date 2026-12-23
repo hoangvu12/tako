@@ -601,8 +601,7 @@ function removeReviewedRevisionsNamed(botId: string, name: string): void {
   } catch {
     return;
   }
-  for (const revision of candidates) {
-    const directory = join(revisions, revision);
+  for (const directory of candidates.map((revision) => join(revisions, revision))) {
     if (directoryEntryState(directory) !== "directory") continue;
     try {
       const file = join(directory, "SKILL.md");

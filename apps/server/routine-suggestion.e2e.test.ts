@@ -80,6 +80,37 @@ it("a routine the bot suggests waits in the chat across a restart, is made as sh
   }
 }, 180_000);
 
+it("a bot working for another bot suggests no routine where nobody can add it, and says so in its answer", async () => {
+  const suggestion = { tool: "trigger", arguments: { action: "create", when: "schedule", suggest: true, name: "Stock count",
+    instructions: "Count the flour bags in the stock sheet.", schedule: { type: "weekly", time: "08:00", weekdays: ["monday"] } } };
+  const scratch = mkdtempSync(join(tmpdir(), "dusk-suggestion-job-"));
+  const asks = join(scratch, "asks.json");
+  const cli = join(TESTING, "fake-claude-cli.ts");
+  const server = await launchRestartableServer({ instances: {
+    claude: { driver: "claudeAgent", config: { cli }, environment: { FAKE_CLAUDE_MCP_TOOLS_FILE: asks } },
+    counter: { driver: "claudeAgent", config: { cli }, environment: { FAKE_CLAUDE_MCP_TOOLS: JSON.stringify([suggestion]), FAKE_CLAUDE_MCP_REPLY: "1" } },
+  } });
+  const { api, say } = client(server.url);
+  const newBot = async (name: string, instanceId: string) =>
+    (await api<{ bot: WireBot }>("/api/bots", "POST", { name, modelSelection: { instanceId, model: "claude-sonnet-5" } })).bot;
+  try {
+    const buyer = await newBot("Buyer", "claude");
+    const counter = await newBot("Counter", "counter");
+    const counterSaid = async () => {
+      const threads = (await api<{ bots: WireBot[] }>("/api/bots?messages=0")).bots.find((bot) => bot.id === counter.id)!.tasks!.map((task) => task.threadId);
+      return (await Promise.all(threads.map(async (id) => (await api<{ messages: WireMessage[] }>(`/api/threads/${id}/messages?limit=100`)).messages))).flat();
+    };
+    writeFileSync(asks, JSON.stringify([{ tool: "coordinate_bots", arguments: { title: "Count flour", bot_ids: [counter.id], message: "How much flour is left?" } }]));
+    await say(buyer, "ask Counter how much flour is left");
+    rmSync(asks, { force: true });
+    await expect.poll(async () => (await counterSaid()).map((message) => message.text ?? "").join("\n"), { timeout: 45_000 }).toContain("Nobody is here to add it");
+    expect((await counterSaid()).filter(({ card }) => card?.routineRequest)).toEqual([]);
+  } finally {
+    await server.close();
+    await removeTempDir(scratch);
+  }
+}, 120_000);
+
 it("a test run, then a real run, still reports the new item and keeps the notes", async () => {
   let version = "Version 1.0";
   const pages = createServer((_request, response) => response.writeHead(200, { "content-type": "text/html" }).end(`<html><body><h1>Release notes</h1><p>${version}</p></body></html>`));
