@@ -9071,13 +9071,11 @@ function attachmentNameInThread(threadId: string, path: string): string | null {
 
 function messageFileRootsForThread(senderId: string, threadId: string): string[] {
   const directBot = store.botByThread(threadId);
-  const task = directBot && store.taskByThread(directBot.id, threadId);
   return messageFileRoots({
     senderWorkspace: workspaceDir(senderId),
     attachments: ATTACHMENTS_DIR,
-    pinnedCwd: task?.cwd,
+    pinnedCwd: directBot && store.taskByThread(directBot.id, threadId)?.cwd,
     configuredCwd: directBot?.cwd,
-    mergedFolders: task?.fileRoots,
   });
 }
 
