@@ -7,7 +7,7 @@ import { EMPTY_DRAWING, editsOf, isFull, isKept, isNoted, nextColour, notesText,
 import { removePlacedAttachment } from "@/lib/placed-upload";
 import { randomUuid } from "@/lib/random-uuid";
 import { imeComposing } from "@/lib/send-key";
-import { changeMarkedPicture, forgetMarkedPicture, markedPicture, useMarkedPicture } from "@/lib/unsent-marks";
+import { changeMarkedPicture, markedPicture, redrawPicture, takeMarkedPictures, useMarkedPicture } from "@/lib/unsent-marks";
 import type { Size } from "@/mobile/viewers/image-gesture";
 import { optimisticMessageId } from "@/state/optimistic-id";
 import { useStore, type Bot } from "@/state/store";
@@ -36,9 +36,10 @@ interface ChatPictures {
 const ChatPicturesContext = createContext<ChatPictures | null>(null);
 
 function pictureKey(bot: Bot, { waitingAttachmentId, messageId = "", path, src }: ViewerImage): string {
+  if (waitingAttachmentId) return waitingAttachmentId;
   const sendId = bot.messages.find(({ id }) => id === messageId)?.sendId;
   const message = sendId ? optimisticMessageId(sendId) : messageId;
-  return JSON.stringify([bot.device?.id, bot.id, bot.threadId, waitingAttachmentId ?? [message, path ?? src]]);
+  return JSON.stringify([bot.device?.id, bot.id, bot.threadId, message, path ?? src]);
 }
 
 export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite: boolean; children: ReactNode }) {
@@ -73,10 +74,10 @@ export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite
         onError: () => rememberFailedComposerSend(draftId, { sendId, text: notes, requestText: text, threadId, attachments: [attachment!] }),
       });
       if (waitingAttachmentId) removePlacedAttachment(draftId, waitingAttachmentId, threadId);
-      forgetMarkedPicture(key);
+      takeMarkedPictures([key]);
       viewer.sent();
     } catch {
-      changeMarkedPicture(key, { sending: false, notSent: { draftId, name, waitingAttachmentId } });
+      changeMarkedPicture(key, { sending: false, notSent: { draftId, name } });
       viewer.failed();
     } finally {
       if (waitingAttachmentId) changeDraftAttachmentPending(draftId, false);
@@ -119,7 +120,7 @@ export interface PictureMarks {
   remove: (ids: readonly number[]) => void;
   clear: () => void;
   send: () => void;
-  asking: boolean;
+  keyDialogOpen: boolean;
   warning: ReactNode;
   takesKey: (event: KeyboardEvent) => boolean;
 }
@@ -134,7 +135,7 @@ export function usePictureMarks(image: ViewerImage, viewer: Viewer): PictureMark
   const [listed, setListed] = useState(false);
   const key = chat?.keyOf(image) ?? "";
   const { drawing, sending } = useMarkedPicture(key);
-  const draw = (next: (drawing: Drawing) => Drawing) => changeMarkedPicture(key, { drawing: next(markedPicture(key).drawing) });
+  const draw = (redraw: (drawing: Drawing) => Drawing) => redrawPicture(key, redraw);
   const rewriteNotes = (rewrite: (note: string) => string) =>
     draw((now) => now.marks.filter(isNoted).reduce((drawn, { id, note: words }) => writeNote(drawn, id, rewrite(words)), now));
   const notes = drawing.marks.filter(isNoted).map(({ note: words }) => words);
@@ -186,7 +187,8 @@ export function usePictureMarks(image: ViewerImage, viewer: Viewer): PictureMark
   const takesKey = (event: KeyboardEvent): boolean => {
     if (imeComposing(event)) return false;
     if (event.key === "Escape") {
-      if (latestStroke.current) setStroke(null);
+      if (gate.dismissCard) gate.dismissCard();
+      else if (latestStroke.current) setStroke(null);
       else if (listed) setListed(false);
       else if (open) {
         if (noted!.before) write(noted!.before);
@@ -210,6 +212,6 @@ export function usePictureMarks(image: ViewerImage, viewer: Viewer): PictureMark
     place, write, closeNote, submitNote, remove, takesKey,
     openNote: (mark) => { setListed(false); setNote({ image, id: mark.id, before: mark.note }); },
     clear: () => { setListed(false); closeNote(); draw(() => EMPTY_DRAWING); },
-    send, asking: gate.asking, warning: gate.warning(send),
+    send, keyDialogOpen: gate.dialogOpen, warning: gate.warning(send),
   };
 }

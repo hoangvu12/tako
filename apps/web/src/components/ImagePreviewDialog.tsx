@@ -314,12 +314,12 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     sent: () => { if (onScreen.current === current) onClose(); },
     failed: () => { if (onScreen.current === current) say("attach.markUp.failed", true); },
   });
-  const asking = useRef(false);
-  asking.current = Boolean(marks?.asking);
+  const behindKeyDialog = useRef(false);
+  behindKeyDialog.current = Boolean(marks?.keyDialogOpen);
 
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   onKey.current = (event) => {
-    if (asking.current) return;
+    if (behindKeyDialog.current) return;
     if (menu && event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -382,7 +382,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
     const key = (event: KeyboardEvent) => onKey.current(event);
     const keepFocus = (event: FocusEvent) => {
       const dialog = dialogRef.current;
-      if (dialog && !asking.current && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
+      if (dialog && !behindKeyDialog.current && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
     };
     window.addEventListener("keydown", key, true);
     document.addEventListener("focusin", keepFocus);
@@ -486,7 +486,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: Pre
       tabIndex={-1}
       data-media-viewer
       data-raw-dialog=""
-      className={cn("fixed inset-0 bg-app outline-none", marks?.asking ? "z-[59]" : "z-[70]")}
+      className={cn("fixed inset-0 bg-app outline-none", marks?.keyDialogOpen ? "z-[59]" : "z-[70]")}
       onMouseDown={closeFromBackdrop}
       onPointerMove={wake}
     >

@@ -1,6 +1,5 @@
 // Messages that did not send, above the composer (Composer.tsx): Retry, Edit to take one back into the field, or dismiss.
 // Edit on a failed send is an idea from Threebot (MIT).
-import type { Attachment } from "@/lib/composer-attachments";
 import type { FailedComposerSend } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 import { changeMarkedPicture, useMarksNotSent } from "@/lib/unsent-marks";
@@ -27,17 +26,15 @@ export function ComposerFailedSends({ sends, onRetry, onEdit, onDismiss }: {
   ));
 }
 
-export function ComposerMarksNotSent({ draftId, attachments }: { draftId: string; attachments: readonly Attachment[] }) {
-  return useMarksNotSent(draftId)
-    .filter(({ waitingAttachmentId }) => !waitingAttachmentId || attachments.some(({ id }) => id === waitingAttachmentId))
-    .map(({ key, name }) => (
-      <div key={key} data-failed-send="" className="mb-2">
-        <ChatErrorCard
-          title={<span className="block truncate">{t("composer.failed.notSent", { text: name })}</span>}
-          onDismiss={() => changeMarkedPicture(key, { notSent: null })}
-        >
-          <span className="mt-0.5 block text-ink-secondary">{t("attach.markUp.notSent")}</span>
-        </ChatErrorCard>
-      </div>
-    ));
+export function ComposerMarksNotSent({ draftId }: { draftId: string }) {
+  return useMarksNotSent(draftId).map(({ key, name }) => (
+    <div key={key} data-failed-send="" className="mb-2">
+      <ChatErrorCard
+        title={<span className="block truncate">{t("composer.failed.notSent", { text: name })}</span>}
+        onDismiss={() => changeMarkedPicture(key, { notSent: null })}
+      >
+        <span className="mt-0.5 block text-ink-secondary">{t("attach.markUp.notSent")}</span>
+      </ChatErrorCard>
+    </div>
+  ));
 }

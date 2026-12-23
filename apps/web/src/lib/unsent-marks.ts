@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { EMPTY_DRAWING, isKept, type Drawing } from "./picture-marks";
 
-interface NotSent { draftId: string; name: string; waitingAttachmentId?: string }
+interface NotSent { draftId: string; name: string }
 
 export interface MarkedPicture { drawing: Drawing; sending: boolean; notSent: NotSent | null }
 
@@ -25,9 +25,18 @@ export function changeMarkedPicture(key: string, change: Partial<MarkedPicture>)
   publish(new Map(pictures).set(key, { ...markedPicture(key), ...change }));
 }
 
-export function forgetMarkedPicture(key: string): void {
-  publish(new Map([...pictures].filter(([other]) => other !== key)));
+export function redrawPicture(key: string, redraw: (drawing: Drawing) => Drawing): void {
+  const drawing = redraw(markedPicture(key).drawing);
+  changeMarkedPicture(key, drawing.marks.some(isKept) ? { drawing } : { drawing, notSent: null });
 }
+
+export function takeMarkedPictures(keys: readonly string[]): () => void {
+  const taken = [...pictures].filter(([key]) => keys.includes(key));
+  publish(new Map([...pictures].filter(([key]) => !keys.includes(key))));
+  return () => publish(new Map([...pictures, ...taken]));
+}
+
+export const forgetMarkedPictures = (): void => publish(new Map());
 
 export function useMarkedPicture(key: string): MarkedPicture {
   const snapshot = () => markedPicture(key);

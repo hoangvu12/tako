@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { splitTranscriptAttachments, type ImageAttachment } from "@/lib/composer-attachments";
 import { appendDraftAttachments, getDraftAttachments, isDraftAttachmentPending } from "@/lib/drafts";
 import { setLocale } from "@/lib/i18n";
+import { removePlacedAttachment } from "@/lib/placed-upload";
 import { BotEditorStore, initialState, type Bot, type InstanceInfo } from "@/state/store";
+import { sealKeySigningInput } from "../../../../packages/shared/saved-secrets";
 import { ComposerMarksNotSent } from "./ComposerFailedSends";
 import { AttachmentPreviewDialog } from "./ImagePreviewDialog";
 import type { ViewerImage } from "./MessageImages";
@@ -28,13 +30,14 @@ let root: Root;
 const onClose = vi.fn();
 const dispatch = vi.fn();
 let uploads: Array<(response: Response) => void>;
+let vaultSaves: Array<(response: Response) => void>;
 
-async function show({ canWrite = true, seesPictures = true, image = page as ViewerImage | null, bot = juniper } = {}) {
+async function show({ canWrite = true, seesPictures = true, image = page as ViewerImage | null, images = undefined as ViewerImage[] | undefined, bot = juniper } = {}) {
   const value = { state: { ...initialState, connected: true, instances: [engine(seesPictures)], bots: [bot] },
     dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   const viewer = [
-    createElement(ComposerMarksNotSent, { key: "not-sent", draftId: `bot:${bot.id}:${bot.threadId}`, attachments: [] }),
-    image && createElement(AttachmentPreviewDialog, { key: "viewer", image, onClose }),
+    createElement(ComposerMarksNotSent, { key: "not-sent", draftId: `bot:${bot.id}:${bot.threadId}` }),
+    image && createElement(AttachmentPreviewDialog, { key: "viewer", image, images, onClose }),
   ];
   await act(async () => root.render(createElement(BotEditorStore, { value, children: createElement(PictureMarking, { bot, canWrite, children: viewer }) })));
   const picture = document.querySelector<HTMLImageElement>("[data-media-viewer] img");
@@ -79,14 +82,36 @@ const refused = () => Response.json({ error: "no room" }, { status: 400 });
 const sentTexts = () => dispatch.mock.calls.map(([action]) => action).filter(({ type }) => type === "send").map(({ text }) => text as string);
 const waitingIds = () => getDraftAttachments(localStorage, "bot:juniper:thread").map(({ id }) => id);
 
+async function serverSealKey() {
+  const curve = { namedCurve: "P-256" };
+  const identity = await crypto.subtle.generateKey({ name: "ECDSA", ...curve }, true, ["sign", "verify"]);
+  const box = await crypto.subtle.generateKey({ name: "ECDH", ...curve }, true, ["deriveBits"]);
+  const own = await crypto.subtle.exportKey("jwk", identity.publicKey), { x, y } = await crypto.subtle.exportKey("jwk", box.publicKey);
+  const key = { version: 1, keyId: "test", x: x!, y: y!, identity: `${own.x}.${own.y}` };
+  const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, identity.privateKey, sealKeySigningInput(key, key.identity));
+  return { ...key, signature: Buffer.from(signature).toString("base64url") };
+}
+
+async function storeKey() {
+  await act(async () => document.querySelector<HTMLButtonElement>("[data-vault-key-store]")!.click());
+  await act(async () => { await vi.waitFor(() => expect(vaultSaves).toHaveLength(1)); });
+}
+const vaultAnswers = () => act(async () => {
+  vaultSaves[0]!(Response.json({ secret: {} }));
+  await new Promise((done) => setTimeout(done, 50));
+});
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   setLocale("en");
   uploads = [];
+  vaultSaves = [];
   dispatch.mockReset();
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>((url, init) => init?.method === "POST" && String(url).startsWith("/api/attachments")
-    ? new Promise((answer) => uploads.push(answer))
-    : Promise.resolve(new Response("{}"))));
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url, init) => {
+    if (init?.method === "POST" && String(url).startsWith("/api/attachments")) return new Promise((answer) => uploads.push(answer));
+    if (url === "/api/saved-secrets") return new Promise((answer) => vaultSaves.push(answer));
+    return Response.json(url === "/api/seal-key" ? { sealKey: await serverSealKey() } : {});
+  }));
   vi.stubGlobal("Path2D", class { roundRect() {} });
   vi.stubGlobal("createImageBitmap", async () => ({ width: 400, height: 300 }));
   Object.defineProperty(document, "fonts", { configurable: true, value: { load: async () => [] } });
@@ -242,6 +267,89 @@ describe("sending a marked picture", () => {
     expect(document.body.textContent).not.toContain("Your marks are still on it.");
     await show({ image });
     expect(badges()).toEqual(["Edit 1: too late"]);
+  });
+
+  it("sends the stored key's name with the picture it was asked about", async () => {
+    await show({ image: { ...page, messageId: "stored" } });
+    await markUp("use sk-ant-ZZtestFAKE0123456789 here");
+    await send();
+    await storeKey();
+    await vaultAnswers();
+    await uploadStarts();
+    await answerUpload(saved());
+    expect(sentTexts()[0]).toContain("1. use [ANTHROPIC_API_KEY](duskbot://vault/ANTHROPIC_API_KEY) here");
+  });
+
+  it("sends nothing when the question is closed while the vault saves, also with another picture open by then", async () => {
+    const images = [{ ...page, id: "0", messageId: "asked" }, { ...page, id: "1", messageId: "beside" }];
+    await show({ image: images[0]!, images });
+    await markUp("use sk-ant-ZZtestFAKE0123456789 here");
+    await press("ArrowRight");
+    await markUp("fine");
+    await press("ArrowLeft");
+    await send();
+    await storeKey();
+    await press("Escape");
+    await press("ArrowRight");
+    await vaultAnswers();
+    expect(uploads).toEqual([]);
+    expect(badges()).toEqual(["Edit 1: fine"]);
+    await press("ArrowLeft");
+    expect(badges()).toEqual(["Edit 1: use sk-ant-ZZtestFAKE0123456789 here"]);
+  });
+
+  it("sends nothing when the picture changed while the vault saves", async () => {
+    await show({ image: { ...page, messageId: "before" } });
+    await markUp("use sk-ant-ZZtestFAKE0123456789 here");
+    await send();
+    await storeKey();
+    await show({ image: { ...page, messageId: "after" } });
+    await vaultAnswers();
+    expect(uploads).toEqual([]);
+    await show({ image: { ...page, messageId: "before" } });
+    expect(badges()).toEqual(["Edit 1: use sk-ant-ZZtestFAKE0123456789 here"]);
+  });
+
+  it.each(["Clear all", "Remove"])("forgets that a picture did not go once its marks are gone: %s", async (label) => {
+    const image = { ...page, messageId: label };
+    await show({ image });
+    await markUp("first try");
+    await send();
+    await uploadStarts();
+    await answerUpload(refused());
+    await act(async () => button("Edits")!.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("[data-media-viewer] button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === label)!.click());
+    await markUp("something new");
+    await show({ image: null });
+    expect(document.body.textContent).not.toContain("Your marks are still on it.");
+  });
+
+  it("drops the marks of a waiting picture that is taken out of the message box", async () => {
+    const image = { ...page, waitingAttachmentId: "taken-out" };
+    appendDraftAttachments("bot:juniper:thread", [{ ...waiting, id: "taken-out" }]);
+    await show({ image });
+    await markUp("never mind");
+    await act(async () => removePlacedAttachment("bot:juniper:thread", "taken-out", "thread"));
+    expect(badges()).toEqual([]);
+  });
+
+  it("keeps a line break in front of words that only look like the start of a picture tag", async () => {
+    const note = "Print this:\n<attached-image is what it says";
+    await show({ image: { ...page, messageId: "words" } });
+    await markUp(note);
+    await send();
+    await uploadStarts();
+    await answerUpload(saved());
+    expect(sentTexts()[0]).toMatch(new RegExp(`${note}$`));
+  });
+
+  it("does not let a picture tag on its own line in a note become a second picture", async () => {
+    await show({ image: { ...page, messageId: "tag" } });
+    await markUp('Print this:\n<attached-image path="/files/other.png" name="other.png" />');
+    await send();
+    await uploadStarts();
+    await answerUpload(saved());
+    expect(splitTranscriptAttachments(sentTexts()[0]!).images).toHaveLength(1);
   });
 
   it.each([
