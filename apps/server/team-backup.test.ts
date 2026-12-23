@@ -244,6 +244,26 @@ describe("additive portable team backups", () => {
     expect(restored.find((task) => task.title === "First conversation")).not.toHaveProperty("outside");
   });
 
+  it("keeps a chat-app group's conversation and a Bot API thread locked, with who wrote each line there", () => {
+    const { store, routines, chief } = fixture();
+    const group = store.createTask(chief.id, "Book club")!, api = store.createTask(chief.id, "From the API")!;
+    store.patchTask(chief.id, group.threadId, { chatGroup: { app: "telegram", chatId: "-100200" }, outside: true });
+    store.patchTask(chief.id, api.threadId, { botApi: true, outside: true });
+    store.appendMessage(group.threadId, { role: "user", kind: "text", text: "what are you for?", via: "telegram", relayed: true, sender: { name: "Robin", id: "device-only" } });
+    store.appendMessage(group.threadId, { role: "bot", kind: "text", text: "Books.", via: "telegram" });
+    store.appendMessage(group.threadId, { role: "bot", kind: "text", text: "From an app that is gone.", via: "slack" as never });
+    const restored = importTeamBackup(store, routines, JSON.parse(JSON.stringify(createTeamBackup(store, routines.listRoutines(), "Groups"))), selection());
+    const tasks = store.tasks(restored.bots.find((bot) => bot.name === "Mira 2")!.id);
+    const club = tasks.find((task) => task.title === "Book club")!;
+    expect(club).toMatchObject({ outside: true, chatGroup: { app: "telegram", chatId: "-100200" } });
+    expect(tasks.find((task) => task.title === "From the API")).toMatchObject({ outside: true, botApi: true });
+    const [asked, answered, gone] = store.messagesFor(club.threadId);
+    expect(asked).toMatchObject({ via: "telegram", relayed: true, sender: { name: "Robin" } });
+    expect(asked!.sender).not.toHaveProperty("id");
+    expect(answered).toMatchObject({ via: "telegram" });
+    expect(gone).not.toHaveProperty("via");
+  });
+
   it("keeps first-message title markers armed-once through backup and restore", () => {
     const { store, routines, chief } = fixture();
     const titled = store.createTask(chief.id, undefined, false)!.threadId;

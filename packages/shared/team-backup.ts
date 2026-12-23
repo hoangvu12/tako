@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { mascotFaceColorSchema } from "./bot-avatar.ts";
 import { carriedFactSchema } from "./memory-library.ts";
+import { MESSENGER_PLATFORMS } from "./messengers.ts";
 import { MAX_CATCH_UP_MINUTES } from "./routines.ts";
 import { CONNECTOR_SLUG_PATTERN, CONNECTOR_TOOL_NAME_PATTERN, MAUS_COLOR_NAMES } from "./wire.ts";
 import { parseToolScope, type ToolScope } from "./tool-scope.ts";
@@ -22,6 +23,9 @@ const message = z.object({
   from: z.object({ botId: key, name, color: z.string().max(40) }).optional(),
   /** A card the server built from records: it replays to a bot as records, never as the bot's own words. */
   serverCard: z.literal(true).optional(),
+  via: z.enum(["api", "call", ...MESSENGER_PLATFORMS]).optional().catch(undefined),
+  relayed: z.literal(true).optional(),
+  writer: name.optional(),
 });
 const task = z.object({
   key,
@@ -32,6 +36,8 @@ const task = z.object({
   titleFromFirstMessage: z.literal(true).optional(),
   /** Work from outside reached this conversation: it stays confined after a restore. */
   outside: z.literal(true).optional(),
+  botApi: z.literal(true).optional(),
+  chatGroup: z.object({ app: z.enum(MESSENGER_PLATFORMS), chatId: key }).optional(),
   openedBy: z.object({ botId: key, name, at: timestamp, kind: z.enum(["pair", "work"]).optional() }).optional(),
   closedBy: z.object({ botId: key, name, at: timestamp }).optional(),
   /** Only true travels; absence is unpinned. */
