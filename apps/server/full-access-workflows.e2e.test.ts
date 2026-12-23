@@ -17,7 +17,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
   const planPath = join(dataDir, "room-plan.json");
   const plans: Record<string, { turns: any[] }> = {};
   const evidence: unknown[] = [];
-  const guardedRoutes = new Map<string, string>();
+  const followedRoutes = new Map<string, string>();
   let restarted: ChildProcess | undefined;
   const providerTurns = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
@@ -36,7 +36,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
   const unanswered = async (threadId: string) => (await messages(threadId)).filter(message => message.card && !message.card.answered && !message.card.dismissed);
   const step = (tool: string, args: unknown, expectError = false) => ({ tool, arguments: args, expectError });
-  const run = async (bot: any, threadId: string, text: string, steps: any[], options: { pending?: boolean; resumeReply?: string; guarded?: "ask" | "full" } = {}) => {
+  const run = async (bot: any, threadId: string, text: string, steps: any[], options: { pending?: boolean; resumeReply?: string; followed?: boolean } = {}) => {
     const before = providerTurns().length;
     const reply = `Fixture result ${before}: ${text}`;
     // streamTools: the engine stream shows the calls, as a real Claude turn's does, so the host's claim check sees the
@@ -44,9 +44,8 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     (plans[bot.id] ??= { turns: [] }).turns.push({ steps, reply, streamTools: true });
     if (options.resumeReply) plans[bot.id].turns.push({ reply: options.resumeReply });
     writeFileSync(planPath, JSON.stringify(plans));
-    const guardedInput = options.guarded ? { threadId, text, sendId: randomUUID(), expectedApprovalMode: options.guarded,
-      expectedActiveLeafId: (await api("GET", `/api/threads/${threadId}/messages?limit=1`)).activeLeafId } : undefined;
-    const accepted = guardedInput ? await api("POST", `/api/bots/${bot.id}/messages/guarded`, guardedInput, 202)
+    const followed = options.followed ? { threadId, text, sendId: randomUUID() } : undefined;
+    const accepted = followed ? await api("POST", `/api/bots/${bot.id}/messages`, followed, 202)
       : await cli("send", "--bot", bot.id, "--task", threadId, "--text", text);
     const expectedTurns = options.resumeReply ? 3 : 1; // caller, requested teammate, caller's one summary
     await expect.poll(() => providerTurns().length, { timeout: 25_000 }).toBe(before + expectedTurns);
@@ -63,13 +62,13 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     // A settled immediate tool result must not queue a later setup continuation.
     await new Promise(resolve => setTimeout(resolve, 150));
     expect(providerTurns()).toHaveLength(before + expectedTurns);
-    if (guardedInput) {
-      const route = `/api/bots/${bot.id}/requests/${guardedInput.sendId}?threadId=${threadId}`;
-      guardedRoutes.set(threadId, route);
+    if (followed) {
+      const route = `/api/bots/${bot.id}/requests/${followed.sendId}?threadId=${threadId}`;
+      followedRoutes.set(threadId, route);
       const snapshot = await api("GET", route);
       expect(snapshot).toMatchObject({ messageId: accepted.message.id, phase: options.pending ? "waiting" : "settled" });
       expect(snapshot.messages.filter((message: any) => message.turnTerminal).every((message: any) => message.requestMessageId === accepted.message.id)).toBe(true);
-      expect((await api("POST", `/api/bots/${bot.id}/messages/guarded`, guardedInput, 202)).message.id).toBe(accepted.message.id);
+      expect((await api("POST", `/api/bots/${bot.id}/messages`, followed, 202)).message.id).toBe(accepted.message.id);
       expect(providerTurns()).toHaveLength(before + expectedTurns);
     }
     return caller;
@@ -126,12 +125,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     savedInverse.tasks.find((task: any) => task.threadId === inverse.activeTaskId).approvalMode = "full";
     writeFileSync(join(dataDir, "bots.json"), JSON.stringify(savedBots, null, 2));
     await restart();
-    expect((await api("GET", "/api/health")).capabilities).toMatchObject({ guardedFullAccess: 1 });
     expect((await api("GET", "/api/health")).capabilities.sharedWorkspaceFullAccess).toBeUndefined();
-    const request = { threadId: chief.activeTaskId, text: "WRONG_MODE_MUST_NOT_RUN", sendId: randomUUID(),
-      expectedActiveLeafId: (await api("GET", `/api/threads/${chief.activeTaskId}/messages?limit=1`)).activeLeafId };
-    expect((await api("POST", `/api/bots/${chief.id}/messages/guarded`, request, 409)).code).toBe("guarded_permissions");
-    expect((await api("POST", `/api/bots/${chief.id}/messages/guarded`, { ...request, threadId: ask.threadId, expectedApprovalMode: "full", expectedActiveLeafId: null }, 409)).code).toBe("guarded_permissions");
     await api("POST", `/api/bots/${chief.id}/tasks`, { title: "No operator grant", approvalMode: "full" }, 403);
     expect(providerTurns()).toHaveLength(0);
     evidence.push({ setup: "fixture-only persisted modes", restartedPid: restarted?.pid, modes: [
@@ -158,7 +152,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
         ] }),
         // greet false: the scripted replies are this turn's alone, not a hello from Theo
         step("create_bot", { name: "Theo", role: "Totals checker", instructions: "Check fixture totals before each report.", greet: false }),
-      ], { guarded: "full" });
+      ], { followed: true });
     expect(created.permissionMode).toBe("bypassPermissions");
     for (const entry of created.evidence.filter((item: any) => ["propose_profile", "create_trigger", "skill_manage", "propose_team_setup"].includes(item.step?.tool))) {
       // Triggers never wait on anything: their tool says so in its own words.
@@ -208,7 +202,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     plans[peer.id] = { turns: [{ reply: "Fixture peer verified the reporting instructions." }] };
     await run(chief, chief.activeTaskId, "Have Ada independently verify the fixture reporting instructions and return the result.", [
       step("coordinate_bots", { title: "Work", bot_ids: [peer.id], request_key: "verify-monthly", message: "Verify the fixture reporting instructions and state your result." }),
-    ], { guarded: "full", resumeReply: "Ada verified the fixture reporting instructions; requested work is complete." });
+    ], { followed: true, resumeReply: "Ada verified the fixture reporting instructions; requested work is complete." });
     const handoffs = readHandoffs(dataDir);
     expect(handoffs.length).toBeGreaterThan(0);
     expect(handoffs.every((node: any) => node.status === "completed")).toBe(true);
@@ -225,7 +219,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
       step("create_trigger", { when: "schedule", name: "Own Ask report", instructions: "Report from the Ask task.", schedule }),
       step("skill_manage", { action: "create", skill_md: skill("own-ask-review", "Applies at once as the bot's own skill.", "Reviews what an Ask task changed."), source: "conversation" }),
       step("propose_team_setup", { reason: "Ask task specialist", operations: [specialist("Ask specialist", "Operations")] }),
-    ], { guarded: "ask" });
+    ], { followed: true });
     expect(askTurn.permissionMode).not.toBe("bypassPermissions");
     expect(await unanswered(ask.threadId)).toHaveLength(0);
     expect((await bots()).find(bot => bot.id === chief.id).title).toBe("Applied in Ask");
@@ -247,7 +241,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
 
     const inverseTurn = await run(inverse, inverse.activeTaskId, "Apply my requested title in this Full Access task even though my bot default is Ask.", [
       step("propose_profile", { title: "Applied from Full task", reason: "User requested this title" }),
-    ], { guarded: "full" });
+    ], { followed: true });
     expect(inverseTurn.permissionMode).toBe("bypassPermissions");
     expect((await bots()).find(bot => bot.id === inverse.id)).toMatchObject({ title: "Applied from Full task", approvalMode: "ask" });
     expect(await unanswered(chief.activeTaskId)).toHaveLength(0);
@@ -270,8 +264,8 @@ it("applies requested Full Access workflows through MCP without duplicate approv
       reply: "Assigned the restart check" }, { reply: "Reviewed the resumed check" });
     plans[peer.id].turns.push({ gateFile: gate, readyFile: peerWorking, reply: "The gated check finished" });
     writeFileSync(planPath, JSON.stringify(plans));
-    const pendingInput = { threadId: interrupted.threadId, text: "Coordinate the gated restart check.", sendId: randomUUID(), expectedActiveLeafId: null, expectedApprovalMode: "full" };
-    const pendingReceipt = await api("POST", `/api/bots/${chief.id}/messages/guarded`, pendingInput, 202);
+    const pendingInput = { threadId: interrupted.threadId, text: "Coordinate the gated restart check.", sendId: randomUUID() };
+    const pendingReceipt = await api("POST", `/api/bots/${chief.id}/messages`, pendingInput, 202);
     const pendingRoute = `/api/bots/${chief.id}/requests/${pendingInput.sendId}?threadId=${interrupted.threadId}`;
     await expect.poll(async () => {
       const snapshot = await api("GET", pendingRoute);
@@ -300,7 +294,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     expect(recovered.executionId).not.toBe(beforeSnapshot.executionId);
     expect(recovered.messages[0]).toMatchObject({ id: pendingReceipt.message.id, requestPending: true });
     expect(recovered.messages.some((message: any) => message.turnTerminal && message.text === "Assigned the restart check" && message.turnSucceeded)).toBe(true);
-    expect((await api("GET", guardedRoutes.get(inverse.activeTaskId)!)).phase).toBe("settled");
+    expect((await api("GET", followedRoutes.get(inverse.activeTaskId)!)).phase).toBe("settled");
     await new Promise(resolve => setTimeout(resolve, 250));
     expect(providerTurns()).toHaveLength(beforeRestart + 2);
     evidence.push({ restartWhileAwaiting: { phase: recovered.phase, teammateRerunOnce: true, chiefResumedOnce: true, completedRequestStillSettled: true } });

@@ -1,4 +1,4 @@
-import { formatQuestionAnswers } from "../../../packages/shared/ask-question.ts";
+import { formatQuestionAnswers, type AskQuestion } from "../../../packages/shared/ask-question.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
 
@@ -6,11 +6,13 @@ export interface CardChoice { label: string; reply: { behavior: "allow" | "deny"
 
 const MAX_CHOICES = 8;
 
-/** The buttons a card gets in the owner's chat app, or null when only dusk bot can answer it. Security: the same cards a
- * Live call or a 👍 may answer (liveCardKind): a review, a purchase or a setup change still waits for dusk bot. */
+/** Security: buttons only for the cards a Live call or a 👍 may answer (liveCardKind), and for an email, which goes out
+ * whole above its buttons; any other review, a purchase or a setup change waits for Takodachi. */
 export function cardChoices(card: OptionCardData | undefined): CardChoice[] | null {
   const kind = liveCardKind(card);
-  if (!card || !kind || kind === "review") return null;
+  if (!card || !kind) return null;
+  if (card.waits) return [{ label: "Send", reply: { behavior: "allow" } }, { label: "Don't send", reply: { behavior: "deny" } }];
+  if (kind === "review") return null;
   if (kind === "approval") return [{ label: "Allow", reply: { behavior: "allow" } }, { label: "Deny", reply: { behavior: "deny", message: "Denied by the user." } }];
   const questions = card.questionRequest?.questions;
   if (!questions) {
@@ -25,4 +27,31 @@ export function cardChoices(card: OptionCardData | undefined): CardChoice[] | nu
 
 export function cardText(card: OptionCardData): string {
   return [card.title, card.subtitle].map((part) => part?.trim()).filter(Boolean).join("\n\n") || "Takodachi is waiting for your answer.";
+}
+
+const askedIn = (card: OptionCardData): AskQuestion[] => card.questionRequest?.questions
+  ?? [{ question: card.subtitle || card.title, options: card.options.map((label) => ({ label })) }];
+
+const numbered = (question: AskQuestion): string => [question.question,
+  ...question.options.map((option, index) => `${index + 1}. ${option.label}${option.description ? `: ${option.description}` : ""}`),
+  ...(question.multiSelect ? ["Several can apply."] : [])].join("\n");
+
+export function questionText(card: OptionCardData): string {
+  const questions = askedIn(card);
+  const how = questions.length > 1 ? "Answer each on its own line, by number or in your own words." : questions[0]!.options.length ? "Answer with a number or in your own words." : "";
+  return [...questions.map(numbered), how].filter(Boolean).join("\n\n");
+}
+
+function picked(question: AskQuestion, reply: string): string[] {
+  const numbers = /^\s*\d{1,2}(?:\s*(?:,|\s|&|and)\s*\d{1,2})*[\s.)]*$/i.test(reply) ? reply.match(/\d+/g)!.map(Number) : [];
+  const labels = numbers.map((number) => question.options[number - 1]?.label);
+  return labels.length && labels.every((label) => label !== undefined) && (question.multiSelect || labels.length === 1) ? labels as string[] : [reply.trim()];
+}
+
+export function writtenAnswer(card: OptionCardData, reply: string): string | null {
+  const questions = askedIn(card), lines = reply.split(/\n+/).filter((line) => line.trim());
+  const answers = questions.map((question, index) => picked(question, questions.length > 1 && lines.length === questions.length ? lines[index]! : reply));
+  const fixed = questions.some((question, index) => (card.fixedOptions || question.custom === false) && answers[index]!.some((answer) => !question.options.some((option) => option.label === answer)));
+  if (fixed) return null;
+  return card.questionRequest ? formatQuestionAnswers(questions, answers) : answers[0]!.join(", ");
 }

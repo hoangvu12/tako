@@ -227,38 +227,4 @@ posixOnly("usage attribution e2e", () => {
     await waitFor(() => ledger(bot.id).length === 1, "the steered codex turn to be booked");
     expect(ledger(bot.id)[0].trigger).toEqual(owner);
   }, 40_000);
-
-  it("a guarded relay books the turn to the person it names; without one it is this machine's", async () => {
-    const health = await api("GET", "/api/health");
-    expect(health.body.capabilities.guardedOnBehalfOf).toBe(1);
-    const bot = await newBot("claude", "claude-fake");
-    const send = async (sendId: string, extra: Record<string, unknown> = {}) => {
-      const page = await api("GET", `/api/threads/${bot.threadId}/messages?limit=0`);
-      return api("POST", `/api/bots/${bot.id}/messages/guarded`, {
-        threadId: bot.threadId, sendId, text: `guarded ${sendId}`, expectedActiveLeafId: page.body.activeLeafId, expectedApprovalMode: "full", ...extra,
-      });
-    };
-    const refused = await send("guarded-send-invalid-0001", { onBehalfOf: {} });
-    expect(refused.status).toBe(400);
-    expect(refused.body.error).toBe("onBehalfOf must name the person with an email address, a name, or both");
-
-    expect((await send("guarded-send-relayed-0001", { onBehalfOf: { email: " Ada@Example.test ", name: "Ada Lovelace" } })).status).toBe(202);
-    await waitFor(() => ledger(bot.id).length === 1, "the relayed turn to be booked");
-    expect(ledger(bot.id)[0].trigger).toEqual({ kind: "user", email: "ada@example.test", label: "Ada Lovelace" });
-    await waitFor(async () => (await getBot(bot.id)).busy === false, "the relayed turn to settle");
-
-    expect((await send("guarded-send-owner-00001")).status).toBe(202);
-    await waitFor(() => ledger(bot.id).length === 2, "the plain guarded turn to be booked");
-    expect(ledger(bot.id)[1].trigger).toEqual(owner);
-    await waitFor(async () => (await getBot(bot.id)).busy === false, "the plain guarded turn to settle");
-
-    const member = await asPerson(["client"]);
-    const page = await api("GET", `/api/threads/${bot.threadId}/messages?limit=0`);
-    const memberTry = await member("POST", `/api/bots/${bot.id}/messages/guarded`, {
-      threadId: bot.threadId, sendId: "guarded-send-member-0001", text: "as someone else", expectedActiveLeafId: page.body.activeLeafId,
-      onBehalfOf: { email: "boss@example.test" },
-    });
-    expect(memberTry.status).toBe(403);
-    expect(ledger(bot.id)).toHaveLength(2);
-  }, 40_000);
 });

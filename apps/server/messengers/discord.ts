@@ -2,7 +2,6 @@
 // bot answers while this process runs. The privileged Message Content intent is not asked for: Discord still sends
 // the content of direct messages and of messages that mention the bot, which is all the bot answers.
 import type { ChoiceAck, InboundChoice, InboundFile, InboundMessage, InboundReaction, MessengerTransport, OutboundFile } from "./bridge.ts";
-import { splitMessage } from "./text.ts";
 
 export class DiscordError extends Error {
   readonly code: number;
@@ -20,6 +19,7 @@ const GUILDS = 1 << 0, GUILD_MESSAGES = 1 << 9, GUILD_MESSAGE_REACTIONS = 1 << 1
 export const DISCORD_INTENTS = GUILDS | GUILD_MESSAGES | GUILD_MESSAGE_REACTIONS | DIRECT_MESSAGES | DIRECT_MESSAGE_REACTIONS;
 /** Add Reactions, View Channel, Send Messages, Attach Files, Read Message History. */
 const INVITE_PERMISSIONS = String((1 << 6) | (1 << 10) | (1 << 11) | (1 << 15) | (1 << 16));
+const TEXT_MAX = 2_000;
 const UPLOAD_MAX = 10 * 1024 * 1024;
 
 /** A test Discord on loopback (DUSK_DISCORD_API_URL, its gateway on the same origin); anything else is discord.com. */
@@ -114,7 +114,7 @@ export function readDiscordMessage(data: Record<string, unknown>, context: { bot
   return {
     platform: "discord", botId: context.botId, chatId: str(data.channel_id), chatKind: dm ? "dm" : "group",
     ...(dm ? {} : { chatTitle: `#${str(data.channel_id)}` }),
-    messageId: str(data.id), sender: { id: str(author.id), name, ...(str(author.username) ? { handle: str(author.username) } : {}) },
+    messageId: str(data.id), sender: { id: str(author.id), name },
     text: str(data.content).replace(mention, "").replace(/[ \t]{2,}/g, " ").trim(), files, addressed: dm || mentioned || repliedTo, ...(quoted ? { quoted } : {}),
   };
 }
@@ -152,14 +152,14 @@ export function createDiscordTransport(api: DiscordApi, token: (botId: string) =
   const reference = (replyTo?: string) => replyTo ? { message_reference: { message_id: replyTo, fail_if_not_exists: false } } : {};
   return {
     typingEveryMs: 8_000,
-    async sendText(botId, chatId, text, replyTo) {
-      for (const [index, chunk] of splitMessage(text, 1_900).entries()) {
-        await api.call(need(botId), "POST", `/channels/${encodeURIComponent(chatId)}/messages`, { content: chunk, allowed_mentions: { parse: [] }, ...(index === 0 ? reference(replyTo) : {}) });
-      }
+    maxText: 1_900,
+    refusedForGood: (error) => error instanceof DiscordError && error.code >= 400 && error.code < 500 && error.code !== 429,
+    async sendText(botId, chatId, text, { replyTo } = {}) {
+      await api.call(need(botId), "POST", `/channels/${encodeURIComponent(chatId)}/messages`, { content: text, allowed_mentions: { parse: [] }, ...reference(replyTo) });
     },
-    async sendFile(botId, chatId, file: OutboundFile, replyTo) {
+    async sendFile(botId, chatId, file: OutboundFile) {
       if (file.bytes.byteLength > UPLOAD_MAX) throw new DiscordError(413, "The file is over Discord's 10 MB limit for bots.");
-      await api.upload(need(botId), `/channels/${encodeURIComponent(chatId)}/messages`, { allowed_mentions: { parse: [] }, ...reference(replyTo) }, file);
+      await api.upload(need(botId), `/channels/${encodeURIComponent(chatId)}/messages`, { allowed_mentions: { parse: [] } }, file);
     },
     async typing(botId, chatId) {
       await api.call(need(botId), "POST", `/channels/${encodeURIComponent(chatId)}/typing`);
@@ -171,7 +171,7 @@ export function createDiscordTransport(api: DiscordApi, token: (botId: string) =
       const rows: Array<typeof buttons> = [];
       for (let index = 0; index < buttons.length; index += 5) rows.push(buttons.slice(index, index + 5));
       const sent = await api.call<{ id?: string } | undefined>(need(botId), "POST", `/channels/${encodeURIComponent(chatId)}/messages`, {
-        content: text.slice(0, 1_900), allowed_mentions: { parse: [] },
+        content: text, allowed_mentions: { parse: [] },
         components: rows.map((row) => ({ type: 1, components: row.map((button, index) => ({ type: 2, style: index === 0 && row === rows[0] ? 1 : 2, label: button.label.slice(0, 80), custom_id: button.data })) })),
       });
       return sent?.id ?? null;
@@ -183,7 +183,7 @@ export function createDiscordTransport(api: DiscordApi, token: (botId: string) =
         await api.call(key, "POST", `/webhooks/${encodeURIComponent(ack.appId)}/${encodeURIComponent(ack.token)}`, { content: ack.toast.slice(0, 1_900), flags: 64, allowed_mentions: { parse: [] } }).catch(() => {});
       }
       if (!sentId) return;
-      await api.call(key, "PATCH", `/channels/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(sentId)}`, { ...(note ? { content: note.slice(0, 1_900) } : {}), components: [] });
+      await api.call(key, "PATCH", `/channels/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(sentId)}`, { ...(note ? { content: note.slice(0, TEXT_MAX) } : {}), components: [] });
     },
   };
 }
