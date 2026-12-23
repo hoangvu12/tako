@@ -58,8 +58,7 @@ it("gives the Designs of a main bot that joins the one on Home to that bot, and 
   await api(home, "PUT", "/api/home", { home: home.id, confirm });
   await expect.poll(() => ownMainBot(serverA), POLL).toBeUndefined();
 
-  const { designs }: { designs: DesignSummary[] } = await api(home, "GET", designsPath(main.id));
-  expect(designs).toMatchObject([{ id: card.designId, name: "Shop app", picture: { file: expect.stringMatching(/-1\.png$/) } }]);
+  await expect.poll(async () => (await api(home, "GET", designsPath(main.id))).designs as DesignSummary[], POLL).toMatchObject([{ id: card.designId, name: "Shop app", picture: { file: expect.stringMatching(/-1\.png$/) } }]);
   const shown = (await cardIn(home, old.threadId))!;
   expect(shown).toEqual({ ...card, botId: main.id });
   expect(await bytesAt(home, designPicturePath(shown.botId, shown.picture!.file))).toEqual(picture);
