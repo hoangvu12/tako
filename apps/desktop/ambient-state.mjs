@@ -85,20 +85,25 @@ function bot(raw) {
   };
 }
 
+function botsWithinLimit({ bots, main }) {
+  const byNeed = new Set([...bots.filter((each) => each?.id === main), ...bots.slice(0, MAX_BOTS_ON_DOCK_AND_ISLAND), ...bots.filter((each) => each?.inSidebar === true), ...bots]);
+  const kept = new Set([...byNeed].slice(0, MAX_BOTS));
+  return bots.filter((each) => kept.has(each));
+}
+
 /** The page's summary as the surfaces get it, or null for anything that is not one. */
-export function parseSnapshot(raw) {
+export function parseSnapshot(raw, idsOnShow = []) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.bots)) return null;
   const seen = new Set();
   const bots = [];
-  for (const entry of raw.bots.slice(0, MAX_BOTS)) {
+  for (const entry of botsWithinLimit(raw)) {
     const parsed = bot(entry);
     if (!parsed || seen.has(parsed.id)) continue;
     seen.add(parsed.id);
     bots.push(parsed);
   }
-  const longest = bots.reduce((most, each) => (each.chat.length > (most?.chat.length ?? 0) ? each : most), null);
   let budget = MAX_CHAT_TOTAL;
-  for (const each of new Set([longest, ...bots].filter(Boolean))) {
+  for (const each of new Set([...bots.filter(({ id }) => idsOnShow.includes(id)), ...bots])) {
     each.chat = budget > 0 ? each.chat.slice(-budget) : [];
     budget -= each.chat.length;
   }

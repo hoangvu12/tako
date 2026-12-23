@@ -95,8 +95,17 @@ test("a bot's chat keeps its newest messages, lines kept and each cut short, and
 });
 
 test("the long chat of the bot on show is kept whole, however far down the list the bot is", () => {
-  const last = parseSnapshot({ bots: [...Array.from({ length: 80 }, (_, index) => bot({ id: `b${index}`, threadId: `t${index}`, chat: LONG_CHAT.slice(0, 6) })), bot({ id: "shown", chat: LONG_CHAT })] }).bots.at(-1);
+  const last = parseSnapshot({ bots: [...Array.from({ length: 80 }, (_, index) => bot({ id: `b${index}`, threadId: `t${index}`, chat: LONG_CHAT.slice(0, 6) })), bot({ id: "shown", chat: LONG_CHAT })] }, ["shown"]).bots.at(-1);
   assert.deepEqual([last.id, last.chat.length], ["shown", 118]);
+});
+
+test("the main bot and the sidebar's come before the rest, however many bots there are", () => {
+  const rest = Array.from({ length: 600 }, (_, index) => bot({ id: `r${index}`, threadId: `t${index}` }));
+  const { main, bots } = parseSnapshot({ bots: [...rest, bot({ id: "listed", inSidebar: true }), bot({ id: "chief" })], main: "chief" });
+  assert.equal(main, "chief");
+  assert.equal(bots.length, 500);
+  assert.deepEqual(bots.slice(0, 40).map(({ id }) => id), rest.slice(0, 40).map(({ id }) => id));
+  assert.deepEqual(bots.slice(-2).map(({ id }) => id), ["listed", "chief"]);
 });
 
 test("one summary holds at most 400 messages", () => {

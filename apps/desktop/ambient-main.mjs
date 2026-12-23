@@ -208,7 +208,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
 
   ipcMain.on("ambient:publish", (event, raw) => {
     if (event.sender !== appPage()) return;
-    const next = parseSnapshot(raw);
+    const next = parseSnapshot(raw, Object.values(views).flatMap((view) => view?.botId ?? []));
     if (!next) return;
     watchPage(event.sender);
     const hadBots = hasBots();
