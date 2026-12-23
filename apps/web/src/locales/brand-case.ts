@@ -83,7 +83,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "vpsLink\\.yourServer", "mobile\\.connection\\.your(Cloud|Computer)", "mobile\\.entry\\.legalAnd", "signIn\\.legal\\.(and|after)", "remote\\.client\\.fallbackName", "remote\\.time\\.justNow", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",
   "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "browser\\.panel\\.tab", "cloudBuy\\.team\\.unnamed", "bring\\.topic\\w+", "cloudTrial\\.yourPlan",
   "room\\.(hint|responder)\\.leadFallback", "call\\.questionOptions", "inbox\\.recommendedInline", "activity\\.(approvalIn|to)", "files\\.countMore", "voice\\.provider",
-  "botMove\\.memory", "storage\\.total\\.(where|measuring)", "teamShare\\.skip\\.\\w+", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
+  "botMove\\.memory", "storage\\.total\\.(where|everywhere|measuring)", "teamShare\\.skip\\.\\w+", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+", "automations\\.app\\.(from|about|labeled|mentioning|in)", "cloudSetup\\.ready\\.(today|tomorrow)",
   "connectApps\\.account\\.fallback", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
