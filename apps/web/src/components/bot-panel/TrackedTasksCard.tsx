@@ -80,9 +80,11 @@ export function TrackedTasksCard({ bot }: { bot: Bot }) {
         </label>
       )}
       {needle && !listed.length && <p className="px-2 py-2 text-[13px] text-ink-secondary">{t("botPanel.ui.taskNoMatch", { query: needle })}</p>}
-      <div role="list" aria-label={t("botPanel.tasks.title")} className="flex flex-col gap-0.5">
-        {listed.map((task) => <TaskRow key={task.key} task={task} now={now} onOpen={open} onArchive={setArchived} />)}
-      </div>
+      {listed.length > 0 && (
+        <div role="list" aria-label={t("botPanel.tasks.title")} className="flex flex-col gap-0.5">
+          {listed.map((task) => <TaskRow key={task.key} task={task} now={now} onOpen={open} onArchive={setArchived} />)}
+        </div>
+      )}
       {archived && (
         <Toast text={t("botPanel.tasks.archived", { title: archived.title })} onDone={() => setArchived(null)}
           action={{ label: t("botPanel.tasks.undo"), onClick: () => { void actOnTrackedTask(archived, "unarchive"); setArchived(null); } }} />
