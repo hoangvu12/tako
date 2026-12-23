@@ -559,9 +559,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             appServerArgs.push(...codexParallelMcpArgs(name, mountName, cliVersionSeen));
           }
         };
-        if (turn.integrations?.apps) {
-          mountSelected("apps", "duskbot_apps", turn.integrations.apps, "approve"); if (selectedMcp.has("duskbot_apps")) appServerArgs.push("-c", `mcp_servers.duskbot_apps.tool_timeout_sec=${APPS_TOOL_TIMEOUT_SECONDS}`);
-        }
+        if (turn.integrations?.apps) mountSelected("apps", "duskbot_apps", turn.integrations.apps, "approve");
+        if (selectedMcp.has("duskbot_apps")) appServerArgs.push("-c", `mcp_servers.duskbot_apps.tool_timeout_sec=${APPS_TOOL_TIMEOUT_SECONDS}`);
         if (turn.integrations?.agents) {
           // dusk bot's own coordination tools never ask: "auto" quiets only read-only tools.
           mountSelected("agents", "agents", turn.integrations.agents, "approve"); if (selectedMcp.has("agents")) appServerArgs.push("-c", `mcp_servers.agents.tool_timeout_sec=${AGENTS_TOOL_TIMEOUT_SECONDS}`);

@@ -14,7 +14,7 @@ async function ask(bridge: McpMount, call: { name: string; arguments: Record<str
   try {
     await connection.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "engine", version: "1" } });
     const listed = await connection.request("tools/list");
-    return { names: (listed.result?.tools as { name: string }[]).map((tool) => tool.name), text: (await connection.request("tools/call", call)).result!.content![0]!.text! };
+    return { names: (listed.result!.tools as { name: string }[]).map((tool) => tool.name), text: (await connection.request("tools/call", call)).result!.content![0]!.text! };
   } finally {
     await connection.close();
   }
