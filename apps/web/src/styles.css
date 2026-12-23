@@ -2261,6 +2261,7 @@ body {
 .photo-zoom:disabled { cursor: default; opacity: 0.4; }
 :root[data-focus-nav] input.photo-zoom:focus-visible {
   --knob-halo: 0 0 0 4px color-mix(in srgb, var(--color-ink) 22%, transparent);
+  background-image: none;
   box-shadow: none;
 }
 @media (pointer: coarse) {
