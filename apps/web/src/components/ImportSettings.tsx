@@ -57,10 +57,10 @@ export function ImportSettings({ client = setupImportApi }: { client?: SetupImpo
   };
 
   return (
-    <section data-import-section="bring" className="flex flex-col gap-4 px-1 pt-1">
-      <p className="m-0 text-pretty text-[13px] leading-[18px] text-ink-secondary">{choice.found ? t("bring.sub") : t("bring.subNone")}</p>
+    <section data-import-section="bring" className="flex flex-col gap-4 pt-1 [&_.ui-button]:min-h-7!">
+      <p className="m-0 px-3.5 text-pretty text-[13px] leading-[18px] text-ink-secondary">{choice.found ? t("bring.sub") : t("bring.subNone")}</p>
       {finds !== null && (setupFailed || move.incomplete) && (
-        <div role="alert" className="flex items-center justify-between gap-3 text-[13px] leading-[18px] text-ink-secondary">
+        <div role="alert" className="flex items-center justify-between gap-3 px-3.5 text-[13px] leading-[18px] text-ink-secondary">
           <span className="min-w-0 text-pretty">{t("bring.lookFailed")}</span>
           <button type="button" className="ui-button shrink-0" onClick={lookAgain}>{t("common.tryAgain")}</button>
         </div>

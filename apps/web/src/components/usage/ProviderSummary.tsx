@@ -50,7 +50,7 @@ function ProviderCell({ limit, now, display }: { limit: EngineLimit; now: number
   const share = rowShare(lead, display);
   const when = resetDistance(lead.resetsAt, now);
   return (
-    <div data-usage-provider={limit.engine} data-tone={lead.tone} className="flex min-w-0 flex-col gap-2 rounded-[9px] px-2.5 py-2.5">
+    <div data-usage-provider={limit.engine} data-tone={lead.tone} className="flex min-w-0 flex-col gap-2 rounded-[9px] px-[var(--row-x,10px)] py-2.5">
       <div className="flex min-w-0 items-center gap-2">
         <ProviderMark driverKind={DRIVER_MARK[limit.driver] ?? limit.driver} size={15} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-ink">{limit.name}</span>

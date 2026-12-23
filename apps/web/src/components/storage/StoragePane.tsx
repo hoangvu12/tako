@@ -24,8 +24,7 @@ const rowButtonFocusCls = "outline-none focus-visible:outline-2 focus-visible:-o
 const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
 const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
 const trailingCls = "flex shrink-0 items-center gap-2";
-const rowShapeCls = "min-h-[30px] items-center gap-2 rounded-lg py-1.5";
-const nestedRowCls = cn("flex", rowShapeCls, "pe-2.5 ps-10");
+const nestedRowCls = cn(rowCls, "ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]");
 
 type Target = { bot: BotFiles; chat: BotFilesChat };
 type RowKey = string;
@@ -113,7 +112,7 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
           </span>
         </span>
       </div>
-      {error && <p role="alert" className="m-0 pb-1.5 pe-2.5 ps-10 text-[12px] leading-4 text-danger">{error}</p>}
+      {error && <p role="alert" className="m-0 pb-1.5 pe-[var(--row-x,8px)] ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))] text-[12px] leading-4 text-danger">{error}</p>}
     </li>
   );
 }
@@ -130,7 +129,7 @@ function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: 
   );
   const own = bot.ownFolder;
   return (
-    <ul className="m-0 flex list-none flex-col p-0 pb-1">
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {top.map(row)}
       {own && (
         <li data-storage-own="" className={nestedRowCls}>
@@ -149,7 +148,7 @@ function BotRows({ bot, cleaning, errors, onClean }: { bot: BotFiles; cleaning: 
             <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink-secondary">{t("storage.chats.more", { count: rest.length })}</span>
             <span className={trailingCls}>
               <Size bytes={restMeasured ? rest.reduce((sum, chat) => sum + (chat.contents?.bytes ?? 0), 0) : undefined} quiet />
-              <span className={actionSlotCls}><ChevronRight size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" /></span>
+              <span className={actionSlotCls}><ChevronRight size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
             </span>
           </button>
         </li>
@@ -206,7 +205,7 @@ function BotFilesPage() {
     <>
       <RowsCard label={t("storage.total.title")} data-settings-block="storage">
         {failed && <LoadFailedRow text={t("storage.failed")} onRetry={reload} />}
-        <div className="flex flex-col gap-3 px-2 pb-2.5 pt-2">
+        <div className="flex flex-col gap-3 px-[var(--row-x,8px)] pb-2.5 pt-2">
           <div className="flex items-center gap-2">
             <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
               <span data-storage-total="" className="text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
@@ -229,12 +228,12 @@ function BotFilesPage() {
               return (
                 <li key={filesKey(files)} data-storage-bot={files.botId}>
                   <button type="button" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(files))}
-                    className={cn(rowShapeCls, rowButtonFocusCls, "grid min-h-[36px] w-full px-2.5 cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
-                    <span className="flex min-w-0 items-center gap-2.5 text-ink">
-                      {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : <span aria-hidden="true" className="size-5 shrink-0 rounded-full bg-ink/[0.08]" />}
+                    className={cn(rowCls, rowButtonFocusCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
+                    <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
+                      {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
-                        <span className="block truncate">{files.name ?? t("storage.bot.removed")}</span>
-                        {files.device && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("storage.onDevice", { device: files.device.name })}</span>}
+                        <span data-row-title="" className="block truncate">{files.name ?? t("storage.bot.removed")}</span>
+                        {files.device && <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{t("storage.onDevice", { device: files.device.name })}</span>}
                       </span>
                     </span>
                     <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:invisible">
@@ -242,7 +241,7 @@ function BotFilesPage() {
                     </span>
                     <span className={trailingCls}>
                       <Size bytes={files.chats.every((chat) => chat.contents) && (!files.ownFolder || files.ownFolder.bytes !== undefined) ? botBytes(files) : undefined} />
-                      <span className={actionSlotCls}><Chevron size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" /></span>
+                      <span className={actionSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
                     </span>
                   </button>
                   {expanded && (

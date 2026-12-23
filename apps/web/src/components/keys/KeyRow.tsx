@@ -83,7 +83,6 @@ export function RowHeading({ entry, status, titleId, purpose = true, hint }: { e
   );
 }
 
-/** What a key row's button does, as wide in every row. */
 export function KeyActionLabel({ children }: { children: ReactNode }) {
   return <SteadyLabel words={[t("keys.row.add"), t("keys.row.setUp"), t("keys.row.change"), t("keys.row.open")]}>{children}</SteadyLabel>;
 }
@@ -455,7 +454,7 @@ export function KeyRow({
   const messages = (
     <>
         {(notice || failure || checkNote || other || warning || installCommand || note || verdict || (fieldShown && target.href && !linkInHeading) || (!fieldShown && saved.configured && target.test)) && (
-        <div className="flex flex-col gap-1.5 text-[12px] leading-4">
+        <div className={cn("flex flex-col gap-1.5 text-[12px] leading-4", !compact && "px-2.5")}>
           {notice && <p role="alert" className="text-danger">{notice}</p>}
           {failure && (
             <p role="alert" className="flex gap-1.5 text-danger">

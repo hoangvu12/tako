@@ -85,7 +85,7 @@ export function NotificationSettings() {
     {permission && permission !== "granted" && (
       <SettingsRow icon={<BellOff />} label={t("mobile.settings.allowNotifications")} detail={t(permission === "denied" ? "mobile.settings.allowNotificationsDenied" : "mobile.settings.allowNotificationsDetail")} onClick={enrolling ? undefined : () => { void allow(); }} />
     )}
-    {enrollmentError && permission !== "granted" && <p role="alert" className="px-4 pb-2 text-[13px] text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
+    {enrollmentError && permission !== "granted" && <p role="alert" className="px-4 pb-2 text-[14px] leading-5 text-danger">{t("mobile.settings.push.enrollmentFailed")}</p>}
     {permission === "granted" && pairing === "paired" && delivering === false && <UndeliverableCard platform={platform} />}
     {permission === "granted" && pairing === "paired" && delivering !== false && <>
       <SettingsSwitch icon={<CircleCheck />} label={t("settings.deviceNotifications.title")} detail={t("settings.deviceNotifications.hint")} checked={finished} onChange={(on) => { if (!savingFinished) void chooseFinished(on); }} />
@@ -112,11 +112,11 @@ function NotPairedCard({ platform, pairing }: { platform: MobilePlatform; pairin
   };
   const sentence = pairing === "old-server" ? "mobile.settings.push.notPaired.oldServer" : tried ? "mobile.settings.push.notPaired.refused" : "mobile.settings.push.notPaired.body";
   return (
-    <div data-push-not-paired="" className="flex items-start gap-3 px-4 py-3">
-      <BellOff aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-secondary" />
+    <div data-push-not-paired="" className="flex items-start gap-4 px-4 py-3">
+      <BellOff aria-hidden className="mx-0.5 mt-px size-5 shrink-0 text-ink-secondary" />
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] font-medium text-ink">{t("mobile.settings.push.notPaired.title")}</p>
-        <p aria-live="polite" className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{t(sentence)}</p>
+        <p className="text-[16px] font-medium leading-[22px] text-ink">{t("mobile.settings.push.notPaired.title")}</p>
+        <p aria-live="polite" className="text-[14px] leading-5 text-ink-secondary">{t(sentence)}</p>
         <button type="button" disabled={busy} onClick={() => { void pair(); }} className="mobile-press mt-2.5 rounded-full bg-ink px-3.5 py-1.5 text-[15px] font-semibold text-app disabled:opacity-60">
           {t(pairing === "old-server" || tried ? "mobile.settings.push.notPaired.again" : "mobile.settings.push.notPaired.pair")}
         </button>
@@ -134,11 +134,11 @@ function UndeliverableCard({ platform }: { platform: MobilePlatform }) {
     try { await registerPushForConnection(platform, { again: true }); } finally { setBusy(false); }
   };
   return (
-    <div data-push-undeliverable="" className="flex items-start gap-3 px-4 py-3">
-      <BellOff aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-secondary" />
+    <div data-push-undeliverable="" className="flex items-start gap-4 px-4 py-3">
+      <BellOff aria-hidden className="mx-0.5 mt-px size-5 shrink-0 text-ink-secondary" />
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] font-medium text-ink">{t("mobile.settings.push.undeliverable.title")}</p>
-        <p aria-live="polite" className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{t("mobile.settings.push.undeliverable.body")}</p>
+        <p className="text-[16px] font-medium leading-[22px] text-ink">{t("mobile.settings.push.undeliverable.title")}</p>
+        <p aria-live="polite" className="text-[14px] leading-5 text-ink-secondary">{t("mobile.settings.push.undeliverable.body")}</p>
         <button type="button" disabled={busy} onClick={() => { void again(); }} className="mobile-press mt-2.5 rounded-full bg-ink px-3.5 py-1.5 text-[15px] font-semibold text-app disabled:opacity-60">
           {t("mobile.settings.push.notPaired.again")}
         </button>

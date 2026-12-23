@@ -20,8 +20,8 @@ import { useOffReason } from "./OfflineDevice";
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
    soft rounded pill on hover. Nothing else sits in a row; anything bigger opens a menu, a page or a small form. */
 
-/** The card a row sits in sets its measures (`--row-*`); the values here are the docked panel's. */
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
@@ -114,7 +114,6 @@ export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNo
   );
 }
 
-/** What stands in front of a row's name, in the box every icon has, so the names line up. */
 export function RowMark({ children }: { children: ReactNode }) {
   return <span className="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">{children}</span>;
 }

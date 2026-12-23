@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-/** A button's label with room for every word it can show, so a change of word moves nothing beside it. */
 export function SteadyLabel({ words, children }: { words: readonly string[]; children: ReactNode }) {
   return (
     <span className="grid min-w-0 justify-items-center">

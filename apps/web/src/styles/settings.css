@@ -263,7 +263,7 @@
 .settings-scrollbar > div:active { background: color-mix(in srgb, var(--color-ink) 12%, transparent); }
 
 /* Native selects left inside a pane's own panel take the select pill's frame, so they sit in a row like Grok's. */
-[data-settings-look] .settings-pane select:not([data-settings-select]) {
+[data-settings-look] .settings-pane select:not([data-settings-select], [data-field]) {
   border-radius: 10px;
 }
 .settings-dialog :is([role="combobox"], [role="switch"], [role="radio"], .ui-button, [data-settings-account] button, [data-settings-back]):focus-visible {
@@ -317,7 +317,7 @@
   background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
 }
 [data-settings-look] .settings-pane :is(div, label):has(> input.bg-transparent):is(.border) > input { height: 30px; padding-block: 0; }
-[data-settings-look] .settings-pane select:not([data-settings-select]) {
+[data-settings-look] .settings-pane select:not([data-settings-select], [data-field]) {
   height: 28px;
   padding-block: 0;
   border: 1px solid transparent;
@@ -515,14 +515,14 @@
 
 /* a select is a filled chip on the row's right (SettingsSelect, SelectPill); older selects drawn by their own screens
    take the same chip */
-:root .settings-dialog .settings-pane select:not([data-settings-select]) {
+:root .settings-dialog .settings-pane select:not([data-settings-select], [data-field]) {
   height: 28px;
-  padding-inline: 12px 8px;
+  padding-inline: 12px 24px;
   border: 0;
   border-radius: 9999px;
   background-color: color-mix(in srgb, var(--color-ink) 6%, transparent);
 }
-:root .settings-dialog .settings-pane select:not([data-settings-select]):enabled:hover { background-color: color-mix(in srgb, var(--color-ink) 9%, transparent); }
+:root .settings-dialog .settings-pane select:not([data-settings-select], [data-field]):enabled:hover { background-color: color-mix(in srgb, var(--color-ink) 9%, transparent); }
 :root .settings-dialog .settings-pane :is([data-settings-select], [role="combobox"]):focus-visible,
 :root .settings-dialog .settings-pane [role="radio"]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 :root .settings-dialog [role="switch"] { cursor: pointer; }
@@ -704,7 +704,6 @@
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows], :has(.list-row)) { background-color: var(--color-menu); }
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
 
-  /* phone type: 16/22 names, 15/20 values and buttons, 14/20 secondary lines */
   .settings-dialog .settings-pane .text-\[13px\] { font-size: 15px; line-height: 20px; }
   .settings-dialog .settings-pane .text-\[12px\] { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane .ui-button { font-size: 15px; line-height: 20px; }
