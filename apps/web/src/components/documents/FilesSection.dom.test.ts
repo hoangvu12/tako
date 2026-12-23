@@ -11,7 +11,7 @@ const docs: DocumentMeta[] = [
   { id: "d_list", title: "Q4 outreach list", kind: "sheet", bytes: 40, rows: 2, columns: 2, createdAt: 1, updatedAt: 1, version: 1, by: "bot" } as DocumentMeta,
 ];
 
-vi.mock("@/state/store", () => ({ useStore: () => ({ state: { rightSide: null }, dispatch: vi.fn() }), visibleMessages: () => [] }));
+vi.mock("@/state/store", () => ({ useStore: () => ({ state: { rightSide: null }, dispatch: vi.fn() }), visibleMessages: () => [], api: vi.fn() }));
 vi.mock("@/state/api", () => ({
   ApiError: class extends Error {},
   api: async (path: string) => (path.endsWith("/documents") ? { documents: docs } : {}),
