@@ -51,12 +51,12 @@ import { BatteryCard } from "./usage/BatteryCard";
 import { ProviderSummary } from "./usage/ProviderSummary";
 import { UsageDisplayRow } from "./usage/UsageDisplayRow";
 import { UsageGraph } from "./usage/UsageGraph";
-import { ProfileAvatar, ProfileFields } from "./ProfileSettings";
+import { ProfileDialog } from "./ProfileSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { RoutineWakeRow } from "./routines/RoutineWakeRow";
-import { Card as RowsCard, FormDialog, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
+import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsSelect } from "./SettingsSelect";
-import { personFace, useServerUpdateItem } from "./SidebarProfileMenu";
+import { personFace, ProfileFace, profileInitials, useServerUpdateItem } from "./SidebarProfileMenu";
 import { SkillsSection } from "./SkillsSection";
 import { TalkShortcutRow } from "./TalkShortcutRow";
 import { ThemeRow, useSkinChoice } from "./ThemeRow";
@@ -99,12 +99,11 @@ export function AccountRows() {
   const profile = state.config?.profile;
   const name = profile?.name?.trim() ?? "";
   const email = profile?.email?.trim() ?? "";
-  const face = profile?.accountFace ? personFace(profile) : null;
   return (
     <>
       <button type="button" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)}
         className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-        <ProfileAvatar small profile={{ ...profile, name, email }} face={face} />
+        <ProfileFace face={personFace(profile)} initials={profileInitials(profile)} size={28} />
         <div className="min-w-0 flex-1 text-start">
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{name || t("settings.simple.account.noName")}</div>
           {email && <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary">{email}</div>}
@@ -112,11 +111,7 @@ export function AccountRows() {
         <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
         <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
       </button>
-      <AnimatePresence>{editing && (
-        <FormDialog key="profile" data-panel-modal="profile" title={t("settings.w6.group.aboutYou")} width={460} onClose={() => setEditing(false)}>
-          <div data-settings-look="simple" className="-mx-2 flex flex-col"><ProfileFields face={face} /></div>
-        </FormDialog>
-      )}</AnimatePresence>
+      <AnimatePresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</AnimatePresence>
     </>
   );
 }
