@@ -32,7 +32,7 @@ import { withRefPeers } from "@/lib/mention-picks";
 import { ThreadRefText } from "./ThreadRefs";
 import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
 import { MessageBoundary } from "./MessageBoundary";
-import { RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SetupOffer } from "./SetupOffer";
+import { chatAppDelivery, RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SetupOffer } from "./SetupOffer";
 import { FoldedNoticesContext } from "./FailedReplyCard";
 import { isAutoSummaryRow } from "@/lib/auto-summary";
 import { QuotedText, ReplyQuote } from "./ReplyQuote"; import { useQuotedMessage } from "@/lib/quoted-messages";
@@ -104,6 +104,7 @@ const Bubble = memo(function Bubble({
   eagerAttachments = false,
   joinAbove = false,
   joinBelow = false,
+  delivery = null,
   editing,
   pinned,
   versions,
@@ -121,6 +122,7 @@ const Bubble = memo(function Bubble({
   eagerAttachments?: boolean;
   joinAbove?: boolean;
   joinBelow?: boolean;
+  delivery?: string | null;
   editing: boolean;
   pinned: boolean;
   versions?: readonly Message[];
@@ -361,6 +363,7 @@ const Bubble = memo(function Bubble({
         </div>
         {!tabled && botActions}
       </div>
+      {delivery && <div data-chat-app-delivery="" className="mt-1 px-1 text-[11px] text-ink-tertiary">{delivery}</div>}
       <time dateTime={new Date(message.at).toISOString()} className="chat-row-ts" aria-label={new Date(message.at).toLocaleTimeString()}>{formatTime(message.at)}</time>
       {!floatReactions && <ReactionChips threadId={threadId} message={message} bots={bots} align={user ? "end" : "start"} canReact={canReact} />}
       {user && message.quickReply && (
@@ -518,6 +521,10 @@ export const MessagesList = memo(function MessagesList({
     const at = items.findIndex((item) => item.kind === "message" && item.message.id === workingLineAnchorId);
     return at < 0 ? layout.joins : layout.joins.map((join, index) => index === at ? { ...join, below: true } : join);
   }, [layout, items, workingLineAnchorId]);
+  const deliveries = useMemo(() => {
+    const lines = items.map((item) => item.kind === "message" ? chatAppDelivery(item.message) : null);
+    return lines.map((line, i) => line && layout.joins[i]?.below && line === lines[layout.joins.findIndex((join, at) => at > i && join.above)] ? null : line);
+  }, [items, layout]);
   const dividerAbove = (rows: readonly Message[]) => {
     if (!unreadIds || dividerPlaced || !rows.some((row) => unreadIds.has(row.id))) return null;
     dividerPlaced = true;
@@ -604,6 +611,7 @@ export const MessagesList = memo(function MessagesList({
                   eagerAttachments={m.id === newestMessageId || m.id === newestUserMessageId}
                   joinAbove={joins[i]?.above}
                   joinBelow={joins[i]?.below}
+                  delivery={deliveries[i]}
                   editing={editingId === m.id}
                   pinned={m.id === pinnedMessageId}
                   versions={lookups.editVersions(m)}

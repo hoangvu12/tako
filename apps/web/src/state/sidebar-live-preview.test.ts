@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
+import { listedMessages } from "@/components/open-listed-bot";
 import { lastLine, sidebarPreviewMessages, withNewerPreview } from "@/components/sidebar-preview";
+import { botConversations } from "@/lib/bot-conversations";
+import { botShowsUnread } from "@/lib/bot-unread";
+import { botActivityAt } from "@/lib/sidebar-layout";
 import { initialState, reducer, visibleMessages, type Bot, type Message } from "./store";
 
 const intro: Message = { id: "intro", role: "bot", kind: "text", text: "Hi, I'm Pepper, your helper.", at: 1 };
@@ -48,6 +52,24 @@ describe("a sidebar row's preview follows the newest message live", () => {
     expect(rowLine(deeper)).toBe("Hi, I'm Pepper, your helper.");
     const ownWork = reducer(deeper, { type: "messageAdded", threadId: "own-helper", message: reply("own-helper", "Your inbox is sorted.") });
     expect(rowLine(ownWork)).toBe("Your inbox is sorted.");
+  });
+
+  it("keeps to the owner's own chat while a chat app's group talks, also with the group's chat open", () => {
+    const own = bot({ mainThreadId: "main", tasks: undefined });
+    const main = { ...bot().tasks![0]!, updatedAt: 1 }, club = { ...bot().tasks![1]!, threadId: "club", title: "Book club", unread: true, chatGroup: { app: "telegram" as const, chatId: "-1" } };
+    const row = (state: ReturnType<typeof reducer>) => {
+      const shown = state.bots[0]!;
+      return { line: lastLine(shown, withNewerPreview(listedMessages(shown), shown.previewMessages), []), at: botActivityAt(shown), unread: botShowsUnread(shown) };
+    };
+    const quiet = { line: "Hi, I'm Pepper, your helper.", at: 1, unread: false };
+    const talked = reducer({ ...initialState, bots: [{ ...own, tasks: [main, club] }], selectedId: "" }, { type: "messageAdded", threadId: "club", message: reply("club", "Next up is a long one.", 50) });
+    expect(row(talked)).toEqual(quiet);
+    expect(botConversations(talked.bots[0]!).map(({ threadId, unread }) => [threadId, unread])).toEqual([["main", false], ["club", true]]);
+
+    const opened = reducer(talked, { type: "taskSwitched", bot: { ...talked.bots[0]!, threadId: "club", messages: [reply("club", "Next up is a long one.", 50)] } });
+    expect(row(opened)).toEqual(quiet);
+    const answered = reducer(opened, { type: "messageAdded", threadId: "main", message: reply("main", "Done, I filed it.", 60) });
+    expect(row(answered)).toMatchObject({ line: "Done, I filed it.", at: 60 });
   });
 
   it("leaves the row alone when the bot answers another bot", () => {

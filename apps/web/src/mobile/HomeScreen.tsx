@@ -17,6 +17,7 @@ import { FadedWhenOffline } from "@/components/SidebarRowMarkers";
 import { BOTS_SECTION_ID, partitionSidebarBots, userSectionId, withPrimaryTile } from "@/lib/sidebar-layout";
 import { botRowDropClass, useSidebarBotDrag } from "@/components/SidebarBotDrag";
 import { departmentNames, moveBotsToSection, useMayMoveBots } from "@/components/bot-sections";
+import { busyOnRow } from "@/lib/bot-row";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { botUnreadThreadIds, markBotRead } from "@/lib/folder-read";
 import { stateForBot } from "@/lib/mascot";
@@ -68,7 +69,7 @@ const LIST_TOP = "calc(var(--m-safe-top) + 58px)";
 const LIST_TOP_UNDER_BAR = "calc(max(var(--m-safe-top), var(--m-home-bar-top, var(--m-home-bar-fallback, 0px))) + 8px)";
 
 export function lastAt(owner: Bot): number {
-  return lastPreviewable(sidebarPreviewMessages(owner))?.at ?? owner.tasks?.reduce((max, task) => Math.max(max, task.createdAt ?? 0), 0) ?? 0;
+  return lastPreviewable(sidebarPreviewMessages(owner))?.at ?? owner.tasks?.reduce((max, task) => task.chatGroup ? max : Math.max(max, task.createdAt ?? 0), 0) ?? 0;
 }
 
 /** Grok's home: a few round buttons floating over the top, the pinned bots big, then every chat as a plain row. */
@@ -402,11 +403,11 @@ const PinnedTile = memo(function PinnedTile({ entry, onOpen, onMenu, native }: {
 });
 
 function PinnedTileFace({ bot }: { bot: Bot }) {
-  const unread = botShowsUnread(bot);
+  const unread = botShowsUnread(bot), working = busyOnRow(bot);
   return (
     <span className="flex w-[84px] flex-col items-center gap-1.5 py-1">
       <span className="relative">
-        <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={76} state={bot.busy ? "working" : "idle"} animated={bot.busy} label="" /></FadedWhenOffline>
+        <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={76} state={working ? "working" : "idle"} animated={working} label="" /></FadedWhenOffline>
         {bot.chiefOfStaff && (
           <span aria-hidden className="absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full bg-[var(--identity-orange)] text-white ring-[3px] ring-app">
             <Star size={12} fill="currentColor" strokeWidth={0} />
@@ -453,7 +454,7 @@ const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, native, reorderin
 function RowFace({ entry }: { entry: Entry }) {
   const { bot } = entry;
   const { deviceOffline: offline, device } = bot;
-  const working = Boolean(bot.busy);
+  const working = busyOnRow(bot);
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
       <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>

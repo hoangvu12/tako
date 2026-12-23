@@ -11,16 +11,15 @@ export async function callMessengerTool(_name: string, args: Json, context: Tool
 
 export const MESSENGER_TOOL_DEFINITION = {
   name: MESSENGER_TOOL,
-  description: "Telegram and Discord bot accounts, and an SMS number on the person's own Twilio account, for this bot. status: what is connected, who may reach it, who was turned away. connect: link what the person pasted (leave tokens out; Takodachi takes them from their messages): a BotFather or Discord bot token, or for SMS their Twilio Account SID and Auth Token. allow / remove_access: a person or group by name from status, or by id (a phone number for SMS). disconnect: stop using it. send: text to the person's own chat once claimed; automations and job wake-ups alert them with it. Getting a token: Telegram, message @BotFather with /newbot; Discord, Developer Portal, their app, Bot, Reset Token; SMS, the Twilio Console's home page.",
+  description: "Telegram and Discord bot accounts for this bot: the person's direct chat there is this bot's main chat, and groups they let in can talk to it. status: what is connected, groups let in, groups waiting for the person's yes. connect: link the bot token the person pasted (leave it out; Takodachi takes it from their messages). allow / remove_access: a group by name from status, or by id. disconnect: stop using it. send: text to the person's own chat once claimed; automations and job wake-ups alert them with it. Getting a token: Telegram, message @BotFather with /newbot; Discord, Developer Portal, their app, Bot, Reset Token.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
       action: { type: "string", enum: ["status", "connect", "allow", "remove_access", "disconnect", "send"] },
-      platform: { type: "string", enum: ["telegram", "discord", "sms"] },
-      who: { type: "string", maxLength: 200, description: "allow / remove_access: a name from status, or a numeric id." },
+      platform: { type: "string", enum: ["telegram", "discord"] },
+      who: { type: "string", maxLength: 200, description: "allow / remove_access: a group's name from status, or its id." },
       text: { type: "string", maxLength: 4000, description: "send: the message." },
-      phoneNumber: { type: "string", maxLength: 20, description: "SMS connect: which Twilio number, only when their account has more than one." },
     },
     required: ["action"],
   },

@@ -74,6 +74,41 @@ describe("via call label", () => {
   });
 });
 
+describe("a chat app's lines", () => {
+  const draw = (messages: Message[]) => renderToStaticMarkup(createElement(ChatView, { bot: bot(messages) }));
+
+  it("says which words came from a chat app and which answers went there", () => {
+    const markup = draw([
+      message("m1", "typed words"), message("b1", "typed answer", { role: "bot" }),
+      message("m2", "words from afar", { via: "telegram" }), message("b2", "answer sent", { role: "bot", via: "telegram" }),
+      message("m3", "more from afar", { via: "discord" }), message("b3", "answer lost", { role: "bot", notSent: "discord" }),
+    ]);
+    const inOrder = ["typed words", "typed answer", "words from afar", ">From Telegram<", "answer sent", ">Sent to Telegram<", "more from afar", ">From Discord<", "answer lost", ">Not sent to Discord<"];
+    const places = inOrder.map((text) => markup.indexOf(text));
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(markup.match(/>(From|Sent to|Not sent to) (Telegram|Discord)</g)).toHaveLength(4);
+  });
+
+  it("says it once under answers in a row, and again when one of them did not arrive", () => {
+    const answers = (last: Partial<Message>) => draw([
+      message("m1", "words from afar", { via: "telegram" }),
+      message("b1", "first answer", { role: "bot", via: "telegram", requestMessageId: "m1" }), message("b2", "second answer", { role: "bot", requestMessageId: "m1", ...last }),
+    ]);
+    const arrived = answers({ via: "telegram" });
+    expect(arrived.match(/Sent to Telegram/g)).toHaveLength(1);
+    expect(arrived.indexOf("Sent to Telegram")).toBeGreaterThan(arrived.indexOf("second answer"));
+    const lost = answers({ notSent: "telegram" });
+    expect(lost.match(/>(Sent|Not sent) to Telegram</g)).toEqual([">Sent to Telegram<", ">Not sent to Telegram<"]);
+  });
+
+  it("names who wrote in a group", () => {
+    const markup = draw([message("m1", "which book is next?", { via: "telegram", sender: { name: "Robin" } })]);
+    expect(markup.indexOf(">Robin<")).toBeGreaterThan(-1);
+    expect(markup.indexOf(">Robin<")).toBeLessThan(markup.indexOf("which book is next?"));
+  });
+});
+
 describe("a call's record at the end of a chat that is still working", () => {
   const record = message("r1", "call with Pepper · 0:42", {
     role: "bot",

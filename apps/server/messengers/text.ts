@@ -1,7 +1,10 @@
-/** Splits on paragraph, then line, then word boundaries so each piece fits a platform's message limit. */
+import { scrubHeldSecrets } from "../redact.ts";
+
+/** Splits on paragraph, then line, then word boundaries so each piece fits a platform's message limit.
+ * Security: held secrets are hidden first, as a cut through the middle of one would leave two halves nobody recognises. */
 export function splitMessage(text: string, max: number): string[] {
   const out: string[] = [];
-  let rest = text.trim();
+  let rest = scrubHeldSecrets(text).trim();
   while (rest.length > max) {
     const window = rest.slice(0, max);
     const cut = [window.lastIndexOf("\n\n"), window.lastIndexOf("\n"), window.lastIndexOf(" ")].find((at) => at > max / 2) ?? max;

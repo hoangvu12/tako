@@ -85,8 +85,8 @@ export class OutboundRequestService {
   }
 }
 
-/** What a "Send on your behalf?" card shows: each app action and its arguments, cut at 400 characters. */
-export function outboundCard(outboundCalls: ConnectorCall[]): { app: string | null; calls: { app: string | null; label: string }[]; summary: string } {
+/** What a "Send on your behalf?" card shows: each app action and its arguments, cut at `most` characters. */
+export function outboundCard(outboundCalls: ConnectorCall[], most = 400): { app: string | null; calls: { app: string | null; label: string }[]; summary: string } {
   const calls = outboundCalls.map((call) => {
     const { app, label } = describeTool(call.slug);
     return { app, label: call.app?.label ?? label };
@@ -94,7 +94,7 @@ export function outboundCard(outboundCalls: ConnectorCall[]): { app: string | nu
   const summary = outboundCalls.map((call, index) => {
     const described = calls[index];
     const argsText = call.arguments === undefined ? "" : JSON.stringify(call.arguments);
-    return `${described.app ? `${described.app} · ` : ""}${described.label}${argsText ? `\n${argsText.slice(0, 400)}${argsText.length > 400 ? "… [arguments truncated]" : ""}` : ""}`;
+    return `${described.app ? `${described.app} · ` : ""}${described.label}${argsText ? `\n${argsText.slice(0, most)}${argsText.length > most ? "… [arguments truncated]" : ""}` : ""}`;
   }).join("\n\n");
   return { app: calls[0]?.app ?? null, calls, summary };
 }

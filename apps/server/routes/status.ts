@@ -89,7 +89,7 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
     // The packaged app's port fallback: the forked child proves it is ours by echoing its pid.
     if (method === "GET" && path === "/api/health") {
       return json(res, 200, { app: "duskbot", pid: process.pid, static: Boolean(STATIC_DIR), capabilities: {
-        guardedMessages: 1, guardedRequests: 1, guardedFullAccess: 1, guardedOnBehalfOf: 1,
+        guardedRequests: 1,
       } });
     }
     // JSON-only, so a form posted from another local page cannot start the install. One install at a time.

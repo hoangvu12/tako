@@ -1,10 +1,7 @@
 import { parseVoiceCall, VOICE_CALL_NOTE } from "../local-voice/call-note.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { z } from "zod";
 
-import { approvalModeFor } from "../../../packages/shared/approval-mode.ts";
 import { isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
-import { normalizeReaction, reactionAnswer } from "../../../packages/shared/reactions.ts";
 import type { WidgetAction } from "../../../packages/shared/widget.ts";
 import { parseFollowUp } from "../../../packages/shared/follow-up.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
@@ -25,7 +22,7 @@ import { checkRefs, type ReferenceSources } from "../references.ts";
 import type { Handoffs } from "../delta-context.ts";
 import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
-import { spokenLineFields } from "../live-call-record.ts";
+import { lineViaFields } from "../live-call-record.ts";
 import { messageTextRefusal } from "../message-text.ts";
 import { passedOnLead } from "../passed-on.ts";
 import { stopReachesLiveTurn } from "../person-stops.ts";
@@ -78,12 +75,12 @@ export interface BotMessageRouteDeps {
   directTurnDispatchClaims: { get(threadId: string): { threadId: string } | undefined };
   desktopManaged: boolean;
   DirectSendRefused: abstract new (...args: never[]) => { readonly status: number; readonly body: Record<string, unknown> };
-  acceptDirectSend(input: DirectSendInput, guardedStart?: (currentAtStart: BotRecord) => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;
+  acceptDirectSend(input: DirectSendInput): Promise<DirectSendReceipt>;
   clearConversation(botId: string, threadId: string): "cleared" | "busy" | "missing";
   compactThread(botId: string, threadId: string, focus: string): Promise<CompactOutcome>;
   directSendRefusal(botId: string, threadId: string): { status: number; body: Record<string, unknown> } | null;
   startTurn(botId: string, text: string, opts?: {
-    threadId?: string; replyTo?: Message; sendId?: string; sender?: ResolvedSender; trigger?: UsageTrigger; relayed?: boolean;
+    threadId?: string; replyTo?: Message; sendId?: string; sender?: ResolvedSender; trigger?: UsageTrigger;
     dataContext?: DataContext; cardContinuation?: boolean; editedMessageId?: string; refs?: Message["refs"];
   }): Promise<Message>;
   usageTriggerFor(auth: RequestAuth): UsageTrigger;
@@ -96,8 +93,6 @@ export interface BotMessageRouteDeps {
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   botForThread(botId: string, threadId: string): BotRecord | null;
   threadBusy(botId: string, threadId: string): boolean;
-  botAtThreadCapacity(botId: string): boolean;
-  parksBehindCoordination(botId: string, threadId: string): boolean;
   runningTurnInstance(bot: BotRecord | null | undefined, threadId: string): RunningInstance;
   engineSteersImages(instance: RunningInstance | undefined): boolean;
   resolveReplyTarget(threadId: string, value: unknown): Message | undefined;
@@ -127,8 +122,6 @@ export interface BotMessageRouteDeps {
   pressRecords(bot: BotRecord, action: WidgetAction): string | null;
   /** A press the server answers itself, with no turn: handled, refused (not the owner or an admin), or null for an ordinary press. */
   serverPress(bot: BotRecord, threadId: string, messageId: string, action: WidgetAction, auth: RequestAuth): "handled" | "refused" | null;
-  /** Shows a 👍 or 👎 relayed from another app on the message it answered, as that person's reaction. */
-  relayedReaction(threadId: string, messageId: string, person: { email?: string; name?: string }, emoji: string): void;
   /** The conversation an answer to this card belongs to: a run's own, for the copy its automation posted in a chat. */
   answeredIn(threadId: string, requestId: string): string;
   goals: Pick<OneOnOneGoals, "start">;
@@ -141,24 +134,6 @@ export interface BotMessageRouteDeps {
   referenceSources?(auth: RequestAuth, threadId: string, documentOwners: readonly string[]): ReferenceSources;
 }
 
-/** External interfaces (the Slack worker) opt in. `onBehalfOf`, advertised by /api/health as
- * capabilities.guardedOnBehalfOf, books the turn to that person; only this admin-scoped route reads it. `reaction`
- * replaces `text` when the person reacted in that app: a 👍 or 👎 (Slack's name for it, or the emoji any platform
- * sends) on the message in `replyToId`, made by `onBehalfOf`. */
-const guardedSendSchema = z.object({
-  threadId: z.string().regex(/^[\w-]+$/),
-  sendId: z.string().regex(/^[A-Za-z0-9_-]{16,80}$/),
-  text: z.string().min(1).optional(),
-  reaction: z.string().max(64).optional(),
-  expectedActiveLeafId: z.string().regex(/^[\w-]+$/).nullable(),
-  expectedApprovalMode: z.enum(["ask", "full"]).optional(),
-  replyToId: z.string().optional(),
-  onBehalfOf: z.object({
-    email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
-    name: z.string().trim().min(1).max(120).optional(),
-  }).strict().refine((who) => Boolean(who.email || who.name)).optional(),
-}).strict().refine((send) => (send.text === undefined) !== (send.reaction === undefined));
-
 const ONLY_PERSON_SENDS = "Only the person can send or change this email, on its card.";
 
 export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler {
@@ -167,11 +142,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     desktopManaged: DESKTOP_MANAGED, DirectSendRefused,
     acceptDirectSend, directSendRefusal, startTurn, usageTriggerFor, introduceBot, messageSender,
     cardAnswerRefusal, commandRememberRefusal, requestBehavior, requestedTaskBot, botForThread, threadBusy,
-    botAtThreadCapacity, parksBehindCoordination, runningTurnInstance, engineSteersImages, resolveReplyTarget,
+    runningTurnInstance, engineSteersImages, resolveReplyTarget,
     turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
     resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
     deliverLateQuestionAnswer, stopThreadForPerson, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
-    harnessCardOutcome, pressRecords, serverPress, relayedReaction, answeredIn, goals,
+    harnessCardOutcome, pressRecords, serverPress, answeredIn, goals,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   /** Security: a bot's own shell must never approve its own card, so a local request counts only from the desktop app, or
@@ -193,9 +168,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (refused) throw Object.assign(new Error(String(refused.body.error)), { status: refused.status });
       return bot;
     };
-    m = path.match(/^\/api\/bots\/([\w-]+)\/messages(?:\/(guarded))?$/);
+    m = path.match(/^\/api\/bots\/([\w-]+)\/messages$/);
     if (m && method === "POST") {
-      const guarded = m[2] === "guarded";
       const body = await readBody(req);
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
@@ -204,36 +178,22 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const widgetPressed = body.widgetAction !== undefined && body.widgetAction !== null;
       const pressed = tapped || widgetPressed;
       if (tapped && widgetPressed) return json(res, 400, { error: "send widgetAction or uiAction, not both" });
-      if (guarded && pressed) return json(res, 400, { error: "guarded sends cannot answer a widget" });
       const fromAnApp = body.appMessage !== undefined && body.appMessage !== null;
-      if (guarded && fromAnApp) return json(res, 400, { error: "guarded sends cannot speak for an app" });
       if (pressed && fromAnApp) return json(res, 400, { error: "send widgetAction or appMessage, not both" });
       const pointing = body.pointed !== undefined && body.pointed !== null;
-      if (pointing && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can carry what the person pointed at" });
+      if (pointing && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can carry what the person pointed at" });
       const referring = body.refs !== undefined && body.refs !== null;
-      if (referring && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can point at chats, documents or files" });
+      if (referring && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can point at chats, documents or files" });
       const followUp = parseFollowUp(body.followUp);
       if (followUp === null) return json(res, 400, { error: "followUp must be steer, queue or restart" });
       const mentions = parseMentionPicks(body.mentions);
       if (mentions === null) return json(res, 400, { error: "mentions must be a list of up to 20 bot ids" });
-      if (followUp && (guarded || pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
+      if (followUp && (pressed || fromAnApp)) return json(res, 400, { error: "only a typed message can choose how it meets the running turn" });
       const voiceCall = parseVoiceCall(body.voiceCall);
-      if (voiceCall === null || (voiceCall && (guarded || pressed || fromAnApp || pointing))) return json(res, 400, { error: "voiceCall must be { callId } on a plain spoken message" });
-      // A distinct route, so an older server answers 404 instead of ignoring the safety preconditions.
-      const guardedBody = guarded ? guardedSendSchema.safeParse(body) : null;
-      if (guardedBody && !guardedBody.success) {
-        const onBehalfOfInvalid = guardedBody.error.issues.some((issue) => issue.path[0] === "onBehalfOf");
-        return json(res, 400, { error: onBehalfOfInvalid
-          ? "onBehalfOf must name the person with an email address, a name, or both"
-          : "guarded sends require threadId, sendId, text (or a reaction) and expectedActiveLeafId" });
-      }
-      const relayed = guardedBody?.data?.reaction === undefined ? null : normalizeReaction(guardedBody.data.reaction);
-      if (guardedBody?.data?.reaction !== undefined && (!reactionAnswer(relayed) || !body.replyToId || !guardedBody.data.onBehalfOf)) {
-        return json(res, 400, { error: "a relayed reaction is a 👍 or 👎 on the message in replyToId, made by the person in onBehalfOf" });
-      }
+      if (voiceCall === null || (voiceCall && (pressed || fromAnApp || pointing))) return json(res, 400, { error: "voiceCall must be { callId } on a plain spoken message" });
       const textRefused = pressed || fromAnApp ? null : messageTextRefusal(body.text);
       if (textRefused) return json(res, 400, { error: textRefused });
-      const typed = pressed || fromAnApp ? "" : relayed ?? String(body.text ?? "").trim();
+      const typed = pressed || fromAnApp ? "" : String(body.text ?? "").trim();
       if (!pressed && !fromAnApp && !typed) return json(res, 400, { error: "text required" });
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
@@ -244,10 +204,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = body.threadId ?? bot.threadId;
       if (store.taskByThread(bot.id, threadId)?.subagent) return json(res, 403, { error: "This is a subagent's work, shown read-only: write in the conversation that started it." });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") return json(res, 400, { error: "mode must be chat or goal" });
-      const command = !guarded && !pressed && !fromAnApp && !pointing && !referring && !voiceCall && body.mode !== "goal" ? parseChatCommand(typed) : null;
+      const command = !pressed && !fromAnApp && !pointing && !referring && !voiceCall && body.mode !== "goal" ? parseChatCommand(typed) : null;
       if (command) return json(res, 409, { error: "A reset is confirmed in the app first, then sent to /api/bots/:id/clear.", code: "confirm_reset" });
       if (body.mode === "goal") {
-        if (guarded || pressed || fromAnApp || pointing || referring) return json(res, 400, { error: "a goal is a plain typed message" });
+        if (pressed || fromAnApp || pointing || referring) return json(res, 400, { error: "a goal is a plain typed message" });
         if (!store.taskByThread(bot.id, threadId)) return json(res, 404, { error: "no such conversation" });
         const goalRefused = directSendRefusal(bot.id, threadId);
         if (goalRefused) return json(res, goalRefused.status, goalRefused.body);
@@ -263,10 +223,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (referring && !sources) return json(res, 400, { error: "this server cannot point at chats, documents or files" });
       const referred = sources ? await checkRefs(body.refs, sources) : null;
       if (referred && !referred.ok) return json(res, referred.status, { error: referred.error });
-      const onBehalfOf = guardedBody?.data?.onBehalfOf;
-      const trigger: UsageTrigger = onBehalfOf
-        ? { kind: "user", ...(onBehalfOf.email ? { email: onBehalfOf.email } : {}), ...(onBehalfOf.name ? { label: onBehalfOf.name } : {}) }
-        : usageTriggerFor(auth);
+      const trigger = usageTriggerFor(auth);
       // Security invariant: another bot's thread answers like a missing one, before anything reads a widget in it.
       if (pressed && !store.taskByThread(bot.id, threadId)) return json(res, 409, { error: "the bot switched tasks before it could receive the message" });
       const sendId = parseSendId(body.sendId);
@@ -288,18 +245,16 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (body.inView && sendId) deps.designPicks.rememberInView(sendId, body.inView);
       const text = onCard ? onCard.text : appSent ? appSent.text : typed;
       const target = resolveReplyTarget(threadId, onCard ? onCard.messageId : appSent ? appSent.messageId : body.replyToId);
-      if (relayed && target?.role !== "bot") return json(res, 400, { error: "a relayed reaction answers a bot's message" });
       const namesAnotherBot = resolveMentions(text, store.bots.filter((one) => one.id !== bot.id), mentions).bots.length > 0;
-      const answeredBack = guarded || onCard || appSent || pointed || referred || voiceCall || namesAnotherBot ? null
+      const answeredBack = onCard || appSent || pointed || referred || voiceCall || namesAnotherBot ? null
         : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : { error: answeredBack.error });
-      if (!guarded && !onCard && !appSent && !relayed) deps.typedOverHeldCards?.(threadId);
+      if (!onCard && !appSent) deps.typedOverHeldCards?.(threadId);
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
       const records = press && target ? pressRecords(bot, press.action) : null;
       const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action, ...(records ? { records } : {}) } }
         : tap && target ? { ...target, cardAction: tap.action }
-        : appSent && target ? { ...target, appMessage: { title: appSent.title, origin: appSent.origin } }
-          : relayed && target ? { ...target, reactedWith: relayed } : target;
+        : appSent && target ? { ...target, appMessage: { title: appSent.title, origin: appSent.origin } } : target;
       const answering = press?.settles ? press : tap;
       const pressKey = answering ? `${threadId}:${answering.messageId}` : undefined;
       if (pressKey && sendIdOfPressInFlight.has(pressKey) && !(sendId && sendIdOfPressInFlight.get(pressKey) === sendId)) {
@@ -309,8 +264,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const retried = Boolean(sendId && (store.messagesFor(threadId).some((message) => message.sendId === sendId) || queuedSteeredMessage(bot.id, threadId, sendId)));
       const slot = appSent ? appMessageRate.reserve(`${threadId}:${appSent.messageId}`, sendId) : null;
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
-      // A relay is not the person at this screen: it never carries what their apps last showed.
-      const appContext = guarded || retried ? null : appContextBlock(store, threadId);
+      const appContext = retried ? null : appContextBlock(store, threadId);
       const context = `${voiceCall ? VOICE_CALL_NOTE : ""}${appContext?.block ?? ""}${pointed?.note ?? ""}`;
       const app = context || appSent || pointed
         ? {
@@ -320,43 +274,17 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           }
         : undefined;
       const sender = messageSender(auth);
-      const guardedStart = guarded
-        ? async (currentAtStart: BotRecord): Promise<DirectSendReceipt> => {
-            // No await between these checks and startTurn: never steer or enqueue under stale permissions.
-            const expectedMode = body.expectedApprovalMode ?? "ask";
-            if (approvalModeFor(currentAtStart) !== expectedMode ||
-                (expectedMode === "ask" && (currentAtStart.autoApprove === true || currentAtStart.alwaysAllow?.length))) {
-              throw Object.assign(new Error("guarded sends require the exact expected approval mode; Ask cannot have remembered permissions"), { status: 409, code: "guarded_permissions" });
-            }
-            if (store.activeLeaf(threadId) !== body.expectedActiveLeafId) {
-              throw Object.assign(new Error("the conversation changed before this message could start"), { status: 409, code: "guarded_branch" });
-            }
-            const guardedAdmission = admit("guarded", {}, {
-              botBusy: currentAtStart.busy,
-              threadBusy: threadBusy(bot.id, threadId),
-              atCapacity: botAtThreadCapacity(bot.id),
-              parksBehindCoordination: parksBehindCoordination(bot.id, threadId),
-            });
-            if (guardedAdmission.action === "refuse") {
-              throw Object.assign(new Error("wait for a free thread slot before retrying this message"), { status: 409, code: "guarded_busy" });
-            }
-            // The relayed line is named after the person it is for; with no key it is nobody's own line and acts for nobody.
-            const message = await startTurn(bot.id, text, { threadId, replyTo, sendId, sender: onBehalfOf ? { name: onBehalfOf.name ?? onBehalfOf.email!, member: true } : sender, trigger, relayed: true, dataContext });
-            return { ok: true as const, threadId, message };
-          }
-        : undefined;
       const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
-      if (personPresent && sendId && !guarded && !onCard && !appSent) noteTypedSend(threadId, sendId, text);
+      if (personPresent && sendId && !onCard && !appSent) noteTypedSend(threadId, sendId, text);
       if (pressKey) sendIdOfPressInFlight.set(pressKey, sendId);
       try {
         const receipt = await acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
           personPresent, ...(followUp ? { followUp } : {}), ...(voiceCall ? { via: "call" as const, callId: voiceCall.callId } : {}),
           ...(mentions?.length && !onCard && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
-        }, guardedStart);
+        });
         press?.settle("queueId" in receipt ? receipt.queueId : undefined);
         appContext?.deliver();
-        if (relayed && target && onBehalfOf) relayedReaction(threadId, target.id, onBehalfOf, relayed);
         return json(res, 202, receipt);
       } catch (error) {
         slot?.release();
@@ -436,7 +364,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(item.passedOn ? { passedOn: item.passedOn } : {}),
           steered: true,
           sender: item.sender,
-          ...spokenLineFields(item.via, item.callId),
+          ...lineViaFields(item.via, item.callId),
+          ...(item.relayed ? { relayed: true } : {}),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
         }));

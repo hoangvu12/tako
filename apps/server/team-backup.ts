@@ -62,6 +62,7 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
       key: task.threadId, title: task.title, createdAt: task.createdAt,
       titleFromFirstMessage: "titleFromFirstMessage" in task && task.titleFromFirstMessage || undefined,
       outside: "outside" in task && task.outside || undefined,
+      botApi: task.botApi, chatGroup: task.chatGroup,
       openedBy: "openedBy" in task && task.openedBy
         ? { botId: task.openedBy.botId, name: task.openedBy.name, at: task.openedBy.at,
             ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) }
@@ -75,6 +76,7 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
         id: message.id, role: message.role, text: messageText(message), at: message.at,
         parentId: message.parentId ?? null, replyToId: message.replyToId,
         from: message.from, ...(message.serverCard ? { serverCard: true as const } : {}),
+        via: message.via, ...(message.relayed ? { relayed: true, writer: message.sender?.name } : {}),
       })),
     }));
   };
@@ -147,6 +149,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
         ? { from: { ...message.from, botId: botIds.get(message.from.botId)! } }
         : message.from ? { text: `${message.from.name}:\n${message.text}` } : {}),
       ...(message.serverCard && message.role === "bot" ? { serverCard: true as const } : {}),
+      ...(message.via ? { via: message.via } : {}), ...(message.relayed ? { relayed: true } : {}), ...(message.writer ? { sender: { name: message.writer } } : {}),
     }));
     store.importTranscript(threadId, messages, task.activeLeafId ? ids.get(task.activeLeafId)! : null);
   };
@@ -178,6 +181,7 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
           threadId: i === 0 ? bot.threadId : newId(), title: task.title, createdAt: task.createdAt, resumeCursors: {},
           activity: "idle" as const, busy: false, unread: false,
           ...(task.titleFromFirstMessage ? { titleFromFirstMessage: true } : {}), ...(task.outside ? { outside: true } : {}),
+          ...(task.botApi ? { botApi: true } : {}), ...(task.chatGroup ? { chatGroup: task.chatGroup } : {}),
         };
         const opener = task.openedBy && botIds.get(task.openedBy.botId);
         if (task.openedBy && opener) record.openedBy = { botId: opener, name: task.openedBy.name, at: task.openedBy.at, ...(task.openedBy.kind ? { kind: task.openedBy.kind } : {}) };

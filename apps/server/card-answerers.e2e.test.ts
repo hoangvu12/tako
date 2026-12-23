@@ -179,20 +179,5 @@ posixOnly("who may answer a card", () => {
     expect((await decision(requestId, "user-denied"))?.actor).toEqual({ kind: "worker" });
     expect((await settledCard(bot.threadId, requestId))?.card.answeredBy).toEqual({ kind: "worker" });
 
-    // A Slack-shaped request: the worker opens the thread and sends through
-    // the guarded route, so no person can be named. Any member may approve it
-    // in dusk bot, as before; nothing waits on an admin.
-    const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Slack · C1 · 1.0" });
-    expect(task.status, JSON.stringify(task.body)).toBe(201);
-    const threadId = task.body.task.threadId as string;
-    const page = await api("GET", `/api/threads/${threadId}/messages?limit=0`);
-    const guarded = await api("POST", `/api/bots/${bot.id}/messages/guarded`, {
-      threadId, text: "run it", sendId: "slackjob_card_answerers_1", expectedActiveLeafId: page.body.activeLeafId ?? null,
-    });
-    expect(guarded.status, JSON.stringify(guarded.body)).toBe(202);
-    const slackCard = await openCard(threadId);
-    expect(slackCard).not.toBeNull();
-    const approved = await api("POST", `/api/threads/${threadId}/respond`, { requestId: slackCard.card.requestId, behavior: "allow" }, ADA);
-    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
   }, 90_000);
 });

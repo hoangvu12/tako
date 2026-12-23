@@ -50,7 +50,7 @@ export interface StaysBehindDeps {
   dataDir: string;
 }
 
-const APPS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord", sms: "SMS" };
+const APPS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord" };
 const ownedBy = (server: unknown, botId: string) => typeof server === "object" && server !== null && "bot" in server && server.bot === botId;
 
 const LONGEST_SHOWN = 80;

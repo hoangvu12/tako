@@ -135,7 +135,7 @@ it("shows an ended job in the chat that asked, and notifies once, with the answe
   } finally { stream.close(); }
 }), 45_000);
 
-it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a guarded Chief request exact through coordination and %s", action => fixture(async f => {
+it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a followed Chief request exact through coordination and %s", action => fixture(async f => {
   const threadId = f.chief.activeTaskId;
   const sendId = randomUUID();
   const route = `/api/bots/${f.chief.id}/requests/${sendId}`;
@@ -155,9 +155,8 @@ it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a gu
     f.plan[f.lead.id] = { gateFile: gate, reply: "The gated CSV export check passed" };
     f.plan[f.chief.id].failResumed = action === "failed resume";
     f.save();
-    const before = await api("GET", `/api/threads/${threadId}/messages`);
-    const accepted = await api("POST", `/api/bots/${f.chief.id}/messages/guarded`, {
-      threadId, sendId, text: "Coordinate the gated CSV export check and own the result.", expectedActiveLeafId: before.activeLeafId,
+    const accepted = await api("POST", `/api/bots/${f.chief.id}/messages`, {
+      threadId, sendId, text: "Coordinate the gated CSV export check and own the result.",
     }, 202);
     const snapshot = () => api("GET", `${route}?threadId=${threadId}`);
     await expect.poll(async () => {

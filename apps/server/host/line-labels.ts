@@ -2,7 +2,7 @@ import { labelledLine } from "../peer-provenance.ts";
 import { AUTHORITY, fromNoteWith, routineWho, type LineLabels } from "../provenance-label.ts";
 import { speakerOf, type PersonName } from "../replies.ts";
 import type { RoutineRunTrigger } from "../routines.ts";
-import type { ResolvedSender } from "../../../packages/shared/wire.ts";
+import type { WireMessage } from "../../../packages/shared/wire.ts";
 
 export interface LineLabelDeps {
   userName(threadId: string): PersonName;
@@ -20,7 +20,7 @@ export function createLineLabels(deps: LineLabelDeps) {
   return {
     lineLabels,
     /** A line about to wait or join a running turn: its note goes with it, so a batch keeps each person's name. */
-    personPrompt: (threadId: string, sender: ResolvedSender | undefined, text: string): string => labelledLine({ role: "user", sender }, text, lineLabels(threadId)),
+    personPrompt: (threadId: string, line: Pick<WireMessage, "sender" | "via" | "relayed">, text: string): string => labelledLine({ role: "user", ...line }, text, lineLabels(threadId)),
     routineRunNote: (threadId: string, source: RoutineRunTrigger | undefined): string => ROUTINE_RUNS.has(source)
       ? `${fromNoteWith(routineWho(deps.routineName(threadId)), "run", AUTHORITY.behalf, "no one is present")}\n` : "",
   };

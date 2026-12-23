@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { LiveCallRecord } from "../../packages/shared/wire.ts";
-import { recordLiveCall, spokenLineFields, titleLiveCall, type LiveCallRecordDeps, type LiveCallTitleDeps } from "./live-call-record.ts";
+import { recordLiveCall, lineViaFields, titleLiveCall, type LiveCallRecordDeps, type LiveCallTitleDeps } from "./live-call-record.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";
 import { callTitleExcerpt } from "./thread-title.ts";
@@ -11,13 +11,13 @@ const record = (extra: Partial<LiveCallRecord> = {}): LiveCallRecord => ({
   callId: "call-1", botId: "bot1", client: "ios", startedAt: 1_000, endedAt: 103_000, seconds: 102, endReason: "hung-up", ...extra,
 });
 
-describe("spokenLineFields", () => {
+describe("lineViaFields", () => {
   it("stamps a spoken line with its call, and only a spoken line", () => {
-    expect(spokenLineFields("call", "call-1")).toEqual({ via: "call", callId: "call-1" });
-    expect(spokenLineFields("call", undefined)).toEqual({ via: "call" });
-    expect(spokenLineFields("call", "")).toEqual({ via: "call" });
-    expect(spokenLineFields("api", "call-1")).toEqual({});
-    expect(spokenLineFields(undefined, "call-1")).toEqual({});
+    expect(lineViaFields("call", "call-1")).toEqual({ via: "call", callId: "call-1" });
+    expect(lineViaFields("call", undefined)).toEqual({ via: "call" });
+    expect(lineViaFields("call", "")).toEqual({ via: "call" });
+    expect(lineViaFields("api", "call-1")).toEqual({});
+    expect(lineViaFields(undefined, "call-1")).toEqual({});
   });
 });
 

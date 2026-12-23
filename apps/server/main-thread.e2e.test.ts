@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -27,7 +26,7 @@ async function launch() {
   };
   const idle = (botId: string) => expect.poll(async () => (await tasks(botId)).some((task) => task.busy), { timeout: 20_000 }).toBe(false);
   const said = async (threadId: string) => ((await api("GET", `/api/threads/${threadId}/messages?limit=50`)).messages as any[])
-    .map((message) => message.peerAsk ? `@${message.peerAsk.name}: ${message.text}` : message.relayed ? `relayed: ${message.text}` : message.text);
+    .map((message) => message.peerAsk ? `@${message.peerAsk.name}: ${message.text}` : message.text);
   const replied = async (botId: string, threadId: string, text: string) => {
     await expect.poll(() => said(threadId), { timeout: 20_000 }).toContain(text);
     await idle(botId);
@@ -39,7 +38,7 @@ async function launch() {
   return { fixture, url, dataDir, api, cli, wire, tasks, stamps, thread, idle, said, replied, finished };
 }
 
-it("stamps askedAt where a person writes, never for a routine, a webhook, start_thread, a teammate's hand-off or a Slack relay", async () => {
+it("stamps askedAt where a person writes, never for a routine, a webhook, start_thread or a teammate's hand-off", async () => {
   const { fixture, dataDir, api, cli, wire, stamps, thread, idle, said, replied, finished } = await launch();
   try {
     // One turn at a time per bot, each step settling first, so every turn meets its own scripted entry.
@@ -51,7 +50,6 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
         { steps: [{ tool: "start_thread", arguments: { title: "Own chat job", message: "Check it apart." } }], reply: "Opened a job." },
         { reply: "Own chat job checked." },
         { reply: "Read the job's result." },
-        { reply: "Relayed line handled." },
         { reply: "Routine report." },
         { reply: "Webhook handled." },
         { reply: "Hand-off done." },
@@ -66,14 +64,6 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
     const asked = stamps(bot.id);
     expect(asked).toEqual({ [first]: expect.any(Number) });
     expect(await thread(bot.id, "Own chat job")).toMatchObject({ background: true, openedBy: { botId: bot.id, threadId: first } });
-
-    // Slack's worker relays a person's line through the guarded route.
-    const { task: relayed } = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "From Slack", approvalMode: "ask", select: false }, 201);
-    await api("POST", `/api/bots/${bot.id}/messages/guarded`, {
-      threadId: relayed.threadId, sendId: randomUUID(), text: "Sent from Slack.", expectedActiveLeafId: null,
-    }, 202);
-    await replied(bot.id, relayed.threadId, "Relayed line handled.");
-    expect(await said(relayed.threadId)).toContain("relayed: Sent from Slack.");
 
     const { routine } = await api("POST", "/api/routines", {
       name: "Morning report", prompt: "Report this run's state.", botId: bot.id, enabled: false,
