@@ -12,7 +12,6 @@ const fixture = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
   dispatch: vi.fn(),
   ownerOrAdmin: null as boolean | null,
-  sounds: true,
   advancedMode: false,
   bots: [] as unknown[],
 }));
@@ -24,13 +23,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: fixture.bots, config: fixture.config }, dispatch: fixture.dispatch }),
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
-vi.mock("@/lib/notification-preferences", () => ({
-  useNotificationSounds: () => fixture.sounds,
-  setNotificationSounds: vi.fn(),
-  notificationSoundsEnabled: () => fixture.sounds,
-  useFinishedNotifications: () => true,
-  setFinishedNotifications: vi.fn(),
-}));
 const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
 vi.mock("./EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
 vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKeys") }));
@@ -57,7 +49,6 @@ beforeEach(() => {
   fixture.section = "general";
   fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
   fixture.ownerOrAdmin = null;
-  fixture.sounds = true;
   fixture.advancedMode = false;
   // these drawings are of the phone app offered; one test hides it
   vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
@@ -86,9 +77,9 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(title(html)).toBe("General");
   });
 
-  it("opens General with bring your stuff first for someone new, then you, how it looks, typing and sending, and notifications", () => {
+  it("opens General with bring your stuff first for someone new, then you, how it looks, how your bots behave, typing and sending, and notifications", () => {
     const html = open("general");
-    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "Typing and sending", "Notifications"]);
+    expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "How your bots behave", "Typing and sending", "Notifications", "This computer"]);
     expect(html).not.toContain("data-settings-fold");
     expect(html).toContain("Bring in from other apps");
     // the import row names the apps it brings bots from; the Grok move itself lives on the import page
@@ -98,15 +89,9 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(markers(open("import"))).toEqual(["import"]);
     for (const label of ["Theme", "Language"]) expect(html).toContain(`role="combobox" aria-label="${label}`);
     expect(html).toContain('role="radiogroup" aria-label="Your message color"');
-    expect(html).toContain("Play sound for notifications");
     expect(html).toContain('aria-label="Notification sound"');
     expect(html).toContain("Chime B");
     expect(html, "advanced mode lives on its own tab").not.toContain('aria-label="Advanced mode"');
-  });
-
-  it("hides the ping picker while notification sounds are off", () => {
-    fixture.sounds = false;
-    expect(open("general")).not.toContain('aria-label="Notification sound"');
   });
 
   it("opens Advanced on its switches, all off in normal mode but steps in threads, then one titled group of its rarer pages, with no shortcuts to places the sidebar already has", () => {
@@ -229,7 +214,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
     vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
-    expect(groups(open("general"))).toEqual(["How it looks", "Notifications"]);
+    expect(groups(open("general"))).toEqual(["How it looks", "How your bots behave", "Notifications"]);
     expect(current(open("looks"))).toBe("general");
     expect(current(open("engines"))).toBe("general");
   });

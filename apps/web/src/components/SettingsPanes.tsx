@@ -159,16 +159,23 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
           </SettingsRows>
         </SettingsGroup>
       )}
-      <SettingsGroup label={tPreferred("settings.docs.look", "settings.section.appearance")} block="appearance" footnote={t("settings.docs.followsYou")}>
+      <SettingsGroup label={tPreferred("settings.docs.look", "settings.section.appearance")} block="appearance">
         <SettingsRows>
           <ThemeRow />
           <DressUpRow />
           <AccentRow />
-          <TalkingStyleRow />
           <LanguageRow simple />
           <BotOrderRow />
           <NeedsYouTopRow />
           <AmbientRows />
+        </SettingsRows>
+      </SettingsGroup>
+      <SettingsGroup label={t("settings.docs.botsBehave")} block="bots-behave">
+        <SettingsRows>
+          <TalkingStyleRow />
+          {!remoteActive && <QuickUpdatesRow />}
+          {!remoteActive && <CompactIdleChatsRow />}
+          <SuggestionsRow />
         </SettingsRows>
       </SettingsGroup>
       {!remoteActive && (
@@ -177,16 +184,20 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
             <TalkShortcutRow />
             <SendKeyRow simple />
             <FollowUpRow simple />
-            <QuickUpdatesRow />
-            <CompactIdleChatsRow />
+          </SettingsRows>
+        </SettingsGroup>
+      )}
+      <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
+        <SettingsRows><NotificationRows /></SettingsRows>
+      </SettingsGroup>
+      {!remoteActive && (
+        <SettingsGroup label={t("rail.thisComputer")} block="this-computer">
+          <SettingsRows>
             <OpenAtLoginRow simple />
             <AppMenuEntryRow />
           </SettingsRows>
         </SettingsGroup>
       )}
-      <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
-        <SettingsRows><NotificationRows /><SuggestionsRow /></SettingsRows>
-      </SettingsGroup>
       {!lead && bring}
     </>
   );

@@ -15,8 +15,6 @@ const fixture = vi.hoisted(() => ({
   setShowRunCard: vi.fn(),
   toolsLayout: "rows" as "rows" | "toolbar",
   setSidebarToolsLayout: vi.fn(),
-  notificationSounds: true,
-  setNotificationSounds: vi.fn(),
   sendKey: "enter" as SendKey,
   setSendKey: vi.fn(),
   colorUserBubbles: false,
@@ -42,12 +40,6 @@ vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/sidebar-preferences")>(),
   useSidebarToolsLayout: () => fixture.toolsLayout,
   setSidebarToolsLayout: fixture.setSidebarToolsLayout,
-}));
-vi.mock("@/lib/notification-preferences", () => ({
-  useNotificationSounds: () => fixture.notificationSounds,
-  setNotificationSounds: fixture.setNotificationSounds,
-  useFinishedNotifications: () => true,
-  setFinishedNotifications: vi.fn(),
 }));
 vi.mock("@/lib/send-key", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/send-key")>(),
@@ -75,7 +67,6 @@ beforeEach(() => {
   fixture.section = "appearance";
   fixture.showRunCard = true;
   fixture.toolsLayout = "rows";
-  fixture.notificationSounds = true;
   fixture.sendKey = "enter";
   fixture.colorUserBubbles = false;
   fixture.advancedMode = false;
@@ -149,19 +140,6 @@ describe("Settings → General → Appearance", () => {
     const names = fixture.switches.map((props) => props["aria-label"]!);
     expect(names).toContain("Quick updates while working");
     expect(names.filter((name) => !html.includes(`>${name}<`))).toEqual([]);
-  });
-
-  it.each([true, false])("mutes notification sounds on this computer only when the switch is %s", (enabled) => {
-    fixture.section = "general";
-    fixture.notificationSounds = enabled;
-    const html = render();
-    expect(html).toContain("Play sound for notifications");
-    const toggle = fixture.switches.find((props) => props["aria-label"] === "Play sound for notifications")!;
-    expect(toggle.checked).toBe(enabled);
-    toggle.onClick!({} as never);
-    expect(fixture.setNotificationSounds).toHaveBeenCalledWith(!enabled);
-    expect(fixture.api).not.toHaveBeenCalled();
-    expect(fixture.dispatch).not.toHaveBeenCalled();
   });
 
   it("has no choice of sidebar density: the sidebar's edge is dragged instead", () => {
