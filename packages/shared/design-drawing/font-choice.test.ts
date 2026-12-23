@@ -49,8 +49,8 @@ it("has the real italic of the fonts that come with the app", () => {
 });
 
 it("looks for the letters that are drawn, not the ones that are written", () => {
-  expect(fontsOf("ž", { fontFamily: "Own", textTransform: "uppercase" }, { Own: sheet([400]) })).toBe("own_2_400-normal:latin,capital inter");
-  expect(fontsOf("Ž", { fontFamily: "Own", textTransform: "lowercase" }, { Own: sheet([400]) })).toBe("own_2_400-normal:latin,small inter");
+  expect(fontsOf("ž", { fontFamily: "Own", textTransform: "uppercase" }, { Own: sheet([400]) })).toBe("own_2_400-normal:capital,latin inter");
+  expect(fontsOf("Ž", { fontFamily: "Own", textTransform: "lowercase" }, { Own: sheet([400]) })).toBe("own_2_400-normal:small,latin inter");
 });
 
 it("gives every text inside a text fonts for its own words, in the look it has from the texts around it", () => {

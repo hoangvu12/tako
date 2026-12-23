@@ -1,7 +1,7 @@
 import type { Canvas, CanvasKit, Paragraph, StrutStyle, TextStyle } from "canvaskit-wasm";
 import type { Design, DesignNode } from "../design/design.ts";
 import type { DrawingFiles } from "./files.ts";
-import { EMOJI_FONT, fontFiles, INTER } from "./fonts.ts";
+import { EMOJI_FONT, fontFiles, INTER, isLatinSlice } from "./fonts.ts";
 import type { MeasureText, PlacedNode } from "./layout.ts";
 import { lettersOf, runsOf, type Letters, type Run } from "./letters.ts";
 import type { Reach } from "./reach.ts";
@@ -20,6 +20,9 @@ const toWhole = (length: number) => Math.round(Math.round(length * 1000) / 1000)
 /** What the emoji variation selector asks for, such as ❤️: text fonts have some of these too, as plain signs. */
 const AS_EMOJI = /(.\uFE0F\u20E3?(?:\u200D.\uFE0F?)*)/su;
 
+/** Letters no Latin slice has. HarfBuzz builds ế from the ê and the accent in it, one on top of the other, and doesn't ask the slice that has the letter. */
+const BEYOND_A_LATIN_SLICE = /([\u0100-\u0130\u0132-\u0151\u0154-\u024F\u1E00-\u1EFF]+)/;
+
 const HALF_A_LETTER = /[\uD800-\uDBFF]$/;
 
 interface SetText {
@@ -34,9 +37,12 @@ interface SetText {
   setAgain(runs: Run[]): Paragraph;
 }
 
+export interface BrokenText { paragraph: Paragraph; runs: Run[]; x: number; y: number; unitsPerPixel: number }
+
 export interface Texts {
   files: DrawingFiles;
   measure: MeasureText;
+  inLines(design: Design, placed: PlacedNode): BrokenText;
   draw(canvas: Canvas, design: Design, placed: PlacedNode): void;
   reach(design: Design, placed: PlacedNode): Reach;
   freeParagraphs(): void;
@@ -113,11 +119,16 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
         strutStyle: { ...lineOf(outer), strutEnabled: true, forceStrutHeight: linesAlike, fontFamilies: [stackOf(outer)[0]!] },
       }), collection);
       for (const { text, letters } of parts) {
-        const style = styleOf(letters);
-        for (const [i, part] of text.split(AS_EMOJI).entries()) {
-          builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...style.fontFamilies!].filter(files.has) } : style));
+        const style = styleOf(letters), stack = stackOf(letters), [first, ...others] = stack;
+        const add = (part: string, fontFamilies: string[]) => {
+          builder.pushStyle(new CK.TextStyle({ ...style, fontFamilies }));
           builder.addText(part);
           builder.pop();
+        };
+        for (const [i, part] of text.split(AS_EMOJI).entries()) {
+          if (i % 2) add(part, [EMOJI_FONT, ...stack].filter(files.has));
+          else if (!isLatinSlice(first!)) add(part, stack);
+          else for (const [j, some] of part.split(BEYOND_A_LATIN_SLICE).entries()) add(some, j % 2 ? [...others, first!] : stack);
         }
       }
       const paragraph = builder.build();
@@ -149,10 +160,10 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
     return paragraph.getLineMetrics().slice(0, mostLines).reduce((height, line) => height + line.height, 0) / units;
   }
 
-  function clamped(text: SetText, width: number): Paragraph {
+  function clamped(text: SetText, width: number): Pick<SetText, "paragraph" | "runs"> {
     const { paragraph, units, runs, wraps, widest, mostLines, setAgain } = text;
     const fits = paragraph.getNumberOfLines() <= mostLines && (wraps || widest <= width);
-    if (fits) return paragraph;
+    if (fits) return text;
     const lastLine = paragraph.getLineMetricsAt(mostLines - 1);
     let kept = wraps ? lastLine!.endIndex : paragraph.getGlyphPositionAtCoordinate(width * units, 0).pos;
     for (;;) {
@@ -160,9 +171,17 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       cut.push({ text: "…", letters: (cut.findLast((run) => run.text) ?? runs[0]!).letters });
       const shorter = setAgain(cut);
       shorter.layout(width * units + ROUNDING_SLACK);
-      if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return shorter;
+      if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return { paragraph: shorter, runs: cut };
       kept -= 1;
     }
+  }
+
+  function inLines(design: Design, { node, xInScreen, yInScreen, w }: PlacedNode): BrokenText {
+    const text = textOf(design, node);
+    breakLines(text.paragraph, text, w);
+    const { paragraph, runs } = text.mostLines === Infinity ? text : clamped(text, w);
+    // Skia puts half of the letter spacing before each letter, browsers put all of it after
+    return { paragraph, runs, x: xInScreen - lettersOf(node).letterSpacing / 2, y: yInScreen, unitsPerPixel: text.units };
   }
 
   function freeParagraphs(): void {
@@ -180,14 +199,13 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       breakLines(text.paragraph, text, width);
       return { width, height: known.height ?? heightOf(text) };
     },
-    draw(canvas, design, { node, xInScreen, yInScreen, w }) {
-      const text = textOf(design, node);
-      breakLines(text.paragraph, text, w);
+    inLines,
+    draw(canvas, design, placed) {
+      const { paragraph, x, y, unitsPerPixel } = inLines(design, placed);
       canvas.save();
-      // Skia puts half of the letter spacing before each letter, browsers put all of it after
-      canvas.translate(xInScreen - lettersOf(node).letterSpacing / 2, yInScreen);
-      canvas.scale(1 / text.units, 1 / text.units);
-      canvas.drawParagraph(text.mostLines === Infinity ? text.paragraph : clamped(text, w), 0, 0);
+      canvas.translate(x, y);
+      canvas.scale(1 / unitsPerPixel, 1 / unitsPerPixel);
+      canvas.drawParagraph(paragraph, 0, 0);
       canvas.restore();
     },
     reach(design, { node, xInScreen: x, yInScreen: y, w, h }) {
