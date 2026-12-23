@@ -194,7 +194,7 @@ export const BrowserToolbar = forwardRef<HTMLInputElement, {
 /** The line above the browser: who is using it, the expand toggle and the close, which asks first. */
 export function BrowserHeader({ bot, headline, closing, failed, ready = true, onExpand, onClose, onKeyboard }: {
   bot: Bot; headline: "browsing" | "open"; closing: boolean; failed: boolean; ready?: boolean;
-  onExpand?: () => void; onClose: () => void; onKeyboard?: () => void;
+  onExpand: () => void; onClose: () => void; onKeyboard?: () => void;
 }) {
   const [asking, setAsking] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
@@ -243,11 +243,9 @@ export function BrowserHeader({ bot, headline, closing, failed, ready = true, on
           <Keyboard size={16} aria-hidden="true" />
         </button>
       )}
-      {onExpand && (
-        <button type="button" data-local-browser-action="expand" aria-label={t("localBrowser.expand")} title={t("localBrowser.expand")} onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
-          <Maximize size={16} aria-hidden="true" />
-        </button>
-      )}
+      <button type="button" data-local-browser-action="expand" aria-label={t("localBrowser.expand")} title={t("localBrowser.expand")} onClick={onExpand} className={cn(ICON_BUTTON, "max-md:hidden")}>
+        <Maximize size={16} aria-hidden="true" />
+      </button>
       <div ref={root} className="relative">
         <button ref={trigger} type="button" data-local-browser-action="close" aria-haspopup="dialog" aria-expanded={asking} aria-label={t("localBrowser.close")} title={t("localBrowser.close")}
           disabled={closing} onClick={askClose} className={ICON_BUTTON}>
