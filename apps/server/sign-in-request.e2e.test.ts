@@ -120,7 +120,7 @@ it.skipIf(process.platform === "win32")("a reply in the chat answers the sign-in
 }, 90_000);
 
 it.skipIf(process.platform === "win32")("a question in the chat leaves the sign-in card open, and a later done settles it", async () => {
-  const WHERE_REPLY = "My browser is in the Computer tab of my panel.";
+  const WHERE_REPLY = "My browser is in the Browser tab beside this chat.";
   const { api, bot, evidence, messages, send, close } = await signInFixture([WHERE_REPLY]);
   try {
     await send("Check my example.com dashboard.");

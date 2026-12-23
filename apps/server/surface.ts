@@ -20,7 +20,7 @@ export interface SurfacePlan {
   browser: boolean;
   pinned: Surface | null;
   note: string;
-  /** A bot opened this thread, so no person watches its Screen panel: the browser is mounted beside any computer. */
+  /** A bot opened this thread, so no person watches its screen: the browser is mounted beside any computer. */
   botOpened?: true;
 }
 
@@ -206,16 +206,16 @@ const YOUR_COMPUTER_ALONE =
 const BROWSER_FIRST =
   " Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your built-in browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. Takodachi keeps this conversation's pages in a tab of its own and closes it a couple of minutes after the task is done; open a second tab only to keep two pages side by side, and never close the whole browser: other conversations' tabs live in it. Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.";
 
-/** Where the person watches the built-in browser: the Computer tab shows it only in the app on the computer it runs on. */
-const BROWSER_IN_COMPUTER_TAB =
-  " The person sees your browser in the Computer tab of your panel in the Takodachi app on this computer, with your tabs and the live page, where they can take control or open it big; name only that place, never another panel or menu. The iPhone app has no view of your browser: there, the screenshots you post are what they see.";
+/** Where the person watches the built-in browser: a Browser tab shows it only in the app on the computer it runs on. */
+const BROWSER_IN_A_TAB =
+  " The person sees your browser in a Browser tab beside this chat in the Takodachi app on this computer, with your tabs and the live page, where they can take control or open it big; name only that place, never another panel or menu. The iPhone app has no view of your browser: there, the screenshots you post are what they see.";
 const BROWSER_NOT_SHOWN =
   " The person cannot watch this browser live: the screenshots you post in the chat are what they see of it, so never tell them it is open in a tab or panel of theirs.";
 
 const RESTATE_SENTENCE =
   " Before your first action on a screen or page in a task, say in one short sentence where you are working, using that same name.";
 
-const PLACE_CONTROL = "the Screen panel";
+const PLACE_CONTROL = "your settings, under where you work";
 /** surfacePrompt swaps exactly this phrase when select_computer is mounted. */
 const ASK_TO_SWITCH = `explain the mismatch and ask the user to change where this conversation works in ${PLACE_CONTROL}`;
 const REPORT_BACK = "tell the bot that gave you this job which place you need and end your turn, because no person watches this conversation";
@@ -228,7 +228,7 @@ const SURFACE_AUTHORITY =
 export function surfacePrompt(
   mounted: MountedSurfaces,
   opts: { pinned?: Surface | null; note?: string; canSelect?: boolean; botOpened?: boolean;
-    /** The panel's Computer tab shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
+    /** A Browser tab beside the chat shows this host's built-in browser: the desktop app on this computer, never a server's or a cloud's. */
     browserInComputerTab?: boolean } = {},
 ): string {
   const reportBack = opts.botOpened && !opts.canSelect;
@@ -252,13 +252,13 @@ export function surfacePrompt(
     ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, "inspect connected choices with select_computer and select the requested available place; on a pending result end this turn so Takodachi can reconnect the correct tools and continue the original request")
     : reportBack ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, REPORT_BACK) : SURFACE_AUTHORITY);
   else if (!opts.note && !opts.canSelect) {
-    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Takodachi. If asked for screen work, ${reportBack ? REPORT_BACK : "explain this and ask the user to choose where this conversation works in the Screen panel"}; do not claim to have opened or checked it.`;
+    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Takodachi. If asked for screen work, ${reportBack ? REPORT_BACK : "explain this and ask the user to choose where this conversation works in your settings, under where you work"}; do not claim to have opened or checked it.`;
   }
   if (opts.pinned) {
     text += ` This conversation is pinned to ${surfaceLabel(opts.pinned)}; changing places requires ${opts.canSelect ? "select_computer or " : ""}the user's choice in ${PLACE_CONTROL}, not a different tool name.`;
   }
   if (opts.canSelect && !computer && !mounted.browser) text += " No computer or browser tools are mounted yet: select_computer connects them, and no screen work is done before that.";
-  if (mounted.browser) text += BROWSER_FIRST + (opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_COMPUTER_TAB);
+  if (mounted.browser) text += BROWSER_FIRST + (opts.browserInComputerTab === false ? BROWSER_NOT_SHOWN : BROWSER_IN_A_TAB);
   if (computer || mounted.browser) text += " For online research, use the selected Takodachi browser when a search service is unavailable. A failed tool proves only that this attempt failed, not that every browser is unavailable. Inspect the current page after navigation; report a sign-in page, redirect or error as such. A completed model turn is not proof that the user's task succeeded.";
   return text + (opts.note ?? "");
 }
