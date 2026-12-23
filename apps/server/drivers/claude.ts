@@ -1449,7 +1449,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             const msg = o.message ?? {};
             const text = firstText(msg.content);
             const swap = modelSwapNotice(session, threadId, session.turn?.input.model, o, models);
-            if (swap) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: swap });
+            if (swap) emit({ ...base(threadId, currentTurnId()), type: "runtime.notice", message: swap.english, event: swap.event });
             // Signed out, the CLI answers with an api-error frame whose only content is "run /login".
             if (claudeAuthFailure(o, text)) {
               if (!claudeRefusalIsSignOut(environment())) {

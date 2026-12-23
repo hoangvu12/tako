@@ -166,11 +166,12 @@ describe("a turn answered by another model", () => {
     const blocked = withOrgBlocks(catalog, new Set(["claude-fable-5-1"]));
     const session = {};
     const by = (model: string) => ({ message: { model } });
-    expect(modelSwapNotice(session, "t", "claude-fable-5-1", by("claude-opus-5-5-20260101"), blocked))
+    expect(modelSwapNotice(session, "t", "claude-fable-5-1", by("claude-opus-5-5-20260101"), blocked)?.localized)
       .toBe("Claude Fable 5.1 is turned off by your organization, so Claude Opus 5.5 answered instead. Choose another model to stop seeing this.");
     expect(modelSwapNotice(session, "t", "claude-fable-5-1", by("claude-opus-5-5"), blocked)).toBeNull();
-    expect(modelSwapNotice(session, "t", "claude-sonnet-5", by("claude-opus-5-5"), blocked)).toBe("You chose Claude Sonnet 5, but Claude Opus 5.5 answered instead.");
-    expect(modelSwapNotice({}, "t", "claude-fable-5-1", by("claude-opus-5-5"), blocked)).toContain("turned off");
+    expect(modelSwapNotice(session, "t", "claude-sonnet-5", by("claude-opus-5-5"), blocked)?.event)
+      .toEqual({ kind: "ai", state: "answered-instead", name: "Claude Opus 5.5", why: "You chose Claude Sonnet 5, but Claude Opus 5.5 answered instead." });
+    expect(modelSwapNotice({}, "t", "claude-fable-5-1", by("claude-opus-5-5"), blocked)?.localized).toContain("turned off");
   });
 
   it("ignores a subagent's model", () => {
@@ -180,7 +181,7 @@ describe("a turn answered by another model", () => {
   it("speaks the conversation's language", () => {
     addServerLinePacks({ de: { "server.model.otherAnswered": "Gewählt: {picked}, geantwortet: {answered}." } });
     setConversationLanguage(() => "de");
-    expect(modelSwapNotice({}, "t", "claude-sonnet-5", { message: { model: "claude-opus-5-5" } }, catalog)).toBe("Gewählt: Claude Sonnet 5, geantwortet: Claude Opus 5.5.");
+    expect(modelSwapNotice({}, "t", "claude-sonnet-5", { message: { model: "claude-opus-5-5" } }, catalog)?.localized).toBe("Gewählt: Claude Sonnet 5, geantwortet: Claude Opus 5.5.");
   });
 });
 
