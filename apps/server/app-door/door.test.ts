@@ -117,6 +117,7 @@ describe("a bot's own limits", () => {
     const { call, ran } = world({ bot: { connectorTools: { notes: { tools: ["addNote"] } } }, full: true });
     expect(text(await call("notes", "find_note"))).toContain("may not use");
     expect(text(await call("notes", "addnote"))).toContain("no action");
+    expect(text(await call("slack", "get_channels"))).toContain("no access to Slack");
     expect(await call("notes", "addNote")).toMatchObject({ ok: true });
     expect(ran()).toEqual(["notes/addNote"]);
   });
@@ -300,6 +301,11 @@ describe("runs nobody watches", () => {
   });
 });
 
+it.each([["in a run nobody watches", { unattended: { mayDraft: () => false } }], ["in a conversation someone else drives", { outside: true }]])("%s nothing is looked up in an account while reading about an action", async (_where, setup) => {
+  const { door, turn } = world(setup);
+  expect(await door.choices(turn, { app: "slack", action: "send_channel_message" }, "channel")).toBe("This bot may not look that up.");
+});
+
 describe("a conversation someone else drives", () => {
   it("asks the owner about every call, reads and allowed sends too", async () => {
     const said: ("allow" | "deny")[] = ["allow", "deny", "deny"];
@@ -309,11 +315,6 @@ describe("a conversation someone else drives", () => {
     expect(await call("slack", "send_channel_message", { channel: "C1", text: "Hello" })).toMatchObject({ ok: false });
     expect(ran()).toEqual(["notes/find_note"]);
     expect(cards.map((card) => card.tool)).toEqual(["notes/find_note", "gmail/gmail_search_email", "slack/send_channel_message"]);
-  });
-
-  it("looks nothing up in an account while reading about an action", async () => {
-    const { door, turn } = world({ outside: true });
-    expect(await door.choices(turn, { app: "slack", action: "send_channel_message" }, "channel")).toBe("This bot may not look that up.");
   });
 });
 

@@ -7845,6 +7845,19 @@ describe("harness HTTP API", () => {
     }
   });
 
+  it("opens the way to connected apps only to the token of the apps bridge", async () => {
+    const bot = (await api("POST", "/api/bots")).body.bot;
+    try {
+      const listWith = async (kind: "agents" | "connectors" | "computer") => (await fetch(`${BASE}/api/internal/connectors/mcp`, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${await mintTestCapability(BASE, bot.id, bot.threadId, { kind })}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      })).status;
+      expect([await listWith("connectors"), await listWith("agents"), await listWith("computer")]).toEqual([200, 403, 403]);
+    } finally {
+      await api("DELETE", `/api/bots/${bot.id}`);
+    }
+  });
+
   it("does not run a slow call to an app after Connected apps is switched off", async () => {
     const bot = (await api("POST", "/api/bots")).body.bot;
     let held: Awaited<ReturnType<typeof delayedJsonBody>> | undefined;

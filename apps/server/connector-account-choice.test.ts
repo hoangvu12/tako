@@ -26,10 +26,10 @@ describe("account choices", () => {
   it("makes the first account connected the default, in place of one that is gone, and leaves it when a second one comes", () => {
     const dir = fresh();
     setAccountChoice({ slug: "gmail", accountId: "ca_before" }, dir);
-    keepDefaultAccount("gmail", [account("one"), account("events", "googlecalendar")], dir);
-    expect(readAccountChoices(dir).defaults).toEqual({ gmail: "one" });
+    for (const app of ["gmail", "googlecalendar"]) keepDefaultAccount(app, [account("one"), account("events", "googlecalendar")], dir);
+    expect(readAccountChoices(dir).defaults).toEqual({ gmail: "one", googlecalendar: "events" });
     keepDefaultAccount("gmail", [account("one"), account("two")], dir);
-    expect(readAccountChoices(dir).defaults).toEqual({ gmail: "one" });
+    expect(readAccountChoices(dir).defaults).toEqual({ gmail: "one", googlecalendar: "events" });
   });
 
   it("drops a default that is gone when several accounts are left, so nobody's mail goes out from a guessed one", () => {
