@@ -116,6 +116,7 @@ it.concurrent("shows the person where a question waits, and takes the asking bot
   expect(line.at).toMatchObject({ botId: press.id, threadId: half!.threadId });
   expect((await asked()).jobPart).toEqual({ id: line.id, part: "question" });
   bots.script(desk, { key: "size-tell", match: ["SIZE-TELL"], steps: [{ arguments: { job: line.id, message: "SIZE-TWO: two metres" } }], reply: "Told them." });
+  await soon(async () => [bots.ran("size-waits"), (await bots.tasks(desk))[0]!.busy ?? false]).toEqual([1, false]);
   await bots.say(desk, "SIZE-TELL");
   await soon(() => bots.answers(desk)).toEqual(["Printed two metres."]);
   expect(await states(desk)).toEqual({ Banner: "replied" });
