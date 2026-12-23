@@ -587,7 +587,6 @@ export function openCardRows(): Array<{ threadId: string; id: string; at: number
   ).all() as Array<{ threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }>;
 }
 
-/** Every request for an app or a key nobody has answered, whenever it was asked. */
 export function openAppAndKeyCards(): Array<{ threadId: string; id: string }> {
   const without = (...fields: string[]) => fields.map((field) => `coalesce(json_extract(json, '$.${field}'), 0) = 0`).join(" AND ");
   return db().prepare(

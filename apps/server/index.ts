@@ -610,7 +610,7 @@ if (existsSync(join(DATA_DIR, ".backups"))) {
   workspaceRestore = applyPendingWorkspaceRestore(DATA_DIR);
   if (!workspaceRestore.restored && !workspaceRestore.rolledBack) workspaceRestore = readLastWorkspaceRestore(DATA_DIR) ?? workspaceRestore;
 }
-const removedComposioServers = removeComposioData(DATA_DIR);
+const { removedServerUrls } = removeComposioData(DATA_DIR);
 const workspaceMaintenance = new WorkspaceBackupMaintenance();
 // Only after ensureDirs(), whose one-time legacy data-dir rename must not find ~/.duskbot already there.
 const ENVIRONMENT_ID = loadEnvironmentId(DATA_DIR);
@@ -10115,7 +10115,7 @@ const modelProviderRoutes = createModelProviderRoutes({
 const connectorSync = createConnectorSync({ dataDir: DATA_DIR, config: () => cfg, mcpConfig, mcpOAuth,
   place: { id: ENVIRONMENT_ID, label: (process.env.DUSK_ENVIRONMENT_LABEL?.trim() || hostname()).slice(0, 120).trim() || "Takodachi" } });
 connectorSyncRef = connectorSync;
-for (const url of removedComposioServers) connectorSync.removed(url);
+for (const url of removedServerUrls) connectorSync.removed(url);
 ROUTES.push(createConnectorSyncRoutes({ sync: connectorSync,
   owners: (auth) => ownHome.owner(auth) }));
 // a setting another place changed is saved as Settings saves one: through the same route, as this computer's own app

@@ -49,7 +49,6 @@ const FIELDS = [
 ] as const;
 /** An address: it follows the person unless one of their places reaches it only there (a gateway on this computer). */
 const ENDPOINTS = ["anthropic.url", "groq.url", "xai.url", "meta.url", "openaiCompat.url"] as const;
-/** The person's keys. */
 export const SYNCED_SECRETS = [
   ...CONFIG_SECRET_PATHS,
   "tts.deepgramKey", "tts.cartesiaKey", "tts.assemblyAiKey", "opencodeGo.providerKeys",

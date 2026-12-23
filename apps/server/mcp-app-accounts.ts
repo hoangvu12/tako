@@ -1,6 +1,3 @@
-// A vendor's own MCP server connected more than once, one entry per account of the person's ("notion", "notion-2"): a bot
-// mounts one of them, its own pick, else the app's default, else the first one added. The picks live with the
-// other apps' (connector-account-choice.ts) under the app's slug `mcp-<app id>`, with the entry's name as the account.
 import { remoteMcpAppFor } from "./remote-mcp-label.ts";
 
 type Choices = { defaults: Record<string, string>; bots: Record<string, Record<string, string>> };

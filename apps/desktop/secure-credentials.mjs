@@ -109,7 +109,6 @@ function writeConfig(configPath, config) {
 
 const RETIRED_CREDENTIALS = ["assemblyAiApiKey", "composioApiKey"];
 
-/** Removes saved keys nothing reads any more; returns the credentials to keep using. */
 export async function dropRetiredCredentials({ credentials, save, log }) {
   if (!RETIRED_CREDENTIALS.some((name) => Object.hasOwn(credentials, name))) return credentials;
   const kept = Object.fromEntries(Object.entries(credentials).filter(([name]) => !RETIRED_CREDENTIALS.includes(name)));

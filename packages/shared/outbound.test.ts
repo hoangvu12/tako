@@ -99,3 +99,11 @@ describe("normalizeOutboundPolicy", () => {
     expect(normalizeOutboundPolicy(null)).toBeNull();
   });
 });
+
+describe("effectiveOutboundPolicy", () => {
+  it("reads a Full access bot with no rule of its own as sending up to the default cap, as the harness does", () => {
+    expect(effectiveOutboundPolicy(undefined, true)).toEqual({ policy: "allow", dailyCap: OUTBOUND_DEFAULT_CAP });
+    expect(effectiveOutboundPolicy(undefined, false)).toEqual({ policy: "ask", dailyCap: OUTBOUND_DEFAULT_CAP });
+    expect(effectiveOutboundPolicy({ policy: "ask", dailyCap: 3 }, true)).toEqual({ policy: "ask", dailyCap: 3 });
+  });
+});

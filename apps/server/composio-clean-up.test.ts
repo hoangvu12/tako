@@ -38,7 +38,7 @@ function oldFolder(): void {
 it("removes what Composio left and keeps everything else in the same files", () => {
   oldFolder();
   const bots = readFileSync(path("bots.json"), "utf8");
-  expect(removeComposioData(dir)).toEqual([CONNECT]);
+  expect(removeComposioData(dir).removedServerUrls).toEqual([CONNECT]);
   expect(readJson("config.json")).toEqual(cleanSettings);
   expect(readJson("config.json.last-good")).toEqual(cleanSettings);
   expect(readFileSync(path("bots.json"), "utf8")).toBe(bots);
@@ -52,19 +52,21 @@ it("changes nothing at the next start, and removes what an old backup brings bac
   oldFolder();
   removeComposioData(dir);
   const after = contents();
-  expect(removeComposioData(dir)).toEqual([]);
+  expect(removeComposioData(dir).removedServerUrls).toEqual([]);
   expect(contents()).toEqual(after);
   writeFileSync(path("config.json"), JSON.stringify(oldSettings));
-  expect(removeComposioData(dir)).toEqual([CONNECT]);
+  expect(removeComposioData(dir).removedServerUrls).toEqual([CONNECT]);
   expect(readJson("config.json")).toEqual(cleanSettings);
 });
 
-it("creates nothing in a new folder and leaves settings it cannot read for the person to fix", () => {
-  expect(removeComposioData(dir)).toEqual([]);
+it("creates nothing in a new folder and rewrites no settings that are clean or can't be read", () => {
+  expect(removeComposioData(dir).removedServerUrls).toEqual([]);
   expect(readdirSync(dir)).toEqual([]);
-  writeFileSync(path("config.json"), '{"composio": {');
-  removeComposioData(dir);
-  expect(readFileSync(path("config.json"), "utf8")).toBe('{"composio": {');
+  for (const settings of ['{"composio": {', '{"language":"vi"}']) {
+    writeFileSync(path("config.json"), settings);
+    removeComposioData(dir);
+    expect(readFileSync(path("config.json"), "utf8")).toBe(settings);
+  }
   expect(existsSync(path("mcp-oauth.json"))).toBe(false);
 });
 

@@ -721,7 +721,7 @@ const useCloudComputer = () => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }> } | null)
     ?.mcpServers?.computer;
-  if (server?.url) return callMcpTool("computer", "get_screen_size", {});
+  if (server?.url) return streamMcpToolCall("computer", "get_screen_size", {});
   if (!server?.command) return;
   const scopedGate = server.env?.DUSK_CONTROL_URL && server.env?.DUSK_CONTROL_TOKEN;
   const harnessProxy = server.args?.at(-1) === "computer" && /harness-mcp-proxy/.test(server.args[0] ?? "");
@@ -811,8 +811,7 @@ const mcpToolCall = (serverName: string, name: string, input: Record<string, unk
   return result;
 };
 
-/** A tool of a launched MCP server, streamed as the turn's own call; null when this turn has no such server. */
-const callMcpTool = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
+const streamMcpToolCall = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> }> } | null)
     ?.mcpServers?.[serverName];
@@ -1357,7 +1356,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   let mcpAnswer: string | undefined;
   if (mcpTools) {
     for (const call of JSON.parse(mcpTools) as Array<{ server?: string; tool: string; arguments?: Record<string, unknown> }>) {
-      mcpAnswer = callMcpTool(call.server ?? "agents", call.tool, call.arguments ?? {})?.text;
+      mcpAnswer = streamMcpToolCall(call.server ?? "agents", call.tool, call.arguments ?? {})?.text;
     }
   }
 

@@ -19,8 +19,3 @@ export interface DirectoryApp {
 export interface DirectoryAnswer {
   apps: DirectoryApp[];
 }
-
-/** One key per real app across sources, so an app of the list and its maker's own server are one row. */
-export function directoryKey(name: string): string {
-  return name.toLowerCase().trim().replace(/\.(com|io|ai|app|dev|so|co)$/, "").replace(/[^a-z0-9]/g, "");
-}

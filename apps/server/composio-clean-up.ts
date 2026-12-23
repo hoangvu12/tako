@@ -33,9 +33,7 @@ function cleanConfig(file: string): string[] {
   return removed.map(([, server]) => String((server as JsonObject).url));
 }
 
-/** Removes what Composio left in the data folder and returns the addresses of its servers that were in the settings.
- * Safe at every start: an old backup can bring any of it back. */
-export function removeComposioData(dataDir: string): string[] {
+export function removeComposioData(dataDir: string): { removedServerUrls: string[] } {
   const config = join(dataDir, "config.json");
   const urls = new Set<string>();
   const attempt = (what: string, run: () => void) => {
@@ -48,5 +46,5 @@ export function removeComposioData(dataDir: string): string[] {
   for (const file of [config, lastGoodPath(config)]) attempt("its settings", () => { for (const url of cleanConfig(file)) urls.add(url); });
   attempt("its sign-in", () => new McpOAuthStore(join(dataDir, "mcp-oauth.json")).deleteWhere(isComposioUrl));
   for (const file of COMPOSIO_FILES) attempt(file, () => rmSync(join(dataDir, file), { force: true }));
-  return [...urls];
+  return { removedServerUrls: [...urls] };
 }

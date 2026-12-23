@@ -342,7 +342,6 @@ export class SavedSecretStore {
     this.write({ ...data, secrets });
   }
 
-  /** Removes the Composio key an earlier version kept here. */
   removeComposioKey(): void {
     if (!this.ready() || !existsSync(this.file)) return;
     try {

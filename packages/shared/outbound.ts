@@ -59,10 +59,6 @@ export const KNOWN_READ_SLUGS: ReadonlySet<string> = new Set([
   "GOOGLECALENDAR_LIST_CALENDARS",
 ]);
 
-/** The action part of a tool name, as upper-case word tokens. A saved
- * APP_ACTION name drops its app; an MCP server's mcp__server__action
- * drops its server, and a leading "<server>-" on the action (Notion's
- * notion-search); a bare built-in like Bash stays as it is. */
 function actionTokens(name: string): string[] {
   let action = name;
   if (name.startsWith("mcp__")) {
