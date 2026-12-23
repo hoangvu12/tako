@@ -262,6 +262,18 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     expect(await hooks(BOSS)).toContain(ids.hrHook);
     expect(await hooks(BOB)).not.toContain(ids.hrHook);
 
+    const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
+      method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY }, body: JSON.stringify({ botId: ids.hr, threadId: ids.hrThread }),
+    });
+    const recorded = await fetch(`${BASE}/api/internal/tracked-tasks`, {
+      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${(await minted.json() as { token: string }).token}` },
+      body: JSON.stringify({ fromBotId: ids.hr, fromThreadId: ids.hrThread, action: "create", tasks: [{ title: "Yearly pay review", body: "Ready to read" }] }),
+    });
+    expect(recorded.status, await recorded.text()).toBe(200);
+    const tasks = async (as: string) => JSON.stringify((await api("GET", "/api/tracked-tasks", undefined, as)).body);
+    expect(await tasks(BOSS)).toContain("Yearly pay review");
+    expect(await tasks(BOB)).not.toContain("Yearly pay review");
+
     const map = (await api("GET", "/api/team-map", undefined, BOB)).body;
     expect(JSON.stringify(map)).not.toContain(ids.hr);
   });

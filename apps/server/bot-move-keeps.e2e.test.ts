@@ -51,7 +51,7 @@ const capsOn = (server: LinkedServer) => ok(server, "PUT", "/api/usage/caps", { 
 async function kept(server: LinkedServer, bot: Bot) {
   const { limitMode, readsOtherChats, peers, suggestions } = await recordOn(server, bot);
   const { bots: picks } = await ok(server, "GET", "/api/connectors/account-choices", undefined, OWN_ONLY);
-  const tasks = (await ok(server, "GET", `/api/bots/${bot.id}/tracked-tasks`, undefined, OWN_ONLY)).tasks as any[];
+  const tasks = ((await ok(server, "GET", "/api/tracked-tasks", undefined, OWN_ONLY)).tasks as any[]).filter((task) => task.botId === bot.id);
   return {
     record: { limitMode, readsOtherChats, peers, suggestions },
     accounts: picks[bot.id],

@@ -10,8 +10,9 @@ export interface TrackedTaskView {
   originThreadId: string;
   /** The thread doing the work, once one started. */
   workerThreadId?: string;
-  links: Array<{ kind: "pr" | "url"; url: string; label?: string }>;
-  archived: boolean;
 }
+
+/** The body of a refused finish when the task is no longer waiting for review. */
+export interface NotForReview { error: string; notForReview: true }
 
 export const TRACKED_TASKS_FRAME = "trackedTasks";
