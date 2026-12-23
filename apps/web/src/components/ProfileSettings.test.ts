@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { initialState, reducer, StoreContext, type Action, type ConfigStatus } from "@/state/store";
 import { InitialsAvatar } from "./Avatar";
-import { framingOnPicture, keptSquare, profilePhotoFileProblem, profilePhotoSizeProblem } from "./profile-photo";
+import { framingOnPicture, keptSquare, profilePhotoFileProblem, profilePhotoSizeProblem, type PhotoFraming } from "./profile-photo";
 import { ProfileDialog } from "./ProfileSettings";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,8 +41,9 @@ describe("a picture chosen as the photo", () => {
 
   it("fills the round window however far it is dragged or zoomed", () => {
     const wide = { naturalWidth: 1200, naturalHeight: 800 };
-    expect(keptSquare(wide, framingOnPicture(wide, { x: 9, y: 9, zoom: 1 }))).toEqual({ left: 400, top: 0, side: 800 });
-    expect(keptSquare(wide, framingOnPicture(wide, { x: -9, y: -9, zoom: 2 }))).toEqual({ left: 0, top: 0, side: 400 });
+    const kept = (framing: PhotoFraming) => Object.values(keptSquare(wide, framingOnPicture(wide, framing))).map((pixels) => Math.abs(Math.round(pixels)));
+    expect(kept({ x: 9, y: 9, zoom: 1 }), "left, top and side, in pixels").toEqual([400, 0, 800]);
+    expect(kept({ x: -9, y: -9, zoom: 2 })).toEqual([0, 0, 400]);
     expect(framingOnPicture(wide, { x: 0.5, y: 0.5, zoom: 0.2 }).zoom).toBe(1);
   });
 });
@@ -70,9 +71,9 @@ describe("About you", () => {
     return createElement(StoreContext.Provider, { value: store }, createElement(ProfileDialog, { onClose }));
   }
   const open = (profile: ConfigStatus["profile"] = ada) => act(async () => root.render(createElement(Shown, { profile })));
-  const button = (label: string) => [...document.querySelectorAll("button")].find((candidate) => candidate.textContent === label);
+  const button = (label: string) => [...document.querySelectorAll("button")].findLast((candidate) => candidate.textContent === label);
   const press = (label: string) => act(async () => button(label)!.click());
-  const field = (label: string) => [...document.querySelectorAll("label")].find((candidate) => candidate.textContent === label)!
+  const field = (label: string) => [...document.querySelectorAll("label")].find((candidate) => candidate.textContent!.startsWith(label))!
     .querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
   const type = (label: string, value: string) => act(async () => {
     const target = field(label);

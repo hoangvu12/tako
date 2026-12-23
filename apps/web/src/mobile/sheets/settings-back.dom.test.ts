@@ -53,7 +53,7 @@ const openSettings = async () => {
   return onClose;
 };
 const press = async (label: string) => {
-  const button = [...document.querySelectorAll("button")].find((candidate) => candidate.textContent?.includes(label));
+  const button = [...document.querySelectorAll("button")].findLast((candidate) => candidate.textContent?.includes(label));
   await act(async () => { button!.click(); });
   await settle();
 };

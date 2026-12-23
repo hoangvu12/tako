@@ -48,7 +48,7 @@ function PhotoStep({ picture, framing, onFrame }: ProfilePhoto & { onFrame: (fra
     }),
     onZoomBy: zoomBy,
   });
-  const zoomButtonCls = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary enabled:hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40";
+  const zoomButtonCls = "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary enabled:hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 before:absolute before:-inset-2.5";
   return (
     <div className="mx-auto flex w-full max-w-[300px] flex-col gap-3.5">
       <div {...drag} data-photo-stage="" className="relative aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-[12px] bg-inset active:cursor-grabbing">
@@ -82,7 +82,7 @@ function PhotoPicker({ saved, chosen, onPick, onRemove, problem }: {
         {chosen
           ? <span className="relative block overflow-hidden rounded-full" style={{ width: FACE_SIZE, height: FACE_SIZE }}><FramedPicture {...chosen} span={1} /></span>
           : <ProfileFace face={personFace(saved)} initials={profileInitials(saved)} size={FACE_SIZE} />}
-        <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-app))] text-ink ring-3 ring-app"><Camera size={16} /></span>
+        <span aria-hidden="true" className={cn("absolute -bottom-0.5 -right-0.5 flex size-8 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--color-ink)_12%,var(--color-app))] text-ink ring-3", phoneApp() ? "ring-(--m-sheet-page)" : "ring-app")}><Camera size={16} /></span>
         <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label={t("settings.profile.avatar.choose")} className="sr-only" onChange={(event) => {
           const file = event.target.files?.[0];
           event.currentTarget.value = "";
@@ -90,7 +90,7 @@ function PhotoPicker({ saved, chosen, onPick, onRemove, problem }: {
         }} />
       </label>
       {(chosen || saved?.avatarUrl) && (
-        <button type="button" onClick={onRemove} className="h-6 cursor-pointer rounded-full px-2 text-[12px] leading-4 text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">{t("settings.profile.avatar.remove")}</button>
+        <button type="button" onClick={onRemove} className="relative h-6 cursor-pointer rounded-full px-2 before:absolute before:-inset-y-2.5 before:inset-x-0 text-[12px] leading-4 text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">{t("settings.profile.avatar.remove")}</button>
       )}
       {problem && <p role="alert" className="m-0 text-center text-[12px] leading-4 text-danger">{t(problem)}</p>}
     </div>
