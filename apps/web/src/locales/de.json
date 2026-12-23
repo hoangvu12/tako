@@ -7304,7 +7304,7 @@
   "tokenApps.addAnother": "Weiteres Konto hinzufügen",
   "tokenApps.free": "Kostenlos: läuft über dein eigenes Konto, ohne Limits von Takodachi.",
   "tokenApps.gmail.make": "App-Passwort erstellen",
-  "tokenApps.gmail.work": "Arbeits- und Schulkonten können keine App-Passwörter erstellen. Nutze unten einen anderen Weg.",
+  "tokenApps.gmail.work": "Arbeits- und Schulkonten können keine App-Passwörter erstellen. Melde dich stattdessen mit Google an.",
   "connectApps.way.appPassword": "App-Passwort",
   "connectApps.way.key": "Eigener Schlüssel",
   "tokenApps.gmail.description": "E-Mails lesen, durchsuchen und senden",

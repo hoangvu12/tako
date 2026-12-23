@@ -2169,6 +2169,7 @@
   "connectApps.homeOffline.short": "Home не в мережі",
   "connectApps.needsNothing": "Для {name} вхід не потрібен. Боти можуть користуватися ним одразу.",
   "connectApps.key.onComputer": "Підключіть {name} на комп'ютері. Тоді боти зможуть користуватися ним і тут.",
+  "tokenApps.gmail.work": "Робочі та навчальні облікові записи не можуть створювати паролі додатків. Натомість увійдіть через Google.",
   "connectApps.signIn.blocked": "Сторінку входу заблоковано. Відкрийте її знову.",
   "connectApps.signIn.expired": "Час на вхід минув. Спробуйте ще раз.",
   "connectApps.signIn.finish": "Завершіть вхід у {name} на сторінці, що відкрилася.",

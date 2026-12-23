@@ -3428,6 +3428,7 @@
   "connectApps.homeOffline.short": "Home çevrimdışı",
   "connectApps.needsNothing": "{name} giriş gerektirmez. Botların hemen kullanabilir.",
   "connectApps.key.onComputer": "{name} uygulamasını bilgisayarında bağla. Sonra botların burada da kullanabilir.",
+  "tokenApps.gmail.work": "İş ve okul hesapları uygulama şifresi oluşturamaz. Bunun yerine Google ile giriş yap.",
   "connectApps.signIn.blocked": "Giriş sayfası engellendi. Yeniden aç.",
   "connectApps.signIn.expired": "Giriş süresi doldu. Tekrar dene.",
   "connectApps.signIn.finish": "Açılan sayfada {name} girişini tamamla.",

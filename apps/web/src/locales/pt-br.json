@@ -4082,6 +4082,7 @@
   "connectApps.homeOffline.short": "O Home está offline",
   "connectApps.needsNothing": "{name} não precisa de login. Seus bots já podem usar.",
   "connectApps.key.onComputer": "Conecte {name} no seu computador. Depois seus bots também poderão usar aqui.",
+  "tokenApps.gmail.work": "Contas de trabalho e de escola não podem criar senhas de app. Entre com o Google.",
   "connectApps.signIn.blocked": "A página de login foi bloqueada. Abra de novo.",
   "connectApps.signIn.expired": "O tempo para entrar acabou. Tente de novo.",
   "connectApps.signIn.finish": "Termine de entrar em {name} na página que abriu.",

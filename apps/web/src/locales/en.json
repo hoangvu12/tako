@@ -8067,7 +8067,7 @@
   "tokenApps.addAnother": "Add another account",
   "tokenApps.free": "Free: it runs on your own account, with no limits from Takodachi.",
   "tokenApps.gmail.make": "Make an app password",
-  "tokenApps.gmail.work": "Work and school accounts can't make app passwords. Use another way below.",
+  "tokenApps.gmail.work": "Work and school accounts can't make app passwords. Sign in with Google instead.",
   "connectApps.way.appPassword": "App password",
   "connectApps.way.key": "Your own key",
   "tokenApps.gmail.description": "Read, search and send mail",

@@ -7203,7 +7203,7 @@
   "tokenApps.addAnother": "Añadir otra cuenta",
   "tokenApps.free": "Gratis: funciona con tu propia cuenta, sin límites de Takodachi.",
   "tokenApps.gmail.make": "Crear una contraseña de aplicación",
-  "tokenApps.gmail.work": "Las cuentas de trabajo y de centros educativos no pueden crear contraseñas de aplicación. Usa otra opción de abajo.",
+  "tokenApps.gmail.work": "Las cuentas de trabajo y de centros educativos no pueden crear contraseñas de aplicación. Inicia sesión con Google.",
   "connectApps.way.appPassword": "Contraseña de aplicación",
   "connectApps.way.key": "Tu propia clave",
   "tokenApps.gmail.description": "Lee, busca y envía correo",

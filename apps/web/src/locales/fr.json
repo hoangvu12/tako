@@ -1903,6 +1903,7 @@
   "connectApps.homeOffline.short": "Home est hors ligne",
   "connectApps.needsNothing": "{name} ne demande pas de connexion. Tes bots peuvent l'utiliser tout de suite.",
   "connectApps.key.onComputer": "Connecte {name} sur ton ordinateur. Tes bots pourront ensuite l'utiliser ici aussi.",
+  "tokenApps.gmail.work": "Les comptes professionnels et scolaires ne peuvent pas créer de mot de passe d'application. Connecte-toi plutôt avec Google.",
   "connectApps.signIn.blocked": "La page de connexion a été bloquée. Ouvre-la à nouveau.",
   "connectApps.signIn.expired": "Le temps de connexion est écoulé. Réessaie.",
   "connectApps.signIn.finish": "Termine la connexion à {name} sur la page qui s'est ouverte.",
