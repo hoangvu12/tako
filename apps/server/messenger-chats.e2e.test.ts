@@ -48,11 +48,12 @@ async function onTelegram(name: string) {
 }
 
 it("carries the owner's one chat between the app and Telegram, with late results, questions and a restart", async () => {
-  const { bots, bot: desk, write, got } = await onTelegram("Desk");
+  const { telegram, bots, bot: desk, write, got } = await onTelegram("Desk");
   const press = await bots.bot(desk.server, "Press");
   bots.script(desk,
     { key: "in-app", match: ["plan a trip to Porto"], reply: "Porto it is." },
     { key: "recall", match: ["what did I just ask?"], reply: "You asked for a trip to Porto." },
+    { key: "password", match: ["what is the shop password?"], reply: "It is heron-lantern-42, as you saved it." },
     { key: "job", match: ["ask Press for a flyer"], steps: [{ arguments: { bot_ids: [press.id], title: "Flyer", message: "FLYER: print it" } }], reply: "Asked Press." },
     { key: "job-done", match: ["Read it with assignment_status"], reply: "The flyer is printed." },
     { key: "back-in-app", match: ["is it sunny there?"], reply: "Mostly sunny." },
@@ -72,18 +73,23 @@ it("carries the owner's one chat between the app and Telegram, with late results
   const line = (await bots.messages(desk.server, desk.threadId)).find((row) => row.text === "what did I just ask?");
   expect(line).toMatchObject({ role: "user", via: "telegram" });
 
+  expect((await bots.api(desk.server, "POST", "logins", { site: "shop.example", username: "sid", password: "heron-lantern-42", bots: "all" })).status).toBe(201);
+  write("what is the shop password?");
+  await soon(got).toEqual(["You asked for a trip to Porto.", "It is ••••••, as you saved it."]);
+  telegram.calls.length = 0;
+
   write("ask Press for a flyer");
-  await soon(got).toEqual(["You asked for a trip to Porto.", "Asked Press."]);
+  await soon(got).toEqual(["Asked Press."]);
   bots.open("flyer");
-  await soon(got).toEqual(["You asked for a trip to Porto.", "Asked Press.", "The flyer is printed."]);
+  await soon(got).toEqual(["Asked Press.", "The flyer is printed."]);
 
   await bots.say(desk, "is it sunny there?");
   await soon(async () => (await bots.messages(desk.server, desk.threadId)).some((row) => row.text === "Mostly sunny.")).toEqual(true);
   await bots.settled(desk);
-  expect(got()).toHaveLength(3);
+  expect(got()).toHaveLength(2);
 
   write("write the invitation");
-  await soon(() => got()[3]).toEqual(expect.stringContaining("What should the first line say?"));
+  await soon(() => got()[2]).toEqual(expect.stringContaining("What should the first line say?"));
   write("Dear all, come and see us");
   await soon(() => got().at(-1)).toEqual("Invitation written.");
   const answered = bots.turns().find((turn) => turn.planKey === "question") as unknown as { approval: unknown };

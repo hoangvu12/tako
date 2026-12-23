@@ -14,6 +14,7 @@ import { createMessengerBridge, lastWroteFrom, type MessengerBridgeDeps, type Me
 import { createDiscordApi, createDiscordGateway, createDiscordTransport, deferDiscordChoice, readDiscordInteraction, readDiscordReaction, discordInviteUrl, discordMe, DiscordError, DISCORD_TOKEN, readDiscordMessage, type DiscordApi } from "./discord.ts";
 import { MessengerSecretStore, MessengerSecretsUnavailable, type MessengerLink } from "./secrets.ts";
 import { MessengerState } from "./state.ts";
+import { scrubHeldSecrets } from "../redact.ts";
 import { splitMessage } from "./text.ts";
 import { createTelegramApi, createTelegramPoller, createTelegramTransport, readTelegramUpdate, telegramMe, TelegramError, TELEGRAM_TOKEN, type TelegramApi } from "./telegram.ts";
 
@@ -72,6 +73,17 @@ const named = ({ id, name }: { id: string; name?: string }) => ({ id, ...(name ?
 const plainName = (name: string) => name.trim().replace(/^[@#]/, "").toLowerCase();
 const groupsIn = (link: MessengerLink) => link.allowed.filter((one) => one.kind === "chat");
 
+/** Security: a chat app keeps its history, so no secret this app holds goes out to one. */
+function hidingSecrets(transport: MessengerTransport): MessengerTransport {
+  return {
+    ...transport,
+    sendText: (botId, chatId, text, options) => transport.sendText(botId, chatId, scrubHeldSecrets(text), options),
+    sendFile: (botId, chatId, file) => transport.sendFile(botId, chatId, { ...file, name: scrubHeldSecrets(file.name) }),
+    sendChoices: (botId, chatId, text, buttons) => transport.sendChoices(botId, chatId, scrubHeldSecrets(text), buttons.map((button) => ({ ...button, label: scrubHeldSecrets(button.label) }))),
+    settleChoices: (botId, chatId, sentId, note, ack) => transport.settleChoices(botId, chatId, sentId, scrubHeldSecrets(note), ack && { ...ack, ...(ack.toast ? { toast: scrubHeldSecrets(ack.toast) } : {}) }),
+  };
+}
+
 export function createMessengerHost(deps: MessengerHostDeps) {
   const log = deps.log ?? ((line: string) => console.warn(`Chat apps: ${line}`));
   const env = deps.env ?? process.env;
@@ -86,8 +98,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   const link = (botId: string, platform: MessengerPlatform): MessengerLink | null => (secrets.ready() ? secrets.link(botId, platform) : null);
   const token = (platform: MessengerPlatform) => (botId: string) => link(botId, platform)?.token ?? null;
   const transports: Record<MessengerPlatform, MessengerTransport> = {
-    telegram: createTelegramTransport(telegram, token("telegram")),
-    discord: createDiscordTransport(discord, token("discord")),
+    telegram: hidingSecrets(createTelegramTransport(telegram, token("telegram"))),
+    discord: hidingSecrets(createDiscordTransport(discord, token("discord"))),
   };
 
   const bridge = createMessengerBridge({
