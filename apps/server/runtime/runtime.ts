@@ -7,7 +7,7 @@ import { composeEnvelope } from "./envelope.ts";
 import { askerCap, assignmentLevel } from "./level.ts";
 import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
-import { asking, awaited, childrenSince, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
+import { asking, asRead, awaited, childrenSince, endedBefore, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
   takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
 import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
   type EventKind, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
@@ -547,16 +547,22 @@ export class Runtime {
   changeTold(id: string, changeId: string): void {
     const n = this.store.get(id);
     if (!n?.changes) return;
-    n.changes = n.changes.map(c => c.id === changeId ? { id: c.id, text: "", read: true } : c);
+    n.changes = n.changes.map(c => c.id === changeId ? asRead(c) : c);
     this.store.update(n);
   }
 
-  stopTold(id: string): void {
+  stopTold(id: string, there?: AwayState): void {
     this.stopNotTold.delete(id);
     const n = this.store.get(id);
     if (!n?.stopNotTold) return;
     delete n.stopNotTold;
-    this.store.update(n);
+    if (!there || there.status === "cancelled") { this.store.update(n); return; }
+    const { status, outcome, outcomeDetail, result, output } = there;
+    Object.assign(n, { status, outcome, outcomeDetail, result, output });
+    delete n.stoppedBy;
+    this.store.update(n, { kind: "settled", at: this.clock.now(), detail: `${status} on its Device before the stop` });
+    this.safe("report", () => this.runner.report(n, n.parentId ? this.store.get(n.parentId) : undefined));
+    this.touch(n);
   }
 
   away(): Assignment[] {
@@ -789,7 +795,9 @@ export class Runtime {
     }
     delete n.helpers;
     newsRead(n);
-    n.changes = n.changes?.filter(c => c.read);
+    const late = unreadChanges(n);
+    if (late.length && status !== "cancelled") { n.result = `${n.result}\n\n${endedBefore(late)}`.trim(); delete n.statusOnly; }
+    n.changes = n.changes?.map(asRead);
     const kind: EventKind = status === "cancelled" ? "cancelled" : outcome === "refused" ? "refused" : "settled";
     const root = n.parentId ? this.store.get(n.rootId) : n;
     this.store.transaction(() => {

@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -241,6 +241,28 @@ it("gives a job, and what is added to it, once each when the other device's repl
   expect((await bots.messages(there, half!.threadId)).filter((row) => row.jobPart && !row.forModel).map((row) => row.jobPart!.part)).toEqual(["request", "change", "answer"]);
   expect([bots.ran("echo-cards"), (await bots.jobLines(press)).length]).toEqual([1, 1]);
   expect(readdirSync(join(there.dataDir, "workspaces", press.id, "from-bots"))).toEqual(["Cards"]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("ends a job the same way on both devices when a stop crosses the answer, and doesn't start the bot that asked", async () => {
+  const [desk, press] = await pair("Cross"), stamp = bots.file(press, "stamp.txt", "A round stamp.");
+  bots.script(desk, { key: "cross-go", match: ["CROSS-GO"], steps: [ask(press, "Stamp", "CROSS-STAMP: cut it")], reply: "Asked." }, { key: "cross-read", ...ended });
+  bots.script(press, { key: "cross-stamp", match: ["CROSS-STAMP"], steps: [{ tool: "attach_file", arguments: { path: stamp } }], readyFile: bots.gate("stamp-runs"), gateFile: bots.gate("stamp"), reply: "The stamp is cut." });
+  await bots.say(desk, "CROSS-GO");
+  await bots.reached("stamp-runs");
+  await soon(() => states(desk)).toEqual({ Stamp: "working" });
+  const hear = bots.wires[1]!.replaceAnswer((one) => one.route === "bot-job-state", { status: 504, error: "Too slow." });
+  bots.open("stamp");
+  await soon(() => states(press)).toEqual({ Stamp: "replied" });
+  expect((await bots.api(here, "POST", `bots/${desk.id}/bot-jobs/${await jobId(desk, "Stamp")}/stop`)).body).toEqual({ stopped: true });
+
+  await soon(() => states(desk)).toEqual({ Stamp: "replied" });
+  hear();
+  expect(await states(press)).toEqual({ Stamp: "replied" });
+  expect((await bots.messages(here, desk.threadId)).findLast((row) => row.jobPart?.part === "answer")!.text).toContain("The stamp is cut.");
+  expect(readFileSync(join(here.dataDir, "workspaces", desk.id, "from-bots", "Stamp", "stamp.txt"), "utf8")).toBe("A round stamp.");
+  await bots.settled(desk);
+  expect(bots.ran("cross-read")).toBe(0);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

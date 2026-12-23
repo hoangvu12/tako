@@ -25,8 +25,9 @@ write in it. It sends no notification of its own except for a card, and is never
 marked unread. Work an outside event started has a second conversation of the
 same pair.
 
-**A change** goes to the same job by its id, also while a subagent works on it. An
-ended job is done again as a new one.
+**A change** goes to the same job by its id, also while a subagent works on it. The
+answer names a change that came too late for it. An ended job is done again as a
+new one.
 
 **A longer job** is done by a subagent the working bot opens. The job stays open
 until the subagent has ended, and the answer is what the bot says after reading
@@ -43,8 +44,10 @@ bot's own copies in `from-bots/<job title>/`. A second job with the same title
 gets a folder of its own.
 
 **On another computer** the same job runs under the same id. When that computer is
-off the request waits, and the answer arrives once it is back. A bot can't move to
-another computer while a job to it or from it is open.
+off the request waits, and the answer arrives once it is back. A change or a stop is
+sent until that computer confirms it. A job that had already ended there when the
+stop arrived keeps that ending on both computers. A bot can't move to another
+computer while a job to it or from it is open.
 
 **After a restart** a turn that was cut runs again once, told to check what it did
 already, and shows "Resuming after a restart". Cut a second time, the job fails and

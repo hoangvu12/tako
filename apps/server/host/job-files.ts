@@ -10,6 +10,8 @@ import type { JobFile } from "../runtime/types.ts";
 import type { Message, Store } from "../store.ts";
 import { jobTitle, type JobLines } from "./job-lines.ts";
 
+export const RECEIVER_FETCHES_FILES_TIMEOUT_MS = 5 * 60_000;
+
 type ShownFile = Exclude<BotAttachment, { kind: "audio" }>;
 
 export interface JobFilesDeps {

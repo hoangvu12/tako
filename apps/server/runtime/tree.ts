@@ -51,6 +51,9 @@ export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResu
 export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h => h.owed);
 
 export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.inTurn && !c.read);
+export const asRead = ({ id }: Change): Change => ({ id, text: "", read: true });
+export const endedBefore = (changes: readonly Change[]): string =>
+  `(It had ended when ${changes.map(c => `"${c.text.slice(0, 120)}"`).join(" and ")} reached it. Send that again with this job's id if it still matters.)`;
 export const hasNews = (n: Assignment): boolean => unreadHelperResults(n).length > 0 || unreadChanges(n).length > 0;
 
 export function takeBackNews(n: Assignment): void {
@@ -59,7 +62,7 @@ export function takeBackNews(n: Assignment): void {
 
 export function newsRead(n: Assignment): void {
   for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.inTurn);
-  if (n.changes) n.changes = n.changes.map(c => c.inTurn ? { id: c.id, text: "", read: true } : c);
+  if (n.changes) n.changes = n.changes.map(c => c.inTurn ? asRead(c) : c);
 }
 
 export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean => a.parentId !== undefined || a.requester.device !== undefined;

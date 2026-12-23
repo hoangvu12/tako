@@ -293,9 +293,9 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.changeTold(id, changeId);
   }
 
-  stopTold(id: string): void {
+  stopTold(id: string, there?: AwayState): void {
     this.ready();
-    this.runtime.stopTold(id);
+    this.runtime.stopTold(id, there);
   }
 
   takeReport(id: string): string | undefined {

@@ -175,7 +175,7 @@ export interface Coordinator {
   mirror(id: string, state: AwayState): Promise<void>;
   awayState(id: string): AwayState | undefined;
   changeTold(id: string, changeId: string): void;
-  stopTold(id: string): void;
+  stopTold(id: string, there?: AwayState): void;
   status(id: string): StatusView | undefined;
   takeReport(id: string): string | undefined;
   submitOutput(id: string, json: string): string | undefined;

@@ -30,6 +30,8 @@ type Part = Extract<NonNullable<Message["jobPart"]>["part"], "request" | "change
 
 const ENDED: ReadonlySet<WireBotJob["state"]> = new Set(["replied", "failed", "withheld", "stopped"]);
 
+const hasEnded = (shown: WireBotJob, now: WireBotJob): boolean => ENDED.has(shown.state) && (shown.state !== "stopped" || now.state === "stopped");
+
 export const jobTitle = (job: Pick<HandoffView, "title" | "text">): string =>
   job.title ?? redactSecretsInText(job.text).replace(/\s+/g, " ").trim().slice(0, 60);
 
@@ -82,7 +84,7 @@ export function createJobLines(deps: JobLinesDeps) {
   function put(threadId: string, line: WireBotJob): boolean {
     const shown = store.messagesFor(threadId).findLast((row) => row.botJob?.id === line.id && row.botJob.side === line.side);
     if (!shown) store.appendMessage(threadId, { role: "bot", kind: "activity", botJob: line });
-    else if (ENDED.has(shown.botJob!.state) || JSON.stringify(shown.botJob) === JSON.stringify(line)) return false;
+    else if (hasEnded(shown.botJob!, line) || JSON.stringify(shown.botJob) === JSON.stringify(line)) return false;
     else store.patchMessage(threadId, shown.id, { botJob: line });
     return true;
   }
