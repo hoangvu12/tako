@@ -96,7 +96,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
             placeholder={t("keys.row.newKey")}
             aria-label={label}
           />
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ms-auto flex shrink-0 items-center gap-2">
             <button type="button" data-key-save className="ui-button ui-button-primary" disabled={!draft.trim() || busy} onClick={() => void save(draft)}>
               <SteadyLabel words={[t("common.checking"), t("common.save")]}>{busy ? t("common.checking") : t("common.save")}</SteadyLabel>
             </button>
