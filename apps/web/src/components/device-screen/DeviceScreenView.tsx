@@ -32,8 +32,8 @@ const CLOSED = {
   "no-answer": "deviceScreen.noAnswer",
 } as const;
 
-function statusOf(state: DeviceScreenState, name: string): string {
-  if (state.watching === "starting") return t("deviceScreen.starting");
+function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean): string {
+  if (!pictureShows) return t("deviceScreen.starting");
   if (state.refused) return t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name });
   if (state.control === "yes") return t("deviceScreen.controlling", { name });
   if (state.controlLost === "person") return t("deviceScreen.personThere", { name });
@@ -46,16 +46,16 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
   const visible = usePageVisible();
+  const live = state.watching;
   const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState<MediaStream | null>(null);
   const root = useRef<HTMLElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const typing = useRef<HTMLTextAreaElement>(null);
 
-  const shown = visible && (device.online || state.watching !== "no");
+  const shown = visible && (device.online || live);
   useEffect(() => (shown ? screen.show() : undefined), [screen, shown]);
   useEffect(() => { if (video.current) video.current.srcObject = state.stream; }, [state.stream]);
-  const live = state.watching !== "no";
   useEffect(() => { if (!live) setExpanded(false); }, [live]);
 
   const controlling = state.control === "yes";
@@ -99,7 +99,7 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
       className={cn("flex min-w-0 flex-col gap-2 text-ink", expanded && "fixed inset-0 z-50 bg-app p-2")}>
       {live && (
         <div data-device-screen-bar="" className="flex min-h-9 items-center gap-1.5">
-          <p role="status" className="m-0 min-w-0 flex-1 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary">{statusOf(state, device.name)}</p>
+          <p role="status" className="m-0 min-w-0 flex-1 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary">{statusOf(state, device.name, pictureShows)}</p>
           {controlling && (
             <>
               <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
