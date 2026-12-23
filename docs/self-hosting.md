@@ -417,8 +417,8 @@ computer?** flow above, and its bots stay where they are. Both sides need this
 release: an older server says to update it first.
 
 To move by hand instead, export a backup from this computer in **Settings →
-Backups → Export backup**, then import it on the server in **Settings → Backups
-→ Import backup**. API keys, engine sign-ins and paired devices stay where they
+Advanced → Backups → Export full backup**, then import it on the server in
+**Settings → Advanced → Backups → Import backup**. API keys, engine sign-ins and paired devices stay where they
 are on both sides; routines arrive paused. An older desktop app's **Copy this
 computer here** is answered with "Update dusk bot to bring your bots here by
 itself."
@@ -765,7 +765,7 @@ bot, which model and engine, tokens in and out, the cost the engine reported
 engine reports none), and who asked: the email a person signed in with, the
 device label otherwise, a routine, another bot, or this computer. No message
 text is stored. **Settings → Usage → History** shows a period grouped by bot,
-model, person, day or engine, and **Export CSV** downloads one line per turn.
+model, person, day or engine, and **Save as a spreadsheet** downloads one line per turn.
 Owners can read the same over the API:
 
 ```sh
@@ -921,7 +921,7 @@ With it on, on macOS or Linux, a command on the list that a grant was about
 to allow is denied instead. The bot is told why, the conversation shows
 `Blocked by the safety floor: …`, and the decision log gets an `auto-denied`
 row with source `safety-floor`. A card you answer yourself is not overridden:
-at "Ask for approval" the request still reaches you, and your Allow stands.
+at "Ask me first" the request still reaches you, and your Allow stands.
 
 A command the floor cannot read is not approved automatically either: one
 with a quote or heredoc that never closes, or longer than 32 KB. The request

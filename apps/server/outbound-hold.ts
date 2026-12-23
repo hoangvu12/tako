@@ -186,7 +186,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const allowance = outboundDailyCap(currentSender, fullAccess, opaque, ask);
       const { app, calls, summary } = outboundCard(outboundCalls);
       const capNote = (count: number, full: boolean) =>
-        `Takodachi did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at Full access" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
+        `Takodachi did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at “Just do it”" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
       if (allowance) {
         let today: number;
         try { today = outboundCounts.today(currentSender.id); }

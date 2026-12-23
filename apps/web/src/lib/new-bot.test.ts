@@ -139,7 +139,7 @@ describe("new bot", () => {
     const sent = await newBot(request);
     expect(calls.find((call) => call.method === "PATCH")!.body).toMatchObject({ approvalMode: "ask" });
     expect(sent.at(-1)).toEqual({ type: "notice", notice: { kind: "note", botName: null,
-      text: "Pixel will ask before acting. To let it act on this computer by itself, choose approve for me in its settings." } });
+      text: "Pixel will ask before acting. To let it act on this computer by itself, choose Decide for me in its settings." } });
   });
 
   it("from a paired device, sends one request and leaves the defaults to the host", async () => {

@@ -86,7 +86,7 @@ describe("autoVerdict", () => {
     }
   });
 
-  it("allows a web search under Approve for me, by the tool's bare name", () => {
+  it("allows a web search under Decide for me, by the tool's bare name", () => {
     for (const tool of ["WebSearch", "web_search", "mcp__claude__WebSearch", "search_web"]) {
       expect(autoVerdict("auto", tool), tool).toEqual({
         approve: `approved ${tool} (web search)`,
@@ -95,7 +95,7 @@ describe("autoVerdict", () => {
     }
   });
 
-  it("still cards a fetch, a bare search, and a command under Approve for me", () => {
+  it("still cards a fetch, a bare search, and a command under Decide for me", () => {
     for (const tool of ["WebFetch", "web_fetch", "fetch", "search", "Bash"]) {
       expect(autoVerdict("auto", tool), tool).toEqual({ approve: null, source: "native-approval" });
     }

@@ -3,29 +3,33 @@ import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
+import { finishedNotificationsEnabled, notificationSoundsEnabled, setFinishedNotifications, setNotificationSounds } from "@/lib/notification-preferences";
+import { chooseSound, chosenSound } from "@/lib/ui-sounds";
 import { NotificationRows } from "./NotificationSettingsRows";
-
-const fixture = vi.hoisted(() => ({ optedIn: true, setFinishedNotifications: vi.fn() }));
-vi.mock("@/lib/notification-preferences", () => ({
-  useNotificationSounds: () => true,
-  setNotificationSounds: vi.fn(),
-  useFinishedNotifications: () => fixture.optedIn,
-  setFinishedNotifications: fixture.setFinishedNotifications,
-}));
 
 let root: Root | undefined;
 let container: HTMLDivElement;
 let permission: NotificationPermission;
+let played: string[];
 const readPermission = vi.fn(() => permission);
 const requestPermission = vi.fn(async (): Promise<NotificationPermission> => "granted");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fixture.optedIn = true;
+  localStorage.clear();
+  setFinishedNotifications(true);
+  setNotificationSounds(true);
+  played = [];
   permission = "granted";
   setLocale("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("Notification", { get permission() { return readPermission(); }, requestPermission });
+  vi.stubGlobal("Audio", class {
+    src = "";
+    volume = 1;
+    pause() {}
+    async play() { played.push(this.src); }
+  });
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   container = document.createElement("div");
   document.body.append(container);
@@ -58,35 +62,35 @@ it.each(["visibilitychange", "focus"] as const)("follows a permission changed in
   expect(toggle().disabled).toBe(false);
   expect(toggle().getAttribute("aria-checked")).toBe("true");
   expect(requestPermission).not.toHaveBeenCalled();
-  expect(fixture.setFinishedNotifications).not.toHaveBeenCalled();
+  expect(finishedNotificationsEnabled()).toBe(true);
 });
 
 it("asks the browser only from the switch, and turns finished notices on once allowed", async () => {
   permission = "default";
-  fixture.optedIn = false;
+  setFinishedNotifications(false);
   await mount();
   expect(toggle().getAttribute("aria-checked")).toBe("false");
   expect(requestPermission).not.toHaveBeenCalled();
   await act(async () => toggle().click());
   expect(requestPermission).toHaveBeenCalledOnce();
-  expect(fixture.setFinishedNotifications).toHaveBeenCalledWith(true);
+  expect(finishedNotificationsEnabled()).toBe(true);
 
   requestPermission.mockResolvedValueOnce("denied");
-  fixture.setFinishedNotifications.mockClear();
+  setFinishedNotifications(false);
   permission = "default";
   await resume("focus");
   await act(async () => toggle().click());
-  expect(fixture.setFinishedNotifications).not.toHaveBeenCalled();
+  expect(finishedNotificationsEnabled()).toBe(false);
   expect(toggle().disabled).toBe(true);
 });
 
 it("keeps a muted device muted when permission is granted elsewhere, and toggles without asking once allowed", async () => {
-  fixture.optedIn = false;
+  setFinishedNotifications(false);
   await mount();
   expect(toggle().getAttribute("aria-checked")).toBe("false");
   await act(async () => toggle().click());
   expect(requestPermission).not.toHaveBeenCalled();
-  expect(fixture.setFinishedNotifications).toHaveBeenCalledWith(true);
+  expect(finishedNotificationsEnabled()).toBe(true);
 });
 
 it("ignores hidden pages and stops listening once unmounted", async () => {
@@ -104,32 +108,53 @@ it("ignores hidden pages and stops listening once unmounted", async () => {
   expect(readPermission).not.toHaveBeenCalled();
 });
 
-const soundSwitch = () => container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Play sound for notifications"]')!;
-const soundPicker = () => container.querySelector<HTMLElement>('[aria-label="Notification sound"]')!;
+const soundMenu = () => container.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Notification sound"]')!;
+const pickSound = async (name: string) => {
+  await act(async () => soundMenu().click());
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((entry) => entry.textContent === name)!;
+  await act(async () => option.click());
+};
 
-it("turns the sound rows off while this device may not show notifications, and back on once it may", async () => {
+it("turns the sound menu off while this device may not show notifications, and back on once it may", async () => {
   permission = "denied";
   await mount();
-  expect(soundSwitch().disabled).toBe(true);
-  expect(soundSwitch().getAttribute("aria-checked")).toBe("false");
-  expect(soundPicker().hasAttribute("disabled") || soundPicker().getAttribute("aria-disabled") === "true").toBe(true);
+  expect(soundMenu().disabled).toBe(true);
   expect(container.textContent).toContain("Sounds play only with notifications on this device.");
   permission = "granted";
   await resume("focus");
-  expect(soundSwitch().disabled).toBe(false);
-  expect(soundSwitch().getAttribute("aria-checked")).toBe("true");
-  expect(soundPicker().hasAttribute("disabled") || soundPicker().getAttribute("aria-disabled") === "true").toBe(false);
+  expect(soundMenu().disabled).toBe(false);
   expect(container.textContent).not.toContain("Sounds play only with notifications");
 });
 
-it("keeps the sound rows for approvals and questions while finished notices are off", async () => {
-  fixture.optedIn = false;
+it("keeps the sound menu for approvals and questions while finished notices are off", async () => {
+  setFinishedNotifications(false);
   await mount();
-  expect(soundSwitch().disabled).toBe(false);
+  expect(soundMenu().disabled).toBe(false);
+});
+
+it("silences notifications with None, and a sound picked after it turns them back on and is heard once", async () => {
+  chooseSound("chime-a");
+  await mount();
+  expect(soundMenu().textContent).toBe("Chime A");
+  await pickSound("None");
+  expect(soundMenu().textContent).toBe("None");
+  expect(notificationSoundsEnabled()).toBe(false);
+  expect(played).toEqual([]);
+  await pickSound("Tick");
+  expect(soundMenu().textContent).toBe("Tick");
+  expect(notificationSoundsEnabled()).toBe(true);
+  expect(chosenSound()).toBe("tick");
+  expect(played).toHaveLength(1);
+});
+
+it("reads None on a device that was muted with the old switch", async () => {
+  localStorage.setItem("dusk-notification-sounds", "0");
+  await mount();
+  expect(soundMenu().textContent).toBe("None");
 });
 
 it("shows this device's switch in the desktop app on a Mac", async () => {
   vi.stubGlobal("duskDesktop", { platform: "darwin" });
   await mount();
-  expect(container.querySelector('[role="switch"][aria-label="Notifications on this device"]')).not.toBeNull();
+  expect(container.querySelector('[role="switch"][aria-label="Tell me when a bot finishes"]')).not.toBeNull();
 });

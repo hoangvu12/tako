@@ -233,7 +233,7 @@ export function LanguageRow({ simple = false }: { simple?: boolean }) {
 export function SendKeyRow({ simple = false }: { simple?: boolean }) {
   const sendKey = useSendKey();
   return (
-    <SettingRow icon="keyboard" title={t("settings.sendKey.title")} subtitle={simple ? tOptional("settings.docs.sendKey.hint") : t("settings.sendKey.subtitle", { key: sendKeyLabel("mod-enter") })}>
+    <SettingRow icon="keyboard" title={t("settings.sendKey.title")} subtitle={simple ? tOptional("settings.docs.sendKey.hint", { key: sendKeyLabel("mod-enter") }) : t("settings.sendKey.subtitle", { key: sendKeyLabel("mod-enter") })}>
       <SettingsSelect
         variant="segmented"
         value={sendKey}

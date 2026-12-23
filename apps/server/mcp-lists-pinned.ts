@@ -1,24 +1,43 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 
-import { writeFileAtomic } from "./atomic.ts";
+import { readSavedStateOrEmpty, writeFileAtomic } from "./atomic.ts";
 import { mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
+import type { OwnMcpServers } from "./own-mcp-servers.ts";
 
 type ListedBot = { id: string; mcpServers?: string[] };
 type Pinned = { botId: string; mcpServers: string[] };
 
 const PINNED_FILE = "mcp-lists-pinned.json";
+const OLD_SWITCHES_FILE = "app-settings.json";
+const CLAUDE_CODE_MCP_PREFIX = "claude-code:";
 
-export function mcpListsToPin<Bot extends ListedBot>(bots: readonly Bot[], servers: Readonly<Record<string, unknown>> | undefined, claudeCode: readonly string[],
-  runsClaudeCode: (bot: Bot) => boolean): Pinned[] {
-  return bots.flatMap((bot) => {
-    const dusk = bot.mcpServers ?? Object.entries(servers ?? {}).flatMap(([name, raw]) => {
+export function mcpListsToPin(bots: readonly ListedBot[], servers: Readonly<Record<string, unknown>> | undefined): Pinned[] {
+  return bots.filter((bot) => !bot.mcpServers).map((bot) => ({
+    botId: bot.id,
+    mcpServers: Object.entries(servers ?? {}).flatMap(([name, raw]) => {
       const parsed = parseStoredMcpServer(name, raw);
       return parsed.ok && mcpServerServes(parsed.server, bot.id) ? [name] : [];
-    });
-    const listed = [...new Set([...dusk, ...(runsClaudeCode(bot) ? claudeCode : [])])];
-    return bot.mcpServers && listed.length === bot.mcpServers.length ? [] : [{ botId: bot.id, mcpServers: listed }];
+    }),
+  }));
+}
+
+export function claudeCodeListsConverted<Bot extends ListedBot>(bots: readonly Bot[], own: OwnMcpServers, listCoveredClaudeCode: (bot: Bot) => boolean): Array<Pinned & { mcpServersOff: string[] }> {
+  return bots.flatMap((bot) => {
+    if (!bot.mcpServers) return [];
+    const kept = bot.mcpServers.filter((name) => name.startsWith(CLAUDE_CODE_MCP_PREFIX));
+    if (!kept.length && !listCoveredClaudeCode(bot)) return [];
+    const off = own.entries.filter((entry) => entry.source === "claudeCode" && Object.hasOwn(own.servers, entry.name) && !kept.includes(`${CLAUDE_CODE_MCP_PREFIX}${entry.theirName}`));
+    return [{ botId: bot.id, mcpServers: bot.mcpServers.filter((name) => !kept.includes(name)), mcpServersOff: off.map((entry) => entry.name) }];
   });
+}
+
+export function retireClaudeCodeSwitch(dataDir: string, convert: (wasOn: boolean) => void): void {
+  const file = join(dataDir, OLD_SWITCHES_FILE);
+  const { claudeUserMcp, ...others } = readSavedStateOrEmpty(file, z.record(z.string(), z.unknown()), {});
+  convert(claudeUserMcp === true);
+  if (claudeUserMcp !== undefined) writeFileAtomic(file, `${JSON.stringify(others, null, 2)}\n`);
 }
 
 export function pinMcpListsOnce(dataDir: string, pinned: () => Pinned[], patch: (botId: string, mcpServers: string[]) => void): void {

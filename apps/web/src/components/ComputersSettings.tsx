@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { useComputers } from "@/lib/computers";
@@ -7,10 +7,11 @@ import { friendlyError } from "@/lib/plain-error";
 import { api } from "@/state/store";
 import type { ComputersView, NewComputer, SshLogin, WireComputer } from "../../../../packages/shared/computers";
 import { Segmented } from "./bot-panel/rows";
-import { FormDialog, FormField, NavRow, NoteRow } from "./ListRows";
+import { BotDesktopRow, useBotDesktops } from "./BotDesktopRows";
+import { FormDialog, FormField, ItemRow, NavRow, NoteRow } from "./ListRows";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { fieldLabelCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
-import { Laptop } from "../icons";
+import { Laptop, Plus } from "../icons";
 
 const POLL_MS = 3_000;
 const EMPTY: NewComputer = { kind: "ssh", login: "key", name: "", address: "", secret: "" };
@@ -20,6 +21,7 @@ const EMPTY_E2B: NewComputer = { kind: "e2b", name: "E2B", address: "", secret: 
 
 export function ComputersGroup() {
   const [computers, setComputers] = useComputers(POLL_MS);
+  const desktops = useBotDesktops();
   const [adding, setAdding] = useState<NewComputer | null>(null);
   const [removing, setRemoving] = useState<WireComputer | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,16 +54,29 @@ export function ComputersGroup() {
     onChange: (event: { target: { value: string } }) => setAdding({ ...(adding ?? EMPTY), [key]: event.target.value }),
   });
 
+  const aliases = new Set(computers.map((computer) => computer.alias));
+  const elsewhere = desktops.desktops.filter((desktop) => !aliases.has(desktop.vpsAlias));
   return (
     <SettingsGroup label={t("settings.computers.title")} hint={t("settings.computers.hint")} block="computers">
       <SettingsRows>
         {computers.map((computer) => (
-          <NavRow key={computer.id} data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address}
-            value={t("settings.computers.remove")} onClick={() => open({ removing: computer })} />
+          <Fragment key={computer.id}>
+            <ItemRow data-computer-row={computer.id} icon={Laptop} title={computer.name} hint={computer.address === computer.name ? undefined : computer.address}>
+              <button type="button" className="ui-button" aria-label={t("vm.desktop.removeNamed", { name: computer.name })} onClick={() => open({ removing: computer })}>{t("settings.computers.remove")}</button>
+            </ItemRow>
+            {desktops.desktops.filter((desktop) => desktop.vpsAlias === computer.alias).map((desktop) => <BotDesktopRow key={desktop.name} desktop={desktop} on={desktops} />)}
+          </Fragment>
         ))}
-        {!computers.length && <NoteRow>{t("settings.computers.empty")}</NoteRow>}
-        <NavRow data-panel-action="add-computer" title={t("settings.computers.add")} onClick={() => open({ adding: EMPTY })} />
-        <NavRow data-panel-action="add-e2b" title={t("settings.computers.addE2b")} hint={t("settings.computers.e2bHint")} onClick={() => open({ adding: EMPTY_E2B })} />
+        {elsewhere.map((desktop) => <BotDesktopRow key={`${desktop.vpsAlias}:${desktop.name}`} desktop={desktop} on={desktops} where={desktop.vpsAlias} />)}
+        {desktops.problem && (
+          <ItemRow title={desktops.problem} tone="warn">
+            <button type="button" className="ui-button" onClick={() => void desktops.read()}>{t("vm.refresh")}</button>
+          </ItemRow>
+        )}
+        {desktops.error && <NoteRow tone="danger">{desktops.error}</NoteRow>}
+        {!computers.length && !elsewhere.length && <NoteRow>{t("settings.computers.empty")}</NoteRow>}
+        <NavRow data-panel-action="add-computer" icon={Plus} title={t("settings.computers.add")} onClick={() => open({ adding: EMPTY })} />
+        <NavRow data-panel-action="add-e2b" icon={Plus} title={t("settings.computers.addE2b")} hint={t("settings.computers.e2bHint")} onClick={() => open({ adding: EMPTY_E2B })} />
       </SettingsRows>
       <AnimatePresence>
         {adding?.kind === "e2b" && (

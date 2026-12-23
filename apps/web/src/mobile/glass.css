@@ -153,7 +153,7 @@ html[data-mobile-glass] .dusk-mobile :is(.mobile-switch, button[role="switch"]:n
   scale: 1;
   transition: translate .4s var(--m-glass-spring), scale .22s var(--m-ease-out), background-color .16s ease, box-shadow .16s ease;
 }
-html[data-mobile-glass] .dusk-mobile button[role="switch"]:not(.mobile-row) > span { translate: 0 0; background-color: #fff; }
+html[data-mobile-glass] .dusk-mobile button[role="switch"]:not(.mobile-row) > span { translate: 0 0; }
 html[data-mobile-glass] .dusk-mobile :is(.mobile-switch[data-on], button[role="switch"]:not(.mobile-row)[aria-checked="true"]) > span { translate: 20px 0; }
 html[data-mobile-glass] .dusk-mobile [role="switch"]:active:not(:disabled) .mobile-switch > span,
 html[data-mobile-glass] .dusk-mobile button[role="switch"]:not(.mobile-row):active:not(:disabled) > span {

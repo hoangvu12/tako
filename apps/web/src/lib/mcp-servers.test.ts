@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { OtherDeviceContext, type OtherDevice } from "./other-device";
-import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, updateMcpServers, useMcpServers } from "./mcp-servers";
+import { mcpServersForBot, mcpServersOfBot, updateMcpServers, useMcpServers } from "./mcp-servers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -30,20 +30,6 @@ describe("mcpServersForBot", () => {
     expect(mcpServersForBot(owned, undefined, "ingo").map((s) => s.name)).toEqual(["notes", "linear", "blender"]);
     expect(mcpServersForBot(owned, ["blender"], "pepe")).toEqual([]);
     expect(mcpServersOfBot(owned, "pepe").map((s) => s.name)).toEqual(["notes", "linear", "off"]);
-  });
-});
-
-describe("the person's Claude Code servers", () => {
-  const all = [{ name: "notes", enabled: true }];
-  const instances = [{ instanceId: "claude", driverKind: "claudeAgent" }, { instanceId: "codex", driverKind: "codex" }];
-  const pool = ["claude-code:github"];
-
-  it("join the switches of a bot on Claude Code only, shown by their own names", () => {
-    const rows = mcpServersOfBot(all, "b1", claudeCodeFor(pool, instances, { modelSelection: { instanceId: "claude" } }));
-    expect(rows.map(mcpServerLabel)).toEqual(["notes", "github"]);
-    expect(mcpServersForBot(rows, ["claude-code:github"], "b1").map((server) => server.name)).toEqual(["claude-code:github"]);
-    expect(mcpServersForBot(rows, undefined, "b1").map((server) => server.name)).toEqual(["notes", "claude-code:github"]);
-    expect(claudeCodeFor(pool, instances, { modelSelection: { instanceId: "codex" } })).toEqual([]);
   });
 });
 
@@ -96,11 +82,12 @@ describe("the tool servers a screen shows", () => {
     expect(screen.now).toMatchObject({ servers: [changed], error: false });
   });
 
-  it("keep the person's Claude Code servers when a save replaces the others", async () => {
+  it("keep the ones from the person's AI apps when a save replaces the others", async () => {
+    const own = [{ name: "github", source: "claudeCode" }];
     const screen = await open();
-    await asks[0]!.answer({ servers: [notes], claudeCode: ["claude-code:github"] });
+    await asks[0]!.answer({ servers: [notes], own });
     act(() => updateMcpServers([changed]));
-    expect(screen.now).toMatchObject({ servers: [changed], claudeCode: ["claude-code:github"] });
+    expect(screen.now).toMatchObject({ servers: [changed], own });
   });
 
   it("stay on screen when a read fails, and a retry clears the error", async () => {

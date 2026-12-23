@@ -61,7 +61,7 @@ describe("every pairing code waits for the presence check", () => {
       .filter((file) => readFileSync(new URL(file, root), "utf8").includes("<PairingQr "))
       .map((file) => file.replace(/^components[\\/]/, "").split("\\").join("/"))
       .sort();
-    expect(drawing).toEqual(["MobilePairingCard.tsx", "PhoneSetupFlow.tsx", "ServerPairingCard.tsx"]);
+    expect(drawing).toEqual(["MobilePairingCard.tsx", "PhoneSetupFlow.tsx"]);
     const library = (readdirSync(root, { recursive: true }) as string[])
       .filter((file) => file.endsWith(".tsx") && !file.startsWith("mobile"))
       .filter((file) => readFileSync(new URL(file, root), "utf8").includes('"qrcode.react"'));

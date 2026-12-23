@@ -624,7 +624,7 @@ export function PhoneSetupFlowView({ controller }: { controller: PhoneSetupContr
     return (
       <>
         <FlowRow icon={Zap} title={t("settings.w6.phone.title")} detail={phoneAccessStatus(c.state)}>
-          <button type="button" data-phone-pairing-action onClick={c.start} disabled={!c.state || c.busy} className="ui-button">
+          <button type="button" onClick={c.start} disabled={!c.state || c.busy} className="ui-button">
             {c.state?.devices.length ? t("settings.w6.phone.pairAnother") : t("settings.w6.phone.pair")}
           </button>
         </FlowRow>

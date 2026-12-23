@@ -2,7 +2,7 @@ import { LockKeyhole } from "../../icons";
 import type { FormEvent } from "react";
 
 import { t } from "@/lib/i18n";
-import { rowButtonCls, rowPrimaryCls } from "../ui/GrokDialog";
+import { mdSecondaryCls, mdPrimaryCls } from "../ui/GrokDialog";
 
 /**
  * A site's HTTP sign-in (basic or digest), which a page cannot draw itself. Security: the password goes only to that
@@ -29,8 +29,8 @@ export function AuthPrompt({ origin, realm, onAnswer }: {
       <input name="username" aria-label={t("browser.auth.username")} autoComplete="off" spellCheck={false} maxLength={1024} placeholder={t("browser.auth.username")} className="h-8 rounded-lg bg-ink/[0.05] px-3 text-[13px] text-ink outline-none transition-[background-color] duration-[120ms] placeholder:text-ink/40 focus:bg-ink/[0.08]" />
       <input name="password" type="password" aria-label={t("logins.password")} autoComplete="new-password" maxLength={1024} placeholder={t("logins.password")} className="h-8 rounded-lg bg-ink/[0.05] px-3 text-[13px] text-ink outline-none transition-[background-color] duration-[120ms] placeholder:text-ink/40 focus:bg-ink/[0.08]" />
       <div className="flex justify-end gap-2 pt-1">
-        <button type="button" onClick={() => onAnswer(null)} className={rowButtonCls}>{t("common.cancel")}</button>
-        <button type="submit" className={rowPrimaryCls}>{t("accounts.signIn")}</button>
+        <button type="button" onClick={() => onAnswer(null)} className={mdSecondaryCls}>{t("common.cancel")}</button>
+        <button type="submit" className={mdPrimaryCls}>{t("accounts.signIn")}</button>
       </div>
     </form>
   );

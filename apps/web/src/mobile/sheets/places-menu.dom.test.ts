@@ -17,10 +17,6 @@ vi.mock("@/state/store", async (original) => ({
   }),
 }));
 
-vi.mock("../consent/AiConsent", () => ({
-  useAiConsent: () => null,
-}));
-
 import { SettingsSheet } from "./SettingsSheet";
 
 const record = (id: string, label: string, extra: Partial<MobileConnectionRecord> = {}): MobileConnectionRecord => ({

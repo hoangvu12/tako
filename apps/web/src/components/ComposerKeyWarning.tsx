@@ -91,7 +91,7 @@ export function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, 
             aria-invalid={nameWrong || undefined} aria-describedby={nameWrong ? ruleId : undefined}
             onChange={(event) => { setName(event.target.value); setNameWrong(false); }} className={textFieldCls} />
         </FormField>
-        {nameWrong && <p id={ruleId} role="alert" className="m-0 px-3 text-[12px] leading-4 text-danger">{t("composer.vault.nameRule")}</p>}
+        {nameWrong && <p id={ruleId} role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{t("composer.vault.nameRule")}</p>}
       </form>
     </GrokDialog>
   );

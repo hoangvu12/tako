@@ -1,6 +1,7 @@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
+import { phoneApp } from "@/lib/store-app";
+import { useBotMcpServers } from "@/lib/own-mcp-servers";
 import { useStore, type Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../../../../packages/shared/connector-scopes";
 import { ConnectorGrantPage, ConnectorGrantRows, GRANT_PAGE } from "../../bot-settings/ConnectorGrantRows";
@@ -8,14 +9,11 @@ import { useToolSelection } from "../../bot-settings/ToolSelectionCard";
 import { useBotApps } from "../../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { openKeySettings } from "../../keys/key-focus";
-import { Card, NavRow, NoteRow, pillCls, rowCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
-import { RowIconButton } from "../../ui/GrokDialog";
+import { Card, NavRow, NoteRow, pillCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
 import { FieldCard, sheetAreaCls } from "./sheet-kit";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-/** The bot's apps and tools as rows; app limits, MCP servers, a custom selection and always-allowed tools each open their
- * own page. */
 export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const sub = useSubPage();
   // the page on top: in Settings a sheet's pages stack under Settings' own, so the first of them is not always the one shown
@@ -28,8 +26,7 @@ export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
     case "apps": return <AppLimitsPage bot={bot} derived={derived} apps={apps} />;
     case "grants": return <ConnectorGrantRows bot={bot} patch={derived.patch} slugs={grantSlugs} />;
     case "servers": return <ServersPage bot={bot} patch={derived.patch} />;
-    case "selection": return <SelectionPage bot={bot} selection={selection} />;
-    case "always": return <AlwaysPage bot={bot} patch={derived.patch} />;
+    case "selection": return <SelectionPage bot={bot} selection={selection} grok={derived.engine?.driverKind === "grokAgent"} />;
   }
   return (
     <>
@@ -133,69 +130,55 @@ function AppLimitsPage({ bot, derived, apps }: { bot: Bot; derived: Derived; app
 
 function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; selection: Selection }) {
   const { open } = useSubPage();
-  const { state } = useStore();
-  const { servers: all, claudeCode, error } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
-  const mounted = servers ? mcpServersForBot(servers, bot.mcpServers, bot.id).length : 0;
-  const always = bot.alwaysAllow?.length ?? 0;
+  const { servers, error } = useBotMcpServers(bot, derived.patch);
   const busy = Boolean(bot.busy);
   const serversValue = error ? t("botPanel.sheet.serversError") : servers === null ? t("botPanel.ui.mcpLoading")
-    : servers.length === 0 ? t("botPanel.ui.sheetRowsNoServers") : t("sheet.rows.serversOn", { on: mounted, count: servers.length });
+    : servers.length === 0 ? t("botPanel.ui.sheetRowsNoServers") : t("sheet.rows.serversOn", { on: servers.filter((server) => server.on).length, count: servers.length });
 
   return (
     <Card label={t("botPanel.ui.sheetRowsTools")} footnote={busy ? t("botAccess.tools.busy") : undefined} data-sheet-group="tools">
       <NavRow data-sheet-row="servers" title={t("connectors.tab.mcp")} value={serversValue} onClick={() => open("servers", t("connectors.tab.mcp"))} />
-      <SelectionRow bot={bot} selection={selection} />
-      {selection.fields.custom && (
-        <NavRow data-sheet-row="selection" title={t("botPanel.ui.botAccessToolsCustom")} value={selection.saving ? t("botPanel.ui.botAccessToolsSaving") : selection.status} onClick={() => open("selection", t("botPanel.ui.botAccessToolsCustom"))} />
-      )}
-      <ResearchRow bot={bot} patch={derived.patch} />
       <NavRow
-        data-sheet-row="always"
-        title={t("botPanel.ui.botAccessAlwaysTitle")}
-        value={always ? String(always) : t("botPanel.sheet.nothingYet")}
-        onClick={() => open("always", t("botPanel.ui.botAccessAlwaysTitle"))}
+        data-sheet-row="selection"
+        title={t("botPanel.sheet.toolsRow")}
+        hint={selection.saved.ok ? undefined : selection.status}
+        value={t(bot.toolScope === undefined ? "botPanel.sheet.toolsAll" : "botPanel.sheet.toolsCustom")}
+        onClick={() => open("selection", t("botPanel.sheet.toolsRow"))}
       />
+      <ResearchRow bot={bot} patch={derived.patch} />
     </Card>
   );
 }
 
-/** All tools or a custom selection: choosing Custom opens the lists to fill in. */
-function SelectionRow({ bot, selection }: { bot: Bot; selection: Selection }) {
-  const { at, open } = useSubPage();
-  const { saved, fields, saving, status, change, clear } = selection;
-  return (
-    <SelectRow
-      data-sheet-row="tool-selection"
-      title={t("botPanel.sheet.toolsRow")}
-      hint={!saved.ok ? status : saving && !fields.custom ? t("botPanel.ui.botAccessToolsSaving") : undefined}
-      label={t("botPanel.ui.botAccessToolsTitle")}
-      disabled={saving || Boolean(bot.busy)}
-      value={fields.custom ? "custom" : "all"}
-      options={[{ value: "all", label: t("botPanel.sheet.toolsAll") }, { value: "custom", label: t("botPanel.sheet.toolsCustom") }]}
-      onChange={(value) => {
-        if (value === "all") { void clear(); return; }
-        change({ custom: true, onlyListed: true });
-        if (at !== "selection") open("selection", t("botPanel.ui.botAccessToolsCustom"));
-      }}
-    />
-  );
-}
-
-function SelectionPage({ bot, selection }: { bot: Bot; selection: Selection }) {
-  const { draft, fields, parsed, support, unavailable, saving, error, change, save, example, status, empty } = selection;
+function SelectionPage({ bot, selection, grok }: { bot: Bot; selection: Selection; grok: boolean }) {
+  const { saved, draft, fields, parsed, support, unavailable, saving, error, change, clear, save, example, status, empty } = selection;
   const locked = saving || Boolean(bot.busy);
   return (
     <>
-      <Card footnote={bot.busy ? t("botAccess.tools.busy") : undefined} data-sheet-group="tools">
-        <SelectionRow bot={bot} selection={selection} />
+      <Card footnote={t(bot.busy ? "botAccess.tools.busy" : "botAccess.tools.description")} data-sheet-group="tools">
+        <SelectRow
+          data-sheet-row="tool-selection"
+          title={t("botPanel.sheet.toolsRow")}
+          hint={!saved.ok ? status : saving && !fields.custom ? t("botPanel.ui.botAccessToolsSaving") : undefined}
+          label={t("botPanel.ui.botAccessToolsTitle")}
+          disabled={locked}
+          value={fields.custom ? "custom" : "all"}
+          options={[{ value: "all", label: t("botPanel.sheet.toolsAll") }, { value: "custom", label: t("botPanel.sheet.toolsCustom") }]}
+          onChange={(value) => (value === "all" ? void clear() : change({ custom: true, onlyListed: true }))}
+        />
         {fields.custom && (
           <SwitchRow title={t("botPanel.ui.botAccessToolsOnlyListed")} checked={fields.onlyListed} disabled={locked} onChange={() => change({ onlyListed: !fields.onlyListed })} />
         )}
       </Card>
       {fields.custom && (
         <>
-          <FieldCard label={t("botPanel.ui.botAccessToolsAllow")}>
+          <FieldCard
+            label={t("botPanel.ui.botAccessToolsAllow")}
+            footnote={<>
+              <span className="block">{t("botAccess.tools.syntax")}</span>
+              {grok && <span className="block">{t("botAccess.tools.grok")}</span>}
+            </>}
+          >
             <textarea
               aria-label={t("botPanel.ui.botAccessToolsAllow")}
               disabled={locked || !fields.onlyListed}
@@ -219,7 +202,7 @@ function SelectionPage({ bot, selection }: { bot: Bot; selection: Selection }) {
               className={sheetAreaCls}
             />
           </FieldCard>
-          <div className="-mt-2.5 flex items-center justify-end gap-3 px-3">
+          <div className={cn("-mt-2.5 flex items-center justify-end gap-3", phoneApp() ? "px-4" : "px-3.5")}>
             <span role="status" className="mr-auto min-w-0 truncate text-[12px] leading-4 tracking-[0.01em] text-ink-secondary">{saving ? t("botPanel.ui.botAccessToolsSaving") : status}</span>
             <button type="button" aria-label={t("botPanel.ui.botAccessToolsSave")} disabled={locked || !draft || !parsed.ok} onClick={() => void save()} className={pillCls}>
               {t("botPanel.sheet.save")}
@@ -240,40 +223,31 @@ function SelectionPage({ bot, selection }: { bot: Bot; selection: Selection }) {
 }
 
 function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
-  const { state, dispatch } = useStore();
-  const { servers: all, claudeCode, error, refresh } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
-  const mounted = new Set((servers ? mcpServersForBot(servers, bot.mcpServers, bot.id) : []).map((server) => server.name));
-  const usesAll = bot.mcpServers == null;
-  const busy = Boolean(bot.busy);
-  const toggle = (name: string) => {
-    if (!servers || busy || error) return;
-    const current = usesAll ? servers.filter((server) => server.enabled).map((server) => server.name) : [...(bot.mcpServers ?? [])];
-    patch({ mcpServers: current.includes(name) ? current.filter((item) => item !== name) : [...current, name] });
-  };
+  const { dispatch } = useStore();
+  const { servers, error, refresh, locked, usesAll, useAll, alsoStartedByItsAi } = useBotMcpServers(bot, patch);
 
   return (
     <>
-      <Card footnote={busy ? t("botPanel.sheet.busy") : undefined} data-sheet-group="mcp">
+      <Card footnote={bot.busy ? t("botPanel.sheet.busy") : alsoStartedByItsAi} data-sheet-group="mcp">
         {error && <NavRow drill={false} title={t("botPanel.sheet.serversError")} value={t("botPanel.ui.connectorsActionRetry")} onClick={() => void refresh()} />}
         {servers === null ? !error && <NoteRow>{t("botPanel.ui.mcpLoading")}</NoteRow>
           : servers.length === 0 ? <NoteRow>{t("botPanel.sheet.noServers")}</NoteRow>
             : servers.map((server) => (
               <SwitchRow
                 key={server.name}
-                title={mcpServerLabel(server)}
-                hint={server.claudeCode ? t("botAccess.mcpClaudeCode") : !server.enabled ? t("botPanel.sheet.serverOff") : server.offFor?.includes(bot.id) ? t("botPanel.sheet.serverOffHere") : undefined}
-                label={t("botPanel.ui.botAccessMcpAllow", { name: mcpServerLabel(server) })}
-                checked={mounted.has(server.name)}
-                disabled={!server.enabled || busy || Boolean(error)}
-                onChange={() => toggle(server.name)}
+                title={server.name}
+                hint={server.ownHint ?? (!server.added?.enabled ? t("botPanel.sheet.serverOff") : server.added.offFor?.includes(bot.id) ? t("botPanel.sheet.serverOffHere") : undefined)}
+                label={t("botPanel.ui.botAccessMcpAllow", { name: server.name })}
+                checked={server.on}
+                disabled={server.locked}
+                onChange={server.toggle}
               />
             ))}
       </Card>
       <Card>
         <NavRow data-sheet-row="add-server" aria-label={t("botPanel.ui.botAccessMcpAdd")} title={t("botPanel.sheet.addServer")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "mcp" })} />
         {servers && servers.length > 0 && !usesAll && (
-          <NavRow drill={false} data-sheet-row="use-all" disabled={busy || Boolean(error)} title={t("botPanel.sheet.useAll")} onClick={() => patch({ mcpServers: null })} />
+          <NavRow drill={false} data-sheet-row="use-all" disabled={locked} title={t("botPanel.sheet.useAll")} onClick={useAll} />
         )}
       </Card>
     </>
@@ -282,33 +256,19 @@ function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
 
 function ResearchRow({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   const { state, dispatch } = useStore();
-  const available = state.config?.treg?.configured === true;
+  const hasKey = state.config?.treg?.configured === true;
   const on = bot.xResearch !== false;
-  if (!available) {
-    return <NavRow data-sheet-row="research" title={t("botPanel.sheet.researchRow")} value={t("botPanel.sheet.researchKey")} onClick={() => dispatch(openKeySettings("treg"))} />;
-  }
   return (
-    <SwitchRow
-      data-sheet-row="research"
-      title={t("botPanel.sheet.researchRow")}
-      label={t("botPanel.ui.researchSwitch")}
-      checked={on}
-      onChange={() => patch({ xResearch: !on })}
-    />
-  );
-}
-
-function AlwaysPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
-  const entries = bot.alwaysAllow ?? [];
-  return (
-    <Card footnote={t("botAccess.always.description")} data-sheet-group="always">
-      {entries.length === 0 && <NoteRow>{t("botAccess.always.empty")}</NoteRow>}
-      {entries.map((entry) => (
-        <div key={entry} className={cn(rowCls, "group/row py-0.5 pr-0.5")}>
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px] leading-4 text-ink">{entry}</span>
-          <RowIconButton reveal icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
-        </div>
-      ))}
-    </Card>
+    <>
+      <SwitchRow
+        data-sheet-row="research"
+        title={t("botPanel.sheet.researchRow")}
+        hint={hasKey ? undefined : t("botPanel.sheet.researchOnlyX")}
+        label={t("botPanel.ui.researchSwitch")}
+        checked={on}
+        onChange={() => patch({ xResearch: !on })}
+      />
+      {!hasKey && !phoneApp() && <NavRow data-sheet-row="research-key" title={t("botPanel.sheet.addKey")} onClick={() => dispatch(openKeySettings("treg"))} />}
+    </>
   );
 }

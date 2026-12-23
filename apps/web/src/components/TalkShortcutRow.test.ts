@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { TalkShortcutState } from "../../../desktop/talk-shortcut.mjs";
 import { setLocale } from "@/lib/i18n";
-import { TalkShortcutRow, talkShortcutKeywords } from "./TalkShortcutRow";
+import { TalkShortcutRow } from "./TalkShortcutRow";
 
 const KEYS: TalkShortcutState["keys"] = [
   { id: "ctrl-opt-space", label: "⌃⌥Space" },
@@ -20,6 +20,7 @@ let root: Root;
 const settle = async () => { for (let i = 0; i < 3; i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); }); };
 const show = async () => { await act(async () => { root.render(createElement(TalkShortcutRow)); }); await settle(); };
 const toggle = () => host.querySelector<HTMLButtonElement>('button[aria-label="Talk to Takodachi from any app"]')!;
+const keyMenu = () => host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
 const click = async (element: HTMLElement) => { await act(async () => { element.click(); }); await settle(); };
 
 beforeEach(() => {
@@ -55,19 +56,20 @@ describe("TalkShortcutRow", () => {
     expect(host.textContent).toBe("");
   });
 
-  it("shows the switch on with the key in its subtitle, and turns it off", async () => {
+  it("shows the switch on with the key in its subtitle, and turns it off, keeping the key's row in place but closed", async () => {
     await show();
+    expect(keyMenu().disabled).toBe(false);
     expect(host.textContent).toContain("Talk to Takodachi from any app");
     expect(host.textContent).toContain("Hold ⌃⌥Space, speak, let go");
     await click(toggle());
     expect(bridge.set).toHaveBeenCalledWith({ enabled: false });
     expect(toggle().getAttribute("aria-checked")).toBe("false");
-    expect(host.querySelector('[role="combobox"]')).toBeNull();
+    expect(keyMenu().disabled).toBe(true);
   });
 
   it("changes the key and says so", async () => {
     await show();
-    await click(host.querySelector<HTMLButtonElement>('[role="combobox"]')!);
+    await click(keyMenu());
     const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((element) => element.textContent === "⌃⇧Space")!;
     await click(option);
     expect(bridge.set).toHaveBeenCalledWith({ key: "ctrl-shift-space" });
@@ -105,14 +107,6 @@ describe("TalkShortcutRow", () => {
     await settle();
     expect(toggle().getAttribute("aria-busy")).toBeNull();
     expect(toggle().disabled).toBe(false);
-  });
-
-  it("is found by search only where the row can show: the Mac app's own page", () => {
-    const mac = { platform: "darwin", talkShortcut: bridge } as unknown as Window["duskDesktop"];
-    expect(talkShortcutKeywords(mac)).toContain("hold to talk");
-    expect(talkShortcutKeywords({ platform: "win32", talkShortcut: bridge } as unknown as Window["duskDesktop"])).toEqual([]);
-    expect(talkShortcutKeywords({ platform: "darwin" } as unknown as Window["duskDesktop"])).toEqual([]);
-    expect(talkShortcutKeywords(undefined)).toEqual([]);
   });
 
   it("says when another app holds the key", async () => {

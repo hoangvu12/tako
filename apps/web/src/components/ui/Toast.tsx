@@ -10,7 +10,7 @@ import { isGlassDark, safeInsetPx, useGlassPill } from "@/mobile/native-glass";
 import { PHONE_FEEL } from "@/mobile/phone-feel";
 import { PlatformContext } from "@/mobile/platform";
 import { Icon } from "../Icon";
-import { smallButtonCls } from "./GrokDialog";
+import { rowButtonCls } from "./GrokDialog";
 
 /** Grok's bot-action toast timing: a plain line passes in 5s, one carrying Undo stays 12s. */
 export const TOAST_MS = 5_000;
@@ -114,7 +114,7 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
         <Icon name={error ? "exclamation-circle" : "check"} size={13} />
       </span>
       <span data-toast-text="" className="min-w-0 flex-1 break-words">{text}</span>
-      {action && <button type="button" disabled={action.disabled} onClick={action.onClick} className={smallButtonCls}>{action.label}</button>}
+      {action && <button type="button" disabled={action.disabled} onClick={action.onClick} className={rowButtonCls}>{action.label}</button>}
       <button type="button" aria-label={t("chat.error.dismiss")} onClick={onDone} className="ui-toast-close">
         <Icon name="close" size={12} />
       </button>

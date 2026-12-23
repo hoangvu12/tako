@@ -20,7 +20,6 @@ export const importNoteSchema = z.object({
   /** Open threads and recurring tasks kept in the first bot's memory. */
   threads: count,
   skills: count,
-  tools: count,
   routines: count,
   /** Apps whose standing instructions were kept in the first bot's memory. */
   instructions: z.array(name(60)).max(12).default([]),

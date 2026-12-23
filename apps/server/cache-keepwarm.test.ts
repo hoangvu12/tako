@@ -14,7 +14,6 @@ import {
   type KeepWarmPingResult,
   type KeepWarmTarget,
 } from "./cache-keepwarm.ts";
-import { cacheKeepWarmSettings, parseConfigPatch } from "./config.ts";
 
 const MIN = 60_000;
 const T: KeepWarmTarget = { threadId: "t1", botId: "b1", instanceId: "claude" };
@@ -217,15 +216,5 @@ describe("cache keep-warm", () => {
     await h.advance(60 * MIN);
     expect(h.pings).toEqual([]);
     expect(h.holds).toEqual([expect.any(Number), null]);
-  });
-});
-
-describe("keep-warm setting", () => {
-  it("is off with a 3h window by default and validates a patch", () => {
-    expect(cacheKeepWarmSettings({})).toEqual({ enabled: false, windowMinutes: 180 });
-    expect(cacheKeepWarmSettings({ cacheKeepWarm: { enabled: true, windowMinutes: 360 } })).toEqual({ enabled: true, windowMinutes: 360 });
-    expect(parseConfigPatch({ cacheKeepWarm: { enabled: true, windowMinutes: 180 } })).toEqual({ cacheKeepWarm: { enabled: true, windowMinutes: 180 } });
-    expect(() => parseConfigPatch({ cacheKeepWarm: { enabled: true, windowMinutes: 5 } })).toThrow();
-    expect(() => parseConfigPatch({ cacheKeepWarm: { enabled: "yes" } })).toThrow();
   });
 });

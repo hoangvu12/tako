@@ -114,6 +114,8 @@ export interface MobilePushRegistration {
   previewKey?: string;
   /** FCM only: the app draws its own notifications, so its pushes are data-only and reach it while it is closed. */
   draws?: boolean;
+  /** `false`: no push when a bot finishes; questions and problems still come. A server that keeps this answers `finished`. */
+  finished?: false;
 }
 
 const B64URL = /^[A-Za-z0-9_-]+$/;

@@ -5,7 +5,8 @@ import { t } from "@/lib/i18n";
 import { api } from "@/state/store";
 import type { ImportableSkill } from "../../../../../packages/shared/app-skills";
 import { byApp, FoundSkills, importLabel, importSkills, SEARCH_FROM, SkillAppLabel, useTicked } from "../skills/ImportSkills";
-import { matchesSearch, NoMatches, SearchSkills } from "../skills/parts";
+import { matchesSearch, NoMatches } from "../skills/parts";
+import { SearchField } from "../ui/SearchField";
 import { PRIMARY, QUIET, StepFrame } from "./FunnelSteps";
 import { TourTako } from "./TourTakos";
 
@@ -56,7 +57,7 @@ export function SkillsStep({ skills, botId, onNext }: { skills: readonly Importa
         <button type="button" onClick={onNext} className={cn(QUIET, imported && "invisible")}>{t("notice.notNow")}</button>
       </>}>
       <div className="flex w-full max-w-[480px] flex-col gap-2 text-start">
-        {many && <SearchSkills value={query} onChange={setQuery} label={t("funnel.skills.search", { count: skills.length })} />}
+        {many && <SearchField value={query} onChange={setQuery} label={t("funnel.skills.search", { count: skills.length })} />}
         <div className={cn("flex flex-col gap-[22px] overflow-y-auto pb-9 pt-2.5 [mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)] [scrollbar-width:none]", many ? "h-[max(190px,calc(100dvh-488px))]" : "max-h-[max(190px,calc(100dvh-488px))]")}>
           {!many ? <FoundSkills skills={[...most, ...rest]} ticked={ticked} /> : <>
             {mostShown.length > 0 && <FoundSkills label={t("funnel.skills.most")} skills={mostShown} ticked={ticked} />}

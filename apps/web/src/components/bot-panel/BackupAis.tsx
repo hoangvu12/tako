@@ -193,9 +193,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
                 if (!next.delete(instance.instanceId)) next.add(instance.instanceId);
                 return next;
               })}
-              onSetUp={manage}
               onCheckAgain={checkAgain}
-              onMore={manage}
             />
           </div>
         </SheetPush>

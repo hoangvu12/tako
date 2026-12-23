@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { NOT_PAIRED, type MobileDeviceAdoptRequest, type MobilePushRegistration, type PushTestResponse } from "../../../../../packages/shared/mobile-link";
+import { NOT_PAIRED, type MobileConnectionRecord, type MobileDeviceAdoptRequest, type MobilePushRegistration, type PushTestResponse } from "../../../../../packages/shared/mobile-link";
+import { finishedNotificationsEnabled, setFinishedNotifications } from "@/lib/notification-preferences";
 import type { MobilePlatform } from "../platform";
+import { askPlace } from "./ask-place";
 import { createConnectionStore } from "./connections";
 import { installId } from "./pair";
 
@@ -89,6 +91,10 @@ async function stillRegistered(sent: MobilePushRegistration): Promise<boolean> {
   }
 }
 
+const pushKey = (recordId: string) => `dusk.mobile.push.${recordId}`;
+
+const keptFinished = (body: MobilePushRegistration, answer: { finished?: unknown } | null) => body.finished !== false || answer?.finished === false;
+
 /** `prompt`: the system may ask the person now (they just did something a notification follows up on); without it a
  * phone that was never asked registers nothing, so the app never asks at launch. The system is never asked on a place
  * that cannot send this phone a push. */
@@ -108,20 +114,44 @@ export function registerPushForConnection(platform: MobilePlatform, { prompt = f
       ...(registration.platform === "apns" ? { environment: import.meta.env.DEV ? "sandbox" : "production" } : {}),
       ...(previewKey ? { previewKey } : {}),
       ...(registration.platform === "fcm" && platform.pushDraws ? { draws: true } : {}),
+      ...(finishedNotificationsEnabled() ? {} : { finished: false }),
     };
     const value = JSON.stringify(body);
-    const key = `dusk.mobile.push.${active.record.id}`;
+    const key = pushKey(active.record.id);
     if (!again && await platform.prefs.get(key) === value && await stillRegistered(body)) return;
     if ((await createConnectionStore(platform).active())?.record.id !== active.record.id) return;
     const response = await fetch("/api/mobile/push", { method: "PUT", headers: { "Content-Type": "application/json" }, body: value, signal: AbortSignal.timeout(15_000) });
-    const answer = await response.json().catch(() => null) as { delivering?: unknown } | null;
+    const answer = await response.json().catch(() => null) as { delivering?: unknown; finished?: unknown } | null;
     if (response.ok) {
       setDelivering(typeof answer?.delivering === "boolean" ? answer.delivering : null);
-      await platform.prefs.set(key, value);
+      if (keptFinished(body, answer)) await platform.prefs.set(key, value);
     }
   })().catch(() => {}).finally(() => pending.delete(platform));
   pending.set(platform, { work, prompt });
   return work;
+}
+
+export async function chooseFinishedPushes(platform: MobilePlatform, on: boolean): Promise<boolean> {
+  setFinishedNotifications(on);
+  await pending.get(platform)?.work;
+  await registerPushForConnection(platform, { again: true });
+  const store = createConnectionStore(platform);
+  const active = await store.active();
+  const saved = active && await platform.prefs.get(pushKey(active.record.id));
+  if (!saved || ((JSON.parse(saved) as MobilePushRegistration).finished !== false) !== on) {
+    setFinishedNotifications(!on);
+    return false;
+  }
+  for (const record of await store.list()) {
+    if (record.id !== active.record.id && await platform.prefs.get(pushKey(record.id))) void tellPlace(platform, record, saved);
+  }
+  return true;
+}
+
+async function tellPlace(platform: MobilePlatform, record: MobileConnectionRecord, registration: string) {
+  const response = await askPlace(platform, record, "/api/mobile/push", { method: "PUT", body: registration });
+  const answer = await response?.json().catch(() => null) as { finished?: unknown } | null | undefined;
+  if (response?.ok && keptFinished(JSON.parse(registration), answer ?? null)) await platform.prefs.set(pushKey(record.id), registration);
 }
 
 export type PushTestResult = "sent" | "not-registered" | "not-paired" | "undeliverable" | "failed";

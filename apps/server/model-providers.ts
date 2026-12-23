@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  MODEL_PROVIDERS, modelProvider, providerBaseUrl, requiredFields,
+  KEYLESS_SERVER_PLACEHOLDER_KEY, MODEL_PROVIDERS, modelProvider, providerBaseUrl, requiredFields,
   type ModelProviderDef, type ProviderFieldId,
 } from "../../packages/shared/model-providers.ts";
 import type { SearchGroup, SearchModel } from "../../packages/shared/model-search.ts";
@@ -175,9 +175,6 @@ export interface ConnectInput {
   proven?: string;
 }
 
-/** What a placeholder key says to a local server that takes none. */
-const NO_KEY = "local";
-
 /** The instance a connection becomes, saved on the server that handles the request. */
 export function buildConnection(def: ModelProviderDef, input: ConnectInput): { instanceId: string; entry: InstanceConfig } | { error: string } {
   const missing = requiredFields(def).find((field) => !input.fields?.[field.id]?.trim());
@@ -214,7 +211,7 @@ export function buildConnection(def: ModelProviderDef, input: ConnectInput): { i
     entry: {
       driver: "openai-compat", displayName, access: def.local || def.section === "custom" ? "custom" : "api",
       config: {
-        key: key || NO_KEY, url: baseUrl,
+        key: key || KEYLESS_SERVER_PLACEHOLDER_KEY, url: baseUrl,
         ...(models.length ? { managedModels: models } : input.proven ? { model: input.proven.slice(0, 200) } : {}),
         ...(def.id === "openai" ? { catalog: "openai" } : def.id === "lmstudio" ? { catalog: "lmstudio" } : {}),
       },

@@ -21,8 +21,8 @@ const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the surfaces gallery: set DUSK_UI_E2E=1 for isolated browser qualification");
 
 const SETTINGS: AppSettingsSection[] = [
-  "general", "appearance", "looks", "bots", "engines", "connections", "apps", "computer", "logins", "usage", "people", "botAccess",
-  "activity", "backups", "skills", "import", "updates", "texting", "permissions", "advanced", "data", "builder", "about", "transfer",
+  "general", "appearance", "looks", "engines", "connections", "apps", "computer", "logins", "usage", "people",
+  "backups", "skills", "import", "updates", "texting", "advanced", "builder", "about", "transfer",
   "experimental", "companion", "remote", "desktopWorkspaces", "organization",
 ];
 const PANEL: BotSettingsSection[] = [
@@ -132,7 +132,6 @@ const SMALL: Record<string, { open: string | null; run?: string; ready?: string;
   "panel-avatar": { open: `{ type: "toggleSettings", open: true, section: "overview", botId: window.__surfaceGallery.botId }`, ...click("[data-panel-avatar]"), scope: "#root" },
   "settings-select": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[data-settings-select="theme"]'), scope: POPOVER },
   "settings-sending": { open: `{ type: "toggleAppSettings", open: true, section: "general" }`, ...click('[data-settings-select][aria-label="Sending while a bot works"]'), scope: POPOVER },
-  "place-add": { open: `{ type: "toggleAppSettings", open: true, section: "computer" }`, ...click('[data-settings-open="add-workspace"]'), scope: "[role=dialog]" },
   "tooltip-mic": { open: SELECT, hover: "[data-voice-mic]", scope: ".ui-tooltip" },
   "toast-done": { open: SELECT, query: "card=toast-done", scope: ".ui-toast" },
   "toast-error": { open: SELECT, query: "card=toast-error", scope: ".ui-toast" },

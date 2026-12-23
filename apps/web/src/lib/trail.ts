@@ -6,7 +6,6 @@ import { en, type LocaleKey } from "@/locales";
 import { activeLocale, t } from "@/lib/i18n";
 
 export const TRAIL_HEADER = "x-dusk-trail";
-export const TRAIL_EXPORT_PREVIEW_KEY = "settings.usageLog.preview";
 
 type Value = string | number | boolean | null | undefined | { [key: string]: string | number | boolean | null | undefined };
 export type TrailFields = Record<string, Value>;
@@ -155,13 +154,13 @@ export function trailNavigation(page: string, fields: TrailFields = {}): void {
   trail("ui.nav", { page, ...fields });
 }
 
-/** Support and Settings > advanced: the scrubbed usage log, saved where the person picks, then offered to support */
-export async function exportUsageLog(from: string): Promise<{ saved: boolean } | null> {
-  const desktop = bridge();
-  if (!desktop) return null;
-  trail("ui.export", { from });
+export function canSaveLogs(): boolean {
+  return Boolean(globalThis.window?.duskDesktop?.exportDiagnostics);
+}
+
+export async function saveLogs(): Promise<string | null> {
   flush();
-  return desktop.exportUsageLog();
+  return await window.duskDesktop?.exportDiagnostics?.() ?? null;
 }
 
 // ---- requests and screens ----

@@ -49,7 +49,7 @@ export const savedHome = (dataDir: string): string | null => load(join(dataDir, 
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; tookOver?(previousHome: string): Promise<void>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean } {
+export function startHome(deps: { dataDir: string; link: DeviceLink; docs: SharedDoc[]; planFor(home: string): Promise<PlannedHome>; now?(): number }): { routes: RouteHandler; state(): HomeState; home(): string | null; chosenAt(): number; approval(): Approval; holdsForHome(): boolean } {
   const { link, docs } = deps;
   const now = deps.now ?? Date.now;
   const file = join(deps.dataDir, "home.json");
@@ -97,7 +97,6 @@ export function startHome(deps: { dataDir: string; link: DeviceLink; docs: Share
           console.warn(`home: could not take ${doc.name} from the previous Home: ${(error as Error).message}`);
         }
       }
-      await deps.tookOver?.(previous);
     }
     notice();
     save();

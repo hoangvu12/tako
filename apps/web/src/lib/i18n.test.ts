@@ -87,7 +87,7 @@ describe("t", () => {
   it("ships translated model and trusted-access help for threads", () => {
     for (const [code, pack] of Object.entries(locales)) {
       if (code === "en") continue;
-      for (const key of ["model.threadBusy", "model.chooseThreadHint", "approvalMode.threadTrustedNotice"] as const) {
+      for (const key of ["model.threadBusy", "model.chooseThreadHint"] as const) {
         expect(pack[key], `${code}: ${key}`).toBeTruthy();
         expect(pack[key], `${code}: ${key}`).not.toBe(en[key]);
       }
@@ -104,10 +104,10 @@ describe("t", () => {
   });
 
   it("overlays a partial pack and falls back to English for missing keys", () => {
-    locales["zz"] = { "vm.setup.start": "Starten" };
+    locales["zz"] = { "vm.vps.remove": "Starten" };
     try {
       expect(setLocale("zz")).toBe("zz");
-      expect(t("vm.setup.start")).toBe("Starten");
+      expect(t("vm.vps.remove")).toBe("Starten");
       expect(t("engines.local")).toBe("Local");
     } finally {
       delete locales["zz"];

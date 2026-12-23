@@ -6,7 +6,7 @@ while the bot is working (see below). Each level is one of the
 provider's own permission modes, passed through. A native tool request that
 reaches you is one the provider left for you. dusk bot only answers from an
 explicit grant: Full Access, a saved exact command or MCP read-shaped tool,
-the narrow built-in web-search allowance under Approve for me, an app tool that
+the narrow built-in web-search allowance under Decide for me, an app tool that
 only reads, or a bot reading its own files. In Full Access, dusk bot also applies its own configuration tools
 without another approval.
 
@@ -42,10 +42,10 @@ from the operator's dedicated policy.
 
 | Level | Behavior |
 | --- | --- |
-| **Ask for approval** | Requests approval for commands, file changes and app actions that write, send or delete, the way the provider's supervised mode does. Reading never asks. |
-| **Auto-accept edits** | Approves file edits automatically; other actions can still require approval. Offered where the provider has such a mode (Claude, Grok, Antigravity). |
-| **Approve for me** | Uses the provider's automatic review on Codex, Claude, Cursor, and Grok to approve routine actions and ask about others. Providers without an equivalent fall back to asking. |
-| **Full access** | Enables the provider's permissive mode for commands, edits, and selected-computer actions, including potentially destructive or sensitive work. Residual native permission prompts are answered for you. dusk bot profile changes, routine actions, team setup, bot deletion, and enabled skill authoring apply without a second approval. A bot set to **Ask before contacting other bots** still asks you before each new contact, as **Ask every time** does for sending. Sends through connected apps (email, messages, posts, payments) follow the bot's Sending on your behalf setting: Ask every time requires consent, and Allow a daily amount consumes the configured cap. Apps outside the bot's connected-app scope are still refused. Work handed on with `coordinate_bots` uses the receiving bot's setting, never the sender's — except from a Chief of Staff, whose level flows down (below). Actual questions and missing credentials still need your input. |
+| **Ask me first** (`ask`) | Requests approval for commands, file changes and app actions that write, send or delete, the way the provider's supervised mode does. Reading never asks. |
+| **Auto-accept edits** (`edits`) | Approves file edits automatically; other actions can still require approval. Offered where the provider has such a mode (Claude, Grok, Antigravity). |
+| **Decide for me** (`auto`) | Uses the provider's automatic review on Codex, Claude, Cursor, and Grok to approve routine actions and ask about others. Providers without an equivalent fall back to asking. |
+| **Just do it** (`full`, "Full access" on this page) | Enables the provider's permissive mode for commands, edits, and selected-computer actions, including potentially destructive or sensitive work. Residual native permission prompts are answered for you. dusk bot profile changes, routine actions, team setup, bot deletion, and enabled skill authoring apply without a second approval. A bot set to **Ask before contacting other bots** still asks you before each new contact, as **Ask every time** does for sending. Sends through connected apps (email, messages, posts, payments) follow the bot's Sending on your behalf setting: Ask every time requires consent, and Allow a daily amount consumes the configured cap. Apps outside the bot's connected-app scope are still refused. Work handed on with `coordinate_bots` uses the receiving bot's setting, never the sender's — except from a Chief of Staff, whose level flows down (below). Actual questions and missing credentials still need your input. |
 | **Custom (`config.toml`)** | Codex only. dusk bot reads and reapplies the effective approval and sandbox settings from your Codex configuration. |
 
 Full access applies the moment you pick it: no confirmation dialog, no second
@@ -77,7 +77,7 @@ that reaches depends on who runs the tools:
   its mode when the turn started and keeps it to the end of the turn. A
   permission request it still sends is answered at the new level, so raising
   to Full access applies to the next request. Lowering from Full access, and
-  moving between Ask, Auto-accept edits and Approve for me, applies from the
+  moving between Ask, Auto-accept edits and Decide for me, applies from the
   next turn.
 - **Agents whose requests dusk bot answers** (OpenCode, Cline, Kimi, Hermes, custom
   ACP agents, Pi's computer-control confirms): every request reaches dusk bot, so
@@ -145,7 +145,7 @@ Teammates start at Full access like every bot, but a person may have set one
 lower, and switching each thread a Chief opens back up by hand was where a
 team's owner spent their day. So **a Chief of Staff's level flows down**. A
 job it gives another bot with `coordinate_bots` runs at the level of the Chief
-conversation it came from: Auto-accept edits, Approve for me, or Full access.
+conversation it came from: Auto-accept edits, Decide for me, or Full access.
 The conversation between the two bots keeps its own level. It flows down every
 hop, not just the first: when Ada, working for Clive, hands part of it to Bea,
 Bea's work runs at Clive's level too. Each hand-off looks up its chain to the
@@ -205,7 +205,7 @@ Claude Code 2.1.266 that is the case for Claude Haiku 4.5 and Sonnet 4.5,
 and for any organization that set `disableAutoMode`. In that session the bot
 asks before each action unless you have explicitly remembered that exact MCP
 read tool. The Claude driver reads the mode the session actually runs in from
-the CLI's `init` frame; when Approve for me was requested and the session runs
+the CLI's `init` frame; when Decide for me was requested and the session runs
 Manual, the chat shows one notice per session naming the model. Choose a model
 the reviewer supports, remember the MCP reads you trust, or use Full access to
 stop the prompts.
@@ -219,24 +219,24 @@ belong to Codex, so a Custom bot goes back to Ask before it changes engine.
 Switching to an engine that cannot run the bot's level (for example
 Auto-accept edits on Codex) still asks to choose Ask first.
 
-### Antigravity: Ask, Edits, or Auto (full access)
+### Antigravity: Ask, Edits, or Decide for me
 
-For Antigravity, the composer and bot settings offer **Ask for approval**,
-**Auto-accept edits** (its native `auto_edit` mode), and **Auto (full access)**.
-Auto enables native `yolo` mode and automatically approves remaining
+For Antigravity, the composer and bot settings offer **Ask me first**,
+**Auto-accept edits** (its native `auto_edit` mode), and **Decide for me**.
+Decide for me enables native `yolo` mode and automatically approves remaining
 tool-permission requests for commands, edits, and computer actions, without an
-automatic reviewer. The composer chip reads **Auto**. This is the Full access
+automatic reviewer. This is the Full access
 level under another name, not a separate permission setting, applies at once
 like Full access, and covers every model in that Antigravity instance,
 including Gemini.
 
-A new Antigravity bot starts on Auto, the default. Old Antigravity
+A new Antigravity bot starts on Decide for me, the default. Old Antigravity
 `auto` / `autoApprove` settings still behave as Ask and are displayed as Ask;
 they never become unrestricted access on upgrade. Switching back to Ask
 restores prompts on the next turn. Questions and missing-credential forms
 still require an answer. A Chief or
 teammate can hand work to this bot with `coordinate_bots` without downgrading
-its explicit Auto (full access) grant. It does not enable Auto on any other bot.
+its explicit grant. It does not enable it on any other bot.
 
 ## Asking you questions
 
@@ -274,7 +274,7 @@ multi-question card renders its structured form on current apps instead.
 | Codex | `on-request` approvals, `workspace-write` sandbox, you review | not offered (Ask already writes in the workspace) | same sandbox, native `auto_review` reviewer | `never` approvals, `danger-full-access` sandbox |
 | Claude | Native `default` | Native `acceptEdits` | Native `auto` | Native `bypassPermissions` |
 | Cursor | Native default | not offered | Native `--auto-review` | Native `--force` |
-| Antigravity | Native `default` | Native `auto_edit` | Legacy `auto` behaves as Ask; UI Auto selects Full access | Native `yolo` plus automatic approval of remaining tool-permission requests; shown as Auto |
+| Antigravity | Native `default` | Native `auto_edit` | Legacy `auto` behaves as Ask; UI Decide for me selects Full access | Native `yolo` plus automatic approval of remaining tool-permission requests; shown as Decide for me |
 | Grok Build | Native `default` | Native `acceptEdits` | Native `--permission-mode auto`; availability of Grok's reviewer depends on its feature rollout | Native `bypassPermissions` plus automatic approval of remaining tool-permission requests |
 | OpenCode | Ask | not offered | Ask | Approve individual ACP permission requests, never task questions |
 | Qwen Code | Native `default` | Native `--approval-mode auto-edit` | Native `--approval-mode auto` (Qwen's LLM classifier approves safe actions, blocks risky ones) | `--yolo`, plus automatic approval of remaining ACP permission requests |

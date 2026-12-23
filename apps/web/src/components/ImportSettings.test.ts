@@ -21,14 +21,14 @@ const molty = { source: "openclaw", app: "OpenClaw", where: "~/.openclaw", chann
   name: "Molty", title: "", description: "", instructions: "Be helpful.", memories: ["Sam's sister is Ana."], userFacts: [], skills: [], routines: [], apps: [],
 }] };
 const grokFile = { name: "grok-bot-export-drew.json", modifiedAt: 1, text: JSON.stringify({ format: GROK_EXPORT_FORMAT, bots: [{ name: "Drew", instructions: "Hi." }] }) };
-const SETUP: SetupDetection = { tools: [{ name: "github", source: "claudeCode" }] };
+const SETUP: SetupDetection = { memory: [{ source: "claudeCode", files: 1, notes: 2 }] };
 
 let host: HTMLDivElement, root: Root;
 const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent === label);
 const settle = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); }); };
 const client = (detection: SetupDetection) => ({
   detect: vi.fn(async () => detection),
-  apply: vi.fn(async () => ({ tools: { added: ["github"], present: [], skipped: [] } })),
+  apply: vi.fn(async () => ({ memory: { added: 2, sources: ["claudeCode" as const], failed: false } })),
 });
 async function show(options: { local?: boolean; detection?: SetupDetection } = {}) {
   if (options.local !== false) vi.stubGlobal("duskDesktop", { remoteClient: { active: false } });
@@ -95,21 +95,21 @@ describe("Settings → bring in from other apps", () => {
     expect(host.querySelector('[data-bring-import="bots:openclaw"]'), "no second import of the same").toBeNull();
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-bring-import="setup:claudeCode"]')!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ tools: true, sources: ["claudeCode"] });
+    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: maus.id });
     expect(host.querySelector('[data-bring-find="setup:claudeCode"]')?.getAttribute("data-bring-state")).toBe("done");
   });
 
   it("leads with the app really used, its memory always coming, and its own confirmation", async () => {
-    const detection: SetupDetection = { ...SETUP, memory: [{ source: "claudeCode", files: 4, notes: 30, topics: { preferences: true, aboutYou: true, workStyle: false, projects: 0 } }],
+    const detection: SetupDetection = { memory: [{ source: "claudeCode", files: 4, notes: 30, topics: { preferences: true, aboutYou: true, workStyle: false, projects: 0 } }],
       usage: { claudeCode: 14 } };
     const setup = await show({ detection });
     const hero = host.querySelector("[data-bring-hero]")!;
     expect(hero.getAttribute("data-bring-find")).toBe("setup:claudeCode");
     expect(hero.textContent).toContain("It's learned your preferences and who you are.");
-    setup.apply.mockResolvedValueOnce({ tools: { added: ["github"], present: [], skipped: [] }, memory: { added: 30, sources: ["claudeCode"], failed: false } } as never);
+    setup.apply.mockResolvedValueOnce({ memory: { added: 30, sources: ["claudeCode"], failed: false } });
     await act(async () => { hero.querySelector<HTMLButtonElement>("[data-bring-import]")!.click(); });
     await settle();
-    expect(setup.apply).toHaveBeenCalledWith({ tools: true, sources: ["claudeCode"], memory: true, memoryBot: maus.id });
+    expect(setup.apply).toHaveBeenCalledWith({ sources: ["claudeCode"], memory: true, memoryBot: maus.id });
     expect(host.querySelector("[data-bring-said]")?.textContent).toBe("Done. Your bots now know 30 things about you.");
   });
 
@@ -123,6 +123,30 @@ describe("Settings → bring in from other apps", () => {
     await show();
     expect(bringRunNow().kind).toBe("idle");
     expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
+  });
+
+  it("says when it couldn't look, keeps what it did find, and looks again when asked", async () => {
+    vi.stubGlobal("duskDesktop", { remoteClient: { active: false } });
+    const setup = client(SETUP);
+    setup.detect.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => root.render(createElement(ImportSettings, { client: setup })));
+    await settle();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't look at all the apps on this computer.");
+    expect(host.querySelector('[data-bring-import="bots:openclaw"]')).toBeTruthy();
+    await act(async () => { button("Try again")!.click(); });
+    await settle();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('[data-bring-import="setup:claudeCode"]')).toBeTruthy();
+  });
+
+  it("says when the look for other apps' bots failed", async () => {
+    const answer = f.api.getMockImplementation()!;
+    f.api.mockImplementation(async (path: string, init?: { body?: string; method?: string }) => {
+      if (path === "/api/setup-import/bots") throw new Error("offline");
+      return answer(path, init);
+    });
+    await show();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn't look at all the apps on this computer.");
   });
 
   it("away from this computer's own desktop app, reads nothing here and offers the prompt straight away", async () => {

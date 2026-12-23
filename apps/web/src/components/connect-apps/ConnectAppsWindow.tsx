@@ -497,7 +497,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const tokenShown = detailEntry?.kind === "token" && ownShown ? detailEntry.id as TokenAppId : null;
   const gmailShown = detailEntry?.id === GMAIL && ownShown;
   const sub = page.kind === "detail" || page.kind === "yours";
-  const phoneBarTitle = page.kind === "yours" ? t("connectApps.manage")
+  const yoursTitle = t(phoneApp() ? "connectApps.yours" : "connectApps.manage");
+  const searchLabel = t(phoneApp() ? "mobile.connectors.search" : "connectApps.search");
+  const phoneBarTitle = page.kind === "yours" ? yoursTitle
     : page.kind === "detail" ? (page.id === MCP_PAGE ? t("connectApps.mcp") : page.id === CUSTOM_MCP ? t("connectApps.customMcp") : detailEntry?.label ?? t("connectApps.title"))
       : t("connectApps.title");
   const { phone, nativeBar, handleBack } = useConnectAppsPhoneBar(phoneBarTitle, trail.length, back, onClose);
@@ -581,7 +583,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
         && (entry.kind === "custom" || remote.accounts(vendorId(entry) ?? "").length > 0));
       return (
         <div className="ca-yours @container">
-          <h1 className="ca-title ps-2" data-detail-hero-title="">{t("connectApps.manage")}</h1>
+          <h1 className="ca-title ps-2" data-detail-hero-title="">{yoursTitle}</h1>
             <Group title={t("connectApps.installed")}>
               {connected.length || offServers.length
                 ? <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 @xl:grid-cols-2">
@@ -663,7 +665,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
             )}
             {sub && (
               <h3 aria-hidden="true" className="ca-bar-title" data-shown={scrolled ? "" : undefined}>
-                {page.kind === "yours" ? t("connectApps.manage") : page.id === MCP_PAGE ? t("connectApps.mcp") : page.id === CUSTOM_MCP ? t("connectApps.customMcp") : detailEntry?.label}
+                {page.kind === "yours" ? yoursTitle : page.id === MCP_PAGE ? t("connectApps.mcp") : page.id === CUSTOM_MCP ? t("connectApps.customMcp") : detailEntry?.label}
               </h3>
             )}
           </div>
@@ -700,12 +702,12 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                               ref={input}
                               type="text"
                               role="combobox"
-                              aria-label={t("connectApps.search")}
+                              aria-label={searchLabel}
                               aria-autocomplete="list"
                               aria-expanded={showResults}
                               aria-controls="ca-results"
                               aria-activedescendant={showResults && active >= 0 ? `ca-option-${active}` : undefined}
-                              placeholder={t("connectApps.search")}
+                              placeholder={searchLabel}
                               spellCheck={false}
                               value={query}
                               onChange={(event) => { setQuery(event.target.value); setResultsOpen(true); setActive(-1); }}
@@ -721,7 +723,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                           </div>
                           {showResults && (
                             <div className="ca-results" onMouseDown={(event) => event.preventDefault()}>
-                              <div id="ca-results" role="listbox" aria-label={t("connectApps.search")}>
+                              <div id="ca-results" role="listbox" aria-label={searchLabel}>
                                 {options.length === 0 && <p className="ca-empty">{t("connectApps.noResults", { query: trimmed })}</p>}
                                 <ResultGroup label={t("connectApps.results.apps")} show={appHits.length > 0}>
                                   {appHits.map((entry, index) => (

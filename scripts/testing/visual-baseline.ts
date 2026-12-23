@@ -30,7 +30,7 @@ export const KEY_SURFACES = [
  * editor, whose open card the overlap check still counts as its header's own paint) */
 export const KEY_SMALL = [
   "bot-actions", "bot-context", "plus-menu", "mention-menu", "slash-menu", "message-actions", "account-menu", "sidebar-search",
-  "panel-share", "panel-computer", "panel-advanced", "panel-rename", "settings-select", "settings-sending", "place-add",
+  "panel-share", "panel-computer", "panel-advanced", "panel-rename", "settings-select", "settings-sending",
   "tooltip-mic", "toast-done", "toast-error",
 ].map((id) => `small:${id}`);
 export const KEY_CHATS = ["cards-pending", "cards-settled", "text"];

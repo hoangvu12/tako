@@ -3,7 +3,7 @@
 Run the focused lifecycle checks in disposable homes:
 
 ```sh
-pnpm exec vp test run apps/server/container-computer.test.ts apps/server/local-vm-browser-profiles.test.ts apps/server/local-vm-stop-reason.test.ts apps/server/computer-idle.test.ts apps/server/runtime-roots.e2e.test.ts apps/server/routes/desktop-viewer.test.ts apps/web/src/components/LocalComputerSection.test.ts
+pnpm exec vp test run apps/server/container-computer.test.ts apps/server/local-vm-browser-profiles.test.ts apps/server/local-vm-stop-reason.test.ts apps/server/computer-idle.test.ts apps/server/runtime-roots.e2e.test.ts apps/server/routes/desktop-viewer.test.ts
 ```
 
 The image preparation fixture runs the generated shell script in a temporary

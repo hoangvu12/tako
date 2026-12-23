@@ -2,13 +2,14 @@ import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { useOptimisticSwitch } from "./ui/optimistic-switch";
 import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
+import { ChevronRight } from "../icons";
 import { Icon, type IconName } from "./Icon";
+import { rowCls, rowEndCls, RowMark, RowText } from "./ListRows";
 
 /** The panel's card: white, 12px corners on a half-pixel edge, 4px in, its rows drawing their own hover pill. */
 export const SIMPLE_CARD = "flex flex-col rounded-[12px] border-[0.5px] border-transparent bg-composer p-1";
-/** Grok's buttons inside a settings row: a 30px pill on the faint fill and a half-pixel inset edge, the danger one red. */
 export const SIMPLE_BUTTONS = cn(
-  "[&_.ui-button]:h-[30px] [&_.ui-button]:gap-1 [&_.ui-button]:rounded-full [&_.ui-button]:border-0 [&_.ui-button]:px-3 [&_.ui-button]:py-1.5 [&_.ui-button]:text-[13px] [&_.ui-button]:leading-[18px] [&_.ui-button]:tracking-[0.015em] [&_.ui-button]:font-normal [&_.ui-button]:whitespace-nowrap [&_.ui-button]:transition-[background-color,color] [&_.ui-button]:duration-[120ms] [&_.ui-button]:ease-[ease-out]",
+  "[&_.ui-button]:h-8 [&_.ui-button]:gap-1 [&_.ui-button]:rounded-full [&_.ui-button]:border-0 [&_.ui-button]:px-3 [&_.ui-button]:py-1.5 [&_.ui-button]:text-[13px] [&_.ui-button]:leading-[18px] [&_.ui-button]:tracking-[0.015em] [&_.ui-button]:font-normal [&_.ui-button]:whitespace-nowrap [&_.ui-button]:transition-[background-color,color] [&_.ui-button]:duration-[120ms] [&_.ui-button]:ease-[ease-out]",
   "[&_.ui-button:not(.ui-button-primary,.ui-button-danger)]:bg-ink/[0.06] [&_.ui-button:not(.ui-button-primary,.ui-button-danger)]:text-ink [&_.ui-button:not(.ui-button-primary,.ui-button-danger)]:shadow-none [&_.ui-button:not(.ui-button-primary,.ui-button-danger):enabled:hover]:bg-ink/10",
   "[&_.ui-button:not(.ui-button-primary,.ui-button-danger):disabled]:bg-ink/[0.04] [&_.ui-button:not(.ui-button-primary,.ui-button-danger):disabled]:text-ink/30 [&_.ui-button:disabled]:opacity-100 [&_.ui-button:disabled]:cursor-default",
   "[&_.ui-button-primary]:bg-ink [&_.ui-button-primary]:text-app [&_.ui-button-primary:enabled:hover]:bg-ink/85",
@@ -37,6 +38,7 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={checked}
+      data-ui-toggle=""
       className={cn(
         "group/switch relative cursor-pointer h-6 w-11 shrink-0 rounded-full transition-colors enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
         // a thumb's target on touch: 44px tall around the track, without moving anything
@@ -85,35 +87,40 @@ export function Card({
   );
 }
 
-export function SettingRow({
-  title,
-  subtitle,
-  icon,
-  children,
-  message,
-  className,
-}: {
+export function SettingRow({ title, subtitle, icon, children, message }: {
   title: string;
   subtitle?: React.ReactNode;
   icon?: IconName | React.ReactElement;
   children: React.ReactNode;
   message?: React.ReactNode;
-  className?: string;
 }) {
   const titleId = useId();
-  // in Settings it is the panel's row: the name (and a short line) on the left, its value or control on the right
   return (
-    <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn("px-4 in-data-[settings-look=simple]:rounded-lg in-data-[settings-look=simple]:px-2 in-data-[settings-look=simple]:py-1.5", className)}>
-      <div className="grid min-w-0 grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6 in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:min-h-[18px] in-data-[settings-look=simple]:flex-wrap in-data-[settings-look=simple]:justify-between in-data-[settings-look=simple]:gap-x-2 in-data-[settings-look=simple]:gap-y-1.5">
-        {icon && <span aria-hidden="true" className="hidden size-6 shrink-0 items-center justify-center self-center text-ink-secondary in-data-[settings-look=simple]:flex">{typeof icon === "string" ? <Icon name={icon} size={15} /> : icon}</span>}
-        <div className="min-w-0 in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:min-w-28 in-data-[settings-look=simple]:shrink in-data-[settings-look=simple]:grow in-data-[settings-look=simple]:basis-[min-content] in-data-[settings-look=simple]:flex-col in-data-[settings-look=simple]:[overflow-wrap:break-word]">
-          <div id={titleId} data-setting-title="" className="text-[14px] font-medium text-ink in-data-[settings-look=simple]:text-[13px] in-data-[settings-look=simple]:font-normal in-data-[settings-look=simple]:leading-[18px] in-data-[settings-look=simple]:tracking-[0.015em]">{title}</div>
-          {subtitle && <div data-setting-hint="" className="mt-1 text-[12px] leading-relaxed text-pretty text-ink-secondary in-data-[settings-look=simple]:mt-0 in-data-[settings-look=simple]:text-[13px] in-data-[settings-look=simple]:leading-[18px] in-data-[settings-look=simple]:tracking-[0.015em]">{subtitle}</div>}
-        </div>
-        <div className="min-w-0 sm:max-w-[240px] in-data-[settings-look=simple]:ml-auto in-data-[settings-look=simple]:flex in-data-[settings-look=simple]:max-w-full in-data-[settings-look=simple]:shrink-0 in-data-[settings-look=simple]:flex-col in-data-[settings-look=simple]:items-end in-data-[settings-look=simple]:sm:max-w-[60%]">{children}</div>
-      </div>
-      {message && <div className="mt-2 text-[12px]">{message}</div>}
+    <div role="group" aria-labelledby={titleId} data-setting-row="" className={cn(rowCls, "flex-wrap")}>
+      {icon && <RowMark>{typeof icon === "string" ? <Icon name={icon} size={15} className="text-ink-secondary" /> : icon}</RowMark>}
+      <RowText title={title} hint={subtitle} titleId={titleId} />
+      <div className={cn(rowEndCls, "sm:max-w-[60%]")}>{children}</div>
+      {message && <div className="basis-full text-[12px]">{message}</div>}
     </div>
+  );
+}
+
+export function SettingsFold({ title, hint, open, onToggle, children }: { title: string; hint: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="flex flex-col">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
+        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-start outline-none max-sm:px-4 hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+        <span className="min-w-0 flex-1">
+          <span data-row-title="" className="block text-ink">{title}</span>
+          <span data-row-hint="" className="block text-ink-secondary">{hint}</span>
+        </span>
+        <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
+      </button>
+      <div className="settings-fold" data-open={open ? "" : undefined} inert={!open}>
+        <div id={id} className="flex flex-col gap-6 pt-1.5">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -144,7 +151,7 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
         </div>
       )}
       {children}
-      {footnote && <p data-settings-footnote="" className="-mt-0.5 px-3 text-[12px] leading-4 text-ink-tertiary empty:hidden">{footnote}</p>}
+      {footnote && <p data-settings-footnote="" className="-mt-0.5 px-3 text-[12px] leading-4 tracking-[0.015em] text-ink-tertiary empty:hidden">{footnote}</p>}
     </section>
   );
 }

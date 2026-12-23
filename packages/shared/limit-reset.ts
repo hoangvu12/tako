@@ -35,6 +35,18 @@ export interface LimitWindowUsage {
   resetsAt: number | null;
 }
 
+export interface ModelLimitUsage extends LimitWindowUsage {
+  name: string;
+}
+
+/** Money in the provider's minor units: 4631 with exponent 2 is 46.31. */
+export interface PlanSpend {
+  usedMinor: number;
+  limitMinor: number;
+  currency: string;
+  exponent: number;
+}
+
 /** One engine's usage limit as dusk bot knows it now. */
 export interface EngineLimit {
   /** Engine instance id. */
@@ -52,6 +64,10 @@ export interface EngineLimit {
   blocked: boolean;
   /** Every window the engine reported, in the engine's order. A server that predates it sends only the deciding window above. */
   windows?: LimitWindowUsage[];
+  /** For showing only: a full model says nothing about `blocked`. */
+  models?: ModelLimitUsage[];
+  /** For showing only. */
+  spend?: PlanSpend & { kind: "onTop" | "budget" };
 }
 
 export interface EngineLimitsReport {

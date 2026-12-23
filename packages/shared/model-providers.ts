@@ -19,6 +19,9 @@ export interface ProviderField {
   optional?: true;
 }
 
+export const KEYLESS_SERVER_PLACEHOLDER_KEY = "local";
+export const LM_STUDIO_PLACEHOLDER_KEY = "lm-studio";
+
 /** Where a bot runs, which is also where its connections live. */
 export type Place = "computer" | "server";
 
@@ -76,7 +79,7 @@ export const MODEL_PROVIDERS: readonly ModelProviderDef[] = [
   { id: "deepseek", label: "DeepSeek", section: "major", wire: "openai", baseUrl: "https://api.deepseek.com/v1", catalogId: "deepseek",
     keyUrl: "https://platform.deepseek.com/api_keys", keyPlaceholder: "sk-…", listModels: "openai", driverKinds: ["deepseekAgent"], hosts: ["api.deepseek.com"], words: ["r1", "v3", "reasoner"] },
   { id: "meta", label: "Meta Llama", section: "major", wire: "openai", baseUrl: "https://api.meta.ai/v1", catalogId: "meta",
-    keyUrl: "https://dev.meta.ai/docs", listModels: "openai", hosts: ["api.meta.ai"], words: ["llama", "llama api", "facebook"] },
+    keyUrl: "https://dev.meta.ai/docs", listModels: "openai", driverKinds: ["meta"], hosts: ["api.meta.ai"], words: ["llama", "llama api", "facebook"] },
   { id: "qwen", label: "Qwen", section: "open", wire: "openai", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", catalogId: "alibaba",
     keyUrl: "https://modelstudio.console.alibabacloud.com/", keyPlaceholder: "sk-…", listModels: "openai", driverKinds: ["qwenAgent"],
     hosts: ["dashscope-intl.aliyuncs.com", "dashscope.aliyuncs.com"], words: ["alibaba", "dashscope", "qwen3", "qwq", "model studio"] },

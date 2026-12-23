@@ -37,18 +37,16 @@ prompt or dialog: visibility is access control and the log is a record.
   and written to `<data>/admin-activity/YYYY-MM.ndjson` (0600) with the
   actor and redacted before/after values. Months are pruned by the decision log's
   retention window. The packaged desktop app records nothing.
-- **Activity view.** `GET /api/admin-activity?from=&to=&who=&what=&limit=`
+- **Activity routes.** `GET /api/admin-activity?from=&to=&who=&what=&limit=`
   and `GET /api/admin-activity.csv` (admin only) merge the admin rows with the
   decision log's answered cards (`what=decisions` adds automatic ones).
-  **Settings → Activity** shows them with who / what / when filters and a CSV
-  link, for admins in a browser.
 
 ## Driving it
 
 ```sh
 pnpm exec vp test run apps/server/bot-visibility.test.ts apps/server/bot-visibility.e2e.test.ts \
   apps/server/admin-activity.test.ts apps/server/admin-activity.e2e.test.ts apps/server/peer-roster.test.ts \
-  apps/server/cli.test.ts apps/web/src/components/ActivitySection.test.ts \
+  apps/server/cli.test.ts \
   apps/web/src/components/bot-settings/VisibilitySection.test.ts
 ```
 

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { action, type Action } from "./action.ts";
 export const COMPUTERS: readonly Action[] = [
   action("local-computer.bot-status", "GET /api/bots/:id/local-computer", "See a bot's private desktop", { threadId: z.string().optional() }, { risk: "everyday" }),
-  action("config.set-computer-name", "PATCH /api/config", "Name this computer", { computerName: z.string() }, { risk: "everyday" }),
   action("local-computer.bot-screenshot", "POST /api/bots/:id/local-computer/screenshot", "Preview a bot's private desktop", { threadId: z.string().optional() }, { risk: "everyday", query: ["threadId"] }),
   action("local-computer.screenshot", "POST /api/local-computer/screenshot", "Preview the shared private desktop", {}, { risk: "everyday" }),
   action("local-computer.join", "POST /api/bots/:id/local-computer/join", "Control a bot's private desktop from a phone", { controlLeaseId: z.string() }, { risk: "approval", personOnly: "Phone app: the bot's desktop", query: ["controlLeaseId"] }),

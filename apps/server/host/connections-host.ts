@@ -2,7 +2,7 @@ import type { McpServerSpec } from "../contracts.ts";
 import { type McpOAuthManager, withoutPendingSignIn } from "../mcp-oauth.ts";
 import { engineMcpSignIn } from "../mcp-oauth-proxy.ts";
 
-type McpBot = { id: string; name: string; mcpServers?: string[] };
+type McpBot = { id: string; name: string; mcpServers?: string[]; mcpServersOff?: string[] };
 
 export interface ConnectionsHostDeps {
   mcpOAuth: McpOAuthManager;

@@ -15,7 +15,7 @@ vi.mock("../DesktopCapabilities", () => ({
 }));
 vi.mock("@/lib/mcp-servers", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/mcp-servers")>(),
-  useMcpServers: () => ({ servers: [] as Array<{ name: string; enabled: boolean }>, error: false, refresh: vi.fn() }),
+  useMcpServers: () => ({ servers: [] as Array<{ name: string; enabled: boolean }>, own: [], error: false, refresh: vi.fn() }),
 }));
 
 const { ProposalStatus } = await import("./ProposalStatus");

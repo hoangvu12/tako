@@ -9,7 +9,7 @@ export type Place = {
   key: string;
   id: string;
   name: string;
-  status: PlaceStatus;
+  status: PlaceStatus | null;
   active: boolean;
 };
 
@@ -20,7 +20,7 @@ export function linkedPlaces({ records, activeId, connected }: {
 }): Place[] {
   return records.map((record) => {
     const active = record.id === activeId;
-    return { key: `linked:${record.id}`, id: record.id, name: record.label, status: active && connected ? "online" : "offline", active };
+    return { key: `linked:${record.id}`, id: record.id, name: record.label, status: !active ? null : connected ? "online" : "offline", active };
   });
 }
 

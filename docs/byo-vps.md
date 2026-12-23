@@ -74,7 +74,7 @@ Each bot names its own server in its panel under Advanced → Access → **Where
 whatever place the bot works in now. **Cloud desktop** in that list can be
 chosen once the bot has a server. Bots that share a Docker host each get the same alias. The desktop app
 has no separate field for an app-wide default alias (Settings → API keys only lists the VPS row and opens
-Settings → Computer), and **Add your own server** under Computer → Where bots work is the other, full-server
+Settings → Computer), and **Add your own server** at the top of that page is the other, full-server
 flow: it installs dusk bot on the VPS and moves bots there, so skip it for desktop-only use. If an app-wide
 default alias is set (a managed install or the server's own config), an empty field means "use the default".
 The bot's own server then wins for everything

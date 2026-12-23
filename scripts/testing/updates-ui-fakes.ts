@@ -1,4 +1,4 @@
-// The answers the updates previews give in place of a server and dusk.bot: ?server=behind|current|managed,
+// The answers the updates previews give in place of a server and dusk.bot: ?server=behind|current|newer|desktop,
 // ?changelog=0 (no changelog.json), ?feed=behind|current|missing (latest.json's android part), ?old=1 (the server needs a newer phone app). Served only by
 // scripts/verify-updates-ui.ts.
 export const SAMPLE_CHANGELOG = {
@@ -26,8 +26,7 @@ export const SAMPLE_CHANGELOG = {
 
 export function installUpdateFakes(params: URLSearchParams, own = "0.2.31") {
   const server = params.get("server") ?? "current";
-  const check = server === "managed" ? { current: own, install: "managed", available: false }
-    : server === "desktop" ? { current: own, install: "desktop", available: false }
+  const check = server === "desktop" ? { current: own, install: "desktop", available: false }
     : server === "newer" ? { current: "0.2.32", install: "npm", available: false, latest: "0.2.32" }
     : server === "behind" ? { current: "0.2.29", install: "docker", available: true, latest: own, releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${own}`, command: "docker compose pull dusk && docker compose up -d" }
     : { current: own, install: "docker", available: false, latest: own, releaseUrl: `https://github.com/hoangvu12/takodachi/releases/tag/v${own}`, command: "docker compose pull dusk && docker compose up -d" };

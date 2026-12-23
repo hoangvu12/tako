@@ -763,7 +763,7 @@ const TOOL_DEFINITIONS = [
           type: "string",
           minLength: 1,
           maxLength: 76,
-          description: "Server name: up to 32 of a-z, 0-9, _ and -, starting with a letter; or a claude-code: name from list.",
+          description: "Server name: up to 32 of a-z, 0-9, _ and -, starting with a letter.",
         },
         reason: { type: "string", maxLength: 300, description: "With enable: why, for the person." },
         for: {

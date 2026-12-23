@@ -1,10 +1,12 @@
 // On Windows, Antigravity's runtime unpacks a large set of files on every start and leaves them behind when stopped by
 // force.
 import { useState } from "react";
-import { HardDrive, Loader2 } from "../icons";
+import { Loader2 } from "../icons";
 import { api, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { Card, ItemRow, NoteRow } from "./ListRows";
+import { SteadyLabel } from "./ui/SteadyLabel";
 
 type Phase =
   | { kind: "idle" }
@@ -58,58 +60,32 @@ export function AntigravityFreeSpace({ instance, initial = { kind: "idle" } }: {
   };
 
   const busy = phase.kind === "scanning" || phase.kind === "deleting";
+  const status = phase.kind === "scanning" ? t("engines.freeSpace.scanning")
+    : phase.kind === "deleting" ? t("engines.freeSpace.deleting")
+      : phase.kind === "none" ? t("engines.freeSpace.none")
+        : phase.kind === "found" ? t(phase.complete ? "engines.freeSpace.found" : "engines.freeSpace.foundAtLeast", { size: formatDiskSize(phase.bytes) })
+          : phase.kind === "done" ? <>
+            {(phase.freedBytes > 0 || phase.remaining === 0) && <span className="text-success">{t("engines.freeSpace.freed", { size: formatDiskSize(phase.freedBytes) })} </span>}
+            {phase.remaining > 0 && t("engines.freeSpace.someLeft")}
+          </> : null;
   return (
-    <section className="mt-3 rounded-xl border border-transparent px-3 py-2.5" aria-label={t("engines.freeSpace.title")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <HardDrive size={13} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-        <span className="text-[12px] font-medium text-ink">{t("engines.freeSpace.title")}</span>
-        <span className="flex-1" />
-        {(phase.kind === "idle" || phase.kind === "none" || phase.kind === "done" || busy) && (
-          <button
-            type="button"
-            onClick={() => void scan()}
-            disabled={busy}
-            className="flex shrink-0 items-center gap-1 rounded-lg border border-transparent px-3 py-1 text-[12px] text-ink-secondary hover:bg-raised/50 hover:text-ink disabled:opacity-50"
-          >
-            {busy && <Loader2 size={12} className="animate-spin" />}
-            {t("engines.freeSpace.action")}
+    <Card>
+      <ItemRow title={t("engines.freeSpace.title")}
+        hint={<>{t("engines.freeSpace.intro")}{status && <span role="status" className="block">{status}</span>}</>}>
+        {phase.kind === "found" ? (
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" className="ui-button" onClick={() => setPhase({ kind: "idle" })}>{t("common.cancel")}</button>
+            <button type="button" className="ui-button" onClick={() => void remove()}>{t("engines.freeSpace.delete")}</button>
+          </div>
+        ) : (
+          <button type="button" className="ui-button" onClick={() => void scan()} disabled={busy}>
+            <SteadyLabel words={[t("engines.freeSpace.action")]}>
+              {busy ? <Loader2 size={12} aria-label={t("engines.freeSpace.action")} className="animate-spin" /> : t("engines.freeSpace.action")}
+            </SteadyLabel>
           </button>
         )}
-      </div>
-      <p className="mt-1.5 text-[12px] leading-relaxed text-ink-secondary">{t("engines.freeSpace.intro")}</p>
-      {phase.kind === "scanning" && <p role="status" className="mt-2 text-[12px] text-ink-secondary">{t("engines.freeSpace.scanning")}</p>}
-      {phase.kind === "deleting" && <p role="status" className="mt-2 text-[12px] text-ink-secondary">{t("engines.freeSpace.deleting")}</p>}
-      {phase.kind === "none" && <p role="status" className="mt-2 text-[12px] text-ink-secondary">{t("engines.freeSpace.none")}</p>}
-      {phase.kind === "found" && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p role="status" className="flex-1 text-[12px] text-ink">
-            {t(phase.complete ? "engines.freeSpace.found" : "engines.freeSpace.foundAtLeast", { size: formatDiskSize(phase.bytes) })}
-          </p>
-          <button
-            type="button"
-            onClick={() => setPhase({ kind: "idle" })}
-            className="rounded-lg px-3 py-1 text-[12px] text-ink-secondary hover:bg-raised/50 hover:text-ink"
-          >
-            {t("common.cancel")}
-          </button>
-          <button
-            type="button"
-            onClick={() => void remove()}
-            className="rounded-lg bg-raised px-3 py-1 text-[12px] text-ink hover:bg-raised-hover"
-          >
-            {t("engines.freeSpace.delete")}
-          </button>
-        </div>
-      )}
-      {phase.kind === "done" && (
-        <p role="status" className="mt-2 text-[12px] text-ink-secondary">
-          {(phase.freedBytes > 0 || phase.remaining === 0) && (
-            <span className="text-success">{t("engines.freeSpace.freed", { size: formatDiskSize(phase.freedBytes) })} </span>
-          )}
-          {phase.remaining > 0 && t("engines.freeSpace.someLeft")}
-        </p>
-      )}
-      {error && <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p>}
-    </section>
+      </ItemRow>
+      {error && <NoteRow tone="danger">{error}</NoteRow>}
+    </Card>
   );
 }

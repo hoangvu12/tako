@@ -35,6 +35,7 @@ export function AmbientRows() {
   };
   const problem = failed ? <div role="alert" className="text-danger">{t("settings.ambient.failed")}</div> : null;
   const island = state.platform === "darwin";
+  const builtInScreen = state.displays.some((display) => display.internal);
   return (
     <>
       {island && <SettingRow icon="laptop" title={t("settings.ambient.island.title")} subtitle={t("settings.ambient.island.subtitle")} message={problem}>
@@ -59,12 +60,12 @@ export function AmbientRows() {
         <Switch checked={state.dock} aria-label={t("settings.ambient.dock.title")} onClick={() => change({ dock: !state.dock })} />
       </SettingRow>
       {(state.island || state.dock) && state.displays.length > 1 && (
-        <SettingRow title={t("settings.ambient.display.title")} subtitle={t("settings.ambient.display.subtitle")}>
+        <SettingRow title={t("settings.ambient.display.title")} subtitle={t(island ? "settings.ambient.display.subtitle" : "settings.ambient.display.dock")}>
           <SettingsSelect
             data-settings-select="ambient-display"
-            value={state.display}
+            value={state.display === "built-in" && !builtInScreen ? "main" : state.display}
             aria-label={t("settings.ambient.display.title")}
-            options={DISPLAYS.map((display) => ({ value: display, label: t(`settings.ambient.display.${display}`) }))}
+            options={DISPLAYS.filter((display) => display !== "built-in" || builtInScreen).map((display) => ({ value: display, label: t(`settings.ambient.display.${display}`) }))}
             // SAFETY: the options are DISPLAYS.
             onChange={(event) => change({ display: event.target.value as AmbientPrefs["display"] })}
           />

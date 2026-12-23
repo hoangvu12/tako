@@ -290,6 +290,10 @@ describe("a bot's thread on another device", () => {
       await add(desktopD, { name: "desknotes", command: process.execPath, args: ["--experimental-strip-types", "--no-warnings", FAKE_MCP] });
       await add(desktopD, { name: "vegas", type: "http", url: almanac.url, headers: { "X-Almanac-Key": ALMANAC_KEY }, bot: vega.id });
       await add(serverA, { name: "serverown", type: "http", url: serverAOwn.url });
+      mkdirSync(join(desktopD.dataDir, ".cursor"), { recursive: true });
+      writeFileSync(join(desktopD.dataDir, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { deskcursor: { url: `${almanac.url}?own`, headers: { "X-Almanac-Key": ALMANAC_KEY } } } }));
+      const novaIsTold = async () => { await fetch(`${desktopD.url}/api/mcp/servers`); return (await fetch(`${desktopD.url}/api/bots/${nova}/system-prompt`)).text(); };
+      await expect.poll(novaIsTold, { timeout: 30_000 }).toContain("deskcursor");
       const serverAList = async () => ((await (await fetch(`${serverA.url}/api/mcp/servers`)).json()) as { servers: Array<{ name: string; url?: string; command?: string }> }).servers
         .map(({ name, url, command }) => ({ name, url, command }));
       const before = await serverAList();
@@ -297,7 +301,7 @@ describe("a bot's thread on another device", () => {
       await startAs("Reader", {}, [{ server: "almanac", name: "read_notes", input: {} }]);
       const { mcpConfig } = JSON.parse(await dumpOf("Reader")) as { mcpConfig: { mcpServers: Record<string, unknown> } };
       expect(Object.keys(mcpConfig.mcpServers)).toContain("almanac");
-      for (const absent of ["desknotes", "vegas", "serverown"]) expect(Object.keys(mcpConfig.mcpServers)).not.toContain(absent);
+      for (const absent of ["desknotes", "vegas", "serverown", "deskcursor"]) expect(Object.keys(mcpConfig.mcpServers)).not.toContain(absent);
       expect(await serverAResult('"server":"almanac"')).toContain("remote execution recorded");
       expect(almanac.calls).toHaveLength(1);
       expect(await serverAList()).toEqual(before);

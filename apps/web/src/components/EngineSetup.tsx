@@ -10,12 +10,14 @@ import { DEVICE_SIGN_IN_COPY, DeviceSignIn, deviceSignInProvider } from "./Devic
 import { ClaudeSignIn } from "./ClaudeSignIn";
 import { RefreshEngines } from "./EngineLibrary";
 import { AppCopyNotice, AppCopySetup } from "./EngineAppCopy";
+import { SetupFrame, SetupHead } from "./EngineSetupFrame";
 import { installCommandFor, installsHere, noteAppCopySwitch } from "@/state/engine-install";
 
 export { installCommandFor };
 export { isApiKeyEngine, needsCli, needsSignIn, offersSignIn } from "@/lib/engine-needs";
 import { keyEntry, keyForInstance, type KeyId } from "./keys/key-catalog";
 import { openKeySettings } from "./keys/key-focus";
+import { ConnectionKey } from "./keys/ConnectionKey";
 import { KeyRow, SavedKeyLine } from "./keys/KeyRow";
 import { OpenAiCompatUrl } from "./keys/KeyPanels";
 import { Card, CopyRow, ItemRow, NavRow, NoteRow, rowCls } from "./ListRows";
@@ -577,64 +579,55 @@ export function InstanceAccountNotes({ instance, listsModels }: { instance: Inst
   );
 }
 
-function GrokKeyInstead({ className, unframed }: { className?: string; unframed: boolean }) {
+function GrokKeyInstead({ className, unframed, rows }: { className?: string; unframed: boolean; rows: boolean }) {
   const remote = window.duskDesktop?.remoteClient?.active === true;
   return (
-    <div data-engine-setup-key-instead className={cn(!unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-inset text-ink-secondary">
-          <KeyRound size={14} />
-        </span>
-        <p className="min-w-0 text-[13px] leading-relaxed text-ink">{t("engineSetup.grok.notInstalled")}</p>
-      </div>
-      {!remote && <KeyRow id="xai" bare className="mt-2 px-0 pb-0" />}
-    </div>
+    <SetupFrame data-engine-setup-key-instead="" rows={rows} unframed={unframed} className={className}>
+      <SetupHead rows={rows} icon={KeyRound} description={t("engineSetup.grok.notInstalled")} />
+      {!remote && <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
+    </SetupFrame>
   );
 }
 
-function ApiKeyEngineSetup({ instance, className, unframed, configured = false }: { instance: InstanceInfo; className?: string; unframed: boolean; configured?: boolean }) {
+function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = false }: { instance: InstanceInfo; className?: string; unframed: boolean; rows: boolean; configured?: boolean }) {
   const { dispatch } = useStore();
   const remote = window.duskDesktop?.remoteClient?.active === true;
   const inline = remote ? undefined : inlineKey(instance);
+  const added = !remote && instance.addedConnection !== undefined;
+  const keyless = instance.addedConnection?.key === "none";
   const copy = configured
-    ? { title: "engineSetup.apiKey.configuredTitle", description: remote ? "engineSetup.apiKey.configuredRemote" : inline ? null : "engineSetup.apiKey.configuredDescription", action: "engineSetup.apiKey.change" } as const
+    ? { title: keyless ? "engineSetup.apiKey.noneTitle" : "engineSetup.apiKey.configuredTitle", description: remote === keyless ? null : remote ? "engineSetup.apiKey.configuredRemote" : "engineSetup.apiKey.noneDescription" } as const
     : inline === "openaiCompat"
-      ? { title: "engineSetup.apiKey.compatTitle", description: "engineSetup.apiKey.inlineCompat", action: "engineSetup.apiKey.open" } as const
-      : { title: "engineSetup.apiKey.title", description: remote ? "engineSetup.apiKey.remote" : inline ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description", action: "engineSetup.apiKey.open" } as const;
+      ? { title: "engineSetup.apiKey.compatTitle", description: "engineSetup.apiKey.inlineCompat" } as const
+      : { title: "engineSetup.apiKey.title", description: remote ? "engineSetup.apiKey.remote" : inline || added ? "engineSetup.apiKey.inline" : "engineSetup.apiKey.description" } as const;
   return (
-    <div data-engine-setup-api-key={configured ? "configured" : ""} className={cn(!unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-inset text-ink-secondary">
-          <KeyRound size={14} />
-        </span>
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-ink">{t(copy.title, { name: instance.displayName })}</div>
-          {copy.description && <p className="mt-0.5 text-[12px] leading-relaxed text-ink-secondary">{t(copy.description)}</p>}
-        </div>
-      </div>
+    <SetupFrame data-engine-setup-api-key={configured ? "configured" : ""} rows={rows} unframed={unframed} className={className}>
+      <SetupHead rows={rows} icon={KeyRound} title={t(copy.title, { name: instance.displayName })} description={copy.description && t(copy.description)} />
       {/* An API-only engine is available only with a saved key, so unauthenticated means rejected.
           A key engine with its own CLI (DeepSeek Harness) is unauthenticated simply when no key is saved yet. */}
       {!inline && isApiKeyEngine(instance) && needsSignIn(instance) && (
         <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
       )}
-      {inline === "openaiCompat" && <div className="mt-3"><OpenAiCompatUrl /></div>}
-      {inline ? <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className="mt-2 px-0 pb-0" /> : !remote && (
+      {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-ms-2.5")}><OpenAiCompatUrl /></div>}
+      {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
+      {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-ms-2.5")} />}
+      {!inline && !added && !configured && !remote && (
         <button
           type="button"
           onClick={() => dispatch(openKeysFor(instance))}
-          className="mt-3 flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"
+          className={rows ? "ui-button mt-3 self-start" : "mt-3 flex items-center gap-1.5 rounded-lg bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover"}
         >
           <KeyRound size={13} aria-hidden="true" />
-          {t(copy.action)}
+          {t("engineSetup.apiKey.open")}
         </button>
       )}
-    </div>
+    </SetupFrame>
   );
 }
 
-export function ApiKeyEngineManage({ instance, className }: { instance: InstanceInfo; className?: string }) {
+export function ApiKeyEngineManage({ instance, className, rows = false }: { instance: InstanceInfo; className?: string; rows?: boolean }) {
   if (!hasSavedApiKey(instance)) return null;
-  return <ApiKeyEngineSetup instance={instance} className={className} unframed={false} configured />;
+  return <ApiKeyEngineSetup instance={instance} className={className} unframed={false} rows={rows} configured />;
 }
 
 export function EngineSetup({
@@ -698,48 +691,36 @@ export function EngineSetup({
         : t("engineSetup.cantInstallHere", { name: instance.displayName }));
 
   // The host does not open its sign-in and setup calls to a paired desktop, so point the person there instead.
+  const plain = (heading: string, text: string, data?: Record<`data-${string}`, string>) => (
+    <SetupFrame {...data} rows={rows} unframed={unframed} className={className}>
+      <div data-row-title="" className={cn("text-[13px] text-ink", rows ? "leading-[18px]" : "font-semibold")}>{heading}</div>
+      <p data-row-hint="" className={cn("m-0 min-w-0 text-[12px] text-ink-secondary [overflow-wrap:anywhere]", rows ? "leading-4" : "mt-1 leading-relaxed")}>{text}</p>
+    </SetupFrame>
+  );
+
   if (onHost || device) {
-    return (
-      <div data-engine-setup-on-host className={cn("min-w-0", !unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
-        <div className="text-[13px] font-semibold text-ink">{title}</div>
-        <p className="mt-1 text-[12px] leading-relaxed text-ink-secondary">{device ? t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }) : t("remote.client.setUpOnHost", { name: instance.displayName })}</p>
-      </div>
-    );
+    return plain(title, device ? t("otherDevice.setUpThere", { name: instance.displayName, device: device.name }) : t("remote.client.setUpOnHost", { name: instance.displayName }), { "data-engine-setup-on-host": "" });
   }
 
   if (apiKeySetup(instance)) {
-    return <ApiKeyEngineSetup instance={instance} className={className} unframed={unframed} />;
+    return <ApiKeyEngineSetup instance={instance} className={className} unframed={unframed} rows={rows} />;
   }
 
   if (intent === "cloud" && grokKeyInstead(instance)) {
-    return <GrokKeyInstead className={className} unframed={unframed} />;
+    return <GrokKeyInstead className={className} unframed={unframed} rows={rows} />;
   }
 
   if (instance.unknownDriver) {
-    return (
-      <div data-engine-unknown-driver className={cn("min-w-0", !unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
-        <div className="text-[13px] font-semibold text-ink">{t("engineSetup.unknownDriver.title")}</div>
-        <p className="mt-1 min-w-0 text-[12px] leading-relaxed text-ink-secondary [overflow-wrap:anywhere]">
-          {t("engineSetup.unknownDriver.body", { driver: instance.driverKind })}
-        </p>
-      </div>
-    );
+    return plain(t("engineSetup.unknownDriver.title"), t("engineSetup.unknownDriver.body", { driver: instance.driverKind }), { "data-engine-unknown-driver": "" });
   }
 
   if (!install || instance.snapshot.authenticationUnavailableReason) {
-    return (
-      <div className={cn("min-w-0", !unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
-        <div className="text-[13px] font-semibold text-ink">{t("engineSetup.notReady", { name: instance.displayName })}</div>
-        <p className="mt-1 min-w-0 text-[12px] leading-relaxed text-ink-secondary [overflow-wrap:anywhere]">
-          {instance.snapshot.authenticationUnavailableReason ?? instance.snapshot.reason ?? t("engineSetup.noReason")}
-        </p>
-      </div>
-    );
+    return plain(t("engineSetup.notReady", { name: instance.displayName }), instance.snapshot.authenticationUnavailableReason ?? instance.snapshot.reason ?? t("engineSetup.noReason"));
   }
 
   // The app's own copy is out of reach of the person's terminal, so its sign-in is finished here.
   if (signInOnly && install.appCopy && !deviceSignIn && !browserSignIn && !pasteSignIn) {
-    return <AppCopySetup instance={instance} className={className} unframed={unframed} />;
+    return <AppCopySetup instance={instance} className={className} unframed={unframed} rows={rows} />;
   }
 
   if (rows && !deviceSignIn && !browserSignIn && !pasteSignIn && !install.managed && !managedSignIn) {
@@ -748,16 +729,8 @@ export function EngineSetup({
   }
 
   return (
-    <div className={cn("min-w-0", !unframed && "rounded-xl border border-transparent bg-control/30 p-3", className)}>
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-inset text-ink-secondary">
-          {signInOnly ? <LogIn size={14} /> : <Download size={14} />}
-        </span>
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-ink">{title}</div>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-secondary">{description}</p>
-        </div>
-      </div>
+    <SetupFrame rows={rows} unframed={unframed} className={className}>
+      <SetupHead rows={rows} icon={signInOnly ? LogIn : Download} title={title} description={description} />
 
       {reason && (quiet ? (
         <details data-engine-setup-reason className="mt-2 min-w-0 text-[12px] leading-4 text-ink-tertiary">
@@ -798,7 +771,7 @@ export function EngineSetup({
           <ExternalLink size={12} /> {t("engineSetup.viewGuide")}
         </a>
       )}
-    </div>
+    </SetupFrame>
   );
 }
 

@@ -1463,6 +1463,27 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(argv).toContain("mcp_servers.notes.command");
   });
 
+  it("leaves out config.toml's servers that are off for the bot, and doesn't start twice the ones that are on", async () => {
+    const codexHome = join(scratch, "own-entries-codex-home");
+    mkdirSync(codexHome, { recursive: true });
+    writeFileSync(join(codexHome, "config.toml"), '[mcp_servers.docs]\nurl = "https://docs.example/mcp"\nbearer_token_env_var = "DOCS_TOKEN"\n[mcp_servers.files]\ncommand = "files-mcp"\n');
+    await create({ environment: { CODEX_HOME: codexHome } });
+    const dump = join(scratch, "own-entries.json");
+    process.env.FAKE_CODEX_DUMP = dump;
+
+    await instance.adapter.sendTurn({
+      threadId: "t-own-entries",
+      text: "go",
+      integrations: { custom: { docs: { type: "http", url: "https://docs.example/mcp", headers: { Authorization: "Bearer filled-in" } } } },
+      codexMcpEntries: [{ theirName: "docs", on: true, standsFor: "docs" }, { theirName: "files", on: false, standsFor: "files" }, { theirName: "elsewhere", on: false }],
+    });
+    await recorder.until((event) => event.type === "turn.completed");
+    const argv = JSON.parse(readFileSync(dump, "utf8")).argv.join(" ");
+    expect(argv).toContain("mcp_servers.files.enabled=false");
+    expect(argv).not.toContain("mcp_servers.docs");
+    expect(argv, "not in this account's config.toml: Codex refuses an override for it").not.toContain("mcp_servers.elsewhere");
+  });
+
   it("reaches a url server through dusk bot's connector on Codex's own login, header values off argv", async () => {
     await create();
     const dump = join(scratch, "remote-mcp.json");
