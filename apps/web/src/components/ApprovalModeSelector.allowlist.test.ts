@@ -55,11 +55,11 @@ describe("command allowlist menu access", () => {
     const select = vi.fn();
     fixture.open = true;
     const open = render(select, undefined, false);
-    expect(open.html).not.toContain("Custom");
     expect(open.html).toContain("Custom approval must be changed in the local packaged desktop app.");
     expect(open.html).not.toContain("Full and Custom are available in the packaged desktop app.");
-    open.nodes.filter((node) => node.props.role === "menuitemradio")
-      .find((node) => renderToStaticMarkup(node).includes("Just do it"))!.props.onClick!();
+    const levels = open.nodes.filter((node) => node.props.role === "menuitemradio");
+    expect(levels.some((node) => renderToStaticMarkup(node).includes("Custom"))).toBe(false);
+    levels.find((node) => renderToStaticMarkup(node).includes("Just do it"))!.props.onClick!();
     expect(select).toHaveBeenCalledExactlyOnceWith("full");
   });
 
