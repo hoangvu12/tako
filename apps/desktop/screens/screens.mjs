@@ -1,4 +1,4 @@
-import { desktopCapturer, powerMonitor, screen, session } from "electron";
+import { app, desktopCapturer, powerMonitor, screen, session } from "electron";
 
 import { startControl } from "./control.mjs";
 import { showWatchedBar } from "./watched-bar.mjs";
@@ -168,7 +168,11 @@ function createScreens({ prefs, log }) {
   };
 }
 
+/** Call before the app is ready: Chromium reads its switches once. */
 export function addScreens(commands, { prefs, log }) {
+  // Chromium 150 answers mDNS on every network for WebRTC. Windows Firewall then asks the person at this computer about the app,
+  // and blocks what comes in to it, the device link included, until they answer.
+  app.commandLine.appendSwitch("disable-features", "WebRtcHideLocalIpsWithMdns");
   let screens = null;
   const ready = () => (screens ??= createScreens({ prefs, log }));
   for (const action of ["open", "still", "watch", "sharing"]) commands.add(`screens/${action}`, (input) => ready()[action](input));

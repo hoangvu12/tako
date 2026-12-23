@@ -84,6 +84,7 @@ on("watch", async ({ sourceId, offer, path }) => {
     if (pc.connectionState === "failed") end("lost");
   });
   setInterval(() => {
+    control?.postMessage({ alive: true });
     const silentMs = performance.now() - heardAt;
     if (silentMs > SILENT_MS) end("lost");
     else if (controlled && silentMs > CONTROL_SILENT_MS) giveBack();

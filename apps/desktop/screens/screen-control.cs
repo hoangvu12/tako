@@ -46,6 +46,8 @@ static class ScreenControl {
   static readonly object Gate = new object();
   static readonly HashSet<int> HeldKeys = new HashSet<int>();
   static readonly HashSet<int> HeldButtons = new HashSet<int>();
+  const int SilentMs = 2000;
+  static readonly Stopwatch SinceHeard = Stopwatch.StartNew();
   static readonly uint OwnLevel = LevelOf((uint)Process.GetCurrentProcess().Id);
   static int left, top, width, height;
   static string refusal;
@@ -231,9 +233,21 @@ static class ScreenControl {
   static void ReadLines() {
     try {
       string line;
-      while ((line = Console.In.ReadLine()) != null) lock (Gate) { if (!over) Do(line.Split(' ')); }
+      while ((line = Console.In.ReadLine()) != null) lock (Gate) {
+        SinceHeard.Restart();
+        if (!over) Do(line.Split(' '));
+      }
     } finally {
       Leave(null);
+    }
+  }
+
+  static void LeaveWhenSilent() {
+    while (true) {
+      Thread.Sleep(100);
+      bool silent;
+      lock (Gate) silent = SinceHeard.ElapsedMilliseconds > SilentMs;
+      if (silent) Leave(null);
     }
   }
 
@@ -243,6 +257,9 @@ static class ScreenControl {
     Thread reader = new Thread(ReadLines);
     reader.IsBackground = true;
     reader.Start();
+    Thread listener = new Thread(LeaveWhenSilent);
+    listener.IsBackground = true;
+    listener.Start();
     Say("ready");
     Application.Run();
     GC.KeepAlive(person);
