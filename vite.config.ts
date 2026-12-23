@@ -11,5 +11,8 @@ export default mergeConfig(web, defineConfig({
     ],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    overrides: [
+      { files: ["**/*.{js,mjs,cjs}"], env: { node: true, browser: true, es2024: true }, rules: { "no-undef": "error" } },
+    ],
   },
 }));
