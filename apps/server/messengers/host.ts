@@ -14,6 +14,7 @@ import { createMessengerBridge, lastWroteFrom, type MessengerBridgeDeps, type Me
 import { createDiscordApi, createDiscordGateway, createDiscordTransport, deferDiscordChoice, readDiscordInteraction, readDiscordReaction, discordInviteUrl, discordMe, DiscordError, DISCORD_TOKEN, readDiscordMessage, type DiscordApi } from "./discord.ts";
 import { MessengerSecretStore, MessengerSecretsUnavailable, type MessengerLink } from "./secrets.ts";
 import { MessengerState } from "./state.ts";
+import { scrubHeldSecrets } from "../redact.ts";
 import { splitMessage } from "./text.ts";
 import { createTelegramApi, createTelegramPoller, createTelegramTransport, readTelegramUpdate, telegramMe, TelegramError, TELEGRAM_TOKEN, type TelegramApi } from "./telegram.ts";
 
@@ -72,6 +73,17 @@ const named = ({ id, name }: { id: string; name?: string }) => ({ id, ...(name ?
 const plainName = (name: string) => name.trim().replace(/^[@#]/, "").toLowerCase();
 const groupsIn = (link: MessengerLink) => link.allowed.filter((one) => one.kind === "chat");
 
+/** Security: a chat app keeps its history, so no secret this app holds goes out to one. */
+function hidingSecrets(transport: MessengerTransport): MessengerTransport {
+  return {
+    ...transport,
+    sendText: (botId, chatId, text, options) => transport.sendText(botId, chatId, scrubHeldSecrets(text), options),
+    sendFile: (botId, chatId, file) => transport.sendFile(botId, chatId, { ...file, name: scrubHeldSecrets(file.name) }),
+    sendChoices: (botId, chatId, text, buttons) => transport.sendChoices(botId, chatId, scrubHeldSecrets(text), buttons.map((button) => ({ ...button, label: scrubHeldSecrets(button.label) }))),
+    settleChoices: (botId, chatId, sentId, note, ack) => transport.settleChoices(botId, chatId, sentId, scrubHeldSecrets(note), ack && { ...ack, ...(ack.toast ? { toast: scrubHeldSecrets(ack.toast) } : {}) }),
+  };
+}
+
 export function createMessengerHost(deps: MessengerHostDeps) {
   const log = deps.log ?? ((line: string) => console.warn(`Chat apps: ${line}`));
   const env = deps.env ?? process.env;
@@ -86,8 +98,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   const link = (botId: string, platform: MessengerPlatform): MessengerLink | null => (secrets.ready() ? secrets.link(botId, platform) : null);
   const token = (platform: MessengerPlatform) => (botId: string) => link(botId, platform)?.token ?? null;
   const transports: Record<MessengerPlatform, MessengerTransport> = {
-    telegram: createTelegramTransport(telegram, token("telegram")),
-    discord: createDiscordTransport(discord, token("discord")),
+    telegram: hidingSecrets(createTelegramTransport(telegram, token("telegram"))),
+    discord: hidingSecrets(createDiscordTransport(discord, token("discord"))),
   };
 
   const bridge = createMessengerBridge({
@@ -291,8 +303,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   function allow(botId: string, platform: MessengerPlatform, who: string): MessengerStatus {
     const one = link(botId, platform);
     if (!one) throw new MessengerError(409, `This bot has no ${MESSENGER_LABELS[platform]} bot connected.`);
-    const wanted = plainName(who), waiting = state.knocks(botId, platform).find((entry) => entry.id === who.trim() || plainName(entry.name) === wanted);
-    const id = waiting?.id ?? who.trim();
+    const knocks = state.knocks(botId, platform), byId = knocks.find((entry) => entry.id === who.trim());
+    const matches = byId ? [byId] : knocks.filter((entry) => plainName(entry.name) === plainName(who));
+    if (matches.length > 1) throw new MessengerError(409, `${matches.length} groups called "${who}" are waiting, and anybody can name a group. Let one in by its id: ${matches.map((entry) => entry.id).join(" or ")}.`);
+    const [waiting] = matches, id = waiting?.id ?? who.trim();
     if (!/^-?\d{1,24}$/.test(id)) throw new MessengerError(400, `No group called "${who}" is waiting. Mention the bot there once, then let the group in by name.`);
     if (!groupsIn(one).some((entry) => entry.id === id)) secrets.patch(botId, platform, { allowed: [...groupsIn(one), { id, kind: "chat", name: waiting?.name ?? id }] });
     state.forgetKnock(botId, platform, id);
@@ -303,7 +317,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     const one = link(botId, platform);
     if (!one) throw new MessengerError(409, `This bot has no ${MESSENGER_LABELS[platform]} bot connected.`);
     const is = (entry: { id: string; name?: string }) => entry.id === who.trim() || (entry.name !== undefined && plainName(entry.name) === plainName(who));
-    secrets.patch(botId, platform, one.owner && is(one.owner) ? { owner: undefined, pairCode: pairCode() } : { allowed: groupsIn(one).filter((entry) => !is(entry)) });
+    if (one.owner && is(one.owner)) {
+      secrets.patch(botId, platform, { owner: undefined, pairCode: pairCode() });
+      bridge.forgetOwner(botId, platform);
+    } else secrets.patch(botId, platform, { allowed: groupsIn(one).filter((entry) => !is(entry)) });
     return status(botId, platform);
   }
 
@@ -481,6 +498,11 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       let out = text;
       for (const value of secrets.secretValues()) if (value.length >= 12 && out.includes(value)) out = out.replaceAll(value, HELD_SECRET_MASK);
       return out;
+    },
+    answersIn(threadId: string): boolean {
+      if (deps.groupOf(threadId)) return true;
+      const botId = deps.botOf(threadId), platform = lastWroteFrom(deps.messages(threadId));
+      return Boolean(botId && platform && link(botId, platform)?.owner);
     },
     connected: (botId: string): MessengerPlatform[] => MESSENGER_PLATFORMS.filter((platform) => link(botId, platform)),
     start(): void {

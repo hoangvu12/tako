@@ -92,8 +92,13 @@ export class MessengerState {
     this.save();
   }
 
-  settleOffer(id: string): void {
-    this.data.offers = this.data.offers.map((one) => (one.id === id ? { ...one, settled: true } : one));
+  settleOffer(id: string, revision?: number): void {
+    this.data.offers = this.data.offers.map((one) => (one.id === id ? { ...one, settled: true, ...(revision !== undefined ? { revision } : {}) } : one));
+    this.save();
+  }
+
+  removeOffers(botId: string, platformName: MessengerPlatform): void {
+    this.data.offers = this.data.offers.filter((one) => one.botId !== botId || one.platform !== platformName);
     this.save();
   }
 

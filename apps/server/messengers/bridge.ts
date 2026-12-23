@@ -1,9 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { parseChatCommand } from "../../../packages/shared/chat-commands.ts";
 import { failedTurnCause, isErrorDump } from "../../../packages/shared/failed-turn.ts";
+import { emailProblemText } from "../../../packages/shared/email-review.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { MESSENGER_LABELS, MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { requestNeedsInput } from "../guarded-requests.ts";
+import { needsInputQuestion } from "../runtime-coordinator.ts";
+import { isStopCommand } from "../stop-command.ts";
 import type { Message } from "../store.ts";
 import { cardChoices, cardText, questionText, type CardChoice } from "./cards.ts";
 import { GroupContext, withGroupContext, withQuoted } from "./group-context.ts";
@@ -80,6 +83,7 @@ export interface MessengerBridgeDeps {
 const START_FAILED = "I couldn't start on that. Check Takodachi for details.";
 const TURN_FAILED = "I couldn't finish that. Check Takodachi for details.";
 const NEEDS_INPUT = "I need you in Takodachi to continue: an approval or a question is waiting there.";
+const SHOWN_IN_APP = "There is something for you to look at in Takodachi.";
 const GROUP_NEEDS_INPUT = "I can't go on with that here: my owner has to look at something in Takodachi first.";
 const TELL_AGAIN_MS = 6 * 60 * 60_000;
 const RESET_CONFIRM_MS = 2 * 60_000;
@@ -115,11 +119,12 @@ export function lastWroteFrom(messages: readonly Message[]): MessengerPlatform |
 }
 
 type Owed = "card" | "text" | "failed";
+const isShownInApp = (row: Message): boolean => row.kind === "widget" || row.kind === "ui" || row.kind === "app";
 const failure = (row: Message): boolean => row.kind === "activity" && Boolean(row.tool && failedTurnCause(row.tool.name) !== null && !row.tool.partial && !row.tool.limitHold);
 function owedAs(row: Message): Owed | null {
-  if (row.role !== "bot" || row.via || row.notSent) return null;
+  if (row.role !== "bot" || row.via || row.notSent || row.setupSuggestion) return null;
   if (cardChoices(row.card) || liveCardKind(row.card) === "question" || requestNeedsInput(row)) return "card";
-  if (row.kind === "text" && !row.handoff && !row.forModel && !row.autoSummary && !row.sideReply && (row.text?.trim() || row.attachments?.length)) return "text";
+  if (isShownInApp(row) || (row.kind === "text" && !row.handoff && !row.forModel && !row.autoSummary && !row.sideReply && (row.text?.trim() || row.attachments?.length))) return "text";
   return failure(row) ? "failed" : null;
 }
 
@@ -180,6 +185,8 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       const link = deps.link(botId, platform);
       if (!link || row.at < link.connectedAt) continue;
       if (as === "failed" && !failureStands(threadId, messages.slice(index + 1))) { waiting = true; continue; }
+      const becomesCardAtTurnEnd = row.kind === "text" && needsInputQuestion(row.text ?? "") !== undefined && deps.busy(threadId);
+      if (becomesCardAtTurnEnd) return null;
       return { threadId, botId, row, as, line, platform };
     }
     if (line && !waiting) settledFrom.set(threadId, line.id);
@@ -210,7 +217,8 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
 
   async function offer(owed: OwedRow, chatId: string): Promise<boolean> {
     const { threadId, botId, row, platform } = owed, card = row.card!, choices = cardChoices(card)!, transport = deps.transport(platform);
-    const id = randomBytes(8).toString("base64url"), pieces = splitMessage(cardText(card), transport.maxText);
+    const problem = card.emailProblem ? `${emailProblemText(card.emailProblem)}\n\n` : "";
+    const id = randomBytes(8).toString("base64url"), pieces = splitMessage(`${problem}${cardText(card)}`, transport.maxText);
     for (const piece of pieces.slice(0, -1)) if (!await sendWithRetries(platform, () => transport.sendText(botId, chatId, piece, { plain: true }))) return false;
     let sentId: string | null = null;
     const took = await sendWithRetries(platform, async () => {
@@ -230,7 +238,7 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       if (cardChoices(row.card)) return offer(owed, chatId);
       return liveCardKind(row.card) === "question" ? sendWords(owed, chatId, questionText(row.card!), true) : sendWords(owed, chatId, NEEDS_INPUT);
     }
-    const words = row.text?.trim() ?? "";
+    const words = row.text?.trim() || (isShownInApp(row) ? SHOWN_IN_APP : "");
     if (words && !await sendWords(owed, chatId, isErrorDump(words) ? TURN_FAILED : words)) return false;
     await sendFiles(owed, chatId);
     return true;
@@ -278,14 +286,14 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
   }
 
   function settleStale(threadId: string): void {
-    for (const one of state.offers()) {
-      if (one.threadId !== threadId || one.settled) continue;
+    const newest = new Map(state.offers().filter((one) => one.threadId === threadId).map((one) => [one.cardMessageId, one]));
+    for (const one of newest.values()) {
       const row = deps.messages(threadId).find((m) => m.id === one.cardMessageId), card = row?.card, open = cardChoices(card) !== null;
-      if (open && card!.revision === one.revision) continue;
-      state.settleOffer(one.id);
+      if (open ? card!.revision === one.revision : one.settled) continue;
+      state.settleOffer(one.id, card?.revision);
       const words = open ? "This email changed. Here is how it reads now:" : card?.answered ? `Answered in Takodachi: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
       inLane(threadId, async () => {
-        await deps.transport(one.platform).settleChoices(one.botId, one.chatId, one.sentId, words).catch(() => {});
+        if (!one.settled) await deps.transport(one.platform).settleChoices(one.botId, one.chatId, one.sentId, words).catch(() => {});
         if (open) await offer({ threadId, botId: one.botId, row: row!, as: "card", line: row!, platform: one.platform }, one.chatId);
       });
     }
@@ -429,8 +437,9 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       try { return await deps.transport(platform).react(botId, chatId, message.messageId, "👍"); } catch {}
     }
 
-    const said = withQuoted(message.quoted && { ...message.quoted, text: defuse(message.quoted.text) }, [defuse(text), ...await files(message)].filter(Boolean).join("\n\n"));
-    const body = said && group && state.listens(key) ? withGroupContext(groupContext.take(key, now()), said) : said;
+    const stops = !message.files.length && isStopCommand(text, botName);
+    const said = stops ? defuse(text) : withQuoted(message.quoted && { ...message.quoted, text: defuse(message.quoted.text) }, [defuse(text), ...await files(message)].filter(Boolean).join("\n\n"));
+    const body = said && !stops && group && state.listens(key) ? withGroupContext(groupContext.take(key, now()), said) : said;
     if (!body || stopped || deps.link(botId, platform)?.account.id !== link.account.id) return;
     const threadId = existing ?? (group ? deps.openGroupThread(botId, platform, chatId, message.chatTitle || "Group") : null);
     if (!threadId) { log(`${MESSENGER_LABELS[platform]} message has no conversation to go to.`); return; }
@@ -438,7 +447,8 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     try {
       await deps.send({ botId, threadId, text: body, sendId, platform, ...(group ? { from: message.sender.name } : message.files.length ? {} : { words: defuse(text) }) });
     } catch (error) {
-      await say(platform, botId, chatId, (error as { code?: unknown }).code === "guest_engine" ? (error as Error).message : START_FAILED, group ? message.messageId : undefined);
+      const { code, message: reason } = error as Error & { code?: unknown };
+      await say(platform, botId, chatId, code === "guest_engine" || code === "unfit_answer" ? reason : START_FAILED, group ? message.messageId : undefined);
       log(`${MESSENGER_LABELS[platform]} request could not be started.`);
       return;
     }
@@ -474,6 +484,9 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     forgetBot(botId: string, platform: MessengerPlatform): void {
       state.removeBot(botId, platform);
       groupContext.drop(`${platform}:${botId}:`);
+    },
+    forgetOwner(botId: string, platform: MessengerPlatform): void {
+      state.removeOffers(botId, platform);
     },
     forgetThread(threadId: string): void {
       settledFrom.delete(threadId);
