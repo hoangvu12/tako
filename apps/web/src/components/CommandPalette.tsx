@@ -16,7 +16,7 @@ import { openCreateBot } from "./CreateBotDialog";
 import { Icon, type IconName } from "./Icon";
 import { botPreview } from "./sidebar-preview";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
-import { switchPlaceCommand } from "./SidebarPlaceButton";
+import { openServerMenu } from "./DesktopWorkspaceSwitcher";
 import { friendlyError } from "@/lib/plain-error";
 import { desktopMotion } from "@/lib/desktop-motion";
 import { usePaletteExits } from "./palette-exits";
@@ -172,11 +172,11 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const settings = (section: AppSettingsSection): Action => ({ type: "toggleAppSettings", open: true, section });
   const currentBot = state.bots.find((entry) => entry.id === state.selectedId);
-  const switchPlace = switchPlaceCommand();
+  const places = window.duskDesktop?.workspaces;
   const appearance = t("palette.inSettings", { pane: t("settings.section.appearance") });
   const commands: Command[] = [
     { id: "new-bot", name: t("sidebar.grok.newBot"), icon: "plus", run: () => openCreateBot() },
-    ...(switchPlace ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: `${t("palette.also.switchPlace")} ${FORMER_PLACE_WORD}`, icon: "chevrons-up-down" as const, run: switchPlace }] : []),
+    ...(places ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: `${t("palette.also.switchPlace")} ${FORMER_PLACE_WORD}`, icon: "chevrons-up-down" as const, run: () => void openServerMenu(places).catch(() => {}) }] : []),
     { id: "shortcuts", name: t("sidebar.menu.shortcuts"), detail: t("settings.w6.group.help"), also: t("palette.also.shortcuts"), icon: "keyboard", run: () => dispatch({ type: "toggleShortcuts", open: true }) },
     ...settingsCommands().map(({ target, ...command }): Command => ({ ...command, run: () => dispatch(openSettings(target)) })),
     ...(currentBot ? [{ id: "bot-settings", name: t("sidebar.grok.botSettings"), detail: currentBot.name, icon: "settings-gear" as const, run: () => openBotSettingsPage(dispatch, currentBot.id) }] : []),

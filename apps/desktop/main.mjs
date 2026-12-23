@@ -89,7 +89,6 @@ import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; 
 import { createHomeWindow, HOME_SCREEN_PATH, installHomeWindowIpc } from "./home-window.mjs";
 import { leavesPlace, settledActive } from "./workspace-choice.mjs"; import { createWorkspaceReconnect, installWorkspaceReconnectIpc, proxyAnswersForDownServer, RECONNECT_PATH } from "./workspace-reconnect.mjs";
 import { createWorkspaceSwitch, installWorkspaceSwitchIpc } from "./workspace-switch.mjs";
-import { registerWorkspacePageMenu } from "./workspace-page-menu.mjs";
 import { installCloudRail, railPlaces } from "./cloud-rail.mjs";  import { installPlaceLook } from "./place-look.mjs"; import { CHROME_RAIL_PATH, createChromeRail } from "./chrome-rail.mjs";
 import { createWindowStateFile } from "./window-state-file.mjs";
 import { bundleSource, createLocalUi, devSource, originOf, servedOrigins } from "./local-ui.mjs";
@@ -2199,17 +2198,14 @@ function cleanLine() {
   return typeof place === "string" && place ? { place } : null;
 }
 let workspaceMenuOpen = false;
-function workspaceMenuRows(kindIcon) {
-  return workspaceMenuTemplate(environmentsState, {
-    onSwitch: (id) => void workspaceMenuAction(() => switchEnvironment(id)), onConnect: () => void workspaceMenuAction(openWorkspaceSettings), onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)),
-    iconFor: placeColorDot, kindIcon, platform: process.platform,
-  });
-}
 ipcMain.handle("workspaces:menu", workspaceOnly(async () => {
   if (workspaceMenuOpen) return;
   workspaceMenuOpen = true;
   try {
-    const template = workspaceMenuRows(placeKindIcon);
+    const template = workspaceMenuTemplate(environmentsState, {
+      onSwitch: (id) => void workspaceMenuAction(() => switchEnvironment(id)), onConnect: () => void workspaceMenuAction(openWorkspaceSettings), onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)),
+      iconFor: placeColorDot, kindIcon: placeKindIcon, platform: process.platform,
+    });
     if (!template.length) return;
     // dev runs only (the smoke walkthrough): a native popup can't be clicked headless, so the named row is chosen instead
     const pick = !app.isPackaged ? process.env.DUSK_SMOKE_MENU_PICK : "";
@@ -2220,7 +2216,6 @@ ipcMain.handle("workspaces:menu", workspaceOnly(async () => {
     workspaceMenuOpen = false;
   }
 }));
-registerWorkspacePageMenu(ipcMain, localWorkspaceOnly, () => workspaceMenuRows((kind) => kind));
 
 ipcMain.handle("desktop:capabilities", async (event) =>
   desktopCapabilities({

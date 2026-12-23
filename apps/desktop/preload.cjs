@@ -119,11 +119,6 @@ const bridge = {
   workspaces: {
     state: () => ipcRenderer.invoke("workspaces:state"),
     menu: () => ipcRenderer.invoke("workspaces:menu"),
-    // this app's own page draws the same list as its own menu: the rows' words and kinds, and a pick by row id
-    ...(isLocalPage ? {
-      menuRows: () => ipcRenderer.invoke("workspaces:menu-rows"),
-      menuPick: (id) => ipcRenderer.invoke("workspaces:menu-pick", String(id)),
-    } : {}),
     line: () => ipcRenderer.invoke("workspaces:line"),
     places: () => ipcRenderer.invoke("workspaces:places"),
     open: (id) => isLocalPage || navigator.userActivation?.isActive === true
