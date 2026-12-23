@@ -4090,7 +4090,6 @@
   "browser.auth.realm": "{origin} yêu cầu “{realm}”",
   "browser.auth.username": "Tên người dùng",
   "remoteAgent.updateFailed": "Không thể cập nhật tác tử này.",
-  "remoteAgent.collapse": "Thu gọn cài đặt tác tử từ xa",
   "remoteAgent.title": "Cài đặt tác tử từ xa",
   "remoteAgent.close": "Đóng cài đặt tác tử từ xa",
   "remoteAgent.notificationsHint": "Bật thông báo hoàn thành và cần chú ý cho tác tử này trên máy chủ và các ứng dụng khách đã ghép đôi.",

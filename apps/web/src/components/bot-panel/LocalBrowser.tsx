@@ -299,7 +299,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
     if (fixture) { send({ type: "tabClose", tabId: tab.tabId }); return; }
     if (send({ type: "tabClose", tabId: tab.tabId })) setClosingTabs((hidden) => new Set(hidden).add(tab.tabId));
   };
-  const openTab = () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id, threadId: bot.threadId } });
+  const openTab = () => dispatch({ type: "openTab", tab: { kind: "browser", botId: bot.id } });
   const closeBrowser = () => {
     if (fixture) { latest.current.onClosed(); return; }
     setClosing(true);

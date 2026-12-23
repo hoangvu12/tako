@@ -1,4 +1,5 @@
 import { childThreads } from "@/lib/child-threads";
+import { builtInBrowserEnabled } from "@/lib/feature-flags";
 import { filePreviewKind, isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
@@ -60,5 +61,7 @@ export function HelperOffers({ bot }: { bot: Bot }) {
 }
 
 export function BrowserOffers({ bot }: { bot: Bot }) {
-  return <OfferRows bot={bot} offers={[{ tab: { kind: "browser", botId: bot.id, threadId: bot.threadId } }]} />;
+  const { state } = useStore();
+  const hasBrowser = builtInBrowserEnabled(state.config) && bot.browser !== false;
+  return <OfferRows bot={bot} offers={hasBrowser ? [{ tab: { kind: "browser", botId: bot.id } }] : []} />;
 }

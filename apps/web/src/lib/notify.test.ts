@@ -52,12 +52,10 @@ afterEach(() => {
   uiSounds.play.mockClear();
 });
 
-it("reads a notification as it lands only for the chat in front of the person", () => {
-  expect(readOnArrival(frame, "thread-1", true)).toBe(true);
-  expect(readOnArrival(frame, "thread-1", false)).toBe(false);
-  expect(readOnArrival(frame, "thread-2", true)).toBe(false);
-  expect(readOnArrival(frame, null, true)).toBe(false);
-  expect(readOnArrival({ ...frame, kind: "spend" }, "thread-1", true)).toBe(false);
+it("reads a notification as it lands only when its chat is in view, and never a spend notice", () => {
+  expect(readOnArrival(frame, true)).toBe(true);
+  expect(readOnArrival(frame, false)).toBe(false);
+  expect(readOnArrival({ ...frame, kind: "spend" }, true)).toBe(false);
 });
 
 describe("the desktop app on a Mac", () => {
@@ -65,7 +63,7 @@ describe("the desktop app on a Mac", () => {
     const { notices } = installNotification("granted", false);
     const show = vi.fn(async (_note: object) => true);
     vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { platform: "darwin", desktopNotifications: { show } } });
-    showNotification(frame, vi.fn(), "/avatars/bot-1.png", "thread-1");
+    showNotification(frame, vi.fn(), "/avatars/bot-1.png", { inView: () => false });
     await vi.waitFor(() => expect(uiSounds.play).toHaveBeenCalledOnce());
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: "Maus finished", body: "All done", botId: "bot-1", threadId: "thread-1", picture: "/avatars/bot-1.png" }));
     expect(show.mock.calls[0][0]).not.toHaveProperty("ask");
@@ -127,10 +125,10 @@ describe("desktop notifications", () => {
     expect(notices[0]).toMatchObject({ title: frame.title, options: { body: frame.body, tag: `duskbot:${frame.botId}` } });
   });
 
-  it("stays quiet only when the exact target thread is already visible", () => {
+  it("stays quiet about a chat in view", () => {
     const { notices } = installNotification("granted", true);
 
-    showNotification(frame, vi.fn(), undefined, frame.threadId);
+    showNotification(frame, vi.fn(), undefined, { inView: () => true });
 
     expect(notices).toHaveLength(0);
   });
@@ -138,18 +136,10 @@ describe("desktop notifications", () => {
   it("shows a spend notice even over the thread it points at, in its own stack", () => {
     const { notices } = installNotification("granted", true);
 
-    showNotification({ ...frame, kind: "spend", title: "Monthly spend limit reached" }, vi.fn(), "https://avatar.test/a.png", frame.threadId);
+    showNotification({ ...frame, kind: "spend", title: "Monthly spend limit reached" }, vi.fn(), "https://avatar.test/a.png", { inView: () => true });
 
     expect(notices).toHaveLength(1);
     expect(notices[0]!.options).toMatchObject({ tag: "duskbot:spend", icon: undefined });
-  });
-
-  it("still alerts a focused app when another task is visible", () => {
-    const { notices } = installNotification("granted", true);
-
-    showNotification(frame, vi.fn(), undefined, "another-thread");
-
-    expect(notices).toHaveLength(1);
   });
 
   it("opens the exact detached task carried by the notification", () => {
@@ -216,13 +206,13 @@ describe("on the desktop app, where main shows the banner so its click outlives 
   it("never reports shown what nobody saw: notifications denied, or read before main could put the banner up", async () => {
     const onShown = vi.fn();
     const withdrawn = installBridge(async () => "withdrawn" as never);
-    showNotification({ ...frame, id: "n-read" }, vi.fn(), undefined, null, { onShown });
+    showNotification({ ...frame, id: "n-read" }, vi.fn(), undefined, { onShown });
     await flush();
     expect(withdrawn.show).toHaveBeenCalledOnce();
     expect(withdrawn.notices).toHaveLength(0);
     installBridge(async () => true);
     vi.stubGlobal("Notification", class { static permission = "denied"; });
-    showNotification({ ...frame, id: "n-off" }, vi.fn(), undefined, null, { onShown });
+    showNotification({ ...frame, id: "n-off" }, vi.fn(), undefined, { onShown });
     await flush();
     expect(onShown).not.toHaveBeenCalled();
   });
@@ -243,7 +233,7 @@ describe("on the desktop app, where main shows the banner so its click outlives 
     expect(denied.show).not.toHaveBeenCalled();
     const { show } = installBridge(async () => true);
     vi.stubGlobal("document", { hasFocus: () => true });
-    showNotification(frame, vi.fn(), undefined, frame.threadId);
+    showNotification(frame, vi.fn(), undefined, { inView: () => true });
     await flush();
     expect(show).not.toHaveBeenCalled();
   });
@@ -306,28 +296,28 @@ describe("while the person's phone app is open", () => {
     vi.useFakeTimers();
     const { notices } = installNotification("granted");
     const onShown = vi.fn();
-    showNotification({ ...frame, id: "n-viewed" }, vi.fn(), undefined, null, { phone: "viewing", onShown });
+    showNotification({ ...frame, id: "n-viewed" }, vi.fn(), undefined, { phone: "viewing", onShown });
     vi.advanceTimersByTime(10_000);
     expect(notices).toHaveLength(0);
 
     let unread = true;
-    showNotification({ ...frame, id: "n-held" }, vi.fn(), undefined, null, { phone: "open", stillUnread: () => unread, onShown });
+    showNotification({ ...frame, id: "n-held" }, vi.fn(), undefined, { phone: "open", stillUnread: () => unread, onShown });
     vi.advanceTimersByTime(3_999);
     expect(notices).toHaveLength(0);
     vi.advanceTimersByTime(1);
     expect(notices).toHaveLength(1);
     expect(onShown).toHaveBeenCalledOnce();
 
-    showNotification({ ...frame, id: "n-read" }, vi.fn(), undefined, null, { phone: "open", stillUnread: () => unread, onShown });
+    showNotification({ ...frame, id: "n-read" }, vi.fn(), undefined, { phone: "open", stillUnread: () => unread, onShown });
     unread = false;
     vi.advanceTimersByTime(4_000);
     expect(notices).toHaveLength(1);
   });
 
-  it("a held banner checks the chat on screen when its grace ends, not when it came", () => {
+  it("a held banner stays away when its chat is in view by the time its grace ends", () => {
     vi.useFakeTimers();
     const { notices } = installNotification("granted", true);
-    showNotification(frame, vi.fn(), undefined, null, { phone: "open", visibleThread: () => frame.threadId });
+    showNotification(frame, vi.fn(), undefined, { phone: "open", inView: () => true });
     vi.advanceTimersByTime(4_000);
     expect(notices).toHaveLength(0);
   });
@@ -353,7 +343,7 @@ describe("a notification read anywhere", () => {
     const show = vi.fn(async () => true);
     const onShown = vi.fn();
     vi.stubGlobal("window", { focus: vi.fn(), duskDesktop: { desktopNotifications: { show } } });
-    showNotification({ ...frame, id: "n-9" }, vi.fn(), undefined, null, { onShown });
+    showNotification({ ...frame, id: "n-9" }, vi.fn(), undefined, { onShown });
     await vi.waitFor(() => expect(onShown).toHaveBeenCalledOnce());
     expect(show).toHaveBeenCalledWith(expect.objectContaining({ id: "n-9" }));
   });

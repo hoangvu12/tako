@@ -64,6 +64,40 @@ describe("the right side", () => {
     expect(side(after(closed, { type: "showSide" }))).toEqual(side(two));
   });
 
+  it("shows a thread once: its tab closes when it becomes the open chat", () => {
+    const own: SideTab = { kind: "helper", botId: "ada", threadId: "ada-work", name: "Build" };
+    const beside = after(start, open(design), open(own));
+    const opened = after(beside, { type: "botPatched", bot: { ...bot("ada"), threadId: "ada-work" } });
+    expect(side(opened)).toEqual({ tabs: ["bot", "design"], front: "design", shown: true, size: "wide" });
+  });
+
+  it("counts the inbox as visited, so closing a tab goes back to it", () => {
+    const visited = after(start, open(design), open(inbox), open(page));
+    expect(side(after(visited, close(page)))).toMatchObject({ front: "inbox", shown: true });
+    expect(side(after(visited, close(page), go("bo")))).toMatchObject({ front: "inbox", shown: true });
+    expect(side(after(visited, close(page), close(inbox)))).toMatchObject({ front: "design", shown: true });
+  });
+
+  it("has the inbox in front again when the side is closed and opened, and what was under it once it closes", () => {
+    const back = after(start, open(design), open(inbox), { type: "closeSide" }, { type: "showSide" });
+    expect(side(back)).toMatchObject({ front: "inbox", shown: true });
+    expect(side(after(back, close(inbox)))).toMatchObject({ front: "design", shown: true });
+  });
+
+  it("shows the chat a link opens: an expanded tab lets go of it, with every tab kept", () => {
+    const covered = after(start, go("bo"), open(page), open(design), { type: "expandSide", expanded: true }, go("ada"));
+    const linked = after(covered, go("bo"), { type: "revealThread", threadId: "bo-main" });
+    expect(sideExpanded(linked.rightSide!, "bo")).toBe(false);
+    expect(side(linked)).toMatchObject({ tabs: ["bot", "document", "design"], front: "design", shown: true });
+  });
+
+  it("opens the browser of the bot that asks for a sign-in as a tab, and leaves the open chat alone", () => {
+    const asked = after(start, { type: "openSignIn", botId: "bo", messageId: "m1", url: "https://example.com/login", site: "example.com", place: "browser" });
+    expect(asked.selectedId).toBe("ada");
+    expect(frontTab(asked.rightSide!, "ada")).toEqual({ kind: "browser", botId: "bo" });
+    expect(asked.signInFocus).toMatchObject({ botId: "bo", url: "https://example.com/login" });
+  });
+
   it("keeps the inbox in front when the person goes to another bot", () => {
     expect(side(after(start, open(inbox), go("bo")))).toMatchObject({ tabs: ["bot", "inbox"], front: "inbox", shown: true });
   });
@@ -99,6 +133,11 @@ describe("the right side after a restart", () => {
     const back = { ...start, rightSide: savedRightSide() };
     expect(side(back)).toEqual({ tabs: ["bot", "design", "helper", "inbox"], front: "design", shown: true, size: "wide" });
     expect(back.rightSide.draggedWidths.wide).toBe(640);
+  });
+
+  it("has the inbox in front again when the side was closed on it", () => {
+    saveRightSide(after(start, open(design), open(inbox), { type: "closeSide" }).rightSide!);
+    expect(side(after({ ...start, rightSide: savedRightSide() }, { type: "showSide" }))).toMatchObject({ tabs: ["bot", "design", "inbox"], front: "inbox" });
   });
 
   it("leaves out a saved tab this version can't draw", () => {

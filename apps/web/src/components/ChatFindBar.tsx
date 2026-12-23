@@ -54,7 +54,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
           if (request !== requestRef.current) return;
           setHits([]);
           setFailed(true);
-          dispatch({ type: "error", message: friendlyError(error, t("chat.find.failed")) });
+          dispatch({ type: "error", message: friendlyError(error, t("chat.find.failed")), threadId });
         })
         .finally(() => {
           if (request === requestRef.current) setLoading(false);
@@ -68,7 +68,7 @@ export function ChatFindBar({ threadId, onClose }: { threadId: string; onClose: 
     if (!hit) return;
     setIndex(next);
     void landOnSearchHit(hit, state, dispatch).catch((error) =>
-      dispatch({ type: "error", message: friendlyError(error, t("chat.find.unavailable")) }),
+      dispatch({ type: "error", message: friendlyError(error, t("chat.find.unavailable")), threadId }),
     );
   };
   const move = (delta: number) => {

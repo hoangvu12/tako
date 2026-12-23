@@ -8,9 +8,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const screens = await import("./lazy-screens");
+const { kindOf } = await import("./right-side/tab-kinds");
 const { lazyScreen, preloadScreens } = screens;
-const stubPreloads = () => Object.values(screens)
-  .filter((value): value is ReturnType<typeof lazyScreen> => typeof value === "function" && "preload" in value)
+const allScreens = () => [...Object.values(screens), kindOf({ kind: "inbox" }).Draw]
+  .filter((value): value is ReturnType<typeof lazyScreen> => typeof value === "function" && "preload" in value);
+const stubPreloads = () => allScreens()
   .map((screen) => vi.spyOn(screen, "preload").mockResolvedValue(() => null));
 
 let root: Root | null = null;
@@ -229,9 +231,7 @@ describe("preloadScreens", () => {
     for (const preload of preloads) expect(preload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60_000);
     const rarelyOpened = [screens.PhoneAppDialog, screens.TeamLibraryPanel, screens.VoiceSetupDialog, screens.TraceDialog, screens.PlaceSetupSheet];
-    const stubbed = Object.values(screens).filter((value): value is ReturnType<typeof lazyScreen> => typeof value === "function" && "preload" in value);
-    for (const screen of stubbed) expect(screen.preload).toHaveBeenCalledTimes(rarelyOpened.includes(screen as never) ? 0 : 1);
-    expect(preloads.length).toBe(stubbed.length);
+    for (const screen of allScreens()) expect(screen.preload).toHaveBeenCalledTimes(rarelyOpened.includes(screen as never) ? 0 : 1);
   });
 
   it("a window opened onto Settings fetches Settings at once, not when idle", async () => {

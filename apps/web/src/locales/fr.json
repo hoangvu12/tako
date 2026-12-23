@@ -2524,7 +2524,6 @@
   "browser.auth.realm": "{origin} demande « {realm} »",
   "browser.auth.username": "Nom d’utilisateur",
   "remoteAgent.updateFailed": "Impossible de mettre à jour cet agent.",
-  "remoteAgent.collapse": "Replier les réglages de l’agent distant",
   "remoteAgent.title": "Réglages de l’agent distant",
   "remoteAgent.close": "Fermer les réglages de l’agent distant",
   "remoteAgent.notificationsHint": "Activer les notifications de fin de tâche et d’attention pour cet agent sur l’hôte et les clients associés.",

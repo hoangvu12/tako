@@ -61,7 +61,7 @@ function useReaction(threadId: string, message: Message) {
       .catch((error: unknown) => {
         const now = latest.current.reactions?.find((reaction) => reaction.by === me);
         if (newest() && (sameEntry(now, shown) || sameEntry(now, own))) dispatch({ type: "messagePatched", threadId, message: withOwn(latest.current, me, own) });
-        dispatch({ type: "error", message: friendlyError(error) });
+        dispatch({ type: "error", message: friendlyError(error), threadId });
       })
       .finally(() => { if (newest()) newestTap.delete(key); });
   };

@@ -6966,7 +6966,6 @@
   "browser.auth.realm": "{origin} solicita «{realm}»",
   "browser.auth.username": "Nombre de usuario",
   "remoteAgent.updateFailed": "No se pudo actualizar este agente.",
-  "remoteAgent.collapse": "Contraer ajustes del agente remoto",
   "remoteAgent.title": "Ajustes del agente remoto",
   "remoteAgent.close": "Cerrar ajustes del agente remoto",
   "remoteAgent.notificationsHint": "Activa las notificaciones de finalización y de atención para este agente en el equipo anfitrión y los clientes vinculados.",

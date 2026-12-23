@@ -1,4 +1,5 @@
 import { lazyScreen } from "./lazy-screen";
+import { kindOf } from "./right-side/tab-kinds";
 import { PanelAdvancedTab, PanelAvatarEditor, PanelDetailsTab, PanelPageBody } from "./bot-panel/PanelShell";
 
 export { lazyScreen, type LazyScreen } from "./lazy-screen";
@@ -9,7 +10,6 @@ export const RemoteAgentSettingsPanel = lazyScreen("RemoteAgentSettingsPanel", a
 export const RoomPanel = lazyScreen("RoomPanel", async () => (await import("./room-panel/RoomPanel")).RoomPanel);
 export const SettingsModal = lazyScreen("SettingsModal", async () => (await import("./SettingsModal")).SettingsModal);
 export const VoiceSetupDialog = lazyScreen("VoiceSetupDialog", async () => (await import("./VoiceSetupDialog")).VoiceSetupDialog);
-export const InboxPanel = lazyScreen("InboxPanel", async () => (await import("./inbox/InboxPanel")).InboxPanel);
 export const EngineSetupCard = lazyScreen("EngineSetup", async () => (await import("./EngineSetup")).EngineSetup);
 
 // Rarely opened, so never fetched ahead. The team library is what brings the YAML parser in.
@@ -21,7 +21,7 @@ export const PlaceSetupSheet = lazyScreen("PlaceSetup", async () => (await impor
 // Most opened first: a Cloud page fetches these in this order.
 const SCREENS = [
   SettingsModal, KeyboardShortcutsModal,
-  RemoteAgentSettingsPanel, RoomPanel, InboxPanel, EngineSetupCard,
+  RemoteAgentSettingsPanel, RoomPanel, kindOf({ kind: "inbox" }).Draw, EngineSetupCard,
 ];
 const DEV_SCREENS = [
   ...SCREENS,

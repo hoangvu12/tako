@@ -55,13 +55,14 @@ import { CreateBotDialog, openCreateBot } from "@/components/CreateBotDialog";
 import { NewDeviceThreadDialog } from "@/components/DeviceMenu";
 import { SideColumn } from "@/components/SideColumn";
 import { RightSide } from "@/components/right-side/RightSide";
+import { useSideCover } from "@/components/right-side/use-side-cover";
 import { useSideFit } from "@/components/right-side/use-side-fit";
 import { useSideKeys } from "@/components/right-side/use-side-keys";
 import { glideColumns } from "@/components/column-glide";
 import { minWidthBesideSidebar } from "@/lib/column-widths";
 import { readLastConversation } from "@/lib/last-conversation";
 import { setSidebarHasRoom } from "@/lib/sidebar-preferences";
-import { frontTab, sideExpanded } from "@/state/right-side";
+import { frontTab } from "@/state/right-side";
 import { PanelPlaceholder } from "@/components/bot-panel/PanelPlaceholder";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
@@ -156,7 +157,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const front = frontTab(side, chatId);
   const loadingBot = !bot && !group && state.hydrated !== true;
   const sideOpen = sideFits && (Boolean(bot) || loadingBot || (front !== undefined && front.kind !== "bot"));
-  const sideCovers = sideOpen && sideExpanded(side, chatId);
+  const sideCovers = useSideCover({ side, chatId, open: sideOpen });
   useSideKeys({ chatId, hasBot: Boolean(bot), shown: sideOpen });
   useLayoutEffect(() => {
     queueMicrotask(() => glideColumns(() => setSidebarHasRoom(sidebarHasRoom), { turnsSidebar: true }));

@@ -2804,7 +2804,6 @@
   "browser.auth.realm": "{origin} запитує «{realm}»",
   "browser.auth.username": "Ім’я користувача",
   "remoteAgent.updateFailed": "Не вдалося оновити цього агента.",
-  "remoteAgent.collapse": "Згорнути налаштування віддаленого агента",
   "remoteAgent.title": "Налаштування віддаленого агента",
   "remoteAgent.close": "Закрити налаштування віддаленого агента",
   "remoteAgent.notificationsHint": "Увімкнути сповіщення про завершення та потребу в увазі для цього агента на хості й спарених клієнтах.",

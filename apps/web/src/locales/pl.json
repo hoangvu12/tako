@@ -4861,7 +4861,6 @@
   "browser.auth.realm": "{origin} prosi o „{realm}”",
   "browser.auth.username": "Nazwa użytkownika",
   "remoteAgent.updateFailed": "Nie udało się zaktualizować tego agenta.",
-  "remoteAgent.collapse": "Zwiń ustawienia zdalnego agenta",
   "remoteAgent.title": "Ustawienia zdalnego agenta",
   "remoteAgent.close": "Zamknij ustawienia zdalnego agenta",
   "remoteAgent.notificationsHint": "Włącz powiadomienia o ukończeniu i potrzebie uwagi dla tego agenta na hoście i sparowanych klientach.",

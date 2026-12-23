@@ -7071,7 +7071,6 @@
   "browser.auth.realm": "{origin} fragt nach „{realm}“",
   "browser.auth.username": "Benutzername",
   "remoteAgent.updateFailed": "Dieser Agent konnte nicht aktualisiert werden.",
-  "remoteAgent.collapse": "Einstellungen des Remote-Agenten einklappen",
   "remoteAgent.title": "Einstellungen des Remote-Agenten",
   "remoteAgent.close": "Einstellungen des Remote-Agenten schließen",
   "remoteAgent.notificationsHint": "Benachrichtigungen zu abgeschlossenen Aufgaben und erforderlichen Aktionen für diesen Agenten auf dem Host und gekoppelten Geräten aktivieren.",
