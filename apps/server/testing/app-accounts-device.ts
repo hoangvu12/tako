@@ -12,6 +12,8 @@ import { homeVault } from "../home/vault.ts";
 import { dispatchRoutes, type RouteContext, type RouteHandler } from "../routes/table.ts";
 import type { FakeActivepieces } from "./fake-activepieces.ts";
 
+const ACCOUNTS_KEY = "a5".repeat(32);
+
 export interface AppAccountsDevice {
   accounts: AppAccountsService;
   url: string;
@@ -20,13 +22,15 @@ export interface AppAccountsDevice {
   server: Server;
 }
 
-export async function appAccountsDevice(options: { dataDir: string; activepieces: FakeActivepieces; now: () => number; link?: DeviceLink }): Promise<AppAccountsDevice> {
+export async function appAccountsDevice(options: { dataDir: string; activepieces: FakeActivepieces; now: () => number; link?: DeviceLink; keyArrives?: Promise<void> }): Promise<AppAccountsDevice> {
   const { dataDir, activepieces, now, link } = options;
   const vault = homeVault();
   const signIns = createAppSignIns();
   const hidden = new Set<string>();
+  let key = options.keyArrives ? null : ACCOUNTS_KEY;
+  const keyArrives = options.keyArrives?.then(() => { key = ACCOUNTS_KEY; }) ?? null;
   const accounts = createAppAccounts({
-    dataDir, runOnHome: vault.runOnHome, actions: activepieces.actions, signIns: () => signIns, hideInTexts: (secret) => hidden.add(secret), fetch: activepieces.fetch, now,
+    dataDir, key: { get: () => key }, keyArrives, runOnHome: vault.runOnHome, actions: activepieces.actions, signIns: () => signIns, hideInTexts: (secret) => hidden.add(secret), fetch: activepieces.fetch, now,
   });
   const changes: AppAccountChange[] = [];
   accounts.onChange((change) => changes.push(change));

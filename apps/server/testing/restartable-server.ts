@@ -53,7 +53,7 @@ export async function launchRestartableServer(options: {
   let child: ChildProcess | undefined;
 
   const start = async () => {
-    const env = verificationServerEnvironment(process.env, dataDir, port);
+    const env = verificationServerEnvironment({ ...process.env, DUSK_APP_CATALOG_DIR: options.env?.DUSK_APP_CATALOG_DIR }, dataDir, port);
     if (options.pathFirst) env.PATH = [options.pathFirst, env.PATH].join(delimiter);
     Object.assign(env, options.env);
     const log = openSync(logPath, "a", 0o600);

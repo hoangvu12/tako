@@ -6,9 +6,10 @@ import type { AppSignIn } from "../../../packages/shared/connected-apps.ts";
 import type { AppActions } from "../app-actions/contract.ts";
 import { APP_SIGN_IN_LASTS_MS, type AppSignIns } from "../app-sign-ins.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import type { HomeState, HomeVault } from "../home/vault.ts";
+import { HomeOffline, type HomeState, type HomeVault } from "../home/vault.ts";
 import { createAppAccountRoutes, failureOf } from "../routes/app-accounts.ts";
 import type { RouteHandler } from "../routes/table.ts";
+import type { SavedSecretsKey } from "../saved-secrets.ts";
 import { activepiecesSignIns } from "./activepieces.ts";
 import { watchAccounts } from "./changes.ts";
 import { AppConnectError } from "./connect-error.ts";
@@ -20,11 +21,14 @@ import { sendPageAnswer, sendSignInPage } from "./sign-in-page.ts";
 import { AppAccountStore } from "./store.ts";
 
 const RENEW_EVERY_MS = 5 * 60_000;
+const KEY_ARRIVES_WITHIN_MS = 10_000;
 const PAGE_PATH = "/api/connectors/sign-in-page/";
 const PAGE = /^\/api\/connectors\/sign-in-page\/([\w-]{43})$/u;
 
 export interface AppAccountsDeps {
   dataDir: string;
+  key: Pick<SavedSecretsKey, "get">;
+  keyArrives: Promise<void> | null;
   runOnHome: HomeVault["runOnHome"];
   actions: AppActions;
   signIns: () => AppSignIns;
@@ -36,12 +40,14 @@ export interface AppAccountsDeps {
 /** The sign-in page and its answer, before the auth gate: only its own secret in the path opens it. */
 export type PublicRoute = (res: ServerResponse, url: URL, method: string, body: () => Promise<unknown>) => Promise<boolean>;
 
-type Answer<T> = { value: T } | { trouble: AppAccountTrouble } | { problem: string; status: number };
+type Answer<T> = { value: T } | { trouble: AppAccountTrouble } | { problem: string; status: number } | { away: true };
 
-const answering = <In, Out>(work: (input: In) => Out | Promise<Out>) => async (input: In): Promise<Answer<Out>> => {
+const answeringWhen = (ready: () => Promise<void>) => <In, Out>(work: (input: In) => Out | Promise<Out>) => async (input: In): Promise<Answer<Out>> => {
   try {
+    await ready();
     return { value: await work(input) };
   } catch (error) {
+    if (error instanceof HomeOffline) return { away: true };
     if (error instanceof AppAccountError) return { trouble: error.reason };
     if (error instanceof AppConnectError) return { problem: error.message, status: error.status };
     throw error;
@@ -50,6 +56,7 @@ const answering = <In, Out>(work: (input: In) => Out | Promise<Out>) => async (i
 
 async function valueOf<T>(asked: Promise<Answer<T>>): Promise<T> {
   const answer = await asked;
+  if ("away" in answer) throw new HomeOffline();
   if ("trouble" in answer) throw new AppAccountError(answer.trouble);
   if ("problem" in answer) throw new AppConnectError(answer.problem, answer.status);
   return answer.value;
@@ -66,8 +73,16 @@ export function createAppAccounts(deps: AppAccountsDeps): AppAccountsService {
   const { actions } = deps;
   const now = deps.now ?? Date.now;
   const watcher = watchAccounts({ dataDir: deps.dataDir, listed: () => valueOf(onHome.appAccountStates(null)) });
-  const store = new AppAccountStore(deps.dataDir, watcher.look);
+  const store = new AppAccountStore(deps, watcher.look);
   const accounts = createAccountsOnHome({ store, actions, service: activepiecesSignIns(deps.fetch ?? fetch), signIns: deps.signIns, now });
+
+  async function keyArrived(): Promise<void> {
+    if (!deps.keyArrives) return;
+    const arrived = await Promise.race([deps.keyArrives.then(() => true), wait(KEY_ARRIVES_WITHIN_MS, false, { ref: false })]);
+    if (!arrived) throw new HomeOffline();
+  }
+
+  const answering = answeringWhen(keyArrived);
   const onHome = deps.runOnHome({
     appAccountList: answering((_none: null) => accounts.list()),
     appAccountStates: answering((_none: null) => accounts.states()),
@@ -154,7 +169,8 @@ export function createAppAccounts(deps: AppAccountsDeps): AppAccountsService {
       watcher.start(link, home);
       const renewHere = () => {
         const state = home();
-        if (!state.home || state.isHome) void accounts.renewDue();
+        if (state.home && !state.isHome) return;
+        keyArrived().then(accounts.renewDue).catch((error: unknown) => console.warn(`Connected apps: sign-ins were not renewed: ${error instanceof Error ? error.message : String(error)}`));
       };
       setInterval(renewHere, RENEW_EVERY_MS).unref();
     },

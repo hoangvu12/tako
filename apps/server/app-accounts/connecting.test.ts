@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Window } from "happy-dom";
@@ -166,6 +166,13 @@ describe("connecting with a key", () => {
     expect(readFileSync(join(dataDir, APP_ACCOUNTS_FILE)).includes(values.key)).toBe(false);
     await expect(device.accounts.access("googlecalendar", body.account.id)).rejects.toMatchObject({ reason: "gone" });
     await expect(device.accounts.access("notes", body.account.id, { refused: access })).rejects.toMatchObject({ reason: "needs-reconnect" });
+  });
+});
+
+describe("the key the accounts are sealed with", () => {
+  it("is never kept beside them", async () => {
+    await connect("ada@example.test");
+    expect(readdirSync(dataDir)).toEqual([APP_ACCOUNTS_FILE]);
   });
 });
 

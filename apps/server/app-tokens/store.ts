@@ -42,7 +42,7 @@ export class TokenStore {
 
   constructor(dataDir: string) {
     this.file = new SealedFile({
-      dataDir, file: APP_TOKENS_FILE, keyFile: APP_TOKENS_KEY_FILE, schema: fileSchema, empty: EMPTY,
+      dataDir, file: APP_TOKENS_FILE, key: APP_TOKENS_KEY_FILE, schema: fileSchema, empty: EMPTY,
       warningWithoutContents: "App tokens: the saved tokens could not be opened; connect those apps again",
     });
   }

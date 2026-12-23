@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import { SavedSecretsUnavailable, type SavedSecretsKey } from "../saved-secrets.ts";
 import { SealedFile } from "../sealed-file.ts";
 
 export const APP_ACCOUNTS_FILE = "app-accounts.json.enc";
-export const APP_ACCOUNTS_KEY_FILE = "app-accounts-key";
 export const ACCOUNT_ID = /^[a-f0-9]{16}$/u;
 
 const fields = z.record(z.string(), z.unknown());
@@ -44,10 +44,15 @@ export class AppAccountStore {
   private readonly file: SealedFile<z.infer<typeof fileSchema>>;
   private readonly changed: () => void;
 
-  constructor(dataDir: string, changed: () => void) {
+  constructor({ dataDir, key }: { dataDir: string; key: Pick<SavedSecretsKey, "get"> }, changed: () => void) {
     this.changed = changed;
+    const heldKey = () => {
+      const held = key.get();
+      if (!held) throw new SavedSecretsUnavailable();
+      return held;
+    };
     this.file = new SealedFile({
-      dataDir, file: APP_ACCOUNTS_FILE, keyFile: APP_ACCOUNTS_KEY_FILE, schema: fileSchema, empty: { version: 1, accounts: [] },
+      dataDir, file: APP_ACCOUNTS_FILE, key: heldKey, schema: fileSchema, empty: { version: 1, accounts: [] },
       warningWithoutContents: "Connected apps: the saved accounts could not be opened; connect those apps again",
     });
   }

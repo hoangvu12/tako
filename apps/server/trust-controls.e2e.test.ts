@@ -133,8 +133,8 @@ beforeAll(async () => {
   const log = openSync(fixture.info.logPath, "a", 0o600);
   child = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
     cwd: fileURLToPath(new URL("../..", import.meta.url)),
-    env: { ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-      DUSK_TEST_INTERNAL_CAPABILITY_KEY: key, DUSK_APP_CATALOG_DIR: apps.catalogDir },
+    env: { ...verificationServerEnvironment({ DUSK_APP_CATALOG_DIR: apps.catalogDir }, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
+      DUSK_TEST_INTERNAL_CAPABILITY_KEY: key },
     stdio: ["ignore", log, log],
   });
   closeSync(log);

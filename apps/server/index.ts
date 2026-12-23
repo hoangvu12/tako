@@ -645,7 +645,7 @@ const onePassword = new OnePasswordLogins({
 });
 if (logins.onePasswordToken()) void onePassword.refresh();
 const homeVaults = homeVault();
-const vault = homeVaults.runOnHome(vaultOps({ logins, onePassword, secrets: savedSecrets })); const appActions = createAppActions({ dataDir: DATA_DIR }); const appAccounts = createAppAccounts({ dataDir: DATA_DIR, runOnHome: homeVaults.runOnHome, actions: appActions, signIns: () => appSignIns, hideInTexts: (secret) => heldSecrets.remember(secret, "password") });
+const vault = homeVaults.runOnHome(vaultOps({ logins, onePassword, secrets: savedSecrets })); const appActions = createAppActions({ dataDir: DATA_DIR }); const appAccounts = createAppAccounts({ dataDir: DATA_DIR, key: savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), keyArrives: savedSecretsKey && new Promise<void>((resolve) => { savedSecretsKey.onReady?.(resolve); }), runOnHome: homeVaults.runOnHome, actions: appActions, signIns: () => appSignIns, hideInTexts: (secret) => heldSecrets.remember(secret, "password") });
 const heldSaved = new HeldSecrets(savedSecrets);
 addHeldSecretScrubber((text) => heldSaved.scrub(text));
 const botLogins = new BotLogins(vault);
