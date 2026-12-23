@@ -202,8 +202,8 @@ export interface DiscordGatewayDeps {
 /** Close codes after which a reconnect cannot help (bad token, intents not allowed). */
 const FATAL_CLOSE = new Map<number, string>([
   [4004, "Discord no longer accepts this bot's token. Paste a new one from the Developer Portal."],
-  [4013, "Discord refused the bot's intents."],
-  [4014, "Discord refused the bot's intents."],
+  [4013, "Discord refused this bot's connection. Updating Takodachi should fix it."],
+  [4014, "Discord refused this bot's connection. Updating Takodachi should fix it."],
 ]);
 
 export function createDiscordGateway(deps: DiscordGatewayDeps) {
