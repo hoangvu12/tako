@@ -2222,7 +2222,6 @@
   "remote.tailscale.magicDns": "Attiva i nomi dei dispositivi (MagicDNS) in Tailscale",
   "remote.tailscale.notConnected": "Tailscale non è ancora connesso",
   "remote.tailscale.already": "Usi già Tailscale?",
-  "remote.tailscale.alreadyDetail": "Collega entrambi i dispositivi alla stessa tailnet. Il controllo attiva l'accesso remoto, così l'altro dispositivo può raggiungere questo computer.",
   "remote.desktopOnly.title": "Usa {app} da un altro dispositivo",
   "remote.title": "Accesso remoto",
   "remote.checking": "Controllo dell'accesso al dispositivo…",

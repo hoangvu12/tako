@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useSettledReveal } from "./settled-reveal";
 import { cn } from "@/lib/cn";
 import { AnimatePresence } from "motion/react";

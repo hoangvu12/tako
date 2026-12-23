@@ -1165,7 +1165,6 @@
   "remote.tailscale.magicDns": "Active les noms d'appareil (MagicDNS) dans Tailscale",
   "remote.tailscale.notConnected": "Tailscale n'est pas encore connecté",
   "remote.tailscale.already": "Vous utilisez déjà Tailscale ?",
-  "remote.tailscale.alreadyDetail": "Connectez les deux appareils au même tailnet. La vérification active l'accès à distance pour que l'autre appareil atteigne cet ordinateur.",
   "remote.desktopOnly.title": "Utiliser {app} depuis un autre appareil",
   "remote.title": "Accès à distance",
   "remote.checking": "Vérification de l'accès de l'appareil…",

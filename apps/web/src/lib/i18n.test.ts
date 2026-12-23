@@ -104,10 +104,10 @@ describe("t", () => {
   });
 
   it("overlays a partial pack and falls back to English for missing keys", () => {
-    locales["zz"] = { "vm.setup.start": "Starten" };
+    locales["zz"] = { "vm.vps.remove": "Starten" };
     try {
       expect(setLocale("zz")).toBe("zz");
-      expect(t("vm.setup.start")).toBe("Starten");
+      expect(t("vm.vps.remove")).toBe("Starten");
       expect(t("engines.local")).toBe("Local");
     } finally {
       delete locales["zz"];

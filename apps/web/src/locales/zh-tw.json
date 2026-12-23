@@ -2201,7 +2201,6 @@
   "remote.tailscale.magicDns": "在 Tailscale 中開啟裝置名稱（MagicDNS）",
   "remote.tailscale.notConnected": "Tailscale 尚未連線",
   "remote.tailscale.already": "已經在使用 Tailscale 了嗎？",
-  "remote.tailscale.alreadyDetail": "請將兩台裝置連上同一個 tailnet。執行檢查會啟用遠端存取，讓另一台裝置能連到這台電腦。",
   "remote.desktopOnly.title": "從其他裝置使用 {app}",
   "remote.title": "遠端存取",
   "remote.checking": "正在檢查裝置存取…",

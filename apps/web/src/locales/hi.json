@@ -1166,7 +1166,6 @@
   "remote.tailscale.magicDns": "Tailscale में डिवाइस के नाम (MagicDNS) चालू करें",
   "remote.tailscale.notConnected": "Tailscale अभी जुड़ा नहीं है",
   "remote.tailscale.already": "पहले से Tailscale इस्तेमाल करते हैं?",
-  "remote.tailscale.alreadyDetail": "दोनों डिवाइस को एक ही tailnet से जोड़ें। जाँचने पर रिमोट एक्सेस चालू हो जाता है ताकि दूसरा डिवाइस इस कंप्यूटर तक पहुँच सके।",
   "remote.desktopOnly.title": "किसी दूसरे डिवाइस से {app} इस्तेमाल करें",
   "remote.title": "रिमोट एक्सेस",
   "remote.checking": "डिवाइस की पहुँच जाँची जा रही है…",

@@ -2273,7 +2273,6 @@
   "remote.tailscale.magicDns": "Włącz nazwy urządzeń (MagicDNS) w Tailscale",
   "remote.tailscale.notConnected": "Tailscale nie jest jeszcze połączony",
   "remote.tailscale.already": "Korzystasz już z Tailscale?",
-  "remote.tailscale.alreadyDetail": "Połącz oba urządzenia z tym samym tailnetem. Sprawdzanie włącza dostęp zdalny, aby drugie urządzenie mogło połączyć się z tym komputerem.",
   "remote.desktopOnly.title": "Korzystaj z aplikacji {app} na innym urządzeniu",
   "remote.title": "Dostęp zdalny",
   "remote.checking": "Sprawdzanie dostępu urządzeń…",

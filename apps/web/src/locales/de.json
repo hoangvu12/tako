@@ -3432,7 +3432,6 @@
   "remote.tailscale.magicDns": "Schalte in Tailscale die Gerätenamen (MagicDNS) ein",
   "remote.tailscale.notConnected": "Tailscale ist noch nicht verbunden",
   "remote.tailscale.already": "Nutzt du schon Tailscale?",
-  "remote.tailscale.alreadyDetail": "Verbinde beide Geräte mit demselben Tailnet. Das Prüfen aktiviert den Fernzugriff, damit das andere Gerät diesen Rechner erreicht.",
   "remote.desktopOnly.title": "{app} von einem anderen Gerät nutzen",
   "remote.title": "Fernzugriff",
   "remote.checking": "Gerätezugriff wird geprüft…",

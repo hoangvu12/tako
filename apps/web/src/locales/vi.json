@@ -1990,7 +1990,6 @@
   "remote.tailscale.magicDns": "Bật tên thiết bị (MagicDNS) trong Tailscale",
   "remote.tailscale.notConnected": "Tailscale chưa được kết nối",
   "remote.tailscale.already": "Đã dùng Tailscale?",
-  "remote.tailscale.alreadyDetail": "Kết nối cả hai thiết bị vào cùng một tailnet. Thao tác kiểm tra sẽ bật Truy cập từ xa để thiết bị kia có thể kết nối tới máy tính này.",
   "remote.desktopOnly.title": "Dùng {app} từ thiết bị khác",
   "remote.title": "Truy cập từ xa",
   "remote.checking": "Đang kiểm tra quyền truy cập thiết bị…",

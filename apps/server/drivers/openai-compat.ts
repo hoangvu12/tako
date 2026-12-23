@@ -87,7 +87,6 @@ const OPENAI_MODELS: ModelCatalog = {
   ],
 };
 
-/** Google's Gemini API, added as an OpenAI-compatible server (Settings → Models → Add your own server). */
 function isGeminiOrigin(url: string): boolean {
   try {
     return new URL(url).origin === "https://generativelanguage.googleapis.com";

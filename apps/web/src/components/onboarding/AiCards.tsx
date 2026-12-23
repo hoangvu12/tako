@@ -172,13 +172,10 @@ export function connectedAiCards(instances: readonly InstanceInfo[]): AiTileId[]
 /** The grid of popular AIs and, under it, the pressed one's way in. `onMore`: the small link to every other provider and
  * API keys (the model directory). Nothing runs until a card is pressed. `onConnected`: called once when the AI pressed
  * here becomes connected. */
-export function AiCards({ onMore, className, onConnected, onManage, onDetails, leaveOut, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
+export function AiCards({ onMore, className, onConnected, onManage, leaveOut, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
   onConnected?: (tile: AiTileId) => void;
-  /** makes a connected card a button that opens its AI's accounts */
+  /** opens an AI's own page: from its connected card, and under an opened card's setup */
   onManage?: (instance: InstanceInfo) => void;
-  /** offered under a card's setup: opens its AI's own page */
-  onDetails?: (instance: InstanceInfo) => void;
-  /** cards another list on the page shows already */
   leaveOut?: ReadonlySet<AiTileId>;
   /** the first run: the cards already connected when the grid opened lead it, tinted (the order holds while it is open) */
   foundFirst?: boolean;
@@ -262,7 +259,7 @@ export function AiCards({ onMore, className, onConnected, onManage, onDetails, l
           </StageSwap>
         )}
       </Reveal>
-      {chosen && onDetails && !signingIn && <button type="button" data-ai-details="" onClick={() => onDetails(chosen.instance)} className={QUIET_LINK}>{t("engines.library.advanced")}</button>}
+      {chosen && onManage && !signingIn && <button type="button" data-ai-details="" onClick={() => onManage(chosen.instance)} className={QUIET_LINK}>{t("engines.library.advanced")}</button>}
       {onMore && !signingIn && (
         <button type="button" data-ai-more="" onClick={onMore}
           className={QUIET_LINK}>

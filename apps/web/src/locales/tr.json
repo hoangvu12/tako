@@ -1990,7 +1990,6 @@
   "remote.tailscale.magicDns": "Tailscale'de cihaz adlarını (MagicDNS) aç",
   "remote.tailscale.notConnected": "Tailscale henüz bağlı değil",
   "remote.tailscale.already": "Zaten Tailscale kullanıyor musunuz?",
-  "remote.tailscale.alreadyDetail": "Her iki cihazı da aynı tailnet ağına bağlayın. Kontrol etmek, diğer cihazın bu bilgisayara ulaşabilmesi için Uzaktan erişimi açar.",
   "remote.desktopOnly.title": "{app} uygulamasını başka bir cihazdan kullanın",
   "remote.title": "Uzaktan erişim",
   "remote.checking": "Cihaz erişimi kontrol ediliyor…",

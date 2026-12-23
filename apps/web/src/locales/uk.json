@@ -1294,7 +1294,6 @@
   "remote.tailscale.magicDns": "Увімкніть імена пристроїв (MagicDNS) у Tailscale",
   "remote.tailscale.notConnected": "Tailscale ще не підключений",
   "remote.tailscale.already": "Вже користуєтеся Tailscale?",
-  "remote.tailscale.alreadyDetail": "Підключіть обидва пристрої до одного tailnet. Перевірка вмикає Віддалений доступ, щоб інший пристрій міг дістатися цього комп'ютера.",
   "remote.desktopOnly.title": "Користуйтеся {app} з іншого пристрою",
   "remote.title": "Віддалений доступ",
   "remote.checking": "Перевіряємо доступ пристрою…",

@@ -55,7 +55,7 @@ export function engineOptions(device: VoiceDevice, current: Engine): SettingsSel
   const services = VOICE_PROVIDERS.filter((provider) => providerRunsOn(provider, device) || provider === current);
   return [
     { value: "system", label: t(BUILT_IN[systemEngineWhere(device)]) },
-    ...services.map((provider) => ({ value: provider, label: VOICE_PROVIDER_INFO[provider].name, folded: !FIRST_SERVICES.has(provider) })),
+    ...services.map((provider) => ({ value: provider, label: VOICE_PROVIDER_INFO[provider].name, underMore: !FIRST_SERVICES.has(provider) })),
   ];
 }
 

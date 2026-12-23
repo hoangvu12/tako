@@ -9,8 +9,7 @@ import { useMenuMotion } from "./MenuMotion";
 import { Segmented } from "./ui/Segmented";
 import { useCloseWhenOff } from "./OfflineDevice";
 
-/** `folded`: kept under "More" at the end of the menu until it is the chosen one. */
-export type SettingsSelectOption = { value: string; label: ReactNode; disabled?: boolean; preview?: ReactNode; folded?: boolean };
+export type SettingsSelectOption = { value: string; label: ReactNode; disabled?: boolean; preview?: ReactNode; underMore?: boolean };
 
 type Props = {
   value: string;
@@ -65,9 +64,9 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
   const selected = options.find((option) => option.value === value);
   const [open, setOpen] = useState(false);
   const [unfolded, setUnfolded] = useState(false);
-  const tuckedAway = (option: SettingsSelectOption) => Boolean(option.folded) && option.value !== value;
+  const tuckedAway = (option: SettingsSelectOption) => Boolean(option.underMore) && option.value !== value;
   const listed = unfolded || !options.some(tuckedAway) ? options : [...options.filter((option) => !tuckedAway(option)), { value: MORE, label: t("settings.rows.more") }];
-  const firstFolded = options.findIndex((option) => option.folded);
+  const firstUnderMore = options.findIndex((option) => option.underMore);
   const [active, setActive] = useState(-1);
   const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; up: boolean } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -85,7 +84,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
             key: option.value,
             label: option.label as string,
             disabled: option.disabled,
-            separated: option === options[firstFolded],
+            separated: option === options[firstUnderMore],
           })),
           disabled,
           label,
@@ -109,7 +108,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
     if (!option || option.disabled) return;
     if (option.value === MORE) {
       setUnfolded(true);
-      setActive(firstFolded);
+      setActive(firstUnderMore);
       return;
     }
     close();
@@ -122,7 +121,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
       const menu = systemMenu();
       if (menu && trigger.current && plain) {
         void menu(trigger.current.getBoundingClientRect(), options.map((option) => ({
-          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled, separated: option === options[firstFolded],
+          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled, separated: option === options[firstUnderMore],
         }))).then((key) => { if (key !== null) choose(options.find((option) => option.value === key)); });
         return;
       }

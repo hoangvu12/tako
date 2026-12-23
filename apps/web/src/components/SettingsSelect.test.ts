@@ -15,7 +15,7 @@ function Harness({ folds = false }: { folds?: boolean }) {
     value,
     "aria-label": "Theme",
     options: [{ value: "system", label: "Follow System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" },
-      ...(folds ? [{ value: "sepia", label: "Sepia", folded: true }, { value: "mint", label: "Mint", folded: true }] : [])],
+      ...(folds ? [{ value: "sepia", label: "Sepia", underMore: true }, { value: "mint", label: "Mint", underMore: true }] : [])],
     onChange: (event) => { changes.push(event.target.value); setValue(event.target.value); },
   });
 }

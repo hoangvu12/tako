@@ -42,7 +42,6 @@ const STATE_TONES: Record<StateWord, string> = {
 const shortId = (name: string) => /-([a-f0-9]{12})$/i.exec(name)?.[1]?.slice(-8).toLowerCase() ?? name;
 const titleOf = (desktop: BotDesktop) => desktop.orphaned ? t("vm.vps.orphan", { id: shortId(desktop.name) }) : t("vm.desktop.of", { name: desktop.ownerName ?? "" });
 
-/** Reading the list never starts or wakes a desktop. */
 export function useBotDesktops() {
   const [desktops, setDesktops] = useState<BotDesktop[]>([]);
   const [problem, setProblem] = useState<string | null>(null);

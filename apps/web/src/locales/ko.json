@@ -2495,7 +2495,6 @@
   "remote.tailscale.magicDns": "Tailscale에서 기기 이름(MagicDNS)을 켜세요",
   "remote.tailscale.notConnected": "Tailscale이 아직 연결되지 않았어요",
   "remote.tailscale.already": "이미 Tailscale을 쓰나요?",
-  "remote.tailscale.alreadyDetail": "두 기기를 같은 tailnet에 연결하세요. 확인하면 원격 접근이 켜져서 다른 기기가 이 컴퓨터에 접속할 수 있어요.",
   "remote.desktopOnly.title": "다른 기기에서 {app} 쓰기",
   "remote.title": "원격 접근",
   "remote.checking": "기기 접근 확인 중…",

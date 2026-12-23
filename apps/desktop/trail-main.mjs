@@ -18,10 +18,6 @@ export async function exportTrailText(dir, { now = Date.now(), days = TRAIL_DAYS
   return { text: `${lines.join("\n")}\n`, count: events.length };
 }
 
-/**
- * @param {{ ipcMain: any, app: any, dialog: any, shell: any, powerMonitor?: any, logDir: string,
- *   writer: { flush(): Promise<void>, flushSync(): void }, report(usageLog: string): Promise<string>, accept(event: any): boolean }} deps
- */
 export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir, writer, report, accept }) {
   let windowStart = 0, inWindow = 0;
   ipcMain.on("trail:write", (event, batch) => {

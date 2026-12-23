@@ -2730,7 +2730,6 @@
   "remote.tailscale.magicDns": "在 Tailscale 中打开设备名称（MagicDNS）",
   "remote.tailscale.notConnected": "Tailscale 尚未连接",
   "remote.tailscale.already": "已经在用 Tailscale？",
-  "remote.tailscale.alreadyDetail": "把两台设备连到同一个 tailnet。检查时会打开远程访问，这样另一台设备才能连到这台电脑。",
   "remote.desktopOnly.title": "在另一台设备上使用 {app}",
   "remote.title": "远程访问",
   "remote.checking": "正在检查设备访问…",

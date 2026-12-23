@@ -18,9 +18,6 @@ function publish(next: KeyFocusRequest | null) {
   for (const watch of Array.from(watchers)) watch();
 }
 
-/** The action that opens Settings on the keys page, at the row for `id` (or, with `purpose`, the row of that name that
- * uses the key): its section opens, the row scrolls into view, its field takes focus and the row lights up briefly.
- * With no key it opens the page at its first section, and for a server of the person's own, that server's page. */
 export function openKeySettings(id?: KeyId, purpose?: KeyId): typeof OPEN_KEYS | typeof OPEN_OWN_SERVER {
   if (id && keyEntry(id).section === "servers") return OPEN_OWN_SERVER;
   nonce += 1;

@@ -220,7 +220,7 @@ describe("where every section lives now", () => {
   const every: AppSettingsSection[] = [
     "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines", "companies", "ownServer",
     "companion", "remote", "computer", "logins", "usage", "backups", "skills", "import", "updates",
-    "texting", "advanced", "apps", "looks", "bots", "data", "builder", "about", "voice",
+    "texting", "advanced", "apps", "looks", "bots", "storage", "builder", "about", "voice",
   ];
 
   it("lands every old and new deep link on a pane, and Advanced's on a page", () => {

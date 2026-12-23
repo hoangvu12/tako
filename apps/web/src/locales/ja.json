@@ -2327,7 +2327,6 @@
   "remote.tailscale.magicDns": "Tailscaleでデバイス名（MagicDNS）をオンにしてください",
   "remote.tailscale.notConnected": "Tailscale はまだ接続されていません",
   "remote.tailscale.already": "すでに Tailscale をお使いですか？",
-  "remote.tailscale.alreadyDetail": "両方の端末を同じ tailnet に接続してください。確認するとリモートアクセスが有効になり、もう一方の端末からこのコンピューターに届きます。",
   "remote.desktopOnly.title": "別の端末から {app} を使う",
   "remote.title": "リモートアクセス",
   "remote.checking": "端末のアクセスを確認中…",

@@ -6,7 +6,6 @@ import { canSaveLogs, saveLogs } from "@/lib/trail";
 import { SettingRow } from "./SettingsPrimitives";
 import { SteadyLabel } from "./ui/SteadyLabel";
 
-/** Security: the file never holds credential values; apps/desktop/diagnostics.mjs redacts every line. */
 export function SaveLogsRow() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState("");
@@ -45,12 +44,10 @@ export function SaveLogsRow() {
       message={problem ? <span role="alert" className="block break-all text-danger">{problem}</span>
         : saved && <span role="status" className="block break-all text-ink-secondary">{saved}</span>}
     >
-      <div className="flex flex-wrap gap-2">
-        {openLogsFolder && <button type="button" onClick={() => void openFolder(openLogsFolder)} className="ui-button">{t("settings.diagnostics.openLogs")}</button>}
-        <button type="button" onClick={() => void save()} disabled={saving} aria-label={t("settings.logs.save")} className="ui-button">
-          <SteadyLabel words={[t("settings.logs.saveButton"), t("placeLook.imageSaving")]}>{t(saving ? "placeLook.imageSaving" : "settings.logs.saveButton")}</SteadyLabel>
-        </button>
-      </div>
+      {openLogsFolder && <button type="button" onClick={() => void openFolder(openLogsFolder)} className="ui-button">{t("settings.diagnostics.openLogs")}</button>}
+      <button type="button" onClick={() => void save()} disabled={saving} aria-label={t("settings.logs.save")} className="ui-button">
+        <SteadyLabel words={[t("settings.logs.saveButton"), t("placeLook.imageSaving")]}>{t(saving ? "placeLook.imageSaving" : "settings.logs.saveButton")}</SteadyLabel>
+      </button>
     </SettingRow>
   );
 }

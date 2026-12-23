@@ -2,7 +2,6 @@ import { useRef } from "react";
 import { t } from "@/lib/i18n";
 import {
   PhoneSetupFlowView,
-  companionBridge,
   type CompanionState,
   usePhoneSetupController,
 } from "./PhoneSetupFlow";
@@ -49,7 +48,6 @@ export function deriveTailscalePairingStatus(
   return {
     kind: "unchecked",
     title: t("remote.tailscale.already"),
-    detail: t("remote.tailscale.alreadyDetail"),
   };
 }
 

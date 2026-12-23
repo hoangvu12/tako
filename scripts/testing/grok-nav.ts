@@ -77,19 +77,7 @@ export async function openSettings(ui: Ui, pane?: string): Promise<void> {
   await ui("eval", "--js", `${item}.click(); true`);
 }
 
-/** Settings > Advanced features > one of its pages: "Apps and tools", "Backups"... "Bots" is its own pane now,
- * opened on new bots' defaults. */
 export async function openAdvancedSettings(ui: Ui, page: string): Promise<void> {
-  if (page === "Bots") {
-    await openSettings(ui);
-    const rail = "document.querySelector('[data-settings-sheet] [data-settings-page=bots]')";
-    await expect.poll(async () => (await ui("eval", "--js", `Boolean(${rail})`)).result, { timeout: 10_000 }).toBe(true);
-    await ui("eval", "--js", `${rail}.click(); true`);
-    await settled(ui);
-    await clickByName(ui, "Bot", "combobox");
-    await clickByName(ui, "New bots", "option");
-    return;
-  }
   await openSettings(ui, "Advanced features");
   await clickByName(ui, new RegExp(`^${page.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`), "button");
 }
