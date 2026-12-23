@@ -78,7 +78,11 @@ describe("editedAppMail", () => {
     expect(editedAppMail(call("gmail/gmail_send_email", { ...GMAIL, cc: ["bo@example.com"], bcc: ["cy@example.com"] }), { cc: [], bcc: ["dee@example.com"] })).toEqual({ ...GMAIL, cc: [], bcc: ["dee@example.com"] });
     expect(editedAppMail(call("mailgun/send_email", { to: "a@example.com", text: "Hi" }), { to: ["b@example.com", "c@example.com"], body: "Hello" })).toEqual({ to: "b@example.com, c@example.com", text: "Hello" });
     expect(editedAppMail(call("bird/email_send", { to: [{ email: "a@example.com", name: "Ann" }], html: "Hi" }), { to: ["a@example.com", "b@example.com"] })).toEqual({ to: [{ email: "a@example.com", name: "Ann" }, { email: "b@example.com" }], html: "Hi" });
-    expect(editedAppMail(call("outlook/outlook_reply_to_message", { messageId: "m1", comment: "Yes" }), { subject: "not in a reply", body: "No" })).toEqual({ messageId: "m1", comment: "No" });
+    expect(editedAppMail(call("outlook/outlook_reply_to_message", { messageId: "m1", comment: "Yes" }), { body: "No" })).toEqual({ messageId: "m1", comment: "No" });
     expect(editedAppMail(call("gmail/gmail_forward_message", { message_id: "m1" }), { body: "x" })).toBeNull();
+  });
+
+  it.each([{ subject: "New" }, { to: ["eve@example.com"] }, { bcc: ["eve@example.com"] }])("refuses an edit to a line the action doesn't have: %o", (edit) => {
+    expect(editedAppMail(call("outlook/outlook_reply_to_message", { messageId: "m1", comment: "Yes" }), { ...edit, body: "No" })).toBeNull();
   });
 });
