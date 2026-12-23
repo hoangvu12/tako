@@ -115,6 +115,12 @@ export function createPersonas({ link, store, movedOut, skills, mcp }: PersonasD
     return Object.assign(new Error(`the bot's instructions and memory can't be read: ${why}`), { status: 409 });
   };
 
+  function ownerOffline(threadId: string): boolean {
+    const record = hosted(threadId);
+    const owner = record?.plain ? undefined : record?.bot?.ownerDeviceId;
+    return link.devices().some((device) => device.id === owner && !device.online);
+  }
+
   function assertOwnerOnline(threadId: string): void {
     const record = hosted(threadId);
     if (!record?.bot || record.plain) return;
@@ -164,5 +170,5 @@ export function createPersonas({ link, store, movedOut, skills, mcp }: PersonasD
       }
     };
 
-  return { assertOwnerOnline, read, of, memoryRoutes };
+  return { ownerOffline, assertOwnerOnline, read, of, memoryRoutes };
 }
