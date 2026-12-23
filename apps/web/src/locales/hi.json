@@ -2396,6 +2396,7 @@
   "mobile.desktop.linkedHint": "अपने बॉट देखने के लिए फ़ोन पर ऐप खोलें।",
   "mobile.desktop.linkAnother": "दूसरा फ़ोन लिंक करें",
   "mobile.desktop.removePhone": "{name} हटाएँ",
+  "settings.phone.open": "इसे खोलें और QR कोड स्कैन करें, या लिंक पेस्ट करें",
   "mobile.onboarding.linkTitle": "अपना इंस्टॉलेशन लिंक करें",
   "mobile.onboarding.scan": "QR कोड स्कैन करें",
   "mobile.onboarding.enterCode": "कोड दर्ज करें",

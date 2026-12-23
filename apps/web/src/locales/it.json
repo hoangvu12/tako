@@ -4511,6 +4511,7 @@
   "mobile.desktop.linkedHint": "Apri l'app sul telefono per vedere i tuoi bot.",
   "mobile.desktop.linkAnother": "Collega un altro telefono",
   "mobile.desktop.removePhone": "Rimuovi {name}",
+  "settings.phone.open": "Aprila e scansiona il codice QR, oppure incolla il link",
   "mobile.onboarding.linkTitle": "Collega la tua installazione",
   "mobile.onboarding.scan": "Scansiona il codice QR",
   "mobile.onboarding.enterCode": "Inserisci un codice",

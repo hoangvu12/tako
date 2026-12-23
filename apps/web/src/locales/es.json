@@ -6589,7 +6589,7 @@
   "settings.phone.getAndroid": "Obtén la app Takodachi",
   "settings.phone.apk": "Descargar",
   "settings.phone.apkLabel": "Descargar Takodachi para Android",
-  "settings.phone.open": "Ábrela y escanea el código QR, o escribe el código",
+  "settings.phone.open": "Ábrela y escanea el código QR, o pega el enlace",
   "mobile.settings.addPlace": "Añadir un ordenador o servidor",
   "mobile.onboarding.linkTitle": "Vincula tu instalación",
   "mobile.onboarding.scan": "Escanear código QR",

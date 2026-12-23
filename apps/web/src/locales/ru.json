@@ -4644,6 +4644,7 @@
   "mobile.desktop.linkedHint": "Откройте приложение на телефоне, чтобы увидеть своих ботов.",
   "mobile.desktop.linkAnother": "Привязать другой телефон",
   "mobile.desktop.removePhone": "Удалить {name}",
+  "settings.phone.open": "Откройте его и отсканируйте QR-код или вставьте ссылку",
   "mobile.onboarding.linkTitle": "Привяжите свою установку",
   "mobile.onboarding.scan": "Сканировать QR-код",
   "mobile.onboarding.enterCode": "Ввести код",

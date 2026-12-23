@@ -3879,6 +3879,7 @@
   "mobile.desktop.linkedHint": "Mở ứng dụng trên điện thoại để xem các bot của bạn.",
   "mobile.desktop.linkAnother": "Liên kết điện thoại khác",
   "mobile.desktop.removePhone": "Xóa {name}",
+  "settings.phone.open": "Mở ứng dụng rồi quét mã QR, hoặc dán liên kết",
   "mobile.onboarding.linkTitle": "Liên kết bản cài đặt của bạn",
   "mobile.onboarding.scan": "Quét mã QR",
   "mobile.onboarding.enterCode": "Nhập mã",

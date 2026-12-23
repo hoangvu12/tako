@@ -2663,6 +2663,7 @@
   "mobile.desktop.linkedHint": "Відкрийте застосунок на телефоні, щоб побачити своїх ботів.",
   "mobile.desktop.linkAnother": "Прив'язати інший телефон",
   "mobile.desktop.removePhone": "Видалити {name}",
+  "settings.phone.open": "Відкрийте його й відскануйте QR-код або вставте посилання",
   "mobile.onboarding.linkTitle": "Прив'яжіть свою інсталяцію",
   "mobile.onboarding.scan": "Сканувати QR-код",
   "mobile.onboarding.enterCode": "Ввести код",

@@ -3879,6 +3879,7 @@
   "mobile.desktop.linkedHint": "Botlarını görmek için telefonunda uygulamayı aç.",
   "mobile.desktop.linkAnother": "Başka bir telefon bağla",
   "mobile.desktop.removePhone": "{name} kaldır",
+  "settings.phone.open": "Uygulamayı açıp QR kodunu tarayın ya da bağlantıyı yapıştırın",
   "mobile.onboarding.linkTitle": "Kurulumunu bağla",
   "mobile.onboarding.scan": "QR kodunu tara",
   "mobile.onboarding.enterCode": "Kod gir",

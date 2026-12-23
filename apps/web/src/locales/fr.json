@@ -2397,6 +2397,7 @@
   "mobile.desktop.linkedHint": "Ouvrez l'app sur votre téléphone pour voir vos bots.",
   "mobile.desktop.linkAnother": "Associer un autre téléphone",
   "mobile.desktop.removePhone": "Supprimer {name}",
+  "settings.phone.open": "Ouvrez-la et scannez le code QR, ou collez le lien",
   "mobile.onboarding.linkTitle": "Associer votre installation",
   "mobile.onboarding.scan": "Scanner le code QR",
   "mobile.onboarding.enterCode": "Saisir un code",

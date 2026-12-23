@@ -4475,7 +4475,7 @@
   "settings.phone.getAndroid": "取得 Takodachi 應用程式",
   "settings.phone.apk": "下載",
   "settings.phone.apkLabel": "下載 Android 版 Takodachi",
-  "settings.phone.open": "開啟應用程式並掃描 QR 碼，或輸入代碼",
+  "settings.phone.open": "開啟應用程式並掃描 QR 碼，或貼上連結",
   "settings.phone.notConfirmed": "確認是你本人後即可顯示代碼。",
   "mobile.settings.addPlace": "新增電腦或伺服器",
   "mobile.onboarding.linkTitle": "連結你的安裝實例",

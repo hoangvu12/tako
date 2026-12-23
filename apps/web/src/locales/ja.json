@@ -4661,6 +4661,7 @@
   "mobile.desktop.linkedHint": "スマートフォンでアプリを開くと、ボットが表示されます。",
   "mobile.desktop.linkAnother": "別のスマートフォンと連携",
   "mobile.desktop.removePhone": "{name}を削除",
+  "settings.phone.open": "アプリを開いてQRコードをスキャンするか、リンクを貼り付けます",
   "mobile.onboarding.linkTitle": "インストール環境と連携",
   "mobile.onboarding.scan": "QRコードを読み取る",
   "mobile.onboarding.enterCode": "コードを入力",

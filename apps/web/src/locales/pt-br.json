@@ -4533,6 +4533,7 @@
   "mobile.desktop.linkedHint": "Abra o app no celular para ver seus bots.",
   "mobile.desktop.linkAnother": "Vincular outro celular",
   "mobile.desktop.removePhone": "Remover {name}",
+  "settings.phone.open": "Abra o app e escaneie o código QR, ou cole o link",
   "mobile.onboarding.linkTitle": "Vincule sua instalação",
   "mobile.onboarding.scan": "Ler código QR",
   "mobile.onboarding.enterCode": "Inserir um código",

@@ -5644,7 +5644,7 @@
   "settings.phone.getAndroid": "获取 Takodachi 应用",
   "settings.phone.apk": "下载",
   "settings.phone.apkLabel": "下载 Android 版 Takodachi",
-  "settings.phone.open": "打开应用并扫描二维码，或输入代码",
+  "settings.phone.open": "打开应用并扫描二维码，或粘贴链接",
   "settings.phone.notConfirmed": "确认是你本人后即可显示代码。",
   "mobile.settings.addPlace": "添加电脑或服务器",
   "mobile.onboarding.linkTitle": "关联你的安装",

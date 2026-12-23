@@ -68,6 +68,16 @@ it("opens straight on the Android link: the app's download, then one qr to scan,
   expect(host.querySelector("[data-pairing-back]"), "nothing to go back to with no phone linked").toBeNull();
 });
 
+it("copies the link the qr holds, to paste in the app on a phone that can't scan", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  await mount({ remote: false });
+  await click("[data-phone-copy]");
+  await flush();
+  expect(writeText).toHaveBeenCalledWith("duskbot://pair?m=offer1");
+  expect(host.querySelector("[data-phone-copy]")?.textContent).toBe("Copied");
+});
+
 it("says when the phone links, then folds into the linked phones with a way to link another", async () => {
   let phones: { id: string; name: string; platform: string; lastSeenAt: number }[] = [];
   const base = api.getMockImplementation()!;

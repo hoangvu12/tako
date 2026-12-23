@@ -7430,7 +7430,7 @@
   "settings.phone.getAndroid": "Get the Takodachi app",
   "settings.phone.apk": "Download",
   "settings.phone.apkLabel": "Download Takodachi for Android",
-  "settings.phone.open": "Open it and scan the QR code, or type the code",
+  "settings.phone.open": "Open it and scan the QR code, or paste the link",
   "settings.phone.notConfirmed": "Confirm it's you to show the code.",
   "mobile.settings.addPlace": "Add a computer or server",
   "mobile.onboarding.linkTitle": "Link your installation",
