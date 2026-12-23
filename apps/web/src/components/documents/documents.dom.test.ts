@@ -25,6 +25,9 @@ vi.mock("../bot-panel/panel-link", () => ({ openBotSettingsPage: (...args: unkno
 
 const { DocumentCard } = await import("./DocumentCard");
 const { DocumentPage } = await import("./DocumentPage");
+const { tabId } = await import("../right-side/tab-kinds");
+const { forgetClosedTabs } = await import("@/state/tab-memory");
+const { emptyRightSide } = await import("@/state/right-side");
 const { SheetGrid } = await import("./SheetGrid");
 const { setPhoneBridge } = await import("@/lib/phone-bridge");
 
@@ -210,6 +213,41 @@ describe("the file page", () => {
     await flush();
     expect(host.querySelector("[role=alert]")!.textContent).toContain("Tally changed this file while you were editing");
     expect(host.querySelector<HTMLInputElement>('[data-cell="1:0"]')!.value).toBe("Bea");
+  });
+
+  it("keeps an unfinished edit while its tab is open, saves it against the version it began on, and drops it with the tab", async () => {
+    const tab = { kind: "document" as const, botId: "b1", documentId: sheetCard.id, name: "Notes" };
+    const doc = { ...sheetCard, title: "Notes", kind: "markdown", content: "Old words", version: 1, versions: [] };
+    answer = () => doc;
+    const page = createElement(DocumentPage, { bot: { id: "b1", name: "Ada" } as never, id: sheetCard.id, keepEditsFor: tabId(tab) });
+    const field = (host: HTMLElement) => host.querySelector<HTMLTextAreaElement>("[data-document-editor]");
+    const host = mount(page);
+    await flush();
+    const edit = (shown: HTMLElement) => {
+      act(() => shown.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(shown), "New words");
+        field(shown)!.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    edit(host);
+    act(() => root!.unmount());
+
+    answer = () => ({ ...doc, content: "The bot's words", version: 2 });
+    forgetClosedTabs({ ...emptyRightSide, appTabs: [tab] });
+    const back = mount(page);
+    await flush();
+    expect(field(back)!.value).toBe("New words");
+    await act(async () => { back.querySelector<HTMLButtonElement>("[data-document-save]")!.click(); });
+    expect(JSON.parse(String(calls.at(-1)!.init!.body))).toEqual({ content: "New words", expectedVersion: 1 });
+    edit(back);
+    act(() => root!.unmount());
+
+    forgetClosedTabs(emptyRightSide);
+    const reopened = mount(page);
+    await flush();
+    expect(field(reopened)).toBeNull();
+    expect(reopened.textContent).toContain("Notes");
   });
 
   it("says when the file is gone", async () => {

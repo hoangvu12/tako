@@ -78,7 +78,7 @@ import { followSentTurn, sentTurn, useSentTurn } from "@/state/sent-turn";
 import { waitsForNetwork } from "@/state/network-wait";
 import { useOffline } from "@/mobile/network";
 import { forgetLateRow, isLateRow, isSettledRow, noteLateRow, noteSettledRow, useStopPress, type StopPress } from "@/lib/stop-turn";
-import { sendCancelTool } from "@/lib/cancel-tool";
+import { sendCancelTool } from "@/lib/cancel-tool"; import { isKeyForChat } from "@/lib/chat-pane"; import { isForChat } from "@/state/side-thread";
 import { friendlyError } from "@/lib/plain-error";
 import { shownReplyText } from "@/state/live-reply";
 import { ChatMarkdown } from "./ChatMarkdown";
@@ -1031,15 +1031,14 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
   useEffect(() => {
     const onFind = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
-        const chatInUse = event.target instanceof Element ? event.target.closest("main") : null;
-        if (chatInUse ? chatInUse !== root.current : besideTheChat) return;
+        if (!isKeyForChat(root.current, event.target)) return;
         event.preventDefault();
         setFindOpen(true);
       }
     };
     window.addEventListener("keydown", onFind);
     return () => window.removeEventListener("keydown", onFind);
-  }, [besideTheChat]);
+  }, []);
 
   const { messages: allMessages, activeLeafId } = bot;
   const visible = useMemo(() => visibleMessages({ messages: allMessages, activeLeafId }), [allMessages, activeLeafId]);
@@ -1123,7 +1122,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
   const cancels = state.instances.find((i) => i.instanceId === bot.modelSelection.instanceId)?.capabilities?.cancelActiveTool === true;
   const stopStep = advancedFeature(state.config, "advancedStopStep");
   const cancelTool = useMemo(() => cancels && canWrite && stopStep
-    ? (itemId: string) => sendCancelTool(api, { botId: bot.id, threadId: bot.threadId, itemId }, (error) => dispatch({ type: "error", message: friendlyError(error) }))
+    ? (itemId: string) => sendCancelTool(api, { botId: bot.id, threadId: bot.threadId, itemId }, (error) => dispatch({ type: "error", message: friendlyError(error), threadId: bot.threadId }))
     : undefined, [cancels, canWrite, stopStep, bot.id, bot.threadId, dispatch]);
   const rows = useMemo<ChatRows>(
     () => ({ botId: bot.id, threadId: bot.threadId, botName: bot.name, botColor: bot.color, voiceId: bot.voice, tts, localVoice, hasMore, bots, mentionPeers, mentionPerson: { profileName: state.config?.profile?.name }, focus, showToolCalls, locale, dispatch, bubbleStyle, conversational: isConversational(bot.replyStyle), canReact: canWrite, openedAt, speakerViewer, cancelTool, shows }),
@@ -1245,6 +1244,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
     }
     return ids;
   }, [trailing, turnBusy, messages]);
+  const thisChat = { threadId: bot.threadId, isBeside: besideTheChat }, error = isForChat(state.errorHelperThreadId, thisChat) ? state.error : null;
   const clearLimitError = useCallback(() => dispatch({ type: "error", message: null }), [dispatch]);
   const { retry: routineRetry, known: routineRetryKnown, canRetry } = useRoutineRetry(lastUserMessage, state.routines, bot.deviceOffline ? undefined : state.routinesLoadState), canRegenerate = canRetry && !bot.deviceOffline;
   const regenerate = useCallback(() => {
@@ -1487,14 +1487,14 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
         {canWrite && !rescuing && !trailing?.failures.length && !(lastShownRow && codexUsageLimitReached(`${lastShownRow.text ?? ""} ${lastShownRow.tool?.name ?? ""}`)) && (
           // empty, it takes no room: its padding coming and going with a turn moved the whole chat 8px
           <div className="pointer-events-auto px-5 pb-2 empty:hidden">
-            <WeeklyLimitLine onSeeUsage={() => dispatch(openSettings("usage"))} error={state.error} clearError={clearLimitError} />
+            <WeeklyLimitLine onSeeUsage={() => dispatch(openSettings("usage"))} error={error} clearError={clearLimitError} />
             <UsageBanner engine={answering.instanceId} onSeeUsage={() => dispatch(openSettings("usage"))} />
           </div>
         )}
         {/* grok says what went wrong, or a passing note, in one quiet line just above the message box; at the top it ran
             into the transcript's first time stamp */}
-        <div className="pointer-events-auto"><ChatNotice notice={state.notice} /></div>
-        <div className="pointer-events-auto"><ChatErrorBanner message={state.error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
+        <div className="pointer-events-auto"><ChatNotice notice={isForChat(state.notice?.threadId, thisChat) ? state.notice : null} /></div>
+        <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
         <div className="pointer-events-auto">{!trailing?.failures.length && <ScreenAccessNotice bot={bot} />}</div>
       </ComposerNoticeSlot>

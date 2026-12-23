@@ -4,9 +4,16 @@
 let covered = false;
 let away = false;
 
+let coverChanged: () => void = noteChatInFront;
+
 export function setChatCovered(value: boolean): void {
   covered = value;
-  noteChatInFront();
+  coverChanged();
+}
+
+export function onChatCoverChange(listener: () => void): () => void {
+  coverChanged = listener;
+  return () => { coverChanged = noteChatInFront; };
 }
 
 /** The phone app went to the background or came back. Android keeps a backgrounded page running, its stream open and
@@ -29,8 +36,12 @@ export function setAppSaysAway(value: boolean): void {
   noteChatInFront();
 }
 
+export function windowInFront(doc: Pick<Document, "hasFocus"> = document): boolean {
+  return !away && (appSaysAway || doc.hasFocus());
+}
+
 export function chatInFront(doc: Pick<Document, "hasFocus"> = document): boolean {
-  return !covered && !away && (appSaysAway || doc.hasFocus());
+  return !covered && windowInFront(doc);
 }
 
 /** Back in a chat sooner than this after it was last in front, its New line is not drawn. */

@@ -1,5 +1,4 @@
 import { NOTIFY_GRACE_MS, type Notification, type NotificationLogEntry } from "../../../../packages/shared/notification";
-import { chatInFront } from "./chat-in-front";
 import { finishedNotificationsEnabled } from "./notification-preferences";
 import { play } from "./ui-sounds";
 
@@ -11,8 +10,8 @@ export type NotificationTarget = Pick<NotifyFrame, "botId" | "threadId">;
 const ASKS = new Set<NotifyFrame["kind"]>(["approval", "question", "sign-in", "secret"]);
 
 /** A notification about the chat in front is read as it lands, so a phone's push waiting out its grace never goes. */
-export function readOnArrival(frame: Pick<NotifyFrame, "kind" | "threadId">, visibleThreadId: string | null, inFront: boolean): boolean {
-  return frame.kind !== "spend" && inFront && visibleThreadId !== null && visibleThreadId === frame.threadId;
+export function readOnArrival(frame: Pick<NotifyFrame, "kind">, inView: boolean): boolean {
+  return frame.kind !== "spend" && inView;
 }
 
 /** A chat coming back in front reads these too: an ask in a chat already open leaves no unread task behind. */
@@ -50,7 +49,7 @@ export function bannerTiming(frame: Pick<NotifyFrame, "kind">, phone: unknown): 
 export interface BannerContext {
   phone?: unknown;
   stillUnread?: () => boolean;
-  visibleThread?: () => string | null;
+  inView?: () => boolean;
   onShown?: () => void;
 }
 
@@ -80,17 +79,16 @@ export function showNotification(
   frame: NotifyFrame,
   onOpen: (target: NotificationTarget) => void,
   avatarUrl?: string | null,
-  visibleThreadId?: string | null,
   context: BannerContext = {},
 ) {
   if (typeof Notification === "undefined") return;
   if (frame.kind === "done" && !finishedNotificationsEnabled()) return;
   const timing = bannerTiming(frame, context.phone);
   if (timing === "skip") return;
-  if (timing === "now") return presentNotification(frame, onOpen, avatarUrl, visibleThreadId, context.onShown);
+  if (timing === "now") return presentNotification(frame, onOpen, avatarUrl, context);
   setTimeout(() => {
     if (context.stillUnread?.() === false) return;
-    presentNotification(frame, onOpen, avatarUrl, context.visibleThread ? context.visibleThread() : visibleThreadId, context.onShown);
+    presentNotification(frame, onOpen, avatarUrl, context);
   }, NOTIFY_GRACE_MS);
 }
 
@@ -98,11 +96,10 @@ function presentNotification(
   frame: NotifyFrame,
   onOpen: (target: NotificationTarget) => void,
   avatarUrl: string | null | undefined,
-  visibleThreadId: string | null | undefined,
-  onShown: (() => void) | undefined,
+  { inView, onShown }: BannerContext,
 ) {
   const spend = frame.kind === "spend";
-  if (!spend && chatInFront() && visibleThreadId === frame.threadId) return;
+  if (!spend && inView?.()) return;
   if (Notification.permission !== "granted") return;
 
   const options: NotificationOptions = {

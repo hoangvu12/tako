@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { sideBot } from "./side-thread";
+import { isForChat, sideBot } from "./side-thread";
 import { initialState, reducer, visibleMessages, type Action, type AppState, type Message } from "./store";
 
 const message = (id: string, parentId: string | null, at: number, role: Message["role"] = "bot"): Message => ({ id, role, kind: "text", text: id, at, parentId });
@@ -48,6 +48,15 @@ describe("a helper's conversation beside the open chat", () => {
       { type: "messageAdded", threadId: "helper", message: message("h4", "h3", 4) });
     expect(shown(back)).toEqual(["m1"]);
     expect(beside(back)).toEqual(["h1", "h2", "h3", "h4"]);
+  });
+
+  it("keeps an error in the chat it is about, also once another tab is in front of the helper", () => {
+    const shownIn = (state: AppState) => ["main", "helper"].filter((threadId) => isForChat(state.errorHelperThreadId, { threadId, isBeside: threadId === "helper" }));
+    const failed = after(opened, { type: "error", message: "The site is down", threadId: "helper" });
+    expect(shownIn(failed)).toEqual(["helper"]);
+    expect(shownIn(after(failed, { type: "closeSideThread", threadId: "helper" }))).toEqual(["helper"]);
+    expect(shownIn(after(opened, { type: "error", message: "The site is down", threadId: "main" }))).toEqual(["main"]);
+    expect(shownIn(after(opened, { type: "error", message: "The site is down" }))).toEqual(["main"]);
   });
 
   it("takes what a reconnect missed from its own page", () => {

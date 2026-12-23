@@ -11,7 +11,7 @@ export type DesignLook = Pick<DesignCardPayload, "revision" | "screens"> & { tak
 interface TabContents {
   bot: Record<never, never>;
   inbox: Record<never, never>;
-  browser: { botId: string; threadId: string };
+  browser: { botId: string };
   design: { botId: string; designId: string; name: string; look?: DesignLook };
   document: { botId: string; documentId: string; name: string };
   file: { threadId: string; messageId: string; path: string; name: string };
@@ -34,7 +34,7 @@ interface Kind<Tab> {
   title: (tab: Tab, bot: Bot | undefined) => string;
   identity: ReadonlyArray<keyof Tab & string>;
   named: boolean;
-  Draw: ((props: { tab: Tab; bot: Bot }) => ReactNode) & { preload: () => Promise<unknown> };
+  Draw: ((props: { tab: Tab; bot: Bot | undefined }) => ReactNode) & { preload: () => Promise<unknown> };
   offers?: { under: (typeof OFFER_GROUPS)[number]; Rows: LazyScreen<{ bot: Bot }> };
 }
 
@@ -69,7 +69,7 @@ const KINDS: { [K in TabKind]: Kind<TabOf<K>> } = {
     offers: { under: "chat", Rows: lazyScreen("HelperOffers", async () => (await import("./offers")).HelperOffers) },
   },
   browser: {
-    belongsTo: "bot", size: "wide", expands: () => true, identity: ["botId", "threadId"], named: false,
+    belongsTo: "bot", size: "wide", expands: () => true, identity: ["botId"], named: false,
     icon: () => Globe, title: () => t("side.tab.browser"),
     Draw: lazyScreen("BrowserTab", async () => (await import("./BrowserTab")).BrowserTab),
     offers: { under: "new", Rows: lazyScreen("BrowserOffers", async () => (await import("./offers")).BrowserOffers) },

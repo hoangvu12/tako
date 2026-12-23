@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { TextQuote } from "../icons";
+import { chatPane } from "@/lib/chat-pane";
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { quotableSelection } from "@/lib/selection-quote";
@@ -30,18 +31,18 @@ export function pillPlace(
   return { top: Math.round(top), left: Math.round(left) };
 }
 
-/** "Ask about this" beside words selected in a message: it hands them to `onAsk` and clears the selection. */
 export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: string) => void; enabled?: boolean }) {
   const [mounted, setMounted] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
   const isShown = useRef(false);
   isShown.current = place !== null;
   const ask = useRef(onAsk);
   ask.current = onAsk;
   const mac = isMacPlatform();
   const quote = () => {
-    const picked = quotableSelection(window.getSelection());
+    const picked = quotableSelection(window.getSelection(), chatPane(anchor.current));
     if (!picked) return false;
     ask.current(picked.text);
     window.getSelection()?.removeAllRanges();
@@ -58,7 +59,7 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
     let frame = 0;
     const measure = () => {
       frame = 0;
-      const picked = quotableSelection(window.getSelection());
+      const picked = quotableSelection(window.getSelection(), chatPane(anchor.current));
       if (!picked) { setPlace(null); return; }
       const first = picked.range.getClientRects()[0] ?? picked.range.getBoundingClientRect();
       const box = picked.range.getBoundingClientRect();
@@ -101,7 +102,7 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
 
   if (!enabled || !mounted) return null;
   const shortcut = mac ? "⌘L" : "Ctrl+L";
-  return createPortal(
+  return <><span ref={anchor} hidden />{createPortal(
     <button
       ref={pillRef}
       type="button"
@@ -121,5 +122,5 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
       <kbd className="ms-0.5 font-sans text-[12px] font-normal text-ink-tertiary">{shortcut}</kbd>
     </button>,
     document.body,
-  );
+  )}</>;
 }

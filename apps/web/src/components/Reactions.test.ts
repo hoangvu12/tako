@@ -125,7 +125,7 @@ describe("the react button on a bot's message", () => {
     await click(choices()[0]!);
     await act(async () => {});
     expect(patched().at(-1)).toEqual({ type: "messagePatched", threadId: "t1", message: ASKED });
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "error", message: "this workspace has reached its monthly spend limit" });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "error", message: "this workspace has reached its monthly spend limit", threadId: "t1" });
   });
 
   it("takes back only its own tap when refused: a reaction that came in meanwhile stays, and a later tap of theirs too", async () => {

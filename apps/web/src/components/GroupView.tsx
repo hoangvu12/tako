@@ -56,7 +56,7 @@ import { isCancelledTranscriptRow } from "../../../../packages/shared/client-can
 import { botEngine, failedTurnCause } from "@/lib/failed-turn";
 import { asksPerson, OffWhileOffline } from "./OfflineDevice";
 import { RoomComposer } from "./bot-access/RoomComposer";
-import { ChatErrorBanner, ChatNotice } from "./ChatErrorBanner"; import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
+import { isForChat } from "@/state/side-thread"; import { ChatErrorBanner, ChatNotice } from "./ChatErrorBanner"; import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
 import { FailedReplyCard, FoldedNoticesContext, foldedNoticeIds, useTrailingRows } from "./FailedReplyCard";
 import { TranscriptCardSlot } from "./TranscriptCardSlot";
 import { ChatFindBar } from "./ChatFindBar";
@@ -675,6 +675,7 @@ const USAGE_ROW_GAP = 8 + 12;
 export function GroupView({ group: room }: { group: Group }) {
   const group = useMemo(() => shownTranscript(room), [room]);
   const { state, dispatch } = useStore();
+  const thisChat = { threadId: group.threadId, isBeside: false };
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerDock = useComposerDockPad(composerDockRef, () => scrollRef.current);
@@ -818,7 +819,7 @@ export function GroupView({ group: room }: { group: Group }) {
       />
 
       {findOpen && <ChatFindBar threadId={group.threadId} onClose={() => setFindOpen(false)} />}
-      <ChatNotice notice={state.notice} />
+      <ChatNotice notice={isForChat(state.notice?.threadId, thisChat) ? state.notice : null} />
 
 
       {!setupPending && !simpleHeader && <RoomBulletin group={group} remoteClient={remoteClient} />}
@@ -956,7 +957,7 @@ export function GroupView({ group: room }: { group: Group }) {
       <div ref={composerDockRef} data-grok-inset="" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] chat-column-dock">
       <JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />
       <ComposerNoticeSlot>
-        <div className="pointer-events-auto"><ChatErrorBanner message={state.error} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
+        <div className="pointer-events-auto"><ChatErrorBanner message={isForChat(state.errorHelperThreadId, thisChat) ? state.error : null} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         {/* what went wrong sits in the transcript; above the composer only who the person stopped */}
         <div className="pointer-events-auto">{!(trailing?.failures.length || trailing?.notices.length || setupPending || group.dm) && <RoomHoldsBanner group={group} members={members} />}</div>
       </ComposerNoticeSlot>

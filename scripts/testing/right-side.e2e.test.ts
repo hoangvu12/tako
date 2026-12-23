@@ -183,7 +183,7 @@ describe.skipIf(!enabled)("the right side", () => {
     expect(await isThere("#bot-panel")).toBe(true);
     await press(PLUS);
     await shot("plus-1440-light");
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(expect.arrayContaining(["design", "document", "browser"]));
+    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["design", "document"]);
     expect(app.errors).toEqual([]);
   }, 120_000);
 
@@ -284,7 +284,7 @@ describe.skipIf(!enabled)("the right side", () => {
     await shot("wide-page-1440-light");
     await press("[data-side-close]");
     await press(PLUS);
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file", "browser"]);
+    expect(await app.evaluate(`[...document.querySelectorAll("[data-side-offer]")].map((one) => one.dataset.sideOffer)`)).toEqual(["file"]);
     await shot("plus-file-1440-light");
     await press("[data-side-offer=file]");
     expect((await tabs()).all).toEqual(["bot", "document", "file"]);
@@ -317,6 +317,10 @@ describe.skipIf(!enabled)("the right side", () => {
     await app.settled();
     expect((await tabs()).front).toBe("inbox");
     await shot("wide-inbox-1440-light");
+    const [inbox, leftmost] = [await app.box("[data-side-tab=inbox]"), await app.box("[data-side-tab=helper]")];
+    await app.drag({ x: inbox.x + 40, y: inbox.y + 18 }, { x: leftmost.x + 5, y: inbox.y + 18 });
+    expect((await app.box("[data-side-tab=inbox]")).x, "the inbox's tab stays after the bot's own").toBe(inbox.x);
+    expect((await tabs()).all).toEqual(["bot", "helper", "document", "inbox"]);
     await go(research.id);
     expect(await tabs()).toEqual({ all: ["bot", "inbox"], front: "inbox" });
     const [pill, strip] = [await app.box("[data-side-tab=inbox]"), await app.box(`${SIDE} [role=tablist]`)];

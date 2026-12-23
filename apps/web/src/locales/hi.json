@@ -2444,7 +2444,6 @@
   "browser.auth.realm": "{origin} “{realm}” माँग रहा है",
   "browser.auth.username": "उपयोगकर्ता नाम",
   "remoteAgent.updateFailed": "इस एजेंट को अपडेट नहीं किया जा सका।",
-  "remoteAgent.collapse": "रिमोट एजेंट की सेटिंग समेटें",
   "remoteAgent.title": "रिमोट एजेंट की सेटिंग",
   "remoteAgent.close": "रिमोट एजेंट की सेटिंग बंद करें",
   "remoteAgent.notificationsHint": "होस्ट और पेयर किए गए क्लाइंट पर इस एजेंट के लिए काम पूरा होने और ध्यान देने की ज़रूरत वाली सूचनाएँ चालू करें।",

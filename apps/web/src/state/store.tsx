@@ -5,7 +5,7 @@ import { aiSendAllowed } from "@/lib/ai-consent-gate";
 import { trailAction } from "@/lib/trail-actions";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
-import { awayFromChat, chatInFront, noteChatInFront } from "@/lib/chat-in-front";
+import { awayFromChat, chatInFront, noteChatInFront, onChatCoverChange } from "@/lib/chat-in-front";
 import { api, ApiError, snapshotArrays } from "./api";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";
 import { QueuedBehindError, sendOutbox } from "./send-outbox"; import { inThreadOrder } from "./send-order";
@@ -23,14 +23,14 @@ import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { phoneApp } from "@/lib/store-app";
-import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, withBotTab, type RightSide, type SideAction } from "./right-side";
-import { configStatusFromFrame } from "./config-status";
+import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, uncoverChat, withBotTab, type RightSide, type SideAction } from "./right-side";
+import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
-import { botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
+import { aboutSideThread, botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
 import { dropSentTurn, followSendReceipt, noteSentTurn } from "./sent-turn";
@@ -567,7 +567,8 @@ export interface AppState {
   /** where the list and open chat on screen came from; `hydrated` is set with "fresh" only */
   source: DataSource;
   error: string | null;
-  notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string;
+  errorHelperThreadId?: string;
+  notice: { kind: "thread-gone" | "bot-gone" | "steer-images" | "note"; botName: string | null; text?: string; threadId?: string;
     /** an AI found on this computer the note offers to turn on; `connect`: none, so the note opens the connect flow */
     found?: { instanceId: string; name: string }; connect?: true } | null;
   revealThread: { threadId: string; nonce: number } | null;
@@ -606,6 +607,7 @@ export type Action =
     }
   | { type: "openSideThread"; botId: string; threadId: string; cached?: CachedTranscript }
   | { type: "closeSideThread"; threadId: string }
+  | { type: "readThread"; botId: string; threadId: string }
   | { type: "transcriptsCached"; transcripts: readonly CachedTranscript[] }
   | { type: "savedChatList"; start: SavedStart }
   | { type: "transcriptSnapshot"; threadId: string; messages: Message[]; hasMore: boolean; activeLeafId?: string | null; generation: number; heldAtStart: Message[]; leafAtStart?: string | null }
@@ -756,7 +758,7 @@ export type Action =
   | { type: "loadFailed" }
   | { type: "loadWaking" }
   | { type: "sync"; part: SyncPart; sync: SyncState }
-  | { type: "error"; message: string | null }
+  | { type: "error"; message: string | null; threadId?: string }
   | { type: "notice"; notice: AppState["notice"] }
   | { type: "revealThread"; threadId: string }
   | { type: "toggleSettings"; open?: boolean; section?: BotSettingsSection; botId?: string }
@@ -1444,9 +1446,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "error":
       return {
         ...(action.message && state.selectedId
-          ? withMascotMotion(state, state.selectedId, "alert")
+          ? withMascotMotion(state, aboutSideThread(state, action.threadId) ? state.sideThread!.botId : state.selectedId, "alert")
           : state),
         error: action.message,
+        errorHelperThreadId: aboutSideThread(state, action.threadId),
       };
     case "toggleSettings": {
       if (action.botId !== undefined && !state.bots.some((bot) => bot.id === action.botId && !bot.hidden)) return state;
@@ -1478,9 +1481,9 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "botCreationPending":
       return { ...state, botCreationPending: action.on };
     case "notice":
-      return { ...state, notice: action.notice };
+      return { ...state, notice: action.notice && { ...action.notice, threadId: aboutSideThread(state, action.notice.threadId) } };
     case "revealThread":
-      return { ...state, appSettingsOpen: false, shortcutsOpen: false, pluginsOpen: false, revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } };
+      return { ...state, appSettingsOpen: false, shortcutsOpen: false, pluginsOpen: false, rightSide: uncoverChat(state), revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } };
     case "focusMessage":
       return {
         ...state,
@@ -1515,10 +1518,10 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     case "openSignIn": {
       const asker = state.bots.find((bot) => bot.id === action.botId);
       if (!asker) return state;
-      const inBrowserTab = action.place === "browser" && state.rightSide !== null;
-      const selected = reducer(reducer(state, { type: "select", id: action.botId }), inBrowserTab ? { type: "openTab", tab: { kind: "browser", botId: asker.id, threadId: asker.threadId } } : { type: "toggleComputer", open: true });
+      const opened = state.rightSide ? reducer(state, { type: "openTab", tab: { kind: "browser", botId: asker.id } })
+        : reducer(reducer(state, { type: "select", id: asker.id }), { type: "toggleComputer", open: true });
       const { type: _, ...request } = action;
-      return { ...selected, signInFocus: { ...request, requestId: (state.signInFocus?.requestId ?? 0) + 1, consumed: false } };
+      return { ...opened, signInFocus: { ...request, requestId: (state.signInFocus?.requestId ?? 0) + 1, consumed: false } };
     }
     case "signInFocusConsumed":
       return state.signInFocus?.requestId === action.requestId
@@ -2072,10 +2075,6 @@ export function rereadWithoutStream(): void {
   rereadSnapshot?.();
 }
 
-const markThreadRead = (botId: string, threadId: string) => {
-  void api(`/api/bots/${botId}/read`, { method: "POST", body: JSON.stringify({ threadId }) }).catch(() => {});
-};
-
 export function StoreProvider({ children }: { children: ReactNode }) {
   const taskWrites = useRef(new Map<string, { botId: string; updatesDefault: boolean; promise: Promise<BotAnnouncement>; execution: Promise<unknown>; patch: TaskUpdatePatch }>()).current;
   const withTaskWrites = (bot: BotAnnouncement): BotAnnouncement => ({
@@ -2114,17 +2113,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       else return;
       rawDispatch({ type: "chatBackInFront", ...back });
     };
+    const stopWatchingCover = onChatCoverChange(note);
     window.addEventListener("focus", note);
     window.addEventListener("blur", note);
     document.addEventListener("visibilitychange", note);
     return () => {
+      stopWatchingCover();
       window.removeEventListener("focus", note);
       window.removeEventListener("blur", note);
       document.removeEventListener("visibilitychange", note);
     };
   }, []);
   useEffect(() => {
-    if (state.rightSide) saveRightSide(state.rightSide);
+    if (!state.rightSide) return;
+    saveRightSide(state.rightSide);
+    forgetClosedTabs(state.rightSide);
   }, [state.rightSide]);
   useEffect(() => {
     if (state.settingsOpen && state.botSettingsExpandAccordion) rememberBotSection(state.botSettingsSection);
@@ -2161,7 +2164,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const olderPagesInFlight = new Set<string>();
     const newTaskOnce = createNewTaskOnce();
     let creatingBot = false;
-    const showError = (e: unknown) => { if (isNoAiRefusal(e)) { const found = refusalFoundAi(e); wrapped({ type: "notice", notice: { kind: "note", botName: null, text: e.message, ...(found ? { found } : refusalConnects(e) ? { connect: true as const } : {}) } }); } else rawDispatch({ type: "error", message: friendlyError(e) }); };
+    const showErrorIn = (threadId?: string) => (e: unknown) => { if (isNoAiRefusal(e)) { const found = refusalFoundAi(e); wrapped({ type: "notice", notice: { kind: "note", botName: null, text: e.message, threadId, ...(found ? { found } : refusalConnects(e) ? { connect: true as const } : {}) } }); } else rawDispatch({ type: "error", message: friendlyError(e), threadId }); };
+    const showError = showErrorIn();
     const showSavedState = (owner: SavedOwner) => (error: unknown) => {
       showError(error);
       void api<SavedSnapshot>("/api/bots?messages=0").then((snapshot) => {
@@ -2233,7 +2237,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (bot) rawDispatch({ type: "botPatched", bot: withTaskWrites(bot) });
       }).catch((error) => {
         if (onSettled) onSettled({ saved: false, reason: friendlyError(error) });
-        else showError(error);
+        else showErrorIn(threadId)(error);
         // Keep blocking sends while reconciliation fails or a newer write owns this lane.
         if (taskWrites.get(threadId) === pending) {
           pending.patch = {};
@@ -2267,6 +2271,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
+      const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !aiSendAllowed(() => wrapped(action))) return;
@@ -2357,11 +2362,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           break;
         }
-        case "openSideThread": {
-          const task = stateRef.current.bots.find((bot) => bot.id === action.botId)?.tasks?.find((candidate) => candidate.threadId === action.threadId);
-          if (task?.unread) markThreadRead(action.botId, action.threadId);
+        case "readThread":
+          void api(`/api/bots/${action.botId}/read`, { method: "POST", body: JSON.stringify({ threadId: action.threadId }) }).catch(() => {});
           break;
-        }
         case "notice":
           if (action.notice) setTimeout(() => rawDispatch({ type: "notice", notice: null }), action.notice.kind === "note" ? 20_000 : 6000);
           break;
@@ -3206,12 +3209,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             if (selectedTask) selectedTask.unread = false;
             bot.unread = botShowsUnread(bot);
             fetch(`/api/bots/${bot.id}/read`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: shown }) }).catch(() => {});
-          }
-          const sideTask = bot.tasks?.find((task) => task.threadId === stateRef.current.sideThread?.threadId);
-          if (sideTask?.unread && chatInFront()) {
-            sideTask.unread = false;
-            bot.unread = botShowsUnread(bot);
-            markThreadRead(bot.id, sideTask.threadId);
           }
           rawDispatch({
             type: "botPatched",

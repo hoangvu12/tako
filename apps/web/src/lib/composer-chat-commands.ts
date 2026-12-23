@@ -13,7 +13,7 @@ export function chatCommandRows(place: "room" | "chat" | "compactableChat"): Com
   return place === "compactableChat" ? [clear, { kind: "command", id: "compact", label: "/compact", description: t("composer.command.compactDesc") }] : [clear];
 }
 
-type Dispatch = (action: { type: "newGroupTask"; groupId: string } | { type: "error"; message: string }) => void;
+type Dispatch = (action: { type: "newGroupTask"; groupId: string } | { type: "error"; message: string; threadId: string }) => void;
 /** A bot's chat (`botId`) or a room's (`groupId`). */
 export type ChatTarget = { botId: string; groupId?: undefined } | { groupId: string; botId?: undefined };
 
@@ -22,7 +22,7 @@ export async function resetConversation(ask: Ask, botId: string, threadId: strin
   try {
     await api(`/api/bots/${botId}/clear`, { method: "POST", body: JSON.stringify({ threadId }) });
   } catch (cause) {
-    dispatch({ type: "error", message: friendlyError(cause) });
+    dispatch({ type: "error", message: friendlyError(cause), threadId });
   }
 }
 

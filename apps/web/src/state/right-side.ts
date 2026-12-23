@@ -54,9 +54,15 @@ const withChat = (side: RightSide, chatId: string, change: Partial<ChatSide>): R
   ({ ...side, chats: { ...side.chats, [chatId]: { ...chatSide(side, chatId), ...change } } });
 
 export const sideShown = (side: RightSide, chatId: string): boolean => side.appFront !== null || chatSide(side, chatId).open;
-export const frontId = (side: RightSide, chatId: string): string => side.appFront ?? chatSide(side, chatId).front;
 export const chatTabs = (side: RightSide, chatId: string): SideTab[] => chatSide(side, chatId).tabs;
 export const openTabs = (side: RightSide, chatId: string): SideTab[] => [BOT_TAB, ...chatTabs(side, chatId), ...side.appTabs];
+const isOpen = (side: RightSide, chatId: string, id: string): boolean => openTabs(side, chatId).some((tab) => tabId(tab) === id);
+const lastVisited = (side: RightSide, chatId: string): string => chatSide(side, chatId).visited.findLast((id) => isOpen(side, chatId, id)) ?? BOT;
+
+export function frontId(side: RightSide, chatId: string): string {
+  const { front } = chatSide(side, chatId);
+  return side.appFront ?? (front === NEW_PAGE || isOpen(side, chatId, front) ? front : lastVisited(side, chatId));
+}
 export const frontTab = (side: RightSide, chatId: string): SideTab | undefined => openTabs(side, chatId).find((tab) => tabId(tab) === frontId(side, chatId));
 
 /** The tab that shows the place a bot works in: a computer of its own, or else its browser. */
@@ -73,10 +79,11 @@ export function sideExpanded(side: RightSide, chatId: string): boolean {
 }
 
 function bringToFront(side: RightSide, chatId: string, id: string): RightSide {
-  if (side.appTabs.some((tab) => tabId(tab) === id)) return { ...side, appFront: id, openedLast: "side" };
+  const belongsToApp = side.appTabs.some((tab) => tabId(tab) === id);
   const { visited } = chatSide(side, chatId);
-  return withChat({ ...side, appFront: null, openedLast: "side" }, chatId, {
-    front: id, open: true, visited: id === NEW_PAGE ? visited : [...visited.filter((one) => one !== id), id],
+  return withChat({ ...side, appFront: belongsToApp ? id : null, openedLast: "side" }, chatId, {
+    visited: id === NEW_PAGE ? visited : [...visited.filter((one) => one !== id), id],
+    ...(belongsToApp ? {} : { front: id, open: true }),
   });
 }
 
@@ -89,12 +96,20 @@ function addTab(side: RightSide, chatId: string, tab: SideTab): RightSide {
 }
 
 function closeTab(side: RightSide, chatId: string, id: string): RightSide {
-  if (side.appTabs.some((tab) => tabId(tab) === id)) {
-    return { ...side, appTabs: side.appTabs.filter((tab) => tabId(tab) !== id), appFront: side.appFront === id ? null : side.appFront };
-  }
-  const { tabs, front, visited } = chatSide(side, chatId);
-  const before = visited.filter((one) => one !== id);
-  return withChat(side, chatId, { tabs: tabs.filter((tab) => tabId(tab) !== id), visited: before, front: front === id ? before.at(-1) ?? BOT : front });
+  const others = (tabs: readonly SideTab[]) => tabs.filter((tab) => tabId(tab) !== id);
+  const { tabs, visited, open } = chatSide(side, chatId);
+  const closed = withChat({ ...side, appTabs: others(side.appTabs) }, chatId, { tabs: others(tabs), visited: visited.filter((one) => one !== id) });
+  if (frontId(side, chatId) !== id) return closed;
+  const next = lastVisited(closed, chatId);
+  if (closed.appTabs.some((tab) => tabId(tab) === next)) return { ...closed, appFront: next };
+  return withChat({ ...closed, appFront: null }, chatId, open ? { front: next } : {});
+}
+
+function closeHelperTabs(side: RightSide, threadId: string): RightSide {
+  return Object.entries(side.chats).reduce((left, [chatId, { tabs }]) => {
+    const tab = tabs.find((one) => one.kind === "helper" && one.threadId === threadId);
+    return tab ? closeTab(left, chatId, tabId(tab)) : left;
+  }, side);
 }
 
 function closeSide(side: RightSide, chatId: string): RightSide {
@@ -102,8 +117,7 @@ function closeSide(side: RightSide, chatId: string): RightSide {
 }
 
 function showSide(side: RightSide, chatId: string): RightSide {
-  const { front } = chatSide(side, chatId);
-  return bringToFront(side, chatId, frontTab(side, chatId) || front === NEW_PAGE ? front : BOT);
+  return withChat(bringToFront(side, chatId, frontId(side, chatId)), chatId, { open: true });
 }
 
 const inOrder = (tabs: readonly SideTab[], ids: readonly string[]): SideTab[] =>
@@ -140,7 +154,7 @@ const KEY = "duskbot.rightSide.v1";
 
 export function saveRightSide(side: RightSide): void {
   try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(side));
+    globalThis.localStorage?.setItem(KEY, JSON.stringify(side, (field, value) => (field === "look" ? undefined : value)));
   } catch {
   }
 }
@@ -148,9 +162,9 @@ export function saveRightSide(side: RightSide): void {
 const restoredTabs = (tabs: unknown): SideTab[] => (Array.isArray(tabs) ? tabs.flatMap((tab) => restoredTab(tab) ?? []) : []);
 const restoredWidth = (width: unknown): number | null => (typeof width === "number" && Number.isFinite(width) ? width : null);
 
-function restoredChat(saved: Partial<ChatSide>): ChatSide {
+function restoredChat(saved: Partial<ChatSide>, appTabs: readonly SideTab[]): ChatSide {
   const tabs = restoredTabs(saved.tabs);
-  const known = (id: unknown): id is string => id === BOT || tabs.some((tab) => tabId(tab) === id);
+  const known = (id: unknown): id is string => id === BOT || [...tabs, ...appTabs].some((tab) => tabId(tab) === id);
   return { tabs, front: known(saved.front) ? saved.front : BOT, visited: (saved.visited ?? []).filter(known), open: saved.open === true, expanded: saved.expanded === true };
 }
 
@@ -160,7 +174,7 @@ export function savedRightSide(): RightSide {
     if (!saved) return emptyRightSide;
     const appTabs = restoredTabs(saved.appTabs);
     return {
-      chats: Object.fromEntries(Object.entries(saved.chats ?? {}).map(([id, chat]) => [id, restoredChat(chat)])),
+      chats: Object.fromEntries(Object.entries(saved.chats ?? {}).map(([id, chat]) => [id, restoredChat(chat, appTabs)])),
       appTabs,
       appFront: appTabs.map(tabId).find((id) => id === saved.appFront) ?? null,
       size: saved.size === "wide" ? "wide" : "narrow",
@@ -172,17 +186,24 @@ export function savedRightSide(): RightSide {
   }
 }
 
+const mainThread = (state: AppState): string | undefined => state.bots.find((bot) => bot.id === state.selectedId)?.threadId;
 const isBot = (state: AppState, id: string): boolean => state.bots.some((bot) => bot.id === id);
 
 export function settleRightSide(before: AppState, after: AppState, action: Action): AppState {
-  const { rightSide: side, selectedId: chatId } = after;
-  if (!side || !before.rightSide || (side === before.rightSide && chatId === before.selectedId)) return after;
-  const size = sizeAfter({ side: before.rightSide, chatId: before.selectedId }, { side, chatId }, action.type === "closeTab");
+  const { rightSide, selectedId: chatId } = after;
+  const threadId = mainThread(after);
+  if (!rightSide || !before.rightSide || (rightSide === before.rightSide && chatId === before.selectedId && threadId === mainThread(before))) return after;
+  const side = threadId ? closeHelperTabs(rightSide, threadId) : rightSide;
+  const size = sizeAfter({ side: before.rightSide, chatId: before.selectedId }, { side, chatId }, action.type === "closeTab" || side !== rightSide);
   return {
     ...after,
     rightSide: size === side.size ? side : { ...side, size },
     settingsOpen: isBot(after, chatId) ? sideShown(side, chatId) && frontId(side, chatId) === tabId(BOT_TAB) : after.settingsOpen,
   };
+}
+
+export function uncoverChat(state: AppState): RightSide | null {
+  return state.rightSide && reduceRightSide(state.rightSide, { type: "expandSide", expanded: false }, state.selectedId);
 }
 
 export function withBotTab(state: AppState, botId: string, open: boolean): RightSide | null {

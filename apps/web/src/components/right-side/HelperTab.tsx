@@ -1,10 +1,13 @@
 import { useEffect } from "react";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
+import { hasUnreadNotification } from "@/lib/notify";
 import { sideBot } from "@/state/side-thread";
 import { useStore } from "@/state/store";
+import { useWindowInFront } from "@/state/thread-in-view";
 import { ChatView } from "../ChatView";
 import { OnBotDevice } from "../OnBotDevice";
+import { PreferThreadsOf } from "../ThreadRefs";
 import { Gone } from "./Gone";
 import { tabId, type TabOf } from "./tab-kinds";
 
@@ -15,19 +18,19 @@ export function HelperTab({ tab }: { tab: TabOf<"helper"> }) {
   const isHere = task !== undefined;
   useEffect(() => {
     if (!isHere) return;
-    const open = () => dispatch({ type: "openSideThread", botId, threadId });
-    open();
-    window.addEventListener("focus", open);
-    return () => {
-      window.removeEventListener("focus", open);
-      dispatch({ type: "closeSideThread", threadId });
-    };
+    dispatch({ type: "openSideThread", botId, threadId });
+    return () => dispatch({ type: "closeSideThread", threadId });
   }, [isHere, botId, threadId, dispatch]);
+  const windowInFront = useWindowInFront();
+  const isUnread = task?.unread === true || hasUnreadNotification(state.notifications, threadId);
+  useEffect(() => {
+    if (isHere && isUnread && windowInFront) dispatch({ type: "readThread", botId, threadId });
+  }, [isHere, isUnread, windowInFront, botId, threadId, dispatch]);
   const title = task && localizedTaskTitle(task.title);
   useEffect(() => {
     if (title && title !== tab.name) dispatch({ type: "renameTab", id: tabId(tab), name: title });
   }, [title, tab, dispatch]);
   const bot = sideBot(state);
   if (!isHere) return state.hydrated && <Gone>{t("side.helper.gone")}</Gone>;
-  return bot?.threadId === threadId && <OnBotDevice of={bot}><ChatView bot={bot} besideTheChat /></OnBotDevice>;
+  return bot?.threadId === threadId && <PreferThreadsOf botId={botId}><OnBotDevice of={bot}><ChatView bot={bot} besideTheChat /></OnBotDevice></PreferThreadsOf>;
 }

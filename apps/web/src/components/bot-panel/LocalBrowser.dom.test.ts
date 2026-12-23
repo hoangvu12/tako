@@ -264,7 +264,7 @@ describe("the compact browser in the Computer tab", () => {
     await render();
     await click("[data-local-browser-action=expand]");
     await click("[data-local-browser-action=open-page]");
-    const opened = { type: "openTab", tab: { kind: "browser", botId: "b1", threadId: "t1" } };
+    const opened = { type: "openTab", tab: { kind: "browser", botId: "b1" } };
     expect(f.dispatched).toEqual([opened, opened]);
   });
 

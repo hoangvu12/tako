@@ -144,7 +144,7 @@ it("changes nothing when a block fails, and says where and what is allowed", asy
     draw({ name: "Poster", code: HOME }, KEEP_ID),
     failing(`Get()[7].id;`),
     failing(`for (;;) Get();`),
-    failing(`const kept = [];\nfor (;;) kept.push({ n: kept.length });`),
+    failing(`const kept = [];\nfor (;;) kept.push(new Uint8Array(2 ** 20));`),
     failing(`Update(Get()[0].children[0].id, { fontWieght: 700 });`),
     draw({ name: "Empty", code: "return 1;" }, { expectError: true }),
     draw({ code: HOME }, { expectError: true }),
