@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { editedEmailArguments, emailReviewOf, normalizeEmailEdits } from "./email-review.ts";
+import { editedEmailArguments, mailOf, normalizeEmailEdits } from "./email-review.ts";
 import { liveCardKind, liveDecisionRefusal } from "./live-approval.ts";
 import { isOutboundTool } from "./outbound.ts";
 import { finishesPurchase, isPurchaseTool, maskPaymentMethod, parsePurchaseSummary } from "./purchase.ts";
@@ -70,15 +70,27 @@ describe("the order summary", () => {
 });
 
 describe("the email review", () => {
-  it("reads Gmail and Outlook sends, and nothing it cannot show whole", () => {
-    expect(emailReviewOf([{ slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "a@x.com", extra_recipients: ["b@x.com"], cc: ["c@x.com"], subject: "Hi", body: "Hello" } }]))
-      .toEqual({ app: "Gmail", to: ["a@x.com", "b@x.com"], cc: ["c@x.com"], subject: "Hi", body: "Hello" });
-    expect(emailReviewOf([{ slug: "OUTLOOK_SEND_EMAIL", arguments: { to_email: "a@x.com", subject: "Hi", body: "Hello" } }]))
+  const review = (slug: string, args: unknown) => mailOf({ slug, arguments: args })?.review;
+
+  it("shows everyone and everything an email goes out with", () => {
+    expect(review("GMAIL_SEND_EMAIL", { recipient_email: "a@x.com", extra_recipients: ["b@x.com"], cc: ["c@x.com"], bcc: ["d@x.com"], subject: "Hi", body: "Hello", attachment: { name: "plan.pdf", s3key: "k" } }))
+      .toEqual({ app: "Gmail", to: ["a@x.com", "b@x.com"], cc: ["c@x.com"], bcc: ["d@x.com"], subject: "Hi", body: "Hello", files: [{ name: "plan.pdf" }] });
+    expect(review("OUTLOOK_SEND_EMAIL", { to_email: "a@x.com", subject: "Hi", body: "Hello" }))
       .toEqual({ app: "Outlook", to: ["a@x.com"], subject: "Hi", body: "Hello" });
-    expect(emailReviewOf([{ slug: "GMAIL_REPLY_TO_THREAD", arguments: { thread_id: "t", message_body: "Thanks!", recipient_email: "a@x.com" } }]))
+    expect(review("GMAIL_REPLY_TO_THREAD", { thread_id: "t", message_body: "Thanks!", recipient_email: "a@x.com" }))
       .toMatchObject({ app: "Gmail", reply: true, body: "Thanks!" });
-    expect(emailReviewOf([{ slug: "GMAIL_SEND_DRAFT", arguments: { draft_id: "d1" } }])).toBeNull();
-    expect(emailReviewOf([{ slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "a@x.com", body: "" } }])).toBeNull();
+    expect(review("GMAIL_SEND_EMAIL", { bcc: ["d@x.com"], body: "Hello" }), "only a Bcc").toMatchObject({ to: [], bcc: ["d@x.com"] });
+  });
+
+  it("knows an email it can't show whole for an email, and tells other sends apart", () => {
+    const full = { recipient_email: "a@x.com", body: "Hello" };
+    for (const [slug, args] of [
+      ["GMAIL_SEND_DRAFT", { draft_id: "d1" }], ["GMAIL_FORWARD_MESSAGE", { message_id: "m1" }], ["SENDGRID_SEND_EMAIL", full],
+      ["GMAIL_SEND_EMAIL", { ...full, body: "" }], ["GMAIL_SEND_EMAIL", { body: "Hello" }], ["GMAIL_SEND_EMAIL", { ...full, reply_to: "b@x.com" }],
+      ["GMAIL_SEND_EMAIL", { ...full, cc: { address: "b@x.com" } }], ["GMAIL_SEND_EMAIL", { ...full, attachment: { s3key: "k" } }],
+      ["COMPOSIO_PROXY_EXECUTE", { code: 'run_tool("GMAIL_SEND_EMAIL", {})' }], ["COMPOSIO_PROXY_EXECUTE", { endpoint: "/gmail/v1/users/me/messages/send" }],
+    ] as const) expect(mailOf({ slug, arguments: args }), `${slug} ${JSON.stringify(args)}`).toEqual({ review: null });
+    for (const slug of ["SLACK_SEND_MESSAGE", "GMAIL_FETCH_EMAILS", "GMAIL_CREATE_EMAIL_DRAFT", "OUTLOOK_CREATE_CALENDAR_EVENT", "OUTLOOK_RESPOND_CALENDAR_EVENT", "OUTLOOK_CREATE_DRAFT_REPLY", "COMPOSIO_PROXY_EXECUTE"]) expect(mailOf({ slug, arguments: { text: "Hi" } }), slug).toBeNull();
   });
 
   it("writes edits where each app reads them, and refuses an address that is not one", () => {

@@ -98,6 +98,47 @@ describe("the email card", () => {
   });
 });
 
+describe("what an email card shows beside its text", () => {
+  const outboundRequest = { tool: "GMAIL_SEND_EMAIL", app: "Gmail" };
+  const whole = { ...email, cc: ["lee@example.com"], bcc: ["boss@example.com"], files: [{ name: "plan.pdf", size: 2048 }] };
+
+  it("keeps Cc, Bcc and the files in sight while the person edits", () => {
+    const { button } = pendingView(card({ title: "Send this email?", email: whole, outboundRequest }));
+    const parts = ["Cc", "lee@example.com", "Bcc", "boss@example.com", "Files", "plan.pdf", "2.0 KB"];
+    for (const part of parts) expect(container.textContent).toContain(part);
+    act(() => button("Edit")!.click());
+    for (const part of parts) expect(container.textContent, "editing").toContain(part);
+    act(() => button("Undo edits")!.click());
+  });
+
+  it("lets an email that only has a Bcc be edited and sent, and never drops a To the person cleared", () => {
+    const clear = (field: HTMLInputElement) => act(() => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, "");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const { button } = pendingView(card({ title: "Send this email?", email: { ...whole, to: [] }, outboundRequest, requestId: "r2" }));
+    act(() => button("Edit")!.click());
+    act(() => button("Send email")!.click());
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", edits: { subject: "Friday", body: "See you at 5." } }));
+    const addressed = pendingView(card({ title: "Send this email?", email: whole, outboundRequest, requestId: "r3" }));
+    act(() => addressed.button("Edit")!.click());
+    clear(container.querySelector<HTMLInputElement>('input[aria-label="To"]')!);
+    expect(addressed.button("Send email")!.disabled).toBe(true);
+  });
+
+  it.each([
+    [undefined, "Approved"],
+    [{ state: "sending" }, "Sending…"],
+    [{ state: "sent" }, "Sent"],
+    [{ state: "sent", refused: ["boss@example.com"] }, "Sent, but refused for boss@example.com"],
+    [{ state: "failed" }, "Couldn't send"],
+    [{ state: "unknown" }, "Not sure it was sent. Check Gmail"],
+  ] as const)("once approved, a send that is %o reads as %s", (sendResult, line) => {
+    act(() => root.render(createElement(ApprovalCard, { message: card({ title: "Send this email?", email: whole, answered: "allow", ...(sendResult ? { sendResult: sendResult as never } : {}) }) })));
+    expect(container.querySelector("[data-review-record]")!.lastElementChild!.textContent).toBe(line);
+  });
+});
+
 describe("the message card", () => {
   const slack = { app: "Slack", to: "#launch", text: "Shipping at 5", attachments: 2 };
   const message = card({ title: "Send this message?", tool: "SLACK_SEND_MESSAGE", messageReview: slack, outboundRequest: { tool: "SLACK_SEND_MESSAGE", app: "Slack" } });

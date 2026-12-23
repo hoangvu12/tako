@@ -1,25 +1,31 @@
 // An email a bot is about to send through a connected app, as the person reviews it on the "Send this email?" card,
 // and the edits they make there before tapping Send.
-import type { ConnectorCall } from "./outbound.ts";
+import { isOutboundTool, type ConnectorCall, type SendResult } from "./outbound.ts";
+
+export interface EmailFile {
+  name: string;
+  /** In bytes. */
+  size?: number;
+}
 
 /** What the review card shows. `app` is the mailbox's app ("Gmail", "Outlook"). */
 export interface EmailReview {
   app: string;
   to: string[];
   cc?: string[];
+  bcc?: string[];
   subject: string;
   body: string;
+  files?: EmailFile[];
   /** A reply in an existing conversation. */
   reply?: boolean;
   /** A saved draft sent by id, read from the mailbox: it goes out as saved, so the card offers no Edit. */
   draft?: true;
 }
 
-/** The draft id of a single "send this saved Gmail draft" call, or null. */
-export function draftSent(calls: readonly ConnectorCall[]): string | null {
-  if (calls.length !== 1 || calls[0]!.slug.replace(/^mcp__(?:composio|own_apps)__/u, "") !== "GMAIL_SEND_DRAFT") return null;
-  const args = calls[0]!.arguments;
-  const id = args && typeof args === "object" && !Array.isArray(args) ? (args as Record<string, unknown>).draft_id : undefined;
+export function gmailDraftIdOf(call: ConnectorCall): string | null {
+  if (slugOf(call.slug) !== "GMAIL_SEND_DRAFT") return null;
+  const id = isRecord(call.arguments) ? call.arguments.draft_id : undefined;
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 
@@ -69,6 +75,8 @@ export function draftReviewOf(value: unknown): EmailReview | null {
 /** On a card that holds an email waiting on the person: who it goes to, its subject and its whole text, editable before Send. */
 export interface EmailCardField {
   email?: EmailReview;
+  /** On an approved send. Absent on a card answered before results were kept. */
+  sendResult?: SendResult;
 }
 
 /** What the person changed on the card; anything left out stays as the bot wrote it. */
@@ -83,19 +91,29 @@ interface Fields {
   to: string[];
   extraTo?: string;
   cc?: string;
+  bcc?: string;
   subject?: string;
   body: string;
+  files?: string;
   reply?: boolean;
+  notOnCard: string[];
 }
 
+const OUTLOOK_NEW: Fields = { app: "Outlook", to: ["to_email", "to"], cc: "cc_emails", bcc: "bcc_emails", subject: "subject", body: "body", files: "attachment", notOnCard: ["user_id", "is_html", "save_to_sent_items"] };
+
 const SLUGS: Readonly<Record<string, Fields>> = {
-  GMAIL_SEND_EMAIL: { app: "Gmail", to: ["recipient_email", "to"], extraTo: "extra_recipients", cc: "cc", subject: "subject", body: "body" },
-  GMAIL_REPLY_TO_THREAD: { app: "Gmail", to: ["recipient_email", "to"], extraTo: "extra_recipients", cc: "cc", body: "message_body", reply: true },
-  OUTLOOK_SEND_EMAIL: { app: "Outlook", to: ["to_email", "to"], cc: "cc_emails", subject: "subject", body: "body" },
-  OUTLOOK_OUTLOOK_SEND_EMAIL: { app: "Outlook", to: ["to_email", "to"], cc: "cc_emails", subject: "subject", body: "body" },
-  OUTLOOK_REPLY_EMAIL: { app: "Outlook", to: [], cc: "cc_emails", body: "comment", reply: true },
-  EMAIL_SEND_MESSAGE: { app: "Email", to: ["to"], cc: "cc", subject: "subject", body: "text" },
+  GMAIL_SEND_EMAIL: { app: "Gmail", to: ["recipient_email", "to"], extraTo: "extra_recipients", cc: "cc", bcc: "bcc", subject: "subject", body: "body", files: "attachment", notOnCard: ["user_id", "is_html"] },
+  GMAIL_REPLY_TO_THREAD: { app: "Gmail", to: ["recipient_email", "to"], extraTo: "extra_recipients", cc: "cc", bcc: "bcc", body: "message_body", files: "attachment", reply: true, notOnCard: ["user_id", "is_html", "thread_id"] },
+  OUTLOOK_SEND_EMAIL: OUTLOOK_NEW,
+  OUTLOOK_OUTLOOK_SEND_EMAIL: OUTLOOK_NEW,
+  OUTLOOK_REPLY_EMAIL: { app: "Outlook", to: [], cc: "cc_emails", bcc: "bcc_emails", body: "comment", reply: true, notOnCard: ["user_id", "message_id"] },
+  EMAIL_SEND_MESSAGE: { app: "Email", to: ["to"], cc: "cc", bcc: "bcc", subject: "subject", body: "text", files: "attachments", notOnCard: ["account", "mailbox", "reply_to_uid"] },
 };
+
+const MAIL_APP = /MAIL|OUTLOOK|SENDGRID|RESEND/u;
+const SENDS = /(?:^|_)(?:SEND|REPLY|RESPOND|FORWARD|BROADCAST)(?:_|$)/u;
+const NOT_MAIL = /CALENDAR|EVENT|MEETING|(?:^|_)CREATE_(?:\w+_)?DRAFT/u;
+const MAIL_IN_CODE = /(?:MAIL|OUTLOOK)\w*_(?:SEND|REPLY|FORWARD)|(?:messages|drafts)\/send|send_?mail|messages\/[^"'\s]+\/(?:reply|forward)/iu;
 
 const MAX_BODY = 20_000;
 const MAX_SUBJECT = 500;
@@ -111,21 +129,39 @@ function addressList(value: unknown): string[] {
 
 const slugOf = (slug: string) => slug.replace(/^mcp__(?:composio|own_apps)__/u, "");
 
-/** The review of one send whose recipients, subject and text can be read from its arguments; null for anything else
- * (a draft sent by id, a batch, a send with no text). */
-export function emailReviewOf(calls: readonly ConnectorCall[]): EmailReview | null {
-  if (calls.length !== 1) return null;
-  const fields = SLUGS[slugOf(calls[0]!.slug)];
-  const args = calls[0]!.arguments;
-  if (!fields || !isRecord(args)) return null;
+const isEmpty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
+
+const isText = (value: unknown) => typeof value === "string" || (Array.isArray(value) && value.every((part) => typeof part === "string"));
+
+function filesIn(value: unknown): EmailFile[] | null {
+  if (isEmpty(value)) return [];
+  const names = (Array.isArray(value) ? value : [value]).map((file) => (isRecord(file) ? file.name : typeof file === "string" ? file.split(/[\\/]/u).pop() : undefined));
+  return names.every((name): name is string => typeof name === "string" && name !== "") ? names.map((name) => ({ name })) : null;
+}
+
+export function mailOf(call: ConnectorCall): { review: EmailReview | null } | null {
+  const slug = slugOf(call.slug);
+  const fields = SLUGS[slug];
+  if (fields) return { review: reviewOf(fields, call.arguments) };
+  if (slug === "COMPOSIO_PROXY_EXECUTE") return MAIL_IN_CODE.test(JSON.stringify(call.arguments ?? "")) ? { review: null } : null;
+  return isOutboundTool(slug) && MAIL_APP.test(slug) && SENDS.test(slug) && !NOT_MAIL.test(slug) ? { review: null } : null;
+}
+
+function reviewOf(fields: Fields, args: unknown): EmailReview | null {
+  if (!isRecord(args)) return null;
   const body = args[fields.body];
   if (typeof body !== "string" || !body.trim()) return null;
   const key = fields.to.find((name) => args[name] !== undefined);
-  const to = [...(key ? addressList(args[key]) : []), ...(fields.extraTo ? addressList(args[fields.extraTo]) : [])];
-  if (!to.length && !fields.reply) return null;
-  const cc = fields.cc ? addressList(args[fields.cc]) : [];
-  const subject = fields.subject && typeof args[fields.subject] === "string" ? String(args[fields.subject]) : "";
-  return { app: fields.app, to, ...(cc.length ? { cc } : {}), subject, body, ...(fields.reply ? { reply: true } : {}) };
+  const lines = [key, fields.extraTo, fields.cc, fields.bcc, fields.subject].filter((name) => name !== undefined);
+  if (!lines.every((name) => isEmpty(args[name]) || isText(args[name]))) return null;
+  const listIn = (name: string | undefined) => (name ? addressList(args[name]) : []);
+  const [to, cc, bcc] = [[...listIn(key), ...listIn(fields.extraTo)], listIn(fields.cc), listIn(fields.bcc)];
+  if (!to.length && !cc.length && !bcc.length && !fields.reply) return null;
+  const files = fields.files ? filesIn(args[fields.files]) : [];
+  const known = new Set([...lines, fields.body, fields.files, ...fields.notOnCard]);
+  if (!files || Object.keys(args).some((name) => !known.has(name) && !isEmpty(args[name]))) return null;
+  const subject = fields.subject ? String(args[fields.subject] ?? "") : "";
+  return { app: fields.app, to, ...(cc.length ? { cc } : {}), ...(bcc.length ? { bcc } : {}), subject, body, ...(files.length ? { files } : {}), ...(fields.reply ? { reply: true } : {}) };
 }
 
 /** The edits a card sent, or null when they are not a valid set: every address must read as one. */

@@ -66,7 +66,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   speakReplies: "off or empty at first", xResearch: "off or empty at first", parkDirectMessages: "off or empty at first", approvePeerComms: "off or empty at first", recordBrowserSteps: "off or empty at first", autoStartVps: "off or empty at first",
   section: "off or empty at first", pinned: "off or empty at first", sidebarHidden: "off or empty at first", onlyPeopleAdded: "off or empty at first",
   connectorTools: "unset at first", connectorScopes: "unset at first", toolScope: "unset at first", mcpServers: "unset at first", fallback: "unset at first", peers: "unset at first",
-  outbound: "unset at first", limitMode: "unset at first", replyStyle: "unset at first", voice: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
+  outbound: "unset at first", emailReview: "unset at first", limitMode: "unset at first", replyStyle: "unset at first", voice: "unset at first", browser: "unset at first", cacheKeepWarm: "unset at first",
   look: "unset at first", takoBody: "unset at first", mascotExpression: "unset at first", mascotBody: "unset at first", mascotFaceColor: "unset at first", approvalMode: "unset at first",
   access: "unset at first", reportsTo: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start", visibility: "there from the start", createdBy: "there from the start",
