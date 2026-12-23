@@ -658,10 +658,10 @@ beforeAll(async () => {
   );
 
   integrationStub = createServer(async (req, res) => {
-    if (req.headers["x-api-key"] === "ak_slow") {
-      if (slowConfigGate) { slowConfigGate.enter(); await slowConfigGate.wait; }
-      else await new Promise(resolve => setTimeout(resolve, 150));
-      req.headers["x-api-key"] = "ak_good";
+    if (req.headers.authorization === "Token slow-key") {
+      slowConfigGate!.enter();
+      await slowConfigGate!.wait;
+      return res.writeHead(200).end("{}");
     }
     if (req.url?.startsWith("/v1/capabilities/")) {
       let raw = "";
@@ -687,21 +687,6 @@ beforeAll(async () => {
       }
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify(operation === "register" ? { ok: true, expiresAt: body.expiresAt } : { ok: true }));
-    }
-    if (req.url?.startsWith("/api/v3.1/tool_router/session")) {
-      if (req.headers["x-api-key"] !== "ak_good" && req.headers["x-api-key"] !== "fixture-project-token") {
-        res.writeHead(401, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ error: { message: "invalid project key" } }));
-      }
-      let raw = "";
-      for await (const chunk of req) raw += chunk;
-      const body = raw ? JSON.parse(raw) : {};
-      res.writeHead(201, { "content-type": "application/json" });
-      return res.end(JSON.stringify({
-        session_id: "trs_config_test",
-        mcp: { type: "http", url: `http://${req.headers.host}/tool_router/mcp` },
-        config: { user_id: body.user_id },
-      }));
     }
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "no fixture route" }));
@@ -755,8 +740,7 @@ beforeAll(async () => {
       DUSK_WEBHOOK_PORT: String(WEBHOOK_PORT),
       DUSK_EXTRA_PATH: fakeDockerDir,
       DUSK_VPS_DESKTOP: "cua",
-      DUSK_COMPOSIO_API: `http://127.0.0.1:${integrationStubPort}/api/v3.1`,
-      DUSK_COMPOSIO_TOOLKITS_API: `http://127.0.0.1:${integrationStubPort}/api/v3`,
+      DUSK_DEEPGRAM_API: `http://127.0.0.1:${integrationStubPort}`,
       DUSK_STATIC_DIR: staticDir,
       // A stand-in binary the fake engines never run: the turn only has to mount it.
       DUSK_AGENT_BROWSER_PATH: join(home, "fake-agent-browser"),
@@ -6513,7 +6497,7 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
 
       removing = api("PATCH", "/api/config", {
-        composio: { apiKey: "ak_slow" },
+        tts: { deepgramKey: "slow-key" },
         browserProfiles: [],
       });
       await gate.entered;
@@ -9374,7 +9358,7 @@ describe("instance CLI override API", () => {
 
   it("rejects overlapping provider configuration writes", async () => {
     const gate = slowConfigGate = deferredGate();
-    const slowConfigWrite = api("PUT", "/api/config", { composio: { apiKey: "ak_slow" } });
+    const slowConfigWrite = api("PUT", "/api/config", { tts: { deepgramKey: "slow-key" } });
     try {
       await gate.entered;
       const overlapping = await api("PATCH", "/api/instances/ghost", { cli: "/tmp/ghost-overlap" });

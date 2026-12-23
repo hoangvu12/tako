@@ -61,7 +61,7 @@ async function open() {
 async function showX(page: any, card: any) {
   await page.getByRole("combobox", { name: "Search across apps and skills", exact: true }).fill("twitter");
   await page.getByRole("option", { name: "X (Twitter)", exact: true }).waitFor();
-  assert.equal(await page.getByRole("option", { name: "Twitter", exact: true }).count(), 0, "the Composio Twitter app stays hidden");
+  assert.equal(await page.getByRole("option", { name: "Twitter", exact: true }).count(), 0, "X is listed once");
   await page.getByRole("option", { name: "X (Twitter)", exact: true }).click();
   await card.waitFor();
 }

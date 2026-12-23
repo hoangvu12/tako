@@ -518,7 +518,7 @@ import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret
 // Keep these two last, so loading the route table leaves module start-up order as is.
 import { gzipTunnelReplies, json, jsonWhenReady, onJsonBody, onParsedBody, readBody } from "./harness/http.ts"; import { DECLINED_BEFORE, declinedBefore } from "../../packages/shared/declined-sends.ts"; import { declinedInternalSend } from "./host/declined-sends.ts"; import { openEventStream, type EventStreamOut } from "./harness/sse-gzip.ts";
 import { createMovingBots, type MovingBot } from "./device-bots/moving-bots.ts"; import { PASS, ROUTES, dispatchRoutes } from "./routes/table.ts"; import { createOwnMcpHttpRoutes, type OwnMcpKind } from "./routes/own-mcp-http.ts"; import { createSecretCards, mcpSecretField } from "./host/secret-cards.ts"; import { createInternalCredentialRequestRoutes, createSavedSecretRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts"; import { SavedSecretStore, desktopSavedSecretsKey, fileSavedSecretsKey } from "./saved-secrets.ts"; import { createVaultCopyRoutes } from "./vault-copy.ts"; import { createInternalToolRoutes } from "./routes/internal-tools.ts"; import { createPurchaseRoutes } from "./routes/purchases.ts"; import { createHelperSuggestionRoutes } from "./routes/helper-suggestion.ts"; import { createWatchSuggestionRoutes } from "./routes/watch-suggestion.ts"; import { applyPendingStartFresh, createStartFreshRoutes } from "./start-fresh.ts"; import { assertBotHere } from "./bot-moves.ts";  import { createCardSealer, loadSealIdentity } from "./card-seal.ts"; import { createSealKeyRoutes } from "./routes/seal-key.ts";
-import { createConnectorDirectoryRoutes } from "./routes/connector-directory.ts"; import { withMcpSignIn as signedInMcp } from "./mcp-oauth.ts"; import { harnessPort } from "./harness-port.ts"; import { remoteMcpProvider } from "./connectors/remote-mcp.ts"; import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
+import { connectorDirectoryRoutes } from "./routes/connector-directory.ts"; import { withMcpSignIn as signedInMcp } from "./mcp-oauth.ts"; import { harnessPort } from "./harness-port.ts"; import { mcpServersPrompt } from "./mcp-apps-prompt.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createBotFilesRoutes } from "./routes/bot-files.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
 import { createBotCreateRoutes } from "./routes/bots-create.ts";
 import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
@@ -9850,7 +9850,7 @@ const workspaceBackupAccess = {
 const workspaceCopyAccess = { dataDir: DATA_DIR, appVersion: serverVersion(), readBody, restored: workspaceRestore, ...workspaceBackupAccess };
 const workspaceBackupRoutes = createWorkspaceBackupRoutes(workspaceCopyAccess);
 let restartRequested = false;
-ROUTES.push(createStopLineRoutes()); ROUTES.push(createUpdateRoutes(() => updateState, () => updateHolds())); ROUTES.push(createConnectorDirectoryRoutes({ providers: () => [remoteMcpProvider] }));
+ROUTES.push(createStopLineRoutes()); ROUTES.push(createUpdateRoutes(() => updateState, () => updateHolds())); ROUTES.push(connectorDirectoryRoutes);
 ROUTES.push(createBotPresetRoutes({ presets: presetStore })); ROUTES.push(createBotFilesRoutes({ dataDir: DATA_DIR, scratchRoot: scratchRoot(), bots: () => store.bots, chatOwning: (botId, chatId) => {
   const chat = store.taskByThread(botId, chatId);
   if (!chat) return null;

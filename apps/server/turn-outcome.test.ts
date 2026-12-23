@@ -129,9 +129,9 @@ const app = (id: string, action: string, ok = true) => call("mcp__apps__run_app_
 
 describe("outwardActions", () => {
   it("names the sends, posts and payments a turn completed, once each, in order", () => {
-    const rows = [call("GMAIL_SEND_EMAIL", true), call("GMAIL_FETCH_EMAILS", true), call("mcp__composio__SLACK_SEND_MESSAGE", true),
+    const rows = [call("GMAIL_SEND_EMAIL", true), call("GMAIL_FETCH_EMAILS", true), call("mcp__claude_ai_Slack__slack_send_message", true),
       call("GMAIL_SEND_EMAIL", true), app("gmail", "gmail_send_email"), app("gmail", "gmail_search_email"), app("slack", "send_channel_message", false), call("Read", true), call("mcp__agents__coordinate_bots", true)];
-    expect(outwardActions(rows)).toEqual(["GMAIL_SEND_EMAIL", "mcp__composio__SLACK_SEND_MESSAGE", "gmail/gmail_send_email"]);
+    expect(outwardActions(rows)).toEqual(["GMAIL_SEND_EMAIL", "mcp__claude_ai_Slack__slack_send_message", "gmail/gmail_send_email"]);
   });
 
   it("reads a commit, a push or a payment out of a shell command, by any engine's name for the shell", () => {

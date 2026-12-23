@@ -65,7 +65,7 @@ describe("whether a turn read outside content", () => {
     for (const loader of ["ToolSearch", "tool_search", "mcp__agents__find_tool"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: loader } }]), loader).toBe(false);
     }
-    for (const search of ["web_search", "WebSearch", "web_search_many", "mcp__agents__web_search_many", "x_search", "research_search", "gmail_search_emails", "mcp__composio__COMPOSIO_SEARCH_TOOLS"]) {
+    for (const search of ["web_search", "WebSearch", "web_search_many", "mcp__agents__web_search_many", "x_search", "research_search", "gmail_search_emails", "mcp__apps__find_app_actions"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: search } }]), search).toBe(true);
     }
   });

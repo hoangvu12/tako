@@ -34,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("connected apps in bot settings", () => {
   it("lets a bot use connected apps when its engine takes the app tools or the own mailbox's", () => {
-    fixture.instances = engine({ composioMcp: true });
+    fixture.instances = engine({ appsMcp: true });
     expect(derive().canUseConnectedApps).toBe(true);
     fixture.instances = engine({ emailMcp: true });
     expect(derive().canUseConnectedApps).toBe(true);

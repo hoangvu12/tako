@@ -76,7 +76,7 @@ async function readApps(): Promise<AppsSnapshot> {
   });
   return {
     entries: [...mergeEntries([...own, ...cards, ...vendors]), ...custom], added,
-    incomplete: [listings, inventory, directory, servers, logins, email, x].some((answer) => answer.status === "rejected") || inventory.status === "fulfilled" && inventory.value.state !== "ready" || directory.status === "fulfilled" && directory.value.providers.some((provider) => provider.available && !provider.ok),
+    incomplete: [listings, inventory, directory, servers, logins, email, x].some((answer) => answer.status === "rejected") || inventory.status === "fulfilled" && inventory.value.state !== "ready",
   };
 }
 

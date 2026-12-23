@@ -811,8 +811,7 @@ const mcpToolCall = (serverName: string, name: string, input: Record<string, unk
   return result;
 };
 
-/** COMPOSIO_MANAGE_CONNECTIONS through the launched connected-apps server, if
- * this turn has one: the bridge turns it into a Connect card in the chat. */
+/** A tool of a launched MCP server, streamed as the turn's own call; null when this turn has no such server. */
 const callMcpTool = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> }> } | null)

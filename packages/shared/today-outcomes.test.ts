@@ -3,7 +3,7 @@ import { classifyToolCall, isReportRoutine, minutesSaved, toolApp, type OutcomeC
 
 const CASES: ReadonlyArray<[string, OutcomeCategory | null]> = [
   ["GMAIL_FETCH_EMAILS", "emailRead"],
-  ["mcp__composio__GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", "emailRead"],
+  ["mcp__apps__gmail_read_email", "emailRead"],
   ["GMAIL_LIST_THREADS", "emailRead"],
   ["GMAIL_ADD_LABEL_TO_EMAIL", "emailRead"],
   ["GMAIL_MOVE_TO_TRASH", "emailRead"],
@@ -86,7 +86,7 @@ describe("the outcome a finished tool call counts as", () => {
   });
 
   it("names the app a tool belongs to", () => {
-    expect(toolApp("mcp__composio__GMAIL_SEND_EMAIL")).toBe("GMAIL");
+    expect(toolApp("mcp__apps__gmail_send_email")).toBe("GMAIL");
     expect(toolApp("mcp__claude_ai_Google_Drive__search_files")).toBe("GOOGLEDRIVE");
     expect(toolApp("Bash")).toBeUndefined();
     expect(toolApp("mcp__apps__find_app_actions")).toBeUndefined();

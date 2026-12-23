@@ -58,7 +58,6 @@ const INTERNAL_WORDS: readonly Word[] = [
   { word: "instance", pattern: /\binstances?\b/i, say: "AI account" },
   // "Your own server" is the person's own word for a computer they run dusk bot on (the rail's ＋).
   { word: "server", pattern: /(?<!(?:Discord|Slack|MCP|own) )\bservers?\b/i, say: "the app, the Cloud when it is hosted, or your own server" },
-  { word: "Composio", pattern: /composio/i, say: "connected apps" },
   { word: "Cloud computer", pattern: /\bcloud computers?\b/i, say: "cloud desktop" },
   { word: "VPS", pattern: /\bVPS\b/, say: "your own machine" },
   { word: "Local VM", pattern: /\bLocal VMs?\b/i, say: "private desktop" },
@@ -107,7 +106,7 @@ describe("everyday screens", () => {
 
   it("catch each internal word, and let placeholders, commands, MCP servers and Discord or Slack servers through", () => {
     for (const bad of [
-      "Switch to another engine", "Add an instance", "Restart the server", "Connect apps through Composio",
+      "Switch to another engine", "Add an instance", "Restart the server",
       "Start the cloud computer", "Self-hosted VPS", "Create Local VM", "Choose a workspace",
     ]) expect(wordsIn(bad), bad).not.toEqual([]);
     for (const good of [

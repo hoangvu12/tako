@@ -113,7 +113,6 @@ const SLUGS: Readonly<Record<string, Fields>> = {
 const MAX_TEXT = 40_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const slugOf = (slug: string) => slug.replace(/^mcp__(?:composio|own_apps)__/u, "");
 const present = (value: unknown) => value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
 const scalar = (value: unknown) => typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
 const plain = (html: string) => html.replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)>/giu, "\n").replace(/<[^>]+>/gu, "")
@@ -130,7 +129,7 @@ function textKey(fields: Fields, args: Record<string, unknown>): string | undefi
  * layout the card cannot show, a send with no text): those keep the generic card. */
 export function messageReviewOf(calls: readonly ConnectorCall[]): MessageReview | null {
   if (calls.length !== 1) return null;
-  const fields = SLUGS[slugOf(calls[0]!.slug)];
+  const fields = SLUGS[calls[0]!.slug];
   const args = calls[0]!.arguments;
   if (!fields || !isRecord(args) || fields.notShowable?.some((name) => present(args[name]))) return null;
   const key = textKey(fields, args);
@@ -162,7 +161,7 @@ export function normalizeMessageEdits(value: unknown): MessageEdits | null {
 
 /** The arguments the send goes out with once the person's edit is in, written where that app reads its text. */
 export function editedMessageArguments(call: ConnectorCall, edits: MessageEdits): Record<string, unknown> | null {
-  const fields = SLUGS[slugOf(call.slug)];
+  const fields = SLUGS[call.slug];
   if (!fields || !isRecord(call.arguments)) return null;
   const key = textKey(fields, call.arguments);
   return key ? { ...call.arguments, [key]: edits.text } : null;

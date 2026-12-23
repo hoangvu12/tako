@@ -1,6 +1,6 @@
 export interface ConnectorCardData {
   /** "mcp": a sign-in to an MCP server; otherwise an app of the list. */
-  source?: "composio" | "mcp";
+  source?: "mcp";
   /** The app's id, or the MCP server's name. It is validated server-side before every action. */
   slug: string;
   label: string;

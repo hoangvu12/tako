@@ -8,7 +8,7 @@ const one = (slug: string, args: unknown) => messageReviewOf([{ slug, arguments:
 describe("messageReviewOf", () => {
   it("reads where each common messaging send goes and its text", () => {
     expect(one("SLACK_SEND_MESSAGE", { channel: "launch", markdown_text: "Shipping at 5", thread_ts: "1.2" })).toEqual({ app: "Slack", to: "#launch", text: "Shipping at 5", reply: true });
-    expect(one("mcp__own_apps__SLACK_CHAT_POST_MESSAGE", { channel: "C0123ABCD", text: "Hi" })).toEqual({ app: "Slack", to: "C0123ABCD", text: "Hi" });
+    expect(one("SLACK_CHAT_POST_MESSAGE", { channel: "C0123ABCD", text: "Hi" })).toEqual({ app: "Slack", to: "C0123ABCD", text: "Hi" });
     expect(one("TELEGRAM_SEND_MESSAGE", { chat_id: "mychannel", text: "Hi" })).toMatchObject({ app: "Telegram", to: "@mychannel" });
     expect(one("TELEGRAM_SEND_MESSAGE", { chat_id: -100123, text: "Hi" })).toMatchObject({ to: "-100123" });
     expect(one("WHATSAPP_SEND_MESSAGE", { to_number: "+15551234567", text: "On my way", phone_number_id: "1" })).toEqual({ app: "WhatsApp", to: "+15551234567", text: "On my way" });

@@ -35,7 +35,7 @@ describe("Full access delivery", () => {
 describe("autoVerdict", () => {
   it("never uses a saved command grant to silently send on the person's behalf", () => {
     for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "mcp__composio__GMAIL_SEND_DRAFT", { commandAllowed: true })).toEqual({ approve: null, source: "outbound-guard" });
+      expect(autoVerdict(mode, "mcp__apps__gmail_send_email", { commandAllowed: true })).toEqual({ approve: null, source: "outbound-guard" });
     }
     expect(autoVerdict("full", "GMAIL_SEND_EMAIL").source).toBe("full-access");
   });

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { botsUsingService } from "./connector-helpers";
 import type { Bot, InstanceInfo } from "@/state/store";
 
-const engine = (instanceId: string, composioMcp: boolean) =>
-  ({ instanceId, capabilities: { composioMcp } }) as unknown as InstanceInfo;
+const engine = (instanceId: string, appsMcp: boolean) =>
+  ({ instanceId, capabilities: { appsMcp } }) as unknown as InstanceInfo;
 const bot = (id: string, fields: Partial<Bot> = {}) =>
   ({ id, name: id, modelSelection: { instanceId: "claude" }, ...fields }) as unknown as Bot;
 

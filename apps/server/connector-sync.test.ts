@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { createConnectorSync } from "./connector-sync.ts";
 import { McpOAuthManager } from "./mcp-oauth.ts";
 
-const URL = "https://connect.composio.example/mcp";
+const URL = "https://mcp.notes.example/mcp";
 let dir: string;
 let clock: number;
 
