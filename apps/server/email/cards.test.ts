@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { flushDecisionLog } from "../decision-log.ts";
-import type { EmailReview } from "../../../packages/shared/email-review.ts";
+import { emailProblemText, type EmailReview } from "../../../packages/shared/email-review.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
+import en from "../../web/src/locales/en.json" with { type: "json" };
 import { fileNow, type MailFile } from "./attachments.ts";
 import { createEmailCards, type CardEmail, type EmailCardsDeps, type MailOutcome } from "./cards.ts";
 
@@ -274,6 +275,28 @@ describe("an email that waits on its card", () => {
     await at.settled();
     expect(at.sent).toEqual([]);
     expect(at.card()).toMatchObject({ answered: "unavailable" });
+  });
+
+  it("shows the whole text of an email it can't read field by field", () => {
+    const p = place();
+    const html = `<p>${"Hello there. ".repeat(60)}</p><p>The end.</p>`;
+    p.ask(p.start(), { review: null, call: { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", html } as never } });
+    expect(p.card().subtitle).toContain(html);
+  });
+
+  it("names who a reply reaches, also when the message it answers can't be read", () => {
+    const p = place();
+    const cards = p.start();
+    p.ask(cards, { review: { ...REVIEW, to: [], reply: true, toEveryone: true, inReplyTo: "Lunch · ana@example.com" } });
+    p.ask(cards, { review: { ...REVIEW, to: [], reply: true }, call: call("Another") });
+    expect(p.card().subtitle).toMatch(/^In reply to Lunch · ana@example\.com\nTo everyone in that conversation\n/);
+    expect(p.card(1).subtitle).toMatch(/^To the sender of the message it answers\n/);
+  });
+
+  it("says why nothing was sent in the words of the app's card", () => {
+    expect(emailProblemText({ kind: "failed", reason: "It is down." })).toBe(en["emailReview.refused"].replace("{reason}", "It is down."));
+    expect(emailProblemText({ kind: "gone", what: "plan.pdf" })).toBe(en["emailReview.fileGone"].replace("{what}", "plan.pdf"));
+    expect(emailProblemText({ kind: "changed", what: "plan.pdf" })).toBe(en["emailReview.changed"].replace("{what}", "plan.pdf"));
   });
 
   it("leaves every other card to its own answer", () => {

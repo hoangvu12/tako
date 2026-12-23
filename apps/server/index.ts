@@ -81,7 +81,7 @@ import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { chartRenderer, compileChart, dataEngine, validateVegaLite } from "./data/deps.ts";
 import { BUILT_IN_DATA_SYSTEM_PROMPT } from "./data/instructions.ts";
 import { DATA_INTERNAL_MCP_PATH, dataRpc } from "./data/rpc.ts";
-import { createAppAccounts } from "./app-accounts/service.ts"; import { createAppActions } from "./app-actions/service.ts"; import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { groupPrompt } from "./messengers/channel-prompt.ts"; import { appActionCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost } from "./messengers/host.ts"; import { createMessengerChats } from "./host/messenger-chats.ts"; import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
+import { createAppAccounts } from "./app-accounts/service.ts"; import { createAppActions } from "./app-actions/service.ts"; import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { groupPrompt } from "./messengers/channel-prompt.ts"; import { appActionCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost } from "./messengers/host.ts"; import { lastWroteFrom } from "./messengers/bridge.ts"; import { createMessengerChats } from "./host/messenger-chats.ts"; import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
 import { createDataRoutes } from "./data/routes.ts";
 import { DataSheetRegistry } from "./data/sheet.ts";
 import { DataFailure } from "./data/types.ts";
@@ -5579,7 +5579,7 @@ bus.subscribe((event: RuntimeEvent) => {
     turnAttachmentsByTurn.delete(key);
     for (const file of discard) deleteAttachment(file.path);
     if (!land.length) return;
-    const response = store.messagesFor(event.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === completedTurnId);
+    const response = lastWroteFrom(store.messagesFor(event.threadId)) ? undefined : store.messagesFor(event.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === completedTurnId);
     if (response) store.patchMessage(event.threadId, response.id, { attachments: [...(response.attachments ?? []), ...land] });
     else pushMessage({ role: "bot", kind: "text", text: "", attachments: land, turnId: completedTurnId });
   };
@@ -6020,7 +6020,7 @@ bus.subscribe((event: RuntimeEvent) => {
         const routineReportThread = routineRun ? routineSourceThread(routineRun) : null, ranInItsChat = routineRun !== null && routineReportThread === event.threadId, quietInItsChat = routineRun !== null && ranInItsChat && routineRun.status === "completed" && automationReports.quietInItsChat(routineRun, completedTurnId);
         const shows = turnShows(store.activePath(event.threadId), turnStartedAt.get(event.threadId), reply); if (turnEndsUnread({ shows, routineReportThread, ranInItsChat, quietInItsChat, internal: Boolean(internal), reviewAnswer: Boolean(reviewAnswer)})) store.patchTask(bot.id, event.threadId, { unread: true });
         if (routineRun && !ranInItsChat) automationReports.runSettled(routineRun, completedTurnId);
-        else if ((!routineRun || (routineRun.status === "completed" && !quietInItsChat)) && (!internal || reviewAnswer) && !worksInBotChat(store, event.threadId) && !computerSelectionTurns.get(event.threadId)?.selected && doneNotice.atTurnEnd({ botId: bot.id, threadId: event.threadId, review: reviewAnswer, ok: event.ok, routine: Boolean(routineRun) }) === "notify" && shows && !personWaits.atTurnEnd(event.threadId, startedAt)) {
+        else if ((!routineRun || (routineRun.status === "completed" && !quietInItsChat)) && (!internal || reviewAnswer) && !worksInBotChat(store, event.threadId) && !computerSelectionTurns.get(event.threadId)?.selected && doneNotice.atTurnEnd({ botId: bot.id, threadId: event.threadId, review: reviewAnswer, ok: event.ok, routine: Boolean(routineRun) }) === "notify" && shows && !personWaits.atTurnEnd(event.threadId, startedAt) && !messengerHost.answersIn(event.threadId)) {
           notify(buildNotification("done", bot, event.threadId, routineRun ? [routineRun.routineName, reply || routineRun.output].filter(Boolean).join(": ") : reply, { avatarUrl: bot.avatarUrl }), routineRun ? { routine: true } : undefined);
         }
         if (screenPollers.has(event.threadId)) {
@@ -6583,7 +6583,7 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
             sender,
             ...lineViaFields(via, callId),
           });
-          store.setTaskAskedAt(botId, threadId, message.at);
+          if (!relayed) store.setTaskAskedAt(botId, threadId, message.at);
           askCards.movedOn(threadId);
           handoffs.steered(threadId, steerTarget, instance?.instanceId, message.id);
           if (lineSettlesSignIn(text)) signInSettle.settleForNewTurn(botId, threadId, text);

@@ -5,7 +5,7 @@ import type { EmailCards } from "../email/cards.ts";
 import type { MessengerHostDeps } from "../messengers/host.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Store } from "../store.ts";
-import type { createAskCards } from "./ask-cards.ts";
+import { UNFIT_ANSWER, type createAskCards } from "./ask-cards.ts";
 
 type MessengerChats = Pick<MessengerHostDeps, "botOf" | "mainThread" | "groupOf" | "findGroupThread" | "openGroupThread" | "threadsToResume" | "busy" | "messages" | "mark" | "noteSent" | "send" | "answerCard">;
 
@@ -50,7 +50,7 @@ export function createMessengerChats(deps: MessengerChatsDeps): MessengerChats {
       }
       const namesAnotherBot = resolveMentions(words ?? "", store.bots.filter((one) => one.id !== botId)).bots.length > 0;
       const answered = words && !namesAnotherBot ? await deps.typedAnswer(OWNER, threadId, words, undefined, { sendId, via }) : null;
-      if (answered?.error) throw new Error(answered.error);
+      if (answered?.error) throw Object.assign(new Error(answered.error), answered.status === UNFIT_ANSWER ? { code: "unfit_answer" } : {});
       if (answered) return;
       deps.typedOverHeldCards(threadId);
       await deps.accept({ botId, threadId, text, sendId, via, trigger: { kind: "owner" }, personPresent: true });
