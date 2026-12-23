@@ -7287,7 +7287,7 @@ async function beginTurn(
     const source = store.activePath(threadId).findLast(message => message.id === userMessage?.id && message.role === "user" && !message.peerAsk);
     if (source) computerSelectionTurns.set(threadId, { generation: dispatchClaimId, botId: bot.id, source, text, dataContext: opts?.dataContext });
   }
-  store.setTaskActivity(bot.id, threadId, "working");
+  store.setTaskActivity(bot.id, threadId, "working"); appLines.closeLeftoverWaits(threadId);
   // Watch from admission, not dispatch: a turn can wedge in setup long before any provider event exists.
   watchdog.watch(threadId, bot.id);
   if (!opts?.compact) store.setTaskClosedBy(bot.id, threadId, null);
