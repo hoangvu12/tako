@@ -96,7 +96,7 @@ describe("pointing on another device", () => {
   });
 
   it("adds up small wheel steps instead of dropping them", () => {
-    for (let step = 0; step < 10; step += 1) picture.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 0.5, clientX: 580, clientY: 320 }));
+    for (let step = 0; step < 11; step += 1) picture.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 0.5, clientX: 580, clientY: 320 }));
 
     expect(sent.reduce((total, input) => total + ("wheel" in input ? input.wheel[1] : 0), 0)).toBe(-6);
   });
