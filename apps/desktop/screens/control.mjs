@@ -7,9 +7,7 @@ const LETS_GO_WITHIN_MS = 3_000;
 const here = (file) => fileURLToPath(new URL(file, import.meta.url));
 const helperFile = () => (app.isPackaged ? path.join(process.resourcesPath, FILE) : here(`../../../dist-native/screen-control/${FILE}`));
 
-/** Lets `page` move this computer's mouse and type. The page reaches the process that does it without passing through here:
- * Windows holds up this process while someone drags one of the app's own windows, which may be the very drag.
- * `letGo` resolves once nothing it pressed is held any more. */
+// Windows holds up this process while someone drags one of the app's own windows, which may be the very drag.
 export function startControl({ page, area, onNews, onGone }) {
   const child = utilityProcess.fork(here("./control-process.mjs"));
   const { port1, port2 } = new MessageChannelMain();
@@ -17,13 +15,13 @@ export function startControl({ page, area, onNews, onGone }) {
   page.postMessage("control-port", null, [port2]);
   let told = false;
   child.on("message", onNews);
-  const letGo = new Promise((resolve) => child.once("exit", () => {
+  const everythingReleased = new Promise((resolve) => child.once("exit", () => {
     onGone();
     if (told) resolve();
     else setTimeout(resolve, LETS_GO_WITHIN_MS);
   }));
   return {
-    letGo,
+    everythingReleased,
     move: (next) => child.postMessage({ area: next }),
     stop() {
       told = true;

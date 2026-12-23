@@ -7,7 +7,6 @@ import { closeDeviceScreen, deviceScreen, type DeviceScreen } from "./screen-str
 const PATH = { viewer: "100.64.0.1", watched: "100.64.0.2" };
 const READY: ScreenOpened = { state: "ready", path: PATH, displays: [{ id: "1", width: 1920, height: 1080 }] };
 
-/** The browser's end of a stream; the test plays the network and the other device. */
 class Peer extends EventTarget {
   static made: Peer[] = [];
   channel = Object.assign(new EventTarget(), {

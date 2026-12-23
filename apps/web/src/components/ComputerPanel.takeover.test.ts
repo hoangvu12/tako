@@ -140,7 +140,6 @@ const press = async (label: string) => {
   flushSync(() => target!.click());
   await settle();
 };
-/** Opens the screen over the window, where its controls are. */
 const enlarge = async () => {
   flushSync(() => fixture.live!.onOpenPreview?.());
   await settle();

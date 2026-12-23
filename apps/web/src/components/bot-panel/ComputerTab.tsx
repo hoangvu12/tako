@@ -10,7 +10,6 @@ import { openBotSettings } from "./panel-link";
 import { Card, LinkRow } from "./rows";
 import { usePlaceChoices } from "./use-place-choices";
 
-/** The phone's view of where the bot works: its browser, or the screen of a computer of its own. */
 export function ComputerTab({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const { current, currentLabel } = usePlaceChoices(bot);
@@ -38,7 +37,7 @@ export function ComputerTab({ bot }: { bot: Bot }) {
         && <div className="mb-3 empty:hidden"><LocalBrowserSection bot={bot} onlyWhileOpen /></div>}
       {showBrowser ? <LocalBrowserSection bot={bot} onBrowserClosed={ownScreen ? () => setBrowserTakeover(false) : undefined} /> : <>
         {browserOnly && <LocalBrowserSection bot={bot} />}
-        {current !== "local" && <OwnComputer key={bot.id} bot={bot} wakes={ownScreen && current !== "off"} quiet={browserOn} onHasComputer={setHasComputer} />}
+        {current !== "local" && <OwnComputer key={bot.id} bot={bot} wakeOnOpen={ownScreen && current !== "off"} quiet={browserOn} onHasComputer={setHasComputer} />}
       </>}
       <Card><LinkRow data-panel-link="where" onClick={() => openBotSettings(dispatch, "access", { botId: bot.id, page: "where" })}>
         {t("botPanel.ui.computerWhereLink", { name: bot.name, place: currentLabel ?? t("botPanel.ui.computerSimpleDestLetItChoose") })}

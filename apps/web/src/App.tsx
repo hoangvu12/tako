@@ -49,7 +49,7 @@ import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
 import { cn } from "@/lib/cn";
 import { NoEngines } from "@/components/NoEngines";
-import { useClosedScreens } from "@/components/device-screen/use-closed-screens";
+import { useEndClosedScreens } from "@/components/device-screen/use-end-closed-screens";
 import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CreateBotDialog, openCreateBot } from "@/components/CreateBotDialog";
@@ -160,7 +160,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const sideOpen = sideFits && (Boolean(bot) || loadingBot || (front !== undefined && front.kind !== "bot"));
   const sideCovers = useSideCover({ side, chatId, open: sideOpen });
   useSideKeys({ chatId, hasBot: Boolean(bot), shown: sideOpen });
-  useClosedScreens(side.appTabs);
+  useEndClosedScreens(side.appTabs);
   useLayoutEffect(() => {
     queueMicrotask(() => glideColumns(() => setSidebarHasRoom(sidebarHasRoom), { turnsSidebar: true }));
   }, [sidebarHasRoom]);

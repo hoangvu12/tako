@@ -16,7 +16,6 @@ interface TabContents {
   document: { botId: string; documentId: string; name: string };
   file: { threadId: string; messageId: string; path: string; name: string };
   helper: { botId: string; threadId: string; name: string };
-  /** Opening it wakes the computer; the tab that is back after a restart leaves it asleep. */
   computer: { botId: string; wake?: true };
   screen: { deviceId: string; name: string };
 }

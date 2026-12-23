@@ -105,7 +105,6 @@ export function ComputerPanel({
 }: {
   bot: Bot;
   visible?: boolean;
-  /** The screen's stage and the server's own words for a problem, for the tab's status and its Advanced. */
   onReport?: (report: InlineReport) => void;
 }) {
   const { state, dispatch, flushBotPatches } = useStore();
@@ -717,7 +716,6 @@ export function ComputerPanel({
     void follow(startComputerWake(wakeKey, "provision", viewerConnectionKey, () => api(threadPath("computer/provision"), { method: "POST" })), new AbortController(), viewerConnectionKey);
   };
 
-  /** Shows a wake through to its answer. It is not this view's to cancel: leaving only stops the following. */
   const follow = (request: Promise<VpsComputerStatus>, controller: AbortController, viewer: string) => {
     computerAction.current = controller;
     setPhase("starting");
@@ -846,7 +844,6 @@ export function ComputerPanel({
   const updatingComputer = Boolean(vpsStatus?.updating);
   const wakingView = (cover = false) => <ComputerWaking bot={bot} cover={cover} updating={updatingComputer} />;
   const LiveDesktop = viewerCode.kind === "ready" ? viewerCode.LiveDesktop : null;
-  // the panel itself holds the waking picture, so it plays once through the whole wake
   const remoteFrame = (liveHere || livePreview) && liveTarget ? !LiveDesktop ? <span data-live-desktop-loading="" /> : (
         <LiveDesktop key={viewerConnectionKey} waking={(expanded) => (expanded ? wakingView(true) : null)} onScreenSize={(width, height) => setScreenAspect(width / height)}
           target={liveTarget} threadId={bot.threadId} botId={bot.id} bot={profileBot} name={bot.name} poster={picture} viewOnly={!liveHere} wake={wakingHere} taking={controlPending} asked={Boolean(control.helpReason)}
@@ -862,10 +859,8 @@ export function ComputerPanel({
   ) : null;
 
   const wakeQueued = queuedWake === wakeKey;
-  // still checking looks and acts asleep: a click queues the wake instead of waiting out the status
   const checking = phase === "checking" && pending === null;
   const waking = pending === "provision" || pending === "replace" || pending === "vm-start" || phase === "starting" || wakeQueued;
-  // a problem in plain words with one way out; the server's own words go to the tab's Advanced
   const problem = phase === "vps-stopped" || phase === "vps-unconfigured" || waking ? null
     : computerProblem({ phase, failed: Boolean(errorText), vps: vpsStatus })
       ?? (errorText ? { line: "computer.problem.failed" as const, fix: "retry" as const, keepsFiles: true } : null);
@@ -897,13 +892,9 @@ export function ComputerPanel({
   const frame = remoteFrame ?? (!waking && picture ? phone
       ? <SteadyImage src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" />
       : <img src={picture} alt={t("computer.screenOf", { name: bot.name })} className="absolute inset-0 size-full object-contain" /> : null);
-  // awake, with its picture still on the way (the live screen dropped, a first picture not back yet): never the asleep card
   const pictureOnWay = !frame && !waking && (cloudPreviewReady || phase === "vm") && !previewError;
   const stage = remoteFrame ? desktopDecoded ? "screen" : "loading" : frame ? "screen" : waking || pictureOnWay ? "loading" : phase === "off" && !noComputer ? "off" : "asleep";
-  // a wake the person asked for shows the bot waking up until the live screen paints itself over it; one element in
-  // one place for the whole wake, so its animation never starts over
   const wakeRequested = !frame && (waking || pictureOnWay);
-  // on the phone a reconnecting screen keeps its last picture under it rather than the waking card over it
   const wakingShown = wakeRequested || Boolean(remoteFrame && !desktopDecoded && !takeover.expanded && !(phone && picture));
   return (
     <div data-inline-computer="" data-stage={stage}>
@@ -919,7 +910,6 @@ export function ComputerPanel({
         {wakingShown ? wakingView() : null}
       </div>
       {problem && <ProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix, problem.keepsFiles)} />}
-      {/* an update needs no explanation: the server's own words stay out of the panel */}
       {onReport && <InlineReporter stage={stage} detail={phase === "vps-incompatible" ? null : errorText || null} noComputer={false} onReport={onReport} />}
     </div>
   );
