@@ -5881,7 +5881,6 @@ bus.subscribe((event: RuntimeEvent) => {
         const card = store.messagesFor(event.threadId).find((candidate) => candidate.id === message.id)?.card;
         if (card && !card.answered) {
           store.setTaskActivity(bot.id, event.threadId, "waiting-on-you");
-          jobLines.cardChanged(event.threadId);
           const notificationBot = (routineRun && routineSourceOwner(routineRun)?.bot) || bot;
           notify(buildNotification(
             permission ? "approval" : "question",

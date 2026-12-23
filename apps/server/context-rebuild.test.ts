@@ -398,13 +398,9 @@ describe("tool history in a rebuilt session", () => {
       expect(replayToolCalls(thread, undefined, { DUSK_REPLAY_TOOL_HISTORY: "1" })).toEqual(expected);
     });
 
-    it("never turns a message that is itself context into a tool line", () => {
-      // a teammate's report is an activity row and also context
-      const report: Message = {
-        id: "r1", role: "bot", kind: "activity", roomRequest: { id: "h1", phase: "result" },
-        tool: { name: "Clive replied", ok: true, itemId: "item-r1" }, at: 1,
-      };
-      expect(replayToolCalls([said("u1", "user", "ask Clive"), report, ran("t1", "Read")], ON, NO_ENV))
+    it("puts a tool call after another bot's answer that came before it", () => {
+      const answer: Message = { id: "r1", role: "bot", kind: "activity", forModel: true, text: "[Clive answered: done]", at: 1 };
+      expect(replayToolCalls([said("u1", "user", "ask Clive"), answer, ran("t1", "Read")], ON, NO_ENV))
         .toEqual([{ afterId: "r1", text: "[ran: Read (ok)]" }]);
     });
 

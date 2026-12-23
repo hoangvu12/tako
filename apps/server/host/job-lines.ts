@@ -4,6 +4,7 @@ import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { escapeNotes } from "../peer-provenance.ts";
 import type { Message, Store } from "../store.ts";
+import { CARD_ROWS } from "./person-waits.ts";
 
 const WHY_MAX = 2_000;
 
@@ -13,7 +14,7 @@ export interface JobNeeds {
 }
 
 export interface JobLinesDeps {
-  store: Pick<Store, "taskByThread" | "tasks" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask" | "botByThread">;
+  store: Pick<Store, "taskByThread" | "tasks" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask" | "botByThread" | "onChange">;
   active(): HandoffView[];
   name(botId: string): string | undefined;
   mainThread(botId: string): string | undefined;
@@ -121,16 +122,19 @@ export function createJobLines(deps: JobLinesDeps) {
     return undefined;
   }
 
+  store.onChange((change) => {
+    if ((change.type !== "message" && change.type !== "message.patch") || !CARD_ROWS.has(change.message.kind)) return;
+    // A card answered in the tick it comes up asks nobody.
+    setImmediate(() => {
+      const job = jobIn(change.threadId);
+      if (job) sync(job);
+    });
+  });
+
   return {
     sync,
     needs,
     stateOf,
-
-    /** A card came up in this thread, or was settled. */
-    cardChanged(threadId: string): void {
-      const job = jobIn(threadId);
-      if (job) sync(job);
-    },
 
     /** The brief, and what the asking bot sent after it, as that bot's own words in the chat between the two. */
     said(job: HandoffView, part: Part, message: { id: string; text: string; passedOn?: Message["passedOn"]; steered?: true }): void {

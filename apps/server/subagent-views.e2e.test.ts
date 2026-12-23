@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
 
 type Task = { threadId: string; title: string; parent?: { threadId: string }; subagent?: { status: string } };
-type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; input?: string; output?: string }; threadRef?: { threadId: string; title: string }; peerAsk?: { name: string }; turnTerminal?: boolean };
+type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; input?: string; output?: string }; opened?: { threadId: string; title: string; state: string }; peerAsk?: { name: string }; turnTerminal?: boolean };
 
 const agentCall = (id: string, description: string, command: string) =>
   ({ type: "tool_use", id, name: "Agent", input: { description, subagent_type: "general-purpose", prompt: `Run \`${command}\` and report its output.` } });
@@ -60,9 +60,9 @@ describe("a Claude bot's Task subagents", () => {
     const parent = all.slice(all.findIndex((m) => m.role === "user"));
     expect(parent.filter((m) => m.role === "bot" && m.kind === "text").map((m) => m.text)).toEqual(["Both checks passed."]);
     const rows = parent.filter((m) => m.kind === "activity");
-    expect(rows.map((m) => ({ name: m.tool?.name, ok: m.tool?.ok, opens: m.threadRef?.threadId }))).toEqual([
-      { name: "Subagent #Check alpha", ok: true, opens: views[0]!.threadId },
-      { name: "Subagent #Check beta", ok: true, opens: views[1]!.threadId },
+    expect(rows.map((m) => m.opened)).toEqual([
+      expect.objectContaining({ title: "Check alpha", state: "finished", threadId: views[0]!.threadId }),
+      expect.objectContaining({ title: "Check beta", state: "finished", threadId: views[1]!.threadId }),
     ]);
   });
 

@@ -74,6 +74,7 @@ export const SRC_OUTSIDE_RENDERER = [
   "apps/web/src/lib/card-seal.ts",
   "apps/web/src/lib/composer-attachments.ts",
   "apps/web/src/lib/media-sizes.ts",
+  "apps/web/src/lib/peer-message.ts",
   "apps/web/src/lib/plain-preview.ts",
   "apps/web/src/lib/random-uuid.ts",
   "apps/web/src/lib/ready-bot-kit.ts",

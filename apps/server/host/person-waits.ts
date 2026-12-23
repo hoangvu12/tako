@@ -20,7 +20,7 @@ export interface PersonWaitsDeps {
 }
 
 const NOTIFIED_ELSEWHERE: ReadonlySet<PersonWait["kind"]> = new Set(["question", "approval"]);
-const CARD_ROWS: ReadonlySet<Message["kind"]> = new Set(["secret", "signin", "connector", "options"]);
+export const CARD_ROWS: ReadonlySet<Message["kind"]> = new Set(["secret", "signin", "connector", "options"]);
 
 export function createPersonWaits(deps: PersonWaitsDeps) {
   const { store } = deps;
