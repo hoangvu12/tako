@@ -1684,6 +1684,7 @@
   "side.resize": "Resize the right side",
   "side.new": "Open something",
   "side.closeTab": "Close {name}",
+  "side.hide": "Back to the chat",
   "side.expand": "Cover the chat",
   "side.collapse": "Show the chat again",
   "side.new.chat": "From this chat",

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Reorder } from "motion/react";
 import { cn } from "@/lib/cn";
 import { escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
@@ -6,7 +6,7 @@ import { stepIndex } from "@/lib/tab-step";
 import { t } from "@/lib/i18n";
 import { emptyRightSide, frontTab, NEW_PAGE, openTabs, sideExpanded } from "@/state/right-side";
 import { useStore, type Bot } from "@/state/store";
-import { Expand, Plus, Shrink, X } from "../../icons";
+import { ChevronRight, Maximize2, Minimize2, Plus, X } from "../../icons";
 import { BotAvatar } from "../Avatar";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { RIGHT_SIDE_ID } from "../bot-panel/side-panel";
@@ -48,10 +48,19 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
   const { dispatch } = useStore();
   const { dragProps, noDragStyle } = useCaptionChrome();
   const list = useRef<HTMLDivElement>(null);
+  const [dragging, setDragging] = useState(false);
   const frontId = front && tabId(front);
   const movable = tabs.filter((tab) => tab.kind !== "bot").map(tabId);
   useEffect(() => {
-    list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const strip = list.current!;
+    const keepFrontInView = new ResizeObserver(() => {
+      const pill = strip.querySelector("[aria-selected=true]")?.parentElement?.getBoundingClientRect();
+      if (!pill) return;
+      const { left, right } = strip.getBoundingClientRect();
+      strip.scrollLeft += Math.min(0, pill.left - left) + Math.max(0, pill.right - right);
+    });
+    keepFrontInView.observe(strip);
+    return () => keepFrontInView.disconnect();
   }, [frontId]);
   return (
     <div {...dragProps} data-side-strip className="flex h-[60px] shrink-0 items-center gap-1 p-3">
@@ -72,7 +81,8 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
         {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} />)}
         <Reorder.Group as="div" role="presentation" axis="x" values={movable} onReorder={(ids) => dispatch({ type: "orderTabs", ids })} className="flex items-center gap-1">
           {tabs.filter((tab) => tab.kind !== "bot").map((tab) => (
-            <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} className="shrink-0">
+            <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}
+              transition={dragging ? undefined : { layout: { duration: 0 } }} className="shrink-0">
               <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} />
             </Reorder.Item>
           ))}
@@ -82,9 +92,12 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
       {front && kindOf(front).expands(front) && (
         <button type="button" data-side-expand aria-pressed={expanded} aria-label={t(expanded ? "side.collapse" : "side.expand")} title={t(expanded ? "side.collapse" : "side.expand")}
           onClick={() => dispatch({ type: "expandSide", expanded: !expanded })} style={noDragStyle} className={cn(roundButtonCls, "ms-auto max-md:hidden")}>
-          {expanded ? <Shrink size={14} aria-hidden="true" /> : <Expand size={14} aria-hidden="true" />}
+          {expanded ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
         </button>
       )}
+      <button type="button" data-side-hide aria-label={t("side.hide")} title={t("side.hide")} onClick={() => dispatch({ type: "closeSide" })} style={noDragStyle} className={cn(roundButtonCls, "ms-auto md:hidden")}>
+        <ChevronRight size={14} aria-hidden="true" />
+      </button>
     </div>
   );
 }

@@ -28,23 +28,23 @@ export function DesignSwitcher({ tab, name }: { tab: TabOf<"design">; name: stri
     close(true);
     if (id !== tab.designId) dispatch({ type: "openTab", tab: { ...tab, designId: id, name, look: { revision, screens: [], takesFocus: true } } });
   };
+  if (!canSwitch) return null;
   return (
     <div ref={around} className="pointer-events-auto relative flex min-w-0">
       <button
         ref={button}
         type="button"
         data-canvas-name
-        disabled={!canSwitch}
         onClick={() => setOpen(!open)}
-        aria-label={canSwitch ? t("design.switcher.open", { name: shown }) : undefined}
-        aria-haspopup={canSwitch ? "menu" : undefined}
-        aria-expanded={canSwitch ? open : undefined}
-        className={cn("relative flex h-9 min-w-0 items-center rounded-full ps-4 text-[14px] font-medium leading-5 transition-[padding] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none", ELEVATED_FLOAT, canSwitch ? cn("cursor-pointer pe-9", ELEVATED_HOVER) : "pe-4")}
+        aria-label={t("design.switcher.open", { name: shown })}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={cn("relative flex h-9 min-w-0 items-center cursor-pointer rounded-full pe-9 ps-4 text-[14px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ELEVATED_FLOAT, ELEVATED_HOVER)}
       >
         <span dir="auto" data-tip-clipped={open ? "" : shown} className="min-w-0 truncate">{shown}</span>
-        <ChevronDown size={16} aria-hidden="true" className={cn("absolute end-3 text-ink-secondary transition-opacity duration-150", !canSwitch && "opacity-0")} />
+        <ChevronDown size={16} aria-hidden="true" className="absolute end-3 text-ink-secondary" />
       </button>
-      <SwitcherMenu designs={designs} current={tab.designId} open={open && canSwitch} around={around} onClose={close} onPick={pick} />
+      <SwitcherMenu designs={designs} current={tab.designId} open={open} around={around} onClose={close} onPick={pick} />
     </div>
   );
 }

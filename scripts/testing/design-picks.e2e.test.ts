@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DesignNode } from "../../packages/shared/design/design.ts";
-import { CANVAS, CARD, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
+import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping picks on the Canvas: set DUSK_UI_E2E=1 to run them in an isolated browser");
@@ -159,8 +159,8 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     expect(pointing.pointed).toHaveLength(1);
     expect(pointing).not.toHaveProperty("inView");
 
-    await app.press("Escape");
-    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
+    await app.click(CLOSE);
+    await app.until(`!document.querySelector('${CANVAS}')`, "the closed tab");
     expect(await send("Thanks")).not.toHaveProperty("inView");
   }, 180_000);
 
@@ -177,7 +177,7 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     expect(await app.evaluate(`document.querySelector('${COMPOSER}').value`)).toBe("Bigger, please");
   }, 120_000);
 
-  it("goes back one step with each Escape: the part, its Screen, the Canvas", async () => {
+  it("goes back one step with each Escape: the part, then its Screen", async () => {
     await open();
     await pick("trip", FRIDAY);
     await pick("trip", FRIDAY);
@@ -186,8 +186,8 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     await app.press("Escape");
     expect(await chips()).toEqual([]);
     expect(await isOpen()).toBe(true);
-    await app.press("Escape");
-    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
+    await app.click(CLOSE);
+    await app.until(`!document.querySelector('${CANVAS}')`, "the closed tab");
   }, 120_000);
 
   it("picks nothing with a drag, moves with the drawing, and lets go on the empty Canvas", async () => {

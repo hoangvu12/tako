@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
-import { CANVAS, openDesignsApp, type DesignsApp, type Look } from "./designs-app.ts";
+import { CANVAS, CLOSE, openDesignsApp, type DesignsApp, type Look } from "./designs-app.ts";
 import { designId, keptDesigns, type KeptDesigns } from "./kept-designs.ts";
 
 const enabled = process.env.DUSK_UI_E2E === "1";
@@ -64,7 +64,7 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     await app.settled();
   };
   const closed = async () => {
-    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
+    await app.until(`!document.querySelector('${CANVAS}')`, "the closed tab");
     await app.settled();
   };
   const drawn = (number: number, name: string, updatedAt: number, revision: number) =>
@@ -122,12 +122,12 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     await app.click(`${tile(30)} > button`);
     await onCanvas();
     expect(await text(NAME)).toBe("Design 30");
-    await app.press("Escape");
+    await app.click(CLOSE);
     await closed();
     expect(await app.box(tile(30))).toEqual(before);
   }, 120_000);
 
-  it("shows the Canvas in a window where the panel lies over the chat", async () => {
+  it("shows a Design in a small window", async () => {
     threeDesigns();
     await openTab({ width: 1000 });
     await app.click(`${tile(POSTER)} > button`);
@@ -232,8 +232,7 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     await app.press("Enter");
     await expect.poll(() => text(NAME)).toBe("Opening night poster");
     await onCanvas();
-    await app.press("Escape");
-    await closed();
+    expect(await app.evaluate(`document.querySelectorAll("[data-side-tab=design]").length`)).toBe(2);
   }, 120_000);
 
   it("has nothing to switch to while the bot has one Design", async () => {
@@ -241,11 +240,9 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     await openTab();
     await app.click(`${tile(TRIPS)} > button`);
     await onCanvas();
-    await app.click(NAME);
-    await app.settled();
-    expect(await app.evaluate(`document.querySelector("${SWITCHER}")`)).toBe(null);
+    expect(await text(NAME)).toBeNull();
     await drawn(POSTER, "Opening night poster", now, 1);
-    await app.until(`document.querySelector('${NAME}:not(:disabled)')`, "another Design to switch to");
+    await app.until(`document.querySelector('${NAME}')`, "another Design to switch to");
   }, 120_000);
 
   it("loads 200 pictures only as they come near, and moves nothing when they arrive", async () => {

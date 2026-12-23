@@ -98,7 +98,7 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
     const named = look?.screens.flatMap(({ id }) => boxes.get(id) ?? []) ?? [];
     const first = named.length ? named : [...boxes.values()];
     if (shownFor.current) canvas.fitAll(first);
-    else if (left?.look === look) canvas.showView(left!.view);
+    else if (left && left.look === look) canvas.showView(left.view);
     else canvas.showAtOnce(first);
     shownFor.current = { look };
   });

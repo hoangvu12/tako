@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { botAccentScope } from "@/lib/bot-accent";
@@ -38,6 +38,7 @@ function initialTarget(section: BotSettingsSection | null, link: PanelLink | nul
 interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
 /** Where each bot's panel was left, for when its tab comes back to the front. */
 const leftAt = new Map<string, LeftAt>();
+const scrolledTo = new Map<string, number>();
 
 export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lead, onClose }: {
   bot: Bot;
@@ -127,6 +128,11 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lea
   useEffect(() => {
     leftAt.set(bot.id, { tab, stack, section: linkedSection, link, computerRequest });
   }, [bot.id, tab, stack, linkedSection, link, computerRequest]);
+
+  useLayoutEffect(() => {
+    if (left) bodyRef.current?.scrollTo({ top: scrolledTo.get(bot.id) ?? 0 });
+    return () => { scrolledTo.set(bot.id, bodyRef.current?.scrollTop ?? 0); };
+  }, [left, bot.id]);
 
   useEffect(() => {
     if (!anchor) return;

@@ -484,7 +484,6 @@
   "apps/web/src/components/widget/WidgetFields.test.ts": {"markup": 7},
   "apps/web/src/components/widget/WidgetMessage.test.ts": {"markup": 8},
   "apps/web/src/components/window-drag-regions.test.ts": {"markup": 4},
-  "apps/web/src/hooks/use-computer-panel-activity.test.ts": {"fake": 1},
   "apps/web/src/hooks/use-external-chat-links.test.ts": {"fake": 1},
   "apps/web/src/hooks/use-modal-dialog.test.ts": {"fake": 1},
   "apps/web/src/hooks/use-popover-dismiss.test.ts": {"fake": 1},

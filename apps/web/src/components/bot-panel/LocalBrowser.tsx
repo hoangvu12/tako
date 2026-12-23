@@ -382,11 +382,11 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
 }
 
 /** A closed browser: only the gray Start browser pill; its tabs show again once it is open. */
-export function LocalBrowserClosed({ bot, pill, onStart }: {
-  bot: Bot; pill: RefObject<HTMLButtonElement | null>; onStart: () => void;
+export function LocalBrowserClosed({ bot, wide = false, pill, onStart }: {
+  bot: Bot; wide?: boolean; pill: RefObject<HTMLButtonElement | null>; onStart: () => void;
 }) {
   return (
-    <section data-local-browser="closed" aria-label={t("localBrowser.label", { name: bot.name })} className={cn("flex transition-opacity duration-200 ease-out starting:opacity-0", phoneApp() && "flex-col items-center gap-4 px-6 pb-6 pt-10 text-center")}>
+    <section data-local-browser="closed" aria-label={t("localBrowser.label", { name: bot.name })} className={cn("flex transition-opacity duration-200 ease-out starting:opacity-0", wide && "m-auto", phoneApp() && "flex-col items-center gap-4 px-6 pb-6 pt-10 text-center")}>
       {phoneApp() && <p className="max-w-[300px] text-[15px] leading-[22px] text-ink-secondary">{t("localBrowser.explain", { name: bot.name })}</p>}
       <StartPill ref={pill} onStart={onStart} />
     </section>
@@ -452,5 +452,5 @@ export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWh
   const from = override?.kind === "started" ? override.from : null;
   if (onlyWhileOpen && !live) return null;
   return live ? <LocalBrowserLive key={`${bot.id}\n${bot.threadId ?? ""}`} bot={bot} wide={wide} from={from} started={override?.kind === "started" && override.startPage} signIn={signIn} onClosed={ended("closed")} onEnded={ended("ended")} />
-    : known || late || override ? <LocalBrowserClosed bot={bot} pill={pill} onStart={start} /> : null;
+    : known || late || override ? <LocalBrowserClosed bot={bot} wide={wide} pill={pill} onStart={start} /> : null;
 }

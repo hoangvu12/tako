@@ -8,7 +8,7 @@ export function BotTab({ bot }: { bot: Bot }) {
   const side = state.rightSide ?? emptyRightSide;
   const alone = chatTabs(side, bot.id).length + side.appTabs.length === 0;
   return (
-    <div className="mx-auto flex h-full w-full max-w-[420px]">
+    <div className="flex h-full w-full">
       {window.duskDesktop?.remoteClient?.active ? <RemoteAgentSettingsPanel key={bot.id} bot={bot} /> : <BotSettingsDialog key={bot.id} bot={bot} besideTabs={!alone} lead={alone && <PlusButton />} />}
     </div>
   );

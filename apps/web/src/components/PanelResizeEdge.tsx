@@ -19,6 +19,7 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
 }) {
   const drag = useRef<{ x: number; from: number; to: number | null; frame: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [spoken, setSpoken] = useState<number>();
   const widthNow = () => Math.round(column.current?.getBoundingClientRect().width ?? 0);
   useEffect(() => () => {
     if (drag.current) cancelAnimationFrame(drag.current.frame);
@@ -42,11 +43,14 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
         role="separator"
         aria-label={t("side.resize")}
         aria-orientation="vertical"
+        aria-valuemax={window.innerWidth}
+        aria-valuenow={spoken}
         tabIndex={0}
         data-panel-resize={dragging ? "dragging" : ""}
         className={cn("absolute inset-y-0 left-0 z-20 hidden w-2 cursor-col-resize touch-none outline-none md:block",
           "after:absolute after:inset-y-0 after:left-0 after:w-0.5 after:transition-[background-color] after:duration-150 after:ease-[ease]",
           "hover:after:bg-ink/15 data-[panel-resize=dragging]:after:bg-ink/25 focus-visible:after:bg-focus")}
+        onFocus={() => setSpoken(widthNow())}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.preventDefault();
@@ -72,7 +76,9 @@ export function PanelResizeEdge({ column, onResize, onResized }: {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
           onResize(widthNow() + (event.key === "ArrowLeft" ? STEP : -STEP));
-          onResized(widthNow());
+          const width = widthNow();
+          onResized(width);
+          setSpoken(width);
         }}
       />
     </>
