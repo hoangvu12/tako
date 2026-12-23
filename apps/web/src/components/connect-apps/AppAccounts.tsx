@@ -86,7 +86,7 @@ export function AppAccounts({ listing, accounts, bots, busy, onReconnect, onAdd 
           <MissingDevicesLine devices={choices.missingDevices} />
         </div>
       )}
-      {choiceFailed && <p role="alert" className="ca-notice" data-tone="danger">{t("connectApps.account.choiceFailed")}</p>}
+      <p role="alert" className="ca-notice" data-tone="danger">{choiceFailed ? t("connectApps.account.choiceFailed") : null}</p>
     </>
   );
 }
@@ -141,7 +141,7 @@ function AccountRow({ account, listing, busy, isDefault, onMakeDefault, onReconn
           </div>
         </div>
       )}
-      {problem && <p role="alert" className="ca-card-row">{problem}</p>}
+      <p role="alert" className="ca-card-row">{problem}</p>
     </div>
   );
 }

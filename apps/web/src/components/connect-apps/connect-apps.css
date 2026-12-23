@@ -233,18 +233,15 @@
   transform: translateY(-50%);
 }
 .ca-installed:hover { background: var(--ca-hover); }
+.ca-head:has(> .ca-unchecked) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .ca-unchecked {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin-block: -4px;
   color: var(--ca-ink-68);
   font-size: 12px;
   line-height: 16px;
-  white-space: nowrap;
-  transform: translateY(-50%);
 }
 .ca-installed > [data-chevron] { color: var(--ca-ink-56); }
 .ca-stack { display: inline-flex; align-items: center; }
@@ -792,6 +789,7 @@ a.ca-pill { color: inherit; text-decoration: none; }
   line-height: 18px;
 }
 .ca-notice[data-tone="danger"] { color: var(--color-danger); }
+.ca-notice:empty { margin: 0; padding: 0; border: 0; }
 
 .ca-kit {
   display: flex;
@@ -1060,7 +1058,7 @@ a.ca-pill { color: inherit; text-decoration: none; }
 }
 .ca-abilities-search:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .ca-card-row.ca-abilities-label { min-height: 0; margin: 0; padding-block: 10px 2px; color: var(--ca-ink-56); font-size: 12px; line-height: 16px; }
-.ca-card-row.ca-abilities-label:empty { padding: 0; }
+.ca-card-row[role]:empty { min-height: 0; padding: 0; border: 0; }
 /* the list folds by sliding its height (grid rows) and fading, at settings' pace; reduced motion keeps the fade only */
 .ca-abilities-fold {
   display: grid;
