@@ -1293,6 +1293,7 @@
   "attach.markUp.remove": "Remover",
   "attach.markUp.edit": "Mudança {number}: {note}",
   "attach.markUp.failed": "Não foi possível enviar a imagem. Suas marcações continuam aqui, tente de novo.",
+  "attach.markUp.notSent": "Suas marcações continuam nela. Abra a imagem para enviá-las de novo.",
   "attach.position": "{index} de {count}",
   "attach.downloadAria": "Baixar {name}",
   "attach.download": "Baixar",

@@ -20,7 +20,7 @@ export type MarkShape = PinShape | BoxShape | LineShape;
 
 interface Placed { id: number; colour: string }
 export type NotedMark = (PinShape | BoxShape) & Placed & { note: string };
-export type LineMark = LineShape & Placed;
+export type LineMark = LineShape & Placed & { run: number };
 export type Mark = NotedMark | LineMark;
 
 export interface Drawing {
@@ -44,9 +44,10 @@ export function placeMark(drawing: Drawing, shape: MarkShape): Drawing {
   const kept = { ...drawing, marks: drawing.marks.filter(isKept) };
   if (isFull(kept)) return kept;
   const placed = { id: kept.nextId, colour: nextColour(kept, shape.kind) };
-  const joinsLine = shape.kind === "line" && kept.marks.at(-1)?.kind === "line";
+  const last = kept.marks.at(-1);
+  const joinsLine = shape.kind === "line" && last?.kind === "line";
   return {
-    marks: [...kept.marks, shape.kind === "line" ? { ...shape, ...placed } : { ...shape, ...placed, note: "" }],
+    marks: [...kept.marks, shape.kind === "line" ? { ...shape, ...placed, run: joinsLine ? last.run : placed.id } : { ...shape, ...placed, note: "" }],
     nextId: kept.nextId + 1,
     coloursUsed: kept.coloursUsed + (joinsLine ? 0 : 1),
   };
@@ -60,7 +61,7 @@ export function removeMarks(drawing: Drawing, ids: readonly number[]): Drawing {
   return { ...drawing, marks: drawing.marks.filter((mark) => !ids.includes(mark.id)) };
 }
 
-export type Edit = { kind: "note"; mark: NotedMark; number: number; ids: number[] } | { kind: "drawing"; colour: string; ids: number[] };
+export type Edit = { kind: "note"; mark: NotedMark; number: number; ids: number[] } | { kind: "drawing"; run: number; colour: string; ids: number[] };
 
 export function editsOf(marks: readonly Mark[]): Edit[] {
   const edits: Edit[] = [];
@@ -68,14 +69,16 @@ export function editsOf(marks: readonly Mark[]): Edit[] {
   for (const mark of marks) {
     const last = edits.at(-1);
     if (isNoted(mark)) edits.push({ kind: "note", mark, number: ++number, ids: [mark.id] });
-    else if (last?.kind === "drawing") last.ids.push(mark.id);
-    else edits.push({ kind: "drawing", colour: mark.colour, ids: [mark.id] });
+    else if (last?.kind === "drawing" && last.run === mark.run) last.ids.push(mark.id);
+    else edits.push({ kind: "drawing", run: mark.run, colour: mark.colour, ids: [mark.id] });
   }
   return edits;
 }
 
+const BREAK_BEFORE_ATTACHMENT_TAG = /\n(?=[\t ]*<(?:attached-(?:image|file)|pasted-text)\b)/gi;
+
 export function notesText(marks: readonly Mark[]): string {
-  return marks.filter(isNoted).map(({ note }, index) => `${index + 1}. ${note.trim().replace(/\s+/g, " ")}`).join("\n");
+  return marks.filter(isNoted).map(({ note }, index) => `${index + 1}. ${note.trim().replace(BREAK_BEFORE_ATTACHMENT_TAG, " ")}`).join("\n");
 }
 
 export const inkScale = (picture: Size): number => Math.max(1, Math.min(picture.w, picture.h) / UNSCALED_SIDE);
@@ -123,7 +126,9 @@ function paintBox(pen: CanvasRenderingContext2D, mark: BoxShape & Placed, pictur
   pen.restore();
 }
 
-function paintBadge(pen: CanvasRenderingContext2D, mark: NotedMark, number: number, picture: Size, ink: number): void {
+const badgeFont = (ink: number, family: string): string => `600 ${12 * ink}px ${family}`;
+
+function paintBadge(pen: CanvasRenderingContext2D, mark: NotedMark, number: number, picture: Size, ink: number, fontFamily: string): void {
   const size = BADGE * ink;
   const corner = badgeCorner(mark, picture, size);
   const bubble = new Path2D();
@@ -139,7 +144,7 @@ function paintBadge(pen: CanvasRenderingContext2D, mark: NotedMark, number: numb
   pen.fillStyle = mark.colour;
   pen.fill(bubble);
   pen.fillStyle = "#ffffff";
-  pen.font = `600 ${12 * ink}px system-ui, sans-serif`;
+  pen.font = badgeFont(ink, fontFamily);
   pen.textAlign = "center";
   const { actualBoundingBoxAscent: height } = pen.measureText("1");
   pen.fillText(String(number), corner.x + size / 2, corner.y + (size + height) / 2);
@@ -148,10 +153,7 @@ function paintBadge(pen: CanvasRenderingContext2D, mark: NotedMark, number: numb
 const encoded = (canvas: HTMLCanvasElement, type: string): Promise<Blob> => new Promise((resolve, reject) =>
   canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("the picture could not be painted")), type, 0.92));
 
-export async function paintedPicture(picture: { src: string; name: string }, natural: Size, marks: readonly Mark[]): Promise<File> {
-  const original = new Image();
-  original.src = picture.src;
-  await original.decode();
+export async function paintedPicture(shown: HTMLImageElement, name: string, natural: Size, marks: readonly Mark[]): Promise<File> {
   const enlarged = Math.max(1, ROOM_FOR_BADGES / Math.min(natural.w, natural.h));
   const scale = Math.min(enlarged, LONGEST_SIDE / Math.max(natural.w, natural.h));
   const canvas = document.createElement("canvas");
@@ -163,14 +165,16 @@ export async function paintedPicture(picture: { src: string; name: string }, nat
   const ink = inkScale(size);
   pen.imageSmoothingEnabled = scale < 1;
   pen.imageSmoothingQuality = "high";
-  pen.drawImage(original, 0, 0, size.w, size.h);
+  pen.drawImage(shown, 0, 0, size.w, size.h);
+  const { fontFamily } = getComputedStyle(document.body);
+  await document.fonts.load(badgeFont(ink, fontFamily));
   for (const mark of marks) {
     if (mark.kind === "line") paintLine(pen, mark, size, ink);
     else if (mark.kind === "box") paintBox(pen, mark, size, ink);
   }
-  marks.filter(isNoted).forEach((mark, index) => paintBadge(pen, mark, index + 1, size, ink));
+  marks.filter(isNoted).forEach((mark, index) => paintBadge(pen, mark, index + 1, size, ink, fontFamily));
   const png = await encoded(canvas, "image/png");
   const blob = png.size > IMAGE_MAX_BYTES ? await encoded(canvas, "image/jpeg") : png;
-  const stem = picture.name.replace(/\.[^.]+$/, "").replace(/-marked-up$/, "");
+  const stem = name.replace(/\.[^.]+$/, "").replace(/-marked-up$/, "");
   return new File([blob], `${stem}-marked-up.${blob.type === "image/png" ? "png" : "jpg"}`, { type: blob.type });
 }

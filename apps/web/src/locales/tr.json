@@ -1209,6 +1209,7 @@
   "attach.markUp.remove": "Kaldır",
   "attach.markUp.edit": "Değişiklik {number}: {note}",
   "attach.markUp.failed": "Resim gönderilemedi. İşaretlerin hâlâ burada, tekrar dene.",
+  "attach.markUp.notSent": "İşaretlerin hâlâ üzerinde. Yeniden göndermek için resmi aç.",
   "attach.position": "{count} içinden {index}",
   "attach.downloadAria": "{name} indir",
   "attach.download": "İndir",

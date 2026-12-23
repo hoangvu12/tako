@@ -1209,6 +1209,7 @@
   "attach.markUp.remove": "Xóa",
   "attach.markUp.edit": "Chỉnh sửa {number}: {note}",
   "attach.markUp.failed": "Không gửi được ảnh. Các dấu của bạn vẫn còn đây, hãy thử lại.",
+  "attach.markUp.notSent": "Các dấu của bạn vẫn còn trên ảnh. Mở ảnh để gửi lại.",
   "attach.position": "{index}/{count}",
   "attach.downloadAria": "Tải xuống {name}",
   "attach.download": "Tải xuống",

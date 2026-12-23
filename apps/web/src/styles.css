@@ -1898,23 +1898,7 @@ body {
 .glass-scrim {
   background: color-mix(in srgb, black 28%, transparent);
 }
-.viewer-scrim {
-  background: color-mix(in srgb, var(--color-app) 92%, transparent);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
-}
-:root[data-scheme="dark"] .viewer-scrim {
-  background: color-mix(in srgb, color-mix(in srgb, var(--color-app) 60%, black) 88%, transparent);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .viewer-scrim, :root[data-scheme="dark"] .viewer-scrim { background: var(--color-app); }
-}
 @media (prefers-reduced-transparency: reduce) {
-  .viewer-scrim, :root[data-scheme="dark"] .viewer-scrim {
-    background: var(--color-app);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
   .glass-surface {
     background: var(--color-menu);
     -webkit-backdrop-filter: none;

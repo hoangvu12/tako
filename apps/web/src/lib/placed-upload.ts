@@ -9,8 +9,8 @@ import {
   type FileAttachment,
   type ImageAttachment,
 } from "./composer-attachments";
-import { replaceDraftAttachment } from "./drafts";
-import { dropUploadSource, endUpload, keepUploadSource, reportUpload, startUpload, uploadSource } from "./upload-progress";
+import { replaceDraftAttachment, takeDraftAttachment } from "./drafts";
+import { cancelUpload, dropUploadSource, endUpload, keepUploadSource, reportUpload, startUpload, uploadSource } from "./upload-progress";
 
 type Placed = ImageAttachment | FileAttachment;
 
@@ -66,4 +66,12 @@ export async function retryPlacedUpload(draftId: string, attachment: Attachment,
   const placed: Placed = { ...attachment, uploading: true, failed: false };
   if (!replaceDraftAttachment(draftId, attachment.id, placed)) return;
   await sendPlacedUpload(draftId, placed, file, threadId);
+}
+
+export function removePlacedAttachment(draftId: string, attachmentId: string, threadId?: string): void {
+  const removed = takeDraftAttachment(draftId, attachmentId);
+  cancelUpload(attachmentId);
+  if (!removed) return;
+  if (removed.kind === "image") releaseAttachmentImagePreview(removed);
+  discardUnsentUpload(removed, threadId);
 }

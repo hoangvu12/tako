@@ -346,7 +346,7 @@ export function ComposerAttachmentStrip({ items, onRemove, onRetry, onDisplayInC
           ))}
         </div>
       )}
-      {preview && <AttachmentPreviewDialog image={preview.images[preview.index]!} images={preview.images} initialIndex={preview.index} onMarkedUpSent={(image) => { if (image.waitingAttachmentId) remove(image.waitingAttachmentId); }} onClose={() => setPreview(null)} />}
+      {preview && <AttachmentPreviewDialog image={preview.images[preview.index]!} images={preview.images} initialIndex={preview.index} onClose={() => setPreview(null)} />}
     </div>
   );
 }

@@ -1273,6 +1273,7 @@
   "attach.markUp.remove": "Usuń",
   "attach.markUp.edit": "Zmiana {number}: {note}",
   "attach.markUp.failed": "Nie udało się wysłać obrazu. Twoje zaznaczenia nadal tu są, spróbuj ponownie.",
+  "attach.markUp.notSent": "Twoje zaznaczenia nadal na nim są. Otwórz obraz, aby wysłać je ponownie.",
   "attach.position": "{index} z {count}",
   "attach.downloadAria": "Pobierz {name}",
   "attach.download": "Pobierz",
