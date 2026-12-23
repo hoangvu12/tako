@@ -22,7 +22,7 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   // voice input runs on this device, so it shows here even while this app shows another computer
   { id: "voice", labelKey: "settings.voice.title", icon: "mic", sections: ["voice"] },
   // what the person's bots made them and what others shared, on this computer's dusk sign-in; the desktop and phone apps only
-  { id: "texting", labelKey: "settings.grok.group.phone", icon: "chat-bubbles", sections: ["texting", "companion"] },
+  { id: "texting", labelKey: "settings.grok.group.phone", icon: "device-mobile", sections: ["texting", "companion"] },
   { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "companies", "ownServer", "connections"] },
