@@ -451,6 +451,30 @@ it("waits for a device that is off, and gets the answer once it is back, also af
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 180_000);
 
+it("carries on after a restart there what a bot's thread there had opened itself, once the bot's own device can be reached, as the bot and without a tool the bot may not use", async () => {
+  const desk = await bots.bot(here, "Nest Desk", "full");
+  expect((await bots.api(here, "PATCH", `bots/${desk.id}`, { soul: "Sign as the gardener.", toolScope: { deny: ["mcp:agents:message_person"] } })).status).toBe(200);
+  bots.script(desk,
+    { key: "nest-go", match: ["NEST-GO"], steps: [start("Survey", "NEST-SURVEY: go", there.host)], reply: "Started." },
+    { key: "nest-survey", match: ["NEST-SURVEY"], steps: [start("Count", "NEST-COUNT: count them")], reply: "Counting." },
+    { key: "nest-count", match: ["NEST-COUNT"], readyFile: bots.gate("nest-runs"), gateFile: bots.gate("nest"), reply: "Forty." },
+    { key: "nest-answer", match: ["#Count finished", "Forty."], reply: "There are forty." }, { key: "nest-told", match: ["There are forty."], reply: "Noted." });
+  await bots.say(desk, "NEST-GO");
+  await bots.reached("nest-runs");
+  const reachable = bots.wires[0]!.answerInstead(() => true, { status: 503, error: "Out of reach." });
+  await there.stopKeepingTailscaleOnline();
+  await there.start();
+  bots.open("nest");
+  reachable();
+
+  await soon(() => bots.ran("nest-told")).toEqual(1);
+  const count = bots.turns(there).find((turn) => turn.planKey === "nest-count")!;
+  expect(count.system).toContain("Sign as the gardener.");
+  expect(JSON.stringify(count.evidence![0])).toContain('"start_thread"');
+  expect(JSON.stringify(count.evidence![0])).not.toContain('"message_person"');
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
 it("wakes a bot's thread there with its subagent's result once the bot's own device answers, also after a restart there or while it still counts as online, at the thread's own level, and passes on a refusal", async () => {
   const desk = await bots.bot(here, "Late Desk", "full");
   bots.script(desk,

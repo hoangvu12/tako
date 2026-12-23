@@ -10,7 +10,7 @@ import { writeFileAtomic } from "../atomic.ts";
 import { launchLinkedServers, type LinkedServer } from "./linked-servers.ts";
 
 export type ScriptEntry = { key: string; match: string[]; repeat?: boolean; [field: string]: unknown };
-export type ScriptedTurn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; prompt?: unknown; reads?: string[]; permissionMode?: string; evidence?: Array<{ step?: object; response: { error?: unknown; result?: { content?: Array<{ text?: string }> } } }> };
+export type ScriptedTurn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; system?: string; prompt?: unknown; reads?: string[]; permissionMode?: string; evidence?: Array<{ step?: object; response: { error?: unknown; result?: { content?: Array<{ text?: string }> } } }> };
 export function soon<T>(read: () => T | Promise<T>) {
   const { stack } = new Error();
   return {
