@@ -21,11 +21,9 @@ import { WhatsNewDialog } from "./WhatsNewDialog";
 import { AdminOnly } from "./AdminOnly";
 import { AmbientRows } from "./AmbientSettingsRows";
 import { BotDefaultsRows } from "./SettingsBots";
-import { ActivitySection } from "./ActivitySection";
 import { AdvancedSwitches } from "./AdvancedSettings";
 import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
 import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
-import { AccessOverview } from "./bot-access/AccessOverview";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { UsageLogRow } from "./UsageLogRow";
@@ -80,8 +78,6 @@ export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; tit
   import: { id: "import", title: "settings.import.rowTitle" },
   remote: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
   desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
-  botAccess: { id: "botAccess", title: "settings.section.botAccess" },
-  activity: { id: "activity", title: "settings.section.activity" },
   connections: { id: "keys", title: "settings.section.connections" },
   skills: { id: "skills", title: "settings.section.skills" },
   backups: { id: "backups", title: "settings.section.backups" },
@@ -286,18 +282,6 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
         )}
       </AdvancedFold>
     </>
-  );
-}
-
-export function PermissionsPane({ has }: { has: Has }) {
-  const { at } = useSubPage();
-  if (at === "botAccess") return <div data-settings-block="botAccess" className="contents"><AccessOverview /></div>;
-  if (at === "activity") return <div data-settings-block="activity" className="contents"><ActivitySection /></div>;
-  return (
-    <RowsCard label={tPreferred("settings.docs.permissions", "settings.section.botAccess")} data-settings-block="permissions">
-      {has("botAccess") && <PageRow page="botAccess" title={t("settings.section.botAccess")} hint={t("settings.hint.botAccess")} />}
-      {has("activity") && <PageRow page="activity" title={t("settings.section.activity")} hint={t("settings.hint.activity")} />}
-    </RowsCard>
   );
 }
 

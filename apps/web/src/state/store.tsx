@@ -418,11 +418,9 @@ export type AppSettingsSection =
   | "computer"
   | "logins"
   | "usage" | "storage"
-  | "botAccess"
-  | "activity"
   | "backups"
   | "skills" | "import" | "updates"
-  | "texting" | "permissions" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "voice";
+  | "texting" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "voice";
 
 export type BotSettingsSection =
   | "overview"

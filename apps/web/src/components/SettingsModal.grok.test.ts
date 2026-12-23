@@ -13,14 +13,13 @@ const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   ownerOrAdmin: null as boolean | null,
   advancedMode: false,
-  bots: [] as unknown[],
 }));
 
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: vi.fn(async () => ({})),
-  useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: fixture.bots, config: fixture.config }, dispatch: fixture.dispatch }),
+  useStore: () => ({ state: { appSettingsSection: fixture.section, instances: [], bots: [], config: fixture.config }, dispatch: fixture.dispatch }),
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
 const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
@@ -31,20 +30,14 @@ vi.mock("./CompanionSection", () => ({ CompanionSection: marker("companion") }))
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
 vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("computer") }));
-vi.mock("./ActivitySection", () => ({ ActivitySection: marker("activity") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
 vi.mock("./SkillsSection", () => ({ SkillsSection: marker("skills") }));
 vi.mock("./LoginsSettings", () => ({ LoginsSettings: marker("logins"), VaultNewItem: () => null }));
-const sharing = vi.hoisted(() => ({ on: false }));
-vi.mock("../../../../packages/shared/bot-sharing", async (importOriginal) => ({ ...await importOriginal<typeof import("../../../../packages/shared/bot-sharing")>(), get BOT_SHARING_ENABLED() { return sharing.on; } }));
-vi.mock("./bot-access/AccessOverview", () => ({ AccessOverview: marker("botAccess") }));
 vi.mock("./WorkspaceBackupSettings", () => ({ WorkspaceBackupSettings: marker("backups") }));
 vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));
 
 beforeEach(() => {
-  sharing.on = false;
-  fixture.bots = [];
   vi.clearAllMocks();
   fixture.section = "general";
   fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
@@ -195,22 +188,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(paired).not.toContain("data-panel-page");
   });
 
-  it("gives a team's admins Bot access on Permissions once bot sharing is on, and hides the pane when it would be empty", () => {
-    expect(markers(open("botAccess"))).not.toContain("botAccess");
-    expect(panes(open("general"))).not.toContain("permissions");
-    fixture.config = { ...fixture.config, team: { name: "Acme" } };
-    fixture.ownerOrAdmin = true;
-    expect(markers(open("botAccess"))).not.toContain("botAccess");
-    // with sharing off the pane stays only while a bot is still shared with someone, so they can be taken off
-    fixture.bots = [{ id: "payroll", name: "Payroll", access: { everyone: "none", people: { "bob@acme.test": "chat" } } }];
-    expect(markers(open("botAccess"))).toContain("botAccess");
-    fixture.bots = [];
-    sharing.on = true;
-    expect(open("permissions")).toContain('data-panel-page="botAccess"');
-    expect(markers(open("botAccess"))).toContain("botAccess");
-    expect(panes(open("general"))).toContain("permissions");
-  });
-
   it("shows a paired remote client General, Computer and Updates (Texting while the phone app is offered), with its look in General", () => {
     vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), duskDesktop: { remoteClient: { active: true }, environments: {} } });
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "updates"]);
@@ -240,8 +217,8 @@ describe("Settings, drawn as Grok Bot's", () => {
 describe("where every section lives now", () => {
   const every: AppSettingsSection[] = [
     "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines",
-    "companion", "remote", "computer", "logins", "usage", "botAccess", "activity", "backups", "skills", "import", "updates",
-    "texting", "permissions", "advanced", "apps", "looks", "bots", "data", "builder", "about", "voice",
+    "companion", "remote", "computer", "logins", "usage", "backups", "skills", "import", "updates",
+    "texting", "advanced", "apps", "looks", "bots", "data", "builder", "about", "voice",
   ];
 
   it("lands every old and new deep link on a pane, and Advanced's on a page", () => {
@@ -259,7 +236,6 @@ describe("where every section lives now", () => {
   });
 
   it("opens Settings at a pane, an Advanced page or a section", () => {
-    expect(openSettings("permissions")).toEqual({ type: "toggleAppSettings", open: true, section: "permissions" });
     expect(openSettings("ai")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
     expect(openSettings("billing")).toEqual({ type: "toggleAppSettings", open: true, section: "usage" });
     expect(openSettings("models")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });

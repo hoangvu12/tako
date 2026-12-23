@@ -13,7 +13,7 @@ export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; s
   { id: "data", icon: "database", sections: ["data", "backups"] },
 ];
 
-export type SettingsPane = "general" | "voice" | "texting" | "computer" | "permissions" | "vault" | "models" | "bots" | "usage" | "storage" | "updates" | "advanced";
+export type SettingsPane = "general" | "voice" | "texting" | "computer" | "vault" | "models" | "bots" | "usage" | "storage" | "updates" | "advanced";
 
 /** Grok's panes, with Phone, Models and Advanced features for what Grok has no pane for. Bots is not on the rail: a bot
  * is set up in its own panel, and Bots only hosts the page one of the panel's rows opens. */
@@ -24,7 +24,6 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   // what the person's bots made them and what others shared, on this computer's dusk sign-in; the desktop and phone apps only
   { id: "texting", labelKey: "settings.grok.group.phone", icon: "chat-bubbles", sections: ["texting", "companion"] },
   { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
-  { id: "permissions", labelKey: "settings.pane.permissions", icon: "shield", sections: ["permissions", "botAccess", "activity"] },
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
   { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "connections"] },
   { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },

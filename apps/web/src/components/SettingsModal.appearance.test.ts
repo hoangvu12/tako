@@ -197,7 +197,6 @@ describe("Settings → General → Appearance", () => {
     expect(html).toContain('aria-label="Theme"');
     // the app updates itself while it is a client of another server
     expect(html).toContain('data-settings-page="updates"');
-    expect(html).not.toContain('data-settings-page="permissions"');
   });
 
   it("offers full backups in Privacy and Data", () => {

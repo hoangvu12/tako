@@ -11,7 +11,7 @@ import { BotAvatar } from "../Avatar";
 import { useChatMoreItems } from "../ChatMoreMenu";
 import { Icon, type IconName } from "../Icon";
 import { useMenuMotion } from "../MenuMotion";
-import { saveAccess } from "../bot-access/access";
+import { hasSharedPeople, saveAccess } from "../bot-access/access";
 import { UndoToast, useTeamName } from "../bot-access/ShareBotButton";
 import { ShareBotDialog, type AccessChange } from "../bot-access/ShareBotDialog";
 import { roundButtonCls } from "./rows";
@@ -62,6 +62,7 @@ export function PanelShareMenu({ bot }: { bot: Bot }) {
 function ShareMenu({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const team = useTeamName();
+  const peopleOffered = BOT_SHARING_ENABLED || hasSharedPeople([bot]);
   const { items } = useChatMoreItems(bot);
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -87,7 +88,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
   };
   const shareRows: Array<Entry | null> = [
     team
-      ? BOT_SHARING_ENABLED ? { key: "people", title: t("botPanel.share.people"), hint: t("botPanel.share.peopleHint", { name: bot.name }), detail: t("botPanel.share.peopleHint", { name: bot.name }), tile: <IconTile name="people" />, onSelect: () => setSharing(true) } : null
+      ? peopleOffered ? { key: "people", title: t("botPanel.share.people"), hint: t("botPanel.share.peopleHint", { name: bot.name }), detail: t("botPanel.share.peopleHint", { name: bot.name }), tile: <IconTile name="people" />, onSelect: () => setSharing(true) } : null
       : {
           key: "duplicate",
           title: t("botPanel.share.copy"),
@@ -264,7 +265,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
         document.body,
       )}
       {phoneApp() ? (
-        team && BOT_SHARING_ENABLED && (
+        team && peopleOffered && (
           <SheetPush
             open={sharing}
             onClose={() => setSharing(false)}
@@ -276,7 +277,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
           </SheetPush>
         )
       ) : (
-        sharing && team && BOT_SHARING_ENABLED && <ShareBotDialog bot={bot} teamName={team} onClose={() => setSharing(false)} onChanged={setChange} />
+        sharing && team && peopleOffered && <ShareBotDialog bot={bot} teamName={team} onClose={() => setSharing(false)} onChanged={setChange} />
       )}
       {change && <UndoToast key={`${change.text}:${JSON.stringify(change.after)}`} text={change.text}
         onUndo={() => saveAccess(bot.id, change.before)} onDone={settled} />}

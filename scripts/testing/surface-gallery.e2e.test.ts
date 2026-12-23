@@ -21,8 +21,8 @@ const enabled = process.env.DUSK_UI_E2E === "1";
 if (!enabled) console.log("skipping the surfaces gallery: set DUSK_UI_E2E=1 for isolated browser qualification");
 
 const SETTINGS: AppSettingsSection[] = [
-  "general", "appearance", "looks", "bots", "engines", "connections", "apps", "computer", "logins", "usage", "people", "botAccess",
-  "activity", "backups", "skills", "import", "updates", "texting", "permissions", "advanced", "data", "builder", "about", "transfer",
+  "general", "appearance", "looks", "bots", "engines", "connections", "apps", "computer", "logins", "usage", "people",
+  "backups", "skills", "import", "updates", "texting", "advanced", "data", "builder", "about", "transfer",
   "experimental", "companion", "remote", "desktopWorkspaces", "organization",
 ];
 const PANEL: BotSettingsSection[] = [

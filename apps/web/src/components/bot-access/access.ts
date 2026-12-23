@@ -43,6 +43,6 @@ export async function saveAccess(botId: string, access: BotAccess): Promise<Bot>
   return answer.bot;
 }
 
-/** Whether any of these bots is shared with someone beyond its owner: what keeps the removal-only Bot access pane on. */
+/** Whether any of these bots is shared with someone beyond its owner. */
 export const hasSharedPeople = (bots: ReadonlyArray<Pick<Bot, "access" | "visibility" | "hidden" | "defaultBot" | "reportsTo" | "createdBy">>): boolean =>
   bots.some((bot) => !bot.hidden && !bot.defaultBot?.person && Object.keys(accessOfBot(bot).people).some((entry) => entry !== botOwner(bot)));

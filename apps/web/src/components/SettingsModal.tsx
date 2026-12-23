@@ -22,7 +22,7 @@ import { Icon } from "./Icon";
 import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
 import {
-  AdvancedIndex, AdvancedPageView, SECTION_PAGES, ComputerPane, GeneralPane, ModelsPane, PermissionsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
+  AdvancedIndex, AdvancedPageView, SECTION_PAGES, ComputerPane, GeneralPane, ModelsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
   advancedTitle, type AdvancedPage, type Disclose, type RemoteAccessCards,
 } from "./SettingsPanes";
 import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
@@ -31,8 +31,6 @@ import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
-import { BOT_SHARING_ENABLED } from "../../../../packages/shared/bot-sharing";
-import { hasSharedPeople } from "./bot-access/access";
 import { prefetchProviders } from "@/lib/model-providers";
 import "../styles/settings.css";
 
@@ -44,7 +42,7 @@ const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
-  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "permissions", "vault", "models", "bots"] },
+  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "vault", "models", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
 
@@ -115,11 +113,7 @@ export function SettingsModal() {
     advanced: true, apps: true, looks: true, bots: true, data: true, builder: true, about: true, engines: true, connections: true,
     skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
-    activity: !window.duskDesktop && ownerOrAdmin === true,
-    botAccess: Boolean(state.config?.team) && ownerOrAdmin === true && (BOT_SHARING_ENABLED || hasSharedPeople(state.bots)),
-    permissions: false,
   };
-  offered.permissions = offered.botAccess || offered.activity;
   const has = (id: AppSettingsSection) => offered[id] && (!remoteActive || REMOTE_SECTIONS.includes(id));
 
   const paneShown = (pane: SettingsPane) => (pane !== "texting" || phoneAppEnabled()) && (!remoteActive || pane === "general" || pane === "voice" || pane === "texting" || pane === "computer" || pane === "updates");
@@ -260,7 +254,6 @@ export function SettingsModal() {
       case "voice": return <VoiceInputSettings />;
       case "texting": return <TextingPane has={has} remoteAccess={remoteAccess} />;
       case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
-      case "permissions": return <PermissionsPane has={has} />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
       case "bots": return <BotsPane />;

@@ -94,7 +94,7 @@ describe("taking people off a bot that is already shared", () => {
     expect(document.querySelector("[data-share-general='chat']")).not.toBeNull();
   });
 
-  it("keeps the Bot access pane on only while someone is still added to a bot", () => {
+  it("counts a bot as shared only while someone beyond its owner is added to it", () => {
     expect(hasSharedPeople([payroll])).toBe(false);
     expect(hasSharedPeople([shared])).toBe(true);
     expect(hasSharedPeople([{ ...shared, hidden: true }])).toBe(false);

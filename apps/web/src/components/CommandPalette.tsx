@@ -41,7 +41,7 @@ type PaletteEntry =
 
 const OPEN_EVENT = "dusk:open-command-palette";
 
-const IDLE_COMMANDS = new Set(["new-bot", "shortcuts", "settings-general", "settings-texting", "settings-computer", "settings-permissions"]);
+const IDLE_COMMANDS = new Set(["new-bot", "shortcuts", "settings-general", "settings-texting", "settings-computer"]);
 
 export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
