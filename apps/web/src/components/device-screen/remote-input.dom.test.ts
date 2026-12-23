@@ -33,6 +33,9 @@ const writes = (text: string) => {
 };
 const mouse = (target: EventTarget, type: string, x: number, y: number, button = 0) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button }));
 
+// happy-dom's WheelEvent has no position.
+const wheel = (deltaY: number) => Object.defineProperties(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY }), { clientX: { value: 580 }, clientY: { value: 320 } });
+
 describe("typing on another device", () => {
   it("sends what a Vietnamese keyboard program writes, its corrections in between", () => {
     key("keydown", { key: "a", keyCode: 65 });
@@ -96,7 +99,7 @@ describe("pointing on another device", () => {
   });
 
   it("adds up small wheel steps instead of dropping them", () => {
-    for (let step = 0; step < 11; step += 1) picture.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 0.5, clientX: 580, clientY: 320 }));
+    for (let step = 0; step < 11; step += 1) picture.dispatchEvent(wheel(0.5));
 
     expect(sent.reduce((total, input) => total + ("wheel" in input ? input.wheel[1] : 0), 0)).toBe(-6);
   });
