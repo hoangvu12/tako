@@ -427,8 +427,9 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const back = `Its result comes back here and resumes you: end your turn, and do not wait for it or check on it in this turn.${tracked}${servers}`;
     if (r.state === "running") return { text: `${opened} It is running now. ${back}` };
     if (r.state === "queued") {
-      const position = Number(r.position) || 1;
-      return { text: `${opened} You are running all the threads you may at once, so it is ${ordinal(position)} in line and starts by itself when one ends. ${back}` };
+      const waits = r.position ? `You are running all the threads you may at once, so it is ${ordinal(Number(r.position))} in line and starts by itself when one ends.`
+        : "Your own device can't be reached right now, so it starts by itself once it can.";
+      return { text: `${opened} ${waits} ${back}` };
     }
     return { text: `${opened} It could not start: ${String(r.error ?? "unknown reason")}. The thread exists but nothing is running in it; tell the person.`, isError: true };
   }

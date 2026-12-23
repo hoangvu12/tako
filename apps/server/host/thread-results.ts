@@ -10,6 +10,7 @@ export interface ThreadOutcome { messageId: string; ok: boolean; result: string 
 
 export interface ThreadResultsDeps {
   store: Pick<Store, "bots" | "bot" | "activePath" | "onChange" | "taskByThread">;
+  hostedBots(): BotRecord[];
   busy(botId: string, threadId: string): boolean;
   awaitsAnswerOrHandOff(threadId: string): boolean;
   workUnder(botId: string, threadId: string): boolean;
@@ -47,7 +48,7 @@ export function createThreadResults(deps: ThreadResultsDeps) {
   const unsettled = new Set<string>();
   const starting = new Set<string>();
   const quietSince = new Map<string, number>();
-  for (const bot of store.bots) for (const task of bot.tasks ?? []) {
+  for (const bot of [...store.bots, ...deps.hostedBots()]) for (const task of bot.tasks ?? []) {
     if (!openedOnItself(bot, task) || task.archivedAt !== undefined) continue;
     const deliveredThrough = lastRecorded(task.threadId);
     watched.set(task.threadId, { botId: bot.id, ...(deliveredThrough ? { deliveredThrough } : {}) });

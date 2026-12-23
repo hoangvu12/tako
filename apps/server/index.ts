@@ -588,7 +588,7 @@ import { createThreadRoutes } from "./routes/threads.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
 import { withBrowserFallback, withScopeHint } from "./connector-scope-hint.ts";
 import { connectorRequestItems } from "./connector-request-items.ts";
-import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind, waitTravels } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { homeElsewhere, leaveToHomesMainBot, retireDuskBotOffHome } from "./one-dusk-bot.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startAppSettings } from "./home/app-settings.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { shareComposioKey } from "./home/composio-key.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { winuseExe, winuseHere, winuseNote, winuseRunsThisComputer } from "./winuse.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts";
+import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind, waitTravels } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { homeElsewhere, leaveToHomesMainBot, retireDuskBotOffHome } from "./one-dusk-bot.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startAppSettings } from "./home/app-settings.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { shareComposioKey } from "./home/composio-key.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import type { PersonaRead } from "./remote-threads/persona.ts"; import { winuseExe, winuseHere, winuseNote, winuseRunsThisComputer } from "./winuse.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts";
 
 let recheckRemoteViewers = () => {};
 const PORT = harnessPort(), WEBHOOK_PORT = Number(process.env.DUSK_WEBHOOK_PORT || PORT + 1);
@@ -3298,7 +3298,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
       (parent && peerReviewNeeded(store.bot(parent.botId) ?? {}) && !node.approvalGranted ? "Sender now requires peer approval; submit a new approved request" : undefined),
     busy: n => {
       const seat = parkedSeats.get(n.id);
-      return Boolean(seat && !turnResources.free(seat)) || !canAdmitDirectTurn(n.botId, n.threadId);
+      return Boolean(seat && !turnResources.free(seat)) || !canAdmitDirectTurn(n.botId, n.threadId) || remoteThreads.personas.ownerOffline(n.threadId);
     },
     changed: (nodes) => {
       for (const node of nodes) jobLines.sync(node);
@@ -6389,7 +6389,7 @@ function drainQueuedSendsNow() {
     new Promise<void>((resolve, reject) => {
       for (const id of excludeIds) quickReplies.read(id);
       void startTurn(botId, prompt, {
-        threadId, userMessage, excludeMessageIds: excludeIds, unattended, onTurnSettled: resolve, peerAsk: head.peerAsk,
+        threadId, userMessage, excludeMessageIds: excludeIds, unattended, onTurnSettled: resolve, peerAsk: head.peerAsk, personaRead: remoteThreads.personas.readAhead(threadId),
         trigger: queuedTurnTrigger(head), ...(head.origin ? { origin: head.origin } : {}), ...(head.mentions ? { mentions: head.mentions } : {}),
       }).catch((err) => {
         const why = err instanceof Error ? err.message : String(err);
@@ -6403,8 +6403,9 @@ function drainQueuedSendsNow() {
       }).catch(reject);
     }),
     // Provider completion can precede its dispatch promise: keep the queue until that exact handshake releases its claim.
-    (botId, threadId, head) => threadBusy(botId, threadId) || remoteThreads.personas.ownerOffline(threadId) || botAtThreadCapacity(botId, head.peerAsk && !remoteThreads.slotOwner(threadId) ? undefined : threadId)
-      || (head.peerAsk && owesTurn(threadId)) || directRootQueued(threadId) || (!head.peerAsk?.incident && parksBehindCoordination(botId, threadId)),
+    (botId, threadId, head) => threadBusy(botId, threadId) || botAtThreadCapacity(botId, head.peerAsk && !remoteThreads.slotOwner(threadId) ? undefined : threadId)
+      || (head.peerAsk && owesTurn(threadId)) || directRootQueued(threadId) || (!head.peerAsk?.incident && parksBehindCoordination(botId, threadId))
+      || remoteThreads.queueWaitsForRead(threadId),
   );
 }
 
@@ -6652,11 +6653,12 @@ async function startOrQueueOpenedThread(
   text: string,
   unattended: boolean,
   origin: WorkOrigin, passedOn: Message["passedOn"], queued?: (queuedId: string) => void, asker = { botId, name: store.bot(botId)!.name }, runsAlone?: true,
-): Promise<{ state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string }> {
+): Promise<{ state: "running" } | { state: "queued"; position?: number } | { state: "failed"; error: string }> {
   const peerAsk = { ...asker, unattended: unattended || undefined };
   passedOn = passedOnFrom(origin, passedOn);
+  const read = await remoteThreads.readToOpen(threadId);
   const decision = admit("bot-opened-thread", {}, {
-    threadBusy: threadBusy(botId, threadId) || owesTurn(threadId),
+    threadBusy: threadBusy(botId, threadId) || owesTurn(threadId) || Boolean(read?.tryLater),
     atCapacity: botAtThreadCapacity(botId, threadId) || movingBots.holds(botId),
   });
   if (decision.action === "queue") {
@@ -6665,13 +6667,12 @@ async function startOrQueueOpenedThread(
       unattended,
       peerAsk,
       runsAlone,
-      passedOn,
-      origin,
+      passedOn, origin,
     }).id);
-    return { state: "queued", position: queuedThreadPosition(botId, threadId) ?? 1 };
+    return { state: "queued", position: queuedThreadPosition(botId, threadId) ?? undefined };
   }
   try {
-    await startTurn(botId, text, { threadId, unattended, peerAsk, passedOn, origin });
+    await startTurn(botId, text, { threadId, unattended, peerAsk, passedOn, origin, personaRead: read?.personaRead });
     return { state: "running" };
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
@@ -6952,8 +6953,7 @@ async function beginTurn(
     replyTo?: ReplyTarget;
     sendId?: string;
     via?: "call"; callId?: string;
-    relayed?: boolean;
-    dataContext?: DataContext; mentions?: string[];
+    relayed?: boolean; personaRead?: PersonaRead; dataContext?: DataContext; mentions?: string[];
     app?: { context?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"] }; refs?: Message["refs"];
     onDispatchError?: (message: string) => void;
     automaticRecoveryAttempted?: boolean;
@@ -7004,7 +7004,7 @@ async function beginTurn(
     if (!answer.incident) throw Object.assign(new Error(changing), { status: 409, code: "settling" });
     computerSkipped ??= changing;
   }
-  remoteThreads.personas.assertOwnerOnline(threadId);
+  if (!opts?.personaRead) remoteThreads.personas.assertOwnerOnline(threadId);
   if (threadBusy(botId, threadId)) throw Object.assign(new Error("this thread is already working: interrupt it first"), { status: 409, code: "thread_busy" }); routineHost.assertMayStart(threadId, Boolean(opts?.coordination || opts?.peerAsk || opts?.commsDepth || opts?.cardContinuation || opts?.computerSelectionContinuation || opts?.automationSource !== undefined || opts?.unattended || answer.incident));
   if (botAtThreadCapacity(botId, threadId)) {
     throw Object.assign(new Error(botThreadLimitText(cfg)), { status: 409, code: "thread_limit" });
@@ -7184,7 +7184,7 @@ async function beginTurn(
         await engineRead;
         if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) throw new DirectTurnSetupCancelled("turn stopped while the engine was read");
       }
-      await remoteThreads.personas.read(threadId);
+      await remoteThreads.personas.read(threadId, opts?.personaRead);
       const cloudSetup = opts?.runOn === "cloud" ? cloudRoutineOfflineChecks(botId, threadId) : null;
       if (cloudSetup && "reason" in cloudSetup) throw new Error(cloudSetup.reason);
       const shared = (await homeSettings.read()).settings;
@@ -9829,7 +9829,7 @@ let home: ReturnType<typeof startHome> | undefined; const deviceLink = startDevi
   automations: { queues: publicBotQueuedMessages, ids: (kind) => (kind === "routine" ? routines?.listRoutines() ?? [] : kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, mcp: (bot) => signedInMcp(connections.engineMcp(bot), mcpOAuth), sourceApprovalMode, outside: fromOutside, worksInBotChat: (threadId) => worksInBotChat(store, threadId), openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: (botId, threadId) => threadWorkUnder(botId, threadId) || coordinator.awaitingTeammateThreads().has(threadId), awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, lines: openedLines, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes, jobs: coordinator, files: jobFiles, settleLocal: () => threadResults.settleSoon() }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const threadDepthHere = (threadId: string) => threadDepth(threadId, (id) => { const owner = store.botByThread(id); const task = owner && store.taskByThread(owner.id, id); return task?.parent?.threadId ?? task?.openedBy?.threadId; }, remoteThreads.hostedDepth);
-const threadResults = createThreadResults({ store, lines: openedLines, wentQuiet: handoffTicks.kick, busy: hasTurnToFinish, workUnder: threadWorkUnder, awaitsAnswerOrHandOff: (threadId) => coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId), deliver: (bot, task, parentThreadId, { messageId, ok, result }, accepted, origin) => {
+const threadResults = createThreadResults({ store, hostedBots: remoteThreads.hostedBots, lines: openedLines, wentQuiet: handoffTicks.kick, busy: hasTurnToFinish, workUnder: threadWorkUnder, awaitsAnswerOrHandOff: (threadId) => coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId), deliver: (bot, task, parentThreadId, { messageId, ok, result }, accepted, origin) => {
   const text = `#${task.title} ${ok ? "finished" : "failed"} [thread id: ${task.threadId}]:\n\n${clippedReport(result)}`;
   trackedTasks.returned(task.threadId);
   resultWakes.deliver(bot.id, parentThreadId, { threadId: task.threadId, id: messageId, text, peerAsk: { botId: bot.id, name: bot.name }, ...(origin ? { origin } : {}), accepted, prompt: `${text}\n\n${THREAD_RESULT_NOTE}` });
@@ -11377,7 +11377,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const inherited = picked?.ok ? { modelSelection: picked.selection, approvalMode: undefined } : parentThreadModel(from.id, fromThreadId);
         const jobId = jobHelpers.jobOf(internalCapability.handoffId);
         const task = store.createTask(from.id, title, false, projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, remoteThreads.levelHandedOnHere(from, fromThreadId) ?? inherited.approvalMode, inherited.modelSelection, folder ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
-        if (!task) return json(res, 500, { error: "couldn't create that thread" }); outsideLineage.carry(fromThreadId, task.threadId); if (skills.length) setThreadSkills(from.id, task.threadId, skills);
+        if (!task) return json(res, 500, { error: "couldn't create that thread" }); remoteThreads.keepOpened(fromThreadId, task); outsideLineage.carry(fromThreadId, task.threadId); if (skills.length) setThreadSkills(from.id, task.threadId, skills);
         const mcp = servers.length ? await askMcpServersForThread(from, fromThreadId, { id: task.threadId, title: task.title }, servers) : [];
         threadStarters.set(task.threadId, threadPersonKey(fromThreadId));
         openedLines.opened(fromThreadId, { botId: from.id, threadId: task.threadId, title: task.title });

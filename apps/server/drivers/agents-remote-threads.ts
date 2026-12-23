@@ -34,9 +34,9 @@ export async function callRemoteThread(
   const opened = `Started thread #${String(body.title)} on ${String(body.device)} [thread id: ${String(body.threadId)}].`;
   const warning = typeof body.warning === "string" ? `\n${body.warning}` : "";
   if (body.state === "failed") return { text: `${opened} It could not start there: ${String(body.error ?? "unknown reason")}.${warning}`, isError: true };
-  const timing = body.state === "queued"
-    ? ` This bot is running all the threads it may at once on that device, so this one waits in line (number ${Number(body.position) || 1}) and starts by itself when one ends.`
-    : " It is running now.";
+  const timing = body.state !== "queued" ? " It is running now."
+    : body.position ? ` This bot is running all the threads it may at once on that device, so this one waits in line (number ${Number(body.position)}) and starts by itself when one ends.`
+    : " That device can't reach this one right now, so it starts by itself once it can.";
   return { text: `${opened}${timing} Its result wakes you here when it ends. Do not wait on it or poll it; continue other work, and end your turn when none is left.${warning}` };
 }
 
