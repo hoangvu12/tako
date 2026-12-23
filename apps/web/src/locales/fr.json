@@ -2500,6 +2500,8 @@
   "server.hermes.modelGoneStays": "Hermes ne peut plus utiliser {model}, donc cette discussion reste sur {running}. Choisis un autre modèle pour ne plus voir ce message.",
   "server.hermes.modelGoneDefault": "Hermes ne peut plus utiliser {model}, donc cette discussion utilise le modèle par défaut de Hermes. Choisis un autre modèle pour ne plus voir ce message.",
   "settings.simple.language.partial": "Pour l'instant, seule une partie de l'app est traduite.",
+  "settings.simple.ai.more": "Autres IA",
+  "settings.simple.ai.more.hint": "Par exemple {names}",
   "settings.simple.ai.custom": "Ajouter ton propre serveur",
   "settings.simple.ai.custom.hint": "Un serveur de modèles que tu gères ou loues",
   "botPanel.closePanel": "Fermer le panneau",

@@ -4400,6 +4400,8 @@
   "server.hermes.modelGoneStays": "Hermes non può più usare {model}, quindi questa chat resta su {running}. Scegli un altro modello per non vedere più questo avviso.",
   "server.hermes.modelGoneDefault": "Hermes non può più usare {model}, quindi questa chat usa il modello predefinito di Hermes. Scegli un altro modello per non vedere più questo avviso.",
   "settings.simple.language.partial": "Per ora solo una parte dell'app è tradotta.",
+  "settings.simple.ai.more": "Altre IA",
+  "settings.simple.ai.more.hint": "Come {names}",
   "settings.simple.ai.custom": "Aggiungi il tuo server",
   "settings.simple.ai.custom.hint": "Un server di modelli che gestisci o noleggi",
   "botPanel.closePanel": "Chiudi pannello",

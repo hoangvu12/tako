@@ -2752,6 +2752,8 @@
   "server.hermes.modelGoneStays": "Hermes більше не може запускати {model}, тому цей чат залишається на {running}. Виберіть іншу модель, щоб це повідомлення більше не з'являлося.",
   "server.hermes.modelGoneDefault": "Hermes більше не може запускати {model}, тому цей чат використовує модель Hermes за замовчуванням. Виберіть іншу модель, щоб це повідомлення більше не з'являлося.",
   "settings.simple.language.partial": "Поки що перекладено лише частину застосунку.",
+  "settings.simple.ai.more": "Інші ШІ",
+  "settings.simple.ai.more.hint": "Наприклад, {names}",
   "settings.simple.ai.custom": "Додати власний сервер",
   "settings.simple.ai.custom.hint": "Сервер моделей, який ти тримаєш або орендуєш",
   "botPanel.closePanel": "Закрити панель",

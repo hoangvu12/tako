@@ -3813,6 +3813,8 @@
   "server.hermes.modelGoneStays": "Hermes không còn chạy được {model}, nên cuộc trò chuyện này vẫn dùng {running}. Hãy chọn mô hình khác để không thấy thông báo này nữa.",
   "server.hermes.modelGoneDefault": "Hermes không còn chạy được {model}, nên cuộc trò chuyện này dùng mô hình mặc định của Hermes. Hãy chọn mô hình khác để không thấy thông báo này nữa.",
   "settings.simple.language.partial": "Hiện mới chỉ dịch được một phần ứng dụng.",
+  "settings.simple.ai.more": "AI khác",
+  "settings.simple.ai.more.hint": "Như {names}",
   "settings.simple.ai.custom": "Thêm máy chủ của bạn",
   "settings.simple.ai.custom.hint": "Máy chủ mô hình bạn tự chạy hoặc thuê",
   "botPanel.closePanel": "Đóng bảng",

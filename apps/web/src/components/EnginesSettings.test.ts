@@ -436,10 +436,10 @@ describe("Settings → Models", () => {
     expect(cards(html)).toEqual(["claude"]);
   });
 
-  it("puts every AI without a card behind More AI providers, with the count", () => {
+  it("puts every AI without a card behind Other AIs, and names some of them", () => {
     fixture.instances = [engine("claude", "claudeAgent", true), engine("kimi", "kimiAgent", false), engine("mistral", "mistral", false)];
     const html = simple();
-    expect(html).toMatch(/data-panel-page="more-engines"[\s\S]*?More AI providers \(2\)/);
+    expect(html).toMatch(/data-panel-page="more-engines"[\s\S]*?Other AIs[\s\S]*?Such as kimi and mistral/);
     expect(rows(html)).toEqual(["claude"]);
   });
 });

@@ -7,7 +7,7 @@ import { EngineCard, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { cn } from "@/lib/cn";
 import { inAiOrder, useAiOrder } from "@/lib/ai-order";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { ApiKeyEngineManage, EngineSetup, EngineUpdateNotice, EngineWarningNotice, isApiKeyEngine } from "./EngineSetup";
 import { AppCopyNotice } from "./EngineAppCopy";
 import { forgetAppCopySwitches } from "@/state/engine-install";
@@ -490,7 +490,8 @@ function EnginePages({ rows, isReady, renderEngine }: {
     />
   );
   if (at === "more-engines") return <Card>{others.map((instance) => row(instance, simpleStatus(instance, false, disconnectedAi(instance, connectedBefore))))}</Card>;
-  const moreTitle = t("settings.simple.ai.more", { count: String(others.length) });
+  const moreTitle = t("settings.simple.ai.more");
+  const someOthers = new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(others.slice(0, 3).map((instance) => instance.displayName));
   return (
     <>
       {yours.length > 0 && (
@@ -501,7 +502,7 @@ function EnginePages({ rows, isReady, renderEngine }: {
       {(cards.length > leaveOut.size || others.length > 0) && (
         <Card label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
           {cards.length > leaveOut.size && <div className="p-2"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} /></div>}
-          {others.length > 0 && <NavRow data-panel-page="more-engines" title={moreTitle} onClick={() => open("more-engines", moreTitle)} />}
+          {others.length > 0 && <NavRow data-panel-page="more-engines" title={moreTitle} hint={t("settings.simple.ai.more.hint", { names: someOthers })} onClick={() => open("more-engines", moreTitle)} />}
         </Card>
       )}
       <HiddenEngines onReconnected={setReconnected} />

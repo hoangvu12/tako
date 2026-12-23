@@ -3813,6 +3813,8 @@
   "server.hermes.modelGoneStays": "Hermes artık {model} modelini çalıştıramıyor, bu yüzden bu sohbet {running} ile devam ediyor. Bu mesajı bir daha görmemek için başka bir model seç.",
   "server.hermes.modelGoneDefault": "Hermes artık {model} modelini çalıştıramıyor, bu yüzden bu sohbet Hermes'in varsayılan modelini kullanıyor. Bu mesajı bir daha görmemek için başka bir model seç.",
   "settings.simple.language.partial": "Şimdilik uygulamanın yalnızca bir kısmı çevrildi.",
+  "settings.simple.ai.more": "Diğer yapay zekâlar",
+  "settings.simple.ai.more.hint": "Örneğin {names}",
   "settings.simple.ai.custom": "Kendi sunucunu ekle",
   "settings.simple.ai.custom.hint": "Çalıştırdığın veya kiraladığın bir model sunucusu",
   "botPanel.closePanel": "Paneli kapat",

@@ -4540,6 +4540,8 @@
   "server.hermes.modelGoneStays": "Hermes は {model} を使えなくなったため、このチャットは {running} のままです。このメッセージを消すには別のモデルを選んでください。",
   "server.hermes.modelGoneDefault": "Hermes は {model} を使えなくなったため、このチャットは Hermes の既定のモデルを使います。このメッセージを消すには別のモデルを選んでください。",
   "settings.simple.language.partial": "今のところ、アプリの一部だけが翻訳されています。",
+  "settings.simple.ai.more": "その他の AI",
+  "settings.simple.ai.more.hint": "{names} など",
   "settings.simple.ai.custom": "自分のサーバーを追加",
   "settings.simple.ai.custom.hint": "自分で動かしている、または借りているモデルサーバー",
   "botPanel.closePanel": "パネルを閉じる",

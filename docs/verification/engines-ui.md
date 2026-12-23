@@ -26,7 +26,7 @@ recreating a removed fixture directory.
 
 1. Settings → Models lists the connected AIs under **Your AI**, each row opening
    that AI's own page. The others are cards under **Connect an AI**, with the ones
-   that have no card behind **More AI providers**; onboarding uses one compact
+   that have no card behind **Other AIs**; onboarding uses one compact
    list with status pills and collapsed setup rows. Both retain provider marks and
    the selected skin's colors. At 390px there is no horizontal page overflow, and
    onboarding Continue and Settings Close remain reachable while the list scrolls.

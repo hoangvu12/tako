@@ -2499,6 +2499,8 @@
   "server.hermes.modelGoneStays": "Hermes अब {model} नहीं चला सकता, इसलिए यह चैट {running} पर ही रहती है। यह संदेश हटाने के लिए कोई दूसरा मॉडल चुनें।",
   "server.hermes.modelGoneDefault": "Hermes अब {model} नहीं चला सकता, इसलिए यह चैट Hermes का डिफ़ॉल्ट मॉडल इस्तेमाल करती है। यह संदेश हटाने के लिए कोई दूसरा मॉडल चुनें।",
   "settings.simple.language.partial": "अभी ऐप का सिर्फ़ कुछ हिस्सा ही अनुवादित है।",
+  "settings.simple.ai.more": "अन्य AI",
+  "settings.simple.ai.more.hint": "जैसे {names}",
   "settings.simple.ai.custom": "अपना सर्वर जोड़ें",
   "settings.simple.ai.custom.hint": "एक मॉडल सर्वर जिसे आप चलाते हैं या किराए पर लेते हैं",
   "botPanel.closePanel": "पैनल बंद करें",

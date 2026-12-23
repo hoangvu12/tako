@@ -4518,6 +4518,8 @@
   "server.hermes.modelGoneStays": "Hermes nie może już uruchomić {model}, więc ten czat zostaje przy {running}. Wybierz inny model, aby ten komunikat zniknął.",
   "server.hermes.modelGoneDefault": "Hermes nie może już uruchomić {model}, więc ten czat używa domyślnego modelu Hermesa. Wybierz inny model, aby ten komunikat zniknął.",
   "settings.simple.language.partial": "Na razie przetłumaczona jest tylko część aplikacji.",
+  "settings.simple.ai.more": "Inne AI",
+  "settings.simple.ai.more.hint": "Na przykład {names}",
   "settings.simple.ai.custom": "Dodaj własny serwer",
   "settings.simple.ai.custom.hint": "Serwer modeli, który prowadzisz lub wynajmujesz",
   "botPanel.closePanel": "Zamknij panel",
