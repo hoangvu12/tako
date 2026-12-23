@@ -16,7 +16,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
-import { SettingsGroup } from "../SettingsPrimitives";
+import { SettingsGroup, SettingsRows } from "../SettingsPrimitives";
 import { ArtState } from "../ui/Art";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
 
@@ -289,7 +289,7 @@ export function StoragePane(): ReactNode {
     <>
       <AdminOnly note="settings.adminOnly.storage"><BotFilesPage /></AdminOnly>
       <SettingsGroup label={t("settings.attachments.title")} block="attachments">
-        <AttachmentStorageSettings />
+        <SettingsRows><AttachmentStorageSettings /></SettingsRows>
       </SettingsGroup>
     </>
   );

@@ -3967,6 +3967,7 @@
   "botAccess.cloud.serverSave": "Kaydet",
   "botPanel.backups.useAutomatic": "Otomatik yedekleri kullan",
   "whatsNew.loadFailed": "Notlar yüklenemedi",
+  "settings.advancedTab.group.developer.hint": "Neyin ters gittiğini bulmak için. Nadiren gerekir.",
   "botPanel.folder.chats": "Yeni sohbetler ve hâlâ özel klasöründe olan sohbetler için.",
   "botPanel.where.auto": "{name} her görev için doğru yeri seçer",
   "botPanel.where.local": "Uygulamalarınız, dosyalarınız ve ekranınız, tam burada",

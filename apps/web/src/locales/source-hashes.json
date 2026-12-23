@@ -5193,7 +5193,6 @@
       "settings.w6.phone.tailscale": "88d90e2eef3374ce1a7b5e7fbd3b1159364b26a8ceb2493d6e546d4444b03cda",
       "settings.w6.phone.check": "9d60841e0a7891df0fd55b24d5c883a5d92ae544808675c2ec84537c12589c49",
       "settings.w6.apps.title": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
-      "settings.w6.data.title": "1e508fcd84a7f99083e69cf195c701163d59a19a32204e832310e294fddd75d8",
       "settings.usage.footnote": "0d1a1d0935f7b75ef95f25548453f19965c45c21dabc8085a9c76c3aa125c8ac",
       "settings.usage.empty.title": "010ce29a0383f2ec4fa894021b91039553c5f2796a676d79393a1665d33258ab",
       "settings.usage.empty.subtitle": "4ffab2a0f0c78b94198a5a25c9e828fc07c2531aa29f888cfbdf9dd781aa3768",
@@ -5339,12 +5338,10 @@
       "settings.hint.elsewhere": "bcca66f0805ea14e2432839189796952118221a1d1b4b1481c7802c5c31765e3",
       "settings.hint.archived": "2c915ab2e83305087b3cc2f62acb75fdda0ba44007704d4831fd2dc0a615ec66",
       "settings.hint.appsPage": "94138770d59ad07138bbbc1af03b8df718e5565b2669459d701bcc59839dcc0e",
-      "settings.hint.data": "2c25efd157b5ca663aae5987a2002b1e37980f3e2a0df0747467e51fbe6433fe",
       "settings.hint.apps": "d0845c61f3ce5498eca24328f246a088126b07d1431e6ebc2c1a9f8aedd1fafc",
       "settings.hint.mcp": "955079a935a8050fb729ba0e6c673a0376b4226425d9184137645acc23c02ac0",
       "settings.hint.skills": "f6f2364a04a69d1ae8443fece2e8411babae600f2730eb0a31d22d25bf4916b4",
       "settings.hint.breakdown": "cd02899f5f608c6c363d2afd7581a229aec6e39e7a3d9e9babcfbb3581092986",
-      "settings.hint.attachments": "a3c0e41d6c5c55d3d3e16bd00e95f45b1a5507d9168d2332ca0b0a131c3cd782",
       "settings.hint.threadCleanup": "7b396c84c33b9d947916e2630e5046cac3cb47c89a56f3df4e774d51ebb5ebcc",
       "settings.hint.backups": "e92f2d657dec18670f91b4f03f779add120bbb069708124b59f7ea39b8a9d559",
       "settings.hint.recovery": "09b9d4f29df496d91d923288cad872c3e795e857fd2da14a6d200d2293154d58",
@@ -6246,12 +6243,10 @@
       "settings.docs.bring": "c67de83740ce88468490406b4a38fad6e940cfc837eaf2e82884aa25c83ce05e",
       "settings.docs.advanced": "9f088dbebd6c3c70a5ddbc2c943b11e4ca9acea5757b0b4f2b32479f0dbb747e",
       "settings.docs.advancedHint": "5abad59ecbff362d34e9c496f0cf99a764c75d1ce17501c10ee095096786f4e7",
-      "settings.docs.computers": "440dda4a9fccf7686f7b645caf87da9241f03c04bdc38af6a1e87ae03050c404",
       "settings.docs.elsewhere": "7f4e000b637ac86372f14a7f18e92350f1d87c1e7cb7302d47960ef1842d183c",
       "settings.docs.everythingElse": "cd6c5f59d15c09f42e1ee255d96ae1f7ed672eeac71f1e352432c96512b5584c",
       "settings.docs.appsTools": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
       "settings.docs.usageMore": "05c8bab2b9e7860f8ccd614a57b90a094305708429558cadf51401a64adb1bbf",
-      "settings.docs.yourData": "ee5ef73aae180f3e3b67330d9848af25609b8313c9c39703982044e70bc39081",
       "settings.docs.experimental": "b5b0de0696896256f94be282636e5385d78bafcbfc2e3206b1aa8182af919551",
       "settings.docs.theme.hint": "cd429f9b2c9cc39921181ddd60217d1acaaa550b34d884e823cdea020fea58a3",
       "settings.docs.accent.hint": "ebf1185a9aeef70e264f3e057449a0afbe0e0794b6a26bbd8e914a51383c5c3f",
@@ -7384,7 +7379,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -12592,7 +12588,6 @@
       "settings.w6.phone.tailscale": "88d90e2eef3374ce1a7b5e7fbd3b1159364b26a8ceb2493d6e546d4444b03cda",
       "settings.w6.phone.check": "9d60841e0a7891df0fd55b24d5c883a5d92ae544808675c2ec84537c12589c49",
       "settings.w6.apps.title": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
-      "settings.w6.data.title": "1e508fcd84a7f99083e69cf195c701163d59a19a32204e832310e294fddd75d8",
       "settings.usage.footnote": "0d1a1d0935f7b75ef95f25548453f19965c45c21dabc8085a9c76c3aa125c8ac",
       "settings.usage.empty.title": "010ce29a0383f2ec4fa894021b91039553c5f2796a676d79393a1665d33258ab",
       "settings.usage.empty.subtitle": "4ffab2a0f0c78b94198a5a25c9e828fc07c2531aa29f888cfbdf9dd781aa3768",
@@ -12738,12 +12733,10 @@
       "settings.hint.elsewhere": "bcca66f0805ea14e2432839189796952118221a1d1b4b1481c7802c5c31765e3",
       "settings.hint.archived": "2c915ab2e83305087b3cc2f62acb75fdda0ba44007704d4831fd2dc0a615ec66",
       "settings.hint.appsPage": "94138770d59ad07138bbbc1af03b8df718e5565b2669459d701bcc59839dcc0e",
-      "settings.hint.data": "2c25efd157b5ca663aae5987a2002b1e37980f3e2a0df0747467e51fbe6433fe",
       "settings.hint.apps": "d0845c61f3ce5498eca24328f246a088126b07d1431e6ebc2c1a9f8aedd1fafc",
       "settings.hint.mcp": "955079a935a8050fb729ba0e6c673a0376b4226425d9184137645acc23c02ac0",
       "settings.hint.skills": "f6f2364a04a69d1ae8443fece2e8411babae600f2730eb0a31d22d25bf4916b4",
       "settings.hint.breakdown": "cd02899f5f608c6c363d2afd7581a229aec6e39e7a3d9e9babcfbb3581092986",
-      "settings.hint.attachments": "a3c0e41d6c5c55d3d3e16bd00e95f45b1a5507d9168d2332ca0b0a131c3cd782",
       "settings.hint.threadCleanup": "7b396c84c33b9d947916e2630e5046cac3cb47c89a56f3df4e774d51ebb5ebcc",
       "settings.hint.backups": "e92f2d657dec18670f91b4f03f779add120bbb069708124b59f7ea39b8a9d559",
       "settings.hint.recovery": "09b9d4f29df496d91d923288cad872c3e795e857fd2da14a6d200d2293154d58",
@@ -13671,12 +13664,10 @@
       "settings.docs.bring": "c67de83740ce88468490406b4a38fad6e940cfc837eaf2e82884aa25c83ce05e",
       "settings.docs.advanced": "9f088dbebd6c3c70a5ddbc2c943b11e4ca9acea5757b0b4f2b32479f0dbb747e",
       "settings.docs.advancedHint": "5abad59ecbff362d34e9c496f0cf99a764c75d1ce17501c10ee095096786f4e7",
-      "settings.docs.computers": "440dda4a9fccf7686f7b645caf87da9241f03c04bdc38af6a1e87ae03050c404",
       "settings.docs.elsewhere": "7f4e000b637ac86372f14a7f18e92350f1d87c1e7cb7302d47960ef1842d183c",
       "settings.docs.everythingElse": "cd6c5f59d15c09f42e1ee255d96ae1f7ed672eeac71f1e352432c96512b5584c",
       "settings.docs.appsTools": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
       "settings.docs.usageMore": "05c8bab2b9e7860f8ccd614a57b90a094305708429558cadf51401a64adb1bbf",
-      "settings.docs.yourData": "ee5ef73aae180f3e3b67330d9848af25609b8313c9c39703982044e70bc39081",
       "settings.docs.experimental": "b5b0de0696896256f94be282636e5385d78bafcbfc2e3206b1aa8182af919551",
       "settings.docs.theme.hint": "cd429f9b2c9cc39921181ddd60217d1acaaa550b34d884e823cdea020fea58a3",
       "settings.docs.accent.hint": "ebf1185a9aeef70e264f3e057449a0afbe0e0794b6a26bbd8e914a51383c5c3f",
@@ -14667,7 +14658,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17253,7 +17245,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -19838,7 +19831,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -24437,7 +24431,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -29182,7 +29177,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -34232,7 +34228,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -38953,7 +38950,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -43573,7 +43571,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -48301,7 +48300,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -52279,7 +52279,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -55127,7 +55128,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -59105,7 +59107,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -64262,7 +64265,6 @@
       "settings.docs.advancedHint": "5abad59ecbff362d34e9c496f0cf99a764c75d1ce17501c10ee095096786f4e7",
       "settings.docs.appsTools": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
       "settings.docs.bring": "c67de83740ce88468490406b4a38fad6e940cfc837eaf2e82884aa25c83ce05e",
-      "settings.docs.computers": "440dda4a9fccf7686f7b645caf87da9241f03c04bdc38af6a1e87ae03050c404",
       "settings.docs.elsewhere": "7f4e000b637ac86372f14a7f18e92350f1d87c1e7cb7302d47960ef1842d183c",
       "settings.docs.everythingElse": "cd6c5f59d15c09f42e1ee255d96ae1f7ed672eeac71f1e352432c96512b5584c",
       "settings.docs.experimental": "b5b0de0696896256f94be282636e5385d78bafcbfc2e3206b1aa8182af919551",
@@ -64306,7 +64308,6 @@
       "settings.docs.ws.thisMac": "169dffb408763d4d996ce79993aea58bd93f85162ebc744a7c76c6f7642dc963",
       "settings.docs.ws.title": "5f40f7b0d2b562b4b5f19e0c4b315347ec938cc90bd47cce5331c19ee724e15d",
       "settings.docs.you": "08b041935798fbf6fd6ff51099ffedb140a475889986d14f5559ff8e7fc571dd",
-      "settings.docs.yourData": "ee5ef73aae180f3e3b67330d9848af25609b8313c9c39703982044e70bc39081",
       "settings.elsewhere.code": "70eaa2f7a48999cef5ad2b1797c4978fe913ce04ddfbabfd40c10a156cbfa649",
       "settings.elsewhere.codeHint": "2e875aa1daeda00e6100b97c6a54557b4d76d08af7bff9c491c43ef6e1190499",
       "settings.elsewhere.codeLive": "cd047baeb0bef3be78f6c6bdcbd2cc37878637dd3a753ab4a806c03f129a6cde",
@@ -64325,10 +64326,8 @@
       "settings.hint.apps": "d0845c61f3ce5498eca24328f246a088126b07d1431e6ebc2c1a9f8aedd1fafc",
       "settings.hint.appsPage": "94138770d59ad07138bbbc1af03b8df718e5565b2669459d701bcc59839dcc0e",
       "settings.hint.archived": "2c915ab2e83305087b3cc2f62acb75fdda0ba44007704d4831fd2dc0a615ec66",
-      "settings.hint.attachments": "a3c0e41d6c5c55d3d3e16bd00e95f45b1a5507d9168d2332ca0b0a131c3cd782",
       "settings.hint.backups": "e92f2d657dec18670f91b4f03f779add120bbb069708124b59f7ea39b8a9d559",
       "settings.hint.breakdown": "cd02899f5f608c6c363d2afd7581a229aec6e39e7a3d9e9babcfbb3581092986",
-      "settings.hint.data": "2c25efd157b5ca663aae5987a2002b1e37980f3e2a0df0747467e51fbe6433fe",
       "settings.hint.diagnostics": "b60fa599575645c8beefb379390f57ada9de5e89374f529ccb1627c682f371a1",
       "settings.hint.elsewhere": "bcca66f0805ea14e2432839189796952118221a1d1b4b1481c7802c5c31765e3",
       "settings.hint.experimental": "5855a90fac348c769996ab119d93222ef1643f8ed8f36788459ef93dbdf9c56a",
@@ -64489,7 +64488,6 @@
       "settings.voice.whisperModel": "9e7418825433948e129295355581aca86f58c2a4bc80d7b0d07cf581cf61a77b",
       "settings.voice.wispr": "1e7a3b50024828e9bb98dff5617ca0b8f1e0207e33bee4c186082ac28b4883f0",
       "settings.w6.apps.title": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
-      "settings.w6.data.title": "1e508fcd84a7f99083e69cf195c701163d59a19a32204e832310e294fddd75d8",
       "settings.w6.group.aboutYou": "428f4d00b7fff988d67562877fca368cfe17bca6bec8b0995d8b2bfba1b91e30",
       "settings.w6.group.help": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
       "settings.w6.mcp.edit": "464c4ffd019e1e9691dcf0537c797353ef2b1c1d4833d3d463e5b74ae4547344",
@@ -64917,7 +64915,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -68771,7 +68770,6 @@
       "settings.docs.advancedHint": "5abad59ecbff362d34e9c496f0cf99a764c75d1ce17501c10ee095096786f4e7",
       "settings.docs.appsTools": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
       "settings.docs.bring": "c67de83740ce88468490406b4a38fad6e940cfc837eaf2e82884aa25c83ce05e",
-      "settings.docs.computers": "440dda4a9fccf7686f7b645caf87da9241f03c04bdc38af6a1e87ae03050c404",
       "settings.docs.elsewhere": "7f4e000b637ac86372f14a7f18e92350f1d87c1e7cb7302d47960ef1842d183c",
       "settings.docs.everythingElse": "cd6c5f59d15c09f42e1ee255d96ae1f7ed672eeac71f1e352432c96512b5584c",
       "settings.docs.experimental": "b5b0de0696896256f94be282636e5385d78bafcbfc2e3206b1aa8182af919551",
@@ -68815,7 +68813,6 @@
       "settings.docs.ws.thisMac": "169dffb408763d4d996ce79993aea58bd93f85162ebc744a7c76c6f7642dc963",
       "settings.docs.ws.title": "5f40f7b0d2b562b4b5f19e0c4b315347ec938cc90bd47cce5331c19ee724e15d",
       "settings.docs.you": "08b041935798fbf6fd6ff51099ffedb140a475889986d14f5559ff8e7fc571dd",
-      "settings.docs.yourData": "ee5ef73aae180f3e3b67330d9848af25609b8313c9c39703982044e70bc39081",
       "settings.elsewhere.code": "70eaa2f7a48999cef5ad2b1797c4978fe913ce04ddfbabfd40c10a156cbfa649",
       "settings.elsewhere.codeHint": "2e875aa1daeda00e6100b97c6a54557b4d76d08af7bff9c491c43ef6e1190499",
       "settings.elsewhere.codeLive": "cd047baeb0bef3be78f6c6bdcbd2cc37878637dd3a753ab4a806c03f129a6cde",
@@ -68844,10 +68841,8 @@
       "settings.hint.apps": "d0845c61f3ce5498eca24328f246a088126b07d1431e6ebc2c1a9f8aedd1fafc",
       "settings.hint.appsPage": "94138770d59ad07138bbbc1af03b8df718e5565b2669459d701bcc59839dcc0e",
       "settings.hint.archived": "2c915ab2e83305087b3cc2f62acb75fdda0ba44007704d4831fd2dc0a615ec66",
-      "settings.hint.attachments": "a3c0e41d6c5c55d3d3e16bd00e95f45b1a5507d9168d2332ca0b0a131c3cd782",
       "settings.hint.backups": "e92f2d657dec18670f91b4f03f779add120bbb069708124b59f7ea39b8a9d559",
       "settings.hint.breakdown": "cd02899f5f608c6c363d2afd7581a229aec6e39e7a3d9e9babcfbb3581092986",
-      "settings.hint.data": "2c25efd157b5ca663aae5987a2002b1e37980f3e2a0df0747467e51fbe6433fe",
       "settings.hint.diagnostics": "b60fa599575645c8beefb379390f57ada9de5e89374f529ccb1627c682f371a1",
       "settings.hint.elsewhere": "bcca66f0805ea14e2432839189796952118221a1d1b4b1481c7802c5c31765e3",
       "settings.hint.experimental": "5855a90fac348c769996ab119d93222ef1643f8ed8f36788459ef93dbdf9c56a",
@@ -69209,7 +69204,6 @@
       "settings.voice.whisperModel": "9e7418825433948e129295355581aca86f58c2a4bc80d7b0d07cf581cf61a77b",
       "settings.voice.wispr": "1e7a3b50024828e9bb98dff5617ca0b8f1e0207e33bee4c186082ac28b4883f0",
       "settings.w6.apps.title": "c80fdc77d5ef4ea97e66f50f72428d1566ff235d66c1b7634d9d34b71c1ea349",
-      "settings.w6.data.title": "1e508fcd84a7f99083e69cf195c701163d59a19a32204e832310e294fddd75d8",
       "settings.w6.group.aboutYou": "428f4d00b7fff988d67562877fca368cfe17bca6bec8b0995d8b2bfba1b91e30",
       "settings.w6.group.help": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
       "settings.w6.mcp.edit": "464c4ffd019e1e9691dcf0537c797353ef2b1c1d4833d3d463e5b74ae4547344",
@@ -69616,7 +69610,8 @@
       "remote.client.pair": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "remote.client.restartNote": "238b62399b5f07d3d2250afd0335ae84ee20b602c9d4e6d79a6064d3a008799e",
       "remote.client.companion.address": "f23d63ea791339ea5c7601df2e496f3497caab32aec12fa53d0f857e17faddc2",
-      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec"
+      "remote.client.companion.code": "3bcb66ee1a6feaf534fb1d0150dd2d44d22025516cfd17b7dd0dbf3b5330a5ec",
+      "settings.advancedTab.group.developer.hint": "981303174e36aa5a5d89088cc0d90a24090d7462d4d66b3e4ceac2c624eb0d6b"
     }
   }
 }

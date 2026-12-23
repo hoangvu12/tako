@@ -4723,6 +4723,7 @@
   "botAccess.cloud.serverNoDefault": "Введите SSH-псевдоним из вашей конфигурации SSH. Его использует только этот бот.",
   "botPanel.backups.useAutomatic": "Выбирать запасные ИИ автоматически",
   "whatsNew.loadFailed": "Не удалось загрузить список изменений",
+  "settings.advancedTab.group.developer.hint": "Чтобы понять, что пошло не так. Нужно редко.",
   "botPanel.sheet.researchOnlyX": "Без ключа treg работает только X",
   "botPanel.approval.newChats": "Только для новых чатов."
 }

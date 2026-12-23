@@ -417,8 +417,8 @@ computer?** flow above, and its bots stay where they are. Both sides need this
 release: an older server says to update it first.
 
 To move by hand instead, export a backup from this computer in **Settings →
-Backups → Export backup**, then import it on the server in **Settings → Backups
-→ Import backup**. API keys, engine sign-ins and paired devices stay where they
+Advanced → Backups → Export full backup**, then import it on the server in
+**Settings → Advanced → Backups → Import backup**. API keys, engine sign-ins and paired devices stay where they
 are on both sides; routines arrive paused. An older desktop app's **Copy this
 computer here** is answered with "Update dusk bot to bring your bots here by
 itself."

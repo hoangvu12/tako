@@ -5045,6 +5045,7 @@
   "botAccess.cloud.serverNoDefault": "SSH 설정에 있는 SSH 별칭을 입력하세요. 이 봇만 사용해요.",
   "botPanel.backups.useAutomatic": "자동 백업 사용",
   "whatsNew.loadFailed": "새 소식을 불러오지 못했어요",
+  "settings.advancedTab.group.developer.hint": "무엇이 잘못됐는지 알아볼 때 써요. 거의 필요 없어요.",
   "botPanel.sheet.researchOnlyX": "treg 키가 없으면 X만 작동해요",
   "botPanel.approval.newChats": "새 채팅에만 적용돼요."
 }

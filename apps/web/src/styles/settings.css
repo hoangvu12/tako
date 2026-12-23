@@ -740,7 +740,7 @@
 }
 .settings-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
 /* the fold's own top padding is the gap under its button, so a closed fold leaves no space */
-:root .settings-dialog .settings-pane section[data-settings-block="advanced-fold"] { gap: 0; }
+:root .settings-dialog .settings-pane section:has(> .settings-fold) { gap: 0; }
 .settings-fold > * { min-height: 0; overflow: clip; overflow-clip-margin: 4px; }
 @media (prefers-reduced-motion: reduce) {
   .settings-fold { transition: opacity 180ms var(--dusk-ease-out); }

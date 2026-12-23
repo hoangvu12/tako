@@ -2575,6 +2575,7 @@
   "botAccess.cloud.serverSave": "Enregistrer",
   "botPanel.backups.useAutomatic": "Choisir les IA de secours automatiquement",
   "whatsNew.loadFailed": "Impossible de charger les notes",
+  "settings.advancedTab.group.developer.hint": "Pour comprendre ce qui a mal tourné. Rarement utile.",
   "botPanel.folder.chats": "Pour les nouvelles discussions et celles encore dans leur dossier privé.",
   "botPanel.where.auto": "{name} choisit le bon endroit pour chaque tâche",
   "botPanel.where.local": "Vos apps, vos fichiers et votre écran, ici même",

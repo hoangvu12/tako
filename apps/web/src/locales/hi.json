@@ -2574,6 +2574,7 @@
   "botAccess.cloud.serverSave": "सहेजें",
   "botPanel.backups.useAutomatic": "अपने-आप वाले बैकअप इस्तेमाल करें",
   "whatsNew.loadFailed": "नोट्स लोड नहीं हो सके",
+  "settings.advancedTab.group.developer.hint": "यह जानने के लिए कि क्या गड़बड़ हुई। इसकी ज़रूरत कम ही पड़ती है।",
   "botPanel.folder.chats": "नई चैट और उन चैट के लिए जो अभी अपने निजी फ़ोल्डर में हैं।",
   "botPanel.where.auto": "{name} हर काम के लिए सही जगह चुनता है",
   "botPanel.where.local": "आपके ऐप्स, फ़ाइलें और स्क्रीन, यहीं",

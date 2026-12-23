@@ -4740,6 +4740,7 @@
   "botAccess.cloud.serverNoDefault": "SSH 設定にある SSH エイリアスを入力してください。このボットだけが使います。",
   "botPanel.backups.useAutomatic": "予備の AI を自動で選ぶ",
   "whatsNew.loadFailed": "更新内容を読み込めませんでした",
+  "settings.advancedTab.group.developer.hint": "うまくいかなかった原因を調べるためのものです。ほとんど必要ありません。",
   "botPanel.sheet.researchOnlyX": "tregのキーがないと、使えるのはXだけです",
   "botPanel.approval.newChats": "新しいチャットだけに適用されます。"
 }

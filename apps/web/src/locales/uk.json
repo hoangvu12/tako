@@ -2837,6 +2837,7 @@
   "botAccess.cloud.serverSave": "Зберегти",
   "botPanel.backups.useAutomatic": "Вибирати запасні ШІ автоматично",
   "whatsNew.loadFailed": "Не вдалося завантажити список змін",
+  "settings.advancedTab.group.developer.hint": "Щоб зрозуміти, що пішло не так. Потрібно рідко.",
   "botPanel.folder.chats": "Для нових чатів і тих, що досі у своїй приватній папці.",
   "botPanel.where.auto": "{name} вибирає відповідне місце для кожного завдання",
   "botPanel.where.local": "Ваші застосунки, файли й екран просто тут",

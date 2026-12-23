@@ -4594,6 +4594,7 @@
   "botAccess.cloud.serverNoDefault": "Scrivi un alias SSH della tua configurazione SSH. Lo usa solo questo bot.",
   "botPanel.backups.useAutomatic": "Usa i backup automatici",
   "whatsNew.loadFailed": "Impossibile caricare le note",
+  "settings.advancedTab.group.developer.hint": "Per capire cosa è andato storto. Serve di rado.",
   "botPanel.sheet.researchOnlyX": "Senza una chiave treg funziona solo X",
   "botPanel.approval.newChats": "Solo per le nuove chat."
 }

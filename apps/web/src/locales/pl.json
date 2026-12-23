@@ -4716,6 +4716,7 @@
   "botAccess.cloud.serverNoDefault": "Wpisz alias SSH ze swojej konfiguracji SSH. Używa go tylko ten bot.",
   "botPanel.backups.useAutomatic": "Wybieraj zapasowe AI automatycznie",
   "whatsNew.loadFailed": "Nie udało się wczytać informacji o zmianach",
+  "settings.advancedTab.group.developer.hint": "Aby sprawdzić, co poszło nie tak. Rzadko potrzebne.",
   "botPanel.sheet.researchOnlyX": "Bez klucza treg działa tylko X",
   "botPanel.approval.newChats": "Tylko dla nowych czatów."
 }

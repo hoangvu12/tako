@@ -4609,6 +4609,7 @@
   "botAccess.cloud.serverSave": "Salvar",
   "botPanel.backups.useAutomatic": "Usar backups automáticos",
   "whatsNew.loadFailed": "Não foi possível carregar as novidades",
+  "settings.advancedTab.group.developer.hint": "Para descobrir o que deu errado. Raramente necessário.",
   "botPanel.folder.chats": "Para novos chats e os que ainda estão na pasta privada.",
   "botPanel.where.auto": "{name} escolhe o lugar certo para cada tarefa",
   "botPanel.where.local": "Seus apps, arquivos e tela, aqui mesmo",

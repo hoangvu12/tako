@@ -26,6 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.clearAllMocks(); document.body.innerHTML = ""; });
 
+const developer = () => [...document.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")].find((button) => button.textContent?.startsWith("Developer"))!;
 const master = () => document.querySelector<HTMLButtonElement>('[data-advanced-switch="advancedMode"]')!;
 
 it("says so when the place's server keeps the top switch off instead of leaving it off without a word", async () => {
@@ -50,6 +51,16 @@ it("turns the top switch on with no message when the server keeps it", async () 
 
   expect(fixture.dispatch).toHaveBeenCalledWith({ type: "configStatus", config: expect.objectContaining({ features: expect.objectContaining({ advancedMode: true, advancedSteps: true }) }) });
   expect(document.querySelector("[role=alert]")).toBeNull();
+});
+
+it("keeps the developer switches folded away until Developer is pressed", async () => {
+  fixture.config = { features: { advancedMode: false } } as unknown as ConfigStatus;
+  await act(async () => { root.render(createElement(AdvancedSwitches)); });
+  const reachable = () => ["advancedTrace", "advancedTurnTiming", "acpPlanLines"].filter((key) => !document.querySelector(`[data-advanced-switch="${key}"]`)!.closest("[inert]"));
+  expect(reachable()).toEqual([]);
+  expect(developer().getAttribute("aria-expanded")).toBe("false");
+  await act(async () => { developer().click(); });
+  expect(reachable()).toEqual(["advancedTrace", "advancedTurnTiming", "acpPlanLines"]);
 });
 
 it("the phone's Advanced page says the same on a place whose server is older", async () => {

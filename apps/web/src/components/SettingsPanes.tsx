@@ -48,7 +48,7 @@ import { ProviderSummary } from "./usage/ProviderSummary";
 import { UsageDisplayRow } from "./usage/UsageDisplayRow";
 import { UsageGraph } from "./usage/UsageGraph";
 import { ProfileDialog } from "./ProfileSettings";
-import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
+import { SettingRow, SettingsFold, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsSelect } from "./SettingsSelect";
 import { personFace, ProfileFace, profileInitials, useServerUpdateItem } from "./SidebarProfileMenu";
@@ -193,27 +193,6 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
   );
 }
 
-/** The rarely needed rows, folded away under a quiet "advanced" line at the end of a pane. */
-export function AdvancedFold({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section data-settings-block="advanced-fold" className="flex flex-col">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
-        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-        <span className="min-w-0 flex-1">
-          <span data-row-title="" className="block text-ink">{t("settings.docs.advanced")}</span>
-          <span data-row-hint="" className="block text-ink-secondary">{t("settings.docs.advancedHint")}</span>
-        </span>
-        <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
-      </button>
-      {/* the rows open as Connect apps' folds do: the height and a fade together, so the pane never jumps */}
-      <div className="settings-fold" data-open={open ? "" : undefined} inert={!open}>
-        <div id={id} className="flex flex-col gap-6 pt-1.5">{children}</div>
-      </div>
-    </section>
-  );
-}
-
 /** Grok's Import row: what it brings and Start Import, which opens the import page. */
 function ImportRow() {
   const sub = useSubPage();
@@ -254,7 +233,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
       <DevicesGroup />
       <HomeGroup />
       <ComputersGroup />
-      <AdvancedFold open={more} onToggle={() => setMore(!more)}>
+      <SettingsFold title={t("settings.docs.advanced")} hint={t("settings.docs.advancedHint")} open={more} onToggle={() => setMore(!more)}>
         {has("computer") && elsewhere && (
           <SettingsRows>
             <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />
@@ -270,7 +249,7 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
             </SettingsRows>
           </SettingsGroup>
         )}
-      </AdvancedFold>
+      </SettingsFold>
     </>
   );
 }

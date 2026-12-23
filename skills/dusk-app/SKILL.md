@@ -23,8 +23,9 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 - "Vault": "New item" > "Add login" / "1Password"; "Copy to…".
 - "Models": "Connect an AI"; "Your AI" (sign in, "Disconnect"); "Add a custom provider"; "More" > "API keys"; "Model for new bots".
 - "Usage": "Show usage as", "Usage breakdown".
+- "Storage": each bot's files > "Clean up"; "Clear attachments".
 - "Updates": "Check for updates", "Move to Applications" (web: "Reload"); "Help" > "Diagnostics" > "Export diagnostics…", "Open logs folder", "Export usage log…".
-- "Advanced" > "Apps and tools" ("MCP servers", "Skills"), "Storage and backups" ("Clear attachments", "Export full backup", "Import backup"), "Archived bots" > "Restore".
+- "Advanced" > "Apps and tools" ("MCP servers", "Skills"), "Backups" ("Export full backup", "Import backup"), "Developer" ("View trace", "Turn timing", "Agent plans as steps"), "Archived bots" > "Restore".
 
 ## Desktop, web, phone
 - Desktop only: the place switcher atop the sidebar, "Diagnostics", "Copy to…", "Connect from elsewhere".

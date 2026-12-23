@@ -3967,6 +3967,7 @@
   "botAccess.cloud.serverSave": "Lưu",
   "botPanel.backups.useAutomatic": "Dùng AI dự phòng tự động",
   "whatsNew.loadFailed": "Không tải được ghi chú",
+  "settings.advancedTab.group.developer.hint": "Để tìm hiểu điều gì đã trục trặc. Hiếm khi cần đến.",
   "botPanel.folder.chats": "Cho cuộc trò chuyện mới và cuộc trò chuyện vẫn ở thư mục riêng.",
   "botPanel.where.auto": "{name} chọn nơi phù hợp cho từng việc",
   "botPanel.where.local": "Ứng dụng, tệp và màn hình của bạn, ngay tại đây",
