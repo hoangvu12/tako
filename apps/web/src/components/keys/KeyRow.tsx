@@ -12,7 +12,7 @@ import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 import { keyCheckView, keyWorks, type KeyCheckAnswer } from "./key-check-view";
 import { KeyCheckNote } from "./KeyCheckNote";
 import { FormDialog } from "../ListRows";
-import { fieldLabelCls, smallButtonCls } from "../ui/GrokDialog";
+import { fieldLabelCls, rowButtonCls } from "../ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 import { useAskOnBotDevice } from "../AskConfirm";
 
@@ -545,10 +545,10 @@ export function KeyRow({
       <KeyPlainRow {...attributes} titleId={titleId} className={className} mark={<KeyMarkIcon entry={row} />} title={name}
         hint={<span aria-live="polite">{purposeLine ?? stateLine}</span>} value={purposeLine ? stateLine : undefined}
         actions={<>
-          <button ref={replaceRef} type="button" {...(saved.configured ? { "data-key-replace": "" } : { "data-key-add": "" })} className={smallButtonCls}
+          <button ref={replaceRef} type="button" {...(saved.configured ? { "data-key-replace": "" } : { "data-key-add": "" })} className={rowButtonCls}
             disabled={busy !== null && !dialog} onClick={openDialog} aria-label={`${action}: ${name}`}>{action}</button>
           {saved.configured && !pointer && (
-            <button type="button" data-key-remove className={smallButtonCls} disabled={busy !== null} onClick={() => void remove()} aria-label={`${t("keys.row.remove")}: ${name}`}>{t("keys.row.remove")}</button>
+            <button type="button" data-key-remove className={rowButtonCls} disabled={busy !== null} onClick={() => void remove()} aria-label={`${t("keys.row.remove")}: ${name}`}>{t("keys.row.remove")}</button>
           )}
         </>}
       >

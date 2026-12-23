@@ -17,9 +17,8 @@ import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
 import "../../styles/settings.css";
 
 const buttonBase = "dusk-press inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-[9999px] font-normal outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default";
-const sizeMd = "h-8 px-3 text-[14px] leading-5 tracking-[0.01em]";
-const sizeRow = "h-[30px] px-3 text-[13px] leading-[18px] tracking-[0.195px]";
-const sizeSm = "h-6 px-2 text-[12px] leading-4 tracking-[0.01em]";
+const sizeMd = "h-8 px-3 text-[13px] leading-[18px]";
+const sizeRow = "h-7 px-3 text-[13px] leading-[18px]";
 const primaryTone = "bg-ink text-app enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))] disabled:bg-ink/15 disabled:text-ink/30";
 const secondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
@@ -28,28 +27,24 @@ const dangerTone = "bg-danger text-danger-ink shadow-none enabled:hover:bg-[colo
 /** A kit dialog's secondary (a confirm's Cancel): the same ink/6 fill on a firmer 0.5px ink/15 inset. */
 const kitSecondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
-/** Grok's 32px kit buttons: a confirm's Cancel and Delete, a pane's Save. */
+/** 32px: at the foot of a window, or beside a field. */
 export const mdPrimaryCls = cn(buttonBase, sizeMd, primaryTone);
 export const mdSecondaryCls = cn(buttonBase, sizeMd, secondaryTone);
 export const mdDangerCls = cn(buttonBase, sizeMd, dangerTone);
 export const confirmCancelCls = cn(buttonBase, sizeMd, kitSecondaryTone);
+/** 28px: in a row. */
 export const rowButtonCls = cn(buttonBase, sizeRow, secondaryTone);
-/** Settings' own 30px pill beside a row: the quiet fill, the ink one, the red one. */
 export const rowPrimaryCls = cn(buttonBase, sizeRow, primaryTone);
-export const rowDangerCls = cn(buttonBase, sizeRow, "bg-[#e72e3b] text-white enabled:hover:bg-[#c82532] disabled:opacity-50");
-export const smallButtonCls = cn(buttonBase, sizeSm, secondaryTone);
 
 export const rowTitleCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink";
 export const rowHintCls = "text-[13px] leading-[18px] tracking-[-0.08px] text-ink-secondary";
 export const footnoteCls = "m-0 pl-2 text-[12px] leading-4 tracking-[0.01em] text-ink/56";
 export const listCardCls = "flex flex-col rounded-[14px] bg-ink/[0.0275] p-1";
-/** A text field: Grok's 32px box at 10px corners, borderless like the composer, a soft ink/4 fill that deepens to ink/7
- * on focus (with the caret, the focus cue), no ring. */
-export const textFieldCls = "block h-8 w-full min-w-0 rounded-[10px] border border-transparent bg-transparent px-[9px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
+export const textFieldCls = "block h-8 w-full min-w-0 rounded-[10px] border border-transparent bg-ink/[0.08] px-[9px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none placeholder:text-ink/40 disabled:opacity-50";
 /** The same field grown into a few lines. */
-export const textAreaCls = "block w-full resize-none rounded-[10px] border border-transparent bg-transparent px-[9px] py-[7px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none [scrollbar-width:thin] placeholder:text-ink/40 disabled:opacity-50";
+export const textAreaCls = "block w-full resize-none rounded-[10px] border border-transparent bg-ink/[0.08] px-[9px] py-[7px] text-[13px] leading-[18px] tracking-[0.195px] text-ink outline-none [scrollbar-width:thin] placeholder:text-ink/40 disabled:opacity-50";
 /** A field's label, 4px over it; an "(Optional)" beside it reads ink/40. */
-export const fieldLabelCls = "px-3 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
+export const fieldLabelCls = "px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
 
 /** Grok's form dialog (New login), for a dialog that does not use GrokDialog itself: a white sheet on a 1px ink/12
  * edge at 14px corners, a 14/20 600 title beside a 24px close, a 16px-wide body and a borderless footer. */
@@ -57,7 +52,7 @@ export const formSheetCls = "relative flex max-h-[calc(100dvh-32px)] w-full flex
 export const formHeaderCls = "flex shrink-0 items-start gap-2 pb-1.5 pl-6 pr-3 pt-4";
 export const formTitleCls = "m-0 min-w-0 flex-1 truncate pl-2.5 pt-1.5 text-[15px] font-medium leading-[22px] tracking-[-0.006em] text-ink";
 export const formCloseCls = "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink/56 transition-[color,background-color] duration-150 ease-[ease] hover:bg-ink/[0.11] hover:text-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-export const formBodyCls = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-2 pt-2 [scrollbar-width:none]";
+export const formBodyCls = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-2 pt-2 [--row-x:10px] [scrollbar-width:none]";
 export const formFooterCls = "flex shrink-0 items-center justify-end gap-2 px-6 pb-5 pt-3";
 
 const FOCUSABLE = "button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";

@@ -18,7 +18,6 @@ import { aiTiles, type AiTileId } from "../onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "../onboarding/SignInPill";
 import { textFieldCls } from "../ui/GrokDialog";
 
-const FIELD = cn(textFieldCls, "bg-ink/[0.04]");
 
 const SIGN_IN_TILE: Partial<Record<string, AiTileId>> = { anthropic: "claude", openai: "chatgpt", google: "antigravity", xai: "grok" };
 
@@ -160,13 +159,13 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
       {(provider.fields ?? []).map((field) => (
         <FormField key={field.id} label={field.optional ? t("models.connect.optional", { label: field.label }) : field.label}>
           <input data-connect-field={field.id} value={fields[field.id] ?? ""} onChange={(event) => set(field.id, event.target.value)}
-            placeholder={field.placeholder} spellCheck={false} autoComplete="off" className={cn(FIELD, field.id !== "model" && "font-mono text-[12px] placeholder:font-sans")} />
+            placeholder={field.placeholder} spellCheck={false} autoComplete="off" className={cn(textFieldCls, field.id !== "model" && "font-mono text-[12px] placeholder:font-sans")} />
         </FormField>
       ))}
       {needsKey && keyed.length > 0 && (
         <FormField label={t("models.connect.keyName")}>
           <input data-connect-key-name value={name} onChange={(event) => setName(event.target.value)} maxLength={80}
-            placeholder={nameHint} spellCheck={false} autoComplete="off" className={FIELD} />
+            placeholder={nameHint} spellCheck={false} autoComplete="off" className={textFieldCls} />
         </FormField>
       )}
       {needsKey && (
@@ -179,7 +178,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
               setKey(pasted);
               void verify(fields, pasted);
             }}
-            placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" className={cn(FIELD, "font-mono text-[12px] placeholder:font-sans")} />
+            placeholder={provider.keyPlaceholder ?? "…"} spellCheck={false} autoComplete="off" className={cn(textFieldCls, "font-mono text-[12px] placeholder:font-sans")} />
         </FormField>
       )}
       <div className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] leading-4">

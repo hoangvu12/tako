@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { ChevronRight, Search } from "../../icons";
+import { ChevronRight } from "../../icons";
 import { useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { scrollParent, scrollWithin } from "@/lib/scroll-within";
 import { t } from "@/lib/i18n";
 import { Card as RowsCard, FormDialog } from "../ListRows";
-import { smallButtonCls } from "../ui/GrokDialog";
+import { rowButtonCls } from "../ui/GrokDialog";
+import { SearchField } from "../ui/SearchField";
 import { LiveProviderSettings } from "../LiveProviderSettings";
 import { BuiltInReplyWait, LmStudioServer, OtherOpenAiCompatServers } from "../OpenAiCompatServers";
 import { liveCallEnabled } from "@/lib/feature-flags";
@@ -51,7 +52,7 @@ function PanelRow({ entry }: { entry: KeyEntry }) {
   const action = saved.configured ? t("keys.row.change") : t("keys.row.setUp");
   return (
     <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name} hint={hint}
-      actions={<button type="button" data-key-open="" className={smallButtonCls} aria-label={`${action}: ${name}`} onClick={() => setOpen(true)}>{action}</button>}>
+      actions={<button type="button" data-key-open="" className={rowButtonCls} aria-label={`${action}: ${name}`} onClick={() => setOpen(true)}>{action}</button>}>
       <AnimatePresence>{open && (
         <FormDialog key="key-panel" data-panel-modal="key-panel" title={name} description={t(entry.purposeKey)} onClose={() => setOpen(false)}>
           <div data-key-dialog={entry.id} className="flex flex-col gap-2">{PANELS[entry.id]?.()}</div>
@@ -71,7 +72,7 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
     <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name}
       hint={saved.configured ? t("keys.connected") : entry.whereKey ? t(entry.whereKey) : undefined}
       actions={opens && (
-        <button type="button" data-key-open className={smallButtonCls} aria-label={`${t("keys.row.open")}: ${name}`}
+        <button type="button" data-key-open className={rowButtonCls} aria-label={`${t("keys.row.open")}: ${name}`}
           onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: opens })}>
           {t("keys.row.open")}
         </button>
@@ -173,26 +174,7 @@ export function KeysPage() {
 
   return (
     <div ref={pageRef} data-keys-page className="flex flex-col gap-2">
-      <div className="flex h-8 items-center gap-2 rounded-lg border border-transparent bg-transparent px-[9px]">
-        <Search size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-        <input
-          data-keys-search
-          type="text"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !query) return;
-            event.preventDefault();
-            event.stopPropagation();
-            setQuery("");
-          }}
-          placeholder={t("keys.search.placeholder")}
-          aria-label={t("keys.search.aria")}
-          autoComplete="off"
-          spellCheck={false}
-          className="w-full min-w-0 bg-transparent text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
-        />
-      </div>
+      <SearchField data-keys-search value={query} onChange={setQuery} label={t("keys.search.aria")} placeholder={t("keys.search.placeholder")} />
       {sections.length === 0 ? (
         <p data-keys-empty className="px-3.5 text-[13px] leading-[18px] text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
       ) : <div className={SIMPLE_CARD}>{sections.map(({ id, rows: sectionRows }) => (

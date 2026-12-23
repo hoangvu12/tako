@@ -197,7 +197,7 @@ export function WorkspaceBackupSettings() {
       <AnimatePresence>{preview && <FormDialog key="backup-restore" data-panel-modal="backup-restore" title={t("backup.preview")} description={t("backup.replaceWarning")} width={460}
         saveLabel={busy === "restore" ? t("backup.restoring") : t("backup.replace")} canSave={confirmation === "REPLACE"} busy={busy !== null} error={error ?? undefined}
         onSave={restoreBackup} onClose={closeImport}>
-        <div className="-mx-2"><WorkspaceBackupSummaryView summary={preview.summary} /></div>
+        <WorkspaceBackupSummaryView summary={preview.summary} />
         <NoteRow tone="danger">{t("backup.trustWarning")}</NoteRow>
         <FormField label={t("backup.confirmReplace")}>
           <input value={confirmation} autoComplete="off" spellCheck={false} disabled={disabled} onChange={(event) => setConfirmation(event.target.value)} className={textFieldCls} />

@@ -175,7 +175,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
   }
 
   const phone = phoneApp();
-  const fieldCls = cn(textFieldCls, "px-[11px]", phone && "h-11 text-[16px]");
+  const fieldCls = cn(textFieldCls, phone && "h-11 text-[16px]");
   const emailInvalid = emailLeft && !emailOk;
   return {
     title: t("settings.w6.group.aboutYou"),
@@ -192,11 +192,11 @@ export function useProfileForm(onClose: () => void): ProfileForm {
               onChange={(event) => edit("email", event.target.value)} onBlur={() => setEmailLeft(true)}
               aria-invalid={emailInvalid || undefined} aria-describedby={emailInvalid ? emailErrorId : undefined} placeholder="you@example.com" className={fieldCls} />
           </FormField>
-          {emailInvalid && <p id={emailErrorId} role="alert" className="m-0 px-3 text-[12px] leading-4 text-danger">{t("settings.profile.emailShape")}</p>}
+          {emailInvalid && <p id={emailErrorId} role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{t("settings.profile.emailShape")}</p>}
         </div>
         <FormField label={t("settings.profile.forBots")}>
           <textarea maxLength={ABOUT_ME_MAX} value={shown("aboutMe")} onChange={(event) => edit("aboutMe", event.target.value)} placeholder={t("settings.profile.forBots.example")}
-            className={cn(textAreaCls, "max-h-[240px] min-h-[118px] px-[11px] leading-[19px] [field-sizing:content]", phone && "text-[16px] leading-[22px]")} />
+            className={cn(textAreaCls, "max-h-[240px] min-h-[118px] [field-sizing:content]", phone && "text-[16px] leading-[22px]")} />
         </FormField>
       </div>
     ),
@@ -213,7 +213,7 @@ export function useProfileForm(onClose: () => void): ProfileForm {
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const form = useProfileForm(onClose);
   return (
-    <FormDialog data-panel-modal="profile" title={<span className="ps-0.5">{form.title}</span>} width={440} saveLabel={form.submitLabel} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
+    <FormDialog data-panel-modal="profile" title={form.title} width={440} saveLabel={form.submitLabel} canSave={form.canSubmit} busy={form.saving} error={form.error} onSave={form.submit} onClose={form.leave}>
       {form.body}
     </FormDialog>
   );

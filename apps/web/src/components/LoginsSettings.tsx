@@ -17,7 +17,8 @@ import { SavedSecretDialog, useSavedSecrets } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../packages/shared/saved-secrets";
 import { ItemRow, NavRow, NoteRow, SwitchRow } from "./ListRows";
 import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
-import { DialogPane, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
+import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
+import { SearchField } from "./ui/SearchField";
 import { Select } from "./Select";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
@@ -250,11 +251,7 @@ export function LoginsSettings() {
                 {t("settings.vault.copyTo")}
               </button>
             )}
-            <label className="flex h-8 w-[160px] max-w-full items-center gap-2 rounded-full border border-transparent bg-ink/[0.04] ps-[7px] pe-2 text-ink-secondary">
-              <Icon name="search" size={14} />
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("settings.vault.search")} placeholder={t("settings.vault.search")}
-                className="h-full min-w-0 flex-1 border-0! bg-transparent p-0 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-secondary [&::-webkit-search-cancel-button]:hidden" />
-            </label>
+            <SearchField value={query} onChange={setQuery} label={t("settings.vault.search")} className="w-[180px] max-w-full" />
           </div>
         </div>
         {nothing ? <ArtState data-art-state="vault" art="key" title={t("settings.docs.vault.empty")}>{t("settings.docs.vault.emptyBody")}</ArtState> : <>
@@ -315,12 +312,12 @@ export function LoginsSettings() {
               setEditing(null);
               await load();
             }}>
-            {editingLogin.hasTotp && <div className="-mx-2"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
+            {editingLogin.hasTotp && <div className="-mx-2.5"><SwitchRow title={t("settings.logins.removeTotp")} checked={removeTotp} onChange={() => setRemoveTotp(!removeTotp)} /></div>}
             <ExactHostChoice checked={editExact} onChange={setEditExact}
               label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
             <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
           </LoginForm>
-          <div className="mt-3 flex justify-start px-2.5">
+          <div className="mt-3 flex justify-start">
             <button type="button" className={cn(mdSecondaryCls, deleting === editingLogin.id && "bg-danger text-danger-ink enabled:hover:bg-danger")} disabled={busy}
               onClick={() => void remove(editingLogin.id)}
               aria-label={deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.deleteFor", { site: editingLogin.site })}>
@@ -419,19 +416,19 @@ function VaultCopyDialog({
     }
   };
 
-  const row = "flex min-w-0 items-center gap-2 text-[13px] text-ink";
+  const row = "flex min-w-0 items-center gap-2 px-2.5 text-[13px] text-ink";
   return (
     <DialogPane.Provider value={false}>
       <GrokDialog data-panel-modal="vault-copy" title={t("settings.vault.copyTitle")} description={t("settings.vault.copyHint")} onClose={onClose}>
         <div className="flex flex-col gap-4" data-vault-copy-dialog="">
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-ink-secondary">{t("settings.vault.copyWhere")}</span>
+            <span className={fieldLabelCls}>{t("settings.vault.copyWhere")}</span>
             <Select variant="quiet" value={dest} onChange={(event) => setDest(event.target.value)} disabled={busy || !!done} data-vault-copy-dest="">
               {places.map((place) => <option key={place.key} value={place.key}>{place.label}</option>)}
             </Select>
           </label>
           <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0" disabled={busy || !!done} data-vault-copy-items="">
-            <legend className="mb-1 px-0 text-[12px] font-medium text-ink-secondary">{t("settings.vault.copyItems")}</legend>
+            <legend className={cn(fieldLabelCls, "mb-1")}>{t("settings.vault.copyItems")}</legend>
             <div className={cn("flex flex-col gap-1.5", logins.length + secrets.length > 7 && "max-h-56 overflow-y-auto")}>
               {logins.map((login) => (
                 <label key={login.id} className={row}>
@@ -454,9 +451,9 @@ function VaultCopyDialog({
               )}
             </div>
           </fieldset>
-          {botsThere.length > 0 && <LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} />}
-          {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
-          {done && <p role="status" className="m-0 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
+          {botsThere.length > 0 && <div className="px-2.5"><LoginBotPicker value={forBots} onChange={setForBots} bots={botsThere} disabled={busy || !!done} /></div>}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
+          {done && <p role="status" className="m-0 px-2.5 text-[12px] leading-4 text-ink-secondary" data-vault-copy-done="">{done}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className={mdSecondaryCls} onClick={onClose}>{done ? t("common.done") : t("common.cancel")}</button>
             {!done && (
@@ -558,7 +555,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
             onChange={(event) => setToken(event.target.value)} disabled={disabled || busy !== null}
             aria-label={t("settings.logins.onePassword.token")} placeholder={t("settings.logins.onePassword.token")}
             className={textFieldCls} />
-          {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className={mdSecondaryCls} onClick={() => setConnecting(false)}>{t("common.cancel")}</button>
             <button type="submit" className={mdPrimaryCls} disabled={disabled || busy !== null || !token.trim()}>
@@ -588,7 +585,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
           </>
         </SettingsRows>
-        {error && !connecting && <p role="alert" className="mt-2 px-3 text-[12px] leading-4 text-danger">{error}</p>}
+        {error && !connecting && <p role="alert" className="mt-2 px-3.5 text-[12px] leading-4 text-danger">{error}</p>}
       </section>
     </SettingsGroup>
   );

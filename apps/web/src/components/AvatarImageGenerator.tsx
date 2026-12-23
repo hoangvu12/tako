@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import { useBotDeviceConfigSaver } from "@/lib/config-saver";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { fieldLabelCls, rowButtonCls, textFieldCls } from "./ui/GrokDialog";
+import { fieldLabelCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 
 const PROVIDERS = {
@@ -205,7 +205,7 @@ export function AvatarImageGenerator({
           type="button"
           onClick={() => void saveConnection()}
           disabled={busy || (provider === "custom" ? !customUrl.trim() || !customModel.trim() || (!unsaved && configured) : !imageKey.trim())}
-          className={rowButtonCls}
+          className={mdSecondaryCls}
         >
           {saving && <Loader2 size={13} className="animate-spin" />}
           {provider === "custom" ? t("botIdentity.ai.saveConnection") : t("botIdentity.ai.saveKey")}

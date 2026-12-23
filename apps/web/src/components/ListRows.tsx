@@ -9,7 +9,7 @@ import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/c
 import { useNativeTrail } from "@/mobile/native-push";
 import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "./Icon";
-import { DialogPane, fieldLabelCls, GrokDialog, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
+import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
 import { ArtState, type ArtName } from "./ui/Art";
@@ -30,7 +30,7 @@ const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate text-[13px] leading-[18p
 export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-edge bg-composer text-ink/[0.92] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-linear-to-b hover:from-ink/[0.06] hover:to-ink/[0.06] aria-expanded:bg-linear-to-b aria-expanded:from-ink/[0.06] aria-expanded:to-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 /** The quiet 30px pill, and the ink one for the single action that commits. */
 export const pillCls = rowButtonCls;
-export const pillPrimaryCls = cn(rowButtonCls, "bg-ink text-app shadow-none enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))] disabled:bg-ink/15 disabled:text-ink/30");
+export const pillPrimaryCls = rowPrimaryCls;
 
 export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
@@ -622,13 +622,13 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
           onPress: runSave,
         }}
         alwaysOnFooter={onSave
-          ? <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
-          : <button type="submit" form={formId} className={rowPrimaryCls}>{t("common.done")}</button>}
-        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={rowPrimaryCls}>{saveLabel ?? t("common.save")}</button>}
+          ? <button type="button" className={mdSecondaryCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
+          : <button type="submit" form={formId} className={mdPrimaryCls}>{t("common.done")}</button>}
+        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={mdPrimaryCls}>{saveLabel ?? t("common.save")}</button>}
       >
         <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
           {children}
-          {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
         </form>
       </GrokDialog>
     </DialogPane.Provider>

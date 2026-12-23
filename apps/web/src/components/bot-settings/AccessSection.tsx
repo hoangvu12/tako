@@ -320,7 +320,7 @@ export function VpsAliasField({ bot }: { bot: Bot }) {
           }}
         >
           <input
-            className={cn(textAreaCls, "min-w-0 flex-1 border-0 px-0 font-mono focus:border-0!")}
+            className={cn(textAreaCls, "min-w-0 flex-1 border-0 bg-transparent px-0 font-mono focus:border-0!")}
             placeholder={defaultAlias || t("botAccess.cloud.serverPlaceholder")}
             value={value}
             aria-label={t("botAccess.cloud.server")}

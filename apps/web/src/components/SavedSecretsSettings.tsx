@@ -46,7 +46,7 @@ export function SavedSecretDialog({ secret, hint, onClose, onRemove }: { secret:
   return (
     <DialogPane.Provider value={false}>
       <GrokDialog data-panel-modal="saved-secret" title={secret.label} description={t("settings.secrets.footnote")} onClose={onClose}>
-        <p className="m-0 text-[13px] leading-[18px] text-ink-secondary" dir="auto">{hint}</p>
+        <p className="m-0 px-2.5 text-[13px] leading-[18px] text-ink-secondary" dir="auto">{hint}</p>
         <div className="mt-3 flex justify-start">
           <button type="button" disabled={busy} onClick={() => void remove()}
             aria-label={confirming ? t("settings.secrets.removeConfirm") : t("settings.secrets.removeFor", { label: secret.label })}

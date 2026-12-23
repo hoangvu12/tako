@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";
 import { Switch } from "../SettingsPrimitives";
-import { smallButtonCls } from "../ui/GrokDialog";
+import { rowButtonCls } from "../ui/GrokDialog";
 import type { KeyEntry } from "./key-catalog";
 import { KEY_FIELD, KeyMarkIcon, KeyPlainRow } from "./KeyRow";
 import { cleanKey, looksLikeKey } from "./key-save";
@@ -149,7 +149,7 @@ export function VpsRow({ entry }: { entry: KeyEntry }) {
   return (
     <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name}
       hint={configured ? t("keys.connected") : t("keys.row.notConnected")} value={configured ? savedAlias : undefined}
-      actions={<button type="button" data-key-open="" className={smallButtonCls} aria-label={`${action}: ${name}`}
+      actions={<button type="button" data-key-open="" className={rowButtonCls} aria-label={`${action}: ${name}`}
         onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "computer" })}>{action}</button>} />
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, Search } from "../../icons";
+import { ChevronLeft } from "../../icons";
 
 import { sharedLevel, type BotAccess } from "../../../../../packages/shared/bot-access";
 import { BOT_SHARING_ENABLED } from "../../../../../packages/shared/bot-sharing";
@@ -15,7 +15,7 @@ import { UndoToast, useTeamName } from "./ShareBotButton";
 import { ShareBotDialog } from "./ShareBotDialog";
 import { EntryFace } from "./ShareControls";
 import { Card as RowsCard, NoteRow, rowCls } from "../ListRows";
-import { textFieldCls } from "../ui/GrokDialog";
+import { SearchField } from "../ui/SearchField";
 import { friendlyError } from "@/lib/plain-error";
 
 type Change = { botId: string; before: BotAccess; after: BotAccess; text: string };
@@ -83,14 +83,8 @@ export function AccessOverview() {
           onBack={() => { cameFrom.current = person.email; setPersonEmail(null); }} />
       ) : <>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[180px] flex-1">
-            <Search size={13} aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-secondary" />
-            <input type="search" value={query} data-access-search aria-label={t(listing === "bot" ? "botAccess.overview.searchBots" : "botAccess.overview.searchPeople")}
-              placeholder={t(listing === "bot" ? "botAccess.overview.searchBots" : "botAccess.overview.searchPeople")}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); setQuery(""); } }}
-              className={cn(textFieldCls, "h-[30px] ps-8")} />
-          </div>
+          <SearchField data-access-search value={query} onChange={setQuery} className="min-w-[180px] flex-1"
+            label={t(listing === "bot" ? "botAccess.overview.searchBots" : "botAccess.overview.searchPeople")} />
           <div role="group" aria-label={t("botAccess.overview.listBy")} className="flex shrink-0 gap-0.5">
             {(["bot", "person"] as const).map((entry) => (
               <button key={entry} type="button" aria-pressed={listing === entry} data-access-listing={entry} onClick={() => { setListing(entry); setQuery(""); }}

@@ -514,7 +514,7 @@ export function VoiceSettings({
             />
           </SettingRow>
         </SettingsRows>
-        {error && <div role="alert" className="px-3 text-[12px] leading-4 text-danger">{error}</div>}
+        {error && <div role="alert" className="px-3.5 text-[12px] leading-4 text-danger">{error}</div>}
       </SettingsGroup>
     </div>
   );

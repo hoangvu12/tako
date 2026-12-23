@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
-import { Loader2, Search, X } from "../../icons";
+import { Loader2 } from "../../icons";
 import { PROVIDER_SECTIONS, type ProviderSection } from "../../../../../packages/shared/model-providers";
 import { searchTokens, type SearchHit } from "../../../../../packages/shared/model-search";
 import { useStore } from "@/state/store";
@@ -8,11 +8,11 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { cachedProviders, loadProviders, placeLine, useModelSearch, type ProviderInfo, type ProvidersAnswer } from "@/lib/model-providers";
 import { Card, ItemRow, NavRow } from "../ListRows";
+import { SearchField } from "../ui/SearchField";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
 import { ModelBadges } from "./ModelBadges";
 
-const SEARCH_ROW = "group/search flex h-9 items-center gap-2 rounded-[10px] bg-ink/[0.04] pl-3 pr-1.5";
 const STATUS = "shrink-0 text-[12px] leading-4";
 
 /** A catalog provider that is not one of ours, connected the same way with its own address. */
@@ -68,19 +68,8 @@ export function ModelDirectory() {
     <>
       <Card label={t("models.directory.title")} data-settings-block="model-directory"
         footnote={t("models.directory.footnote", { models: answer.catalog.models.toLocaleString(), date: new Date(answer.catalog.updatedAt).toLocaleDateString() })}>
-        <div className="flex flex-col gap-1 p-1">
-          <div className={SEARCH_ROW}>
-            <Search size={15} className="shrink-0 text-ink-tertiary group-focus-within/search:text-ink-secondary" aria-hidden="true" />
-            <input data-model-directory-search value={query} onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("models.directory.search")} aria-label={t("models.directory.search")} spellCheck={false}
-              className="min-w-0 flex-1 self-stretch bg-transparent text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary" />
-            {query && (
-              <button type="button" aria-label={t("model.simple.clearSearch")} onClick={() => setQuery("")}
-                className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
-                <X size={14} aria-hidden="true" />
-              </button>
-            )}
-          </div>
+        <div className="flex flex-col gap-1.5 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
+          <SearchField data-model-directory-search value={query} onChange={setQuery} label={t("models.directory.search")} />
           <p data-model-directory-place className="m-0 text-[12px] leading-4 text-ink-tertiary">{placeLine(answer.place)}</p>
         </div>
         {query.trim()
