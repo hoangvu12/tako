@@ -9,7 +9,7 @@ import { whenServerHas } from "@/lib/server-compat";
 import type { DirectoryAnswer, DirectoryApp } from "../../../../../packages/shared/connector-directory";
 import { isRemoteMcpListing, type McpServerListing, type RemoteMcpListing } from "../mcp-draft";
 import type { Connection } from "./catalog";
-import { VIA_DEADLINE_MS, VIA_STALL_MS, watchReturn } from "./via-flow";
+import { SIGN_IN_DEADLINE_MS, OFFER_RETRY_AFTER_MS, watchReturn } from "./sign-in-return";
 import { friendlyError } from "@/lib/plain-error";
 
 let directory: Promise<DirectoryApp[]> | null = null;
@@ -164,9 +164,9 @@ export function useRemoteApps(options: { needsPanel: () => boolean; openPanel: (
     // with a line to retry, never a spinner
     let gaveUp = false;
     const giveUp = () => { gaveUp = true; stall(app.id, true); controller.abort(); };
-    const unwatch = watchReturn(() => {}, giveUp);
-    const unstall = watchReturn(() => {}, () => { if (signIns.current.get(app.id) === controller) stall(app.id, true); }, VIA_STALL_MS);
-    const deadline = setTimeout(giveUp, VIA_DEADLINE_MS);
+    const unwatch = watchReturn(giveUp);
+    const unstall = watchReturn(() => { if (signIns.current.get(app.id) === controller) stall(app.id, true); }, OFFER_RETRY_AFTER_MS);
+    const deadline = setTimeout(giveUp, SIGN_IN_DEADLINE_MS);
     try {
       let server = target.account ? undefined : target.server ? serversOf(app).find((one) => one.name === target.server) : serverOf(app);
       const name = server?.name ?? freeServerName(app.id, servers ?? []);

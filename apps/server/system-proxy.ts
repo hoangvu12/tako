@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Dispatcher } from "undici";
 import { isIP } from "node:net";
 import { addressClass } from "../desktop/egress-addresses.mjs";
+import { desktopPort } from "./desktop-port.ts";
 
 /** asked of the desktop main process: `rule` is Chromium's `session.resolveProxy` answer for `url` (PAC syntax,
  * "PROXY host:port; DIRECT"), so the computer's own proxy settings, PAC script and WPAD apply; null when it has none */
@@ -117,6 +118,4 @@ export async function installSystemProxy(port: ParentPort, env: NodeJS.ProcessEn
   setGlobalDispatcher(await systemProxyDispatcher({ resolve: resolver.resolve, env }));
 }
 
-// Only Electron's utility process supplies parentPort (the desktop app's harness); plain Node leaves it absent.
-const parentPort = (process as NodeJS.Process & { parentPort?: ParentPort }).parentPort;
-if (parentPort) void installSystemProxy(parentPort).catch((error) => console.warn(`system proxy: ${(error as Error).message}`));
+if (desktopPort) void installSystemProxy(desktopPort).catch((error) => console.warn(`system proxy: ${(error as Error).message}`));

@@ -60,9 +60,9 @@ export interface OverviewFacts {
   runs: Array<{ routineId: string; status: string; finishedAt?: number; startedAt?: number; scheduledFor: number }>;
   webhooks: Array<{ name: string; enabled: boolean }>;
   skills: Array<{ name: string; description: string; enabled: boolean }>;
-  engine: { agentsMcp?: boolean; composioMcp?: boolean; browserMcp?: boolean; computerMcp?: boolean } | null;
+  engine: { agentsMcp?: boolean; appsMcp?: boolean; browserMcp?: boolean; computerMcp?: boolean } | null;
   browserEnabled?: boolean;
-  connectedApps: { configured: boolean; authoritative: boolean; services: string[] };
+  connectedApps: { available: boolean; authoritative: boolean; services: string[] };
   sectionPeers: number;
   timeZone: string;
   recent: Array<{ at: number; summary: string }>;
@@ -155,26 +155,15 @@ function doesLines(facts: OverviewFacts): string[] {
 }
 
 export async function connectedAppsFacts(
-  configured: boolean,
-  availability: "configured" | "unconfigured" | "unreadable",
-  read: () => Promise<Record<string, { connected: boolean }>>,
+  available: boolean,
+  connected: () => Promise<string[]>,
 ): Promise<OverviewFacts["connectedApps"]> {
-  let authoritative = availability !== "unreadable";
-  let services: string[] = [];
-  if (configured && authoritative) {
-    try {
-      services = Object.entries(await read())
-        .filter(([, state]) => state.connected)
-        .map(([slug]) => slug);
-    } catch {
-      authoritative = false;
-    }
-  }
-  return { configured, authoritative, services };
+  if (!available) return { available, authoritative: true, services: [] };
+  return connected().then((services) => ({ available, authoritative: true, services }), () => ({ available, authoritative: false, services: [] }));
 }
 
 function couldUseApps(facts: OverviewFacts): boolean {
-  return facts.bot.composio !== false && facts.connectedApps.configured && Boolean(facts.engine?.composioMcp);
+  return facts.bot.composio !== false && facts.connectedApps.available && Boolean(facts.engine?.appsMcp);
 }
 
 export function grantsSummary(connectorTools: BotRecord["connectorTools"]): BotOverviewGrant[] | undefined {

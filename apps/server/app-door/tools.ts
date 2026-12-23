@@ -1,0 +1,172 @@
+import type { AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import type { AppAccounts } from "../app-accounts/contract.ts";
+import type { AppActions, AppFile } from "../app-actions/contract.ts";
+import type { DecisionRow } from "../decision-log.ts";
+import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
+import { recordsText } from "../records-block.ts";
+import { needsNoAccount } from "./account.ts";
+import type { ConnectCards, ConnectRequest } from "./connect-cards.ts";
+import { filePaths, type AppDoor, type AppRequest, type DoorBot, type DoorTurn } from "./door.ts";
+import { plainToolEntries, plainToolRequest, type PlainNames } from "./plain-tools.ts";
+import { appRefusal } from "./rules.ts";
+
+export interface AppToolsDeps {
+  door: AppDoor;
+  actions: Pick<AppActions, "apps" | "actions" | "find" | "describe">;
+  accounts: Pick<AppAccounts, "list">;
+  cards: Pick<ConnectCards, "show">;
+  bot(id: string, threadId?: string): DoorBot | null | undefined;
+  unattended: { confines(threadId: string): boolean; refusesConnecting(bot: DoorBot, threadId: string): boolean };
+  decide(row: Omit<DecisionRow, "at">): void;
+  keep(botId: string, threadId: string, files: AppFile[]): string[];
+}
+
+export type AppToolResult = { content: { type: "text"; text: string }[]; isError?: true };
+
+type Args = Record<string, unknown>;
+const isRecord = (value: unknown): value is Args => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const word = (value: unknown): string => typeof value === "string" ? value.trim() : "";
+const said = (text: string): AppToolResult => ({ content: [{ type: "text", text }] });
+const refused = (text: string): AppToolResult => ({ content: [{ type: "text", text }], isError: true });
+
+const FOUND_MAX = 20, NAME_MAX = 64, CARDS_MAX = 12, ACCOUNTS_WAIT_MS = 3_000;
+const APP = { type: "string", description: "The app's id, as find_app_actions gives it." };
+const ACTION = { type: "string", description: "The action's exact name." };
+const ACCOUNT = { type: "string", description: "Which account, by its name or address. Leave out for the usual one." };
+const INPUT = { type: "object", description: "The action's own fields.", additionalProperties: true };
+const entry = (name: string, description: string, properties: Args, required: string[], readOnlyHint: boolean) =>
+  ({ name, description, inputSchema: { type: "object", properties, required, additionalProperties: false }, annotations: { readOnlyHint } });
+
+export const APP_TOOLS = [
+  entry("find_app_actions", "Find what you can do in the person's apps (mail, calendars, chat, documents, CRMs and hundreds more), connected or not. Answers with each action's app, name, what it does and whether it reads, writes or deletes.",
+    { query: { type: "string", description: "What you want to do, with the app's name if you know it." }, app: APP }, ["query"], true),
+  entry("read_app_action", "Read the input an action takes, before you run it. With field, list what that field can be set to in the person's account.",
+    { app: APP, action: ACTION, field: { type: "string" }, search: { type: "string", description: "Narrows the field's choices." }, account: ACCOUNT, input: { ...INPUT, description: "Fields already set, when the choices depend on them." } }, ["app", "action"], true),
+  entry("run_app_action", 'Run one action. For a file field give {"$file": "<path of one of your files>"}. Tako asks the person first where that is needed, so just make the call.',
+    { app: APP, action: ACTION, account: ACCOUNT, input: INPUT }, ["app", "action", "input"], false),
+  entry("connect_apps", "Show the person a card to connect apps you need. Your work goes on by itself once they did. To add another account of a connected app, give it a name.",
+    { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
+];
+
+export function createAppTools(deps: AppToolsDeps) {
+  const { door, actions } = deps;
+  let known: ConnectedAccount[] = [];
+  const connected = async (): Promise<ConnectedAccount[]> => {
+    const reading = deps.accounts.list().then((list) => { known = list; }, () => {});
+    await Promise.race([reading, new Promise<void>((resolve) => { setTimeout(resolve, ACCOUNTS_WAIT_MS).unref?.(); })]);
+    return known;
+  };
+
+  async function plain(bot: DoorBot, names: PlainNames) {
+    const apps = new Set((await connected()).map((account) => account.app));
+    return plainToolEntries(names, (id, name) => {
+      const app = apps.has(id) ? door.listingOf(id) : undefined, action = app && door.actionOf(id, name);
+      return Boolean(app && action && door.open(bot, app)(action));
+    });
+  }
+
+  const list = async (bot: DoorBot, names: PlainNames) => [...APP_TOOLS, ...await plain(bot, names)];
+
+  async function find(bot: DoorBot, args: Args): Promise<AppToolResult> {
+    const query = word(args.query), only = word(args.app);
+    const app = only ? door.listingOf(only) : undefined;
+    if (only && !app) return refused(`Tako has no app "${only}".`);
+    const closed = app && appRefusal(bot, app);
+    if (closed) return refused(closed.text);
+    const open = new Map(actions.apps().filter((one) => !appRefusal(bot, one)).map((one) => [one.id, door.open(bot, one)]));
+    const have = new Set([...(await connected()).map((account) => account.app), ...actions.apps().filter(needsNoAccount).map((one) => one.id)]);
+    const found = actions.find(query, app ? [app.id] : [...open.keys()]).filter((one) => open.get(one.app)?.(one.action))
+      .toSorted((a, b) => Number(have.has(b.app)) - Number(have.has(a.app))).slice(0, FOUND_MAX)
+      .map(({ app: id, action }) => ({ app: id, action: action.name, about: action.about || action.label, effect: action.raw ? "depends on the call" : action.effect, connected: have.has(id) }));
+    return said(found.length ? JSON.stringify(found) : `Nothing found for "${query}". Try other words, or do it on the app's website.`);
+  }
+
+  async function read(turn: DoorTurn, bot: DoorBot, args: Args): Promise<AppToolResult> {
+    const id = word(args.app), name = word(args.action), field = word(args.field);
+    const app = door.listingOf(id), action = door.actionOf(id, name);
+    if (!app || !action) return refused(`Tako has no action "${name}" in "${id}". Look for it with find_app_actions; names are exact.`);
+    if (!door.open(bot, app)(action)) return refused(appRefusal(bot, app)?.text ?? `${bot.name} may not use "${action.label}" in ${app.label}. The person can allow it in the bot's Access settings.`);
+    if (field) {
+      const choices = await door.choices(turn, requestOf(args), field, word(args.search) || undefined);
+      return typeof choices === "string" ? refused(choices) : said(recordsText(app.label, JSON.stringify(choices)));
+    }
+    try {
+      return said(JSON.stringify({ app: id, action: name, about: action.about || action.label, effect: action.raw ? "depends on the method" : action.effect, input: await actions.describe(id, name) }));
+    } catch (error) {
+      return refused(`${app.label}'s actions couldn't be read: ${(error as Error).message}`);
+    }
+  }
+
+  function requestOf(args: Args): AppRequest {
+    let { input } = args;
+    if (typeof input === "string") try { input = JSON.parse(input); } catch {}
+    return { app: word(args.app), action: word(args.action), ...(word(args.account) ? { account: word(args.account) } : {}), input: isRecord(input) ? input : {} };
+  }
+
+  async function run(turn: DoorTurn, request: AppRequest): Promise<AppToolResult> {
+    const answer = await door.run(turn, request);
+    if (answer.ok) {
+      const kept = new Map(deps.keep(turn.botId, turn.threadId, answer.files).map((path, index) => [answer.files[index]!.ref, path]));
+      const files = filePaths(answer.output).flatMap((ref) => kept.get(ref) ?? []);
+      const output = typeof answer.output === "string" ? answer.output : JSON.stringify(answer.output ?? null);
+      const records = recordsText(door.listingOf(request.app)?.label ?? request.app, [...kept].reduce((shown, [ref, path]) => shown.replaceAll(JSON.stringify(ref), JSON.stringify(path)), output));
+      return said(files.length ? `${records}\nFiles you can open: ${files.join(", ")}` : records);
+    }
+    if (answer.waits) return said(answer.text);
+    if (!answer.reconnect || !answer.app) return refused(answer.text);
+    const note = `Takodachi note: ${answer.text}`;
+    if (deps.unattended.confines(turn.threadId)) return refused(`${note} Say so in your answer; the person reconnects it.`);
+    deps.cards.show(turn.threadId, [{ app: answer.app, account: answer.reconnect.account }]);
+    return refused(`${note} The person now has a card to reconnect it. Finish what doesn't need it, then end your turn: the work goes on by itself once they reconnected.`);
+  }
+
+  async function connect(turn: DoorTurn, bot: DoorBot, args: Args): Promise<AppToolResult> {
+    if (deps.unattended.refusesConnecting(bot, turn.threadId)) return refused(READ_AND_DRAFT_REFUSAL);
+    const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name) } : { id: word(item), name: "" });
+    if (!asked.length || asked.length > CARDS_MAX) return refused(`Give apps: one to ${CARDS_MAX} of {"app": "<id>"}.`);
+    let accounts: ConnectedAccount[] | undefined;
+    const requests: ConnectRequest[] = [], already: AppListing[] = [], ready: AppListing[] = [];
+    for (const { id, name } of asked) {
+      const app = door.listingOf(id);
+      if (!app) return refused(`Tako has no app "${id}". Look for its id with find_app_actions.`);
+      const closed = appRefusal(bot, app);
+      if (closed) {
+        deps.decide({ threadId: turn.threadId, botId: bot.id, botName: bot.name, tool: "connect_apps", summary: id, decision: "auto-denied", source: "connector-scope", rule: closed.rule });
+        return refused(closed.text);
+      }
+      if (needsNoAccount(app)) { ready.push(app); continue; }
+      if (name.length > NAME_MAX) return refused(`An account's name has at most ${NAME_MAX} characters.`);
+      accounts ??= await deps.accounts.list();
+      const own = accounts.filter((account) => account.app === id);
+      if (name) requests.push({ app, name });
+      else if (own.some((account) => !account.needsReconnect)) already.push(app);
+      else requests.push({ app, ...(own[0] ? { account: own[0] } : {}) });
+    }
+    if (!turn.active()) return refused("The turn that asked for this has ended.");
+    if (requests.length) deps.cards.show(turn.threadId, requests);
+    return said([
+      ready.length ? `Ready to use without connecting: ${ready.map((app) => app.label).join(", ")}.` : "",
+      already.length ? `Already connected: ${already.map((app) => app.label).join(", ")}.` : "",
+      requests.length ? `The person now has a card for ${requests.map(({ app, name }) => name ? `${app.label} (${name})` : app.label).join(", ")}. End your turn: the work goes on by itself once they connected.` : "",
+    ].filter(Boolean).join(" "));
+  }
+
+  return {
+    plain,
+    list,
+    async call(turn: DoorTurn, name: string, given: unknown): Promise<AppToolResult> {
+      const bot = deps.bot(turn.botId, turn.threadId);
+      if (!bot || bot.composio === false) return refused("Connected apps are off for this bot.");
+      const args = isRecord(given) ? given : {};
+      const plain = plainToolRequest(name, args);
+      if (plain) return run(turn, plain);
+      if (name === "find_app_actions") return find(bot, args);
+      if (name === "read_app_action") return read(turn, bot, args);
+      if (name === "run_app_action") return run(turn, requestOf(args));
+      if (name === "connect_apps") return connect(turn, bot, args);
+      return refused(`There is no tool "${name}". Use ${APP_TOOLS.map((tool) => tool.name).join(", ")}.`);
+    },
+  };
+}
+
+export type AppTools = ReturnType<typeof createAppTools>;

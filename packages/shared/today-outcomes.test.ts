@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { classifyToolCall, isReportRoutine, minutesSaved, toolApps, type OutcomeCategory } from "./today-outcomes.ts";
+import { classifyToolCall, isReportRoutine, minutesSaved, toolApp, type OutcomeCategory } from "./today-outcomes.ts";
 
 const CASES: ReadonlyArray<[string, OutcomeCategory | null]> = [
   ["GMAIL_FETCH_EMAILS", "emailRead"],
-  ["mcp__composio__GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", "emailRead"],
+  ["mcp__apps__gmail_read_email", "emailRead"],
   ["GMAIL_LIST_THREADS", "emailRead"],
   ["GMAIL_ADD_LABEL_TO_EMAIL", "emailRead"],
   ["GMAIL_MOVE_TO_TRASH", "emailRead"],
@@ -47,10 +47,12 @@ const CASES: ReadonlyArray<[string, OutcomeCategory | null]> = [
   ["STRIPE_CREATE_REFUND", "other"],
   ["GOOGLECALENDAR_CREATE_EVENT", "other"],
   ["GITHUB_CREATE_AN_ISSUE", "other"],
-  ["COMPOSIO_REMOTE_WORKBENCH", "other"],
   ["GOOGLECALENDAR_FIND_EVENT", null],
-  ["COMPOSIO_SEARCH_TOOLS", null],
-  ["mcp__composio__COMPOSIO_MANAGE_CONNECTIONS", null],
+  ["mcp__apps__find_app_actions", null],
+  ["mcp__apps__gmail_search_emails", "emailRead"],
+  ["apps_gmail_create_draft", "draft"],
+  ["googlecalendar.list_events", null],
+  ["mcp__apps__connect_apps", null],
   ["Bash", null],
   ["Read", null],
   ["WebSearch", null],
@@ -65,29 +67,29 @@ describe("the outcome a finished tool call counts as", () => {
     expect(classifyToolCall(name)).toEqual(expected ? [expected] : []);
   });
 
-  it("reads every app tool a multi-execute call ran from its recorded input", () => {
-    const input = JSON.stringify({ tools: [
-      { tool_slug: "GMAIL_FETCH_EMAILS", arguments: { query: "is:unread" } },
-      { tool_slug: "GMAIL_SEND_EMAIL", arguments: { to: "ada@example.test" } },
-      { tool_slug: "GOOGLECALENDAR_FIND_EVENT", arguments: {} },
-    ] }, null, 2);
-    expect(classifyToolCall("mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL", input)).toEqual(["emailRead", "emailSent"]);
-    expect(classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", input)).toEqual(["emailRead", "emailSent"]);
-    expect(toolApps("COMPOSIO_MULTI_EXECUTE_TOOL", input)).toEqual(["GMAIL", "GOOGLECALENDAR"]);
+  const RUNS: ReadonlyArray<[string, string, OutcomeCategory | null]> = [
+    ["gmail", "gmail_send_email", "emailSent"], ["gmail", "gmail_search_email", "emailRead"], ["googlecalendar", "google_calendar_list_events", null],
+    ["googlesheets", "insert_row", "doc"], ["slack", "send_channel_message", "message"], ["hubspot", "create-contact", "lead"], ["github", "github_create_issue", "other"],
+  ];
+  it.each(RUNS)("an action run in %s: %s", (app, action, expected) => {
+    const input = JSON.stringify({ app, action, input: { text: "Hi" } }, null, 2);
+    for (const name of ["mcp__apps__run_app_action", "apps_run_app_action", "run_app_action"]) {
+      expect(classifyToolCall(name, input)).toEqual(expected ? [expected] : []);
+      expect(toolApp(name, input)).toBe(app.toUpperCase());
+    }
   });
 
-  it("reads the slugs of a preview cut short, and counts a call it cannot read once", () => {
-    const cut = `{\n  "tools": [\n    {\n      "tool_slug": "SLACK_SEND_MESSAGE",\n      "arguments": {}\n    },\n    {\n      "tool_slug": "NOTION_CREATE_PAGE",\n      "arguments": {\n        "title": "Week${"x".repeat(40)}\n[… preview shortened]`;
-    expect(classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", cut)).toEqual(["message", "doc"]);
-    expect(classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL")).toEqual(["other"]);
-    expect(classifyToolCall("COMPOSIO_MULTI_EXECUTE_TOOL", "{\"thought\": \"look things up\"}")).toEqual(["other"]);
+  it("reads the action of a preview cut short by its own fields, and counts a call it cannot read once", () => {
+    const cut = `{\n  "app": "slack",\n  "input": {\n    "action": "trash"\n  },\n  "action": "send_channel_message",\n  "account": "Week${"x".repeat(40)}\n[… preview shortened]`;
+    expect(classifyToolCall("mcp__apps__run_app_action", cut)).toEqual(["message"]);
+    expect(classifyToolCall("mcp__apps__run_app_action")).toEqual(["other"]);
   });
 
   it("names the app a tool belongs to", () => {
-    expect(toolApps("mcp__composio__GMAIL_SEND_EMAIL")).toEqual(["GMAIL"]);
-    expect(toolApps("mcp__claude_ai_Google_Drive__search_files")).toEqual(["GOOGLEDRIVE"]);
-    expect(toolApps("Bash")).toEqual([]);
-    expect(toolApps("COMPOSIO_SEARCH_TOOLS")).toEqual([]);
+    expect(toolApp("mcp__apps__gmail_send_email")).toBe("GMAIL");
+    expect(toolApp("mcp__claude_ai_Google_Drive__search_files")).toBe("GOOGLEDRIVE");
+    expect(toolApp("Bash")).toBeUndefined();
+    expect(toolApp("mcp__apps__find_app_actions")).toBeUndefined();
   });
 });
 

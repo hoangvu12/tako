@@ -3,13 +3,13 @@
 import type { SendTurnInput } from "../contracts.ts";
 import { outboundSendKey } from "../../../packages/shared/declined-sends.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
-import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
+import { parseHarnessMcpKind } from "../harness-mcp-request.ts";
+import { APP_TOOLS_SESSION_KEY_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import { CALL_TOOL, directoryCallTarget } from "../mcp-directory.ts";
 import { appMountFor, gateServer, mcpStdioServer, type AppMount } from "../mcp-gate-config.ts";
 import { AGENTS_ENV_HEADER, OWN_MCP_HTTP_PATH } from "../routes/own-mcp-http-path.ts";
 import { TOOL_SCHEMA_PROFILE_ENV, toolSchemaProfile, toolSchemaProfileFor, type ToolSchemaProfileId } from "../tool-schema-profile.ts";
 import { AGENTS_MCP_ENV } from "./agents-mcp-env.ts";
-import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
 import { shareToolBudget, TOOL_LIMIT_ENV, TOOL_LIMIT_HEADER } from "../tool-count-limit.ts";
 import { agentsToolList } from "./agents-mcp.ts";
 
@@ -31,8 +31,7 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
     if (server) servers.push({ name, command: server.command, args: server.args, env: server.env ?? {} });
   };
   add("agents", turn.integrations?.agents);
-  add("composio", turn.integrations?.composio);
-  add(OWN_APPS_SERVER, turn.integrations?.composioOwn);
+  add("apps", turn.integrations?.apps);
   add("browser", turn.integrations?.browser);
   add("data", turn.integrations?.data);
   add("email", turn.integrations?.email);
@@ -88,7 +87,7 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
 }
 
 /** dusk bot's proxies and gates that cap their list at DUSK_TOOL_LIMIT. */
-const LIMITING_PROXY = /(?:^|[\\/])(?:agents-proxy|harness-mcp-proxy|connector-proxy|mcp-gate|mcp-remote-proxy)\.[jt]s$/;
+const LIMITING_PROXY = /(?:^|[\\/])(?:agents-proxy|harness-mcp-proxy|mcp-gate|mcp-remote-proxy)\.[jt]s$/;
 
 const CORE_INTEGRATIONS = { browser: "browser", data: "data", email: "email", computer: "localComputer" } as const;
 
@@ -118,7 +117,6 @@ type NameValue = Array<{ name: string; value: string }>;
 export type AcpMcpServer = { name: string; command: string; args: string[]; env: NameValue }
   | { type: "http"; name: string; url: string; headers: NameValue };
 
-const HARNESS_KINDS = ["browser", "computer", "data", "email"] as const;
 
 /** dusk bot's own server behind a stdio proxy, as its HTTP endpoint on this server; null for any other server (the
  * person's, or one wrapped in a tool-selection gate). */
@@ -134,11 +132,11 @@ export function ownMcpOverHttp(server: TurnStdioMcpServer): { url: string; heade
     return { url: `${harness}${OWN_MCP_HTTP_PATH}agents`, headers: { authorization: `Bearer ${token}`,
       [AGENTS_ENV_HEADER]: Buffer.from(JSON.stringify(settings)).toString("base64url") } };
   }
-  const kind = HARNESS_KINDS.find((candidate) => candidate === server.args[script + 1]);
+  const kind = parseHarnessMcpKind(server.args[script + 1]);
   const token = kind && server.env[harnessMcpTokenEnv(kind)];
   const limit = server.env[TOOL_LIMIT_ENV];
   return kind && token ? { url: `${harness}${OWN_MCP_HTTP_PATH}${kind}`,
-    headers: { authorization: `Bearer ${token}`, ...(limit === undefined ? {} : { [TOOL_LIMIT_HEADER]: limit }) } } : null;
+    headers: { authorization: `Bearer ${token}`, ...(limit === undefined ? {} : { [TOOL_LIMIT_HEADER]: limit }), ...(server.env[APP_TOOLS_SESSION_KEY_ENV] ? { "x-dusk-app-tools": server.env[APP_TOOLS_SESSION_KEY_ENV] } : {}) } } : null;
 }
 
 /** The turn's MCP servers as ACP session/new takes them. stdio is the baseline every ACP agent supports; an agent that

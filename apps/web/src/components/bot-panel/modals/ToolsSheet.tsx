@@ -45,11 +45,10 @@ type Selection = ReturnType<typeof useToolSelection>;
 function AppsCard({ bot, derived, apps }: { bot: Bot; derived: Derived; apps: Apps }) {
   const { dispatch } = useStore();
   const { open } = useSubPage();
-  const { patch, canUseConnectedApps, connectedAppsConfigured, connectedAppsEnabled, connectorGrantState } = derived;
+  const { patch, canUseConnectedApps, connectedAppsEnabled, connectorGrantState } = derived;
   const shown = connectedAppsEnabled && apps.phase === "ready";
   const chosen = Object.values(bot.connectorScopes?.apps ?? {}).length;
-  const hint = !connectedAppsConfigured ? t("botPanel.sheet.appsConnectFirst")
-    : !canUseConnectedApps ? t("botPanel.sheet.appsNoModel")
+  const hint = !canUseConnectedApps ? t("botPanel.sheet.appsNoModel")
       : connectedAppsEnabled && connectorGrantState === "partial" ? t("botPanel.sheet.appsSome")
         : connectedAppsEnabled && connectorGrantState === "none" ? t("botPanel.sheet.appsNoTools") : undefined;
 
@@ -60,7 +59,7 @@ function AppsCard({ bot, derived, apps }: { bot: Bot; derived: Derived; apps: Ap
         hint={hint}
         label={t("botPanel.ui.botAccessAppsAllow")}
         checked={connectedAppsEnabled}
-        disabled={!connectedAppsEnabled && (!connectedAppsConfigured || !canUseConnectedApps)}
+        disabled={!connectedAppsEnabled && !canUseConnectedApps}
         onChange={() => patch({ composio: !connectedAppsEnabled })}
       />
       {shown && (
@@ -71,9 +70,7 @@ function AppsCard({ bot, derived, apps }: { bot: Bot; derived: Derived; apps: Ap
           onClick={() => open("apps", t("botPanel.ui.sheetRowsWhichApps"))}
         />
       )}
-      {connectedAppsConfigured && (
-        <NavRow data-sheet-row="add-app" title={t("botPanel.sheet.addApp")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} />
-      )}
+      <NavRow data-sheet-row="add-app" title={t("botPanel.sheet.addApp")} onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} />
     </Card>
   );
 }

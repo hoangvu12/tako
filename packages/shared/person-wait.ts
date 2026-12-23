@@ -13,6 +13,7 @@ export interface PersonWait {
   /** The person's words for what is needed: a question, a proposal's title, a key's name, a site or an app. */
   label: string;
   tool?: string;
+  outlastsNewMessages?: true;
 }
 
 /** The offer to connect an app that older Clouds' first hour posted is the product suggesting something; no work waits on it. */
@@ -51,7 +52,7 @@ export function personWait(row: WaitRow): PersonWait | null {
   if (row.kind !== "options" || row.inbox || card?.quotaSwitch || card?.teamMemoryRequest || card?.autoApplied) return null;
   const kind = liveCardKind(card);
   if (!kind) return null;
-  return { ...own, kind, label: card?.subtitle || card?.title || "", ...(card?.tool ? { tool: card.tool } : {}) };
+  return { ...own, kind, label: (card?.email ? [card.email.to.join(", "), card.email.subject].filter(Boolean).join(" · ") : card?.subtitle) || card?.title || "", ...(card?.tool ? { tool: card.tool } : {}), ...(card?.waits ? { outlastsNewMessages: true } : {}) };
 }
 
 function newestWait(path: readonly WaitRow[], counts: (wait: PersonWait) => boolean): PersonWait | undefined {
@@ -61,7 +62,7 @@ function newestWait(path: readonly WaitRow[], counts: (wait: PersonWait) => bool
     const row = path[index]!;
     if (movesPastCards(row, cardIds)) { spoken = true; continue; }
     const wait = personWait(row);
-    if (wait && counts(wait) && !(spoken && LEFT_BEHIND.has(wait.kind))) return wait;
+    if (wait && counts(wait) && !(spoken && !wait.outlastsNewMessages && LEFT_BEHIND.has(wait.kind))) return wait;
   }
   return undefined;
 }
@@ -75,6 +76,7 @@ export function openPersonWait(path: readonly WaitRow[]): PersonWait | undefined
 export const outlivesTurn = (wait: Pick<PersonWait, "kind">): boolean => wait.kind !== "approval";
 
 /** The newest wait still open once no turn is running, so the conversation rests on the person. */
-export function restingOnPerson(path: readonly WaitRow[]): PersonWait | undefined {
-  return newestWait(path, outlivesTurn);
+export function restingOnPerson(path: readonly WaitRow[], turnStartedAt = 0): PersonWait | undefined {
+  const askedByEarlierTurn = (wait: PersonWait) => wait.outlastsNewMessages === true && wait.at < turnStartedAt;
+  return newestWait(path, (wait) => outlivesTurn(wait) && !askedByEarlierTurn(wait));
 }

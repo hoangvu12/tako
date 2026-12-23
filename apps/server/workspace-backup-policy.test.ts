@@ -7,7 +7,6 @@ describe("workspace backup data boundary", () => {
       xai: { key: "xai-secret", url: "https://source.example" },
       anthropic: { key: "claude-secret", url: "https://claude.example" },
       openaiCompat: { key: "api-secret", url: "https://api.example", model: "model", provider: "provider" },
-      composio: { apiKey: "composio-secret", userId: "source-account", sessionId: "source-session" },
       box: { token: "retired-secret" }, opencodeGo: { apiKey: "go-secret" },
       tts: { key: "voice-secret", fishKey: "fish-secret", voice: "source-voice", provider: "fish" },
       imageGen: { key: "image-secret", customApiKey: "custom-secret", customUrl: "https://images.example/v1", provider: "custom" },
@@ -119,5 +118,9 @@ describe("workspace backup data boundary", () => {
 
   it.each(["attachments/key.txt", "workspaces/bot/notes.md", "workspaces/bot/external-runtimes.json", "vm-home/project/config.json", "config.json", "webhooks.json"])("does not redact arbitrary user file %s", (path) => {
     expect(excludedWorkspaceAuthPath(path)).toBe(false);
+  });
+
+  it("leaves connected app accounts and what was last seen of them out", () => {
+    for (const name of ["app-accounts.json.enc", "app-accounts-seen.json", "app-accounts.json.enc.12.0a1b-2c.tmp"]) expect(excludedWorkspaceAuthPath(name), name).toBe(true);
   });
 });

@@ -1,36 +1,36 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  classifyConnectorTool,
   connectorGrantsState,
   connectorServiceAccess,
   isConnectorToolGrantShape,
+  unknownGrantActions,
   withServiceGrant,
 } from "./connector-grants";
 
 describe("connector grant shapes", () => {
-  it("accepts the wildcard and explicit well-formed name lists only", () => {
+  it("accepts the wildcard and lists of action names only", () => {
     expect(isConnectorToolGrantShape({ tools: "*" })).toBe(true);
     expect(isConnectorToolGrantShape({ tools: ["GMAIL_SEND_EMAIL", "SLACK_POST_MESSAGE"] })).toBe(true);
     expect(isConnectorToolGrantShape({ tools: [] })).toBe(false);
-    expect(isConnectorToolGrantShape({ tools: ["gmail_send_email"] })).toBe(false);
+    expect(isConnectorToolGrantShape({ tools: [""] })).toBe(false);
+    expect(isConnectorToolGrantShape({ tools: ["send_email"] })).toBe(true);
     expect(isConnectorToolGrantShape({ tools: "GMAIL_SEND_EMAIL" })).toBe(false);
     expect(isConnectorToolGrantShape(null)).toBe(false);
   });
 });
 
-describe("verb classes for tool names", () => {
-  it("lets the more privileged class win regardless of word order", () => {
-    expect(classifyConnectorTool("GMAIL_CREATE_AND_SEND_EMAIL")).toBe("send");
-    expect(classifyConnectorTool("SLACK_DELETE_MESSAGE")).toBe("delete");
-    expect(classifyConnectorTool("NOTION_CREATE_PAGE")).toBe("draft");
-    expect(classifyConnectorTool("GMAIL_FETCH_EMAILS")).toBe("read");
-    expect(classifyConnectorTool("SLACK_UPDATE_MESSAGE")).toBe("modify");
+describe("saved actions an app no longer has", () => {
+  const actions = [{ name: "send_email", label: "Send email", about: "", effect: "write" as const }];
+
+  it("are named, so an old list never reads as access", () => {
+    expect(unknownGrantActions({ gmail: { tools: ["GMAIL_SEND_EMAIL", "send_email"] } }, "gmail", actions)).toEqual(["GMAIL_SEND_EMAIL"]);
   });
 
-  it("returns null for names outside the pattern or without a known verb", () => {
-    expect(classifyConnectorTool("gmail_send_email")).toBeNull();
-    expect(classifyConnectorTool("GMAIL_SNOOZE_THREAD")).toBeNull();
+  it("are none for an app with every action, an app left out, or a record this build cannot read", () => {
+    expect(unknownGrantActions({ gmail: { tools: "*" } }, "gmail", actions)).toEqual([]);
+    expect(unknownGrantActions({}, "gmail", actions)).toEqual([]);
+    expect(unknownGrantActions({ gmail: { tools: 3 } }, "gmail", actions)).toEqual([]);
   });
 });
 

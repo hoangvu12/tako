@@ -206,11 +206,15 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
 
   // Opaque ids and aliases only. Account removal is allowed (the handler proves
   // ownership first); the whole-service DELETE stays with the host.
-  { method: "GET", path: /^\/api\/connectors\/catalog$/ },
-  { method: "GET", path: /^\/api\/connectors\/connected$/ },
-  { method: "GET", path: /^\/api\/connectors$/ },
-  { method: "POST", path: /^\/api\/connectors\/[\w-]+\/authorize$/ },
-  { method: "DELETE", path: /^\/api\/connectors\/[\w-]+\/accounts\/[\w-]+$/ },
+  { method: "GET", path: /^\/api\/connectors\/apps$/ },
+  { method: "GET", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/actions$/ },
+  { method: "GET", path: /^\/api\/connectors\/accounts$/ },
+  { method: "GET", path: /^\/api\/connectors\/account-choices$/ },
+  { method: "PUT", path: /^\/api\/connectors\/[a-z0-9_][a-z0-9_-]{0,80}\/account-choice$/ },
+  { method: "DELETE", path: /^\/api\/connectors\/accounts\/[a-f0-9]{16}$/ },
+  { method: "POST", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/sign-in$/ },
+  { method: "GET", path: /^\/api\/connectors\/sign-ins\/[a-f0-9]{32}$/ },
+  { method: "POST", path: /^\/api\/connectors\/sign-ins\/[a-f0-9]{32}$/ },
   // Scoped to one pending card: poll, resume or dismiss it.
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/status$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/(?:authorize|resume|dismiss)$/ },

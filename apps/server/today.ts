@@ -7,7 +7,7 @@ import { isClientCancellation } from "../../packages/shared/client-cancel.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import type { PlaceRow, PlaceState } from "../../packages/shared/place-view.ts";
 import type { RoutineRunReport, RoutineRunStatus, RoutineRunTrigger } from "../../packages/shared/routines.ts";
-import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApps, type OutcomeCategory, type OutcomeCounts } from "../../packages/shared/today-outcomes.ts";
+import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApp, type OutcomeCategory, type OutcomeCounts } from "../../packages/shared/today-outcomes.ts";
 import { NEEDS_YOU_WINDOW_MS, TODAY_MAX_LINES, TODAY_MAX_WINDOW_MS, type NeedsYouItem, type TodayLine, type TodayReport, type TodayStarter } from "../../packages/shared/today.ts";
 import { toolkitName } from "./activity.ts";
 import { classifyError } from "./drivers/retry.ts";
@@ -52,7 +52,6 @@ const OWNER_PLACES: ReadonlySet<PlaceState> = new Set([
   "cc-cannot", "cc-tools-off", "cc-sign-in", "cc-no-hours", "cc-at-once", "cc-ended", "cc-on-my-cloud", "cc-needs-key",
   "browser-off", "browser-cannot", "vm-cannot",
 ]);
-/** A connected app refusing for want of a working sign-in, as Composio and the apps behind it word it. */
 const BROKEN_CONNECTION = /\b(?:401|unauthori[sz]ed|invalid[_ ]grant|(?:token|credentials?) (?:has |have )?(?:expired|been revoked)|expired (?:token|credentials?)|re-?authori[sz]e|re-?authenticate|reconnect|no (?:active )?connected account|connected ?account (?:not found|is (?:inactive|expired|disabled))|connection (?:is )?(?:inactive|expired|revoked|not found)|insufficient[_ ](?:scopes?|permissions?)|ACCESS_TOKEN_SCOPE_INSUFFICIENT|not connected)\b/i;
 const KIND_ORDER: Record<NeedsYouItem["kind"], number> = { "signed-out": 0, "usage-limit": 1, connection: 2, place: 3, question: 4, message: 5 };
 const DAY_MS = 24 * 60 * 60_000;
@@ -272,7 +271,7 @@ function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string
     if (!botId) continue;
     const cause = failedTurnCause(row.name);
     if (cause === null) {
-      const app = toolApps(row.name, row.input ?? undefined)[0];
+      const app = toolApp(row.name, row.input ?? undefined);
       if (app && row.output && BROKEN_CONNECTION.test(row.output)) {
         keep(`connection:${app}`, { kind: "connection", id: row.id, at: row.at, app: toolkitName(app), botIds: [botId], threadId: row.threadId, text: plainTitle(row.output) });
         connectionApps.set(`connection:${app}`, app);
@@ -294,7 +293,7 @@ function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string
   for (const [key, app] of connectionApps) {
     const item = items.get(key);
     const worked = item && successfulCallsMentioning(item.at, app.slice(0, APP_WORD_CHARS))
-      .some((call) => toolApps(call.name, call.input ?? undefined).includes(app));
+      .some((call) => toolApp(call.name, call.input ?? undefined) === app);
     if (worked) items.delete(key);
   }
 

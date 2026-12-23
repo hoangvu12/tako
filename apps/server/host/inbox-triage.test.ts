@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppConfig } from "../config.ts";
-import type { ConnectedReads, EmailHeader } from "../connected-reads.ts";
+import type { EmailHeader } from "../connected-reads.ts";
 import type { Decider } from "../decider/index.ts";
 import { INBOX_TRIAGE_INSTRUCTIONS, INBOX_TRIAGE_OPTIONS } from "../decider/inbox-triage.ts";
 import { INBOX_FIELDS } from "../extractor/contract.ts";
@@ -14,6 +14,7 @@ import type { Extractor } from "../extractor/index.ts";
 import { RECORDS_END } from "../records-block.ts";
 import type { Routine, RoutineRun } from "../routines.ts";
 import { Store } from "../store.ts";
+import { googleReads } from "../testing/fake-google.ts";
 import { createBrief } from "./brief.ts";
 import { createInboxTriage, inboxText, pickWhy } from "./inbox-triage.ts";
 import { createRoutineChecks } from "./routine-checks.ts";
@@ -120,22 +121,16 @@ describe("the brief on a non-Claude engine, sorted by the helper models", () => 
     const store = new Store(() => ({ instanceId: "codex", model: "gpt-5.5" }));
     const chief = store.createBot({ name: "Chief" });
     store.setChiefOfStaff(chief.id);
-    const inbox: EmailHeader[] = [];
+    const { reads, google } = googleReads();
+    const inbox = { push: (...mails: EmailHeader[]) => google.mails.push(...mails.map(({ preview, ...mail }) => ({ ...mail, snippet: preview }))) };
     const runs: RoutineRun[] = [];
-    const reads: ConnectedReads = {
-      connected: async () => ({ gmail: true, googlecalendar: true }),
-      session: () => ({
-        address: async () => "me@x.test", events: async () => [], message: async () => null, thread: async () => [],
-        emails: async (since) => ({ emails: inbox.filter((one) => one.at >= since), more: false }),
-      }),
-    };
     const brief = createBrief({
       store, dataDir: dir, now: () => now, watching: () => true, mainThread: () => store.bot(chief.id)!.threadId, threadBusy: () => false,
-      notify: () => undefined, runs: () => runs, needsYou: () => [], engineName: () => "Codex", hostTimeZone: () => "UTC", language: () => undefined, session: () => null,
-      address: () => "me@x.test", failRun: () => undefined, keep: () => undefined, items: () => null,
+      notify: () => undefined, runs: () => runs, needsYou: () => [], engineName: () => "Codex", hostTimeZone: () => "UTC", language: () => undefined, session: async () => null,
+      failRun: () => undefined, keep: () => undefined, items: () => null,
     });
     const checks = createRoutineChecks({
-      dataDir: dir, reads, now: () => now, mayRead: () => true, fenced: () => false, timeZone: () => "UTC", runs: () => runs,
+      dataDir: dir, reads, now: () => now, fenced: () => false, timeZone: () => "UTC", runs: () => runs,
       dismissedFrom: brief.dismissedFrom, report: brief.report,
       ...(helpers ? { inbox: createInboxTriage({ decider: helpers.decider, extractor: helpers.extractor, config: () => HELPERS_ON }) } : {}),
     });

@@ -3,6 +3,7 @@ import { act, createElement, type Dispatch } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { setLocale } from "@/lib/i18n";
 import { closeInbox, currentInbox, openInbox, readInboxLine, refreshInbox, setInboxView } from "@/state/inbox";
 import { StoreProvider, useStore, type Action, type AppState, type BotAnnouncement, type Message } from "@/state/store";
@@ -38,6 +39,7 @@ const approval = { title: "Run a command", subtitle: "ls", options: ["allow", "d
 const secret = { target: "customSecret", label: "Shop key", description: "", placeholder: "", helpUrl: "", requestKey: "k" };
 const signIn = { site: "shop.test", url: "https://shop.test", place: "browser" };
 const connector = { slug: "gmail", label: "Gmail", description: "read mail", status: "required", resumeKey: "k" };
+const gmail = { id: "gmail", label: "Gmail", about: "Mail", categories: [], ways: [{ kind: "sign-in", fields: [] }], actions: 1 };
 
 const field = (at = 0) => document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-screen] input:not([type=checkbox]):not([type=search]), [data-screen] textarea")[at]!;
 const button = (name: string) => [...document.querySelectorAll<HTMLElement>("button, [role=radio]")].find((each) => [each.textContent?.trim(), each.getAttribute("aria-label")].includes(name))!;
@@ -54,7 +56,8 @@ const KINDS: Record<string, Kind> = {
   "a key": { ask: { secret } as never, path: /secret-cards\/.*\/save$/, answer: async () => { await type(TYPED); await submit(); } },
   "a sign-in": { ask: { signIn } as never, path: /sign-in-cards\/.*\/done$/, answer: () => press("I'm done") },
   "a saved login": { ask: { signIn } as never, path: /seal-key$/, answer: async () => { await press("Save a login"); await type("sam"); await type(TYPED, 1); await submit(); } },
-  "an app to connect": { ask: { connector } as never, path: /authorize$/, answer: () => press("Connect") },
+  "an app to connect": { ask: { connector } as never, path: /apps\/gmail\/sign-in$/, answer: () => press("Connect") },
+  "a server to sign in to": { ask: { connector: { ...connector, source: "mcp", slug: "linear", label: "Linear" } } as never, path: /authorize$/, answer: () => press("Sign in") },
   "a form": { ask: { card: form } as never, path: /respond$/, answer: async () => {
     await type(TYPED); await press("Day"); await type("Monday"); await submit();
   } },
@@ -129,11 +132,12 @@ beforeEach(async () => {
   vi.stubGlobal("open", () => null);
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const path = String(input);
-    if (path === "/api/seal-key" || (init?.method === "POST" && /(respond|save|sign-in-cards\/.*\/done|authorize|offers\/answer|\/messages)$/.test(path))) {
+    if (path === "/api/seal-key" || (init?.method === "POST" && /(respond|save|sign-in-cards\/.*\/done|apps\/gmail\/sign-in|authorize|offers\/answer|\/messages)$/.test(path))) {
       return new Promise<Response>((resolve) => held.push({ path, fail: () => resolve(Response.json({ error: "Not delivered" }, { status: 503 })) }));
     }
     if (path.startsWith("/api/bots?")) return Response.json({ bots: [bot("atlas", "Atlas"), bot("juniper", "Juniper")] });
     if (inboxDown && path.startsWith("/api/inbox")) return Response.json({ error: "Server error" }, { status: 503 });
+    if (path === "/api/connectors/apps") return Response.json([gmail]);
     if (path === "/api/inbox") return Response.json({ rows, botId: null, threadId: null, anchor: null });
     return Response.json({ devices: [], instances: [], routines: [], runs: [], webhooks: [], attempts: [], messages: [], site: "shop.test" });
   });
@@ -144,7 +148,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   while (notice()) await dismiss();
-  act(() => root.unmount());
+  act(() => { cancelAppSignIn(); root.unmount(); });
   readInboxLine(null);
   localStorage.clear();
   setInboxView(null);

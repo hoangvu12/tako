@@ -281,7 +281,6 @@
     "apps/server/computers.e2e.test.ts": 30,
     "apps/server/connect-ai.ui.e2e.test.ts": 1,
     "apps/server/connected-app-tools.e2e.test.ts": 6,
-    "apps/server/connector-proxy.test.ts": 11,
     "apps/server/context-compaction.e2e.test.ts": 13,
     "apps/server/control-dusk.test.ts": 12,
     "apps/server/copilot-engine.e2e.test.ts": 13,

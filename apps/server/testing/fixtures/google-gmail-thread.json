@@ -1,0 +1,36 @@
+{
+  "messages": [
+    {
+      "id": "m-1",
+      "internalDate": "1792548000000",
+      "payload": {
+        "headers": [
+          {
+            "name": "Subject",
+            "value": "Q3 numbers"
+          },
+          {
+            "name": "From",
+            "value": "Ada <ada@pin.example>"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m-2",
+      "internalDate": "1792551600000",
+      "payload": {
+        "headers": [
+          {
+            "name": "Subject",
+            "value": "Re: Q3 numbers"
+          },
+          {
+            "name": "From",
+            "value": "Omkar <Omkar@Example.test>"
+          }
+        ]
+      }
+    }
+  ]
+}

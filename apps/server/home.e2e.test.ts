@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { request } from "node:http";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -12,7 +12,6 @@ const PASSWORD = "plain-password-4f1c9e";
 const NEW_PASSWORD = "while-home-slept-77ab";
 const LATER_PASSWORD = "after-the-move-3d0e";
 const SECRET = "vault-secret-value-9b2d";
-const COMPOSIO_KEY = "ak_composio-test-6e1f";
 const APP_TOKEN = "ntn_pasted-token-2c7d";
 const SECRETS = [PASSWORD, NEW_PASSWORD, LATER_PASSWORD, SECRET];
 const SETTLE_MS = 20_000;
@@ -49,7 +48,6 @@ const sections = (server: LinkedServer) => api<{ sections: string[] }>(server, "
 const mcpServers = (server: LinkedServer) => api<{ servers: Array<{ name: string }> }>(server, "/api/mcp/servers").then((answer) => answer.body.servers.map((one) => one.name));
 const sidebarOrder = (server: LinkedServer) => api<{ prefs: Record<string, { value: string | null }> }>(server, "/api/settings-sync/ui").then((answer) => answer.body.prefs["duskbot.sidebarSectionOrder.v1"]?.value);
 const appLabels = (server: LinkedServer) => api<{ accounts: Array<{ label: string }> }>(server, "/api/app-tokens").then((answer) => answer.body.accounts.map((account) => account.label));
-const composioMode =(server: LinkedServer) => api(server, "/api/config").then((answer) => answer.body.composio?.mode);
 const threadLimit =(server: LinkedServer) => api(server, "/api/config").then((answer) => answer.body.threads?.maxConcurrentPerBot);
 const newBotComputer = (server: LinkedServer) => api(server, "/api/bot-defaults").then((answer) => answer.body.defaults?.profile?.computer);
 const addLogin = (server: LinkedServer, username: string, password: string) =>
@@ -135,20 +133,6 @@ describe("Home and shared settings", () => {
     expect(made.status).toBe(201);
     expect(made.body.bot.computer).toBe("off");
   }, 60_000);
-
-  it("uses a Composio key saved on one Device on every other, never in plain text there, and drops it everywhere when cleared", async () => {
-    await desktopD.stop();
-    const file = join(desktopD.dataDir, "config.json");
-    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), composio: { apiKey: COMPOSIO_KEY } }));
-    await desktopD.start();
-    for (const server of [laptopC, serverA]) expect(await within(() => composioMode(server), (mode) => mode === "self-hosted"), server.host).toBe("self-hosted");
-    for (const path of [laptopC, serverA].flatMap((server) => [...filesUnder(dirname(server.dataDir)), server.logPath])) {
-      expect(readFileSync(path).toString("latin1").includes(COMPOSIO_KEY), path).toBe(false);
-    }
-
-    expect((await api(desktopD, "/api/config", { method: "PATCH", body: { composio: { apiKey: "" } } })).status).toBe(200);
-    for (const server of [laptopC, serverA]) expect(await within(() => composioMode(server), (mode) => mode !== "self-hosted"), server.host).not.toBe("self-hosted");
-  }, 90_000);
 
   it("uses an app connected with a pasted token on one Device on every other, never in plain text there, until removed", async () => {
     await desktopD.stop();

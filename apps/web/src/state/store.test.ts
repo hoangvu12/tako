@@ -1047,7 +1047,6 @@ describe("config status frames", () => {
     expect(
       configStatusFromFrame({
         xai: { configured: true },
-        composio: { configured: true, mode: "self-hosted" },
         box: { configured: false },
         vps: { configured: true, sshAlias: "homelab" },
         mcp: { callTimeoutMinutes: 30 },
@@ -1060,7 +1059,6 @@ describe("config status frames", () => {
       }),
     ).toEqual({
       xai: { configured: true },
-      composio: { configured: true, mode: "self-hosted" },
       box: { configured: false },
       vps: { configured: true, sshAlias: "homelab" },
       mcp: { callTimeoutMinutes: 30 },
@@ -1103,7 +1101,6 @@ describe("task rename", () => {
 
 describe("config status", () => {
   const config = configStatusFromFrame({
-    composio: { configured: false },
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },
@@ -2348,7 +2345,6 @@ describe("bot settings section", () => {
 
 describe("live config frames", () => {
   const baseFrame: ConfigStatusFrame = {
-    composio: { configured: false },
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },

@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Check, ExternalLink } from "../../icons";
 import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { AnswersInInbox, useAnswerFailed } from "@/lib/use-answer-failed";
 import { keepUnsentWords, replyToInboxRow, useAnswerWords } from "@/state/inbox";
-import { ASK_CARD_RING, ASK_QUIET_ANSWER, AskError, AskReply } from "../AskCard";
-import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "../PendingApproval";
+import { ASK_QUIET_ANSWER, AskError, AskReply } from "../AskCard";
+import { OpenApproval } from "../OpenApproval";
 import { ConnectorCard } from "../ConnectorCard";
 import { OnBotDevice } from "../OnBotDevice";
 import { QuestionCard } from "../QuestionCard";
@@ -30,18 +29,13 @@ function QuestionAnswer({ view, row, threadId, asker }: AnswerProps) {
 }
 
 function ApprovalAnswer({ row, threadId, asker }: AnswerProps) {
-  const approval = threadId ? pendingApprovals([asMessage(row)])[0] : undefined;
-  if (!approval || !threadId) return null;
-  return (
-    <div className={cn("rounded-[24px]", ASK_CARD_RING)}>
-      <PendingApprovalPanel pending={approval} count={1} index={0} botName={asker?.name ?? row.from.name} asker={asker}
-        actions={<PendingApprovalActions part="primary" tag="inbox" pending={approval} threadId={threadId} bot={asker} onCancelTurn={() => {}} />} />
-    </div>
-  );
+  return threadId ? <OpenApproval message={asMessage(row)} threadId={threadId} bot={asker} name={asker?.name ?? row.from.name} tag="inbox" /> : null;
 }
 
-function ReviewAnswer({ view, row }: AnswerProps) {
+function ReviewAnswer(props: AnswerProps) {
+  const { view, row } = props;
   const { openInChat } = useInboxActions(view);
+  if (row.card?.waits) return <ApprovalAnswer {...props} />;
   return (
     <div className="space-y-2">
       <p className="text-[13px] text-ink-secondary">{t("inbox.reviewInChat")}</p>

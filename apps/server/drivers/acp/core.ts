@@ -1856,7 +1856,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             agentsMcp: true,
         customMcp: true,
             computerMcp: true,
-            composioMcp: true,
+            appsMcp: true,
             browserMcp: true,
             dataMcp: true, emailMcp: true,
             images: support.images !== false,

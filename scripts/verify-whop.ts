@@ -26,12 +26,6 @@ try {
   ui = await mountPreview(fixture, {
     entry: "/scripts/testing/whop-preview.tsx", route: "/__whop.html", title: "Isolated Whop integration",
     extraRoutes: [
-      { path: "/api/connectors/catalog", handler: (_req, res) => {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ configured: false, mode: "self-hosted", source: "curated", cards: ["gmail", "slack", "notion"].map((slug) => ({ slug, label: slug === "gmail" ? "Gmail" : slug[0].toUpperCase() + slug.slice(1), blurb: "Connect your account", logo: null, domain: null })) }));
-      } },
-      { path: /^\/api\/connectors(?:\/connected)?$/, handler: (_req, res) => {
-        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ services: {} }));
-      } },
       { path: /^\/api\/mcp\/servers(?:\/.*)?$/, handler: async (req, res) => {
       const path = req.url!;
       if (req.method === "POST" && path === "/api/mcp/servers" && failCreate) {

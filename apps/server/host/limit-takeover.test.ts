@@ -17,7 +17,7 @@ const HOUR = 3_600_000;
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-const TOOLS = { agentsMcp: true, customMcp: true, composioMcp: true } as unknown as TakeoverEngine["capabilities"];
+const TOOLS = { agentsMcp: true, customMcp: true, appsMcp: true } as unknown as TakeoverEngine["capabilities"];
 
 function engine(instanceId: string, driverKind: string, models: string[], extra: Partial<TakeoverEngine> = {}): TakeoverEngine {
   return {

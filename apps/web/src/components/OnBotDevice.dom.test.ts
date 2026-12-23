@@ -10,7 +10,6 @@ import { ModelPicker } from "./ModelPicker";
 import { OnBotDevice } from "./OnBotDevice";
 import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
 import { ComputerTab } from "./bot-panel/ComputerTab";
-import { useBotApps } from "./bot-settings/useBotApps";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -214,14 +213,6 @@ it("shows the usage limits of the bot's own device", async () => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => (String(input).startsWith("/api/limit-resets") ? limit(String(input).includes("onDevice=laptop-c") ? "Ledger AI" : "Desk AI") : new Response('{"devices":[]}'))));
   const host = await show(juniper, createElement(Limits), {}, createElement(Limits));
   expect([...host.querySelectorAll("p")].map((line) => line.textContent)).toEqual(["Ledger AI", "Desk AI"]);
-});
-
-it("lists the apps connected on the bot's own device", async () => {
-  function Apps() { return createElement("p", null, useBotApps(juniper).apps.map((app) => app.label).join()); }
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => new Response(JSON.stringify(String(input).startsWith("/api/connectors/connected")
-    ? { services: { [String(input).includes("onDevice=laptop-c") ? "slack" : "gmail"]: { connected: true } } } : { devices: [] }))));
-  const host = await show(juniper, createElement(Apps));
-  expect(host.querySelector("p")!.textContent).toBe("Slack");
 });
 
 it("stops showing a bot as working when its device goes offline mid-reply, and shows it again when the device is back", async () => {

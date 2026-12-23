@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  composioActionPhrase,
   outboundApp,
   outboundCalls,
   outboundSummary,
@@ -25,10 +24,10 @@ function outbound(calls: OutboundCall[] | undefined, subtitle = linearSubtitle):
     subtitle,
     options: ["allow", "deny"],
     requestId: "req",
-    tool: "LINEAR_CREATE_LINEAR_COMMENT",
+    tool: "linear/create_comment",
     held: "this sends something on your behalf, so it always asks first.",
     heldCode: "approval.held.outbound",
-    outboundRequest: { tool: "LINEAR_CREATE_LINEAR_COMMENT", app: "Linear", ...(calls ? { calls } : {}) },
+    outboundRequest: { tool: "linear/create_comment", app: "Linear", ...(calls ? { calls } : {}) },
   };
 }
 
@@ -100,23 +99,10 @@ describe("parseOutboundCalls", () => {
   });
 });
 
-describe("composioActionPhrase", () => {
-  it("turns a Composio slug into a verb phrase", () => {
-    expect(composioActionPhrase("LINEAR_CREATE_LINEAR_COMMENT")).toBe("create linear comment");
-    expect(composioActionPhrase("GMAIL_SEND_EMAIL")).toBe("send email");
-  });
-
-  it("leaves other tool names alone", () => {
-    expect(composioActionPhrase("Bash")).toBeUndefined();
-    expect(composioActionPhrase("computer_batch")).toBeUndefined();
-    expect(composioActionPhrase("LINEAR")).toBeUndefined();
-  });
-});
-
-describe("outboundSummary for code run on the app's side", () => {
-  it("says code runs on Composio instead of naming a send", () => {
-    const card = { subtitle: 'Composio · Proxy execute\n{"code_to_execute":"print(1)"}',
-      outboundRequest: { tool: "COMPOSIO_PROXY_EXECUTE", app: "Composio", calls: [{ app: "Composio", label: "Proxy execute" }] } };
-    expect(outboundSummary(card)).toEqual({ headline: "Run code on Composio?", summary: "", opaque: true });
+describe("outboundSummary for a call to any address of an app", () => {
+  it("names the app, never the action's own words, and marks the card", () => {
+    const card = { subtitle: 'Notion · Custom API Call\n{"method":"DELETE"}',
+      outboundRequest: { tool: "notion/custom_api_call", app: "Notion", calls: [{ app: "Notion", label: "Custom API Call" }] } };
+    expect(outboundSummary(card)).toEqual({ headline: "Send a request straight to Notion?", summary: "", opaque: true });
   });
 });

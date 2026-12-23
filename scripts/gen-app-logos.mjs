@@ -1,5 +1,5 @@
 // writes the Connect Apps tiles in apps/web/src/assets/app-logos as <id>.tile.svg: the brand's simple-icons mark (CC0) in its
-// brand colour on a light tile. an app simple-icons has no mark for keeps Composio's own mark as a bare <id>.svg instead;
+// brand colour on a light tile. an app simple-icons has no mark for keeps its own mark as a bare <id>.svg instead;
 // a lettered tile would hide the real logo the catalog has, so none is written.
 // run: npm i --prefix <dir> simple-icons && node scripts/gen-app-logos.mjs <dir>/node_modules/simple-icons
 import { readFileSync, writeFileSync } from "node:fs";
@@ -56,8 +56,7 @@ person connects.
 - \`*.tile.svg\` are written by \`scripts/gen-app-logos.mjs\`: the brand's mark from
   [simple-icons](https://simpleicons.org) (CC0-1.0, see its DISCLAIMER about trademarks) in its brand colour on a
   light tile.
-- The other \`*.svg\` are bare marks from Composio's logo service (logos.composio.dev), for apps simple-icons has no
-  mark for.
+- The other \`*.svg\` are the apps' own bare marks, for apps simple-icons has no mark for.
 
 ${sources.join("\n")}
 `);

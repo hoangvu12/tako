@@ -4,8 +4,10 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
+import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId, type TokenField } from "../../../../../packages/shared/app-tokens";
 import { KitActions, KitBody, KitButton, KitCard, KitRow, KitStatus, KitText } from "./detail-kit";
+import { ConnectBlock } from "./ConnectBlock";
 import { StepGuide, type GuideStep } from "./StepGuide";
 import type { TokenApps } from "./use-token-apps";
 
@@ -15,7 +17,7 @@ const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
 
 /** One app connected with the person's own token or a sign-in to dusk bot's own app: its accounts, then a guide.
  * `preferToken` picks the token steps over a ready sign-in; the page's other ways switch it. */
-export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean }) {
+export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false, takesNew = true }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean; takesNew?: boolean }) {
   const spec = tokenApp(app)!;
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -124,8 +126,9 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
           </KitCard>
         </div>
       )}
-      {guiding && (
-        <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />
+      {guiding && (byToken && phoneApp()
+        ? <ConnectBlock note={t("connectApps.key.onComputer", { name: spec.label })} primary={null} />
+        : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />
       )}
       {error && <KitStatus tone="danger">{error}</KitStatus>}
       {flow && flow.state === "waiting" && <KitStatus>{t("tokenApps.device.waiting")}</KitStatus>}
@@ -135,7 +138,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
       {justConnected && accounts.length > 0 && !guiding && (
         <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={[]} finished={t("tokenApps.done", { name: spec.label })} />
       )}
-      {accounts.length > 0 && !guiding && (
+      {takesNew && accounts.length > 0 && !guiding && (
         <KitActions>
           <KitButton variant="secondary" onClick={() => { setAdding(true); setError(null); setJustConnected(false); }}>{t("tokenApps.addAnother")}</KitButton>
         </KitActions>

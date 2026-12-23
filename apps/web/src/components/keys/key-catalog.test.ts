@@ -9,7 +9,8 @@ import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksL
 const NOT_A_PERSONS_KEY: Record<string, string> = {
   BOX_TOKEN: "retired credential kept in the engine secret denylist",
   DUSK_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
-  DUSK_COMPOSIO_BROKER_TOKEN: "dusk cloud's connected-apps broker",
+  DUSK_COMPOSIO_BROKER_TOKEN: "retired credential kept in the engine secret denylist",
+  COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
   DUSK_CLOUD_CONNECTED_APPS_GRANT: "dusk cloud's connected apps",
   DUSK_BROWSER_CONNECTION: "the app's own browser, not a credential",
   DUSK_USER_DATA: "the app's own data folder, not a credential",
@@ -35,6 +36,7 @@ describe("every credential has one home on the keys page", () => {
     const patched = [...electron("credential-patch.mjs").matchAll(/^ {2}(\w+): \(value\) =>/gm)].map(([, name]) => name!);
     expect(stored.length).toBeGreaterThan(10);
     for (const { name, env } of stored) {
+      if (env in NOT_A_PERSONS_KEY) continue;
       const home = KEY_CATALOG.find((entry) => entry.env.includes(env));
       expect(home, name).toBeDefined();
       if (home?.target) expect(home.target.slot, name).toBe(name);
@@ -48,12 +50,12 @@ describe("every credential has one home on the keys page", () => {
   it("covers every credential a bot can ask for in a chat, saved where Settings saves it", () => {
     const homes: Record<keyof typeof CREDENTIAL_TARGETS, KeyId> = {
       xaiApiKey: "xai", opencodeGoApiKey: "opencodeGo", ttsKey: "elevenlabs", fishAudioKey: "fishAudio", geminiTtsKey: "geminiTts",
-      openaiImageApiKey: "imageOpenai", onePasswordToken: "onePassword", composioApiKey: "composio", openaiApiKey: "openai",
+      openaiImageApiKey: "imageOpenai", onePasswordToken: "onePassword", openaiApiKey: "openai",
       anthropicApiKey: "anthropic", openrouterApiKey: "openrouter", mistralApiKey: "mistral", cerebrasApiKey: "cerebras", groqApiKey: "groq",
       greenferenceApiKey: "greenference", metaApiKey: "meta", deepseekApiKey: "deepseek",
     };
     expect(Object.keys(homes).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
-    for (const [name, id] of Object.entries(homes) as Array<[keyof typeof CREDENTIAL_TARGETS, KeyId]>) {
+    for (const [name, id] of Object.entries(homes) as Array<[keyof typeof homes, KeyId]>) {
       const entry = keyEntry(id);
       if (!entry.target) {
         expect(entry.opens, name).toBe("logins");
@@ -127,7 +129,6 @@ describe("searching the keys", () => {
     expect(found("computers and browser")).toEqual(["vps", "onePassword"]);
     expect(found("voice")).toEqual(expect.arrayContaining(["liveCalls", "liveKey", "elevenlabs", "fishAudio"]));
     expect(found("openai")).toEqual(expect.arrayContaining(["openai", "liveCalls", "liveKey", "imageOpenai"]));
-    expect(found("gmail")).toEqual(["composio"]);
     expect(found("gemini")).toEqual(["openaiCompat", "geminiTts"]);
     expect(found("no such key anywhere")).toEqual([]);
   });
@@ -136,7 +137,7 @@ describe("searching the keys", () => {
 describe("a key pasted into the wrong row", () => {
   it("names the provider the key belongs to", () => {
     expect(looksLikeOtherKey(keyEntry("openai"), "sk-ant-api03-abcdefghijkl")?.id).toBe("anthropic");
-    expect(looksLikeOtherKey(keyEntry("composio"), "sk-proj-abcdefghijkl")?.id).toBe("openai");
+    expect(looksLikeOtherKey(keyEntry("opencodeGo"), "sk-proj-abcdefghijkl")?.id).toBe("openai");
     expect(looksLikeOtherKey(keyEntry("liveCalls"), "gsk_abcdefghijkl")?.id).toBe("groq");
     expect(KEY_CATALOG.some(entry => String(entry.id) === "box")).toBe(false);
     expect(looksLikeOtherKey(keyEntry("elevenlabs"), "sk_car_abcdefghijkl")?.id).toBe("cartesia");

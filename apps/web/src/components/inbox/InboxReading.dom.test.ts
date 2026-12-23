@@ -204,6 +204,18 @@ describe("a line read in full", () => {
     }
   });
 
+  it("shows a waiting email in full and sends the version it showed", async () => {
+    const email: InboxRow = { ...news, id: "em", kind: "ask", tab: "needs-you", card: { title: "Send email", subtitle: "", options: ["Send", "Don't send"], requestId: "req-em", tool: "send_email", waits: true, revision: 2, email: { app: "Gmail", to: ["ana@example.com"], subject: "Plan", body: "The plan is ready." } } };
+    setInboxView(placeView([email]));
+    await mount([reporter]);
+    await act(async () => { readInboxLine("em"); });
+    const answer = document.querySelector<HTMLElement>("[data-inbox-answer-kind]")!;
+    for (const words of ["ana@example.com", "Plan", "The plan is ready."]) expect(answer.textContent).toContain(words);
+    const send = [...answer.querySelectorAll("button")].find((button) => button.textContent === "Send email")!;
+    await act(async () => { send.click(); });
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", requestId: "req-em", behavior: "allow", revision: 2 }));
+  });
+
   describe("starts every request with an empty answer", () => {
     const field = () => document.querySelector<HTMLInputElement | HTMLTextAreaElement>("[data-inbox-answer-kind] input, [data-inbox-answer-kind] textarea")!;
     const from = (bot: Bot, id: string, rest: Partial<InboxRow>): InboxRow => ({ ...news, kind: "ask", tab: "needs-you", from: { name: bot.name, botId: bot.id }, origin: { botId: bot.id, threadId: bot.threadId, title: "", messageId: id }, ...rest, id });

@@ -1,5 +1,4 @@
 import type { DirectoryApp } from "../../../packages/shared/connector-directory.ts";
-import type { ConnectorProvider } from "./provider.ts";
 
 type Row = [id: string, label: string, url: string, domain: string, category: string, description: string];
 
@@ -94,10 +93,3 @@ const app = (auth: "oauth" | "none") => ([id, label, url, domain, category, desc
 });
 
 export const REMOTE_MCP_APPS: readonly DirectoryApp[] = [...OAUTH.map(app("oauth")), ...OPEN.map(app("none"))];
-
-/** The vendors' own MCP servers: always available, nothing to set up, each signs in with the person's own account. */
-export const remoteMcpProvider: ConnectorProvider = {
-  id: "remote-mcp",
-  available: () => true,
-  catalog: async () => [...REMOTE_MCP_APPS],
-};

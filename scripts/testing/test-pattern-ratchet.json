@@ -412,7 +412,7 @@
   "apps/web/src/components/browser-install-opt-in.test.ts": {"fake": 2},
   "apps/web/src/components/chat-bubble.emoji.dom.test.ts": {"markup": 4, "fake": 4},
   "apps/web/src/components/chat-dir-auto.test.ts": {"markup": 1},
-  "apps/web/src/components/connect-apps/ConnectAppsWindow.dom.test.ts": {"markup": 2, "fake": 12},
+  "apps/web/src/components/connect-apps/ConnectAppsWindow.dom.test.ts": {"fake": 6},
   "apps/web/src/components/connect-apps/RemoteAccounts.dom.test.ts": {"fake": 1},
   "apps/web/src/components/connect-apps/TokenCard.dom.test.ts": {"fake": 2},
   "apps/web/src/components/connect-apps/WindowedRows.dom.test.ts": {"markup": 2},

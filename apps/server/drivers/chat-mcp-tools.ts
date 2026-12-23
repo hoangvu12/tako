@@ -30,7 +30,6 @@ import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import type { Json } from "./agents-client.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../../packages/shared/tool-scope.ts";
-import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
 import { thrownCode } from "../../../packages/shared/usage-signals.ts";
 import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../../packages/shared/tool-budget.ts";
 
@@ -71,7 +70,7 @@ export interface ChatToolSession {
 
 /** `box`: the paths it writes (and the bot whose folder it may use) where the bot box is on. */
 type Server = { command: string; args: string[]; env: Record<string, string>; box?: { rw: string[]; botId?: string } };
-type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; hostShell: boolean; computer: boolean; hostComputer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
+type RegisteredTool = { client: McpPeer; server: string; launch: string; builtInBrowser: boolean; agents: boolean; asksInServer: boolean; hostShell: boolean; computer: boolean; hostComputer: boolean; name: string; schema: ValidateFunction; searched: boolean; parallel: boolean };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
 }
@@ -400,7 +399,7 @@ export function trimmedToolsNotice(trimmed: readonly TrimmedChatMcpServer[]): st
 }
 
 const BUILT_IN_NAMES: Readonly<Record<string, string>> = {
-  browser: "its browser", composio: "your connected apps", [OWN_APPS_SERVER]: "your own apps", [HOST_SHELL_SERVER]: "this computer's command line",
+  browser: "its browser", apps: "your connected apps", [HOST_SHELL_SERVER]: "this computer's command line",
   data: "Data", email: "Email", computer: "its computer",
 };
 
@@ -509,8 +508,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   // Security: a selection matches the name in the call, so with one the agents server is never bridged.
   const agentsServer = integrations?.agents && scope !== undefined ? unbridgedServer(integrations.agents) : integrations?.agents;
   if (agentsServer && eligible("agents")) servers.push(["agents", agentsServer]);
-  if (integrations?.composio && eligible("composio")) servers.push(["composio", integrations.composio]);
-  if (integrations?.composioOwn && eligible(OWN_APPS_SERVER)) servers.push([OWN_APPS_SERVER, integrations.composioOwn]);
+  if (integrations?.apps && eligible("apps")) servers.push(["apps", integrations.apps]);
   if (integrations?.shell && eligible(HOST_SHELL_SERVER)) servers.push([HOST_SHELL_SERVER, integrations.shell]);
   if (integrations?.data && eligible("data")) servers.push(["data", integrations.data]);
   if (integrations?.email && eligible("email")) servers.push(["email", integrations.email]);
@@ -612,7 +610,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       // Harness mounts are known by descriptor, never by a name a configured server could claim. A grant
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
-      const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer,
+      const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer, asksInServer: descriptor === agentsServer || descriptor === integrations?.apps,
         hostShell: descriptor === integrations?.shell, computer: descriptor === integrations?.localComputer,
         hostComputer: descriptor === integrations?.localComputer && integrations?.localComputer?.scope === "local-computer", searched: searchable.has(name) };
       return { origin, tools };
@@ -743,7 +741,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   };
   const viewOf = (tool: RegisteredTool, args: Record<string, unknown>, title: string): ChatToolCallView => {
     const runs = target(tool, args);
-    if (runs === undefined || tool.agents) return { title, input: args, ask: false };
+    if (runs === undefined || tool.asksInServer) return { title, input: args, ask: false };
     const grant = !tool.hostComputer ? JSON.stringify([tool.server, tool.launch, runs]) : undefined;
     if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ask: true, ...(grant ? { grant } : {}) };
     return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ask: true, ...(grant ? { grant } : {}) };

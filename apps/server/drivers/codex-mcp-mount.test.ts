@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
 import { codexParallelMcpArgs } from "./codex-mcp-mount.ts";
 
 describe("codexParallelMcpArgs", () => {
   it("lets independent built-in servers run one step's calls at once", () => {
-    for (const name of ["agents", "data", "email", "composio", OWN_APPS_SERVER]) {
+    for (const name of ["agents", "data", "email", "apps"]) {
       expect(codexParallelMcpArgs(name, `m_${name}`, "0.167.0")).toEqual(["-c", `mcp_servers.m_${name}.supports_parallel_tool_calls=true`]);
     }
   });

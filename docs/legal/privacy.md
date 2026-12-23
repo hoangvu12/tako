@@ -1,6 +1,6 @@
 ## Privacy policy and controller
 
-Effective date: 12 November 2026. Last updated: 25 November 2026.
+Effective date: 12 November 2026. Last updated: 23 December 2026.
 
 dusk bot, the operator of the services (“dusk bot”, “we” or “us”), is the controller for personal data processed through the dusk bot services described here. You can contact privacy@dusk.bot about your information or this policy. Our website is dusk.bot. Our optional account dashboard is dusk.bot/dashboard.
 
@@ -71,27 +71,31 @@ Cloud desktop backups are encrypted with a key held by the account service. Afte
 
 ## Connected apps
 
-You can optionally connect third-party apps such as Gmail, Slack and GitHub through Composio. Tool traffic passes through a dusk bot broker on Cloudflare Workers to Composio. Composio holds the OAuth connections. The broker stores a hash of each installation's token, its Composio connection identifiers, and incoming app events (such as a new-email notice) until your workspace collects them, for at most 7 days.
+You can optionally connect third-party apps such as Gmail, Slack and Notion. Your access to them (sign-in tokens, or a key you enter) is stored encrypted on your own device, or on your dusk cloud desktop if you use one. If you link several devices, it is stored on the one you chose as Home, and your other devices get access from it when a bot there needs it. When a bot uses an app, the request goes from your device straight to that app. It does not pass through our services, and we do not receive your access, the requests or the answers.
 
-Tool traffic can include information needed to carry out your requested action in a connected app. This is distinct from collecting your chats or prompts in account reports. Review the permissions you grant and the connected app's own policy. Composio keeps your connections until you disconnect them, and handles tool data under its own retention rules and privacy policy. The broker token hash is kept while the installation stays connected.
+For most apps that you connect by signing in, the sign-in runs through a sign-in service operated by Activepieces. It receives the one-time code the app gives after you agree, exchanges it for access tokens and passes those to your device. Access tokens run out, so your device sends the service your refresh token each time they need renewing. The service therefore handles the code, the refresh token and the access tokens of those accounts. It does not receive your mail, files or messages, or what your bots do in the app. It works under Activepieces' own terms and privacy policy. Apps you connect with a key, or by signing in at the app maker's own server, do not use this service.
+
+The code that talks to an app is downloaded to your device from the public npm registry the first time it is needed, and the logos of most apps in the list come from Activepieces. Like any download, these requests show your IP address and which app they are for.
+
+The apps themselves handle your requests under their own policies. Review the permissions you grant. Disconnecting an app deletes its access from your device; you can also withdraw the permission in the app's own settings.
 
 ## Website, hosting and logs
 
-The website, account service and our database run on a server rented from Contabo GmbH in the European Union. Cloudflare sits in front of dusk.bot as a proxy and content delivery network, runs the connected-apps broker and the cloud desktops' public edge, provides DNS and forwards mail sent to our dusk.bot addresses. Spaceship is the domain registrar. Let's Encrypt provides TLS certificates.
+The website, account service and our database run on a server rented from Contabo GmbH in the European Union. Cloudflare sits in front of dusk.bot as a proxy and content delivery network, runs the cloud desktops' public edge, provides DNS and forwards mail sent to our dusk.bot addresses. Spaceship is the domain registrar. Let's Encrypt provides TLS certificates.
 
 Server access logs include IP addresses. We keep them for 14 days for security and abuse prevention, then they are deleted. Encrypted backups of account service data are made daily and deleted within 30 days: daily copies after 7 days, one weekly copy after 4 weeks. They are encrypted on our server before they leave it, with a key kept off that server, and stored with Oracle Cloud and Cloudflare R2, which cannot read them. We do not use advertising or third-party analytics. Visiting the website does not give us access to content held on your computer or VPS.
 
 ## Purposes and legal bases
 
-Where GDPR applies, we rely on the following legal bases. Contract covers processing needed to provide the services you request. This includes account sign-in, linked workspace reporting, paid plan administration, cloud hosting, pairing, push delivery and connected-app actions.
+Where GDPR applies, we rely on the following legal bases. Contract covers processing needed to provide the services you request. This includes account sign-in, linked workspace reporting, paid plan administration, cloud hosting, pairing and push delivery.
 
 Legitimate interests cover keeping services secure, preventing abuse and diagnosing errors. We consider your rights when relying on these interests. You can object to processing based on legitimate interests. Product analytics rely on legitimate interests in understanding and improving dusk bot, and you can switch them off at any time as described under Product analytics. Session summaries rely on your consent when you said yes when asked, and otherwise on the same legitimate interests; you can switch them off at any time. Consent applies to the waitlist and to optional sign-in with Google or Apple. You withdraw it by unsubscribing from the waitlist or unlinking the sign-in method on your Account page. Withdrawing consent does not affect earlier lawful processing.
 
-Legal obligations apply to payment records: Dodo Payments keeps invoices and transaction records as merchant of record, and we keep our billing records (plans, amounts and payment identifiers) for as long as tax and accounting law requires. We do not use your data for ads, and our product analytics stay first-party, as described below. We do not collect your message content on our account service. Your own dusk cloud desktop and the optional tool traffic described above have separate processing roles.
+Legal obligations apply to payment records: Dodo Payments keeps invoices and transaction records as merchant of record, and we keep our billing records (plans, amounts and payment identifiers) for as long as tax and accounting law requires. We do not use your data for ads, and our product analytics stay first-party, as described below. We do not collect your message content on our account service. Your own dusk cloud desktop has a separate processing role, described above.
 
 ## Sub-processors and service providers
 
-We use a small number of service providers to run dusk bot: Contabo (hosting), Cloudflare (proxy, DNS, connected-apps broker, cloud edge, email forwarding and encrypted backup storage), Oracle Cloud (encrypted backup storage), InstaBox on Amazon Web Services (dusk cloud desktops), Dodo Payments (payments), Brevo (email and the waitlist), Composio (connected apps), Apple and Google (push notifications), Spaceship (domain registrar) and Let's Encrypt (TLS certificates). The [subprocessors page](subprocessors.md) lists each one with its purpose, the data involved and where it processes data.
+We use a small number of service providers to run dusk bot: Contabo (hosting), Cloudflare (proxy, DNS, cloud edge, email forwarding and encrypted backup storage), Oracle Cloud (encrypted backup storage), InstaBox on Amazon Web Services (dusk cloud desktops), Dodo Payments (payments), Brevo (email and the waitlist), Apple and Google (push notifications), Spaceship (domain registrar) and Let's Encrypt (TLS certificates). The [subprocessors page](subprocessors.md) lists each one with its purpose, the data involved and where it processes data.
 
 Dodo Payments acts as merchant of record and is an independent controller for the payment data it collects. Google and Apple are independent controllers for the sign-in data they hold about you. The other providers process data on our behalf as sub-processors. A provider's company location does not establish where all processing occurs.
 
@@ -99,7 +103,7 @@ AI model providers you choose have a direct relationship with you. They are not 
 
 ## International transfers
 
-Your information may be processed outside your country through these providers. Where a transfer requires safeguards, we use applicable mechanisms, including Standard Contractual Clauses where needed. Our own servers and database are in the European Union. dusk cloud desktops run in the United States (AWS us-west-2), and some providers, such as Cloudflare, Composio, Apple and Google, process data in the United States or on global networks. For those transfers we rely on the provider's Standard Contractual Clauses or an adequacy decision, such as the EU-US Data Privacy Framework, where the provider is certified. Contact privacy@dusk.bot to ask about safeguards applicable to your data or request a copy where available.
+Your information may be processed outside your country through these providers. Where a transfer requires safeguards, we use applicable mechanisms, including Standard Contractual Clauses where needed. Our own servers and database are in the European Union. dusk cloud desktops run in the United States (AWS us-west-2), and some providers, such as Cloudflare, Apple and Google, process data in the United States or on global networks. For those transfers we rely on the provider's Standard Contractual Clauses or an adequacy decision, such as the EU-US Data Privacy Framework, where the provider is certified. Contact privacy@dusk.bot to ask about safeguards applicable to your data or request a copy where available.
 
 ## Retention and account deletion
 

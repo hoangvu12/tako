@@ -31,7 +31,7 @@ describe("ToolActivity", () => {
     expect(html).toContain(">−1<");
   });
 
-  it("names a Composio slug by its action", () => {
+  it("names a step kept in an older chat by its action", () => {
     expect(render({ name: "GITHUB_GET_A_COMMIT", ok: true })).toContain("Get a commit · Completed");
   });
 });

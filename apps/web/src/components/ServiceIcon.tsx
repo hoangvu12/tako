@@ -1,20 +1,18 @@
 import { useState } from "react";
 import { cn } from "@/lib/cn";
-import { appLogoUrl, siteIconUrl } from "@/lib/site-icon";
+import { siteIconUrl } from "@/lib/site-icon";
 
-/** One connectable app as the Apps catalog lists it. */
-export interface ToolkitCard {
+export interface AppCard {
   slug: string;
   label: string;
   blurb: string;
   logo: string | null;
-  noAuth?: boolean;
   domain: string | null;
-  categories?: string[];
+  included?: true;
 }
 
 /** An app's logo, then its site's own icon, then its initial. */
-export function ServiceIcon({ card, className = "size-11" }: { card: Pick<ToolkitCard, "logo" | "domain" | "label">; className?: string }) {
+export function ServiceIcon({ card, className = "size-11" }: { card: Pick<AppCard, "logo" | "domain" | "label">; className?: string }) {
   const [stage, setStage] = useState(card.logo ? 0 : card.domain ? 1 : 2);
   if (stage === 0 && card.logo) {
     return (
@@ -56,7 +54,7 @@ const INITIAL_TINTS = ["#c2ecfc", "#d0cefb", "#ffc4dd", "#fff3a0", "#c9f63f"];
 const initialTint = (label: string) => INITIAL_TINTS[[...label].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % INITIAL_TINTS.length];
 
 export function ServiceTile({ card, size = 40, className }: { card: TileArt; size?: number; className?: string }) {
-  const sources = [...new Set([card.image, card.logo && appLogoUrl(card.logo), card.logo, siteIconUrl(card.domain)])]
+  const sources = [...new Set([card.image, card.logo, siteIconUrl(card.domain)])]
     .filter((source): source is string => Boolean(source));
   // failures count against this list of sources only: an app whose art arrives later starts over from its best source
   const sourcesKey = sources.join("\n");
