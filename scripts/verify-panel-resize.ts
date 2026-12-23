@@ -82,7 +82,7 @@ try {
     const open = async (skin: string, stored: number | null, tab = "Details") => {
       await chrome.send("Page.navigate", { url: ui!.previewUrl });
       await chrome.until(`Boolean(document.querySelector('main'))`, "the chat");
-      await chrome.evaluate(`localStorage.setItem('dusk-skin', ${JSON.stringify(skin)}); localStorage.setItem('duskbot.rightSide.v1', ${JSON.stringify(JSON.stringify({ widths: { narrow: stored } }))})`);
+      await chrome.evaluate(`localStorage.setItem('dusk-skin', ${JSON.stringify(skin)}); localStorage.setItem('duskbot.rightSide.v1', ${JSON.stringify(JSON.stringify({ draggedWidths: { narrow: stored } }))})`);
       await chrome.send("Page.reload");
       await chrome.until(`Boolean(document.querySelector('button[aria-label="Open Research\\'s profile"]'))`, "the profile button");
       await delay(800);
@@ -106,7 +106,7 @@ try {
     await chrome.mouse("mouseReleased", x - 180, 400);
     await delay(300);
     check(await panelWidth() === 500, `a drag of 180px leaves it at 500px (${await panelWidth()})`);
-    check(await chrome.evaluate(`JSON.parse(localStorage.getItem('duskbot.rightSide.v1')).widths.narrow`) === 500, "and keeps 500 for the next open");
+    check(await chrome.evaluate(`JSON.parse(localStorage.getItem('duskbot.rightSide.v1')).draggedWidths.narrow`) === 500, "and keeps 500 for the next open");
     x = await edgeX();
     await chrome.mouse("mousePressed", x, 400);
     for (let step = 1; step <= 20; step++) { await chrome.mouse("mouseMoved", x - step * 60, 400); await delay(16); }

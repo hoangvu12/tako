@@ -40,13 +40,14 @@ describe("a helper's conversation beside the open chat", () => {
   it("stays live while the open chat moves to that conversation and away again", () => {
     const helperOpen = after(opened, { type: "switchTask", botId: "bot", threadId: "helper" },
       { type: "messageAdded", threadId: "helper", message: message("h2", "h1", 2) },
-      { type: "taskSwitched", bot: { ...start.bots[0]!, threadId: "helper", messages: [message("h1", null, 1)], activeLeafId: "h1" } });
-    expect(shown(helperOpen)).toEqual(["h1", "h2"]);
-    expect(beside(helperOpen)).toEqual(["h1", "h2"]);
+      { type: "taskSwitched", bot: { ...start.bots[0]!, threadId: "helper", messages: [message("h1", null, 1)], activeLeafId: "h1" } },
+      { type: "messageAdded", threadId: "helper", message: message("h3", "h2", 3) });
+    expect(shown(helperOpen)).toEqual(["h1", "h2", "h3"]);
+    expect(beside(helperOpen)).toEqual(["h1", "h2", "h3"]);
     const back = after(helperOpen, { type: "taskSwitched", bot: start.bots[0]! },
-      { type: "messageAdded", threadId: "helper", message: message("h3", "h2", 4) });
+      { type: "messageAdded", threadId: "helper", message: message("h4", "h3", 4) });
     expect(shown(back)).toEqual(["m1"]);
-    expect(beside(back)).toEqual(["h1", "h2", "h3"]);
+    expect(beside(back)).toEqual(["h1", "h2", "h3", "h4"]);
   });
 
   it("takes what a reconnect missed from its own page", () => {

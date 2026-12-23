@@ -19,22 +19,20 @@ function releaseBox(column: HTMLElement | null): void {
 
 interface Shape { open: boolean; size: SideSize; coversChat?: boolean }
 
-/** A column at the window's right edge. It glides when it opens, closes, changes size or covers the chat; for another
- * `owner` it is simply there. */
-export function SideColumn({ owner, open, size, width, coversChat = false, children }: Shape & { owner: string; width: number | null; children: ReactNode }) {
+export function SideColumn({ glidesWithin, open, size, width, coversChat = false, children }: Shape & { glidesWithin: string; width: number | null; children: ReactNode }) {
   const { dispatch } = useStore();
   const phoneWidth = useMediaQuery(PHONE_LAYOUT);
   const place = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLDivElement>(null);
-  const [laid, setLaid] = useState({ owner, open, size, coversChat });
+  const [laid, setLaid] = useState({ glidesWithin, open, size, coversChat });
   const [leaving, setLeaving] = useState(false);
   const wanted = useRef<Shape>({ open, size, coversChat });
   wanted.current = { open, size, coversChat };
   const last = useRef(children);
   if (open) last.current = children;
   const settled = laid.open === open && laid.size === size && laid.coversChat === coversChat;
-  if (laid.owner !== owner) {
-    setLaid({ owner, open, size, coversChat });
+  if (laid.glidesWithin !== glidesWithin) {
+    setLaid({ glidesWithin, open, size, coversChat });
     setLeaving(false);
   }
   useLayoutEffect(() => {
@@ -44,11 +42,11 @@ export function SideColumn({ owner, open, size, width, coversChat = false, child
       if (wanted.current.open !== open || wanted.current.size !== size || wanted.current.coversChat !== coversChat) return;
       glideColumns(() => {
         if (!open) keepBox(column.current);
-        setLaid({ owner, open, size, coversChat });
+        setLaid({ glidesWithin, open, size, coversChat });
         setLeaving(!open);
       }, { onceAllRest: () => { if (!wanted.current.open) setLeaving(false); } });
     });
-  }, [settled, owner, open, size, coversChat]);
+  }, [settled, glidesWithin, open, size, coversChat]);
   useLayoutEffect(() => {
     if (laid.open) releaseBox(column.current);
   }, [laid]);

@@ -18,8 +18,7 @@ let focusHandoff: HTMLElement | null = null;
 
 interface BotSettingsProps {
   bot: Bot;
-  /** Other tabs stand beside it, so it has no close button of its own. */
-  besideTabs?: boolean;
+  closable?: boolean;
   lead?: ReactNode;
 }
 
@@ -27,7 +26,7 @@ export function BotSettingsDialog(props: BotSettingsProps) {
   return <OnBotDevice of={props.bot}><BotSettingsPanel {...props} /></OnBotDevice>;
 }
 
-function BotSettingsPanel({ bot, besideTabs = false, lead }: BotSettingsProps) {
+function BotSettingsPanel({ bot, closable = true, lead }: BotSettingsProps) {
   const { state, dispatch } = useStore();
   const section = state.botSettingsSection;
   const derived = useBotSettingsDerived(bot);
@@ -47,9 +46,8 @@ function BotSettingsPanel({ bot, besideTabs = false, lead }: BotSettingsProps) {
     focusHandoff = null;
     const previousFocus = inherited ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const dialog = dialogRef.current;
-    // opened, it takes focus; there because the person went to another chat, it leaves focus with the list or the chat box
-    const wentToThisChat = inherited || previousFocus?.closest(`${COMPOSER_FIELD}, [data-sidebar]`);
-    if (!wentToThisChat) dialog?.focus();
+    const arrivedFromAnotherChat = inherited || previousFocus?.closest(`${COMPOSER_FIELD}, [data-sidebar]`);
+    if (!arrivedFromAnotherChat) dialog?.focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (dialog?.closest("[inert]")) return;
@@ -102,7 +100,7 @@ function BotSettingsPanel({ bot, besideTabs = false, lead }: BotSettingsProps) {
         linkedSection={linkedSection}
         computerRequest={state.computerTabRequest}
         lead={lead}
-        onClose={besideTabs ? undefined : close}
+        onClose={closable ? close : undefined}
       /> : <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex h-[60px] shrink-0 items-center justify-between p-3">
           {lead}

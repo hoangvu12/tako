@@ -67,8 +67,6 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
   );
 }
 
-/** A document the bot made, in the chat: its name, what it is, a peek at the top, Open, which shows it in a tab
- * to read and edit, and a download. Neither starts a turn. */
 export function DocumentCard({ message, threadId }: { message: Message; threadId?: string }) {
   const { dispatch, state } = useStore();
   const refsOffered = Boolean(state?.config?.references);

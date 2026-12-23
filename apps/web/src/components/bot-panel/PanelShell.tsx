@@ -36,8 +36,7 @@ function initialTarget(section: BotSettingsSection | null, link: PanelLink | nul
 }
 
 interface LeftAt { tab: PanelTab; stack: SimplePageId[]; section: BotSettingsSection | null; link: PanelLink | null; computerRequest: number }
-/** Where each bot's panel was left, for when its tab comes back to the front. */
-const leftAt = new Map<string, LeftAt>();
+const panelLeftAt = new Map<string, LeftAt>();
 const scrolledTo = new Map<string, number>();
 
 export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lead, onClose }: {
@@ -46,15 +45,13 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lea
   linkedSection: BotSettingsSection | null;
   /** Each request to show the bot's computer lands on the Computer tab, even when the panel was already open. */
   computerRequest?: number;
-  /** What stands at the start of the panel's bar. */
   lead?: ReactNode;
-  /** Left out where a tab holds the panel. */
   onClose?: () => void;
 }) {
   const { dragProps } = useCaptionChrome();
   const link = usePanelLink();
   const [left] = useState(() => {
-    const at = phoneApp() ? undefined : leftAt.get(bot.id);
+    const at = phoneApp() ? undefined : panelLeftAt.get(bot.id);
     return at && at.section === linkedSection && at.link === link ? at : null;
   });
   const [tab, setTab] = useState<PanelTab>(() => { if (left) return left.tab; const first = initialTarget(linkedSection, link).tab; return panelTabs().includes(first) ? first : "details"; });
@@ -126,7 +123,7 @@ export function BotPanel({ bot, derived, linkedSection, computerRequest = 0, lea
   }, [computerRequest]);
 
   useEffect(() => {
-    leftAt.set(bot.id, { tab, stack, section: linkedSection, link, computerRequest });
+    panelLeftAt.set(bot.id, { tab, stack, section: linkedSection, link, computerRequest });
   }, [bot.id, tab, stack, linkedSection, link, computerRequest]);
 
   useLayoutEffect(() => {

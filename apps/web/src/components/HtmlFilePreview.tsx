@@ -29,8 +29,6 @@ export function htmlBrowserBridge(): ((source: string, name: string) => Promise<
   return duskDesktop?.remoteClient?.active ? undefined : duskDesktop?.openHtmlInBrowser;
 }
 
-/** The preview of a page, Markdown or plain text file in a message, opened by the eye button or by the file's name: a tab
- * beside the chat, or a dialog in the phone app. */
 export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {
   const store = useOptionalStoreRef();
   const [open, setOpen] = useState(false);

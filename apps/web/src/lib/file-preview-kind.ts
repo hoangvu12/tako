@@ -6,7 +6,6 @@ export function isHtmlFile(name: string): boolean {
 
 export type FilePreviewKind = "html" | "markdown" | "text" | "pdf" | "table";
 
-/** A file a bot sends that opens in a preview first, where it can still be saved; any other file saves at once. */
 export function filePreviewKind(name: string): FilePreviewKind | null {
   if (isHtmlFile(name)) return "html";
   if (/\.(md|markdown)$/i.test(name)) return "markdown";

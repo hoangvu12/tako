@@ -77,8 +77,7 @@ function useEscape(threadId: string | null, designId: string) {
   }, [threadId, designId]);
 }
 
-/** Where each design was left, so its tab comes back to the same place. */
-const leftAt = new Map<string, { view: DesignView; look: DesignLook | undefined }>();
+const canvasLeftAt = new Map<string, { view: DesignView; look: DesignLook | undefined }>();
 
 function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: DesignTab; name: string; picksGoTo: string | null }) {
   const { play, design, now, problem } = played;
@@ -94,7 +93,7 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
 
   useLayoutEffect(() => {
     if (!boxes.size || (shownFor.current && shownFor.current.look === look)) return;
-    const left = leftAt.get(designId);
+    const left = canvasLeftAt.get(designId);
     const named = look?.screens.flatMap(({ id }) => boxes.get(id) ?? []) ?? [];
     const first = named.length ? named : [...boxes.values()];
     if (shownFor.current) canvas.fitAll(first);
@@ -103,7 +102,7 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
     shownFor.current = { look };
   });
   useEffect(() => {
-    if (view) leftAt.set(designId, { view, look });
+    if (view) canvasLeftAt.set(designId, { view, look });
   }, [designId, view, look]);
   useLayoutEffect(() => {
     if (design && renderer && view) renderer.draw(design, view);

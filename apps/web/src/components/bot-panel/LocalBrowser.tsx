@@ -347,7 +347,6 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               <img src={lastFrame} alt="" aria-hidden="true" data-local-browser-kept="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
             )}
             {!interactive && (
-              // the page draws at a desktop's width, too small here to aim at: a click opens it as a tab, where it is used
               <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}
                 className="absolute inset-0 z-10 cursor-zoom-in focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-md:cursor-default" />
             )}
@@ -400,7 +399,6 @@ type Override = { kind: "started"; from: MorphFrom | null; startPage: boolean } 
 
 export function LocalBrowserSection({ bot, wide = false, onBrowserClosed, onlyWhileOpen = false }: {
   bot: Bot; onlyWhileOpen?: boolean;
-  /** In its own tab, where the page is large enough to use. */
   wide?: boolean;
   onBrowserClosed?: () => void;
 }) {

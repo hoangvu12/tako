@@ -142,13 +142,11 @@ export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId"
 }
 
 const line = store<string | null>(null);
-/** The line the inbox is read at, null for its list. */
 export const useInboxLine = (): string | null => useSyncExternalStore(line.subscribe, line.get, line.get);
 export const readInboxLine = line.set;
 
 type Dispatch = (action: { type: "openTab"; tab: { kind: "inbox" } } | { type: "closeTab"; id: "inbox" }) => void;
 
-/** Opens the inbox beside the chat: its list, or straight on one line. */
 export function openInbox(dispatch: Dispatch, at: { reading?: string } = {}): void {
   readInboxLine(at.reading ?? null);
   dispatch({ type: "openTab", tab: { kind: "inbox" } });

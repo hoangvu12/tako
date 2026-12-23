@@ -10,8 +10,6 @@ function holdPageCursor(held: boolean) {
   document.body.style.userSelect = held ? "none" : "";
 }
 
-/** The right side's left edge: its hairline, and a strip over it that a drag or the arrow keys resize the side by. A
- * double-click takes it back to the width it has until it's dragged. */
 export function PanelResizeEdge({ column, onResize, onResized }: {
   column: RefObject<HTMLElement | null>;
   onResize: (width: number) => void;

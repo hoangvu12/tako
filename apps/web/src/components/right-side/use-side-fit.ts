@@ -1,22 +1,22 @@
-import { fitsAll } from "@/lib/column-widths";
-import { useSidebarFolded } from "@/lib/sidebar-preferences";
+import { allColumnsFitQuery } from "@/lib/column-widths";
+import { useSidebarFoldedByChoice } from "@/lib/sidebar-preferences";
 import { SIDEBAR_INLINE, useMediaQuery } from "@/lib/use-media-query";
-import { emptyRightSide, sideShown } from "@/state/right-side";
+import { emptyRightSide, sideShown, type Column } from "@/state/right-side";
 import { useStore } from "@/state/store";
 
-/** The right side as the window shows it. When the window can't hold every open column, the one opened longest ago
- * waits, still open, for the room to come back. */
+const opposite: Record<Column, Column> = { sidebar: "side", side: "sidebar" };
+
 export function useSideFit(chatId: string) {
   const { state } = useStore();
   const side = state.rightSide ?? emptyRightSide;
   const open = sideShown(side, chatId);
-  const fits = useMediaQuery(fitsAll(side.size), true);
-  const folded = useSidebarFolded();
+  const fits = useMediaQuery(allColumnsFitQuery(side.size), true);
+  const folded = useSidebarFoldedByChoice();
   const sidebarIsAColumn = useMediaQuery(SIDEBAR_INLINE, true);
-  const oneWaits = open && !fits && !folded && sidebarIsAColumn;
+  const waitingColumn = open && !fits && !folded && sidebarIsAColumn ? opposite[side.openedLast] : null;
   return {
     side,
-    shown: open && !(oneWaits && side.openedLast === "sidebar"),
-    sidebarHasRoom: !(oneWaits && side.openedLast === "side"),
+    shown: open && waitingColumn !== "side",
+    sidebarHasRoom: waitingColumn !== "sidebar",
   };
 }

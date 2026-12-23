@@ -23,14 +23,14 @@ import { withOneChief } from "../../../../packages/shared/bot-owner";
 import { DATA_ROUTES, type DataSheet, type DataTable } from "../../../../packages/shared/data-surface";
 import type { NotificationLogEntry } from "../../../../packages/shared/notification";
 import { phoneApp } from "@/lib/store-app";
-import { BOT_TAB, tabId } from "@/components/right-side/tab-kinds";
-import { emptyRightSide, forgetChat, frontId, isSideAction, reduceRightSide, savedRightSide, saveRightSide, sideShown, sizeAfter, type RightSide, type SideAction } from "./right-side";
+import { emptyRightSide, forgetChat, isSideAction, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, withBotTab, type RightSide, type SideAction } from "./right-side";
+import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits";
-import { botInThread, reduceWithSideThread, transcriptOwners, type SideThread } from "./side-thread";
+import { botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
 import { dropSentTurn, followSendReceipt, noteSentTurn } from "./sent-turn";
@@ -455,42 +455,6 @@ export type ConfigStatusFrame = Pick<
   "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "composio" | "box" | "vps" | "rooms" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "computerName" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
-export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
-  return {
-    xai: frame.xai,
-    mistral: frame.mistral,
-    cerebras: frame.cerebras,
-    groq: frame.groq, greenference: frame.greenference, deepseek: frame.deepseek,
-    meta: frame.meta, treg: frame.treg,
-    anthropic: frame.anthropic,
-    openai: frame.openai,
-    openrouter: frame.openrouter,
-    openaiCompat: frame.openaiCompat,
-    composio: frame.composio,
-    box: frame.box,
-    vps: frame.vps,
-    rooms: frame.rooms,
-    mcp: frame.mcp,
-    threads: frame.threads,
-    automaticRecovery: frame.automaticRecovery,
-    cacheKeepWarm: frame.cacheKeepWarm,
-    localVm: frame.localVm,
-    opencodeGo: frame.opencodeGo,
-    tts: frame.tts,
-    decider: frame.decider, helpers: frame.helpers,
-    imageGen: frame.imageGen,
-    live: frame.live, savedKeys: frame.savedKeys,
-    profile: frame.profile,
-    language: frame.language,
-    talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, computerName: frame.computerName, newBots: frame.newBots,
-    features: frame.features,
-    onboarding: frame.onboarding,
-    browserEngine: frame.browserEngine,
-    browserProfiles: frame.browserProfiles,
-    ...(frame.configFile ? { configFile: frame.configFile } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
-  };
-}
-
 export type { EngineInstall } from "./engine-install";
 
 export type { InstanceInfo } from "./instance-info";
@@ -561,9 +525,7 @@ export interface AppState {
   webhooks: WebhookTrigger[];
   webhookAttempts: WebhookAttempt[];
   webhookIngress: WebhookIngressStatus | null;
-  /** The bot's own panel is on screen: its sheet on the phone, its tab in front of the right side everywhere else. */
   settingsOpen: boolean;
-  /** Null in the phone app, which opens sheets. */
   rightSide: RightSide | null;
   pluginsOpen: boolean;
   pluginsSurface: "apps" | "mcp";
@@ -617,7 +579,6 @@ export interface AppState {
   pendingQueued: Record<string, Array<{ queueId: string; text: string; reason?: SteerQueueReason }>>;
   consumedQueueIds: Record<string, true>;
   backgroundThreadEvents: Record<string, Array<Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>>>;
-  /** A second conversation on screen beside the open chat, such as a helper's. */
   sideThread: SideThread | null;
   loadingOlder: Record<string, true>;
   /** Bumped when a transcript is replaced or its branch moves, never on append; stale scrollback pages are dropped. */
@@ -906,25 +867,7 @@ export function reducer(state: AppState, action: Action): AppState {
   return settleRightSide(state, reduceWithSideThread(state, action, reduceOpenChats), action);
 }
 
-const isBot = (state: AppState, id: string): boolean => state.bots.some((bot) => bot.id === id);
-
-function settleRightSide(before: AppState, after: AppState, action: Action): AppState {
-  const { rightSide: side, selectedId: chatId } = after;
-  if (!side || !before.rightSide || (side === before.rightSide && chatId === before.selectedId)) return after;
-  const size = sizeAfter({ side: before.rightSide, chatId: before.selectedId }, { side, chatId }, action.type === "closeTab");
-  return {
-    ...after,
-    rightSide: size === side.size ? side : { ...side, size },
-    settingsOpen: isBot(after, chatId) ? sideShown(side, chatId) && frontId(side, chatId) === tabId(BOT_TAB) : after.settingsOpen,
-  };
-}
-
-function withBotTab(state: AppState, botId: string, open: boolean): RightSide | null {
-  if (!state.rightSide || !isBot(state, botId)) return state.rightSide;
-  return reduceRightSide(state.rightSide, open ? { type: "openTab", tab: BOT_TAB } : { type: "closeSide" }, botId);
-}
-
-function reduceOpenChats(state: AppState, action: Action): AppState {
+function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
   if (action.type === "messageAdded" || action.type === "messagePatched" || action.type === "threadActive" || action.type === "optimisticMessageRemoved") {
     const owner = state.bots.find((bot) => (bot.threadId !== action.threadId || bot.awaitingThreadSnapshot) && bot.tasks?.some((task) => task.threadId === action.threadId));
     if (owner) {
@@ -1012,17 +955,6 @@ function reduceOpenChats(state: AppState, action: Action): AppState {
       }
       return owner ? reconcileSnapshotQueues(loaded, [owner]) : loaded;
     }
-    case "openSideThread": {
-      const { botId, threadId, cached } = action;
-      const read = updateBot(state, botId, (bot) => {
-        const tasks = bot.tasks?.map((task) => (task.threadId === threadId && task.unread ? { ...task, unread: false } : task));
-        return { ...bot, tasks, unread: botShowsUnread({ ...bot, tasks }) };
-      });
-      if (state.sideThread?.threadId === threadId) return read;
-      return { ...read, sideThread: { botId, threadId, messages: cached?.messages ?? [], hasMore: cached?.hasMore, activeLeafId: cached?.activeLeafId, transcriptLoaded: Boolean(cached), transcriptStale: cached ? true : undefined } };
-    }
-    case "closeSideThread":
-      return state.sideThread?.threadId === action.threadId ? { ...state, sideThread: null } : state;
     case "savedChatList":
       return showSaved(state, action.start);
     case "transcriptsCached": {

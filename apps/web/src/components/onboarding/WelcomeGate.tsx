@@ -3,7 +3,7 @@ import { useAmbientAway } from "@/ambient/away";
 import { emailGateDone } from "@/lib/email-gate";
 import { clearWelcomeDraft } from "@/lib/welcome-draft";
 import { LOCAL_VIEWER, useWelcomeOnScreen, welcomeDue, welcomeViewer, type WelcomeViewer } from "@/lib/onboarding";
-import { fitsAll } from "@/lib/column-widths";
+import { allColumnsFitQuery } from "@/lib/column-widths";
 import { PHONE_LAYOUT } from "@/lib/use-media-query";
 import { api, useStore } from "@/state/store";
 import { focusComposerWhenShown } from "../AskCard";
@@ -39,7 +39,7 @@ export function useWelcomeViewer(): WelcomeViewer | null {
   return viewer;
 }
 
-const panelDocks = () => !window.matchMedia?.(PHONE_LAYOUT).matches && window.matchMedia?.(fitsAll("narrow")).matches === true;
+const panelDocks = () => !window.matchMedia?.(PHONE_LAYOUT).matches && window.matchMedia?.(allColumnsFitQuery("narrow")).matches === true;
 
 const welcomeDueFor = (config: Parameters<typeof welcomeDue>[0], viewer: WelcomeViewer | null) => welcomeDue(config, {
   remoteClient: window.duskDesktop?.remoteClient?.active === true,

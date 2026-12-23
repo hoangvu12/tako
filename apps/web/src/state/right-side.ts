@@ -1,3 +1,4 @@
+import type { Action, AppState } from "./store";
 import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/right-side/tab-kinds";
 
 const isAppTab = (tab: SideTab): boolean => kindOf(tab).belongsTo === "app";
@@ -20,11 +21,9 @@ export type Column = "sidebar" | "side";
 export interface RightSide {
   chats: Record<string, ChatSide>;
   appTabs: SideTab[];
-  /** The app's own tab in front, whichever chat is open. */
   appFront: string | null;
   size: SideSize;
-  /** The widths the person dragged; null until they do. */
-  widths: Record<SideSize, number | null>;
+  draggedWidths: Record<SideSize, number | null>;
   openedLast: Column;
 }
 
@@ -45,7 +44,7 @@ const ACTIONS: Record<SideAction["type"], true> = {
 };
 export const isSideAction = (action: { type: string }): action is SideAction => Object.hasOwn(ACTIONS, action.type);
 
-export const emptyRightSide: RightSide = { chats: {}, appTabs: [], appFront: null, size: "narrow", widths: { narrow: null, wide: null }, openedLast: "side" };
+export const emptyRightSide: RightSide = { chats: {}, appTabs: [], appFront: null, size: "narrow", draggedWidths: { narrow: null, wide: null }, openedLast: "side" };
 const CLOSED: ChatSide = { tabs: [], front: BOT, visited: [], open: false, expanded: false };
 
 const chatSide = (side: RightSide, chatId: string): ChatSide => side.chats[chatId] ?? CLOSED;
@@ -56,7 +55,6 @@ export const sideShown = (side: RightSide, chatId: string): boolean => side.appF
 export const frontId = (side: RightSide, chatId: string): string => side.appFront ?? chatSide(side, chatId).front;
 export const chatTabs = (side: RightSide, chatId: string): SideTab[] => chatSide(side, chatId).tabs;
 export const openTabs = (side: RightSide, chatId: string): SideTab[] => [BOT_TAB, ...chatTabs(side, chatId), ...side.appTabs];
-/** The tab in front, or undefined while the "+" page is. */
 export const frontTab = (side: RightSide, chatId: string): SideTab | undefined => openTabs(side, chatId).find((tab) => tabId(tab) === frontId(side, chatId));
 
 export function sideExpanded(side: RightSide, chatId: string): boolean {
@@ -111,18 +109,16 @@ export function reduceRightSide(side: RightSide, action: SideAction, chatId: str
     case "expandSide": return withChat(side, chatId, { expanded: action.expanded });
     case "showSide": return showSide(side, chatId);
     case "closeSide": return closeSide(side, action.chatId ?? chatId);
-    case "resizeSide": return { ...side, widths: { ...side.widths, [action.size]: action.width } };
+    case "resizeSide": return { ...side, draggedWidths: { ...side.draggedWidths, [action.size]: action.width } };
     case "openSidebar": return { ...side, openedLast: "sidebar" };
   }
 }
 
-/** The size changes when the first tab that needs the wide one opens and when the last one closes, never for going to
- * another tab or bot while the side stays on screen. `chatId` is empty until the first bots arrive. */
 export function sizeAfter(before: { side: RightSide; chatId: string }, after: { side: RightSide; chatId: string }, closedATab: boolean): SideSize {
   if (openTabs(after.side, after.chatId).some(needsWide)) return "wide";
-  const wasShown = before.chatId === "" || sideShown(before.side, before.chatId);
-  const stays = !closedATab && wasShown && sideShown(after.side, after.chatId);
-  return stays ? before.side.size : "narrow";
+  const noBotsYet = before.chatId === "";
+  const stayedOnScreen = (noBotsYet || sideShown(before.side, before.chatId)) && sideShown(after.side, after.chatId);
+  return stayedOnScreen && !closedATab ? before.side.size : "narrow";
 }
 
 export function forgetChat(side: RightSide, chatId: string): RightSide {
@@ -148,7 +144,6 @@ function restoredChat(saved: Partial<ChatSide>): ChatSide {
   return { tabs, front: known(saved.front) ? saved.front : BOT, visited: (saved.visited ?? []).filter(known), open: saved.open === true, expanded: saved.expanded === true };
 }
 
-/** The right side as it was left. */
 export function savedRightSide(): RightSide {
   try {
     const saved = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "null") as Partial<RightSide> | null;
@@ -159,10 +154,28 @@ export function savedRightSide(): RightSide {
       appTabs,
       appFront: appTabs.map(tabId).find((id) => id === saved.appFront) ?? null,
       size: saved.size === "wide" ? "wide" : "narrow",
-      widths: { narrow: restoredWidth(saved.widths?.narrow), wide: restoredWidth(saved.widths?.wide) },
+      draggedWidths: { narrow: restoredWidth(saved.draggedWidths?.narrow), wide: restoredWidth(saved.draggedWidths?.wide) },
       openedLast: saved.openedLast === "sidebar" ? "sidebar" : "side",
     };
   } catch {
     return emptyRightSide;
   }
+}
+
+const isBot = (state: AppState, id: string): boolean => state.bots.some((bot) => bot.id === id);
+
+export function settleRightSide(before: AppState, after: AppState, action: Action): AppState {
+  const { rightSide: side, selectedId: chatId } = after;
+  if (!side || !before.rightSide || (side === before.rightSide && chatId === before.selectedId)) return after;
+  const size = sizeAfter({ side: before.rightSide, chatId: before.selectedId }, { side, chatId }, action.type === "closeTab");
+  return {
+    ...after,
+    rightSide: size === side.size ? side : { ...side, size },
+    settingsOpen: isBot(after, chatId) ? sideShown(side, chatId) && frontId(side, chatId) === tabId(BOT_TAB) : after.settingsOpen,
+  };
+}
+
+export function withBotTab(state: AppState, botId: string, open: boolean): RightSide | null {
+  if (!state.rightSide || !isBot(state, botId)) return state.rightSide;
+  return reduceRightSide(state.rightSide, open ? { type: "openTab", tab: BOT_TAB } : { type: "closeSide" }, botId);
 }

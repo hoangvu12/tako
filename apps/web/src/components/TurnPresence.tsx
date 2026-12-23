@@ -263,7 +263,6 @@ export function TurnPresence({
   cardLabel?: string;
   line?: WorkingLinePick;
   className?: string;
-  /** Simple mode: a click on the words opens what the bot is using. */
   opens?: { label: string; open: () => void };
 }) {
   const [mounted, setMounted] = useState(visible);

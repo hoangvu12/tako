@@ -1,3 +1,4 @@
+import { botShowsUnread } from "@/lib/bot-unread";
 import type { Action, AppState, Bot, Group } from "./store";
 
 type Transcript = Pick<Bot, "threadId" | "messages" | "hasMore" | "activeLeafId" | "transcriptLoaded" | "transcriptStale">;
@@ -6,7 +7,6 @@ export type SideThread = Transcript & { botId: string };
 const transcriptOf = ({ threadId, messages, hasMore, activeLeafId, transcriptLoaded, transcriptStale }: Transcript): Transcript =>
   ({ threadId, messages, hasMore, activeLeafId, transcriptLoaded, transcriptStale });
 
-/** The bot as it is in `side`. The open chat's own transcript is used when it shows that same conversation. */
 export function botInSideThread(bot: Bot, side: SideThread): Bot {
   return bot.threadId === side.threadId ? bot
     : { ...bot, ...transcriptOf(side), pinnedMessageId: undefined, switchingTo: undefined, awaitingThreadSnapshot: undefined };
@@ -33,9 +33,10 @@ const TRANSCRIPT_ACTIONS: ReadonlySet<Action["type"]> = new Set([
   "transcriptSnapshot", "olderMessages", "send", "editMessage", "switchBranch", "truncateFrom", "answerCard", "answerCardFailed", "dismissCard",
 ]);
 
-type Reduce = (state: AppState, action: Action) => AppState;
+export type OpenChatsAction = Exclude<Action, { type: "openSideThread" | "closeSideThread" }>;
+type Reduce = (state: AppState, action: OpenChatsAction) => AppState;
 
-function reduceInSideThread(state: AppState, action: Action, reduce: Reduce): AppState {
+function reduceInSideThread(state: AppState, action: OpenChatsAction, reduce: Reduce): AppState {
   const open = state.bots.find((bot) => bot.id === state.sideThread?.botId)!;
   const seated = sideBot(state)!;
   const next = reduce({ ...state, bots: state.bots.map((bot) => (bot === open ? seated : bot)) }, action);
@@ -58,7 +59,19 @@ function followOpenChat(before: AppState, after: AppState, hydrated: boolean): A
   return kept === side ? after : { ...after, sideThread: kept };
 }
 
+function openSideThread(state: AppState, { botId, threadId, cached }: Extract<Action, { type: "openSideThread" }>): AppState {
+  const read = (bot: Bot): Bot => {
+    const tasks = bot.tasks?.map((task) => (task.threadId === threadId && task.unread ? { ...task, unread: false } : task));
+    return { ...bot, tasks, unread: botShowsUnread({ ...bot, tasks }) };
+  };
+  const bots = state.bots.map((bot) => (bot.id === botId ? read(bot) : bot));
+  if (state.sideThread?.threadId === threadId) return { ...state, bots };
+  return { ...state, bots, sideThread: { botId, threadId, messages: cached?.messages ?? [], hasMore: cached?.hasMore, activeLeafId: cached?.activeLeafId, transcriptLoaded: Boolean(cached), transcriptStale: cached ? true : undefined } };
+}
+
 export function reduceWithSideThread(state: AppState, action: Action, reduce: Reduce): AppState {
+  if (action.type === "openSideThread") return openSideThread(state, action);
+  if (action.type === "closeSideThread") return state.sideThread?.threadId === action.threadId ? { ...state, sideThread: null } : state;
   const side = state.sideThread;
   const beside = side && "threadId" in action && action.threadId === side.threadId
     && state.bots.some((bot) => bot.id === side.botId && bot.threadId !== side.threadId);

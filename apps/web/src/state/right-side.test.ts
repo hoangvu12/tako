@@ -84,7 +84,7 @@ describe("the right side", () => {
 
   it("keeps a dragged width for its own size", () => {
     const dragged = after(start, open(design), { type: "resizeSide", size: "wide", width: 700 }, close(design));
-    expect(dragged.rightSide!.widths).toEqual({ narrow: null, wide: 700 });
+    expect(dragged.rightSide!.draggedWidths).toEqual({ narrow: null, wide: 700 });
   });
 });
 
@@ -98,7 +98,7 @@ describe("the right side after a restart", () => {
     saveRightSide(left.rightSide!);
     const back = { ...start, rightSide: savedRightSide() };
     expect(side(back)).toEqual({ tabs: ["bot", "design", "helper", "inbox"], front: "design", shown: true, size: "wide" });
-    expect(back.rightSide.widths.wide).toBe(640);
+    expect(back.rightSide.draggedWidths.wide).toBe(640);
   });
 
   it("leaves out a saved tab this version can't draw", () => {

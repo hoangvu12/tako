@@ -9,7 +9,7 @@ export function BotTab({ bot }: { bot: Bot }) {
   const alone = chatTabs(side, bot.id).length + side.appTabs.length === 0;
   return (
     <div className="flex h-full w-full">
-      {window.duskDesktop?.remoteClient?.active ? <RemoteAgentSettingsPanel key={bot.id} bot={bot} /> : <BotSettingsDialog key={bot.id} bot={bot} besideTabs={!alone} lead={alone && <PlusButton />} />}
+      {window.duskDesktop?.remoteClient?.active ? <RemoteAgentSettingsPanel key={bot.id} bot={bot} /> : <BotSettingsDialog key={bot.id} bot={bot} closable={alone} lead={alone && <PlusButton />} />}
     </div>
   );
 }

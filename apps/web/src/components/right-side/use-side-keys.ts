@@ -4,17 +4,17 @@ import { emptyRightSide, frontId, openTabs } from "@/state/right-side";
 import { useStore } from "@/state/store";
 import { BOT_TAB, tabId } from "./tab-kinds";
 
-/** Ctrl+W and Ctrl+Tab. A browser keeps both for its own tabs, so only the desktop app has them. With the bot's own tab
- * in front, Ctrl+W still closes the window. */
+/** Ctrl+W and Ctrl+Tab. A browser keeps both for its own tabs, so only the desktop app has them. */
 export function useSideKeys({ chatId, hasBot, shown }: { chatId: string; hasBot: boolean; shown: boolean }) {
   const { state, dispatch } = useStore();
   const side = state.rightSide ?? emptyRightSide;
   useEffect(() => {
     if (!shown || !window.duskDesktop) return;
     const front = frontId(side, chatId);
+    const frontCloses = front !== tabId(BOT_TAB);
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || document.querySelector("[aria-modal=true]")) return;
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "w" && front !== tabId(BOT_TAB)) {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "w" && frontCloses) {
         event.preventDefault();
         dispatch({ type: "closeTab", id: front });
       }

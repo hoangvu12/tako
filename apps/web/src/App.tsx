@@ -58,7 +58,7 @@ import { RightSide } from "@/components/right-side/RightSide";
 import { useSideFit } from "@/components/right-side/use-side-fit";
 import { useSideKeys } from "@/components/right-side/use-side-keys";
 import { glideColumns } from "@/components/column-glide";
-import { chatRoom } from "@/lib/column-widths";
+import { minWidthBesideSidebar } from "@/lib/column-widths";
 import { readLastConversation } from "@/lib/last-conversation";
 import { setSidebarHasRoom } from "@/lib/sidebar-preferences";
 import { frontTab, sideExpanded } from "@/state/right-side";
@@ -265,7 +265,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${chatRoom(sideOpen ? side.size : null)}px` } as CSSProperties}>
+    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen ? side.size : null)}px` } as CSSProperties}>
       <WindowFrameBar />
       {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
       <div className="relative flex min-h-0 flex-1">
@@ -305,8 +305,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
         )}
         </div>
-        <SideColumn owner={group?.id ?? ""} open={roomPanelOpen} size="narrow" width={side.widths.narrow}>{group && <RoomPanel key={group.id} group={group} />}</SideColumn>
-        <SideColumn owner={chatId} open={sideOpen} size={side.size} width={side.widths[side.size]} coversChat={sideCovers}>
+        <SideColumn glidesWithin={group?.id ?? ""} open={roomPanelOpen} size="narrow" width={side.draggedWidths.narrow}>{group && <RoomPanel key={group.id} group={group} />}</SideColumn>
+        <SideColumn glidesWithin={chatId} open={sideOpen} size={side.size} width={side.draggedWidths[side.size]} coversChat={sideCovers}>
           {loadingBot && front?.kind === "bot" ? <PanelPlaceholder onClose={() => dispatch({ type: "closeSide", chatId })} /> : <RightSide bot={bot} chatId={chatId} />}
         </SideColumn>
       </div>

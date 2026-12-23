@@ -38,9 +38,9 @@ describe("a thread's live turn", () => {
     note({ type: "item.started", itemType: "tool", itemId: "b", title: "mcp__browser__open_tab" } as Partial<RuntimeEvent>);
     note({ type: "item.completed", itemType: "tool", itemId: "b", ok: true } as Partial<RuntimeEvent>);
     note({ type: "content.delta", streamKind: "assistant_text", delta: "Found it" } as Partial<RuntimeEvent>);
-    expect(turnLive("t").surface).toBe("browser");
+    expect(turnLive("t").lastSurface).toBe("browser");
     note({ type: "turn.completed" } as Partial<RuntimeEvent>);
-    expect(turnLive("t").surface).toBeUndefined();
+    expect(turnLive("t").lastSurface).toBeUndefined();
   });
 
   it("lets any other chip, a question or the bot's words replace the report", () => {

@@ -3,7 +3,6 @@ import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneApp } from "@/lib/store-app";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
 import { ChevronRight, Monitor, RefreshCw, Square, Webhook } from "../icons";
-import { WorkingDots } from "@/components/WorkingIndicator";
 import { ChatBusyContext, MESSAGE_ROW, MessageActions, messageActionClass, ReplyAction } from "@/components/MessageActions";
 import { ReactAction, ReactionChips } from "@/components/Reactions";
 import { copyItem, useAskedTruncate, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
@@ -41,7 +40,7 @@ import { claudeUpdateTarget, failedTurnCause, signedOutEngine } from "@/lib/fail
 import { blockerDetail, failedReplyDetail, failedReplyKind, ownKeyCommand } from "@/lib/failed-reply";
 import { resetTime } from "@/lib/limit-resets";
 import { openBotSettings } from "./bot-panel/panel-link";
-import { useOpenSurface } from "./right-side/use-open-surface";
+import { useSurfaceOpener } from "./right-side/use-surface-opener"; import { ComputerStartPill } from "./ComputerStartPill";
 import { providerName } from "@/lib/simple-model-menu";
 import { lowerFirst } from "@/lib/lower-first";
 import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
@@ -1001,9 +1000,6 @@ const MessagesList = memo(function MessagesList({
   );
 });
 
-const OPEN_SURFACE = { browser: "chat.openBrowser", computer: "chat.openComputer" } as const;
-
-/** `besideTheChat`: a second conversation in the right side, under its tab instead of a header of its own. */
 export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; besideTheChat?: boolean }) {
   const bot = useMemo(() => shownTranscript(currentTaskBot(profile)), [profile]);
   const transcriptPending = profile.transcriptLoaded === false;
@@ -1162,7 +1158,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
   const lastMessage = lastNonReceipt(messages);
   // a first reply's wait is no phrase for the line: the line already says the bot is at work
   const lastForLine = useMemo(() => lastMessage?.tool?.rescue ? lastNonReceipt(messages.filter((m) => !m.tool?.rescue)) : lastMessage, [messages, lastMessage]);
-  const openSurface = useOpenSurface(bot);
+  const surfaceOpener = useSurfaceOpener(bot);
   const live = useTurnLive(bot.threadId), now = useTurnNow(bot, messages, lastForLine, live);
   // a send from this window is the turn's start here: its row shows with the bubble, before the server answers the send
   const sent = useSentTurn(bot.threadId);
@@ -1449,16 +1445,10 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
               <BrowserPartLine part={browserPart} />
             </div>
           )}
-          {computerStarting && (
-            <div className="flex justify-start">
-              {openSurface ? (
-                <button type="button" className="ui-pill cursor-pointer" onClick={() => openSurface("computer")}><WorkingDots size={3.5} />{computerStarting}<ChevronRight size={13} aria-hidden="true" /></button>
-              ) : <div className="ui-pill"><WorkingDots size={3.5} />{computerStarting}</div>}
-            </div>
-          )}
+          {computerStarting && <ComputerStartPill opens={surfaceOpener?.("computer")}>{computerStarting}</ComputerStartPill>}
           <TranscriptCardSlot key={transcriptKey}><FailedReplyCard rows={rescuing ? null : trailing} botId={bot.id} threadId={bot.threadId} onRetry={canRegenerate ? regenerate : undefined} routine={routineRetryKnown ?? undefined} /></TranscriptCardSlot>
           <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
-          {(presenceVisible || presenceShown) && (!turnLineSays || live.surface) && <TurnPresence
+          {(presenceVisible || presenceShown) && (!turnLineSays || live.lastSurface) && <TurnPresence
             key={chatKey}
             avatar={<WorkingMascot bot={bot} size={phoneApp() ? 24 : 26} />}
             wordsAtOnce
@@ -1466,7 +1456,7 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
             className={cn(!statusSlot && presenceUnderBubble && SIMPLE_STACKED)}
             label={networkWait ? t("mobile.chat.waitingForConnection") : teammatesWorking ? teammatesWorkingLabel(state.bots, bot) : importing && !turnBusy ? importing : undefined}
             visible={presenceVisible}
-            opens={openSurface && live.surface ? { label: t(OPEN_SURFACE[live.surface], { name: bot.name }), open: () => openSurface(live.surface!) } : undefined}
+            opens={live.lastSurface && surfaceOpener?.(live.lastSurface)}
             {...now}
             // advanced mode lists the running turn's steps in the chat itself, so the line unfolds nothing
             card={undefined}

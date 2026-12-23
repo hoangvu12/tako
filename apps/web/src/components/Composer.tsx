@@ -158,7 +158,6 @@ export const Composer = memo(function Composer({
   onConsumeReply?: () => void;
   onRestoreReply?: (message: Message, threadId: string) => void;
   locked?: boolean;
-  /** What the empty box says instead of the bot's name. */
   invitation?: string;
 }) {
   const bot = profile ? currentTaskBot(profile) : undefined;

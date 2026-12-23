@@ -10,7 +10,6 @@ import { kindOf, tabId, type SideTab } from "./tab-kinds";
 
 interface Offer { tab: SideTab; note?: string }
 
-/** Rows that open a tab, newest first, each thing once and only while it isn't open. */
 function OfferRows({ bot, offers }: { bot: Bot; offers: Offer[] }) {
   const { state, dispatch } = useStore();
   const open = new Set(openTabs(state.rightSide ?? emptyRightSide, bot.id).map(tabId));
