@@ -25,7 +25,6 @@ const CATALOG: Record<string, { label: string; categories?: string[]; actions: A
   shop: { label: "Shop", categories: ["COMMERCE", "PAYMENT_PROCESSING"], actions: [action("get_order", "read", "Get Order"), action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
 };
 
-/** A small list of apps and what running their actions answers, by the contract. */
 export function appsForTests(answer: (run: AppRun) => AppRunResult | Promise<AppRunResult> = () => ({ ok: true, output: { done: true }, files: [] })) {
   const ran: AppRun[] = [];
   const versions: Record<string, string> = Object.fromEntries(Object.keys(CATALOG).map((id) => [id, "1.0.0"]));

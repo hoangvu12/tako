@@ -95,7 +95,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   }, [checkStatus, gone, waiting]);
 
   const signIn = useAppSignIn();
-  const flow = !isMcp && signIn?.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
+  const flow = !isMcp && signIn && signIn.request.app === connector.slug && (signIn.request.label ?? undefined) === (connector.alias ?? undefined) ? signIn : null;
   const { accounts } = useConnectedApps();
   const arrived = isMcp ? "" : accounts.filter((account) => account.app === connector.slug && !account.needsReconnect).map((account) => account.id).join();
   useEffect(() => {
@@ -113,8 +113,9 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const connectApp = async () => {
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
-    if (listing && connectsInOneClick(listing)) void startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) });
-    else openApp();
+    if (!listing || !connectsInOneClick(listing)) { openApp(); return; }
+    const started = await startAppSignIn({ app: listing.id, ...(connector.alias ? { label: connector.alias } : {}) });
+    if (!started) notSent(() => {});
   };
 
   const connect = async () => {

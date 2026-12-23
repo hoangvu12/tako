@@ -80,7 +80,7 @@ describe("the outcome a finished tool call counts as", () => {
   });
 
   it("reads the action of a preview cut short by its own fields, and counts a call it cannot read once", () => {
-    const cut = `{\n  "app": "slack",\n  "action": "send_channel_message",\n  "input": {\n    "action": "trash",\n    "text": "Week${"x".repeat(40)}\n[… preview shortened]`;
+    const cut = `{\n  "app": "slack",\n  "input": {\n    "action": "trash"\n  },\n  "action": "send_channel_message",\n  "account": "Week${"x".repeat(40)}\n[… preview shortened]`;
     expect(classifyToolCall("mcp__apps__run_app_action", cut)).toEqual(["message"]);
     expect(classifyToolCall("mcp__apps__run_app_action")).toEqual(["other"]);
   });

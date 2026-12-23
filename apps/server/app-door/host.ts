@@ -7,7 +7,7 @@ import { boxUploadsDir } from "../bot-box/plan.ts";
 import { keepDefaultAccount, readAccountChoices } from "../connector-account-choice.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { emailAttachments } from "../email/attachments.ts";
-import { APP_TOOLS_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
+import { APP_TOOLS_SESSION_KEY_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import { HomeOffline } from "../home/vault.ts";
 import type { Notification } from "../notify.ts";
 import type { OutboundHold } from "../outbound-hold.ts";
@@ -32,14 +32,12 @@ export interface AppsHostDeps {
   holdMs: number;
   notify(notification: Notification | null): void;
   decide(row: Omit<DecisionRow, "at">): void;
-  /** The bot with the limits it has in this conversation. */
   bot(id: string, threadId?: string): DoorBot | null | undefined;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
   outsideDriven(threadId: string): boolean;
   unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "refusesConnecting">;
-  /** The folders whose files a bot may hand to an app. */
-  fileRoots(botId: string, threadId: string): string[];
+  attachableFolders(botId: string, threadId: string): string[];
   language(threadId: string): string | undefined;
   waitingThreads(): Iterable<string>;
   resume(threadId: string, resumeKey: string): unknown;
@@ -63,12 +61,12 @@ export function createAppsHost(deps: AppsHostDeps) {
     hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, notify: deps.notify, decide }), decide,
     files: {
       read(botId, threadId, paths) {
-        const found = emailAttachments(paths, [...deps.fileRoots(botId, threadId), boxUploadsDir(dataDir, botId, threadId)]);
+        const found = emailAttachments(paths, [...deps.attachableFolders(botId, threadId), boxUploadsDir(dataDir, botId, threadId)]);
         return found.ok ? found.files.map((file, index) => ({ ref: paths[index]!, name: file.filename, bytes: readFileSync(file.path) })) : found.error;
       },
     },
   });
-  const cards = createConnectCards({ store, accounts: () => accounts.list(), language: deps.language, threads: deps.waitingThreads, resume: deps.resume });
+  const cards = createConnectCards({ store, accounts: () => accounts.list(), language: deps.language, waitingThreads: deps.waitingThreads, resumeIfAllConnected: deps.resume });
   const tools = createAppTools({ door, actions, accounts, cards, bot: deps.bot, unattended: deps.unattended, decide,
     keep: (botId, threadId, files) => keepFiles(boxUploadsDir(dataDir, botId, threadId), files) });
 
@@ -86,13 +84,12 @@ export function createAppsHost(deps: AppsHostDeps) {
     runAppMail: door.runAppMail,
     runRead: door.runRead,
     connectedApps,
-    /** Moves the cards that wait for this app on, now that it may be connected. */
-    checkCards: cards.connected,
+    markCardsConnected: cards.connected,
     available: () => actions.apps().length > 0,
     async mount({ token, bot, names }: { token: string; bot: DoorBot; names: PlainNames }): Promise<{ command: string; args: string[]; env: Record<string, string> }> {
       const listed = (await tools.plain(bot, names)).map((tool) => tool.name).join(",");
       return { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "connectors"],
-        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("connectors")]: token, DUSK_HARNESS_URL: deps.harnessUrl, ...(listed ? { [APP_TOOLS_ENV]: listed } : {}) } };
+        env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("connectors")]: token, DUSK_HARNESS_URL: deps.harnessUrl, ...(listed ? { [APP_TOOLS_SESSION_KEY_ENV]: listed } : {}) } };
     },
     async handle(body: unknown, turn: DoorTurn, names: PlainNames): Promise<{ tools: unknown[] } | AppToolResult> {
       const { method, params } = (body ?? {}) as { method?: unknown; params?: { name?: unknown; arguments?: unknown } };

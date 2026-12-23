@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { ApiError } from "@/state/api";
+import { ApiError, snapshotArrays } from "@/state/api";
 import { api } from "@/state/store";
 import { lacksAdminScope, unlessRefused } from "@/lib/admin-scope";
 import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
@@ -30,14 +30,15 @@ export function noteConnectedAccounts(accounts: ConnectedAccount[]): ConnectedAp
 }
 
 export function noteConnectedAccount(account: ConnectedAccount): ConnectedApps {
-  const known = current.accounts.some((one) => one.id === account.id);
-  return noteConnectedAccounts(known ? current.accounts.map((one) => one.id === account.id ? account : one) : [...current.accounts, account]);
+  const { id } = account;
+  const known = current.accounts.some((one) => one.id === id);
+  return noteConnectedAccounts(known ? current.accounts.map((one) => one.id === id ? account : one) : [...current.accounts, account]);
 }
 
 export function preloadConnectedApps(force = false, background = false): Promise<ConnectedApps> {
   if (!force && current.state === "ready" && Date.now() - readAt < FRESH_MS) return Promise.resolve(current);
   request ??= unlessRefused<{ accounts: ConnectedAccount[] } | null>(ROUTE, () => api(ROUTE, background ? { background: true } : undefined), null)
-    .then((answer) => answer ? noteConnectedAccounts(answer.accounts) : publish({ state: "refused", accounts: [] }))
+    .then((answer) => answer ? noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts) : publish({ state: "refused", accounts: [] }))
     .catch((cause: unknown) => publish({ state: homeIsOffline(cause) ? "home-offline" : lacksAdminScope(cause) ? "refused" : "failed", accounts: current.accounts }))
     .finally(() => { request = null; });
   return request;
@@ -45,7 +46,7 @@ export function preloadConnectedApps(force = false, background = false): Promise
 
 export async function disconnectAccount(id: string): Promise<void> {
   const answer = await api<{ accounts: ConnectedAccount[] }>(`${ROUTE}/${encodeURIComponent(id)}`, { method: "DELETE" });
-  noteConnectedAccounts(answer.accounts);
+  noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts);
 }
 
 export async function connectWithKey(app: string, how: { values: Record<string, unknown>; label?: string; replaces?: string }): Promise<ConnectedAccount> {

@@ -13,7 +13,6 @@ const VERSION = "1.0.0";
 const LETTER = ["receiver[]", "cc[]", "bcc[]", "subject", "body", "body_type"];
 const RAW = "custom_api_call";
 
-/** `name[]` is a list, `name?` a yes or no, `name#` a number, any other field a text. */
 const APPS: Record<string, { label: string; actions: Record<string, [label: string, effect: AppEffect, ...fields: string[]]> }> = {
   gmail: { label: "Gmail", actions: {
     gmail_search_email: ["Search Email", "read", "from", "to", "subject", "content", "after_date", "before_date", "has_attachment?", "max_results#"],
@@ -44,19 +43,14 @@ const APPS: Record<string, { label: string; actions: Record<string, [label: stri
 export interface FakeAppCall { app: string; action: string; input: Record<string, unknown> }
 
 export interface FakeApps {
-  /** For DUSK_APP_CATALOG_DIR. */
   catalogDir: string;
-  /** What a person types in to connect one of the apps. */
   key: { address: string };
-  /** Every action that reached an app, in order. */
   calls: FakeAppCall[];
   answer: (call: FakeAppCall) => unknown;
-  /** Keeps the next download of an app's package waiting. */
   holdDownload(): { asked: Promise<void>; release(): void };
   close(): Promise<void>;
 }
 
-/** Gmail, Google Calendar and Slack with a package that only passes each action on to this process. */
 export async function startFakeApps(): Promise<FakeApps> {
   const folder = mkdtempSync(join(tmpdir(), "fake-apps-"));
   const archives = new Map<string, Buffer>();

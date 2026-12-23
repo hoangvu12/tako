@@ -53,8 +53,7 @@ const act = async (token: string, what: string, input?: Record<string, unknown>)
 const did = (from = 0) => apps.calls.slice(from).map((call) => call.action);
 const mail = (to: string, body = "Hello") => ({ receiver: [to], subject: "Hi", body });
 const RAW_SEND = { method: "POST", path: "/gmail/v1/users/me/messages/send", body: { raw: "x" } };
-/** The app's package has to be fetched again, which keeps a call between its yes and its start for as long as the test wants. */
-const beforeStart = (app: string) => {
+const holdBeforeStart = (app: string) => {
   rmSync(join(fixture.info.dataDir, "providers", "app-packages", `fake-${app}@1.0.0`), { recursive: true, force: true });
   return apps.holdDownload();
 };
@@ -361,7 +360,7 @@ it.each(["scope", "turn"])("rechecks %s revocation after the person's yes and ri
   const before = apps.calls.length;
   const sending = act(token, "gmail/gmail_send_email", mail("sam@example.test"));
   await pending(b.threadId);
-  const download = beforeStart("gmail");
+  const download = holdBeforeStart("gmail");
   await respond(b.threadId, "allow");
   await download.asked;
   if (revocation === "scope") await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
@@ -377,7 +376,7 @@ it("does not consume a Gmail draft reservation when the fresh scope check refuse
   const token = await mint(b.id, b.threadId);
   const before = apps.calls.length;
   const draft = { ...mail("sam@example.test", "Only a draft"), thread_id: "scope-race" };
-  const download = beforeStart("gmail");
+  const download = holdBeforeStart("gmail");
   const writing = act(token, "gmail/gmail_create_draft", draft);
   await download.asked;
   await api("PATCH", `/api/bots/${b.id}`, { connectorScopes: { apps: { gmail: "read" } } });
@@ -394,7 +393,7 @@ it("honors Ask every time enabled while a Full-access send is waiting for dispat
   await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "allow", dailyCap: 100 }, emailReview: false, connectorScopes: { apps: { gmail: "write", slack: "write" } } });
   const token = await mint(b.id, b.threadId);
   const before = apps.calls.length;
-  const download = beforeStart("gmail");
+  const download = holdBeforeStart("gmail");
   const send = act(token, "gmail/gmail_send_email", mail("kim@example.test"));
   await download.asked;
   expect((await api("PATCH", `/api/bots/${b.id}`, { outbound: { policy: "ask", dailyCap: 100 } })).status).toBe(200);
