@@ -5,7 +5,7 @@ import { installAmbient } from "../ambient-main.mjs";
 import { installPoint } from "./main.mjs";
 
 const HELPER = fileURLToPath(new URL("../fixtures/point-helper.mjs", import.meta.url));
-const SLOW = { x: 620, y: 110, adds: false };
+const SLOW = { x: 620, y: 110, adds: false }, NOTHING_THERE = { x: 20, y: 110, adds: false };
 const NOVA = { id: "nova", threadId: "t1", name: "Nova", inSidebar: true }, QUILL = { id: "quill", threadId: "t2", name: "Quill", inSidebar: true };
 const ORIGIN = "http://127.0.0.1:5199";
 let windows, page, publish, press, startPointingAt, powerMonitor, point, ambient;
@@ -77,9 +77,17 @@ afterEach(() => { point.close(); ambient.close(); vi.useRealTimers(); });
 it("sends what was clicked to the bot on show, once it is read", async () => {
   open();
   scene().says("click", SLOW);
-  expect(await send()).toMatchObject({ picks: [{ label: "Slow" }], isShort: false, isSent: true });
+  expect(await send()).toMatchObject({ picks: [{ label: "Slow" }], hasLostPicks: false, isSent: true });
   await settled();
   expect(acts()).toMatchObject([{ kind: "point", botId: "nova", threadId: "t1", sendId: "s1", text: "What is this?", picks: [{ record: { label: "Slow" } }] }]);
+});
+
+it("asks a bot nothing when no words were typed and nothing pointed at could be read", async () => {
+  open();
+  scene().says("click", NOTHING_THERE);
+  expect(await send({ text: "" })).toEqual({ picks: [], hasLostPicks: true, isSent: false });
+  await settled();
+  expect(acts()).toEqual([]);
 });
 
 it.each([

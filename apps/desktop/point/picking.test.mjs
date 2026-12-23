@@ -28,8 +28,8 @@ it("outlines what the pointer rests on, and hands over what was picked without t
   picking.pointerAt(BUTTON);
   expect(await seen(() => picking.hover())).toMatchObject({ found: "thing", label: "Order", icon: "aWNvbg==" });
   picking.click(BUTTON, false);
-  const { picks: handed, isShort } = await picking.handOver();
-  expect(isShort).toBe(false);
+  const { picks: handed, hasLostPicks } = await picking.handOver();
+  expect(hasLostPicks).toBe(false);
   expect(handed.map(({ record }) => record)).toEqual([{
     source: "screen", app: "Edge", window: "", page: "", url: "https://example.com/menu", kind: "button", label: "Order", value: "", link: "", text: "", selection: "",
   }]);
@@ -93,9 +93,9 @@ it("hands over a thing only while it is what was outlined, and says that one is 
   await seen(() => picking.hover());
   picking.click(CHANGING, false);
   picking.area(AREA, true);
-  const { picks, isShort } = await picking.handOver();
+  const { picks, hasLostPicks } = await picking.handOver();
   expect(labels(picks)).toEqual(["Area 300 × 90"]);
-  expect(isShort).toBe(true);
+  expect(hasLostPicks).toBe(true);
 });
 
 it("outlines what a picked thing turned into before it is handed over", async () => {
@@ -112,6 +112,10 @@ it("keeps the order of the clicks, whichever is known first, and a plain pick re
   picking.area(AREA, false);
   expect(labels((await picking.handOver()).picks)).toEqual(["Area 300 × 90"]);
 
+  picking.area(AREA, false);
+  picking.click(SLOW, false);
+  expect(labels((await picking.handOver()).picks)).toEqual(["Slow"]);
+
   picking.click(SLOW, false);
   picking.area(AREA, false);
   picking.click(BUTTON, true);
@@ -123,6 +127,15 @@ it("keeps the order of the clicks, whichever is known first, and a plain pick re
   expect(labels(picking.picks())).toEqual(["Area 300 × 90", "Order", "Area 300 × 90"]);
   await seen(() => picking.picks().length === 2);
   expect(labels(picking.picks())).toEqual(["Slow", "Area 300 × 90"]);
+});
+
+it("does not bring back what a plain pick replaced when that pick is taken away", async () => {
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
+  picking.click(SLOW, true);
+  picking.click(BUTTON, false);
+  picking.click(BUTTON, true);
+  expect((await picking.handOver()).picks).toEqual([]);
 });
 
 it("outlines nothing after a dragged box until the pointer moves", async () => {

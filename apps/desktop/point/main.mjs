@@ -23,7 +23,7 @@ const DEFAULT_INK = "#894ef0";
 const helperFile = (isPackaged) => isPackaged
   ? path.join(process.resourcesPath, "point-helper.exe")
   : fileURLToPath(new URL("../../../dist-native/point-helper/point-helper.exe", import.meta.url));
-const NOTHING_SENT = Object.freeze({ picks: [], isShort: false, isSent: false });
+const NOTHING_SENT = Object.freeze({ picks: [], hasLostPicks: false, isSent: false });
 const NOT_HERE = Object.freeze({ available: false, enabled: false, key: DEFAULT_POINT_KEY, keys: [], taken: false });
 
 export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, window: appWindow, reveal, openLink, isPackaged, isDark, log, platform = process.platform, helperProgram = { command: helperFile(isPackaged), args: [String(process.pid)] } }) {

@@ -51,7 +51,6 @@ export interface AmbientBot {
   chat?: AmbientMessage[];
   /** The reply it is writing right now, as far as it has got. */
   streaming?: string;
-  /** The person's sidebar lists it. */
   inSidebar?: boolean;
   /** Older messages wait to be loaded for it. */
   hasMore?: boolean;

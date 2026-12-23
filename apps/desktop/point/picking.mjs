@@ -88,9 +88,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
   }
   function outline(click, seen) {
     Object.assign(click, seen, { outlined: seen });
-    const shown = picks();
     if (!click.adds) clicks = clicks.slice(clicks.indexOf(click));
-    clicks = clicks.filter((each) => !each.box || shown.includes(each));
     changed();
   }
 
@@ -139,7 +137,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
       onChange();
       await Promise.all(handed.map(({ taken }) => taken));
       const read = handed.filter(({ record }) => record);
-      return { picks: read.slice(-MOST_PICKS), isShort: read.length < handed.length };
+      return { picks: read.slice(-MOST_PICKS), hasLostPicks: read.length < handed.length };
     },
     stop() {
       round += 1;

@@ -1,9 +1,9 @@
 import { expect, it } from "vite-plus/test";
 import type { AmbientMessage } from "../types";
-import { talkRows, withArrivals, type Sent, type Talk } from "./talk";
+import { talkRows, rememberArrivals, type Sent, type Talk } from "./talk";
 
 const said = (id: string, from: "you" | "bot", at: number, more: Partial<AmbientMessage> = {}): AmbientMessage => ({ id, from, at, text: id, ...more });
-const sent = (id: string): Sent => ({ id, text: `asked ${id}`, icons: [`icon ${id}`], isShort: false, isSent: true, hasArrived: false });
+const sent = (id: string): Sent => ({ id, text: `asked ${id}`, icons: [`icon ${id}`], hasLostPicks: false, isSent: true, hasArrived: false });
 const talk: Talk = { newestAtFirstSend: 2, sent: [sent("a"), sent("b")] };
 const ids = (chat: AmbientMessage[], of = talk) => talkRows(chat, of).map(({ id }) => id);
 
@@ -24,6 +24,6 @@ it("never takes a message from another device for one sent here", () => {
 });
 
 it("does not list a message as waiting again once the chat no longer reaches back to it", () => {
-  const arrived = withArrivals(talk, [said("m1", "you", 3, { sendId: "a" })]);
+  const arrived = rememberArrivals(talk, [said("m1", "you", 3, { sendId: "a" })]);
   expect(ids([said("m40", "bot", 40)], arrived)).toEqual(["m40", "b"]);
 });

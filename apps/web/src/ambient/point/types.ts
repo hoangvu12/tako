@@ -24,8 +24,7 @@ export interface PointMessage {
 
 export interface PointSent {
   picks: PointPick[];
-  /** Something that was picked could not be read, or was no longer what was outlined. */
-  isShort: boolean;
+  hasLostPicks: boolean;
   isSent: boolean;
 }
 

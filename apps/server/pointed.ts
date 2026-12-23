@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { numbersOf, POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";
 import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
-import { isScreenPick, SCREEN_PICK_LIMITS, withoutSecrets, type ScreenPick } from "../../packages/shared/screen-pick.ts";
+import { isScreenPick, SCREEN_PICK_LIMITS, withoutSecretsInAddresses, type ScreenPick } from "../../packages/shared/screen-pick.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { designPick, pickNumber, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
@@ -61,7 +61,7 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
       continue;
     }
     if (isScreenPick(each)) {
-      const pick = withoutSecrets(each);
+      const pick = withoutSecretsInAddresses(each);
       screenBlocks.push(screenBlock(pick, numbers[index]!));
       refs.push({ source: "screen", app: pick.app, label: pick.label, ...(each.number && { number: each.number }) });
       continue;

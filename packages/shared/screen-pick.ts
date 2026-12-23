@@ -52,8 +52,7 @@ const cleanIfAddress = (text: string) => (AN_ADDRESS.test(text) ? cleanAddress(t
 const cleanAddressesIn = (title: string) => title.replace(/\S+/g, cleanIfAddress);
 const webAddress = (address: string) => (/^https?:\/\//i.test(address) ? cleanAddress(address) : "");
 
-/** Security invariant: what a bot is told about a pick holds no sign-in or key that came along in a web address. */
-export function withoutSecrets<T extends Omit<ScreenPick, "picture" | "number">>(pick: T): T {
+export function withoutSecretsInAddresses<T extends Omit<ScreenPick, "picture" | "number">>(pick: T): T {
   const { name, address, words } = SCREEN_PICK_LIMITS;
   return {
     ...pick,

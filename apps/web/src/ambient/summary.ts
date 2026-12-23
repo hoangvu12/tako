@@ -179,7 +179,6 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
   return watch.watched.get(id) === key ? { ...ambient, quiet: true } : ambient;
 }
 
-/** Every bot the sidebar lists, as the surfaces show them. */
 export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, viewer?: string | null, welcoming?: string | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);

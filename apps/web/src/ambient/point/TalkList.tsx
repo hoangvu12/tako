@@ -56,8 +56,8 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
     node.scrollTop = newest?.dataset.from === "bot" ? newest.offsetTop - HEADER : node.scrollHeight;
   }, [last?.id]);
   useLayoutEffect(() => {
-    if (isWorking || isAsking || failure || last?.isShort) list.current!.scrollTop = list.current!.scrollHeight;
-  }, [isWorking, isAsking, failure, last?.isShort]);
+    if (isWorking || isAsking || failure || last?.hasLostPicks) list.current!.scrollTop = list.current!.scrollHeight;
+  }, [isWorking, isAsking, failure, last?.hasLostPicks]);
   useLayoutEffect(() => {
     const seats = takeFlightStart();
     if (!sentId || !seats || reduced) return;
@@ -74,7 +74,7 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
             {row.icons.length > 0 && <span className="point-icons">{row.icons.map((icon, index) => <img key={index} src={`data:image/png;base64,${icon}`} alt="" />)}</span>}
             <div className="point-bubble" dir="auto">{row.from === "bot" ? <Answer text={row.text} onLink={onLink} /> : row.text}</div>
           </div>
-          {row.isShort && <p className="point-lost">{say(labels, "pointLost")}</p>}
+          {row.hasLostPicks && <p className="point-lost">{say(labels, "pointLost")}</p>}
         </Fragment>
       ))}
       {failure && <p className="point-failure"><CircleAlert size={13} strokeWidth={2} aria-hidden />{failure}</p>}

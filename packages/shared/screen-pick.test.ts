@@ -1,8 +1,8 @@
 import { expect, it } from "vite-plus/test";
-import { withoutSecrets, type ScreenPick } from "./screen-pick.ts";
+import { withoutSecretsInAddresses, type ScreenPick } from "./screen-pick.ts";
 
 const PICK: ScreenPick = { source: "screen", app: "Edge", window: "", page: "", url: "", kind: "link", label: "", value: "", link: "", text: "", selection: "", picture: "" };
-const cleaned = (field: "url" | "link" | "window" | "page" | "label" | "value" | "text" | "selection", said: string) => withoutSecrets({ ...PICK, [field]: said })[field];
+const cleaned = (field: "url" | "link" | "window" | "page" | "label" | "value" | "text" | "selection", said: string) => withoutSecretsInAddresses({ ...PICK, [field]: said })[field];
 
 it.each([
   ["https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s", "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s"],
@@ -36,5 +36,5 @@ it("cleans a value, a text or a title that is itself an address, also without it
 
 it("leaves other words alone", () => {
   const code = "if (a && b) key=1; // see Settings?code=2";
-  expect(withoutSecrets({ ...PICK, text: code, value: "ann@example.com", label: "Order 2;3" })).toEqual({ ...PICK, text: code, value: "ann@example.com", label: "Order 2;3" });
+  expect(withoutSecretsInAddresses({ ...PICK, text: code, value: "ann@example.com", label: "Order 2;3" })).toEqual({ ...PICK, text: code, value: "ann@example.com", label: "Order 2;3" });
 });

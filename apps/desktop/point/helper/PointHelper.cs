@@ -43,14 +43,14 @@ static class PointHelper {
     return answer;
   }
 
-  // Chromium 143 tells accessibility where a moving element is in batches, up to a tenth of a second late.
-  const int PlacesLagMs = 200;
+  // Chromium 159 tells accessibility where moving elements are only twice a second (AXObjectCacheImpl::GetLocationSerializationDelay).
+  const int ChromiumPlaceDelayMs = 550;
 
   static void AddPicture(Dictionary<string, object> answer, Rectangle area, List<ScreenWindow> windows, Func<List<Rectangle>> passwords) {
     answer["box"] = Box(area);
     List<Rectangle> covered = passwords();
     Picture picture = Desktop.Picture(area, windows, IsRefused, covered);
-    if (covered.Count > 0) Thread.Sleep(PlacesLagMs);
+    if (covered.Count > 0) Thread.Sleep(ChromiumPlaceDelayMs);
     if (!covered.SequenceEqual(passwords())) throw new InvalidOperationException("A password field moved");
     answer["picture"] = Convert.ToBase64String(picture.Bytes);
     answer["pictureType"] = picture.Type;

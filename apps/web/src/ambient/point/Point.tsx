@@ -7,7 +7,7 @@ import { BotMark, usePointerRegion } from "../shared";
 import type { AmbientBot, AmbientSnapshot } from "../types";
 import { Hint } from "./Hint";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
-import { withArrivals, type Talk } from "./talk";
+import { rememberArrivals, type Talk } from "./talk";
 import { TalkList } from "./TalkList";
 import type { PointBarBridge, PointPick, PointPlaceDip, PointState } from "./types";
 import { useBarSize } from "./useBarSize";
@@ -83,7 +83,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   }, [bot.id, reduced]);
 
   useEffect(() => setTalks((was) => {
-    const talk = was[bot.id], next = talk && withArrivals(talk, bot.chat ?? []);
+    const talk = was[bot.id], next = talk && rememberArrivals(talk, bot.chat ?? []);
     return next === talk ? was : { ...was, [bot.id]: next! };
   }), [bot.id, bot.chat]);
 
@@ -91,16 +91,16 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const send = () => {
     if (!canSend || isClosing) return;
     seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
-    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks), isShort: false, isSent: true, hasArrived: false };
+    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks), hasLostPicks: false, isSent: true, hasArrived: false };
     setTalks((was) => {
       const talk = was[bot.id] ?? { newestAtFirstSend: bot.chat?.at(-1)?.at ?? 0, sent: [] };
       return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
     });
     if (!isChat) setBarHeight(size.height * ZOOM);
     setText("");
-    void bridge.send({ id: sent.id, botId: bot.id, threadId: bot.threadId, text }).then(({ picks: read, isShort, isSent }) => setTalks((was) => {
+    void bridge.send({ id: sent.id, botId: bot.id, threadId: bot.threadId, text }).then(({ picks: read, hasLostPicks, isSent }) => setTalks((was) => {
       const talk = was[bot.id]!;
-      return { ...was, [bot.id]: { ...talk, sent: talk.sent.map((each) => (each.id === sent.id ? { ...each, icons: iconsOf(read), isShort, isSent } : each)) } };
+      return { ...was, [bot.id]: { ...talk, sent: talk.sent.map((each) => (each.id === sent.id ? { ...each, icons: iconsOf(read), hasLostPicks, isSent } : each)) } };
     }));
   };
   const takeFlightStart = useCallback(() => {
