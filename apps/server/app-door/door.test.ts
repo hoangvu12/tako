@@ -34,6 +34,7 @@ interface Setup {
   choices?: AccountChoices;
   full?: boolean;
   testRun?: boolean;
+  outside?: boolean;
   unattended?: { mayDraft(threadId: string, to: string | undefined): boolean };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   /** What the person does with a card, right after it is shown. */
@@ -42,7 +43,7 @@ interface Setup {
 
 const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
 
-function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, unattended, answer, person = () => "allow" }: Setup = {}) {
+function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, outside = false, unattended, answer, person = () => "allow" }: Setup = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "app-door-"));
   dirs.push(dataDir);
   const state = { bot: { id: "b1", name: "Scout", color: "green", ...given } as DoorBot, full, active: true };
@@ -72,7 +73,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
   });
   const door = createAppDoor({
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
-    fullAccess: () => state.full, testRun: () => testRun, unattended: fence, hold,
+    fullAccess: () => state.full, testRun: () => testRun, outsideDriven: () => outside, unattended: fence, hold,
     askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, notify: () => {}, decide }), decide,
     files: { read: (_bot, _thread, paths) => paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })) },
   });
@@ -296,6 +297,23 @@ describe("runs nobody watches", () => {
     expect(await call("gmail", "gmail_create_draft", reply)).toMatchObject({ ok: true });
     expect(ran()).toEqual(["gmail/gmail_get_thread", "googlecalendar/google_calendar_list_events", "gmail/gmail_create_draft"]);
     expect(cards).toEqual([]);
+  });
+});
+
+describe("a conversation someone else drives", () => {
+  it("asks the owner about every call, reads and allowed sends too", async () => {
+    const said: ("allow" | "deny")[] = ["allow", "deny", "deny"];
+    const { call, ran, cards } = world({ outside: true, bot: { outbound: { policy: "allow", dailyCap: 5 } }, person: () => said.shift()! });
+    expect(await call("notes", "find_note")).toMatchObject({ ok: true });
+    expect(await call("gmail", "gmail_search_email")).toMatchObject({ ok: false });
+    expect(await call("slack", "send_channel_message", { channel: "C1", text: "Hello" })).toMatchObject({ ok: false });
+    expect(ran()).toEqual(["notes/find_note"]);
+    expect(cards.map((card) => card.tool)).toEqual(["notes/find_note", "gmail/gmail_search_email", "slack/send_channel_message"]);
+  });
+
+  it("looks nothing up in an account while reading about an action", async () => {
+    const { door, turn } = world({ outside: true });
+    expect(await door.choices(turn, { app: "slack", action: "send_channel_message" }, "channel")).toBe("This bot may not look that up.");
   });
 });
 

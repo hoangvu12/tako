@@ -30,10 +30,10 @@ function appAction(call: AppCall, app: AppListing) {
   const shown = { id: app.id, label: app.label, domain: app.website && URL.canParse(app.website) ? new URL(app.website).hostname : null };
   return call.app.raw
     ? appActionCard("api_request", shown, undefined, toolCallFacts({ method: input.method, path: input.path }))
-    : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: false, destructive: call.app.effect === "delete" }, toolCallFacts(input));
+    : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: call.app.effect === "read", destructive: call.app.effect === "delete" }, toolCallFacts(input));
 }
 
-/** The "Approval needed" card for a change in an app. Answers what to tell the bot when the change may not run, else null. */
+/** The "Approval needed" card for one call to an app. Answers what to tell the bot when it may not run, else null. */
 export function createChangeCard({ store, requests, holdMs, notify, decide }: ChangeCardDeps): AskForChange {
   return async ({ bot, threadId, call, app, active }) => {
     const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
@@ -50,7 +50,7 @@ export function createChangeCard({ store, requests, holdMs, notify, decide }: Ch
     requests.forget(held.requestId);
     if (active() && turnWaitedOnPerson(store.taskByThread(bot.id, threadId))) store.setTaskActivity(bot.id, threadId, "working");
     if (answer === "allow") return null;
-    if (answer === "deny") return "The person said no to this change. Don't try it again; ask what they would like instead.";
+    if (answer === "deny") return "The person said no to this. Don't try it again; ask what they would like instead.";
     const shown = store.messagesFor(threadId).find((message) => message.id === card.id);
     if (shown?.card && !shown.card.answered) store.patchMessage(threadId, card.id, { card: { ...shown.card, answered: "unavailable", dismissed: true } });
     return answer === "replied"

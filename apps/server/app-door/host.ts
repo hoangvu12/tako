@@ -36,6 +36,7 @@ export interface AppsHostDeps {
   bot(id: string, threadId?: string): DoorBot | null | undefined;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
+  outsideDriven(threadId: string): boolean;
   unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "refusesConnecting">;
   /** The folders whose files a bot may hand to an app. */
   fileRoots(botId: string, threadId: string): string[];
@@ -58,7 +59,7 @@ function keepFiles(folder: string, files: readonly AppFile[]): string[] {
 export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
   const door = createAppDoor({
-    actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, unattended: deps.unattended,
+    actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, outsideDriven: deps.outsideDriven, unattended: deps.unattended,
     hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, notify: deps.notify, decide }), decide,
     files: {
       read(botId, threadId, paths) {

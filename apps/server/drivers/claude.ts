@@ -996,7 +996,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         headers: { authorization: "Bearer " }, timeout: QUESTION_WAIT_MS, alwaysLoad: true };
       allowed.push("mcp__dusk");
       // A guest pre-allows only harness tools; anything else (the browser can open file:) asks.
-      if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__dusk" || name === "mcp__agents"));
+      if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__dusk" || name === "mcp__agents" || name === "mcp__apps"));
       // The MCP config carries credentials and argv is readable via `ps`: a 0600 file, removed at settle.
       let mcpConfigPath: string | null = null;
       if (Object.keys(mcpServers).length) {

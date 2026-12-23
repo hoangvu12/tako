@@ -45,6 +45,8 @@ export interface AppDoorDeps {
   choices(): AccountChoices;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
+  /** Someone other than the bot's owner drives this conversation. */
+  outsideDriven(threadId: string): boolean;
   unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
   hold: Pick<OutboundHold, "hold" | "reserve" | "showSendResult">;
   askForChange: AskForChange;
@@ -185,15 +187,20 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   /** What a person has to say yes to first, by the bot's level and what the call does. */
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string }> {
-    const full = deps.fullAccess(turn.botId, turn.threadId);
+    const full = deps.fullAccess(turn.botId, turn.threadId), outside = deps.outsideDriven(turn.threadId);
+    const ask = async () => {
+      const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
+      return refused ? { text: refused } : {};
+    };
     if (sendsWithApp(call)) {
       const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, readDraft: (id) => savedDraft(turn, call, id) });
-      return answer.ok ? { held: { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) } } : { text: answer.text };
+      if (!answer.ok) return { text: answer.text };
+      const held = { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) };
+      return { held, ...(outside && !answer.approved ? await ask() : {}) };
     }
     const answeredByFence = deps.unattended.confines(turn.threadId);
-    if (!changesApp(call) || (full && !call.app.raw) || answeredByFence) return {};
-    const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
-    return refused ? { text: refused } : {};
+    if (answeredByFence || (!outside && (!changesApp(call) || (full && !call.app.raw)))) return {};
+    return ask();
   }
 
   /** One call from a bot's turn, from what it asked for to the app's answer. */
@@ -310,7 +317,7 @@ export function createAppDoor(deps: AppDoorDeps) {
   /** What a field of an action can be set to, read from the bot's account. */
   async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
     const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
-    if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId)) return "This bot may not look that up.";
+    if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId) || deps.outsideDriven(turn.threadId)) return "This bot may not look that up.";
     try {
       const account = await accountFor(bot, app, request.account);
       if ("ok" in account) return account.text;
