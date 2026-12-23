@@ -26,7 +26,7 @@ import { api, useStore } from "@/state/store";
 import { askConfirm } from "./ConfirmDialog";
 import { McpAppsSwitch } from "./McpAppsSwitch";
 import { SettingsRows, Switch } from "./SettingsPrimitives";
-import { Card as RowsCard, ItemRow, NoteRow } from "./ListRows";
+import { Card as RowsCard, ItemRow, NoteRow, RowText, rowCls } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
 import { ClaudeCodeSwitches } from "./ClaudeCodeSwitches";
 import { HostedMcpIcon } from "./HostedMcpIcon";
@@ -501,7 +501,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
   function renderSignIn(server: McpServerListing) {
     const hosted = hostedOf(server);
     return signingIn === server.name && (
-      <div className={cn("space-y-2 text-[12px] leading-4 text-ink-secondary", rows ? "px-2 pb-1.5" : "mt-3")}>
+      <div className={cn("space-y-2 text-[12px] leading-4 text-ink-secondary", rows ? "pt-1.5" : "mt-3")}>
         <div role="status" className="flex items-center gap-2">
           <Loader2 size={13} className="animate-spin" /> {signInFlow?.phase !== "succeeded" ? t("mcp.auth.waiting") : hosted ? t("hostedMcp.loadingTools", { service: hosted.label }) : t("mcp.auth.loadingTools")}
         </div>
@@ -564,20 +564,22 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
 
   if (rows) {
     // one quiet line under a server's row
-    const line = "px-2 pb-1.5 text-[12px] leading-4";
+    const line = "pt-1.5 text-[12px] leading-4";
     const iconCls = "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-45";
     return (
       <section data-mcp-servers aria-labelledby="mcp-servers-title" className="flex flex-col gap-5">
         <RowsCard label={<span id="mcp-servers-title">{t("mcp.title")}</span>} footnote={t("mcp.trustNotice")}>
           <ItemRow title={t("settings.hint.mcp")} hint={servers === null ? t("mcp.loading") : visibleServers?.length === 0 ? t("mcp.empty.title") : undefined}>
-            <button type="button" onClick={() => void load()} disabled={busy !== null} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
-              <RefreshCw size={13} aria-hidden="true" />
-            </button>
-            <button type="button" className="ui-button"
-              disabled={busy !== null}
-              onClick={() => openEditor("new")}>
-              {t("apps.mcp.add")}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button type="button" onClick={() => void load()} disabled={busy !== null} className={iconCls} aria-label={t("mcp.refreshAria")} title={t("mcp.refreshAria")}>
+                <RefreshCw size={13} aria-hidden="true" />
+              </button>
+              <button type="button" className="ui-button"
+                disabled={busy !== null}
+                onClick={() => openEditor("new")}>
+                {t("apps.mcp.add")}
+              </button>
+            </div>
           </ItemRow>
           {visibleServers?.map((server) => {
             const hosted = hostedOf(server);
@@ -590,10 +592,10 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
             const underTest = testing.has(server.name);
             const locked = busy !== null || signingIn !== null || underTest;
             return (
-              <div key={server.name} data-hosted-server={hosted?.id} className="contents max-sm:*:data-panel-row:flex-wrap">
-                <ItemRow data-panel-row={`mcp:${server.name}`}
-                  title={<>{hosted ? hosted.label : server.name}{auth && <span className="text-ink-secondary"> · {t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}{server.bot && <span data-mcp-own-bot className="text-ink-secondary"> · {t("mcp.onlyFor", { bot: botName(server.bot) })}</span>}</>}
-                  hint={<span className="block truncate">{where}</span>}>
+              <div key={server.name} data-hosted-server={hosted?.id} className={cn(rowCls, "flex-col items-stretch gap-0")}>
+                <div data-panel-row={`mcp:${server.name}`} className="flex min-h-[30px] items-center gap-x-4 gap-y-2 max-sm:flex-wrap">
+                  <RowText title={<>{hosted ? hosted.label : server.name}{auth && <span className="text-ink-secondary"> · {t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}{server.bot && <span data-mcp-own-bot className="text-ink-secondary"> · {t("mcp.onlyFor", { bot: botName(server.bot) })}</span>}</>}
+                    hint={<span className="block truncate">{where}</span>} />
                   <div className="flex shrink-0 items-center gap-2 max-sm:shrink max-sm:basis-full max-sm:flex-wrap">
                     {signingIn === server.name ? (
                       <button type="button" onClick={() => signInAbort.current?.abort()} className="ui-button">{t("mcp.auth.cancel")}</button>
@@ -620,7 +622,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
                       aria-label={t("mcp.toggleAria", { name: server.name, state: t(server.enabled ? "mcp.state.off" : "mcp.state.on") })}
                     />
                   </div>
-                </ItemRow>
+                </div>
                 <McpAppsSwitch<McpServerListing> server={server} disabled={locked} onSaved={(next) => { loadGeneration.current += 1; listed(next); }} />{renderSignIn(server)}
                 {underTest && (
                   <div role="status" data-mcp-testing className={cn(line, "text-ink-secondary")}>{t(testing.get(server.name) && !server.enabled ? "mcp.check.testingOff" : "common.checking")}</div>
@@ -650,7 +652,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
           <McpServerEditor key={`${editing}${fixingKeys ? ":keys" : ""}`} server={editingServer} fixKeys={fixingKeys} taken={(servers ?? []).map((server) => server.name)} team={Boolean(store.config?.team)} botChoices={(store.bots ?? []).filter((bot) => !bot.hidden)}
             busy={busy !== null} onCancel={closeEditor} onSubmit={(items) => void (editing === "new" ? addServers(items) : saveEdit(items))} />
         )}
-        <SettingsRows><ClaudeCodeSwitches /></SettingsRows>
+        <SettingsRows><ClaudeCodeSwitches rows /></SettingsRows>
       </section>
     );
   }
