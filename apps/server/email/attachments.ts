@@ -1,12 +1,34 @@
 // Files a bot attaches to a message it sends: only its own made files (a document exported as a file, an attachment it
 // saved from mail), never any other path on this computer.
-import { realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, sep } from "node:path";
 
 export const ATTACHMENTS_MAX = 5;
 const ATTACHMENT_BYTES_MAX = 20 * 1024 * 1024;
 
-export type Attachment = { filename: string; path: string; size: number };
+export type Attachment = { filename: string; path: string; size: number; sha256: string };
+export type MailFile = { name: string; bytes: Uint8Array };
+
+const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+export function readUnchanged(files: readonly Attachment[]): { files: MailFile[] } | { changed: string } {
+  const read: MailFile[] = [];
+  for (const { filename, path, sha256 } of files) {
+    let bytes: Uint8Array;
+    try { bytes = readFileSync(path); } catch { return { changed: filename }; }
+    if (hashOf(bytes) !== sha256) return { changed: filename };
+    read.push({ name: filename, bytes });
+  }
+  return { files: read };
+}
+
+export function fileNow(path: string): Attachment | null {
+  try {
+    const bytes = readFileSync(path);
+    return { filename: basename(path), path, size: bytes.length, sha256: hashOf(bytes) };
+  } catch { return null; }
+}
 
 /** The files to attach, or what is wrong with the list in the bot's words. */
 export function emailAttachments(paths: unknown, roots: readonly string[]): { ok: true; files: Attachment[] } | { ok: false; error: string } {
@@ -26,7 +48,9 @@ export function emailAttachments(paths: unknown, roots: readonly string[]): { ok
     if (!stat.isFile()) return { ok: false, error: `${basename(path)} is a folder, not a file.` };
     total += stat.size;
     if (total > ATTACHMENT_BYTES_MAX) return { ok: false, error: "Attachments go up to 20 MB in all." };
-    files.push({ filename: basename(resolved), path: resolved, size: stat.size });
+    const file = fileNow(resolved);
+    if (!file) return { ok: false, error: `${basename(path)} can't be read.` };
+    files.push(file);
   }
   return { ok: true, files };
 }

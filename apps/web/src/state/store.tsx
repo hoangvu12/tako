@@ -101,7 +101,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { MausColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "sendResult" | "messageReview" | "purchase" | "allowTask"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask"> {
   title: string;
   subtitle: string;
   options: string[];
@@ -622,7 +622,7 @@ export type Action =
       reviewedSha256?: string;
       alwaysAllow?: { botId: string; key: string };
       always?: boolean;
-      rememberCommand?: boolean; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
+      rememberCommand?: boolean; revision?: number; edits?: import("../../../../packages/shared/email-review").EmailEdits | import("../../../../packages/shared/message-review").MessageEdits;
       onError?: AnswerNotSent;
     }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
@@ -2240,7 +2240,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                 message: action.message,
                 reviewedSha256: action.reviewedSha256,
                 always: action.always,
-                rememberCommand: action.rememberCommand, edits: action.edits,
+                rememberCommand: action.rememberCommand, edits: action.edits, revision: action.revision,
               }),
             });
           void waitForExecutionSettings(executionBotsBeforeAction, action.threadId)

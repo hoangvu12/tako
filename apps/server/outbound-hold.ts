@@ -1,6 +1,6 @@
 import { DECLINED_BEFORE, declinedBefore, sendKey } from "../../packages/shared/declined-sends.ts";
 
-import { gmailDraftIdOf, editedEmailArguments, editedEmailReview, mailOf, type EmailEdits, type EmailFile, type EmailReview } from "../../packages/shared/email-review.ts";
+import { editedEmailArguments, editedEmailReview, emailText, gmailDraftIdOf, mailOf, type EmailEdits, type EmailReview } from "../../packages/shared/email-review.ts";
 import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../../packages/shared/message-review.ts";
 import type { ConnectorCall, SendResult } from "../../packages/shared/outbound.ts";
 import { DEFAULT_OUTBOUND_POLICY, OUTBOUND_DEFAULT_CAP, reviewsEmail } from "../../packages/shared/outbound.ts";
@@ -9,6 +9,8 @@ import { isPurchaseTool, type PurchaseSummary } from "../../packages/shared/purc
 import type { OptionCardData } from "../../packages/shared/wire.ts";
 import { HELD_NOTE } from "./auto-approve.ts";
 import { appendDecision } from "./decision-log.ts";
+import type { Attachment } from "./email/attachments.ts";
+import type { EmailCards } from "./email/cards.ts";
 import { buildNotification } from "./notify.ts";
 import { serverLine } from "./server-lines.ts";
 import type { OutboundCounts } from "./outbound-counts.ts";
@@ -29,12 +31,15 @@ export interface OutboundHoldDeps {
   dataDir: string;
   outboundRequests: OutboundRequestService;
   outboundCounts: OutboundCounts;
+  emailCards: Pick<EmailCards, "ask">;
   /** How long a "Send on your behalf?" card waits before it times out. */
   holdMs: number;
   notify: (notification: Notification | null) => void;
 }
 
-export type OutboundHoldAnswer = { ok: true; approved: boolean; approvedCardId?: string } | { ok: false; text: string };
+export type OutboundHoldAnswer = { ok: true; approved: boolean; approvedCardId?: string } | { ok: false; text: string; waits?: true };
+
+export interface EmailCardDetails { app?: string; from?: string; inReplyTo?: { id?: string; shown: string }; files: Attachment[] }
 
 export const CONFIRM_PURCHASE_TOOL = "confirm_purchase";
 const PURCHASE_TITLE = serverLine(undefined, "server.purchase.title");
@@ -75,11 +80,6 @@ export function purchaseText(summary: PurchaseSummary): string {
     summary.delivery ? `Arrives ${summary.delivery}` : ""].filter(Boolean).join("\n");
 }
 
-function emailText(email: EmailReview): string {
-  const head = [email.to.length ? `To ${email.to.join(", ")}` : "", email.cc?.length ? `Cc ${email.cc.join(", ")}` : "", email.bcc?.length ? `Bcc ${email.bcc.join(", ")}` : "", email.files?.length ? `Files ${email.files.map((file) => file.name).join(", ")}` : "", email.subject ? `Subject ${email.subject}` : ""];
-  return `${head.filter(Boolean).join("\n")}\n\n${email.body}`;
-}
-
 function messageText(message: MessageReview): string {
   return `${message.to ? `To ${message.to}\n\n` : ""}${message.text}`;
 }
@@ -94,7 +94,7 @@ export interface OutboundHold {
     nonSendingCalls?: number;
     /** Reads a Gmail draft sent by id, so its card shows the text that goes out; null when it cannot be read. */
     readDraft?: (draftId: string) => Promise<EmailReview | null>;
-    ownMailbox?: { address: string; files: EmailFile[] } }): Promise<OutboundHoldAnswer>;
+    mail?: EmailCardDetails }): Promise<OutboundHoldAnswer>;
   /** At dispatch time: a send with an allowance reserves against its cap; otherwise the hold must have been approved. Throws the refusal text. */
   reserve(input: { bot: OutboundHoldBot; threadId: string; tool: string; calls: ConnectorCall[]; opaque: boolean; fullAccess: boolean; approved: boolean }): void;
   showSendResult(threadId: string, cardId: string | undefined, result: SendResult): void;
@@ -128,7 +128,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     if (store.taskByThread(bot.id, threadId)?.busy) {
       store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     }
-    notify(buildNotification("approval", bot, threadId, input.title === SEND_TITLE ? summary : `${input.title}\n${input.subtitle}`, { avatarUrl: bot.avatarUrl }));
+    if (!input.email) notify(buildNotification("approval", bot, threadId, input.title === SEND_TITLE ? summary : `${input.title}\n${input.subtitle}`, { avatarUrl: bot.avatarUrl }));
     const answer = await held.answer;
     const edits = outboundRequests.edits(held.requestId);
     outboundRequests.forget(held.requestId);
@@ -169,7 +169,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   }
 
   return {
-    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, readDraft, ownMailbox }) {
+    async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, readDraft, mail }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
@@ -206,10 +206,15 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         }
         return { ok: true, approved: false };
       }
+      if (ask.kind === "email" && mail) {
+        const { app, from, inReplyTo, files } = mail;
+        const review = ask.review && { ...ask.review, ...(app ? { app } : {}), ...(from ? { from } : {}), ...(inReplyTo ? { inReplyTo: inReplyTo.shown } : {}), ...(files.length ? { files: files.map(({ filename, size }) => ({ name: filename, size })) } : {}) };
+        return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review, files, inReplyToId: inReplyTo?.id }) };
+      }
       const outboundRequest = { tool: outboundTool, app, calls };
       const draftId = ask.kind === "email" ? gmailDraftIdOf(outboundCalls[0]!) : null;
       const draft = draftId ? await readDraft?.(draftId).catch(() => null) ?? null : null;
-      const reviewed = ask.kind === "email" && ask.review ? { ...ask.review, ...(ownMailbox ? { app: ownMailbox.address, files: ownMailbox.files } : {}) } : null;
+      const reviewed = ask.kind === "email" ? ask.review : null;
       const email = reviewed ?? (draft ? { ...draft, draft: true as const } : null);
       const card: CardInput = email
         ? { title: EMAIL_TITLE, subtitle: emailText(email), options: EMAIL_OPTIONS, email, outboundRequest }
@@ -271,19 +276,18 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   };
 }
 
-export type OwnEmailAnswer = { ok: false; text: string } | { ok: true; showSendResult: (result: SendResult) => void };
+export type OwnEmailAnswer = { ok: true } | { ok: false; text: string; waits?: true };
 
-export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mailbox: string; files: EmailFile[]; fullAccess: boolean; active: () => boolean }): Promise<OwnEmailAnswer> {
-  if (!input.bot) return { ok: false, text: "This bot no longer exists." };
-  const base = { bot: input.bot, threadId: input.threadId, tool: input.call.slug, calls: [input.call], opaque: false, fullAccess: input.fullAccess };
-  const answer = await hold.hold({ ...base, ownMailbox: { address: input.mailbox, files: input.files }, active: input.active });
+export async function holdOwnEmail(hold: OutboundHold, input: { bot: OutboundHoldBot | null | undefined; threadId: string; call: ConnectorCall; mail: EmailCardDetails; fullAccess: boolean; active: () => boolean }): Promise<OwnEmailAnswer> {
+  const { bot, active, mail, ...rest } = input;
+  if (!bot) return { ok: false, text: "This bot no longer exists." };
+  const send = { bot, threadId: rest.threadId, tool: rest.call.slug, calls: [rest.call], opaque: false, fullAccess: rest.fullAccess };
+  const answer = await hold.hold({ ...send, mail, active });
   if (!answer.ok) return answer;
-  const showSendResult = (result: SendResult) => hold.showSendResult(input.threadId, answer.approvedCardId, result);
   try {
-    hold.reserve({ ...base, approved: answer.approved });
+    hold.reserve({ ...send, approved: answer.approved });
   } catch (error) {
-    showSendResult({ state: "failed" });
     return { ok: false, text: error instanceof Error ? error.message : String(error) };
   }
-  return { ok: true, showSendResult };
+  return { ok: true };
 }

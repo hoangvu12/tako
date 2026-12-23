@@ -435,7 +435,7 @@ import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfile
 import { describeTool } from "./activity.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS, type OutboundHoldAnswer } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { readGmailDraft } from "./gmail-draft-read.ts"; import { relaySendResult } from "./relay-send-result.ts";
+import { createEmailCards } from "./email/cards.ts"; import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS, type OutboundHoldAnswer } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { readGmailDraft } from "./gmail-draft-read.ts"; import { relaySendResult } from "./relay-send-result.ts";
 import { connectorCallsIn, outboundCallsIn } from "../../packages/shared/outbound.ts";
 import { connectorAccessDecision, describeConnectorScopes } from "../../packages/shared/connector-scopes.ts";
 import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
@@ -3844,7 +3844,7 @@ function closeOpenApprovals(threadId: string): void {
   for (const message of store.messagesFor(threadId)) {
     const card = message.card;
     if (!card?.requestId || card.answered || card.dismissed) continue;
-    if (card.routineRequest || card.skillRequest || message.inbox) continue;
+    if (card.routineRequest || card.skillRequest || card.waits || message.inbox) continue;
     if (isPersistentQuestionCard(card)) {
       askMessageByRequest.delete(`${threadId}:${card.requestId}`);
       continue;
@@ -7139,7 +7139,7 @@ async function beginTurn(
     && !opts?.computerSelectionContinuation && !opts?.editedMessageId && !commsDepth && !opts?.peerAsk && !userMessage.peerAsk;
   if (personLine && !userMessage.relayed) { askCards.movedOn(threadId); if (limitHold.cancel(threadId)) carryIntoNextTurn(threadId); }
   const signInNote = personLine && !userMessage.relayed && lineSettlesSignIn(text) ? signInSettle.settleForNewTurn(bot.id, threadId, text) : "";
-  const setupLine = takeSetupRequest(store, { botId: bot.id, threadId, line: userMessage, person: personLine, editedFrom: opts?.editedMessageId, mounted: instance.adapter.capabilities.agentsMcp === true }); if (setupLine) { userMessage = setupLine; providerText = setupTurnText(setupLine, usesNativeImageInput); } if (route.quickModel && !opts?.cardContinuation && userMessage.quickModel !== route.quickModel) userMessage = store.patchMessage(threadId, userMessage.id, { quickModel: route.quickModel }) ?? userMessage; if (signInNote) providerText = `${providerText}\n\n${signInNote}`;
+  const setupLine = takeSetupRequest(store, { botId: bot.id, threadId, line: userMessage, person: personLine, editedFrom: opts?.editedMessageId, mounted: instance.adapter.capabilities.agentsMcp === true }); if (setupLine) { userMessage = setupLine; providerText = setupTurnText(setupLine, usesNativeImageInput); } if (route.quickModel && !opts?.cardContinuation && userMessage.quickModel !== route.quickModel) userMessage = store.patchMessage(threadId, userMessage.id, { quickModel: route.quickModel }) ?? userMessage; if (signInNote) providerText = `${providerText}\n\n${signInNote}`; if (!opts?.compact) providerText += emailCards.takeNews(threadId);
   const recoveryUserMessageId = opts?.coordination
     ? store.activePath(threadId).findLast(m => m.role === "user" && m.kind === "text")?.id
     : userMessage.id;
@@ -8568,16 +8568,15 @@ const outsideWrites = createOutsideWrites({ store, notify, language: (threadId) 
   writeMemory: (botId, threadId, change) => { const bot = store.bot(botId); if (!bot) return "The bot no longer exists."; const written = memoryUpdate({ ...memoryTurn(bot, threadId), trust: { from: "person" }, profileWrites: false }, change); return written.ok ? null : written.error; } });
 const outboundRequests = new OutboundRequestService();
 const outboundCounts = new OutboundCounts(join(DATA_DIR, "outbound-counts.json"));
-const outboundHold = createOutboundHold({ store, dataDir: DATA_DIR, outboundRequests, outboundCounts, holdMs: OUTBOUND_HOLD_MS, notify });
+const emailCards = createEmailCards({ store, dataDir: DATA_DIR, outboundCounts, send: emailHost.sendApproved, startTurn: (botId, threadId, text) => startTurn(botId, text, { threadId, unattended: true, cardContinuation: true }), cannotStartNow: (botId, threadId) => personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId) }); bus.subscribe((event: RuntimeEvent) => { if (event.type === "turn.completed" && !shouldIgnoreProviderEvent(event)) emailCards.onTurnEnd(event.threadId, event.ok); });
+const outboundHold = createOutboundHold({ store, emailCards, dataDir: DATA_DIR, outboundRequests, outboundCounts, holdMs: OUTBOUND_HOLD_MS, notify });
 const xAccountCards = createXAccountCards({ store, holdMs: OUTBOUND_HOLD_MS });
 const xRouter = createServerXRouter({ dataDir: DATA_DIR, askPerson: (input) => xAccountCards.ask(input), target: xSessionTarget, readResponses: xSessionRead, research: (credential) => createResearchClient(credential) });
 
-function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", edits?: unknown): boolean {
-  const remembered = outsideWrites.resolve(threadId, requestId, behavior);
-  if (remembered) {
-    json(res, 200, remembered);
-    return true;
-  }
+function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", edits?: unknown, revision?: unknown): boolean {
+  const remembered = outsideWrites.resolve(threadId, requestId, behavior), email = emailCards.answer({ threadId, requestId, behavior, edits, revision });
+  if (remembered) { json(res, 200, remembered); return true; }
+  if (email) { json(res, email.status, email.body); return true; }
   const outboundCard = store.messagesFor(threadId).find(
     (message) => message.card?.requestId === requestId && message.card.outboundRequest,
   );
@@ -12614,7 +12613,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
     if (companyShutdown) return;
   }
   // Only once every registry is initialized and the endpoint listens: earlier dispatch can hit uninitialized bindings.
-  limitClock.start(); limitHold.start(); deviceMoves.start();
+  limitClock.start(); limitHold.start(); deviceMoves.start(); emailCards.start();
   const sweepScratch = () => sweepScratchFolders({ conversationExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)) });
   sweepScratch(); setInterval(sweepScratch, 24 * 60 * 60_000).unref();
   try {

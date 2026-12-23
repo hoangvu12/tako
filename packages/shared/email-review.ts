@@ -11,12 +11,16 @@ export interface EmailFile {
 /** What the review card shows. `app` is the mailbox's app ("Gmail", "Outlook"). */
 export interface EmailReview {
   app: string;
+  /** The person's own address it goes out from, when known. */
+  from?: string;
   to: string[];
   cc?: string[];
   bcc?: string[];
   subject: string;
   body: string;
   files?: EmailFile[];
+  /** The message it answers: its subject and sender. */
+  inReplyTo?: string;
   /** A reply in an existing conversation. */
   reply?: boolean;
   /** A saved draft sent by id, read from the mailbox: it goes out as saved, so the card offers no Edit. */
@@ -63,7 +67,7 @@ export function draftReviewOf(value: unknown): EmailReview | null {
       const to = addressList(headerOf(headers, "to") ?? record.to ?? record.recipient_email ?? record.recipients);
       const cc = addressList(headerOf(headers, "cc") ?? record.cc);
       const subject = String(headerOf(headers, "subject") ?? record.subject ?? "");
-      found = { app: "Gmail", to, ...(cc.length ? { cc } : {}), subject, body: body.slice(0, MAX_BODY), draft: true };
+      found = { app: "Gmail", to, ...(cc.length ? { cc } : {}), subject, body: body.slice(0, MAX_DRAFT_BODY), draft: true };
       return;
     }
     for (const child of Object.values(record)) visit(child, depth + 1);
@@ -72,9 +76,17 @@ export function draftReviewOf(value: unknown): EmailReview | null {
   return found;
 }
 
+/** Why an approved email came back to its card with nothing sent. */
+export type EmailProblem = { kind: "changed"; what: string } | { kind: "failed"; reason: string };
+
 /** On a card that holds an email waiting on the person: who it goes to, its subject and its whole text, editable before Send. */
 export interface EmailCardField {
   email?: EmailReview;
+  /** The card is kept on disk and waits without a time limit; it sits in the conversation, and the bot does not wait for it. */
+  waits?: true;
+  /** Goes up with every change to what the card shows; a tap names the one it was read at. */
+  revision?: number;
+  emailProblem?: EmailProblem;
   /** On an approved send. Absent on a card answered before results were kept. */
   sendResult?: SendResult;
 }
@@ -82,6 +94,8 @@ export interface EmailCardField {
 /** What the person changed on the card; anything left out stays as the bot wrote it. */
 export interface EmailEdits {
   to?: string[];
+  cc?: string[];
+  bcc?: string[];
   subject?: string;
   body?: string;
 }
@@ -115,7 +129,8 @@ const SENDS = /(?:^|_)(?:SEND|REPLY|RESPOND|FORWARD|BROADCAST)(?:_|$)/u;
 const NOT_MAIL = /CALENDAR|EVENT|MEETING|(?:^|_)CREATE_(?:\w+_)?DRAFT/u;
 const MAIL_IN_CODE = /(?:MAIL|OUTLOOK)\w*_(?:SEND|REPLY|FORWARD)|(?:messages|drafts)\/send|send_?mail|messages\/[^"'\s]+\/(?:reply|forward)/iu;
 
-const MAX_BODY = 20_000;
+const MAX_DRAFT_BODY = 20_000;
+const MAX_BODY = 200_000;
 const MAX_SUBJECT = 500;
 const MAX_RECIPIENTS = 50;
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
@@ -168,10 +183,11 @@ function reviewOf(fields: Fields, args: unknown): EmailReview | null {
 export function normalizeEmailEdits(value: unknown): EmailEdits | null {
   if (!isRecord(value)) return null;
   const edits: EmailEdits = {};
-  if (value.to !== undefined) {
-    const to = addressList(value.to);
-    if (!to.length || to.length > MAX_RECIPIENTS || !to.every((address) => ADDRESS.test(address))) return null;
-    edits.to = to;
+  for (const line of ["to", "cc", "bcc"] as const) {
+    if (value[line] === undefined) continue;
+    const addresses = addressList(value[line]);
+    if (addresses.length > MAX_RECIPIENTS || !addresses.every((address) => ADDRESS.test(address))) return null;
+    edits[line] = addresses;
   }
   if (value.subject !== undefined) {
     if (typeof value.subject !== "string" || value.subject.length > MAX_SUBJECT) return null;
@@ -200,6 +216,12 @@ export function editedEmailArguments(call: ConnectorCall, edits: EmailEdits): Re
       next[key] = Array.isArray(next[key]) ? edits.to : edits.to.join(", ");
     }
   }
+  for (const line of ["cc", "bcc"] as const) {
+    const name = fields[line], addresses = edits[line];
+    if (!name || !addresses) continue;
+    if (addresses.length) next[name] = Array.isArray(next[name]) ? addresses : addresses.join(", ");
+    else delete next[name];
+  }
   if (edits.subject !== undefined && fields.subject) next[fields.subject] = edits.subject;
   if (edits.body !== undefined) next[fields.body] = edits.body;
   return next;
@@ -207,5 +229,15 @@ export function editedEmailArguments(call: ConnectorCall, edits: EmailEdits): Re
 
 /** The review with the person's edits shown, as the card keeps it once sent. */
 export function editedEmailReview(review: EmailReview, edits: EmailEdits): EmailReview {
-  return { ...review, ...(edits.to ? { to: edits.to } : {}), ...(edits.subject !== undefined ? { subject: edits.subject } : {}), ...(edits.body !== undefined ? { body: edits.body } : {}) };
+  return { ...review, ...edits };
+}
+
+export const reachesSomeone = (review: EmailReview): boolean => Boolean(review.reply || review.to.length || review.cc?.length || review.bcc?.length);
+
+export function emailText(email: EmailReview): string {
+  const head = [
+    email.to.length ? `To ${email.to.join(", ")}` : "", email.cc?.length ? `Cc ${email.cc.join(", ")}` : "", email.bcc?.length ? `Bcc ${email.bcc.join(", ")}` : "",
+    email.files?.length ? `Files ${email.files.map((file) => file.name).join(", ")}` : "", email.subject ? `Subject ${email.subject}` : "",
+  ];
+  return `${head.filter(Boolean).join("\n")}\n\n${email.body}`;
 }
