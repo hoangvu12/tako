@@ -21,13 +21,10 @@ import { appCallRefusal, appRefusal, type AppBot, type AppRefusal } from "./rule
 
 export type DoorBot = AppBot & OutboundHoldBot;
 
-/** The bot's turn a call comes from. */
 export interface DoorTurn {
   botId: string;
   threadId: string;
-  /** Whether the turn still runs with this access. */
   active(): boolean;
-  /** The Gmail threads this request already wrote a draft in. */
   drafts: Set<string>;
 }
 
@@ -45,14 +42,12 @@ export interface AppDoorDeps {
   choices(): AccountChoices;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
-  /** Someone other than the bot's owner drives this conversation. */
   outsideDriven(threadId: string): boolean;
   unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
   hold: Pick<OutboundHold, "hold" | "reserve" | "showSendResult">;
   askForChange: AskForChange;
   decide(row: Omit<DecisionRow, "at">): void;
   files: {
-    /** The bytes of files the bot named by path, or what is wrong with them. */
     read(botId: string, threadId: string, paths: string[]): AppFile[] | string;
   };
 }
@@ -67,7 +62,6 @@ export type AppMailOutcome =
   | { outcome: "unknown"; reason: string }
   | { outcome: "changed"; what: string };
 
-/** Nothing was started. */
 class Refused extends Error {}
 class Changed extends Error {}
 
@@ -88,13 +82,11 @@ export function filePaths(value: unknown): string[] {
   return typeof value.$file === "string" ? [value.$file] : Object.values(value).flatMap(filePaths);
 }
 
-/** What to tell the bot when the accounts couldn't be asked, or null for any other error. */
 export function accountsAway(error: unknown): string | null {
   if (error instanceof HomeOffline) return "Not done: the person's home device is offline, and connected apps work again once it's back.";
   return error instanceof AppConnectError ? `Not done: ${error.message}` : null;
 }
 
-/** What became of a send whose app answered with an error. */
 function unsent(call: AppCall, { why, status }: Extract<AppRunResult, { ok: false }>): "failed" | "unknown" {
   if (why === "not-started" || (why === "wrong-input" && status === undefined)) return "failed";
   const mail = appMailOf(call);
@@ -119,7 +111,6 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   const limitOn = (bot: DoorBot, call: AppCall, app: AppListing): AppRefusal | null => appCallRefusal(bot, call, { ...app, actions: actions.actions(app.id) });
 
-  /** What stops the call right now, by the bot's limits and the list of apps as they are at this moment. */
   function standing(botId: string, threadId: string | undefined, call: AppCall): { bot: DoorBot; app: AppListing } | AppRefusal {
     const bot = deps.bot(botId, threadId);
     if (!bot) return { rule: "no-bot", text: "This bot no longer exists." };
@@ -130,7 +121,6 @@ export function createAppDoor(deps: AppDoorDeps) {
     return limitOn(bot, call, app) ?? { bot, app };
   }
 
-  /** Runs one checked call. `recheck` is asked right before the action starts and stops it by throwing. */
   async function start({ botId, threadId }: { botId: string; threadId?: string }, call: AppCall, files: AppFile[], recheck?: () => void): Promise<AppRunResult & { reconnect?: true }> {
     const { id: app, action, account, connectedAt, version } = call.app;
     const input = (call.arguments ?? {}) as Record<string, unknown>;
@@ -177,7 +167,6 @@ export function createAppDoor(deps: AppDoorDeps) {
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
-  /** The saved draft a send would put out, read with the bot's own limits. */
   async function savedDraft(turn: DoorTurn, call: AppCall, id: string): Promise<EmailReview | null> {
     const app = listingOf(call.app.id), read = actionOf("gmail", "gmail_get_draft"), account = (await accounts.list()).find((one) => one.id === call.app.account);
     if (app?.id !== "gmail" || !read || !account) return null;
@@ -185,7 +174,6 @@ export function createAppDoor(deps: AppDoorDeps) {
     return result.ok ? draftReviewOf(result.output) : null;
   }
 
-  /** What a person has to say yes to first, by the bot's level and what the call does. */
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string }> {
     const full = deps.fullAccess(turn.botId, turn.threadId), outside = deps.outsideDriven(turn.threadId);
     const ask = async () => {
@@ -203,7 +191,6 @@ export function createAppDoor(deps: AppDoorDeps) {
     return ask();
   }
 
-  /** One call from a bot's turn, from what it asked for to the app's answer. */
   async function run(turn: DoorTurn, request: AppRequest): Promise<DoorAnswer> {
     const bot = deps.bot(turn.botId, turn.threadId);
     if (!bot) return { ok: false, text: "This bot no longer exists." };
@@ -314,7 +301,6 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
-  /** What a field of an action can be set to, read from the bot's account. */
   async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
     const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
     if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId) || deps.outsideDriven(turn.threadId)) return "This bot may not look that up.";
@@ -329,7 +315,6 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
-  /** The actions this bot may run, for finding and reading about them. */
   function open(bot: DoorBot, app: AppListing): (action: AppActionListing) => boolean {
     if (appRefusal(bot, app)) return () => false;
     return (action) => {

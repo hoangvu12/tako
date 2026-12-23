@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../../packages/shared/agents-tool-names.ts";
-import { appActionWords, isConnectedAppsServer, usedActionNamed, usedAppAction } from "../../packages/shared/own-apps.ts";
+import { actionWordsWithoutAppName, isConnectedAppsServer, usedActionNamed, usedAppAction } from "../../packages/shared/own-apps.ts";
 import { builtInCatalog } from "./app-actions/catalog.ts";
 import { bridgedCallName } from "./agents-bridge-names.ts";
 import { readDecisions, type DecisionKind, type DecisionRow } from "./decision-log.ts";
@@ -12,8 +12,7 @@ import type { ActivityOutcome, ActivityRow } from "../../packages/shared/activit
 
 export type { ActivityOutcome, ActivityRow };
 
-/** Apps named otherwise than in the list, or no longer in it. */
-const OTHER_APP_NAMES: Record<string, string> = { twitter: "X", highlevel: "HighLevel", youtube: "YouTube", onedrive: "OneDrive" };
+const APP_NAME_EXCEPTIONS: Record<string, string> = { twitter: "X", highlevel: "HighLevel", youtube: "YouTube", onedrive: "OneDrive" };
 
 const BUILTIN_LABELS: Record<string, string> = {
   Bash: "Ran a command",
@@ -46,11 +45,10 @@ function humanize(raw: string): string {
 
 export function toolkitName(app: string): string {
   const id = app.toLowerCase();
-  return OTHER_APP_NAMES[id] ?? builtInCatalog().apps.find((one) => one.id === id)?.label ?? id.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return APP_NAME_EXCEPTIONS[id] ?? builtInCatalog().apps.find((one) => one.id === id)?.label ?? id.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-/** A saved chat may name an app's action APP_ACTION_WORDS, all upper case. */
-const APP_ACTION = /^([A-Z][A-Z0-9]+)_([A-Z0-9_]+)$/;
+const EARLIER_ACTION_NAME = /^([A-Z][A-Z0-9]+)_([A-Z0-9_]+)$/;
 
 /** The agents server's X and research tools read as their own app. */
 const RESEARCH_TOOL_LABELS: Record<string, { app: string; label: string }> = {
@@ -100,7 +98,7 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
   if (builtin) return { app: null, label: builtin };
 
   const used = usedAppAction(name, input) ?? usedActionNamed(name);
-  if (used) return { app: toolkitName(used.app), label: humanize(appActionWords(used).join("_")) };
+  if (used) return { app: toolkitName(used.app), label: humanize(actionWordsWithoutAppName(used).join("_")) };
 
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");
@@ -123,7 +121,7 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
     return { app: humanize(server), label: humanize(action) };
   }
 
-  const older = APP_ACTION.exec(name);
+  const older = EARLIER_ACTION_NAME.exec(name);
   if (older) return { app: toolkitName(older[1]), label: humanize(older[2]) };
 
   return { app: null, label: humanize(name) };

@@ -41,8 +41,7 @@ function selectorIdentity(selector: string): ToolIdentity | undefined {
   }
 }
 
-/** The tools of connected apps by the names saved limits were written with. */
-const EARLIER_APP_TOOLS: Record<string, readonly string[]> = {
+const APP_TOOLS_BY_SAVED_NAME: Record<string, readonly string[]> = {
   "*": ["*"],
   COMPOSIO_SEARCH_TOOLS: ["find_app_actions"],
   COMPOSIO_GET_TOOL_SCHEMAS: ["read_app_action"],
@@ -51,12 +50,11 @@ const EARLIER_APP_TOOLS: Record<string, readonly string[]> = {
   COMPOSIO_WAIT_FOR_CONNECTIONS: ["connect_apps"],
 };
 
-/** A saved selector in today's names. Where the old name has no exact match, a deny takes in more and an allow less. */
 function currentSelectors(list: "allow" | "deny", selector: string): string[] {
   const own = selector.replace(/^mcp:(?:ogb|omb):/, "mcp:dusk:");
   const [, server, name] = /^mcp:(composio|own_apps):(.*)$/s.exec(own) ?? [];
   if (!server || !name || (server === "own_apps" && list === "allow")) return [own];
-  const names = list === "deny" && name === "COMPOSIO_MULTI_EXECUTE_TOOL" ? ["run_app_action", ...PLAIN_APP_TOOLS] : EARLIER_APP_TOOLS[name] ?? [name];
+  const names = list === "deny" && name === "COMPOSIO_MULTI_EXECUTE_TOOL" ? ["run_app_action", ...PLAIN_APP_TOOLS] : APP_TOOLS_BY_SAVED_NAME[name] ?? [name];
   return names.map((one) => `mcp:${APPS_SERVER}:${one}`);
 }
 
@@ -93,8 +91,7 @@ function permitsNamed(scope: ToolScope | undefined, tool: ToolIdentity, names: r
     && !scope?.deny?.some((selector) => matches(selector, tool, names));
 }
 
-/** An agents call is named by what it does, so a selector with one action's own tool name decides that action. Some engines
- * refuse a dot in a tool's name, so a plain app tool goes by either spelling. */
+/** An agents call is named by what it does, so a selector with one action's own tool name decides that action. */
 function namesOf(tool: ToolIdentity, args: unknown): readonly (readonly string[])[] {
   if (tool.kind === "mcp" && tool.server === "agents") return agentsCallIdentities(tool.name, args);
   if (tool.kind === "mcp" && tool.server === APPS_SERVER) return [[tool.name, tool.name.replace(".", "_"), tool.name.replace("_", ".")]];

@@ -12,7 +12,6 @@ const SLUG = /^[a-z0-9_][a-z0-9_-]{0,80}$/u;
 export interface ConnectionPromptSources {
   mcpServers(): Record<string, unknown> | undefined;
   mcpAuth(name: string, url: string): McpAuthState;
-  /** The ids of the apps connected now. */
   connectedApps(): Promise<string[]>;
 }
 

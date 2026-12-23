@@ -3,7 +3,7 @@
 // server's tool (mcp__notion__notion-create-pages). Built-in tools and the
 // app's own coordination tools are not outcomes and classify as nothing.
 import { isOutboundTool } from "./outbound.ts";
-import { appActionWords, isConnectedAppsServer, usedAppAction } from "./own-apps.ts";
+import { actionWordsWithoutAppName, isConnectedAppsServer, usedAppAction } from "./own-apps.ts";
 
 export const OUTCOME_CATEGORIES = ["emailRead", "draft", "emailSent", "message", "doc", "report", "lead", "other"] as const;
 export type OutcomeCategory = (typeof OUTCOME_CATEGORIES)[number];
@@ -63,7 +63,7 @@ interface AppTool { app: string; action: string[] }
 /** The app and action words of a connected-app tool, or null for a built-in or one of the app's own tools. */
 export function appTool(name: string, input?: string): AppTool | null {
   const used = usedAppAction(name, input);
-  if (used) return { app: words(used.app).join(""), action: appActionWords(used) };
+  if (used) return { app: words(used.app).join(""), action: actionWordsWithoutAppName(used) };
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");
     const action = rest.join("__");
@@ -103,7 +103,6 @@ function classifyAction({ app, action }: AppTool): OutcomeCategory | null {
   return "other";
 }
 
-/** The outcomes one finished tool call produced; a call of an app that its record doesn't name counts once, as "other". */
 export function classifyToolCall(name: string, input?: string): OutcomeCategory[] {
   const tool = appTool(name, input);
   const category = tool ? classifyAction(tool) : /(?:^|_)run_app_action$/.test(name) ? "other" : null;

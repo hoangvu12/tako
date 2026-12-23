@@ -15,8 +15,7 @@ interface Engine { name: string; model: string; instance(dir: string, id: string
 
 const gateOf = (dir: string, id: string) => join(dir, `${id}.finish`);
 const dumpOf = (dir: string, id: string) => join(dir, `${id}.dump`);
-/** A command that keeps the engine's turn open until the test lets it end. */
-const holding = (dir: string, id: string) => {
+const turnHoldingScript = (dir: string, id: string) => {
   const file = join(dir, `${id}.sh`);
   writeFileSync(file, `while [ ! -f '${gateOf(dir, id)}' ]; do /bin/sleep 0.05; done`);
   return file;
@@ -40,13 +39,13 @@ const ENGINES: Engine[] = [
   {
     name: "Codex", model: "fake-model",
     instance: (dir, id) => ({ driver: "codex", displayName: id, config: { cli: join(TESTING, "fake-codex-app-server.ts") },
-      environment: { FAKE_CODEX_COMMAND_FILE: holding(dir, id), FAKE_CODEX_RUN_COMMAND: "1", FAKE_CODEX_DUMP: dumpOf(dir, id), FAKE_CODEX_DUMP_TURNS_ONLY: "1" } }),
+      environment: { FAKE_CODEX_COMMAND_FILE: turnHoldingScript(dir, id), FAKE_CODEX_RUN_COMMAND: "1", FAKE_CODEX_DUMP: dumpOf(dir, id), FAKE_CODEX_DUMP_TURNS_ONLY: "1" } }),
     mount: (dir, id) => codexMount(JSON.parse(readFileSync(dumpOf(dir, id), "utf8")) as Parameters<typeof codexMount>[0]),
   },
   {
     name: "Pi", model: "ollama-cloud/glm-5.2",
     instance: (dir, id) => ({ driver: "piAgent", displayName: id, config: { cli: join(TESTING, "fake-pi-cli.ts") },
-      environment: { FAKE_PI_MODE: "command", FAKE_PI_COMMAND_FILE: holding(dir, id), FAKE_PI_DUMP: dumpOf(dir, id) } }),
+      environment: { FAKE_PI_MODE: "command", FAKE_PI_COMMAND_FILE: turnHoldingScript(dir, id), FAKE_PI_DUMP: dumpOf(dir, id) } }),
     mount: (dir, id) => {
       const launches = readFileSync(dumpOf(dir, id), "utf8").trim().split("\n").map((line) => JSON.parse(line) as { mcpConfig: { mcpServers: Record<string, McpMount> } | null });
       return launches.findLast((launch) => launch.mcpConfig)?.mcpConfig?.mcpServers.apps;
@@ -76,8 +75,7 @@ const busy = async (threadId: string): Promise<boolean> =>
 const statusOf = async (runId: string): Promise<string | undefined> =>
   (await api("GET", "/api/routines")).runs.find((run: any) => run.id === runId)?.status;
 
-/** The AI of a turn that runs now: it holds the tools its engine was given. */
-async function ai(engine: Engine, id: string, running: () => Promise<boolean>): Promise<{ tools: string[]; use(name: string, args: Record<string, unknown>): Promise<{ failed: boolean; text: string }>; close(): Promise<void> }> {
+async function engineTools(engine: Engine, id: string, running: () => Promise<boolean>): Promise<{ tools: string[]; use(name: string, args: Record<string, unknown>): Promise<{ failed: boolean; text: string }>; close(): Promise<void> }> {
   let mount: McpMount | undefined, connection: McpConnection | undefined, tools: string[] = [];
   await expect.poll(async () => {
     if (!await running()) return false;
@@ -112,6 +110,17 @@ async function answerCard(threadId: string, behavior: "allow" | "deny"): Promise
   return card.card;
 }
 
+async function grantLevelsWhileStopped(): Promise<void> {
+  await server.stop();
+  const botsFile = join(server.dataDir, "bots.json"), saved = JSON.parse(readFileSync(botsFile, "utf8")) as any[];
+  for (const [id, { id: botId }] of Object.entries(bots)) {
+    const record = saved.find((row) => row.id === botId), approvalMode = id.endsWith("full") ? "full" : "ask";
+    for (const target of [record, ...record.tasks]) Object.assign(target, { approvalMode, autoApprove: false });
+  }
+  writeFileSync(botsFile, JSON.stringify(saved));
+  await server.start();
+}
+
 beforeAll(async () => {
   app = await startStandInApp();
   server = await launchRestartableServer({ env: { DUSK_APP_CATALOG_DIR: app.catalogDir } });
@@ -124,15 +133,7 @@ beforeAll(async () => {
     const { bot } = await api("POST", "/api/bots", { name: `${engine.name} ${level}`, modelSelection: { instanceId: idOf(engine, level), model: engine.model } });
     bots[idOf(engine, level)] = { id: bot.id, threadId: bot.threadId };
   }
-  // Only the desktop app can grant Full access, so it is put on the record while the server is down.
-  await server.stop();
-  const botsFile = join(server.dataDir, "bots.json"), saved = JSON.parse(readFileSync(botsFile, "utf8")) as any[];
-  for (const [id, { id: botId }] of Object.entries(bots)) {
-    const record = saved.find((row) => row.id === botId), approvalMode = id.endsWith("full") ? "full" : "ask";
-    for (const target of [record, ...record.tasks]) Object.assign(target, { approvalMode, autoApprove: false });
-  }
-  writeFileSync(botsFile, JSON.stringify(saved));
-  await server.start();
+  await grantLevelsWhileStopped();
 }, 120_000);
 
 afterAll(async () => {
@@ -145,7 +146,7 @@ describe("a bot and its connected apps, on every engine", () => {
     const started = await Promise.all(ENGINES.map(async (engine) => {
       const id = idOf(engine, "ask"), { id: botId, threadId } = bots[id]!;
       await api("POST", `/api/bots/${botId}/messages`, { threadId, text: "Add the launch to my notes" });
-      const first = await ai(engine, id, () => busy(threadId));
+      const first = await engineTools(engine, id, () => busy(threadId));
       expect(first.tools).toEqual(["find_app_actions", "read_app_action", "run_app_action", "connect_apps"]);
       const [found] = JSON.parse((await first.use("find_app_actions", { query: "add a note" })).text);
       expect(found).toMatchObject({ app: "stand-in", action: "add_note", effect: "write", connected: false });
@@ -161,7 +162,7 @@ describe("a bot and its connected apps, on every engine", () => {
 
     await api("POST", "/api/connectors/apps/stand-in/key", { values: app.key });
     await Promise.all(started.map(async ({ engine, id, threadId }) => {
-      const next = await ai(engine, id, () => busy(threadId));
+      const next = await engineTools(engine, id, () => busy(threadId));
       const about = JSON.parse((await next.use("read_app_action", { app: "stand-in", action: "add_note" })).text);
       expect(about.input).toMatchObject({ properties: { text: expect.anything() }, required: ["text"] });
       const read = await next.use("run_app_action", { app: "stand-in", action: "list_notes", input: {} });
@@ -184,7 +185,7 @@ describe("a bot and its connected apps, on every engine", () => {
     await Promise.all(ENGINES.map(async (engine) => {
       const id = idOf(engine, "full"), { id: botId, threadId } = bots[id]!;
       await api("POST", `/api/bots/${botId}/messages`, { threadId, text: "Note the launch" });
-      const now = await ai(engine, id, () => busy(threadId));
+      const now = await engineTools(engine, id, () => busy(threadId));
       expect(await now.use("run_app_action", { app: "stand-in", action: "add_note", input: { text: "At Full access" } }), id).toEqual(worked);
       expect((await rows(threadId)).filter((row) => row.card)).toEqual([]);
       const direct = now.use("run_app_action", { app: "stand-in", action: "custom_api_call", input: { method: "POST", path: "/notes", body: { text: "Directly" } } });
@@ -205,7 +206,7 @@ describe("a bot and its connected apps, on every engine", () => {
       rmSync(dumpOf(server.dataDir, id));
       const { run } = await api("POST", `/api/routines/${routine.id}/run?test=1`);
       expect(run.dryRun).toBe(true);
-      const now = await ai(engine, id, async () => (await statusOf(run.id)) === "running");
+      const now = await engineTools(engine, id, async () => (await statusOf(run.id)) === "running");
       expect(await now.use("run_app_action", { app: "stand-in", action: "list_notes", input: {} }), id).toEqual(worked);
       for (const [action, input] of [["add_note", { text: "From a test run" }], ["delete_note", { id: "1" }], ["custom_api_call", { method: "DELETE", path: "/notes/1" }]] as const) {
         expect(await now.use("run_app_action", { app: "stand-in", action, input })).toMatchObject({ failed: true, text: expect.stringContaining("test run") });

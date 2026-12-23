@@ -4,7 +4,6 @@ import type { AppRequest } from "./door.ts";
 type Input = Record<string, unknown>;
 
 interface PlainTool {
-  /** `<app>.<what it does>`: Claude Code finds an MCP tool by its own name, and some providers refuse a dot in one. */
   name: PlainAppTool;
   action: string;
   reads: boolean;
@@ -99,7 +98,6 @@ export function plainToolEntries(names: PlainNames, mayUse: (app: string, action
   }));
 }
 
-/** The app action a plain tool stands for, by either spelling of its name. */
 export function plainToolRequest(name: string, args: Input): AppRequest | null {
   const tool = PLAIN_TOOLS.find((one) => one.name === name || undotted(one.name) === name);
   return tool ? { app: appOf(tool), action: tool.action, ...(text(args.account) ? { account: text(args.account) } : {}), input: tool.input(args) } : null;

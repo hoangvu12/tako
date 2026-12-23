@@ -1,6 +1,6 @@
 import { errorTranscript } from "../../packages/shared/client-cancel.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
-import { appActionWords, usedActionName, usedAppAction } from "../../packages/shared/own-apps.ts";
+import { actionWordsWithoutAppName, usedActionName, usedAppAction } from "../../packages/shared/own-apps.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { buildTurnDigest, digestTools } from "./digest.ts";
 import { stopCause } from "./drivers/engine-errors.ts";
@@ -109,7 +109,7 @@ export function outwardActions(rows: readonly Message[]): string[] {
     const tool = row.tool!;
     if (tool.ok === false) continue;
     const used = usedAppAction(tool.name, tool.input);
-    if (used) { if (isOutboundTool(appActionWords(used).join(" "))) add(usedActionName(used)); continue; }
+    if (used) { if (isOutboundTool(actionWordsWithoutAppName(used).join(" "))) add(usedActionName(used)); continue; }
     if (isOutboundTool(tool.name)) { add(tool.name); continue; }
     if (!SHELL_TOOL.test(tool.name)) continue;
     const command = [tool.input, tool.summary].filter((text): text is string => typeof text === "string").join("\n");

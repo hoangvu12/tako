@@ -21,8 +21,8 @@ function world({ bot: given = {}, accounts = [], answer, confined = false, actio
     messagesFor: () => messages,
     patchMessage: (_thread: string, id: string, patch: object) => { Object.assign(messages.find((row) => row.id === id)!, patch); return null; },
   };
-  const cards = createConnectCards({ store: store as never, accounts: home.accounts.list, language: () => undefined, threads: () => ["t1"],
-    resume: (_thread, key) => { if (messages.filter((row) => row.connector?.resumeKey === key).every((row) => row.connector?.status === "connected")) resumed.push(key); } });
+  const cards = createConnectCards({ store: store as never, accounts: home.accounts.list, language: () => undefined, waitingThreads: () => ["t1"],
+    resumeIfAllConnected: (_thread, key) => { if (messages.filter((row) => row.connector?.resumeKey === key).every((row) => row.connector?.status === "connected")) resumed.push(key); } });
   home.accounts.onChange((change) => { if (change.kind === "connected") void cards.connected(change.app); });
   const unattended = { refusesAppCall: () => false, confines: () => confined, refusesConnecting: () => confined };
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
