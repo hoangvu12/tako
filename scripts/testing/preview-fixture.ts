@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
+export const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export interface PreviewRoute {
