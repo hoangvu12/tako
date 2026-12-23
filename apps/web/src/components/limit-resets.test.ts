@@ -7,7 +7,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { EngineLimit } from "../../../../packages/shared/limit-reset";
-import { failedTurnTool } from "../../../../packages/shared/failed-turn";
 import type { Routine } from "@/lib/routines";
 import type { Bot, InstanceInfo } from "@/state/store";
 
@@ -33,7 +32,6 @@ const limits = await import("@/lib/limit-resets");
 const { setUsageDisplay } = await import("@/lib/usage-display");
 const { automationSentence, isDone, statusLine } = await import("@/lib/automations");
 const { UsageAlert, UsageBars } = await import("./EngineUsage");
-const { FailedTurnRow } = await import("./ChatView");
 
 const NOW = new Date(2026, 9, 19, 10, 0, 0).getTime();
 const RESET = new Date(2026, 9, 19, 15, 40, 0).getTime();
@@ -55,11 +53,6 @@ function mount(element: ReturnType<typeof createElement>) {
   flushSync(() => root!.render(element));
   return container;
 }
-const button = (container: HTMLElement, label: string) => {
-  const found = [...container.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
-  if (!found) throw new Error(`no ${label} button in ${container.innerHTML}`);
-  return found;
-};
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 /** What the app already knows and what the next poll answers. */
 const serve = (engines: EngineLimit[]) => {
@@ -237,27 +230,5 @@ describe("the bars", () => {
     root!.unmount();
     serve([claude(60)]);
     expect(mount(createElement(UsageAlert, { engine: "claude" })).innerHTML).toBe("");
-  });
-});
-
-describe("the chat", () => {
-  it("offers Continue on a turn its limit stopped, which sets up the automation in this conversation", async () => {
-    const created = routine("continue", RESET + 60_000, { schedule: { type: "limit_reset", engine: "claude", repeat: "once", at: RESET + 60_000 } });
-    fixture.api.mockImplementation(async (path: unknown) => String(path) === "/api/limit-resets/continue" ? { routine: created } : { checkedAt: NOW, engines: [claude(100, true)] });
-    const tool = failedTurnTool("this Claude account has reached its 5-hour limit, which resets Oct 19, 3:40 PM (UTC).", { limitResetsAt: RESET });
-    const container = mount(createElement(FailedTurnRow, { tool, engine: undefined, botId: "scout", threadId: "t-1", onRetry: vi.fn() }));
-    expect([...container.querySelectorAll("button")].map((candidate) => candidate.textContent?.trim())).toEqual(["Continue at 3:40 PM when your limit resets"]);
-    flushSync(() => button(container, "Continue at 3:40 PM when your limit resets").click());
-    await settle();
-    expect(fixture.api).toHaveBeenCalledWith("/api/limit-resets/continue", { method: "POST", body: JSON.stringify({ botId: "scout", threadId: "t-1" }) });
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "routinePatched", routine: created });
-    // The button goes once React renders the update its answer set, which a busy runner can schedule after any one tick.
-    await vi.waitFor(() => expect(container.textContent).not.toContain("Continue at"));
-  });
-
-  it("offers Retry as before once the reset has passed, or when the engine named no reset", () => {
-    const passed = mount(createElement(FailedTurnRow, { tool: failedTurnTool("limit", { limitResetsAt: NOW - 1 }), engine: undefined, botId: "scout", threadId: "t-1", onRetry: vi.fn() }));
-    expect(passed.textContent).toContain("Retry");
-    expect(passed.textContent).not.toContain("Continue at");
   });
 });

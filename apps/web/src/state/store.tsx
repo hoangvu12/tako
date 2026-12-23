@@ -30,7 +30,6 @@ import type { SaveAnswer } from "@/lib/model-for-all"; import { clearableSetting
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { dmOfThread, reduceDm, type DmAction, type OpenedDm } from "./bot-dm";
-import { emitThreadFrame } from "./thread-frames";
 import { aboutSideThread, botInThread, reduceWithSideThread, transcriptOwners, type OpenChatsAction, type SideThread } from "./side-thread";
 import { afterSendMotion, releaseSendHold } from "./send-hold"; import { noteSentHere } from "./optimistic-id";
 import { optimisticMessageId, optimisticUserMessage, sendAnswerLost, sendArrived, sendNotDelivered, sendReconciled } from "./optimistic-send";
@@ -2776,7 +2775,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "message": {
           rawDispatch({ type: "messageAdded", threadId: frame.threadId, message: frame.message as Message });
-          emitThreadFrame({ type: "messageAdded", threadId: frame.threadId, message: frame.message as Message });
           if (frame.message?.role === "user" && typeof frame.message.queueId === "string") {
             rawDispatch({
               type: "consumePendingQueued",
@@ -2792,7 +2790,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         case "message.patch":
           rawDispatch({ type: "messagePatched", threadId: frame.threadId, message: frame.message as Message });
-          emitThreadFrame({ type: "messagePatched", threadId: frame.threadId, message: frame.message as Message });
           break;
         case "thread":
           rawDispatch({ type: "threadActive", threadId: frame.threadId, activeLeafId: frame.activeLeafId });
