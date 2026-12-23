@@ -23,7 +23,7 @@ import { SIMPLE_BUTTONS } from "./SettingsPrimitives";
 import { PaneHeader, PanelSections, SubPageContext, WipeStack, type SubPage } from "./ListRows";
 import {
   AdvancedIndex, AdvancedPageView, SECTION_PAGES, ComputerPane, GeneralPane, ModelsPane, PermissionsPane, TextingPane, UpdatesPane, UsagePane, VaultPane,
-  advancedTitle, type AdvancedPage, type Disclose, type RemoteAccessCards,
+  advancedTitle, type AdvancedPage, type RemoteAccessCards,
 } from "./SettingsPanes";
 import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, useBotTarget, type SettingsPane } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
@@ -185,13 +185,7 @@ export function SettingsModal() {
   }, [botTarget]);
   const stack = sub.key === paneKey ? sub.stack : [];
 
-  const [folds, setFolds] = useState<Record<string, boolean>>({});
   const keyFocus = useKeyFocus();
-  const disclose: Disclose = (id) => {
-    const open = folds[id] ?? false;
-    return { id, open, onToggle: () => setFolds((current) => ({ ...current, [id]: !open })) };
-  };
-
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
@@ -260,7 +254,7 @@ export function SettingsModal() {
       case "computer": return <ComputerPane has={has} remoteAccess={remoteAccess} />;
       case "permissions": return <PermissionsPane has={has} />;
       case "vault": return <VaultPane />;
-      case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
+      case "models": return <ModelsPane has={has} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
       case "bots": return bot && <BotsPane bot={bot} onDone={close} />;
       case "usage": return <UsagePane has={has} />;
       case "storage": return <StoragePane />;

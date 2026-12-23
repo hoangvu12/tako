@@ -3,7 +3,7 @@ import { AnimatePresence } from "motion/react";
 import { Check, KeyRound, Loader2, Plus, RefreshCw } from "../icons";
 
 import { ApiError, api, useStore, type InstanceInfo } from "@/state/store";
-import { EngineCard, EngineSections, RefreshEngines, engineReady } from "./EngineLibrary";
+import { EngineCard, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { cn } from "@/lib/cn";
 import { inAiOrder, useAiOrder } from "@/lib/ai-order";
@@ -14,7 +14,6 @@ import { forgetAppCopySwitches } from "@/state/engine-install";
 import { AccountsCard, AddAccount, accountGroupOf, accountsReady, type AccountGroup } from "./EngineAccounts";
 import { DEVICE_SIGN_IN_COPY, deviceSignInProvider } from "./DeviceSignIn";
 import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
-import { CacheKeepWarmSettings } from "./CacheKeepWarmSettings";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "./ListRows";
@@ -338,9 +337,8 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   );
 }
 
-function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, onAntigravityAdded }: {
+function EngineRow({ instance, autoSignIn = false, onAutoSignIn, onAntigravityAdded }: {
   instance: InstanceInfo;
-  bare?: boolean;
   autoSignIn?: boolean;
   onAutoSignIn?: () => void;
   onAntigravityAdded?: (instanceId: string) => void;
@@ -350,12 +348,12 @@ function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, o
     instance.authentication?.method === "device-code" ? t(DEVICE_SIGN_IN_COPY[deviceSignInProvider(instance.driverKind)].connectedAccount)
       : instance.authentication?.method === "paste-code" && instance.driverKind === "claudeAgent" ? t("engineSetup.claude.connectedAccount") : null);
   return (
-    <EngineCard instance={instance} bare={bare}>
+    <EngineCard instance={instance}>
       <FoundProvider instance={instance} />
-      {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows={bare} autoSignIn={bare && autoSignIn} onAutoSignIn={onAutoSignIn} />}
-      {engineReady(instance) && <ApiKeyEngineManage instance={instance} rows={bare} />}
+      {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows autoSignIn={autoSignIn} onAutoSignIn={onAutoSignIn} />}
+      {engineReady(instance) && <ApiKeyEngineManage instance={instance} rows />}
       {/* The setup panel that first said so is gone once the engine is Ready. */}
-      {engineReady(instance) && <AppCopyNotice instance={instance} className={bare ? "px-3.5" : undefined} />}
+      {engineReady(instance) && <AppCopyNotice instance={instance} className="px-3.5" />}
       {(signedIn || instance.snapshot.update || instance.snapshot.warning) && (
         <RowsCard>
           {signedIn && <ItemRow title={signedIn} value={<Check size={13} className="text-success" aria-label={t("onboarding.engines.ready")} />} />}
@@ -369,7 +367,6 @@ function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, o
           {instance.snapshot.authenticated && <ItemRow title={instance.snapshot.account?.email ?? t("engineSetup.antigravity.emailUnavailable")} />}
           <AddAccount label={t("engineSetup.antigravity.addAccount")} endpoint="/api/instances/antigravity-accounts" extra={{ sourceInstanceId: instance.instanceId }}
             onAdded={(instanceId, displayName) => {
-              if (!bare) return;
               onAntigravityAdded?.(instanceId);
               open(`engine:${instanceId}`, displayName);
             }} />
@@ -439,11 +436,10 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
   );
 }
 
-function SimpleEngines({ rows, isReady, renderEngine, more }: {
+function EnginePages({ rows, isReady, renderEngine }: {
   rows: InstanceInfo[];
   isReady: (instance: InstanceInfo) => boolean;
-  renderEngine: (instance: InstanceInfo, bare?: boolean) => ReactNode;
-  more: { id: string; open: boolean; onToggle: () => void };
+  renderEngine: (instance: InstanceInfo) => ReactNode;
 }) {
   const { at, open, back } = useSubPage();
   const connectedBefore = useConnectedBefore();
@@ -461,7 +457,7 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
     back();
   }, [gone, at, back]);
   if (gone) return null;
-  if (shown) return <div data-simple-engine={shown.instanceId} className="flex flex-col gap-5">{renderEngine(shown, true)}</div>;
+  if (shown) return <div data-simple-engine={shown.instanceId} className="flex flex-col gap-5">{renderEngine(shown)}</div>;
   if (at === CUSTOM_PROVIDER_PAGE) return <Card><OtherOpenAiCompatServers /></Card>;
   // the panel's row: the provider's mark and name, its status on the right, a chevron to its page
   const row = (instance: InstanceInfo) => (
@@ -475,7 +471,6 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
     />
   );
   if (at === "more-engines") return <Card>{others.map(row)}</Card>;
-  void more;
   return (
     <>
       <Card label={t("settings.simple.ai.yours")} action={<RefreshModels engines={featured.filter(isReady)} />}>
@@ -578,7 +573,7 @@ export function enginePageOf(instances: readonly InstanceInfo[], instance: Insta
   return { page: `engine:${row.instanceId}`, title: row.displayName };
 }
 
-export function EnginesSettings({ simple = false, more }: { simple?: boolean; more?: { id: string; open: boolean; onToggle: () => void } }) {
+export function EnginesSettings() {
   const { state } = useStore();
   const [autoSignInId, setAutoSignInId] = useState<string | null>(null);
   const { order: aiOrder } = useAiOrder();
@@ -597,34 +592,19 @@ export function EnginesSettings({ simple = false, more }: { simple?: boolean; mo
   };
   const rows = inAiOrder(listed.filter((instance) => !accountGroupOf(instance) || groupOf(instance)), aiOrder);
   const isReady = (instance: InstanceInfo) => { const group = groupOf(instance); return group ? accountsReady(groups.get(group)!) : engineReady(instance); };
-  const renderEngine = (instance: InstanceInfo, bare = false) => {
+  const renderEngine = (instance: InstanceInfo) => {
     const group = groupOf(instance);
     return group
       ? <>
-        {bare && <FoundProvider instance={instance} />}
-        <AccountsCard group={group} accounts={groups.get(group)!} bare={bare}
-          advanced={<>{!bare && <FoundProvider instance={instance} />}<EngineAdvanced instance={instance} /><DisconnectProvider instance={instance} /></>} />
+        <FoundProvider instance={instance} />
+        <AccountsCard group={group} accounts={groups.get(group)!}
+          advanced={<><EngineAdvanced instance={instance} /><DisconnectProvider instance={instance} /></>} />
       </>
-      : <EngineRow instance={instance} bare={bare}
+      : <EngineRow instance={instance}
         autoSignIn={autoSignInId === instance.instanceId}
         onAutoSignIn={() => setAutoSignInId((current) => current === instance.instanceId ? null : current)}
         onAntigravityAdded={setAutoSignInId} />;
   };
 
-  if (simple && more) return <SimpleEngines rows={rows} isReady={isReady} renderEngine={renderEngine} more={more} />;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-6 pb-2">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-60 space-y-2 px-4">
-          <h1 className="text-[22px] font-semibold tracking-tight text-ink">{t("settings.engines.title")}</h1>
-          <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-ink-secondary">{t("engines.library.intro")}</p>
-        </div>
-        <RefreshEngines />
-      </div>
-      <EngineSections instances={rows} isReady={isReady} renderEngine={renderEngine} />
-      <HiddenEngines />
-      <CacheKeepWarmSettings />
-    </div>
-  );
+  return <EnginePages rows={rows} isReady={isReady} renderEngine={renderEngine} />;
 }

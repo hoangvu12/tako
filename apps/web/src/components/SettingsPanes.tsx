@@ -73,7 +73,6 @@ export type Has = (id: AppSettingsSection) => boolean;
 /** `desktopPairing` is this server's code for another computer, shown under Computer while the phone page (where it
  * otherwise lives, beside the phone's ways) is hidden. */
 export type RemoteAccessCards = Record<"client" | "pairing" | "companion", ReactNode> & { desktopPairing?: ReactNode; elsewhere?: ReactNode };
-export type Disclose = (id: string) => { id: string; open: boolean; onToggle: () => void };
 
 /** The pages a pane's rows open, by the section a deep link names: a link to one lands on that page. */
 export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; title: LocaleKey }>> = {
@@ -481,15 +480,15 @@ function ConnectAiCards() {
 }
 
 /** Model providers and their sign-ins and API keys: what every bot's model picker draws from. */
-export function ModelsPane({ has, disclose, connections }: { has: Has; disclose: Disclose; connections: ReactNode }) {
+export function ModelsPane({ has, connections }: { has: Has; connections: ReactNode }) {
   const { at } = useSubPage();
   if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly>{connections}</AdminOnly></div>;
-  if (at) return <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings simple more={disclose("ai-more")} /></AdminOnly></div>;
+  if (at) return <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
   return (
     <>
       {has("engines") && <AdminOnly><ConnectAiCards /></AdminOnly>}
       {has("engines") && <AdminOnly><ModelDirectory /></AdminOnly>}
-      {has("engines") && <div data-settings-block="engines" className="flex scroll-mt-4 flex-col gap-5"><AdminOnly><EnginesSettings simple more={disclose("ai-more")} /></AdminOnly></div>}
+      {has("engines") && <div data-settings-block="engines" className="flex scroll-mt-4 flex-col gap-5"><AdminOnly><EnginesSettings /></AdminOnly></div>}
       {has("connections") && (
         <RowsCard label={t("settings.rows.more")} data-settings-block="models-more">
           <PageRow page="keys" title={t("settings.section.connections")} hint={t("settings.hint.keys")} />

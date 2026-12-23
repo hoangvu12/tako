@@ -149,7 +149,7 @@ describe("a provider's own page in Settings", () => {
     const { EnginesSettings } = await import("./EnginesSettings");
     const back = vi.fn();
     const nav = { at: "engine:claude", open: () => {}, back };
-    const page = () => createElement(SubPageContext.Provider, { value: nav }, createElement(EnginesSettings, { simple: true, more: { id: "m", open: false, onToggle: () => {} } }));
+    const page = () => createElement(SubPageContext.Provider, { value: nav }, createElement(EnginesSettings));
     flushSync(() => root.render(page()));
     flushSync(() => root.render(page()));
     await settle();
@@ -205,7 +205,7 @@ describe("a provider's own page in Settings", () => {
             back: () => { currentAt = undefined; },
           },
         },
-        createElement(EnginesSettings, { simple: true, more: { id: "m", open: false, onToggle: () => {} } }),
+        createElement(EnginesSettings),
       );
 
       flushSync(() => root.render(renderAt()));
