@@ -75,10 +75,10 @@ describe("admission golden tables", () => {
     expect(admit("peer", {}, { parksBehindCoordination: true })).toEqual({ action: "start" });
   });
 
-  it("opened-thread: a bot's self-opened thread queues only behind a slot", () => {
-    expect(admit("opened-thread", {}, {})).toEqual({ action: "start" });
-    expect(admit("opened-thread", {}, { atCapacity: true })).toEqual({ action: "queue", reason: "capacity" });
-    expect(admit("opened-thread", {}, { threadBusy: true })).toEqual({ action: "start" });
+  it("bot-opened-thread: a thread a bot opened queues behind a slot or its own running turn", () => {
+    expect(admit("bot-opened-thread", {}, {})).toEqual({ action: "start" });
+    expect(admit("bot-opened-thread", {}, { atCapacity: true })).toEqual({ action: "queue", reason: "capacity" });
+    expect(admit("bot-opened-thread", {}, { threadBusy: true })).toEqual({ action: "queue", reason: undefined });
   });
 
   it("incident: a report to the Chief's reused incidents thread queues behind anything and is never refused", () => {
