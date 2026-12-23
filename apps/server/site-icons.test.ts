@@ -35,6 +35,7 @@ function harness(dns: Record<string, string[]>, answers: Record<string, Partial<
   };
   const icons = createSiteIcons({
     dir,
+    logoOf: (app) => ({ gmail: "https://logos.example/gmail.png", local: "https://intranet.example/logo.png" })[app],
     resolve: async (host) => (dns[host] ?? []).map(v4),
     fetcher,
     encode: (_type, bytes) => (bytes.equals(RED) ? RED : null),
@@ -119,12 +120,12 @@ describe("fetching a site's icon", () => {
 });
 
 describe("an app's logo", () => {
-  it("is asked of Composio's logo address only, by a plain app id, and kept once drawn", async () => {
-    const { icons, fetched } = harness({ "logos.composio.dev": ["93.184.215.20"] }, { "https://logos.composio.dev/api/gmail": { type: "image/svg+xml", body: RED } });
+  it("is asked where the list of apps says it is, for apps in the list only, and kept once drawn", async () => {
+    const { icons, fetched } = harness({ "logos.example": ["93.184.215.20"], "intranet.example": ["10.0.0.1"] }, { "https://logos.example/gmail.png": { type: "image/png", body: RED } });
     expect(await icons.app("gmail")).toEqual(RED);
     expect(await icons.app("gmail")).toEqual(RED);
-    expect(fetched).toEqual(["https://logos.composio.dev/api/gmail @93.184.215.20"]);
-    expect(await icons.app("../etc")).toBeNull();
+    expect(fetched).toEqual(["https://logos.example/gmail.png @93.184.215.20"]);
+    for (const other of ["../etc", "nobody-knows", "local"]) expect(await icons.app(other), other).toBeNull();
     expect(fetched).toHaveLength(1);
     expect(normalizeAppSlug("Google_Sheets")).toBe("google_sheets");
     expect(normalizeAppSlug("a/b")).toBeNull();

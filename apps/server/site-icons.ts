@@ -256,7 +256,7 @@ export function iconPng(type: string, bytes: Buffer): Buffer | null {
 }
 
 const APP_SLUG = /^[a-z0-9][a-z0-9_-]{0,80}$/;
-/** A Composio toolkit slug, the only thing an app logo is asked for by. */
+/** An app's id, the only thing an app logo is asked for by. */
 export function normalizeAppSlug(value: unknown): string | null {
   const slug = String(value ?? "").trim().toLowerCase();
   return APP_SLUG.test(slug) ? slug : null;
@@ -264,12 +264,14 @@ export function normalizeAppSlug(value: unknown): string | null {
 
 export interface SiteIcons {
   get(domain: unknown): Promise<Buffer | null>;
-  /** An app's Composio logo as the same 96px PNG: its SVG drawn here once, not in the window on every scroll. */
+  /** A connectable app's logo as the same 96px PNG: its SVG drawn here once, not in the window on every scroll. */
   app(slug: unknown): Promise<Buffer | null>;
 }
 
-export function createSiteIcons({ dir, resolve = resolveAll, fetcher = pinnedGet, encode = iconPng, now = Date.now }: {
+export function createSiteIcons({ dir, logoOf, resolve = resolveAll, fetcher = pinnedGet, encode = iconPng, now = Date.now }: {
   dir: string;
+  /** Where an app's logo is, from the list of apps. */
+  logoOf: (app: string) => string | undefined;
   resolve?: IconResolver;
   fetcher?: IconFetcher;
   encode?: (type: string, bytes: Buffer) => Buffer | null;
@@ -315,9 +317,9 @@ export function createSiteIcons({ dir, resolve = resolveAll, fetcher = pinnedGet
     return { icon: null, unsure };
   }
 
-  async function findAppLogo(slug: string): Promise<{ icon: Buffer | null; unsure: boolean }> {
+  async function findAppLogo(address: string): Promise<{ icon: Buffer | null; unsure: boolean }> {
     try {
-      const got = await fetchPublic(new URL(`https://logos.composio.dev/api/${slug}`), MAX_ICON, false, AbortSignal.timeout(DEADLINE_MS));
+      const got = await fetchPublic(new URL(address), MAX_ICON, false, AbortSignal.timeout(DEADLINE_MS));
       return { icon: got ? encode(got.type, got.body) : null, unsure: false };
     } catch {
       return { icon: null, unsure: true };
@@ -364,7 +366,8 @@ export function createSiteIcons({ dir, resolve = resolveAll, fetcher = pinnedGet
     },
     app(value) {
       const slug = normalizeAppSlug(value);
-      return slug ? once(`app:${slug}`, () => findAppLogo(slug)) : Promise.resolve(null);
+      const address = slug && logoOf(slug);
+      return address ? once(`app:${slug}`, () => findAppLogo(address)) : Promise.resolve(null);
     },
   };
 }
