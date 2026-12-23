@@ -113,7 +113,7 @@ describe.each([
   it("goes into a section together with a bot from here", async () => {
     const name = `Desk ${here().host}`;
     const made = await api(here(), "POST", "sidebar-sections", { name, botIds: [own().id, bot().id] });
-    expect(made).toMatchObject({ status: 200 });
+    expect(made.status, JSON.stringify(made)).toBe(200);
     expect(made.bots.map((one: { id: string }) => one.id).sort()).toEqual([own().id, bot().id].sort());
     for (const server of [home, laptop]) await expect.poll(async () => [(await botOf(server, own().id)).section, (await botOf(server, bot().id)).section], POLL).toEqual([name, name]);
     expect((await api(here(), "PUT", `sidebar-sections?section=${encodeURIComponent(name)}`, { addBotIds: [], removeBotIds: [own().id, bot().id] })).status).toBe(200);

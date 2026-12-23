@@ -10,6 +10,7 @@ import { compactsWhenIdle, compactThread, openCompactableChat, ownCompactIdleAft
 import { openBotThread } from "@/state/thread-navigation";
 import { useStore, type Bot } from "@/state/store";
 import { useAskOnBotDevice } from "./AskConfirm";
+import { BotDmRows } from "./BotDms";
 import { confirmConversationDelete, ConversationRows } from "./ConversationRows";
 import { useNewDeviceThread } from "./DeviceMenu";
 import { MENU_ITEM_SEPARATOR, MENU_LABEL, MENU_SHEET } from "./menu-recipe";
@@ -110,6 +111,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
         )}
         <ConversationRows
           kind="menu"
+          botId={bot.id}
           conversations={conversations}
           childMenu={needle ? undefined : { bot, onOpened: () => onClose(false) }}
           onOpen={openConversation}
@@ -122,6 +124,7 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
           } : undefined}
           onRename={canEdit ? (threadId, title) => dispatch({ type: "renameTask", botId: bot.id, threadId, title }) : undefined}
         />
+        {!needle && <BotDmRows bot={bot} menu={{ bot, onOpened: () => onClose(false) }} />}
         {canEdit && (
           <>
             <div role="separator" className={MENU_ITEM_SEPARATOR} />

@@ -5,26 +5,17 @@ import { t } from "./i18n";
 
 export type StartedState = "working" | "waiting" | "needs-you" | "done" | "failed";
 
-export interface StartedRow {
+export interface WorkNode {
+  id: string;
   botId: string;
   botName: string;
-  threadId: string;
   title: string;
   kind: "subagent" | "thread";
   state: StartedState;
-  depth: number;
   since: number;
-  lastOfParent: boolean;
-  openLevels: number[];
+  runningInBranch: boolean;
+  children: WorkNode[];
 }
-
-export interface StartedList<Row> {
-  active: Row[];
-  finished: Row[];
-  running: number;
-}
-
-export type StartedWork = StartedList<StartedRow>;
 
 export const stillRunning = (state: StartedState): boolean => state !== "done" && state !== "failed";
 
@@ -35,51 +26,27 @@ function ownState(task: Task): StartedState {
   return task.waitingForTeammates ? "waiting" : "done";
 }
 
-const NEEDS_YOU = 0, RUNNING = 1, ENDED = 2;
-const urgency = (state: StartedState) => state === "needs-you" ? NEEDS_YOU : stillRunning(state) ? RUNNING : ENDED;
+const needsYou = (node: WorkNode): boolean => node.state === "needs-you" || node.children.some(needsYou);
+const needsYouFirst = (nodes: WorkNode[]): WorkNode[] => [...nodes.filter(needsYou), ...nodes.filter((node) => !needsYou(node))];
 
-interface Branch {
-  row: Omit<StartedRow, "lastOfParent" | "openLevels">;
-  createdAt: number;
-  urgency: number;
-  children: Branch[];
-}
-
-function branches(bots: readonly Bot[], threadId: string, depth: number): Branch[] {
-  return childThreads(bots, threadId).map(({ bot, task }): Branch => {
-    const children = branches(bots, task.threadId, depth + 1);
+export function workTree(bots: readonly Bot[], parents: readonly string[]): WorkNode[] {
+  const oldestFirst = parents.flatMap((parent) => childThreads(bots, parent)).sort((a, b) => a.task.createdAt - b.task.createdAt);
+  const nodes = oldestFirst.map(({ bot, task }): WorkNode => {
+    const children = workTree(bots, [task.threadId]);
+    const below = children.some((child) => child.runningInBranch);
     const own = ownState(task);
-    const state = own === "done" && children.some((child) => child.urgency !== ENDED) ? "waiting" : own;
+    const state = own === "done" && below ? "waiting" : own;
     return {
-      row: {
-        botId: bot.id, botName: bot.name, threadId: task.threadId, title: task.title, kind: task.subagent ? "subagent" : "thread", state, depth,
-        since: state === "working" && task.turnStartedAt ? task.turnStartedAt : task.createdAt,
-      },
-      createdAt: task.createdAt,
-      urgency: Math.min(urgency(state), ...children.map((child) => child.urgency)),
-      children,
+      id: task.threadId, botId: bot.id, botName: bot.name, title: task.title, kind: task.subagent ? "subagent" : "thread", state,
+      since: state === "working" && task.turnStartedAt ? task.turnStartedAt : task.createdAt,
+      runningInBranch: stillRunning(state) || below, children,
     };
-  }).sort((a, b) => a.urgency - b.urgency || (a.urgency === ENDED ? b.createdAt - a.createdAt : a.createdAt - b.createdAt));
+  });
+  return needsYouFirst(nodes);
 }
 
-function rows(branch: Branch, lastOfParent = true, openLevels: number[] = []): StartedRow[] {
-  const below = branch.row.depth === 0 || lastOfParent ? openLevels : [...openLevels, branch.row.depth];
-  return [{ ...branch.row, lastOfParent, openLevels }, ...branch.children.flatMap((child, index) => rows(child, index === branch.children.length - 1, below))];
-}
-
-export function startedWork(bots: readonly Bot[], threadId: string): StartedWork {
-  const roots = branches(bots, threadId, 0);
-  const active = roots.filter((branch) => branch.urgency !== ENDED).flatMap((branch) => rows(branch));
-  return { active, finished: roots.filter((branch) => branch.urgency === ENDED).flatMap((branch) => rows(branch)), running: active.filter((row) => stillRunning(row.state)).length };
-}
-
-export type StartedJob = NonNullable<Task["commands"]>[number];
-
-export function startedJobs(bots: readonly Bot[], threadId: string): StartedList<StartedJob> {
-  const jobs = bots.flatMap((bot) => bot.tasks ?? []).find((task) => task.threadId === threadId)?.commands ?? [];
-  const active = jobs.filter((job) => job.state === "running");
-  return { active, finished: jobs.filter((job) => job.state !== "running").reverse(), running: active.length };
-}
+export const runningCount = (nodes: readonly WorkNode[]): number =>
+  nodes.reduce((count, node) => count + Number(stillRunning(node.state)) + runningCount(node.children), 0);
 
 type Waiter = Pick<Bot, "busy" | "activity" | "waitingForTeammates" | "waitingOnStarted">;
 
@@ -116,6 +83,6 @@ export const waitLabel = (owner: Pick<Bot, "waitingOnStarted">, onTeammate: Loca
 
 export function teammatesWorkingLabel(bots: readonly Bot[], bot: Pick<Bot, "threadId" | "waitingOnStarted">): string {
   if (!bot.waitingOnStarted) return t("chat.teammatesWorking");
-  const count = startedWork(bots, bot.threadId).running;
+  const count = runningCount(workTree(bots, [bot.threadId]));
   return t(count === 1 ? "startedWork.working.one" : "startedWork.working.many", { count });
 }
