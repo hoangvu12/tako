@@ -96,7 +96,7 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
     }
   } : undefined;
   return (
-    <Sheet open onClose={onClose} title={t("settings.updates.check")}>
+    <Sheet open onClose={onClose} title={t("settings.simple.page.updates")}>
       <div data-updates-page="" className="pb-6">
         {platform.kind !== "web" && (
           <SettingsSection card title={t("mobile.updates.thisPhone")}>

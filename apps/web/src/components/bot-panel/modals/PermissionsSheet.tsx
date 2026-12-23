@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
-import { approvalModeOptionsFor, approvalModeSelectionRequiresLocalDesktop, shownApprovalMode } from "@/lib/approval-mode-options";
+import { approvalModeOptionsFor, approvalModeSelectionRequiresLocalDesktop, shownApprovalMode, simpleApprovalName } from "@/lib/approval-mode-options";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -93,7 +93,7 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
           label={t("botPanel.ui.permissionsApprovalTitle")}
           disabled={Boolean(bot.busy) || approvalModeSelectionRequiresLocalDesktop(approvalMode, trustedModesAvailable)}
           value={shownApproval}
-          options={approvalOptions.map((option) => ({ value: option.mode, label: option.label, title: option.description }))}
+          options={approvalOptions.map((option) => ({ value: option.mode, label: simpleApprovalName(option.mode, driverKind), title: option.description }))}
           onChange={setApprovalMode}
         />
         {approvalMode === "full" && (
@@ -202,7 +202,7 @@ function DailyCapDialog({ cap, onSave, onClose }: { cap: number; onSave: (cap: n
       nativeForm={{
         fields: [{
           id: "cap",
-          label: t("botPanel.ui.permissionsOutboundDailyLimit"),
+          label: t("botPanel.sheet.perDay"),
           value: String(cap),
           kind: "number",
           integer: true,
@@ -217,14 +217,14 @@ function DailyCapDialog({ cap, onSave, onClose }: { cap: number; onSave: (cap: n
         },
       }}
     >
-      <FormField label={t("botPanel.ui.permissionsOutboundDailyLimit")}>
+      <FormField label={t("botPanel.sheet.perDay")}>
         <input
           data-autofocus
           type="number"
           min={1}
           max={1000}
           value={value}
-          aria-label={t("botPanel.ui.permissionsOutboundDailyLimit")}
+          aria-label={t("botPanel.sheet.perDay")}
           onChange={(event) => setValue(event.target.value)}
           className={`${textFieldCls} tabular-nums`}
         />

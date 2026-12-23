@@ -275,8 +275,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("dusk:add-place")); }} />
       </SettingsSection>
 
-      <SettingsSection card>
-        <SettingsRow icon={<Bell />} label={t("mobile.settings.notifications")} value={unread || undefined} onClick={() => push("notifications")} />
+      <SettingsSection card title={t("mobile.settings.notifications")}>
+        <SettingsRow icon={<Bell />} label={t("mobile.notifications.title")} value={unread || undefined} onClick={() => push("notifications")} />
         <NotificationSettings />
       </SettingsSection>
 
@@ -306,7 +306,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
       </SettingsSection>
 
       <SettingsSection card title={t("mobile.settings.about")}>
-        <SettingsRow icon={<RefreshCw />} label={t("settings.updates.check")} onClick={() => push("updates")} />
+        <SettingsRow icon={<RefreshCw />} label={t("settings.simple.page.updates")} onClick={() => push("updates")} />
         <SettingsRow icon={<Sparkles />} label={t("whatsNew.title")} onClick={() => push("whatsNew")} />
       </SettingsSection>
       <p className="mx-auto mt-6 px-4 py-3 text-center text-[13px] text-ink-tertiary">

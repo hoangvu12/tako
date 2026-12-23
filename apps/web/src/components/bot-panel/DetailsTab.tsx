@@ -85,7 +85,7 @@ function ConversationBackupRow({ bot }: { bot: Bot }) {
   const own = ownModel(bot, bot.threadId);
   return (
     <div data-panel-row="backup" className={rowCls}>
-      <RowText title={t("model.backup.row")} />
+      <RowText title={t("model.backup.thisChat")} />
       <BackupPill
         bot={bot}
         main={own.follows === false ? own.selection : undefined}
