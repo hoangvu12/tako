@@ -6,11 +6,11 @@ import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
 import { phoneApp } from "./store-app";
 
-export type AdvancedPage = "apps" | "data";
+export type AdvancedPage = "apps" | "backups";
 
 export const ADVANCED_PAGES: ReadonlyArray<{ id: AdvancedPage; icon: IconName; sections: AppSettingsSection[] }> = [
   { id: "apps", icon: "plug", sections: ["apps", "skills", "builder", "experimental"] },
-  { id: "data", icon: "database", sections: ["data", "backups"] },
+  { id: "backups", icon: "database", sections: ["backups"] },
 ];
 
 export type SettingsPane = "general" | "voice" | "texting" | "computer" | "vault" | "models" | "bots" | "usage" | "storage" | "updates" | "advanced";

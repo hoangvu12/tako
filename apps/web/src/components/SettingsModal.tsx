@@ -110,7 +110,7 @@ export function SettingsModal() {
 
   const offered: Record<AppSettingsSection, boolean> = {
     general: true, appearance: true, texting: true, companion: true, remote: true, computer: true, logins: true, updates: true,
-    advanced: true, apps: true, looks: true, bots: true, data: true, builder: true, about: true, engines: true, connections: true,
+    advanced: true, apps: true, looks: true, bots: true, builder: true, about: true, engines: true, connections: true,
     skills: true, usage: true, storage: true, backups: true, import: true, experimental: true, voice: true,
     desktopWorkspaces: Boolean(window.duskDesktop?.environments),
   };
@@ -257,7 +257,7 @@ export function SettingsModal() {
       case "storage": return <StoragePane />;
       case "updates": return <UpdatesPane />;
       case "advanced": return at
-        ? <AdvancedPageView page={at} has={has} remoteActive={remoteActive} />
+        ? <AdvancedPageView page={at} has={has} />
         : <AdvancedIndex pages={advancedPages} remoteActive={remoteActive} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
     }
   };

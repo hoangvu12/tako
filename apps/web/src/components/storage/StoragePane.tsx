@@ -10,11 +10,13 @@ import { localizedRelativeTime } from "@/lib/relative-time";
 import { ApiError } from "@/state/api";
 import { useStore, type Bot } from "@/state/store";
 import { AdminOnly } from "../AdminOnly";
+import { AttachmentStorageSettings } from "../AttachmentStorageSettings";
 import { BotAvatar } from "../Avatar";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Card as RowsCard, NoteRow, RowText, rowCls } from "../ListRows";
 import { MissingDevicesLine } from "../MissingDevicesLine";
 import { OffWhen } from "../OfflineDevice";
+import { SettingsGroup } from "../SettingsPrimitives";
 import { ArtState } from "../ui/Art";
 import { LoadFailedRow } from "../usage/LoadFailedRow";
 
@@ -283,5 +285,12 @@ function BotFilesPage() {
 }
 
 export function StoragePane(): ReactNode {
-  return <AdminOnly note="settings.adminOnly.storage"><BotFilesPage /></AdminOnly>;
+  return (
+    <>
+      <AdminOnly note="settings.adminOnly.storage"><BotFilesPage /></AdminOnly>
+      <SettingsGroup label={t("settings.attachments.title")} block="attachments">
+        <AttachmentStorageSettings />
+      </SettingsGroup>
+    </>
+  );
 }

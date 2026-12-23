@@ -89,8 +89,7 @@ describe("full backup Settings in the real renderer", () => {
     expect(await snapshot()).not.toContain("Export backup");
     await ui("press", "--keys", "Escape");
     await expect.poll(snapshot).not.toContain('dialog "Templates"');
-    await openAdvancedSettings(ui, "Storage and backups");
-    await clickByName(ui, "Backups", "button");
+    await openAdvancedSettings(ui, "Backups");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Export full backup");
     expect(await snapshot()).toContain("Sign-ins and keys are left out. The password can't be recovered.");
     await ui("screenshot", "--out", join(ROOT, ".dusk-scratch", "verify-evidence", "workspace-backup-settings.png"));

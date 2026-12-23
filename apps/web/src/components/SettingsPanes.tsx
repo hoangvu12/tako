@@ -23,7 +23,6 @@ import { AmbientRows } from "./AmbientSettingsRows";
 import { BotDefaultsRows } from "./SettingsBots";
 import { AdvancedSwitches } from "./AdvancedSettings";
 import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
-import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
 import { DiagnosticsRow } from "./DiagnosticsRow";
 import { UsageLogRow } from "./UsageLogRow";
@@ -76,7 +75,6 @@ export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; tit
   desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
   connections: { id: "keys", title: "settings.section.connections" },
   skills: { id: "skills", title: "settings.section.skills" },
-  backups: { id: "backups", title: "settings.section.backups" },
 };
 
 /** A row that opens one of its pane's pages. */
@@ -353,14 +351,14 @@ export { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 
 const ADVANCED_TITLES: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.w6.apps.title",
-  data: "settings.w6.data.title",
+  backups: "settings.section.backups",
 };
 
 export const advancedTitle = (page: AdvancedPage) => t(ADVANCED_TITLES[page]);
 
 const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.hint.appsPage",
-  data: "settings.hint.data",
+  backups: "settings.hint.backups",
 };
 
 /** The first screen of Advanced: its switches (off is normal mode), then the rarer pages and the archived bots while
@@ -427,20 +425,8 @@ export function UsagePane({ has }: { has: Has }) {
   );
 }
 
-function DataPage({ has }: { has: Has }) {
-  const { at } = useSubPage();
-  if (at === "attachments") return <SettingsRows><AttachmentStorageSettings /></SettingsRows>;
-  if (at === "backups") return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
-  return (
-    <>
-      <SettingsGroup label={tPreferred("settings.docs.yourData", "settings.w6.data.title")} block="data">
-        <SettingsRows>
-          <PageRow page="attachments" title={t("settings.attachments.title")} hint={t("settings.hint.attachments")} />
-          {has("backups") && <PageRow page="backups" title={t("settings.section.backups")} hint={t("settings.hint.backups")} />}
-        </SettingsRows>
-      </SettingsGroup>
-    </>
-  );
+function BackupsPage() {
+  return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
 }
 
 /** Models' top: the same grid of popular AIs as the first run and the Connect an AI dialog; its link goes to the
@@ -482,14 +468,9 @@ export function ModelsPane({ has, disclose, connections }: { has: Has; disclose:
   );
 }
 
-export function AdvancedPageView({ page, has }: {
-  page: AdvancedPage;
-  has: Has;
-  /** kept for callers */
-  remoteActive?: boolean;
-}) {
+export function AdvancedPageView({ page, has }: { page: AdvancedPage; has: Has }) {
   switch (page) {
     case "apps": return <AppsPage has={has} />;
-    case "data": return <DataPage has={has} />;
+    case "backups": return <BackupsPage />;
   }
 }

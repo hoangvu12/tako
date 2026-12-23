@@ -420,7 +420,7 @@ export type AppSettingsSection =
   | "usage" | "storage"
   | "backups"
   | "skills" | "import" | "updates"
-  | "texting" | "advanced" | "apps" | "looks" | "bots" | "data" | "builder" | "about" | "voice";
+  | "texting" | "advanced" | "apps" | "looks" | "bots" | "builder" | "about" | "voice";
 
 export type BotSettingsSection =
   | "overview"

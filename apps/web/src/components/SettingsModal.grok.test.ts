@@ -95,7 +95,7 @@ describe("Settings, drawn as Grok Bot's", () => {
       "advancedModelName:false", "advancedTurnUsage:false", "advancedStopStep:false", "advancedStopInComposer:false", "advancedTrace:false", "advancedTurnTiming:false", "acpPlanLines:false"]);
     expect([...html.matchAll(/data-settings-open="([^"]+)"/g)].map((match) => match[1])).toEqual([]);
     expect([...html.matchAll(/data-settings-advanced="([^"]+)"/g)].map((match) => match[1]))
-      .toEqual(["apps", "data"]);
+      .toEqual(["apps", "backups"]);
     expect(markers(html)).toEqual([]);
     expect(html).not.toContain("data-settings-back");
   });
@@ -134,7 +134,10 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(open("looks"))).toBe("general");
     expect(open("looks")).toContain('data-settings-block="appearance"');
     expect(open("engines")).toContain('data-settings-block="bot-defaults"');
-    expect(markers(open("backups"))).toEqual(["backups"]);
+    const backups = open("backups");
+    expect(title(backups)).toBe("Backups");
+    expect(markers(backups)).toEqual(["backups"]);
+    expect(current(backups)).toBe("advanced");
   });
 
   it("keeps how sending works on General, and who you are only on the account row", () => {
