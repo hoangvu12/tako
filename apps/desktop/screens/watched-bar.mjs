@@ -26,9 +26,12 @@ export async function showWatchedBar({ displayId, onStop }) {
     win.showInactive();
   });
   return {
-    say: (text) => win.webContents.send("show", text),
     place,
-    letClicksThrough: (through) => win.setIgnoreMouseEvents(through),
-    close: () => win.destroy(),
+    say(text, { clicksGoThrough }) {
+      if (win.isDestroyed()) return;
+      win.webContents.send("show", text);
+      win.setIgnoreMouseEvents(clicksGoThrough);
+    },
+    close: () => { if (!win.isDestroyed()) win.destroy(); },
   };
 }
