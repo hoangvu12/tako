@@ -8,6 +8,7 @@ import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerive
 import { SelectPill } from "../ui/SelectPill";
 import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
+import { BotDmsCard } from "../BotDms";
 import { ConversationsCard } from "./ConversationsCard";
 import { TrackedTasksCard } from "./TrackedTasksCard";
 import { Card, PanelSections, rowCls, RowText } from "./rows";
@@ -164,6 +165,7 @@ export function DetailsTab({ bot }: {
     <PanelSections data-panel-tabpanel="details">
       <BotRoutines bot={bot} />
       <ConversationsCard bot={bot} />
+      <BotDmsCard bot={bot} />
       <TrackedTasksCard bot={bot} />
 
       <ModelCard bot={bot} />
