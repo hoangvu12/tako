@@ -4888,5 +4888,7 @@
   "settings.vault.copyDone": "已將 {count} 複製到 {place}。",
   "settings.vault.copyPartial": "已將 {kept} 複製到 {place}。{failed} 無法複製。",
   "settings.vault.copyNone": "未複製任何內容。",
-  "settings.vault.copyOnePassword": "1Password 連線"
+  "settings.vault.copyOnePassword": "1Password 連線",
+  "chat.suggestedRoutine.title": "建議的例行工作",
+  "chat.suggestedRoutine.dismiss": "略過"
 }

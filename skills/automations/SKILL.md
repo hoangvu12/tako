@@ -1,6 +1,6 @@
 ---
 name: automations
-description: "Shapes for automations made with trigger: a series of runs toward one goal, a reminder that nags, a watch for something that may or may not happen, and calendar rules, plus how to write a run's instructions and keep automations tidy. Read before creating or changing any automation."
+description: "Shapes for automations made with trigger: a series of runs toward one goal, a reminder that nags, a watch for something that may or may not happen, and calendar rules, plus how to write a run's instructions, use a skill in it, and what to do about one that looks old or broken. Read before creating or changing any automation."
 ---
 
 # Automations: the harder shapes
@@ -44,11 +44,20 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   plus a weekday test in the command.
 
 ## Creating one
-- Set it up in this turn for recurring, later or event-based work ("remind me tomorrow at 9"), without asking first,
-  even before its app is connected.
+- Set it up in this turn when they ask for recurring, later or event-based work ("remind me tomorrow at 9"),
+  without asking first, even before its app is connected.
+- When you notice by yourself that something could repeat, offer it with `suggest`: they get a card with Add and
+  Dismiss, and nothing runs until they add it. Offer one thing at a time, only after it came up more than once or
+  clearly will, and drop it if they pass.
 - A schedule watching for something new gets a check, so no AI runs until something changed.
 
 ## A run's instructions
+- When a skill holds the method, name the skill in the instructions and write only this job's details beside it: which
+  account, which list, what counts as important. The run opens the skill when it runs, so a better skill improves
+  every automation that uses it. Never copy the skill's steps in.
+- Say who gets the result when that isn't this chat: the person, group or channel, and the app it goes out on.
+- To change them, read the saved text first (`trigger_info` with its `trigger_id` gives all of it), edit that text and
+  save the whole. Never rewrite it from memory.
 - Write the steps in the person's plain words ("draft a reply"), never "event data", "payload", "webhook" or
   "trigger". Put judgement there, e.g. "if it is not about an order, stop".
 - A run reads incoming fields by meaning, under any label, and never drops an item because an id is missing; it
@@ -58,5 +67,7 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
 ## After it is made
 - One whose steps need an app that isn't connected yet is created paused, with that app's Connect card; one another
   app calls by link stays on.
-- Tidy your own without asking: `delete_trigger` one that is finished, superseded or a duplicate (its `tidy` field
-  says so), fix or delete one that keeps failing the same way, and pause a monitor whose goal is met.
+- Pause a watch whose goal is met or whose deadline has passed, and one that keeps failing on the same sign-in. Say so
+  in one line, with the reason.
+- Anything else that looks old, broken or doubled (its `tidy` field says what) is theirs to decide: say what you see and
+  ask. Reading the list is never a reason to change or delete one.

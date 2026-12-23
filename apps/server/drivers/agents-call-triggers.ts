@@ -422,13 +422,14 @@ async function request(body: Json, context: ToolCallContext, done: string): Prom
     return { text: `The trigger change did not apply: ${error}\n\nDo not claim it was applied. Fix what the error says, or tell the person plainly what is missing.`, isError: true };
   }
   if (r.state === "pending") return { text: "Not applied yet: this check runs a command with no AI, so a card in this chat now asks the person to allow it, showing the exact command. It applies once they confirm. Tell them in one sentence and end your turn; do not set it up again." };
+  if (r.state === "suggested") return { text: "Nothing is set up yet: this chat now shows it as a Suggested routine card with Add and Dismiss. Say in one sentence what you suggest, and don't bring it up again. If they say yes in words, create it without suggest." };
   const action = String(body.action ?? "");
   const id = typeof body.triggerId === "string" ? body.triggerId : resultIdOf(r);
   return appliedText(r, done, action, typeof body.forBotId === "string" && body.forBotId !== context.botId, id ? await readBack(id, action, body.forBotId, context) : "");
 }
 
 /** Everything a trigger call may carry beyond the fields it sets. */
-const CALL_KEYS = new Set(["action", "trigger_id", "for_bot_id", "test", "payload"]);
+const CALL_KEYS = new Set(["action", "trigger_id", "for_bot_id", "test", "payload", "suggest"]);
 const CREATE_ONLY = ["when", "engine", "repeat"] as const;
 
 export async function callTriggerTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {
@@ -467,6 +468,7 @@ export async function callTriggerTool(name: string, args: Json, context: ToolCal
   if (createOnly) return { text: `${createOnly} applies only to action=create.`, isError: true };
   const { fields, error } = triggerFields(Object.fromEntries(Object.entries(args).filter(([key]) => !CALL_KEYS.has(key))));
   if (error) return { text: error, isError: true };
+  if (args.suggest === true) return { text: "suggest applies only to action=create.", isError: true };
   if (args.test === true && action !== "run_now") return { text: "test applies only to action=run_now.", isError: true };
   const test = action === "run_now" && args.test === true;
   if (args.payload !== undefined && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook.", isError: true };
@@ -511,15 +513,15 @@ function unreachableText(r: Json): string {
   return (lines.length ? `\n\nunreachable, so its bots' automations are not listed:\n${lines.join("\n")}` : "") + (typeof r.incomplete === "string" ? `\n\nincomplete: ${r.incomplete}` : "");
 }
 
-/** The bot's automations that need tidying, as a line to act on: they are its own, so it acts without asking. */
+/** What looks wrong with the bot's automations, for it to tell the person: reading a list changes nothing. */
 function tidyText(triggers: readonly unknown[]): string {
   const due = triggers.filter((one): one is Json => jsonRecord(one) && typeof one.tidy === "string");
   if (!due.length) return "";
   const list = due.slice(0, 8).map((one) => `"${String(one.name)}" (trigger_id ${String(one.id)}): ${String(one.tidy)}`).join("; ");
-  return `\n\nNeeds tidying: ${list}. These are yours: fix or delete them now with trigger action=update or delete_trigger, without asking, and say what you tidied in one line.`;
+  return `\n\nWorth a look: ${list}. Change and delete nothing because of this list: tell the person what you see in one line and ask what they want.`;
 }
 
-/** After a create, what of the bot's automations needs tidying, the new one included when it repeats an older one. */
+/** After a create, what of the bot's automations looks wrong, the new one included when it repeats an older one. */
 async function tidyAfterCreate(result: ToolCallResult, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
   if (result.isError) return result;
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId, ...(forBotId ? { forBotId } : {}) });
@@ -557,13 +559,15 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   const { fields, error } = triggerFields(args);
   if (error) return { text: error, isError: true };
   if (!fields.name || !fields.instructions) return { text: "trigger action=create needs name and instructions.", isError: true };
+  if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && fields.probe.kind === "script"))) return { text: "suggest is for your own schedules without a script check. Tell the person in words what you would set up.", isError: true };
+  const suggest = args.suggest === true ? { suggest: true } : {};
   if (when === "limit_reset") {
     const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup"].find((key) => args[key] !== undefined && args[key] !== null);
     if (misplaced) return { text: `A limit-reset trigger runs when the engine's limit resets, so it takes no ${misplaced}.`, isError: true };
     const timing = limitResetSchedule(args.engine, args.repeat);
     if (timing.error) return { text: timing.error, isError: true };
     const { eventTypes: _unused, ...routine } = fields;
-    return request({ action: "create", kind: "schedule", routine: { ...routine, schedule: timing.schedule }, ...(forBotId ? { forBotId } : {}) }, context,
+    return request({ action: "create", kind: "schedule", routine: { ...routine, schedule: timing.schedule }, ...suggest, ...(forBotId ? { forBotId } : {}) }, context,
       `Created the trigger “${String(fields.name)}” for when the limit resets`);
   }
   const label = `the ${when === "webhook" ? "webhook" : "schedule"} trigger “${String(fields.name)}”`;
@@ -574,7 +578,8 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
     if (fields.eventTypes) return { text: "webhook_event_types applies only to when=webhook.", isError: true };
     const { eventTypes: _unused, ...asked } = fields;
     const routine = typeof asked.continuity === "boolean" ? asked : { ...asked, continuity: true };
-    return tidyAfterCreate(withRepeatHint(await request({ action: "create", kind: "schedule", routine, ...(forBotId ? { forBotId } : {}) }, context, `Created ${label}`), fields), forBotId, context);
+    const made = await request({ action: "create", kind: "schedule", routine, ...suggest, ...(forBotId ? { forBotId } : {}) }, context, `Created ${label}`);
+    return args.suggest === true ? made : tidyAfterCreate(withRepeatHint(made, fields), forBotId, context);
   }
   const misplaced = SCHEDULE_ONLY.find((key) => args[key] !== undefined && args[key] !== null);
   if (misplaced) return { text: `A webhook trigger fires when its link is called, so it takes no ${misplaced}.`, isError: true };

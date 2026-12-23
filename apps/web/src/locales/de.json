@@ -7661,5 +7661,7 @@
   "mobile.composer.approval": "Oben antworten",
   "mobile.chat.waitingForConnection": "Warten auf Verbindung",
   "chat.error.replyGone": "Die Nachricht, auf die du geantwortet hast, ist nicht mehr vorhanden. Entferne das Zitat und sende sie erneut.",
-  "call.voice.micBlockedShort": "Mikrofon ist aus"
+  "call.voice.micBlockedShort": "Mikrofon ist aus",
+  "chat.suggestedRoutine.title": "Vorgeschlagene Routine",
+  "chat.suggestedRoutine.dismiss": "Verwerfen"
 }

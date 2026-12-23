@@ -130,7 +130,7 @@ const TRIGGER_FIELDS_SCHEMA = {
     type: "string",
     minLength: 1,
     maxLength: 20_000,
-    description: "Complete steps for each run, which does not see this conversation.",
+    description: "Complete steps for each run, which does not see this conversation. When a skill holds the method, name that skill and give only this job's details: the run opens it.",
   },
   schedule: { ...ROUTINE_SCHEDULE_SCHEMA, description: `Only for when=schedule. ${ROUTINE_SCHEDULE_SCHEMA.description}` },
   webhook_event_types: {
@@ -556,13 +556,13 @@ const TOOL_DEFINITIONS = [
   {
     name: "trigger_info",
     description:
-      "Read this bot's triggers. list: its routines (schedules) and webhooks: ids, when they fire, on or paused, next run or last fire, problems, and the computer's authoritative current time and timezone, then its jobs and waits; trigger_id gives one trigger with its last 10 fires, and with include_address a webhook's or routine's private address (a post runs it: beats a frequent schedule), to paste into the setup of the app that sends to it. usage: each automation's 7- and 30-day use. Never answer from earlier messages or your prompt.",
+      "Read this bot's triggers. list: its routines (schedules) and webhooks: ids, when they fire, on or paused, next run or last fire, problems, and the computer's authoritative current time and timezone, then its jobs and waits; trigger_id gives one trigger with its whole instructions and last 10 fires, and with include_address a webhook's or routine's private address (a post runs it: beats a frequent schedule), to paste into the setup of the app that sends to it. usage: each automation's 7- and 30-day use. Never answer from earlier messages or your prompt.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         action: { type: "string", enum: ["list", "usage"] },
-        trigger_id: { type: "string", description: "list: one trigger's details and recent fires." },
+        trigger_id: { type: "string", description: "list: one trigger's details, whole instructions and recent fires." },
         include_address: { type: "boolean", description: "list, with a webhook's or routine's trigger_id: also its private address. For the bot that owns it, or a Chief of Staff." },
         for_bot_id: { type: "string", description: "list: ANOTHER bot's triggers (list_bots), or \"all\" across Devices." },
       },
@@ -572,7 +572,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "trigger",
     description:
-      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations; they are for recurring, later or event-based work (\"remind me tomorrow at 9\"). Read the automations skill (read_skill name automations) before creating or changing one. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
+      "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations; they are for recurring, later or event-based work (\"remind me tomorrow at 9\"). Read the automations skill (read_skill name automations) before creating or changing one. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. Set up what the person asks for; an automation that is your own idea is only offered, with suggest. when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. update (only the fields to change; new instructions start from the saved ones, which trigger_info gives in full for a trigger_id), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -587,6 +587,7 @@ const TOOL_DEFINITIONS = [
           description: "create: schedule = on a time rule (give schedule); webhook = when another app calls a link; limit_reset = when an AI engine's usage limit resets.",
         },
         ...TRIGGER_FIELDS_SCHEMA,
+        suggest: { type: "boolean", description: "create, when the person didn't ask for it: shows a Suggested routine card with Add and Dismiss, and nothing runs until they add it." },
         engine: { type: "string", description: "limit_reset: the engine id whose limit to wait for, e.g. claude or codex. Omit for your own engine." },
         repeat: { type: "string", enum: ["once", "every_reset"], description: "limit_reset: once (default) or every_reset." },
         for_bot_id: { type: "string", description: "Only for another bot's trigger: that bot's id, from list_bots." },
@@ -599,7 +600,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "delete_trigger",
     description:
-      "Delete a trigger for good: one the person wants gone, or your own finished, broken or duplicate one (never ask; say so). Pause one to stop it for now. Has Undo.",
+      "Delete a trigger for good, only when the person wants it gone. For one that looks finished, broken or doubled, tell them and ask; pause one to stop it for now. Has Undo.",
     inputSchema: {
       type: "object",
       additionalProperties: false,

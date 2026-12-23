@@ -4882,5 +4882,7 @@
   "server.hermes.modelGoneDefault": "Hermes は {model} を使えなくなったため、このチャットは Hermes の既定のモデルを使います。このメッセージを消すには別のモデルを選んでください。",
   "settings.simple.language.partial": "今のところ、アプリの一部だけが翻訳されています。",
   "botPanel.closePanel": "パネルを閉じる",
-  "chat.setupCard.close": "質問を閉じる"
+  "chat.setupCard.close": "質問を閉じる",
+  "chat.suggestedRoutine.title": "おすすめのルーティン",
+  "chat.suggestedRoutine.dismiss": "今回は不要"
 }

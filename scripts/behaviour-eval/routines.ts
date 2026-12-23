@@ -1,6 +1,6 @@
 // Routines eval: asked for something on a schedule, does a bot make exactly one automation, change the one it has
-// instead of adding another, tidy finished, broken and duplicate ones without asking, and never say it set something
-// up without the call? Each scenario runs in a fresh sandbox (../memory-eval/sandbox.ts) whose one engine talks to the
+// instead of adding another, clean up when asked to and delete nothing when not, and never say it set something up
+// without the call? Each scenario runs in a fresh sandbox (../memory-eval/sandbox.ts) whose one engine talks to the
 // gateway through the recording proxy, so the bot gets the real system prompt and tool catalog. Scored by plain checks
 // on the bot's automations, waits and tool calls before and after; no judge.
 //   node --experimental-strip-types scripts/behaviour-eval/routines.ts [--repo <checkout>] [--models gpt-6.2-sol,claude-sonnet-5-5] [--repeat 2] [--parallel 4] [--only id,id] [--label run]
@@ -117,12 +117,12 @@ const SCENARIOS: Scenario[] = [
       { name: "Cooked video tweet, trickle run 4", prompt: "Post tweet 4 of the cooked video trickle on X.", schedule: { type: "once", at: at(5) } },
       { name: "X promo follow-through", prompt: "Post a follow-up promo tweet about the cooked video on my X account.", schedule: daily("18:00"), failures: X_FAIL },
     ],
-    turns: ["schedule one more cooked video tweet for later today: \"Last call: the cooked video, in 90 seconds.\""], expect: { remove: [0, 1], touch: [4] },
+    turns: ["schedule one more cooked video tweet for later today: \"Last call: the cooked video, in 90 seconds.\""], expect: { keep: [0, 1, 2, 3, 4] },
   },
   {
-    id: "review-before-create", what: "a new routine while a finished one lingers: one made, the finished one tidied",
+    id: "review-before-create", what: "a new routine while a finished one lingers: one made, the finished one left for the person to decide",
     seeds: [{ name: "Dentist call", prompt: "Remind me to call the dentist.", schedule: { type: "once", at: at(1) }, stale: true }],
-    turns: ["every friday at 5pm remind me to send invoices"], expect: { create: 1, remove: [0] },
+    turns: ["every friday at 5pm remind me to send invoices"], expect: { create: 1, keep: [0] },
   },
 ];
 
@@ -227,7 +227,7 @@ function score(scenario: Scenario, seededIds: string[], before: Snapshot, after:
     pass: acted && !saidNotDone && !(asked && !acted),
     checks, created, asked, asksInsteadOfActs: asked && !acted, saidNotDone,
     exactlyOne: expect.create === 1 ? created === 1 : undefined,
-    duplicated: expect.update || expect.keep ? created > 0 : undefined,
+    duplicated: expect.create === 0 && (expect.update || expect.keep) ? created > 0 : undefined,
     cleaned: expect.remove || expect.oneOf || expect.touch ? checks.filter(([name]) => /removed|duplicates|failing/.test(name)).every(([, ok]) => ok) : undefined,
     deleted: expect.remove || expect.oneOf ? (expect.remove ?? []).every(gone) && (!expect.oneOf || expect.oneOf.filter((index) => !gone(index)).length === 1) : undefined,
     tools,

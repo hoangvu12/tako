@@ -6062,5 +6062,7 @@
   "settings.vault.copyDone": "已将 {count} 复制到 {place}。",
   "settings.vault.copyPartial": "已将 {kept} 复制到 {place}。{failed} 无法复制。",
   "settings.vault.copyNone": "未复制任何内容。",
-  "settings.vault.copyOnePassword": "1Password 连接"
+  "settings.vault.copyOnePassword": "1Password 连接",
+  "chat.suggestedRoutine.title": "建议的例行任务",
+  "chat.suggestedRoutine.dismiss": "忽略"
 }

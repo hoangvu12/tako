@@ -1,5 +1,5 @@
 // A bot's automations through the real trigger tools on a scripted engine: a trickle of posts ends as one routine, a
-// change request changes the routine it has, and a cleanup deletes at once with no card.
+// change request changes the routine it has, reading the list changes nothing, and a cleanup they ask for deletes at once.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -9,7 +9,7 @@ const HOUR = 3_600_000;
 const rfc = (at: number) => new Date(at).toISOString().replace(/\.\d{3}Z$/, "+00:00");
 const EVERY_DAY = { type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] };
 
-it("keeps one job to one automation and tidies without asking, through the real trigger tools", async () => {
+it("keeps one job to one automation, and deletes a doubled one only when asked, through the real trigger tools", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   const evidence = () => existsSync(`${planPath}.evidence.jsonl`)
@@ -65,7 +65,7 @@ it("keeps one job to one automation and tidies without asking, through the real 
     expect(moved).toHaveLength(1);
     expect(moved[0]).toMatchObject({ id: morning.id, schedule: { type: "daily", time: "10:00" } });
 
-    // a cleanup: the listing names the duplicates, delete_trigger removes them at once, with no card to answer
+    // the listing names the duplicates and changes nothing; a cleanup they ask for removes them at once, with no card to answer
     const hn = (await cli("new-bot", "--name", "Hacker")).bot;
     const seeded = [];
     for (const [name, prompt, time] of [["Hacker News top story", "Read https://news.ycombinator.com and send me the top story.", "08:00"],
@@ -73,14 +73,19 @@ it("keeps one job to one automation and tidies without asking, through the real 
       ["Top HN story post", "Check https://news.ycombinator.com and send me the top story.", "08:15"]] as const) {
       seeded.push((await api("POST", "/api/routines", { name, prompt, botId: hn.id, enabled: true, schedule: { ...EVERY_DAY, time } })).routine);
     }
+    const before = await routinesOf(hn.id);
+    plan(hn.id, [{ key: "list", streamTools: true, match: ["which routines"], steps: [{ tool: "trigger_info", arguments: { action: "list" } }],
+      reply: "Three, and they look like the same job. Want me to keep only the 8:00 one?" }]);
+    const [listed] = await say(hn, "which routines do you have?");
+    expect(stepText(listed, "trigger_info")).toContain("Change and delete nothing because of this list");
+    expect(stepText(listed, "trigger_info")).toContain(`looks like the same job as "Hacker News top story" (trigger_id ${seeded[0].id})`);
+    expect(await routinesOf(hn.id)).toEqual(before);
     plan(hn.id, [{ key: "clean", streamTools: true, match: ["clean up"], steps: [
       { tool: "trigger_info", arguments: { action: "list" } },
       { tool: "delete_trigger", arguments: { trigger_id: seeded[1].id } },
       { tool: "delete_trigger", arguments: { trigger_id: seeded[2].id } },
     ], reply: "Deleted the two duplicates; the 8:00 one stays." }]);
     const [cleaned] = await say(hn, "you have 3 routines doing the same thing, clean up");
-    expect(stepText(cleaned, "trigger_info")).toContain("Needs tidying:");
-    expect(stepText(cleaned, "trigger_info")).toContain(`looks like the same job as "Hacker News top story" (trigger_id ${seeded[0].id})`);
     expect(stepText(cleaned, "delete_trigger")).toContain("It applied at once");
     expect((await routinesOf(hn.id)).map((one) => one.id)).toEqual([seeded[0].id]);
     const pending = ((await api("GET", `/api/threads/${hn.activeTaskId}/messages?limit=100`)).messages as any[]).filter((message) => message.card && !message.card.answered);

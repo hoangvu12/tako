@@ -8704,5 +8704,7 @@
   "design.switcher.menu": "Designs",
   "design.pick.screen": "A screen",
   "design.pick.part": "A part of the design",
-  "design.pick.partOfScreen": "{part} in {screen}"
+  "design.pick.partOfScreen": "{part} in {screen}",
+  "chat.suggestedRoutine.title": "Suggested routine",
+  "chat.suggestedRoutine.dismiss": "Dismiss"
 }

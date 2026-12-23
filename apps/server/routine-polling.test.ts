@@ -175,11 +175,12 @@ describe("the script fence on Linux", () => {
 });
 
 describe("continuity", () => {
-  it("carries the last run that said something, not a quiet one", () => {
+  it("carries the last real run that said something, not a quiet one or a test", () => {
     const base = { routineId: "r", botId: "b", target: "bot", runOn: "maus", status: "completed" } as const;
     const runs = [
       { ...base, id: "1", output: "3 new orders: A, B, C", finishedAt: 1, createdAt: 1 },
       { ...base, id: "2", output: "All quiet", report: { state: "quiet" }, finishedAt: 2, createdAt: 2 },
+      { ...base, id: "4", output: "Would send: order A", dryRun: true, finishedAt: 4, createdAt: 4 },
     ] as unknown as RoutineRun[];
     const carry = continuityCarry({ ...base, id: "3", createdAt: 3 } as unknown as RoutineRun, [{ id: "r", continuity: true }], runs);
     expect(carry?.output).toBe("3 new orders: A, B, C");

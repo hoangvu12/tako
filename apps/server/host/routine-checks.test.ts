@@ -182,6 +182,19 @@ describe("a routine's checks", () => {
     expect(s.checks.mayDraft("chk-unknown", "t-a", undefined)).toBe(false);
   });
 
+  it("a test run may draft for the mail it was handed, tells the brief nothing, and leaves the mail new for the next check", async () => {
+    const s = setup();
+    s.mail("a", 5);
+    const routine = s.routine({ checks: ["mail"] });
+    const { run: tried } = await s.checks.check(routine, { manual: true, dryRun: true });
+    expect(tried!.prompt).toContain("Subject a");
+    expect(s.checks.mayDraft(tried!.key, "t-a", "a@x.test")).toBe(true);
+    s.checks.settled({ ...run(tried!.key, "completed", "brief"), dryRun: true });
+    expect(s.checks.mayDraft(tried!.key, "t-a", "a@x.test")).toBe(false);
+    expect(s.reports).toEqual([]);
+    expect((await s.checks.check(routine, { manual: false })).run!.prompt).toContain("Subject a");
+  });
+
   it("a routine of the person's own with checks keeps its items once its run completes", async () => {
     const s = setup();
     s.mail("a", 5);

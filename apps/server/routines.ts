@@ -1155,9 +1155,11 @@ export class RoutineManager {
     let run: RoutineRun | undefined;
     try {
       this.commitMutation(() => {
-        for (const field of ["wakeAt", "checkTrouble"] as const) delete current[field];
-        Object.assign(current, result.wakeAt === undefined ? {} : { wakeAt: result.wakeAt }, result.trouble ? { checkTrouble: result.trouble.slice(0, 300) } : {},
-          result.trouble || result.run ? {} : { checkedAt: this.now() }, manual === undefined ? { ticks: nextTicks(current, result, this.now()) } : {});
+        if (!queued?.dryRun) {
+          for (const field of ["wakeAt", "checkTrouble"] as const) delete current[field];
+          Object.assign(current, result.wakeAt === undefined ? {} : { wakeAt: result.wakeAt }, result.trouble ? { checkTrouble: result.trouble.slice(0, 300) } : {},
+            result.trouble || result.run ? {} : { checkedAt: this.now() }, manual === undefined ? { ticks: nextTicks(current, result, this.now()) } : {});
+        }
         if (result.run) {
           run = queued ?? this.newRun(current, this.now(), false, allocations);
           if (queued) Object.assign(run, routineRunDefinition(current), {

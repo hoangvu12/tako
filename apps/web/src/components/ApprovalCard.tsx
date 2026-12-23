@@ -104,7 +104,7 @@ export function toolLabel(tool?: string): string {
   return composioActionPhrase(tool.replace(/^mcp__[^_]+__/, "")) ?? bare;
 }
 
-function plainWhen(schedule: RoutineRequestSchedule): string {
+export function plainWhen(schedule: RoutineRequestSchedule): string {
   if (schedule.type === "once") {
     return new Date(schedule.at).toDateString() === new Date().toDateString()
       ? t("approval.applied.today", { time: niceTime(schedule.at) })
