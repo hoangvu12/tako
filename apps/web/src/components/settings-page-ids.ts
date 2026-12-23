@@ -2,7 +2,6 @@
 
 /** The private desktop's setup and options (Computer > Where bots work). */
 export const PRIVATE_SETUP_PAGE = "private-setup";
-export const CLOUD_SETUP_PAGE = "cloud-setup";
 /** The phone connection's own settings: on, awake, Tailscale, Wi-Fi, account and routes (Phone). */
 export const PHONE_ADVANCED_PAGE = "phone-advanced";
 /** One shared browser profile, by id after the prefix (Computer > Browser profiles). */

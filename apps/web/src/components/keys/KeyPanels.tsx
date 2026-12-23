@@ -1,14 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, TriangleAlert } from "../../icons";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";
 import { Switch } from "../SettingsPrimitives";
-import { fieldLabelCls, rowButtonCls } from "../ui/GrokDialog";
+import { fieldLabelCls } from "../ui/GrokDialog";
 import { SteadyLabel } from "../ui/SteadyLabel";
-import type { KeyEntry } from "./key-catalog";
-import { KEY_FIELD, KEY_TEXT, KeyActionLabel, KeyMarkIcon, KeyPlainRow } from "./KeyRow";
+import { KEY_FIELD, KEY_TEXT } from "./KeyRow";
 import { cleanKey, looksLikeKey } from "./key-save";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -137,21 +136,6 @@ export function AnthropicEveryClaudeBot() {
       )}
       {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
-  );
-}
-
-export function VpsRow({ entry }: { entry: KeyEntry }) {
-  const { state, dispatch } = useStore();
-  const titleId = useId();
-  const savedAlias = state.config?.vps?.sshAlias ?? "";
-  const configured = state.config?.vps?.configured === true;
-  const name = t(entry.labelKey);
-  const action = configured ? t("keys.row.open") : t("keys.row.setUp");
-  return (
-    <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name}
-      hint={configured ? t("keys.connected") : t("keys.row.notConnected")} value={configured ? savedAlias : undefined}
-      actions={<button type="button" data-key-open="" className={rowButtonCls} aria-label={`${action}: ${name}`}
-        onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "computer" })}><KeyActionLabel>{action}</KeyActionLabel></button>} />
   );
 }
 
