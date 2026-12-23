@@ -130,6 +130,23 @@ here concern ownership, state and navigation, not real-provider behavior.
 The seed/setup path uses the same HTTP and control commands as the API tests.
 This renderer fixture does not test a native mobile device or real computer use.
 
+## Finished work, and work with other bots
+
+The list under a bot and the strip above its message box follow the same rules:
+
+- Each level shows what is running. Its finished subagents are behind "Show 2
+  finished" at the end of that level; pressed, the newest five join the tree in
+  grey, "Show 3 more" adds the rest, and "Hide finished" folds them again.
+- A subagent with its own subagents shows their number and an arrow. The branch
+  down to a running one is open by itself.
+- Work for or from another bot is under "Chats with other bots", one row per bot,
+  and never a row of its own among the bot's threads.
+- The strip and the list give the same number of finished subagents.
+
+```sh
+pnpm exec vp test run apps/web/src/lib/fold-tree.test.ts apps/web/src/lib/bot-conversations.test.ts apps/web/src/components/ChildThreads.dom.test.ts apps/web/src/components/ConversationSwitcher.dom.test.ts apps/web/src/components/StartedWork.dom.test.ts
+```
+
 ## A new direct thread with a working folder
 
 The Advanced sidebar action for creating a thread in a chosen working folder

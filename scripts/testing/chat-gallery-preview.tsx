@@ -63,11 +63,11 @@ function Gallery() {
     if (!scenario.live || !base) return;
     for (const event of liveEvents(base.threadId)) noteTurnEvent(event);
   }, [base?.threadId]);
-  const [opened, setOpened] = useState(!scenario.openExchanges);
+  const [opened, setOpened] = useState(!scenario.unfolded);
   useEffect(() => {
     if (opened || !all.length) return;
     const timer = setTimeout(() => {
-      for (const chip of document.querySelectorAll<HTMLButtonElement>('[data-peer-exchange] button[aria-expanded="false"], [data-thread-mail] button[aria-expanded="false"]')) chip.click();
+      for (const chip of document.querySelectorAll<HTMLButtonElement>('[data-event-line] button[aria-expanded="false"]')) chip.click();
       setOpened(true);
     }, 200);
     return () => clearTimeout(timer);

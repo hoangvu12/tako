@@ -63,10 +63,13 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
     },
     closeLeftoverWaits(threadId: string) {
       hideOpenCloudWait(threadId);
-      const open = openWait(threadId, "computer");
-      if (!open) return;
-      const ms = Date.now() - open.at, name = computerFreeAfterText(undefined, ms);
-      rewriteOpenWait(threadId, "computer", name, { kind: "wait", for: "computer", state: "done", ms });
+      const free = { computer: (ms: number) => computerFreeAfterText(undefined, ms), browser: () => serverLine(undefined, "server.browser.free") };
+      for (const what of ["computer", "browser"] as const) {
+        const open = openWait(threadId, what);
+        if (!open) continue;
+        const ms = Date.now() - open.at;
+        rewriteOpenWait(threadId, what, free[what](ms), { kind: "wait", for: what, state: "done", ms });
+      }
     },
     browserWait(threadId: string, line: AppLine, threadRef?: ThreadRef) {
       if (line.event.kind === "wait" && line.event.state !== "waiting") rewriteOpenWait(threadId, "browser", line.english, line.event);

@@ -1,5 +1,6 @@
 import type { Message } from "@/state/store";
 import type { LiveStatus } from "@/state/turn-status";
+import { appLine } from "./event-of";
 import { activeLocale, t } from "./i18n";
 import type { LocaleKey } from "@/locales";
 import { progressSize, type LiveStep } from "../../../../packages/shared/turn-progress";
@@ -120,6 +121,10 @@ export function noticeLabel(text: string): string | undefined {
 export function turnNowPhrases(status: LiveStatus | null, message?: Message): LiveActivityPhrases | null {
   if (status) return liveStatusPhrases(status);
   if (message?.tool?.rescue) return null;
+  if (message?.event) {
+    const line = message.forModel ? null : appLine(message.event);
+    return line?.ring ? { phase: `event:${line.words}`, phrases: [line.words] } : null;
+  }
   const notice = message?.kind === "activity" && message.tool?.name.startsWith("notice:") ? noticeLabel(message.tool.name.slice("notice:".length)) : undefined;
   if (notice) return { phase: `notice:${notice}`, phrases: [notice] };
   if (message?.kind !== "activity" || !message.tool || message.tool.ok !== undefined) return null;

@@ -154,6 +154,13 @@ describe("turnNowPhrases: what the status line says is happening now", () => {
     expect(turnNowPhrases({ activity: "thinking" }, waiting)?.phrases[0]).toBe("Thinking");
   });
 
+  it("says an app line only while it is going on, in the words the chat shows", () => {
+    const cloud = { ...activity("notice: Running now: 3.", { ok: true }), event: { kind: "wait", for: "cloud", state: "waiting" } as const };
+    expect(turnNowPhrases(null, cloud)?.phrases).toEqual(["Waiting for room on this cloud"]);
+    expect(turnNowPhrases(null, { ...cloud, forModel: true })).toBeNull();
+    expect(turnNowPhrases(null, { ...cloud, event: { kind: "ai", state: "switched", name: "Codex" } })).toBeNull();
+  });
+
   it("never cuts a long notice off mid-sentence: it says a short label and leaves the words to the chat", () => {
     const long = activity("notice: Codex could not reopen this conversation's session, so it went on in a new one started from the chat.", { ok: true });
     expect(turnNowPhrases(null, long)?.phrases).toEqual(["Heads up"]);

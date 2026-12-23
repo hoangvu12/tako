@@ -5,7 +5,7 @@ import type { Notification } from "../../../packages/shared/notification.ts";
 import { DATA_DIR } from "../config.ts";
 import { addServerLinePacks } from "../server-lines.ts";
 import { Store, type Message } from "../store.ts";
-import { translatedLine } from "./app-line.ts";
+import { lineWithoutWhy, translatedLine } from "./app-line.ts";
 import { createAppLines } from "./app-lines.ts";
 
 function chat() {
@@ -32,6 +32,13 @@ describe("the app's own lines", () => {
     expect(rows()).toEqual([expect.objectContaining({ event: expect.objectContaining({ kind: "wait", for: "computer", state: "done", ms: expect.any(Number) }) })]);
     lines.closeLeftoverWaits(thread);
     expect(rows()).toHaveLength(1);
+  });
+
+  it("ends a browser wait that a restart left open", () => {
+    const { lines, thread, rows } = chat();
+    lines.browserWait(thread, lineWithoutWhy({ kind: "wait", for: "browser", state: "waiting" }, undefined, "server.browser.waiting", { name: "Ada" }));
+    lines.closeLeftoverWaits(thread);
+    expect(rows()).toEqual([expect.objectContaining({ event: { kind: "wait", for: "browser", state: "done", ms: expect.any(Number) } })]);
   });
 
   it("offers no detail for a wait that has nothing to add", () => {
