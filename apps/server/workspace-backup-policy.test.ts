@@ -120,4 +120,8 @@ describe("workspace backup data boundary", () => {
   it.each(["attachments/key.txt", "workspaces/bot/notes.md", "workspaces/bot/external-runtimes.json", "vm-home/project/config.json", "config.json", "webhooks.json"])("does not redact arbitrary user file %s", (path) => {
     expect(excludedWorkspaceAuthPath(path)).toBe(false);
   });
+
+  it("leaves connected app accounts, their key and what was last seen of them out", () => {
+    for (const name of ["app-accounts.json.enc", "app-accounts-key", "app-accounts-seen.json", "app-accounts.json.enc.12.0a1b-2c.tmp"]) expect(excludedWorkspaceAuthPath(name), name).toBe(true);
+  });
 });

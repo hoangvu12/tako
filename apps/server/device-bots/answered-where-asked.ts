@@ -38,6 +38,20 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "the connected accounts are on Home, and every device asks Home itself",
+    routes: [
+      "GET /api/connectors/accounts", "DELETE /api/connectors/accounts/([a-f0-9]{16})", "POST /api/connectors/apps/([^/]+)/key",
+      "POST /api/connectors/apps/([^/]+)/sign-in", "GET /api/connectors/sign-ins/([a-f0-9]{32})", "POST /api/connectors/sign-ins/([a-f0-9]{32})",
+      "GET /api/connectors/sign-in-page/([\\w-]{43})", "POST /api/connectors/sign-in-page/([\\w-]{43})",
+    ],
+  },
+  {
+    because: "the list of apps is in the build",
+    routes: [
+      "GET /api/connectors/apps",
+    ],
+  },
+  {
     because: "this device's disk",
     routes: [
       "GET /api/attachment-storage", "POST /api/attachment-storage", "GET /api/storage", "POST /api/storage/clean",
