@@ -130,9 +130,12 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
   };
   signal.addEventListener("abort", captureKeys(typingField, (event) => (event.type === "keydown" ? keyDown : keyUp)(event)));
 
+  typingField.value = "";
   typingField.focus({ preventScroll: true });
   return () => {
     releaseEverything();
     stopping.abort();
+    typingField.value = "";
+    typingField.blur();
   };
 }

@@ -5,6 +5,7 @@ import { showWatchedBar } from "./watched-bar.mjs";
 import { openPage } from "./window.mjs";
 
 const PAGE_ANSWERS_WITHIN_MS = 10_000;
+const WATCH_ARRIVES_WITHIN_MS = 60_000;
 
 const displays = () => screen.getAllDisplays()
   .sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y)
@@ -33,8 +34,8 @@ function createScreens({ prefs, log }) {
     return (sources = looking);
   };
   const sourceOf = async (displayId) => (await (sources ?? lookUpSources())).find((source) => source.display_id === displayId);
-  const askPage = async (question, data) => {
-    const signal = AbortSignal.any([revoked.signal, AbortSignal.timeout(PAGE_ANSWERS_WITHIN_MS)]);
+  const askPage = async (question, data, allowed = revoked.signal) => {
+    const signal = AbortSignal.any([allowed, AbortSignal.timeout(PAGE_ANSWERS_WITHIN_MS)]);
     const win = await openPage("./capture.html", { session: captureSession(), signal });
     try {
       return await new Promise((resolve, reject) => {
@@ -172,9 +173,10 @@ function createScreens({ prefs, log }) {
     },
     async still({ display }) {
       refuseUnlessOpen();
+      const allowed = revoked.signal;
       const source = await sourceOf(display);
-      refuseUnlessOpen();
-      return { image: source ? await askPage("still", source.id) : null };
+      allowed.throwIfAborted();
+      return { image: source ? await askPage("still", source.id, allowed) : null };
     },
     async watch({ id, display, offer, viewer, path }) {
       refuseUnlessOpen();
@@ -191,7 +193,10 @@ function createScreens({ prefs, log }) {
     },
     stop({ id }) {
       if (current?.id === id) current.end("viewer");
-      else stoppedBeforeTheyCame.add(id);
+      else {
+        stoppedBeforeTheyCame.add(id);
+        setTimeout(() => stoppedBeforeTheyCame.delete(id), WATCH_ARRIVES_WITHIN_MS);
+      }
       return {};
     },
     sharing({ on }) {

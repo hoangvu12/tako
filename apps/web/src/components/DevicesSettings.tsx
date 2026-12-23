@@ -43,7 +43,6 @@ export function DevicesGroup() {
       if (shareScreen !== undefined) {
         const { on, saved: written } = await askSharing(editing.id, { on: shareScreen });
         setScreenShared(on);
-        setShareScreen(undefined);
         if (!written) return setError(t(on ? "settings.devices.screenSharedForNow" : "settings.devices.screenHiddenForNow", { name: editing.name }));
       }
       noteDevices({ ...view!, devices: view!.devices.map((device) => (device.id === saved.id ? saved : device)) });
@@ -71,8 +70,8 @@ export function DevicesGroup() {
             <input autoFocus value={name} disabled={saving} maxLength={60} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
           </FormField>
           <SwitchRow title={t("settings.devices.alwaysOn")} hint={t("settings.devices.alwaysOnHint")} checked={alwaysOn} disabled={saving} onChange={() => setAlwaysOn(!alwaysOn)} />
-          {editing.platform === "win32" && <SwitchRow title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")} checked={shareScreen ?? screenShared ?? true}
-            disabled={saving || screenShared === undefined} onChange={() => setShareScreen(!(shareScreen ?? screenShared))} />}
+          {screenShared !== undefined && <SwitchRow title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")} checked={shareScreen ?? screenShared}
+            disabled={saving} onChange={() => setShareScreen(!(shareScreen ?? screenShared))} />}
         </FormDialog>
       )}</AnimatePresence>
     </SettingsGroup>

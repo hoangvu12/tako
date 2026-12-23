@@ -35,12 +35,15 @@ type ScreenAction = keyof typeof ROUTES;
 export function startScreens(deps: { link: DeviceLink; app: Pick<DesktopApp, "ask">; person(auth: RequestAuth): boolean }): RouteHandler {
   const { link, app } = deps;
 
+  const askApp = async (action: ScreenAction, input: object) => {
+    const reply = await app.ask(`screens/${action}`, input);
+    if ("error" in reply.body) throw new DeviceLinkError(reply.status, reply.body.error);
+    return reply.body.state as never;
+  };
   const answerHere = (action: ScreenAction) => async (input: object, caller: LinkCaller) => {
     const viewer = link.devices().find((device) => device.id === caller.id)?.name;
     if (!viewer) throw new DeviceLinkError(403, "This device doesn't know the one that asks.");
-    const reply = await app.ask(`screens/${action}`, { ...input, viewer, path: { viewer: caller.address, watched: caller.ownAddress } });
-    if ("error" in reply.body) throw new DeviceLinkError(reply.status, reply.body.error);
-    return reply.body.state as never;
+    return askApp(action, { ...input, viewer, path: { viewer: caller.address, watched: caller.ownAddress } });
   };
   for (const action of Object.keys(ROUTES) as ScreenAction[]) link.handle(ROUTES[action] as typeof ROUTES.watch, answerHere(action));
 
@@ -52,6 +55,7 @@ export function startScreens(deps: { link: DeviceLink; app: Pick<DesktopApp, "as
     const input = route.input.safeParse(await readBody(req, SESSION_DESCRIPTION_LIMIT * 2));
     if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
     try {
+      if (deviceId === link.id && action === "sharing") return json(res, 200, await askApp(action, input.data));
       return json(res, 200, await link.call(deviceId, route as typeof ROUTES.watch, input.data as z.input<typeof ROUTES.watch.input>));
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;

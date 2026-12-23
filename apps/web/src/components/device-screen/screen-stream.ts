@@ -72,7 +72,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
     set({ stills: image ? { ...others, [display]: image } : others });
   };
 
-  async function open() {
+  async function open({ withStill }: { withStill: boolean }) {
     clearTimeout(lookingAgain);
     if (opening) return;
     opening = true;
@@ -82,7 +82,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       set({ access: opened.state });
       if (opened.state === "ready") {
         takeDisplays(opened.displays);
-        void loadStill(state.display);
+        if (withStill) void loadStill(state.display);
       } else set({ stills: {} });
     } catch (error) {
       set({ access: problemOf(error), stills: {} });
@@ -93,7 +93,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       if (state.access === "ready" && state.display) startWatching(state.display, path!);
       else set({ watching: false });
     }
-    if (showing && state.access !== "ready") lookingAgain = setTimeout(() => void open(), LOOK_AGAIN_MS);
+    if (showing && state.access !== "ready") lookingAgain = setTimeout(() => void open({ withStill: true }), LOOK_AGAIN_MS);
   }
 
   function startWatching(display: string, along: ScreenPath) {
@@ -110,7 +110,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
     connection = null;
     watchOnceOpen = false;
     set({ ...AT_REST, ended: reason });
-    if (showing && reason) void open();
+    if (showing && reason) void open({ withStill: reason !== "stopped-there" && reason !== "replaced" });
   }
 
   async function connect(display: string, along: ScreenPath) {
@@ -189,7 +189,7 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
     retain() {
       showing += 1;
       clearTimeout(leaving);
-      if (showing === 1 && !connection) void open();
+      if (showing === 1 && !connection) void open({ withStill: true });
       return () => {
         showing -= 1;
         if (showing) return;

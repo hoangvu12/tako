@@ -14,8 +14,10 @@ export function startControl({ page, area, onNews, onGone }) {
   child.postMessage({ file: helperFile(), area }, [port1]);
   page.postMessage("control-port", null, [port2]);
   let told = false;
+  let gone = false;
   child.on("message", onNews);
   const everythingReleased = new Promise((resolve) => child.once("exit", () => {
+    gone = true;
     onGone();
     if (told) resolve();
     else setTimeout(resolve, LETS_GO_WITHIN_MS);
@@ -24,6 +26,7 @@ export function startControl({ page, area, onNews, onGone }) {
     everythingReleased,
     move: (next) => child.postMessage({ area: next }),
     stop() {
+      if (gone) return;
       told = true;
       child.postMessage({ stop: true });
       const late = setTimeout(() => child.kill(), LETS_GO_WITHIN_MS);

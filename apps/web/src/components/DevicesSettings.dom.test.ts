@@ -72,5 +72,7 @@ describe("letting other devices see a device's screen", () => {
     expect(shared).toBe(false);
     expect(dialog().querySelector("[role=alert]")?.textContent).toMatch(/Studio/);
     expect(shareSwitch().getAttribute("aria-checked")).toBe("false");
+    await press("Save");
+    expect(sharingAsked).toEqual([{}, { on: false }, { on: false }]);
   });
 });

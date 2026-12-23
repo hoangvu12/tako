@@ -19,7 +19,7 @@ function ScreensButton({ corner }: { corner: boolean }) {
   return (
     <button type="button" data-sidebar-screens aria-pressed={inFront} aria-label={t("sidebar.screens")} title={t("sidebar.screens")}
       onClick={() => dispatch({ type: "frontTab", id: NEW_PAGE })}
-      className={cn(corner ? SIMPLE_CORNER_BUTTON : SIMPLE_TOP_BUTTON, inFront && "border-transparent bg-ink text-app hover:bg-ink hover:bg-none hover:text-app")}>
+      className={cn(corner ? SIMPLE_CORNER_BUTTON : SIMPLE_TOP_BUTTON, inFront && "border-transparent bg-ink/[0.1] bg-none text-ink hover:bg-ink/[0.1] hover:bg-none hover:text-ink")}>
       <Monitor size={corner ? 17 : 16} aria-hidden="true" />
     </button>
   );

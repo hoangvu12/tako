@@ -39,8 +39,10 @@ export function e2bBotHost(computerAlias: string, botId: string): string {
 
 export const autoHostName = (botId: string) => `${AUTO_HOST_PREFIX}${botKey(botId)}`;
 
+export const anyBotGetsHost = () => hosts?.ownerHasComputers() === true;
+
 export function autoBotHost(botId: string): string | null {
-  if (!hosts?.ownerHasComputers()) return null;
+  if (!anyBotGetsHost()) return null;
   const host = autoHostName(botId);
   ownersByHost.set(host, { kind: "auto", botId });
   return host;

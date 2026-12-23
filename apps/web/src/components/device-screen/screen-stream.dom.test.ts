@@ -147,6 +147,17 @@ describe("the picture at rest", () => {
     expect(screen.read().stills).toEqual({});
   });
 
+  it.each(["stopped-there", "replaced"])("isn't asked for again after %s", async (ended) => {
+    screen.watch();
+    await passes();
+    asked = [];
+    Peer.made[0]!.channelOpens();
+    Peer.made[0]!.hears({ ended });
+    await passes();
+    expect(screen.read()).toMatchObject({ access: "ready", watching: false, ended });
+    expect(actions()).toEqual(["open"]);
+  });
+
   it("is asked for once when the tab is left and shown again before the answer", async () => {
     asked = [];
     const other = deviceScreen("laptop");

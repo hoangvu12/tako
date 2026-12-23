@@ -40,6 +40,8 @@ export interface ConfigStatus {
   box: SavedKey & { included?: boolean };
   vps: {
     configured: boolean;
+    /** A bot set to Cloud desktop gets one without naming a computer: the default one, or one from the person's list. */
+    anyBot?: boolean;
     sshAlias: string;
     mode?: "shared" | "per-bot";
     autoStart?: boolean;

@@ -1450,7 +1450,7 @@ esac
 
   it("names the one way on that fits what Auto's VPS check found", () => {
     const connection = "Check the VPS connection in Settings → Models → API keys.";
-    expect(vpsUnavailableHint({ reachable: true })).toBe("Wake it from this bot's Computer tab to use it.");
+    expect(vpsUnavailableHint({ reachable: true })).toBe("To wake it, set where this bot works to Cloud desktop in its settings.");
     expect(vpsUnavailableHint({ reachable: false })).toBe(connection);
     expect(vpsUnavailableHint({ autoStartVps: true, reachable: true })).toBe(connection);
     expect(vpsUnavailableHint({ autoStartVps: true })).toBe(connection);
