@@ -140,7 +140,7 @@ function lineBeforeBotJobs(message: Message, botId: string): EventLine | null {
   const ref = message.threadRef, tool = message.tool;
   if (!ref || !tool) return null;
   const at = { time: message.at };
-  if (ref.subagent || ref.device || ref.botId === botId) {
+  if (ref.subagent || ref.botId === botId) {
     return line(SUBAGENT, t("chat.line.opened", { name: ref.title }), { opens: { kind: "thread", botId: ref.botId, threadId: ref.threadId, name: ref.title } });
   }
   const opens: LineOpens = { kind: "dm", withBotId: ref.botId, at };

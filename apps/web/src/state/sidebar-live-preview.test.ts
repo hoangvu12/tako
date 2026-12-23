@@ -36,4 +36,12 @@ describe("a sidebar row's preview follows the newest message live", () => {
     const patched = reducer(next, { type: "messagePatched", threadId: "task", message: { ...reply("task", "Routine finished, 3 items.") } });
     expect(rowLine(patched)).toBe("Routine finished, 3 items.");
   });
+
+  it("leaves the row alone when the bot answers another bot", () => {
+    const own = bot({ previewMessages: [intro] });
+    const pair = { ...own.tasks![1]!, openedBy: { kind: "pair" as const, botId: "juno", name: "Juno", threadId: "juno-main", at: 1 } };
+    const start = { ...initialState, bots: [{ ...own, tasks: [own.tasks![0]!, pair] }], selectedId: "" };
+    const next = reducer(start, { type: "messageAdded", threadId: "task", message: reply("task", "Your page is ready.") });
+    expect(rowLine(next)).toBe("Hi, I'm Pepper, your helper.");
+  });
 });

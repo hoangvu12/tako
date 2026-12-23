@@ -1,4 +1,4 @@
-import { movesThreadToTop } from "../../../../packages/shared/wire";
+import { betweenBots, movesThreadToTop } from "../../../../packages/shared/wire";
 import type { AppState, Message } from "./store";
 
 export function mergeTaskStamps<T extends { threadId: string; updatedAt?: number; lastThreadOrderAt?: number }>(previous: T[] | undefined, incoming: T[] | undefined): T[] | undefined {
@@ -49,12 +49,12 @@ export function rewindThreadUpdatedAt(state: AppState, threadId: string, message
 const PREVIEW_KEPT = 4;
 
 /** A row's preview list with a message from another of its threads: added when new, swapped in place when patched. */
-export function previewOtherThread(state: AppState, botId: string, action: { type: string; message?: Message }): AppState {
+export function previewOtherThread(state: AppState, botId: string, action: { type: string; threadId: string; message?: Message }): AppState {
   const message = action.message;
   if (!message || (action.type !== "messageAdded" && action.type !== "messagePatched")) return state;
   const add = action.type === "messageAdded";
   return { ...state, bots: state.bots.map((bot) => {
-    if (bot.id !== botId) return bot;
+    if (bot.id !== botId || bot.tasks?.some((task) => task.threadId === action.threadId && betweenBots(task))) return bot;
     const previews = bot.previewMessages;
     if (previews?.some((m) => m.id === message.id)) return { ...bot, previewMessages: previews.map((m) => m.id === message.id ? message : m) };
     return add ? { ...bot, previewMessages: [...(previews ?? []), message].sort((a, b) => a.at - b.at).slice(-PREVIEW_KEPT) } : bot;

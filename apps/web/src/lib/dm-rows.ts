@@ -18,6 +18,9 @@ export interface DmView {
   nextThreadToLoad: DmThread | null;
 }
 
+export const isSaid = (message: Message): boolean =>
+  message.kind === "text" && !message.forModel && Boolean(message.text?.trim() || message.attachments?.length);
+
 function loadedDownTo(thread: DmThread, loaded: LoadedThread | undefined): number {
   if (!loaded) return thread.updatedAt;
   return loaded.hasMore && loaded.rows[0] ? loaded.rows[0].at : -Infinity;
@@ -40,7 +43,8 @@ export function rowAt(view: DmView, place: DmPlace): DmRow | undefined {
   if ("messageId" in place) return view.rows.find((row) => row.message.id === place.messageId);
   const first = view.rows[0];
   if (first && first.message.at > place.time && view.nextThreadToLoad) return undefined;
-  return view.rows.find((row) => row.message.at >= place.time) ?? view.rows.at(-1);
+  const away = (row: DmRow) => Math.abs(row.message.at - place.time);
+  return view.rows.filter((row) => isSaid(row.message)).reduce<DmRow | undefined>((closest, row) => (closest && away(closest) <= away(row) ? closest : row), undefined);
 }
 
 export function threadToLoadFor(view: DmView, place: DmPlace, threads: readonly DmThread[], loaded: DmLoaded): DmThread | null {

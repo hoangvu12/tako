@@ -12,6 +12,8 @@ import "./advanced/advanced.css";
 
 export type Command = NonNullable<Task["commands"]>[number];
 
+export type OutputsRead = ReadonlyMap<string, Command["state"]>;
+
 interface CommandNode {
   id: string;
   runningInBranch: boolean;
@@ -68,8 +70,7 @@ function CommandOutput({ threadId, command }: { threadId: string; command: Comma
   );
 }
 
-function CommandRow({ threadId, command, now }: { threadId: string; command: Command; now: number }) {
-  const [open, setOpen] = useState(false);
+function CommandRow({ threadId, command, open, onOpen, now }: { threadId: string; command: Command; open: boolean; onOpen: (open: boolean) => void; now: number }) {
   const [stopping, setStopping] = useState(false);
   const running = command.state === "running";
   const stop = () => {
@@ -79,7 +80,7 @@ function CommandRow({ threadId, command, now }: { threadId: string; command: Com
   return (
     <div data-started-command={command.id} data-state={command.state}>
       <div className={cn(ROW, "hover:bg-ink/[0.04]")}>
-        <button type="button" aria-expanded={open} onClick={() => setOpen((shown) => !shown)} className={cn(LINE, "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
+        <button type="button" aria-expanded={open} onClick={() => onOpen(!open)} className={cn(LINE, "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
           <span className={ICON_SLOT}>
             {command.state === "failed"
               ? <CircleAlert size={ICON} aria-label={t("ambient.status.error")} />
@@ -99,14 +100,15 @@ function CommandRow({ threadId, command, now }: { threadId: string; command: Com
   );
 }
 
-export function CommandsTab({ threadId, commands, now }: { threadId: string; commands: readonly Command[]; now: number }) {
+export function CommandsTab({ threadId, commands, read, onRead, now }: { threadId: string; commands: readonly Command[]; read: OutputsRead; onRead: (command: Command, on: boolean) => void; now: number }) {
   const played = useStripMotion();
+  const watchedToItsEnd = (command: Command) => read.get(command.id) === "running";
   const nodes = commands.toSorted((a, b) => a.startedAt - b.startedAt)
-    .map((command): CommandNode => ({ id: command.id, runningInBranch: command.state === "running", children: [], command }));
+    .map((command): CommandNode => ({ id: command.id, runningInBranch: command.state === "running" || watchedToItsEnd(command), children: [], command }));
   return (
     <StripRows>
       <FoldTree roots={nodes} level={`commands:${threadId}`} nameInsetPx={STRIP_NAMES_AT} label={t("startedWork.running")} played={played}>
-        {({ command }) => <CommandRow threadId={threadId} command={command} now={now} />}
+        {({ command }) => <CommandRow threadId={threadId} command={command} open={read.has(command.id)} onOpen={(open) => onRead(command, open)} now={now} />}
       </FoldTree>
     </StripRows>
   );

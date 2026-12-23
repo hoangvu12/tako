@@ -103,6 +103,11 @@ describe("the line a message is drawn as", () => {
       tool: { name: "Asked Juno to find the blue paint", ok: true },
     } as Message;
     expect(eventOf(old, { botId: "otto" })).toMatchObject({ words: "Messaged Juno", ring: false, arrow: true, opens: { kind: "dm", withBotId: "juno", at: { time: old.at } } });
+    const answered: Message = {
+      ...old, id: "answered", from: { botId: "juno", name: "Juno", color: "teal" }, roomRequest: { id: "as_1", phase: "result" },
+      threadRef: { ...old.threadRef!, device: "Desk" }, tool: { name: "Juno replied", ok: true },
+    } as Message;
+    expect(eventOf(answered, { botId: "otto" })).toMatchObject({ words: "Juno replied", arrow: true, opens: { kind: "dm", withBotId: "juno" } });
   });
 });
 
