@@ -90,7 +90,7 @@ describe("carrying an unfinished list on", () => {
     h.sendNext(2);
     h.guard.pause("t1", 15 * 60_000);
     h.guard.onEvent(completed(true));
-    expect(h.lines).toEqual([{ kind: "paused", progress: "2 of 5 sent", minutes: 15 }]);
+    expect(h.lines).toEqual([expect.objectContaining({ kind: "paused", progress: "2 of 5 sent", done: 2, total: 5, minutes: 15 })]);
     expect(h.timers.map((timer) => timer.ms)).toEqual([15 * 60_000]);
     h.flush();
     expect(h.notes).toHaveLength(1);
