@@ -19,6 +19,7 @@ import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { RenameTitle } from "./RenameTitle";
 import { openBotContextMenu, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
+import { FadedWhenOffline } from "./SidebarRowMarkers";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { useBotUnread } from "./unread-notice";
 import { friendlyError } from "@/lib/plain-error";
@@ -37,7 +38,7 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
   const markState = useBotMarkState({ ...bot, busy: busyOnRow(bot) });
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
   const tooltip = botTooltip(bot, instances);
-  const status = waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
+  const status = bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? teammateWaitLabel : queued ? t("task.queued") : "";
   const label = [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "", onLiveCall ? t("call.live.badge") : "", status, unread ? t("task.unread") : ""].filter(Boolean).join(" · ");
   const reorder = pinnedCircleDragHandlers(bot.id, { drag, dragging, prevId, nextId });
   const open = () => openListedBot(dispatch, bot, selected);
@@ -89,16 +90,18 @@ export const SidebarBotTile = memo(function SidebarBotTile({ primary = false, dr
       )}
     >
       <span data-morph={`bot:${bot.id}`} className="relative flex">
-        <BotAvatar
-          bot={bot}
-          state={markState}
-          size={62}
-          motion={mascotMotion?.kind ?? "none"}
-          motionKey={mascotMotion?.nonce ?? 0}
-          animated={working || noticing || markMoves(markState)}
-          hovered={pointerOn}
-          idleBeats={SIDEBAR_IDLE_BEATS}
-        />
+        <FadedWhenOffline bot={bot}>
+          <BotAvatar
+            bot={bot}
+            state={markState}
+            size={62}
+            motion={mascotMotion?.kind ?? "none"}
+            motionKey={mascotMotion?.nonce ?? 0}
+            animated={working || noticing || markMoves(markState)}
+            hovered={pointerOn}
+            idleBeats={SIDEBAR_IDLE_BEATS}
+          />
+        </FadedWhenOffline>
         {primary && bot.chiefOfStaff && (
           <span data-testid="chief-badge" className={cn("absolute -bottom-px -right-px flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white", RING)}>
             <Crown size={10} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />

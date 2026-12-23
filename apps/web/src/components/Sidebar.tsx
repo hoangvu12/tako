@@ -71,7 +71,7 @@ import { SidebarToggle, useSidebarToggle } from "./SidebarToggle";
 import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon } from "./SidebarBotMenu";
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
-import { AvatarActivityDot, OfflineAvatarMark, RowDot, RowStatusText, rowSurface } from "./SidebarRowMarkers";
+import { AvatarActivityDot, FadedWhenOffline, RowDot, RowStatusText, rowSurface } from "./SidebarRowMarkers";
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
@@ -264,17 +264,19 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const body = (
     <>
       <span data-morph={`bot:${bot.id}`} className="relative flex shrink-0">
-        <RowGazeAvatar
-          bot={bot}
-          state={markState}
-          size={avatarSize}
-          motion={mascotMotion?.kind ?? "none"}
-          motionKey={mascotMotion?.nonce ?? 0}
-          animated={avatarAnimated}
-          idleBeats={SIDEBAR_IDLE_BEATS}
-        />
+        <FadedWhenOffline bot={bot}>
+          <RowGazeAvatar
+            bot={bot}
+            state={markState}
+            size={avatarSize}
+            motion={mascotMotion?.kind ?? "none"}
+            motionKey={mascotMotion?.nonce ?? 0}
+            animated={avatarAnimated}
+            idleBeats={SIDEBAR_IDLE_BEATS}
+          />
+        </FadedWhenOffline>
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
-        {simpleRow && <AvatarActivityDot activity={rowActivity} />}{bot.deviceOffline && <OfflineAvatarMark device={bot.device} />}
+        {simpleRow && <AvatarActivityDot activity={rowActivity} />}
         {!simpleRow && working && (
           <span
             data-testid="working-dot"
