@@ -61,19 +61,24 @@ afterEach(() => {
 });
 
 describe("a stream that is stopped while it starts", () => {
-  it("ends that very stream on the other device, and its late answer changes nothing", async () => {
-    let answers!: (watching: unknown) => void;
-    answer.watch = () => new Promise((resolve) => { answers = resolve; });
+  it("ends that very stream on the other device, and its late failure leaves the next one alone", async () => {
+    let fails!: (error: Error) => void;
+    answer.watch = () => new Promise((_, reject) => { fails = reject; });
     screen.watch();
     await passes();
     screen.stop();
     await passes();
 
     expect(asked.at(-1)).toEqual({ action: "stop", body: { id: asked.find((one) => one.action === "watch")!.body.id } });
-    answers({ answer: "v=0\r\n" });
-    await passes();
     expect(screen.read()).toMatchObject({ watching: false, stream: null, ended: null });
     expect(Peer.made[0]!.closed).toBe(true);
+    answer.watch = () => ({ answer: "v=0\r\n" });
+    screen.watch();
+    await passes();
+    fails(new Error("too late"));
+    await passes();
+    expect(screen.read()).toMatchObject({ watching: true, ended: null });
+    expect(Peer.made[1]!.closed).toBe(false);
   });
 
   it("lets a new stream begin only once the other device heard the stop", async () => {
@@ -138,19 +143,18 @@ describe("the picture at rest", () => {
     Peer.made[0]!.channelOpens();
     Peer.made[0]!.hears({ ended: "off" });
     await passes();
-    expect(screen.read()).toMatchObject({ access: "off", stills: {}, watching: false });
+    expect(screen.read()).toMatchObject({ access: "off", watching: false });
+    expect(screen.read().stills).toEqual({});
   });
 
-  it("is asked for once by two views of the same device", async () => {
-    closeDeviceScreen("laptop");
+  it("is asked for once when the tab is left and shown again before the answer", async () => {
     asked = [];
     const other = deviceScreen("laptop");
-    const one = other.retain(), two = other.retain();
-    other.watch();
+    other.retain()();
+    const leaveOther = other.retain();
     await passes();
-    expect(actions().filter((action) => action === "open")).toHaveLength(1);
-    one();
-    two();
+    expect(actions()).toEqual(["open", "still"]);
+    leaveOther();
     closeDeviceScreen("laptop");
   });
 });
