@@ -21,7 +21,7 @@ beforeEach(() => {
 
 function watch(store: Store, busy = { now: false }) {
   const delivered: Array<[string, string]> = [];
-  const watcher = createThreadResults({ store, busy: () => busy.now, awaitsAnswerOrHandOff: () => false, workUnder: () => false, wentQuiet: () => {}, lines: createOpenedLines(store),
+  const watcher = createThreadResults({ store, hostedBots: () => [], busy: () => busy.now, awaitsAnswerOrHandOff: () => false, workUnder: () => false, wentQuiet: () => {}, lines: createOpenedLines(store),
     deliver: (_bot, _task, parentThreadId, outcome, accepted) => { delivered.push([parentThreadId, outcome.result]); accepted(); } });
   return { watcher, delivered, busy };
 }

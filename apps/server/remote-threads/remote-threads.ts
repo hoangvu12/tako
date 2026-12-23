@@ -209,8 +209,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     bot: (id) => asBots.get(id),
     botByThread: (threadId) => {
       const bot = hostedFor(threadId);
-      if (bot) return taskOf(bot.botId, threadId) ? asBots.get(bot.botId) : undefined;
-      return [...asBots.values()].find((one) => one.tasks?.some((task) => task.threadId === threadId && task.openedBy !== undefined));
+      return bot && taskOf(bot.botId, threadId) ? asBots.get(bot.botId) : undefined;
     },
     computerAllowed: (threadId) => hosted.get(threadId)?.computerAllowed,
     save,
@@ -553,6 +552,14 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   };
 
   function keepUnder(bot: HostedBot, from: BotRecord, threadIds: string[]): void {
+  function keepOpened(fromThreadId: string, task: TaskRecord): void {
+    const bot = hostedFor(fromThreadId);
+    if (!bot) return;
+    task.modelSelection ??= structuredClone(asBots.get(bot.botId)!.modelSelection);
+    saved.kept.push({ threadId: task.threadId, bot });
+    save();
+  }
+
     const moving = (from.tasks ?? []).filter((task) => threadIds.includes(task.threadId));
     if (!moving.length) return;
     const archivedAt = Date.now();
@@ -565,5 +572,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, queueWaitsForRead, routes, slotOwner, toolScope, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { internalRoutes, personas, queueWaitsForRead, routes, slotOwner, toolScope, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }

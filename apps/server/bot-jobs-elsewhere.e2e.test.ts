@@ -213,14 +213,14 @@ it.concurrent("keeps a bot's full access two devices away, there and back here, 
   expect(bots.unplanned(desk)).toEqual([]);
 }, 120_000);
 
-it.concurrent("holds a thread there to its own level when the person lowers the bot's, and what it opens back here to the new one", async () => {
+it.concurrent("holds a thread there to its own level when the person lowers the bot's, and what it opens back here to the new one, and shows a thread it opened there on both devices, with its question answered from here", async () => {
   const desk = await bots.bot(here, "Lower Desk", "full");
   bots.script(desk,
     { key: "lower-go", match: ["LOWER-GO"], steps: [start("Out", "LOWER-OUT: go", there.host)], reply: "Started." },
     { key: "lower-out", match: ["LOWER-OUT"], steps: [start("Wait", "LOWER-WAIT: hold on")], reply: "Waiting." },
     { key: "lower-wait", match: ["LOWER-WAIT"], readyFile: bots.gate("lower-runs"), gateFile: bots.gate("lower"), reply: "Held." },
     { key: "lower-next", match: ["LOWER-NEXT"], steps: [start("Low", "LOWER-LOW: go", there.host)], reply: "Started." },
-    { key: "lower-low", match: ["LOWER-LOW"], steps: [start("Low kid", "LOWER-KID: go")], reply: "Low." }, { key: "lower-kid", match: ["LOWER-KID"], reply: "Kid." },
+    { key: "lower-low", match: ["LOWER-LOW"], steps: [start("Low kid", "LOWER-KID: go")], reply: "Low." }, { key: "lower-kid", match: ["LOWER-KID"], steps: [start("Home", "LOWER-HOME: go", here.host)], reply: "Kid." }, { key: "lower-home", match: ["LOWER-HOME"], reply: "Home." },
     { key: "lower-more", match: ["#Wait finished"], steps: [start("On", "LOWER-ON: go on"), start("Back", "LOWER-BACK: come back", here.host)], reply: "Going on." },
     { key: "lower-on", match: ["LOWER-ON"], reply: "On." }, { key: "lower-back", match: ["LOWER-BACK"], reply: "Back." },
     { key: "lower-results", match: [" finished"], repeat: true, reply: "Noted." });
@@ -229,7 +229,12 @@ it.concurrent("holds a thread there to its own level when the person lowers the 
   await setLevel(desk, "ask");
   await bots.say(desk, "LOWER-NEXT");
   await allowThreadThere(desk);
-  await soon(() => bots.levels("lower-low", "lower-kid")).toEqual(["default", "default"]);
+  const listed = async (server: LinkedServer, title: string) => (await bots.tasks({ ...desk, server })).find((task) => task.title === title);
+  await soon(async () => (await listed(here, "Low kid"))?.activity).toEqual("waiting-on-you");
+  const low = (await listed(here, "Low"))!.threadId, kid = (await listed(here, "Low kid"))!;
+  expect([kid, await listed(there, "Low kid")]).toEqual(Array(2).fill(expect.objectContaining({ threadId: kid.threadId, activity: "waiting-on-you", openedBy: expect.objectContaining({ threadId: low }) })));
+  await allowThreadThere({ ...desk, threadId: kid.threadId });
+  await soon(() => bots.levels("lower-low", "lower-kid", "lower-home")).toEqual(["default", "default", "default"]);
   bots.open("lower");
 
   await soon(() => bots.levels("lower-out", "lower-on", "lower-back")).toEqual(["bypassPermissions", "bypassPermissions", "default"]);
