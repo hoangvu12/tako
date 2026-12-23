@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Repeat } from "../../icons";
+import { ChevronDown, ChevronRight, Repeat } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { fetchBattery, sharePercent, useLoadedState, type BatteryRow } from "@/lib/spend";
@@ -31,11 +31,12 @@ export function BatteryCard({ version }: { version: number }) {
 
   const line = (row: BatteryRow, nested: boolean) => {
     const key = `${row.kind}:${row.id}`;
+    const Chevron = open === key ? ChevronDown : ChevronRight;
     const bot = row.kind === "bot" ? state.bots.find((one) => one.id === row.id) : undefined;
     return (
       <li key={key}>
         <button type="button" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)} data-battery-row={key}
-          className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_1fr_auto] gap-3 text-start text-[13px] leading-[18px] transition-colors duration-100 ease-out hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", !nested && "min-h-[36px]")}>
+          className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_1fr_auto_auto] gap-3 text-start text-[13px] leading-[18px] transition-colors duration-100 ease-out hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", !nested && "min-h-[36px]")}>
           <span className={cn("flex min-w-0 items-center gap-2.5 text-ink", nested && "ps-7")}>
             {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
             <span className="min-w-0">
@@ -50,6 +51,7 @@ export function BatteryCard({ version }: { version: number }) {
             <span className={nested ? "text-ink-secondary" : "text-ink"}>{amount(row)}</span>
             <span className="ms-1.5 inline-block min-w-[2.5rem] text-[12px] text-ink-tertiary">{sharePercent(row.share)}</span>
           </span>
+          <Chevron size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
         </button>
         {open === key && (
           <div className={cn("px-2 pb-2", nested ? "ps-8" : "ps-9")}>
