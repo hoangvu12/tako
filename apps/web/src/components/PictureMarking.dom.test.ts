@@ -88,6 +88,7 @@ beforeEach(() => {
     ? new Promise((answer) => uploads.push(answer))
     : Promise.resolve(new Response("{}"))));
   vi.stubGlobal("Path2D", class { roundRect() {} });
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 400, height: 300 }));
   Object.defineProperty(document, "fonts", { configurable: true, value: { load: async () => [] } });
   Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, value: true });
   const strokes = Object.fromEntries(["drawImage", "save", "restore", "stroke", "fill", "setLineDash", "fillText"].map((name) => [name, () => {}]));
