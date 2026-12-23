@@ -3429,6 +3429,7 @@
   "connectApps.homeOffline": "Home çevrimdışı, bu yüzden bağlı uygulamaların o dönene kadar gösterilemiyor.",
   "connectApps.homeOffline.short": "Home çevrimdışı",
   "connectApps.needsNothing": "{name} giriş gerektirmez. Botların hemen kullanabilir.",
+  "connectApps.key.onComputer": "{name} uygulamasını bilgisayarında bağla. Sonra botların burada da kullanabilir.",
   "connectApps.signIn.blocked": "Giriş sayfası engellendi. Yeniden aç.",
   "connectApps.signIn.expired": "Giriş süresi doldu. Tekrar dene.",
   "connectApps.signIn.finish": "Açılan sayfada {name} girişini tamamla.",

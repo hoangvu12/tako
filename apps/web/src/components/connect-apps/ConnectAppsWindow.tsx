@@ -10,6 +10,7 @@ import { connectorDescription } from "@/lib/app-catalog";
 import { loadAppListings } from "@/lib/app-listings";
 import { clearSettledSignIn } from "@/lib/app-sign-in";
 import { closeExternalPage } from "@/lib/app-links";
+import { phoneApp } from "@/lib/store-app";
 import { listLogins } from "@/lib/logins";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { useMcpServers } from "@/lib/mcp-servers";
@@ -287,9 +288,13 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     if (own && !ownFirst) ordered.push("own");
     if (listing && keyWay(listing) && !ownCardTakesKey) ordered.push("key");
     if (listing?.ways.some((way) => way.kind === "none")) ordered.push("none");
+    const takesSecret = (key: WayKey) => key === "key"
+      || (key === "own" && (entry.id === GMAIL || (entry.kind === "token" && tokenApp(entry.id)!.fields.length > 0 && tokens.status?.native[entry.id] !== true)));
     const inUse = (key: WayKey) => key === "own" ? ownConnected(entry) : key === "remote" ? (remote.accounts(vendorOf(entry)!.id).some((account) => account.signedIn || account.stale))
       : accounts.some((account) => account.way === key);
-    return [...ordered.filter(inUse), ...ordered.filter((key) => !inUse(key))];
+    const here = phoneApp() ? ordered.filter((key) => inUse(key) || !takesSecret(key)) : ordered;
+    const offered = here.length ? here : ordered;
+    return [...offered.filter(inUse), ...offered.filter((key) => !inUse(key))];
   };
   const startConnect = (entry: AppEntry) => {
     const listing = listingOf(entry);
@@ -539,7 +544,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
           connected: accounts.some((account) => account.way === key && !account.needsReconnect) };
       };
       const ways = detailWays.map(wayOf);
-      if (bothOwn) {
+      if (bothOwn && !phoneApp()) {
         ways.push({ key: "token", label: byToken ? signInLabel : t("connectApps.way.token"), connected: false,
           action: { kind: "button", label: t("connectors.action.connect"), disabled: tokens.device?.app === spec.id,
             onClick: () => { setOwnCardPickedFor(spec.id); setTokenFirst(byToken ? null : spec.id); } } });

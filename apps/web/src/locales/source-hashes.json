@@ -7614,7 +7614,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -15128,7 +15129,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17727,7 +17729,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -20325,7 +20328,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -25031,7 +25035,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -29887,7 +29892,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -35100,7 +35106,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -39932,7 +39939,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -44661,7 +44669,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -49500,7 +49509,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -53577,7 +53587,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -56442,7 +56453,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -60519,7 +60531,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -66552,7 +66565,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -71416,7 +71430,8 @@
       "tasks.finish": "ed3274078f62ec36e93e1a354e695ef85e99d263b80115085bbe9924e4f31741",
       "tasks.empty": "bb8493cb811ad746b0026bbfab0f61dd663f39154c85ec8668eaa3e86919d7a9",
       "tasks.loadFailed": "5b08e3c6a24b918c217b3e997fb0941e11c73f32c4ddaacec1c30678b211b93c",
-      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed"
+      "tasks.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "connectApps.key.onComputer": "8c1e837ab55dcc626ba10b2b49b4e8c136b8246305209f03d8e60464102f2ede"
     }
   }
 }

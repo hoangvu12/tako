@@ -8123,6 +8123,7 @@
   "connectApps.homeOffline": "Home is offline, so your connected apps can't be shown until it's back.",
   "connectApps.homeOffline.short": "Home is offline",
   "connectApps.needsNothing": "{name} needs no sign-in. Your bots can use it right away.",
+  "connectApps.key.onComputer": "Connect {name} on your computer. Then your bots can use it here too.",
   "placeSetup.way.tailscaleSub": "Private to your devices. Needs Tailscale (a private network for your devices) on this computer.",
   "placeSetup.way.sshSub": "Nothing opened to the internet. This app talks to it over your server's SSH port.",
   "placeSetup.way.address": "Already running Takodachi?",

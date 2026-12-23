@@ -5011,6 +5011,7 @@
   "connectApps.homeOffline": "Home 已离线，恢复之前无法显示已连接的应用。",
   "connectApps.homeOffline.short": "Home 已离线",
   "connectApps.needsNothing": "{name} 无需登录，你的机器人可以直接使用。",
+  "connectApps.key.onComputer": "请在电脑上连接 {name}，之后你的机器人在这里也能使用。",
   "connectApps.signIn.blocked": "登录页面被拦截。请重新打开。",
   "connectApps.signIn.expired": "登录已超时。请重试。",
   "connectApps.signIn.finish": "请在打开的页面上完成 {name} 登录。",

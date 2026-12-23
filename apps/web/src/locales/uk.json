@@ -2165,6 +2165,7 @@
   "connectApps.homeOffline": "Home не в мережі. Підключені застосунки з'являться, коли він повернеться.",
   "connectApps.homeOffline.short": "Home не в мережі",
   "connectApps.needsNothing": "Для {name} вхід не потрібен. Боти можуть користуватися ним одразу.",
+  "connectApps.key.onComputer": "Підключіть {name} на комп'ютері. Тоді боти зможуть користуватися ним і тут.",
   "connectApps.signIn.blocked": "Сторінку входу заблоковано. Відкрийте її знову.",
   "connectApps.signIn.expired": "Час на вхід минув. Спробуйте ще раз.",
   "connectApps.signIn.finish": "Завершіть вхід у {name} на сторінці, що відкрилася.",

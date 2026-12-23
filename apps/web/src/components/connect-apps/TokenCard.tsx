@@ -4,8 +4,10 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { openExternalLink } from "@/lib/app-links";
 import { copyText } from "@/lib/copy-text";
+import { phoneApp } from "@/lib/store-app";
 import { tokenApp, type TokenAppId, type TokenField } from "../../../../../packages/shared/app-tokens";
 import { KitActions, KitBody, KitButton, KitCard, KitRow, KitStatus, KitText } from "./detail-kit";
+import { ConnectBlock } from "./ConnectBlock";
 import { StepGuide, type GuideStep } from "./StepGuide";
 import type { TokenApps } from "./use-token-apps";
 
@@ -124,8 +126,9 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
           </KitCard>
         </div>
       )}
-      {guiding && (
-        <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />
+      {guiding && (byToken && phoneApp()
+        ? <ConnectBlock note={t("connectApps.key.onComputer", { name: spec.label })} primary={null} />
+        : <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={byToken ? tokenSteps : nativeSteps} />
       )}
       {error && <KitStatus tone="danger">{error}</KitStatus>}
       {flow && flow.state === "waiting" && <KitStatus>{t("tokenApps.device.waiting")}</KitStatus>}

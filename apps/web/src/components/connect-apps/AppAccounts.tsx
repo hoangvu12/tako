@@ -17,7 +17,7 @@ export function AppAccounts({ listing, accounts, bots, busy, onReconnect, onAdd 
   bots: AppBot[];
   busy: boolean;
   onReconnect: (account: ConnectedAccount) => void;
-  onAdd: (label: string) => void;
+  onAdd?: (label: string) => void;
 }) {
   const { choices, choose } = useAccountChoices();
   const [choiceFailed, setChoiceFailed] = useState(false);
@@ -42,7 +42,7 @@ export function AppAccounts({ listing, accounts, bots, busy, onReconnect, onAdd 
               onMakeDefault={working.length > 1 && !account.needsReconnect && usual?.id !== account.id ? () => pick(account.id) : undefined}
               onReconnect={() => onReconnect(account)} />
           ))}
-          {adding ? (
+          {onAdd && (adding ? (
             <form className="ca-alias" onSubmit={(event) => {
               event.preventDefault();
               if (!label.trim()) return;
@@ -59,7 +59,7 @@ export function AppAccounts({ listing, accounts, bots, busy, onReconnect, onAdd 
             <div className="ca-card-row">
               <button type="button" className="ca-pill" disabled={busy} onClick={() => setAdding(true)}><span>{t("tokenApps.addAnother")}</span></button>
             </div>
-          )}
+          ))}
         </div>
       </div>
       {showBots && bots.length > 0 && (

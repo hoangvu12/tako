@@ -1,9 +1,10 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 
 import { externalOpener } from "@/lib/app-links";
 import { sendAppSignInAddress, reopenAppSignIn, signInProblem, type AppSignInFlow } from "@/lib/app-sign-in";
 import { connectWithKey } from "@/lib/connected-apps";
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import type { AppListing, AppWayIn, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 import { ConnectBlock, type ConnectLine } from "./ConnectBlock";
 import { AppFieldsForm, HelpText } from "./app-fields";
@@ -39,6 +40,26 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
   );
 }
 
+function KeyHelp({ text }: { text: string }) {
+  const id = useId();
+  const note = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const shown = note.current;
+    if (!shown || open) return;
+    const watch = new ResizeObserver(() => setLong(shown.scrollHeight > shown.clientHeight + 1));
+    watch.observe(shown);
+    return () => watch.disconnect();
+  }, [open]);
+  return (
+    <>
+      <p ref={note} id={id} className="ca-connect-note ca-connect-help" data-folded={open ? undefined : ""} onFocus={() => setOpen(true)}><HelpText text={text} /></p>
+      {long && <button type="button" className="ca-link ca-help-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{t(open ? "chat.showLess" : "usage.page.more")}</button>}
+    </>
+  );
+}
+
 function statusLine(phase: AppPhase, name: string): ConnectLine | null {
   if (phase.kind === "failed") return { text: phase.problem, tone: "alert" };
   if (phase.kind !== "waiting") return null;
@@ -66,6 +87,7 @@ export function AppConnect({ listing, way: kind, phase, target = {}, connections
   if (kind === "key") {
     const way = keyWay(listing);
     if (!way) return null;
+    if (phoneApp()) return <ConnectBlock note={t("connectApps.key.onComputer", { name })} primary={null} />;
     const submit = async (values: Record<string, unknown>) => {
       setBusy(true);
       setProblem(null);
@@ -80,7 +102,7 @@ export function AppConnect({ listing, way: kind, phase, target = {}, connections
     };
     return (
       <ConnectBlock data-app-key="" primary={null}>
-        {way.help && <p className="ca-connect-note ca-connect-help"><HelpText text={way.help} /></p>}
+        {way.help && <KeyHelp text={way.help} />}
         <AppFieldsForm fields={way.fields} submitLabel={verb} busyLabel={t("tokenApps.checking")} busy={busy} problem={problem} onSubmit={(values) => void submit(values)} onCancel={onDone} />
       </ConnectBlock>
     );
