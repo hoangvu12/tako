@@ -42,7 +42,12 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
       const button = [...document.querySelectorAll('main > div button')].find(button => button.textContent.trim().endsWith(': ' + ${JSON.stringify(name)}));
       if (!button) throw new Error('Missing fixture bot'); button.click(); return true;
     })()`);
-    // The row's menu: All tools saves at once, Custom opens the lists to fill and save.
+    const openSelection = async (name: string) => {
+      await openBotSheet(ui, name, "tools");
+      await evaluate("document.querySelector('[data-settings-sheet] [data-sheet-row=selection]').click(); true");
+      await expect.poll(() => evaluate("Boolean(document.querySelector('button[aria-label=\"Tool selection\"]'))")).toBe(true);
+    };
+    // All tools saves at once, Custom shows the lists to fill and save.
     const mode = async (value: "all" | "custom") => {
       await evaluate(`(() => {
         const pill = document.querySelector('button[aria-label="Tool selection"]');
@@ -71,9 +76,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
       await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet]'))"), { timeout: 10_000 }).toBe(false);
     };
     const scope = async (id = first.id) => (await bots()).find(bot => bot.id === id)?.toolScope;
-    // Settings open the bot's panel; Advanced > Tools opens its settings at Tools.
-    await selectBot(first.name); await click("Open settings"); await openBotSheet(ui, first.name, "tools");
-    // the Tools page's select names the choice; its status line belongs to the custom selection's own page
+    await selectBot(first.name); await click("Open settings"); await openSelection(first.name);
     expect(await snapshot()).toContain('combobox "Tool selection" [expanded=false, ref=');
     expect(await snapshot()).toMatch(/combobox "Tool selection"[^\n]*: All tools/);
     await mode("custom");
@@ -113,6 +116,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     expect(await scope()).toBeUndefined();
     await click("Save tool selection");
     await expect.poll(() => scope()).toEqual({ allow: ["native:*"], deny: [] });
+    await expect.poll(snapshot, { timeout: 10_000 }).toContain("Custom selection saved");
 
     // Hold a failure across a real bot switch. Its late error and draft
     // cannot populate the second bot's editor or write to that bot.
@@ -130,7 +134,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     // the settings sheet stays over the app until it is closed; a person closes it before going to another bot
     await closeSheet();
     await selectBot(second.name);
-    await click("Open settings"); await openBotSheet(ui, second.name, "tools");
+    await click("Open settings"); await openSelection(second.name);
     await expect.poll(snapshot).toMatch(/combobox "Tool selection"[^\n]*: All tools/);
     await evaluate("window.rejectSelection(); true");
     expect(await snapshot()).not.toContain("Late first-bot error");
@@ -157,7 +161,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     expect(await evaluate("window.duplicateCreation.settings.toolScope")).toEqual({ allow: ["native:*"], deny: [] });
     await expect.poll(async () => (await bots()).find(bot => bot.name === `${first.name} copy`)?.toolScope).toEqual({ allow: ["native:*"], deny: [] });
 
-    await selectBot(first.name); await click("Open settings"); await openBotSheet(ui, first.name, "tools");
+    await selectBot(first.name); await click("Open settings"); await openSelection(first.name);
     await runControlDusk(["send", "--bot", first.id, "--text", "Stay active for the settings test.", "--url", info.url]);
     await expect.poll(async () => (await bots()).find(bot => bot.id === first.id)?.busy).toBe(true);
     await expect.poll(() => evaluate("document.querySelector('button[aria-label=\"Tool selection\"]')?.disabled")).toBe(true);

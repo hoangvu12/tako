@@ -2598,6 +2598,7 @@
   "server.hermes.modelGoneDefault": "Hermes अब {model} नहीं चला सकता, इसलिए यह चैट Hermes का डिफ़ॉल्ट मॉडल इस्तेमाल करती है। यह संदेश हटाने के लिए कोई दूसरा मॉडल चुनें।",
   "settings.simple.language.partial": "अभी ऐप का सिर्फ़ कुछ हिस्सा ही अनुवादित है।",
   "botPanel.closePanel": "पैनल बंद करें",
+  "botPanel.sheet.researchOnlyX": "treg कुंजी के बिना सिर्फ़ X काम करता है",
   "chat.setupCard.close": "सवाल बंद करें",
   "chat.suggestedRoutine.title": "सुझाया गया रूटीन",
   "chat.suggestedRoutine.dismiss": "हटाएँ",

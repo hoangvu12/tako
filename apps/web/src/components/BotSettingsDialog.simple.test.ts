@@ -414,14 +414,12 @@ describe("the bot panel in Simple mode", () => {
     expect(sectionTarget("library")).toEqual({ tab: "advanced", anchor: "library" });
   });
 
-  // App tool grants and the working folder (the files pane) name a Simple page; MCP and tool
-  // selection name none, so they land where Access does.
-  it.each([["apps", "apps"], ["folder", "folder"], ["mcp", "where"], ["tools", "where"]] as const)("lands an Access link naming %s on %s", (page, landing) => {
+  it.each([["apps", "apps"], ["folder", "folder"], ["mcp", "tools"], ["tools", "tools"]] as const)("lands an Access link naming %s on %s", (page, landing) => {
     askedModal();
     try {
       openBotSettings(fixture.dispatch, "access", { page });
       const rendered = shown(panel(makeBot(), "access"));
-      if (landing === "where" || isModalPage(landing)) {
+      if (landing === "tools" || isModalPage(landing)) {
         expect(rendered).toEqual({ tab: "advanced", page: undefined });
         expect(askedModal()).toBe(landing);
       } else expect(rendered).toEqual({ tab: undefined, page: landing });

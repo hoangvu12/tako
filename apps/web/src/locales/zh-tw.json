@@ -2199,6 +2199,7 @@
   "botPanel.actions.duplicate": "複製機器人",
   "botPanel.page.tools": "工具",
   "botPanel.tools.custom": "自訂",
+  "botPanel.sheet.researchOnlyX": "沒有 treg 金鑰時只能搜尋 X",
   "botPanel.sheet.chiefHint": "統管你的其他機器人並分派工作",
   "botPanel.sheet.chiefTakesOver": "統管你的其他機器人。接替 {current}",
   "botPanel.none": "無",

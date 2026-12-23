@@ -2865,6 +2865,7 @@
   "server.hermes.modelGoneDefault": "Hermes більше не може запускати {model}, тому цей чат використовує модель Hermes за замовчуванням. Виберіть іншу модель, щоб це повідомлення більше не з'являлося.",
   "settings.simple.language.partial": "Поки що перекладено лише частину застосунку.",
   "botPanel.closePanel": "Закрити панель",
+  "botPanel.sheet.researchOnlyX": "Без ключа treg працює лише X",
   "chat.setupCard.close": "Закрити питання",
   "chat.suggestedRoutine.title": "Запропонована рутина",
   "chat.suggestedRoutine.dismiss": "Відхилити",

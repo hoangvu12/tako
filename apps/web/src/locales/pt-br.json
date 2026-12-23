@@ -4725,6 +4725,7 @@
   "server.hermes.modelGoneDefault": "O Hermes não consegue mais usar {model}, então este chat usa o modelo padrão do Hermes. Escolha outro modelo para parar de ver este aviso.",
   "settings.simple.language.partial": "Por enquanto, só parte do app está traduzida.",
   "botPanel.closePanel": "Fechar painel",
+  "botPanel.sheet.researchOnlyX": "Sem uma chave treg, só o X funciona",
   "chat.suggestedRoutine.title": "Rotina sugerida",
   "chat.suggestedRoutine.dismiss": "Dispensar",
   "tokenApps.gmail.description": "Leia, pesquise e envie e-mails"

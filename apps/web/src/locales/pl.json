@@ -4827,6 +4827,7 @@
   "server.hermes.modelGoneDefault": "Hermes nie może już uruchomić {model}, więc ten czat używa domyślnego modelu Hermesa. Wybierz inny model, aby ten komunikat zniknął.",
   "settings.simple.language.partial": "Na razie przetłumaczona jest tylko część aplikacji.",
   "botPanel.closePanel": "Zamknij panel",
+  "botPanel.sheet.researchOnlyX": "Bez klucza treg działa tylko X",
   "chat.setupCard.close": "Zamknij pytanie",
   "chat.suggestedRoutine.title": "Proponowana rutyna",
   "chat.suggestedRoutine.dismiss": "Odrzuć",

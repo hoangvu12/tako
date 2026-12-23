@@ -4072,6 +4072,7 @@
   "server.hermes.modelGoneDefault": "Hermes artık {model} modelini çalıştıramıyor, bu yüzden bu sohbet Hermes'in varsayılan modelini kullanıyor. Bu mesajı bir daha görmemek için başka bir model seç.",
   "settings.simple.language.partial": "Şimdilik uygulamanın yalnızca bir kısmı çevrildi.",
   "botPanel.closePanel": "Paneli kapat",
+  "botPanel.sheet.researchOnlyX": "Yalnızca X, treg anahtarı olmadan çalışır",
   "chat.setupCard.close": "Soruyu kapat",
   "chat.suggestedRoutine.title": "Önerilen rutin",
   "chat.suggestedRoutine.dismiss": "Yoksay",

@@ -4072,6 +4072,7 @@
   "server.hermes.modelGoneDefault": "Hermes không còn chạy được {model}, nên cuộc trò chuyện này dùng mô hình mặc định của Hermes. Hãy chọn mô hình khác để không thấy thông báo này nữa.",
   "settings.simple.language.partial": "Hiện mới chỉ dịch được một phần ứng dụng.",
   "botPanel.closePanel": "Đóng bảng",
+  "botPanel.sheet.researchOnlyX": "Không có khóa treg thì chỉ X hoạt động",
   "chat.setupCard.close": "Đóng câu hỏi",
   "chat.suggestedRoutine.title": "Tác vụ định kỳ được gợi ý",
   "chat.suggestedRoutine.dismiss": "Bỏ qua",

@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
 import { useStore, type Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../../../../packages/shared/connector-scopes";
@@ -28,7 +29,7 @@ export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
     case "apps": return <AppLimitsPage bot={bot} derived={derived} apps={apps} />;
     case "grants": return <ConnectorGrantRows bot={bot} patch={derived.patch} slugs={grantSlugs} />;
     case "servers": return <ServersPage bot={bot} patch={derived.patch} />;
-    case "selection": return <SelectionPage bot={bot} selection={selection} />;
+    case "selection": return <SelectionPage bot={bot} selection={selection} grok={derived.engine?.driverKind === "grokAgent"} />;
     case "always": return <AlwaysPage bot={bot} patch={derived.patch} />;
   }
   return (
@@ -145,10 +146,13 @@ function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; se
   return (
     <Card label={t("botPanel.ui.sheetRowsTools")} footnote={busy ? t("botAccess.tools.busy") : undefined} data-sheet-group="tools">
       <NavRow data-sheet-row="servers" title={t("connectors.tab.mcp")} value={serversValue} onClick={() => open("servers", t("connectors.tab.mcp"))} />
-      <SelectionRow bot={bot} selection={selection} />
-      {selection.fields.custom && (
-        <NavRow data-sheet-row="selection" title={t("botPanel.ui.botAccessToolsCustom")} value={selection.saving ? t("botPanel.ui.botAccessToolsSaving") : selection.status} onClick={() => open("selection", t("botPanel.ui.botAccessToolsCustom"))} />
-      )}
+      <NavRow
+        data-sheet-row="selection"
+        title={t("botPanel.sheet.toolsRow")}
+        hint={selection.saved.ok ? undefined : selection.status}
+        value={t(bot.toolScope === undefined ? "botPanel.sheet.toolsAll" : "botPanel.sheet.toolsCustom")}
+        onClick={() => open("selection", t("botPanel.sheet.toolsRow"))}
+      />
       <ResearchRow bot={bot} patch={derived.patch} />
       <NavRow
         data-sheet-row="always"
@@ -160,42 +164,35 @@ function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; se
   );
 }
 
-/** All tools or a custom selection: choosing Custom opens the lists to fill in. */
-function SelectionRow({ bot, selection }: { bot: Bot; selection: Selection }) {
-  const { at, open } = useSubPage();
-  const { saved, fields, saving, status, change, clear } = selection;
-  return (
-    <SelectRow
-      data-sheet-row="tool-selection"
-      title={t("botPanel.sheet.toolsRow")}
-      hint={!saved.ok ? status : saving && !fields.custom ? t("botPanel.ui.botAccessToolsSaving") : undefined}
-      label={t("botPanel.ui.botAccessToolsTitle")}
-      disabled={saving || Boolean(bot.busy)}
-      value={fields.custom ? "custom" : "all"}
-      options={[{ value: "all", label: t("botPanel.sheet.toolsAll") }, { value: "custom", label: t("botPanel.sheet.toolsCustom") }]}
-      onChange={(value) => {
-        if (value === "all") { void clear(); return; }
-        change({ custom: true, onlyListed: true });
-        if (at !== "selection") open("selection", t("botPanel.ui.botAccessToolsCustom"));
-      }}
-    />
-  );
-}
-
-function SelectionPage({ bot, selection }: { bot: Bot; selection: Selection }) {
-  const { draft, fields, parsed, support, unavailable, saving, error, change, save, example, status, empty } = selection;
+function SelectionPage({ bot, selection, grok }: { bot: Bot; selection: Selection; grok: boolean }) {
+  const { saved, draft, fields, parsed, support, unavailable, saving, error, change, clear, save, example, status, empty } = selection;
   const locked = saving || Boolean(bot.busy);
   return (
     <>
-      <Card footnote={bot.busy ? t("botAccess.tools.busy") : undefined} data-sheet-group="tools">
-        <SelectionRow bot={bot} selection={selection} />
+      <Card footnote={t(bot.busy ? "botAccess.tools.busy" : "botAccess.tools.description")} data-sheet-group="tools">
+        <SelectRow
+          data-sheet-row="tool-selection"
+          title={t("botPanel.sheet.toolsRow")}
+          hint={!saved.ok ? status : saving && !fields.custom ? t("botPanel.ui.botAccessToolsSaving") : undefined}
+          label={t("botPanel.ui.botAccessToolsTitle")}
+          disabled={locked}
+          value={fields.custom ? "custom" : "all"}
+          options={[{ value: "all", label: t("botPanel.sheet.toolsAll") }, { value: "custom", label: t("botPanel.sheet.toolsCustom") }]}
+          onChange={(value) => (value === "all" ? void clear() : change({ custom: true, onlyListed: true }))}
+        />
         {fields.custom && (
           <SwitchRow title={t("botPanel.ui.botAccessToolsOnlyListed")} checked={fields.onlyListed} disabled={locked} onChange={() => change({ onlyListed: !fields.onlyListed })} />
         )}
       </Card>
       {fields.custom && (
         <>
-          <FieldCard label={t("botPanel.ui.botAccessToolsAllow")}>
+          <FieldCard
+            label={t("botPanel.ui.botAccessToolsAllow")}
+            footnote={<>
+              <span className="block">{t("botAccess.tools.syntax")}</span>
+              {grok && <span className="block">{t("botAccess.tools.grok")}</span>}
+            </>}
+          >
             <textarea
               aria-label={t("botPanel.ui.botAccessToolsAllow")}
               disabled={locked || !fields.onlyListed}
@@ -219,7 +216,7 @@ function SelectionPage({ bot, selection }: { bot: Bot; selection: Selection }) {
               className={sheetAreaCls}
             />
           </FieldCard>
-          <div className="-mt-2.5 flex items-center justify-end gap-3 px-3">
+          <div className={cn("-mt-2.5 flex items-center justify-end gap-3", phoneApp() ? "px-4" : "px-3.5")}>
             <span role="status" className="mr-auto min-w-0 truncate text-[12px] leading-4 tracking-[0.01em] text-ink-secondary">{saving ? t("botPanel.ui.botAccessToolsSaving") : status}</span>
             <button type="button" aria-label={t("botPanel.ui.botAccessToolsSave")} disabled={locked || !draft || !parsed.ok} onClick={() => void save()} className={pillCls}>
               {t("botPanel.sheet.save")}
@@ -282,19 +279,20 @@ function ServersPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
 
 function ResearchRow({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
   const { state, dispatch } = useStore();
-  const available = state.config?.treg?.configured === true;
+  const hasKey = state.config?.treg?.configured === true;
   const on = bot.xResearch !== false;
-  if (!available) {
-    return <NavRow data-sheet-row="research" title={t("botPanel.sheet.researchRow")} value={t("botPanel.sheet.researchKey")} onClick={() => dispatch(openKeySettings("treg"))} />;
-  }
   return (
-    <SwitchRow
-      data-sheet-row="research"
-      title={t("botPanel.sheet.researchRow")}
-      label={t("botPanel.ui.researchSwitch")}
-      checked={on}
-      onChange={() => patch({ xResearch: !on })}
-    />
+    <>
+      <SwitchRow
+        data-sheet-row="research"
+        title={t("botPanel.sheet.researchRow")}
+        hint={hasKey ? undefined : t("botPanel.sheet.researchOnlyX")}
+        label={t("botPanel.ui.researchSwitch")}
+        checked={on}
+        onChange={() => patch({ xResearch: !on })}
+      />
+      {!hasKey && !phoneApp() && <NavRow data-sheet-row="research-key" title={t("botPanel.sheet.addKey")} onClick={() => dispatch(openKeySettings("treg"))} />}
+    </>
   );
 }
 

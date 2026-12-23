@@ -4834,6 +4834,7 @@
   "server.hermes.modelGoneDefault": "Hermes больше не может запускать {model}, поэтому этот чат использует модель Hermes по умолчанию. Выберите другую модель, чтобы это сообщение больше не появлялось.",
   "settings.simple.language.partial": "Пока переведена только часть приложения.",
   "botPanel.closePanel": "Закрыть панель",
+  "botPanel.sheet.researchOnlyX": "Без ключа treg работает только X",
   "chat.setupCard.close": "Закрыть вопрос",
   "chat.suggestedRoutine.title": "Предложенная процедура",
   "chat.suggestedRoutine.dismiss": "Отклонить",

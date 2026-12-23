@@ -2638,6 +2638,7 @@
   "botPanel.actions.duplicate": "复制机器人",
   "botPanel.page.tools": "工具",
   "botPanel.tools.custom": "自定义",
+  "botPanel.sheet.researchOnlyX": "没有 treg 密钥时只能搜索 X",
   "botPanel.sheet.chiefHint": "统管你的其他机器人并分派工作",
   "botPanel.sheet.chiefTakesOver": "统管你的其他机器人。接替 {current}",
   "botPanel.avatar.tabBot": "机器人",
