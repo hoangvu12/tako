@@ -54,7 +54,7 @@ function AgentRow({ node, branch, ownerBotId, now }: { node: WorkNode; branch: T
   return (
     <div data-started-row={node.id} data-state={node.state} className={cn(ROW, "hover:bg-ink/[0.04]")}>
       <button type="button" title={t("chat.openThread", { title })} onClick={() => openHelper({ botId: node.botId, threadId: node.id, name: title })}
-        className={cn(LINE, "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
+        className={cn(LINE, branch ? "w-auto pe-0" : "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
         <span className={ICON_SLOT}><Icon size={ICON} aria-label={label()} className={iconClass} /></span>
         <span dir="auto" className="min-w-0 truncate">{title}</span>
         {node.botId !== ownerBotId && <span className="min-w-0 shrink-[2] truncate text-ink-tertiary">{node.botName}</span>}
@@ -65,6 +65,7 @@ function AgentRow({ node, branch, ownerBotId, now }: { node: WorkNode; branch: T
           <ChevronDown size={12} aria-hidden="true" className={cn(branch.open && "rotate-180")} />
         </button>
       )}
+      {branch && <span aria-hidden="true" className="flex-1" />}
       {said && <span className={cn(TIME, node.state === "needs-you" ? "font-medium text-warning" : "text-ink-tertiary")}>{said}</span>}
       {node.kind === "thread" && running
         ? <StopButton label={t("ambient.stop", { name: title })} onStop={() => dispatch({ type: "interrupt", botId: node.botId, threadId: node.id })} />

@@ -50,7 +50,7 @@ export function ConversationRows({ botId, conversations, kind, onOpen, onSetMain
   return (
     <>
       {conversations.map((conversation) => (
-        <Fragment key={conversation.threadId}><ConversationRow conversation={conversation} menu={kind === "menu"} now={now} onOpen={onOpen} onSetMain={onSetMain} onDelete={onDelete} onRename={onRename} onArchive={onArchive} />{(kind === "list" || childMenu) && <ChildThreads parents={[conversation.threadId]} level={conversation.threadId} ownerBotId={botId} menu={childMenu} />}</Fragment>
+        <Fragment key={conversation.threadId}><ConversationRow conversation={conversation} menu={kind === "menu"} now={now} onOpen={onOpen} onSetMain={onSetMain} onDelete={onDelete} onRename={onRename} onArchive={onArchive} />{(kind === "list" || childMenu) && <ChildThreads parents={[conversation.threadId]} level={conversation.threadId} unnamedBotIds={[botId]} menu={childMenu} />}</Fragment>
       ))}
     </>
   );

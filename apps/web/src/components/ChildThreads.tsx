@@ -22,7 +22,7 @@ export interface SwitcherMenu {
   onOpened(): void;
 }
 
-function ThreadRow({ node, branch, ownerBotId, menu }: { node: WorkNode; branch: TreeBranch | undefined; ownerBotId: string; menu?: SwitcherMenu }) {
+function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: TreeBranch | undefined; named: boolean; menu?: SwitcherMenu }) {
   const { state, dispatch } = useStore();
   const openHelper = useOpenHelper();
   const title = localizedTaskTitle(node.title);
@@ -39,7 +39,7 @@ function ThreadRow({ node, branch, ownerBotId, menu }: { node: WorkNode; branch:
         }}
         className={cn(TREE_NAME, stillRunning(node.state) ? "text-ink" : "text-ink-tertiary", current && "font-medium")}>
         <span dir="auto" className="min-w-0 truncate">{title}</span>
-        {node.botId !== ownerBotId && <span className="min-w-0 shrink-[2] truncate font-normal text-ink-tertiary">{node.botName}</span>}
+        {named && <span className="min-w-0 shrink-[2] truncate font-normal text-ink-tertiary">{node.botName}</span>}
         {branch && <span className="shrink-0 font-normal text-ink-tertiary">{branch.count}</span>}
         {branch && mark}
       </button>
@@ -53,11 +53,11 @@ function ThreadRow({ node, branch, ownerBotId, menu }: { node: WorkNode; branch:
   );
 }
 
-export function ChildThreads({ parents, level, ownerBotId, menu }: { parents: readonly string[]; level: string; ownerBotId: string; menu?: SwitcherMenu }) {
+export function ChildThreads({ parents, level, unnamedBotIds, menu }: { parents: readonly string[]; level: string; unnamedBotIds: readonly string[]; menu?: SwitcherMenu }) {
   const { state } = useStore();
   return (
     <FoldTree roots={workTree(state.bots, parents)} level={level} depth={1} namesAt={LIST_NAMES_AT} label={t("threads.children")}>
-      {(node, branch) => <ThreadRow node={node} branch={branch} ownerBotId={ownerBotId} menu={menu} />}
+      {(node, branch) => <ThreadRow node={node} branch={branch} named={!unnamedBotIds.includes(node.botId)} menu={menu} />}
     </FoldTree>
   );
 }

@@ -117,7 +117,7 @@ export function BotConversations({ bot }: { bot: Bot }) {
     <div role="listitem" key={task.threadId} data-conversation={task.threadId}>
       <SidebarThreadRow panel preview={preview(task.threadId)} task={task} ownerId={bot.id} current={task.threadId === bot.threadId}
         folders={bot.projects} now={stampClock(threadRecency(task), now)} locale={activeLocale()} onSelect={select} {...actions} />
-      <ChildThreads parents={[task.threadId]} level={task.threadId} ownerBotId={bot.id} />
+      <ChildThreads parents={[task.threadId]} level={task.threadId} unnamedBotIds={[bot.id]} />
     </div>
   );
 

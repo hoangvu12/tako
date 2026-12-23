@@ -34,7 +34,7 @@ function BranchLines({ row }: { row: FoldRow<unknown> }) {
   return <>
     {row.through.map((level) => <span key={level} aria-hidden="true" className={cn(BRANCH_LINE, "inset-y-0 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(level) }} />)}
     {elbow && <span aria-hidden="true" className={cn(BRANCH_LINE, "top-0 h-1/2 rounded-es-md border-b-[0.5px] border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth), width: ELBOW_REACH }} />}
-    {elbow && !row.lastOfLevel && <span aria-hidden="true" className={cn(BRANCH_LINE, "inset-y-0 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth) }} />}
+    {elbow && !row.lastOfLevel && <span aria-hidden="true" className={cn(BRANCH_LINE, "bottom-0 top-1/2 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth) }} />}
   </>;
 }
 

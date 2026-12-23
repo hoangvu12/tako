@@ -84,10 +84,10 @@ describe("child threads", () => {
     expect(host.querySelectorAll('[data-conversation="plan"] [data-child-thread]')).toHaveLength(2);
   });
 
-  it("gives every other bot one row, newest first, whatever number of conversations the two had, and nests their subagents under it", () => {
+  it("gives every other bot one row, newest first, whatever number of conversations the two had, and nests their subagents under it without saying the name again", () => {
     show(createElement(BotDmsCard, { bot: helper }));
     expect([...host.querySelectorAll("[data-bot-dm]")].map((row) => row.getAttribute("data-bot-dm"))).toEqual(["bo", "ada"]);
-    expect([...host.querySelectorAll('[data-fold-tree="dm:ada"] [data-child-thread]')].map((row) => row.textContent)).toEqual(["Find picturesAda"]);
+    expect([...host.querySelectorAll('[data-fold-tree="dm:ada"] [data-child-thread]')].map((row) => row.textContent)).toEqual(["Find pictures"]);
     expect(host.querySelector("[data-child-thread=ada-work], [data-child-thread=ada-older]")).toBeNull();
     show(createElement(ConversationsCard, { bot: helper }));
     expect(host.querySelector("[data-child-thread=ada-work], [data-child-thread=bo-work]")).toBeNull();
