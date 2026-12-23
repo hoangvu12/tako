@@ -115,7 +115,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
     })),
   ];
   const share = shareRows.filter((entry): entry is Entry => entry !== null);
-  const more: Entry[] = items.filter((item) => item.key in MORE_ICON).map((item) => {
+  const more: Entry[] = items.filter((item) => item.key in MORE_ICON && !(item.key === "usage" && phoneApp())).map((item) => {
     const usageText = item.key === "usage" ? trailingText("usage") : undefined;
     return {
       key: item.key,
