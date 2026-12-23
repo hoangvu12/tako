@@ -28,7 +28,7 @@ export const KEEP_PHRASES: readonly string[] = [
   "Cloudflare Workers AI", "OpenCode Zen, Go", "OpenCode Zen and Go", "DeepSeek Harness", "Grok Imagine", "Grok Bot", "Muse Wonder", "Wispr Flow",
   "Cua Driver", "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
   "1Password", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
-  "Settings › Phone", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A",
+  "Settings › Phone", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
 ];
 
 /** whole strings left alone: the remote desktop's key caps, drawn as keys, and the viewer's line that starts with noVNC's own name */
@@ -84,7 +84,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "vpsLink\\.yourServer", "mobile\\.connection\\.your(Cloud|Computer)", "mobile\\.entry\\.legalAnd", "signIn\\.legal\\.(and|after)", "remote\\.client\\.fallbackName", "remote\\.time\\.justNow", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",
   "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "browser\\.panel\\.tab", "cloudBuy\\.team\\.unnamed", "bring\\.topic\\w+", "cloudTrial\\.yourPlan",
   "room\\.(hint|responder)\\.leadFallback", "call\\.questionOptions", "inbox\\.recommendedInline", "activity\\.(approvalIn|to)", "files\\.countMore", "voice\\.provider",
-  "botMove\\.memory", "storage\\.total\\.(where|measuring)", "teamShare\\.skip\\.\\w+", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
+  "botMove\\.memory", "storage\\.total\\.(where|everywhere|measuring)", "teamShare\\.skip\\.\\w+", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+", "automations\\.app\\.(from|about|labeled|mentioning|in)", "cloudSetup\\.ready\\.(today|tomorrow)",
   "connectApps\\.account\\.fallback", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",

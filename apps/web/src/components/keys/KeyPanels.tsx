@@ -1,13 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, TriangleAlert } from "../../icons";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { putConfig } from "@/lib/sealed-send";
 import { Switch } from "../SettingsPrimitives";
-import { smallButtonCls } from "../ui/GrokDialog";
-import type { KeyEntry } from "./key-catalog";
-import { KEY_FIELD, KeyMarkIcon, KeyPlainRow } from "./KeyRow";
+import { fieldLabelCls } from "../ui/GrokDialog";
+import { SteadyLabel } from "../ui/SteadyLabel";
+import { KEY_FIELD, KEY_TEXT } from "./KeyRow";
 import { cleanKey, looksLikeKey } from "./key-save";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -53,13 +53,13 @@ export function OpenCodeProviderKeys() {
 
   return (
     <div data-opencode-provider-keys className="flex flex-col gap-2">
-      <p className="text-[12px] leading-4 text-ink-secondary">
+      <p className="px-2.5 text-[12px] leading-4 text-ink-secondary">
         {t("settings.w6b.opencode.providersHint").split("{command}").flatMap((part, index) =>
           index === 0 ? [part] : [<code key={index} className="font-mono">opencode auth login</code>, part])}
       </p>
       {names.map((saved) => (
         <div key={saved} data-opencode-provider-key={saved} className="flex flex-wrap items-center gap-2">
-          <span className={cn(KEY_FIELD, "block flex-1 truncate text-ink")}>{saved}</span>
+          <span className={cn(KEY_TEXT, "text-ink")}>{saved}</span>
           <button
             type="button"
             onClick={() => remove(saved)}
@@ -67,7 +67,7 @@ export function OpenCodeProviderKeys() {
             aria-label={t("keys.opencode.otherProviders.removeAria", { name: saved })}
             className="ui-button shrink-0"
           >
-            {removing === saved ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("keys.row.remove")}
+            <SteadyLabel words={[t("keys.row.remove")]}>{removing === saved ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("keys.row.remove")}</SteadyLabel>
           </button>
         </div>
       ))}
@@ -96,10 +96,10 @@ export function OpenCodeProviderKeys() {
           className={cn(KEY_FIELD, "w-auto min-w-[min(100%,10rem)] flex-1")}
         />
         <button type="button" onClick={add} disabled={busy || !name.trim() || !key.trim()} className="ui-button ui-button-primary shrink-0">
-          {adding ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save")}
+          <SteadyLabel words={[t("common.save")]}>{adding ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save")}</SteadyLabel>
         </button>
       </div>
-      {error && <div role="alert" className="text-[12px] leading-4 text-danger">{error}</div>}
+      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
   );
 }
@@ -121,7 +121,7 @@ export function AnthropicEveryClaudeBot() {
   };
   return (
     <div data-anthropic-every-claude-bot className="flex flex-col gap-1.5">
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3 px-2.5">
         <div className="min-w-0 flex-1">
           <div className="text-[13px] leading-[18px] text-ink">{t("keys.anthropic.everyBot")}</div>
           <div className="text-[12px] leading-4 text-ink-secondary">{on ? t("keys.anthropic.everyBotOn") : t("keys.anthropic.everyBotOff")}</div>
@@ -129,28 +129,13 @@ export function AnthropicEveryClaudeBot() {
         <Switch checked={on} disabled={saving} onClick={toggle} aria-label={t("keys.anthropic.everyBot")} />
       </div>
       {on && (
-        <p className="flex gap-1.5 text-[12px] leading-4 text-warning">
+        <p className="flex gap-1.5 px-2.5 text-[12px] leading-4 text-warning">
           <TriangleAlert size={13} className="mt-px shrink-0" aria-hidden="true" />
           <span>{t("keys.anthropic.warning")}</span>
         </p>
       )}
-      {error && <div role="alert" className="text-[12px] leading-4 text-danger">{error}</div>}
+      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
-  );
-}
-
-export function VpsRow({ entry }: { entry: KeyEntry }) {
-  const { state, dispatch } = useStore();
-  const titleId = useId();
-  const savedAlias = state.config?.vps?.sshAlias ?? "";
-  const configured = state.config?.vps?.configured === true;
-  const name = t(entry.labelKey);
-  const action = configured ? t("keys.row.open") : t("keys.row.setUp");
-  return (
-    <KeyPlainRow data-key-row={entry.id} titleId={titleId} mark={<KeyMarkIcon entry={entry} />} title={name}
-      hint={configured ? t("keys.connected") : t("keys.row.notConnected")} value={configured ? savedAlias : undefined}
-      actions={<button type="button" data-key-open="" className={smallButtonCls} aria-label={`${action}: ${name}`}
-        onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "computer" })}>{action}</button>} />
   );
 }
 
@@ -176,8 +161,8 @@ export function OpenAiCompatUrl() {
   };
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="text-[13px] leading-[18px] text-ink">{t("keys.openaiCompat.url")}</div>
+    <div className="flex flex-col gap-1">
+      <div className={fieldLabelCls}>{t("keys.openaiCompat.url")}</div>
       <div className="relative">
         <input
           type="url"
@@ -192,8 +177,8 @@ export function OpenAiCompatUrl() {
         />
         {saving && <Loader2 size={13} aria-hidden="true" className="absolute right-2.5 top-1/2 -translate-y-1/2 animate-spin text-ink-secondary" />}
       </div>
-      <p className="text-[12px] leading-4 text-ink-secondary">{t("keys.openaiCompat.urlHint")}</p>
-      {error && <div role="alert" className="text-[12px] leading-4 text-danger">{error}</div>}
+      <p className="px-2.5 text-[12px] leading-4 text-ink-secondary">{t("keys.openaiCompat.urlHint")}</p>
+      {error && <div role="alert" className="px-2.5 text-[12px] leading-4 text-danger">{error}</div>}
     </div>
   );
 }

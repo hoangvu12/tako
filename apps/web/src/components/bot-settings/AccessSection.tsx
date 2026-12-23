@@ -12,7 +12,9 @@ import { placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../../../packages/shared/thread-folder";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
+import { Card, NoteRow, pillCls, rowCls } from "../ListRows";
 import { Switch } from "../SettingsPrimitives";
+import { textAreaCls } from "../ui/GrokDialog";
 import { ProposalStatus } from "./ProposalStatus";
 import { ToolSelectionCard } from "./ToolSelectionCard";
 import { BotApiCard } from "./BotApiCard";
@@ -305,43 +307,34 @@ export function VpsAliasField({ bot }: { bot: Bot }) {
   };
   const value = draft ?? bot.vpsAlias ?? "";
   return (
-    <div className="mt-3 rounded-lg bg-inset p-3">
-      <div className="text-[13px] text-ink">{t("botAccess.cloud.server")}</div>
-      <div className="mt-0.5 text-[12px] text-ink-secondary">
-        {defaultAlias
-          ? t("botAccess.cloud.serverDefault", { alias: defaultAlias })
-          : t("botAccess.cloud.serverNoDefault")}
-      </div>
-      <form
-        className="mt-2 flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(value.trim() || null);
-        }}
-      >
-        <input
-          className={cn(inputCls, "font-mono text-[13px]")}
-          placeholder={defaultAlias || t("botAccess.cloud.serverPlaceholder")}
-          value={value}
-          aria-label={t("botAccess.cloud.server")}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <button
-          type="submit"
-          disabled={saving || draft === null}
-          className="shrink-0 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50"
+    <Card
+      label={t("botAccess.cloud.server")}
+      footnote={defaultAlias ? t("botAccess.cloud.serverDefault", { alias: defaultAlias }) : t("botAccess.cloud.serverNoDefault")}
+    >
+      <div className={rowCls}>
+        <form
+          className="flex min-w-0 flex-1 items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(value.trim() || null);
+          }}
         >
-          {t("botAccess.cloud.serverSave")}
-        </button>
-      </form>
-      {error && <div className="mt-2 text-[12px] text-danger">{error}</div>}
-      {notice && <div role="status" className="mt-2 break-words text-[12px] text-ink-secondary">{notice}</div>}
-    </div>
+          <input
+            className={cn(textAreaCls, "min-w-0 flex-1 border-0 bg-transparent px-0 font-mono focus:border-0!")}
+            placeholder={defaultAlias || t("botAccess.cloud.serverPlaceholder")}
+            value={value}
+            aria-label={t("botAccess.cloud.server")}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button type="submit" disabled={saving || draft === null} className={pillCls}>{t("botAccess.cloud.serverSave")}</button>
+        </form>
+      </div>
+      {error && <NoteRow tone="danger">{error}</NoteRow>}
+      {notice && <div role="status" className={cn(rowCls, "text-[13px] leading-[18px] text-ink-secondary [overflow-wrap:anywhere]")}>{notice}</div>}
+    </Card>
   );
 }
 
-/** A saved bot's own server, offered wherever the person picks where it works: before any server is named the cloud row
- * cannot be chosen, so the field shows whatever the bot's place is. */
 export function BotServerField({ bot }: { bot: Bot }) {
   const { draft } = useBotEditor();
   if (draft || bot.yourAccess === "view") return null;

@@ -13,7 +13,7 @@ import { DesktopContext, useDesktopCapabilities } from "./DesktopCapabilities";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { Toast } from "./ui/Toast";
 
-const SETTINGS_OF_A_DEVICE: ReadonlySet<string | undefined> = new Set([undefined, "connections", "computer", "skills", "desktopWorkspaces"]);
+const SETTINGS_OF_A_DEVICE: ReadonlySet<string | undefined> = new Set([undefined, "connections", "ownServer", "computer", "skills", "desktopWorkspaces"]);
 
 function opensDeviceSettings(action: Action): boolean {
   if (action.type === "togglePlugins") return action.open === true;

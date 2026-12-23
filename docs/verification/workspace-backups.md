@@ -2,7 +2,7 @@
 
 ## User path
 
-Settings → Backups → **Export full backup** → password and confirmation →
+Settings → Advanced → Backups → **Export full backup** → password and confirmation →
 encrypted `.duskbackup` download. Import uses a native file input, password,
 validated preview and an explicit **REPLACE** confirmation. It is replacement,
 not an additive team import. Click **Restart and restore** on the local desktop

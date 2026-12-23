@@ -439,7 +439,6 @@ const bridge = {
   exportDiagnostics: () => ipcRenderer.invoke("desktop:export-diagnostics"),
   trail: {
     write: (events) => { if (Array.isArray(events) && events.length) ipcRenderer.send("trail:write", events.slice(0, 200)); },
-    exportUsageLog: () => ipcRenderer.invoke("trail:export"),
   },
   saveFile: (filePath) => invokeWithPlainError("desktop:save-file", filePath),
   revealInFolder: (filePath) => ipcRenderer.invoke("desktop:reveal-file", filePath),

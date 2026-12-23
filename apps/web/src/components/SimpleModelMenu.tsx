@@ -29,8 +29,8 @@ export interface SimpleMenuActions {
   onToggleStar?: (key: string) => void;
   onFollowBot: () => void;
   onToggle: (instance: InstanceInfo) => void;
-  /** Connects a provider that needs its sign-in again. */
-  onSetUp: (instance: InstanceInfo) => void;
+  /** Connects a provider that needs its sign-in again; left out where that can't be done from here. */
+  onSetUp?: (instance: InstanceInfo) => void;
   /** a disconnected AI's Reconnect; none for someone who can't connect AIs here */
   onReconnect?: (instance: InstanceInfo) => void;
   onCheckAgain: (instance: InstanceInfo) => void;
@@ -179,8 +179,8 @@ function GroupBody({ group, props, reorderable }: { group: MenuGroup; props: Sim
               <span className="min-w-0 flex-1 truncate">{t("model.lookingLocal")}</span>
             </div>
           )}
-          {body.signInForOwn && (
-            <button type="button" data-menu-row data-simple-sign-in tabIndex={-1} onClick={() => props.onSetUp(instance)} className={MENU_ROW}>
+          {body.signInForOwn && props.onSetUp && (
+            <button type="button" data-menu-row data-simple-sign-in tabIndex={-1} onClick={() => props.onSetUp!(instance)} className={MENU_ROW}>
               <Gutter><LogIn size={16} strokeWidth={MENU_STROKE} className={MENU_ICON} aria-hidden="true" /></Gutter>
               <span className="min-w-0 flex-1 truncate">{t("model.simple.signInForOwn", { name: group.provider })}</span>
               <Forward />
@@ -319,7 +319,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
               title={current.title}
               onClick={() => {
                 const setUp = current.warning && current.instance && !current.blocked ? current.instance : undefined;
-                if (setUp) props.onSetUp(setUp);
+                if (setUp && props.onSetUp) props.onSetUp(setUp);
                 else props.onPickCurrent();
               }}
               className={cn(SIMPLE_MENU_ROW, onRow && "pr-[104px]")}

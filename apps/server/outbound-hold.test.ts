@@ -186,7 +186,7 @@ describe("Full access with no sending rule of its own", () => {
   it("sends 25 a day without a card and refuses the 26th, sending nothing", async () => {
     const held = setup(bot(undefined));
     for (let sent = 0; sent < 25; sent++) await expect(send(held)).resolves.toEqual({ ok: true, approved: false });
-    await expect(send(held)).resolves.toEqual({ ok: false, text: expect.stringMatching(/did not send this\. Scout has reached its daily limit of 25 outbound actions at Full access\. Tell the user it was not sent/) });
+    await expect(send(held)).resolves.toEqual({ ok: false, text: expect.stringMatching(/did not send this\. Scout has reached its daily limit of 25 outbound actions at “Just do it”\. Tell the user it was not sent/) });
     expect(held.appended, "never a card").toEqual([]);
     expect(held.notified).toEqual([]);
     expect(held.outboundRequests.pending("t1")).toEqual([]);

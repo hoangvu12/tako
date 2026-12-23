@@ -25,7 +25,7 @@ export interface DelegatedLevelDeps {
   handsNoLevel: (threadId: string) => boolean;
 }
 
-const NAMES: Partial<Record<ApprovalMode, string>> = { edits: "Auto-accept edits", auto: "Approve for me", full: "Full access" };
+const NAMES: Partial<Record<ApprovalMode, string>> = { edits: "Auto-accept edits", auto: "Decide for me", full: "Just do it" };
 const MAX_HOPS = 32;
 
 export function createDelegatedLevel(deps: DelegatedLevelDeps) {

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Settings > General's Talking style: the first run's choice, casual, warm (until another is picked) or native.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -42,7 +41,7 @@ describe("the Talking style row", () => {
     await show();
     expect(host.textContent).toContain("Talking style");
     expect(select().getAttribute("aria-label")).toBe("Talking style");
-    expect([...select().options].map((option) => [option.value, option.textContent])).toEqual([["casual", "Casual"], ["warm", "Warm"], ["native", "Native"]]);
+    expect([...select().options].map((option) => [option.value, option.textContent])).toEqual([["casual", "Casual"], ["warm", "Warm"], ["native", "Plain"]]);
     expect(select().value).toBe("warm");
   });
 
@@ -73,7 +72,7 @@ describe("the Talking style row", () => {
     const { configStatusFromFrame } = await import("@/state/config-status");
     f.dispatch.mockImplementation((action: { config: object }) => { f.config = action.config; });
     await show();
-    expect([...select().options].map((option) => option.textContent)).toEqual(["Informal", "Cercano", "Nativo"]);
+    expect([...select().options].map((option) => option.textContent)).toEqual(["Informal", "Cercano", "Sencillo"]);
     await act(async () => {
       select().value = "native";
       select().dispatchEvent(new Event("change", { bubbles: true }));

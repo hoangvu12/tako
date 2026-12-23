@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useSettledReveal } from "./settled-reveal";
 import { cn } from "@/lib/cn";
 import { AnimatePresence } from "motion/react";
@@ -9,7 +9,7 @@ import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
-import { builtInBrowserEnabled } from "@/lib/feature-flags";
+import { builtInBrowserOffered, phoneAppEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { resolveSkin } from "@/lib/skins";
 import { setDressUp, useDressUp } from "@/lib/halloween-dress";
@@ -21,21 +21,17 @@ import { WhatsNewDialog } from "./WhatsNewDialog";
 import { AdminOnly } from "./AdminOnly";
 import { AmbientRows } from "./AmbientSettingsRows";
 import { BotDefaultsRows } from "./SettingsBots";
-import { ActivitySection } from "./ActivitySection";
 import { AdvancedSwitches } from "./AdvancedSettings";
 import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
-import { AttachmentStorageSettings } from "./AttachmentStorageSettings";
-import { AccessOverview } from "./bot-access/AccessOverview";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
-import { DiagnosticsRow } from "./DiagnosticsRow";
-import { UsageLogRow } from "./UsageLogRow";
-import { EnginesSettings, enginePageOf } from "./EnginesSettings";
+import { SaveLogsRow } from "./SaveLogsRow";
+import { EnginesSettings } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
-import { LocalComputerSection } from "./LocalComputerSection";
-import { ADD_PLACE_PAGE, CLOUD_SETUP_PAGE, PHONE_ADVANCED_PAGE, PRIVATE_SETUP_PAGE } from "./settings-page-ids";
-import { AddPlacePage, isAddPlacePage } from "./AddPlaceSettings";
-import { CloudDesktopKeys } from "./keys/KeysPage";
+import { KeepAwakeGroup } from "./KeepAwakeGroup";
+import { MacLocalControl } from "./MacLocalControl";
+import { PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
+import { AddOwnServerPage } from "./AddPlaceSettings";
 import { WorkspacesGroup } from "./WorkspacesSettings";
 import { DevicesGroup } from "./DevicesSettings";
 import { HomeGroup } from "./HomeSettings";
@@ -46,43 +42,37 @@ import { McpServersPanel } from "./McpServersPanel";
 import { NotificationRows } from "./NotificationSettingsRows";
 import { OpenAtLoginRow } from "./OpenAtLoginRow";
 import { AppMenuEntryRow } from "./AppMenuEntryRow";
-import { PlanUsageSummary } from "./PlanUsage";
 import { BatteryCard } from "./usage/BatteryCard";
 import { ProviderSummary } from "./usage/ProviderSummary";
 import { UsageDisplayRow } from "./usage/UsageDisplayRow";
 import { UsageGraph } from "./usage/UsageGraph";
-import { ProfileAvatar, ProfileFields } from "./ProfileSettings";
-import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
-import { RoutineWakeRow } from "./routines/RoutineWakeRow";
-import { Card as RowsCard, FormDialog, ItemRow, NavRow, SwitchRow, useSubPage } from "./ListRows";
+import { ProfileDialog } from "./ProfileSettings";
+import { SettingRow, SettingsFold, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
+import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsSelect } from "./SettingsSelect";
-import { personFace, useServerUpdateItem } from "./SidebarProfileMenu";
+import { personFace, ProfileFace, profileInitials, useServerUpdateItem } from "./SidebarProfileMenu";
 import { TalkShortcutRow } from "./TalkShortcutRow";
 import { ThemeRow, useSkinChoice } from "./ThemeRow";
 import { UsageSection } from "./UsageSection";
 import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
 import { ModelDirectory } from "./models/ModelDirectory";
-import { AiCards } from "./onboarding/AiCards";
+import { OwnServerPage } from "./models/OwnServerPage";
 import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
 import {
   BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, SuggestionsRow, TalkingStyleRow,
 } from "./AppSettingsRows";
 
 export type Has = (id: AppSettingsSection) => boolean;
-/** `desktopPairing` is this server's code for another computer, shown under Computer while the phone page (where it
- * otherwise lives, beside the phone's ways) is hidden. */
-export type RemoteAccessCards = Record<"client" | "pairing" | "companion", ReactNode> & { desktopPairing?: ReactNode; elsewhere?: ReactNode };
-export type Disclose = (id: string) => { id: string; open: boolean; onToggle: () => void };
+export type RemoteAccessCards = Record<"client" | "phones" | "elsewhere", ReactNode>;
 
 /** The pages a pane's rows open, by the section a deep link names: a link to one lands on that page. */
 export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; title: LocaleKey }>> = {
   import: { id: "import", title: "settings.import.rowTitle" },
   remote: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
   desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
-  botAccess: { id: "botAccess", title: "settings.section.botAccess" },
-  activity: { id: "activity", title: "settings.section.activity" },
   connections: { id: "keys", title: "settings.section.connections" },
-  backups: { id: "backups", title: "settings.section.backups" },
+  companies: { id: "companies", title: "models.directory.title" },
+  ownServer: { id: "own-server", title: "settings.simple.ai.custom" },
 };
 
 /** A row that opens one of its pane's pages. */
@@ -97,12 +87,11 @@ export function AccountRows() {
   const profile = state.config?.profile;
   const name = profile?.name?.trim() ?? "";
   const email = profile?.email?.trim() ?? "";
-  const face = profile?.accountFace ? personFace(profile) : null;
   return (
     <>
       <button type="button" data-settings-account="" data-settings-open="profile" onClick={() => setEditing(true)}
         className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-        <ProfileAvatar small profile={{ ...profile, name, email }} face={face} />
+        <ProfileFace face={personFace(profile)} initials={profileInitials(profile)} size={28} />
         <div className="min-w-0 flex-1 text-start">
           <div data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{name || t("settings.simple.account.noName")}</div>
           {email && <div data-row-hint="" className="truncate text-[12px] leading-4 text-ink-secondary">{email}</div>}
@@ -110,11 +99,7 @@ export function AccountRows() {
         <span data-panel-value="" className="shrink-0 text-[13px] leading-[18px] text-ink-secondary">{t(name ? "settings.simple.account.edit" : "settings.simple.account.add")}</span>
         <ChevronRight size={14} aria-hidden="true" className="-mr-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
       </button>
-      <AnimatePresence>{editing && (
-        <FormDialog key="profile" data-panel-modal="profile" title={t("settings.w6.group.aboutYou")} width={460} onClose={() => setEditing(false)}>
-          <div data-settings-look="simple" className="-mx-2 flex flex-col"><ProfileFields face={face} /></div>
-        </FormDialog>
-      )}</AnimatePresence>
+      <AnimatePresence>{editing && <ProfileDialog key="profile" onClose={() => setEditing(false)} />}</AnimatePresence>
     </>
   );
 }
@@ -162,16 +147,23 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
           </SettingsRows>
         </SettingsGroup>
       )}
-      <SettingsGroup label={tPreferred("settings.docs.look", "settings.section.appearance")} block="appearance" footnote={t("settings.docs.followsYou")}>
+      <SettingsGroup label={tPreferred("settings.docs.look", "settings.section.appearance")} block="appearance">
         <SettingsRows>
           <ThemeRow />
           <DressUpRow />
           <AccentRow />
-          <TalkingStyleRow />
           <LanguageRow simple />
           <BotOrderRow />
           <NeedsYouTopRow />
           <AmbientRows />
+        </SettingsRows>
+      </SettingsGroup>
+      <SettingsGroup label={t("settings.docs.botsBehave")} block="bots-behave">
+        <SettingsRows>
+          <TalkingStyleRow />
+          {!remoteActive && <QuickUpdatesRow />}
+          {!remoteActive && <CompactIdleChatsRow />}
+          <SuggestionsRow />
         </SettingsRows>
       </SettingsGroup>
       {!remoteActive && (
@@ -180,39 +172,22 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
             <TalkShortcutRow />
             <SendKeyRow simple />
             <FollowUpRow simple />
-            <QuickUpdatesRow />
-            <CompactIdleChatsRow />
+          </SettingsRows>
+        </SettingsGroup>
+      )}
+      <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
+        <SettingsRows><NotificationRows /></SettingsRows>
+      </SettingsGroup>
+      {!remoteActive && (
+        <SettingsGroup label={t("rail.thisComputer")} block="this-computer">
+          <SettingsRows>
             <OpenAtLoginRow simple />
             <AppMenuEntryRow />
           </SettingsRows>
         </SettingsGroup>
       )}
-      <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
-        <SettingsRows><NotificationRows /><SuggestionsRow /></SettingsRows>
-      </SettingsGroup>
       {!lead && bring}
     </>
-  );
-}
-
-/** The rarely needed rows, folded away under a quiet "advanced" line at the end of a pane. */
-export function AdvancedFold({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section data-settings-block="advanced-fold" className="flex flex-col">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} data-settings-fold=""
-        className="group flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-start outline-none hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-        <span className="min-w-0 flex-1">
-          <span data-row-title="" className="block text-ink">{t("settings.docs.advanced")}</span>
-          <span data-row-hint="" className="block text-ink-secondary">{t("settings.docs.advancedHint")}</span>
-        </span>
-        <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary transition-[rotate] duration-240 ease-(--dusk-ease-out) group-aria-expanded:rotate-90 motion-reduce:transition-none rtl:-scale-x-100" />
-      </button>
-      {/* the rows open as Connect apps' folds do: the height and a fade together, so the pane never jumps */}
-      <div className="settings-fold" data-open={open ? "" : undefined} inert={!open}>
-        <div id={id} className="flex flex-col gap-6 pt-1.5">{children}</div>
-      </div>
-    </section>
   );
 }
 
@@ -231,9 +206,7 @@ export function TextingPane({ has, remoteAccess }: { has: Has; remoteAccess: Rem
   const { at } = useSubPage();
   const advanced = at === PHONE_ADVANCED_PAGE;
   if (!advanced && !has("companion")) return null;
-  // one tree for the pane and its Advanced page: going there and back keeps the code, the phones and their reads as they
-  // are, so the pane never loads (and moves) again
-  return <PhonePaneBody advanced={advanced}><div hidden={advanced} className={advanced ? undefined : "contents"}>{remoteAccess.pairing}</div>{remoteAccess.companion}</PhonePaneBody>;
+  return <PhonePaneBody advanced={advanced}>{remoteAccess.phones}</PhonePaneBody>;
 }
 
 /** The phone pane's parts (the code, the phones, the computer's own link) each load on their own: the pane shows once
@@ -248,27 +221,25 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const sub = useSubPage();
   const { at } = sub;
   const [more, setMore] = useState(false);
-  const browserOn = builtInBrowserEnabled(useStore().state.config);
-  if (at === "computers" || at === PRIVATE_SETUP_PAGE) return <div data-settings-block="computer" className="flex flex-col gap-5"><AdminOnly><LocalComputerSection /></AdminOnly></div>;
-  if (at === CLOUD_SETUP_PAGE) return <AdminOnly><CloudDesktopKeys /></AdminOnly>;
-  if (isAddPlacePage(at)) return <AddPlacePage />;
+  const browserOffered = builtInBrowserOffered(useStore().state.config);
+  if (at === PLACE_SERVER_PAGE) return <AddOwnServerPage />;
   if (at === "elsewhere") return <div data-settings-block="remote" className="flex flex-col gap-5">{remoteAccess.elsewhere}</div>;
   const elsewhere = has("companion") || has("desktopWorkspaces");
   return (
     <>
-      <WorkspacesGroup onAdd={() => sub.open(ADD_PLACE_PAGE, t("placeSetup.title"))} />
+      {remoteAccess.client ?? <WorkspacesGroup onAdd={() => sub.open(PLACE_SERVER_PAGE, t("placeSetup.server"))} />}
       <DevicesGroup />
       <HomeGroup />
       <ComputersGroup />
-      <AdvancedFold open={more} onToggle={() => setMore(!more)}>
-        {has("computer") && (
+      <SettingsFold title={t("settings.docs.advanced")} hint={t("settings.docs.advancedHint")} open={more} onToggle={() => setMore(!more)}>
+        {has("computer") && elsewhere && (
           <SettingsRows>
-            <PageRow page="computers" title={t("settings.rows.desktops")} hint={t("settings.hint.desktops")} />
-            {elsewhere && <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />}
+            <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />
           </SettingsRows>
         )}
-        <RoutineWakeRow />
-        {has("computer") && browserOn && (
+        <KeepAwakeGroup phones={phoneAppEnabled() && !remoteAccess.client} />
+        {has("computer") && <AdminOnly><MacLocalControl /></AdminOnly>}
+        {has("computer") && browserOffered && (
           <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
             <SettingsRows>
               <BuiltInBrowserRow />
@@ -276,20 +247,8 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
             </SettingsRows>
           </SettingsGroup>
         )}
-      </AdvancedFold>
+      </SettingsFold>
     </>
-  );
-}
-
-export function PermissionsPane({ has }: { has: Has }) {
-  const { at } = useSubPage();
-  if (at === "botAccess") return <div data-settings-block="botAccess" className="contents"><AccessOverview /></div>;
-  if (at === "activity") return <div data-settings-block="activity" className="contents"><ActivitySection /></div>;
-  return (
-    <RowsCard label={tPreferred("settings.docs.permissions", "settings.section.botAccess")} data-settings-block="permissions">
-      {has("botAccess") && <PageRow page="botAccess" title={t("settings.section.botAccess")} hint={t("settings.hint.botAccess")} />}
-      {has("activity") && <PageRow page="activity" title={t("settings.section.activity")} hint={t("settings.hint.activity")} />}
-    </RowsCard>
   );
 }
 
@@ -336,8 +295,6 @@ export function WhatsNewRow() {
 }
 
 export function UpdatesPane() {
-  const { at } = useSubPage();
-  if (at === "diagnostics") return <SettingsRows><DiagnosticsRow simple /><UsageLogRow /></SettingsRows>;
   return (
     <>
       <SettingsGroup label={t("settings.grok.group.version")} block="updates">
@@ -358,7 +315,7 @@ function HelpGroup() {
     <RowsCard label={t("settings.w6.group.help")} data-settings-block="about">
       <NavRow data-settings-open="about" title={t("settings.advanced.about.about")} onClick={() => setAbout(true)} />
       <NavRow data-settings-open="shortcuts" title={t("settings.advanced.about.shortcuts")} onClick={() => setShortcuts(true)} />
-      <PageRow data-settings-open="diagnostics" page="diagnostics" title={t("settings.diagnostics.title")} hint={t("settings.hint.diagnostics")} />
+      <SaveLogsRow />
       <AboutDialog open={about} onClose={() => setAbout(false)} />
       <KeyboardShortcutsModal open={shortcuts} onClose={() => setShortcuts(false)} />
     </RowsCard>
@@ -369,14 +326,14 @@ export { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 
 const ADVANCED_TITLES: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.w6.apps.title",
-  data: "settings.w6.data.title",
+  backups: "settings.section.backups",
 };
 
 export const advancedTitle = (page: AdvancedPage) => t(ADVANCED_TITLES[page]);
 
 const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   apps: "settings.hint.appsPage",
-  data: "settings.hint.data",
+  backups: "settings.hint.backups",
 };
 
 /** The first screen of Advanced: its switches (off is normal mode), then the rarer pages and the archived bots while
@@ -384,6 +341,7 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
 export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly AdvancedPage[]; remoteActive: boolean; onOpen: (page: AdvancedPage) => void }) {
   const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archivedDone, setArchivedDone] = useState("");
   const archived = remoteActive ? [] : state.bots.filter((bot) => bot.hidden && !bot.movedTo);
   return (
     <>
@@ -392,9 +350,10 @@ export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly
         {ADVANCED_PAGES.filter((page) => pages.includes(page.id)).map((page) => (
           <NavRow key={page.id} data-settings-advanced={page.id} title={advancedTitle(page.id)} hint={t(ADVANCED_HINTS[page.id])} onClick={() => onOpen(page.id)} />
         ))}
-        {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => setArchivedOpen(true)} />}
+        {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => { setArchivedDone(""); setArchivedOpen(true); }} />}
+        {archivedDone && <NoteRow><span role="status">{archivedDone}</span></NoteRow>}
       </RowsCard>
-      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onDone={() => {}} />}
+      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onDone={setArchivedDone} />}
     </>
   );
 }
@@ -423,12 +382,7 @@ export function UsagePane({ has }: { has: Has }) {
   const limits = useEngineLimits().filter(reportsUsage);
   const showsFigures = limits.length > 0;
   if (at === "breakdown") {
-    return (
-      <div className="flex flex-col gap-5">
-        <AdminOnly note="settings.adminOnly.usage"><PlanUsageSummary /></AdminOnly>
-        {has("usage") && <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>}
-      </div>
-    );
+    return has("usage") && <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>;
   }
   return (
     <>
@@ -443,50 +397,27 @@ export function UsagePane({ has }: { has: Has }) {
   );
 }
 
-function DataPage({ has }: { has: Has }) {
-  const { at } = useSubPage();
-  if (at === "attachments") return <SettingsRows><AttachmentStorageSettings /></SettingsRows>;
-  if (at === "backups") return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
-  return (
-    <>
-      <SettingsGroup label={tPreferred("settings.docs.yourData", "settings.w6.data.title")} block="data">
-        <SettingsRows>
-          <PageRow page="attachments" title={t("settings.attachments.title")} hint={t("settings.hint.attachments")} />
-          {has("backups") && <PageRow page="backups" title={t("settings.section.backups")} hint={t("settings.hint.backups")} />}
-        </SettingsRows>
-      </SettingsGroup>
-    </>
-  );
-}
-
-/** Models' top: the same grid of popular AIs as the first run and the Connect an AI dialog; its link goes to the
- * directory just under it, and a connected AI's card to its accounts. */
-function ConnectAiCards() {
-  const { state } = useStore();
-  const { open } = useSubPage();
-  const toDirectory = () => {
-    const search = document.querySelector<HTMLInputElement>("[data-model-directory-search]");
-    search?.scrollIntoView({ block: "center" });
-    search?.focus({ preventScroll: true });
-  };
-  return (
-    <RowsCard label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
-      <div className="p-2"><AiCards tested={null} onMore={toDirectory}
-        onManage={(instance) => { const { page, title } = enginePageOf(state.instances, instance); open(page, title); }} /></div>
-    </RowsCard>
-  );
+function BackupsPage() {
+  return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
 }
 
 /** Model providers and their sign-ins and API keys: what every bot's model picker draws from. */
-export function ModelsPane({ has, disclose, connections }: { has: Has; disclose: Disclose; connections: ReactNode }) {
+export function ModelsPane({ has, connections }: { has: Has; connections: ReactNode }) {
   const { at } = useSubPage();
   if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly>{connections}</AdminOnly></div>;
-  if (at) return <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings simple more={disclose("ai-more")} /></AdminOnly></div>;
+  if (at === "companies") return <div data-settings-block="companies" className="contents"><AdminOnly><ModelDirectory ownServers={false} /></AdminOnly></div>;
+  if (at === "own-server") return <div data-settings-block="ownServer" className="contents"><AdminOnly><OwnServerPage /></AdminOnly></div>;
+  const engines = has("engines") && <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
+  if (at) return engines;
   return (
     <>
-      {has("engines") && <AdminOnly><ConnectAiCards /></AdminOnly>}
-      {has("engines") && <AdminOnly><ModelDirectory /></AdminOnly>}
-      {has("engines") && <div data-settings-block="engines" className="flex scroll-mt-4 flex-col gap-5"><AdminOnly><EnginesSettings simple more={disclose("ai-more")} /></AdminOnly></div>}
+      {engines}
+      {has("engines") && (
+        <RowsCard data-settings-block="more-models">
+          <PageRow page="companies" title={t("models.directory.title")} hint={t("models.directory.hint")} />
+          <PageRow page="own-server" title={t("settings.simple.ai.custom")} hint={t("settings.simple.ai.custom.hint")} />
+        </RowsCard>
+      )}
       {has("connections") && (
         <RowsCard label={t("settings.rows.more")} data-settings-block="models-more">
           <PageRow page="keys" title={t("settings.section.connections")} hint={t("settings.hint.keys")} />
@@ -497,14 +428,9 @@ export function ModelsPane({ has, disclose, connections }: { has: Has; disclose:
   );
 }
 
-export function AdvancedPageView({ page, has }: {
-  page: AdvancedPage;
-  has: Has;
-  /** kept for callers */
-  remoteActive?: boolean;
-}) {
+export function AdvancedPageView({ page }: { page: AdvancedPage }) {
   switch (page) {
     case "apps": return <AppsPage />;
-    case "data": return <DataPage has={has} />;
+    case "backups": return <BackupsPage />;
   }
 }

@@ -1,4 +1,6 @@
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";
 import type { LocaleKey } from "@/locales";
 
 export interface McpMessage {
@@ -44,15 +46,15 @@ export function withResultBudget<E extends { ok: false; error: McpMessage }>(
 export function McpResultBudgetField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="text-[12px] font-medium text-ink-secondary">{t("mcp.field.resultBudget")}</span>
+      <span className={cn(fieldLabelCls, "block")}>{t("mcp.field.resultBudget")}</span>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
         inputMode="numeric"
         placeholder="8000"
-        className="mt-1.5 w-full rounded-lg border border-transparent bg-raised px-3 py-2.5 text-[13px] text-ink outline-none focus:border-accent"
+        className={cn(textFieldCls, "mt-1")}
       />
-      <span className="mt-1.5 block text-[11px] text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
+      <span className="mt-1 block px-2.5 text-[12px] leading-4 text-ink-secondary">{t("mcp.resultBudgetHint")}</span>
     </label>
   );
 }

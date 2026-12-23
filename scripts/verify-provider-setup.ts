@@ -43,7 +43,6 @@ try {
   await command("open", preview.previewUrl);
   await command("wait", "--fn", "document.querySelector('[data-engine-card=kimi]') !== null");
   await command("set", "viewport", "390", "844");
-  await command("eval", "document.querySelector('[data-engine-card=kimi]').open = true");
   const check = () => command("find", "role", "button", "click", "--name", "Check again");
   assert.match(String(await evaluate("document.body.innerText")), /Set up Kimi/);
   offline = true;
@@ -54,8 +53,6 @@ try {
   engine.snapshot = { state: "available", authenticated: false, version: "fixture 1.0.0" };
   await check();
   await command("wait", "--fn", "document.body.innerText.includes('Sign in to Kimi')");
-  assert.match(String(await evaluate("document.body.innerText")), /Sign-in required/);
-  assert.equal(await evaluate("document.querySelector('[data-engine-card=kimi]').open"), true);
   assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
   const evidence = join(import.meta.dirname, "..", ".dusk-scratch", "provider-setup");
   mkdirSync(evidence, { recursive: true });
@@ -64,7 +61,6 @@ try {
   // Same action a person returning from Terminal causes. No page/app restart.
   await command("eval", "window.dispatchEvent(new Event('focus'))");
   await command("wait", "--fn", "document.body.innerText.includes('Ready to use')");
-  assert.equal(await evaluate("document.querySelector('[data-engine-card=kimi]').open"), true);
   const result = { ok: true, reads, transitions: ["missing", "refresh-failed", "installed-sign-in-required", "ready-on-focus"], console: await command("console"), logPath: fixture.info.logPath };
   writeFileSync(join(evidence, "result.json"), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result));

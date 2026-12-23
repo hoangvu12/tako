@@ -9,7 +9,8 @@ import { BAR_RANK, useChrome, useNativeBar, useSheetPushDepth } from "@/mobile/c
 import { useNativeTrail } from "@/mobile/native-push";
 import type { MobileChrome } from "@/mobile/platform";
 import { Icon } from "./Icon";
-import { DialogPane, fieldLabelCls, GrokDialog, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
+import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, rowButtonCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { SelectPill, type SelectPillOption } from "./ui/SelectPill";
 import { Toggle } from "./ui/Toggle";
 import { ArtState, type ArtName } from "./ui/Art";
@@ -19,7 +20,8 @@ import { useOffReason } from "./OfflineDevice";
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
    soft rounded pill on hover. Nothing else sits in a row; anything bigger opens a menu, a page or a small form. */
 
-export const rowCls = "flex min-h-[30px] items-center gap-2 rounded-lg px-2 py-1.5";
+export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
@@ -29,7 +31,7 @@ const valueCls = "min-w-0 max-w-[50%] shrink-0 truncate text-[13px] leading-[18p
 export const roundButtonCls = "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-edge bg-composer text-ink/[0.92] transition-[background-color,color] duration-[120ms] ease-[ease-out] hover:bg-linear-to-b hover:from-ink/[0.06] hover:to-ink/[0.06] aria-expanded:bg-linear-to-b aria-expanded:from-ink/[0.06] aria-expanded:to-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 /** The quiet 30px pill, and the ink one for the single action that commits. */
 export const pillCls = rowButtonCls;
-export const pillPrimaryCls = cn(rowButtonCls, "bg-ink text-app shadow-none enabled:hover:bg-[color-mix(in_srgb,var(--color-ink)_88.5%,var(--color-menu))] disabled:bg-ink/15 disabled:text-ink/30");
+export const pillPrimaryCls = rowPrimaryCls;
 
 export const sectionGapCls = (labelled: boolean) => (labelled ? "mt-[22px]" : "mt-3");
 
@@ -37,7 +39,7 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
   return (
     <div data-settings-group-head="" className="mb-2.5 flex min-h-[18px] items-center gap-3 px-3 text-[13px] leading-[18px] tracking-normal text-ink-secondary">
       <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
-        <h3 id={id} data-settings-heading="" className="m-0 min-w-0 truncate text-[13px] font-normal leading-[18px]">{children}</h3>
+        <h3 id={id} data-settings-heading="" className="m-0 min-w-0 text-[13px] font-normal leading-[18px]">{children}</h3>
         {action}
       </div>
     </div>
@@ -46,7 +48,7 @@ export function CardLabel({ children, action, id }: { children: ReactNode; actio
 
 export function LabelAction({ children, onClick, ...rest }: { children: ReactNode; onClick: () => void; disabled?: boolean; "aria-label"?: string; "data-panel-action"?: string; "data-panel-page"?: string }) {
   return (
-    <button type="button" {...rest} onClick={onClick} className="-my-px shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
+    <button type="button" {...rest} onClick={onClick} className="-my-px -me-1.5 shrink-0 rounded-md px-1.5 py-px text-[13px] leading-[18px] text-ink-secondary transition-colors duration-100 enabled:hover:bg-ink/[0.06] enabled:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50">
       {children}
     </button>
   );
@@ -88,7 +90,7 @@ export function Card({ label, action, anchor, footnote, className, children, ...
       <div data-panel-card-surface="" className="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge bg-composer p-1">
         {children}
       </div>
-      {footnote && <p data-settings-footnote="" className="mt-2 px-3 text-[12px] leading-4 tracking-[0.01em] text-ink-tertiary">{footnote}</p>}
+      {footnote && <p data-settings-footnote="" className="mt-2 px-3 text-[12px] leading-4 tracking-[0.015em] text-ink-tertiary">{footnote}</p>}
     </section>
   );
 }
@@ -105,11 +107,17 @@ export function PanelEmpty({ children, art, title, ...rest }: { children: ReactN
 
 export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn"; titleId?: string; hintId?: string }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 max-sm:basis-36">
       <div id={titleId} data-row-title="" className={cn(titleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
-      {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate")}>{hint}</div>}
+      {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate in-data-[settings-look=simple]:overflow-visible in-data-[settings-look=simple]:whitespace-normal")}>{hint}</div>}
     </div>
   );
+}
+
+export const rowEndCls = "ms-auto flex min-w-0 max-w-full items-center justify-end gap-x-[var(--row-gap,8px)] gap-y-2 empty:hidden max-sm:flex-wrap";
+
+export function RowMark({ children }: { children: ReactNode }) {
+  return <span className="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">{children}</span>;
 }
 
 export function RowIcon({ icon: Icon }: { icon: GlyphIcon }) {
@@ -126,11 +134,12 @@ function RowValue({ value, id }: { value?: ReactNode; id?: string }) {
 }
 
 /** A row that goes somewhere or does one thing: the name, its value, a chevron (or an out arrow for a web page). */
-export function NavRow({ title, hint, value, icon, onClick, drill = true, external = false, danger = false, disabled, tooltip, ...rest }: {
+export function NavRow({ title, hint, value, icon, leading, onClick, drill = true, external = false, danger = false, disabled, tooltip, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   value?: ReactNode;
   icon?: GlyphIcon;
+  leading?: ReactNode;
   onClick: () => void;
   drill?: boolean;
   external?: boolean;
@@ -162,6 +171,7 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, extern
       className={cn(rowCls, focusCls, "w-full cursor-pointer text-left enabled:hover:bg-ink/[0.035] enabled:active:bg-ink/[0.05] disabled:cursor-default disabled:opacity-45")}
     >
       {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} tone={danger ? "danger" : undefined} titleId={`${id}-title`} hintId={`${id}-hint`} />
       <RowValue value={value} id={`${id}-value`} />
       {external
@@ -172,11 +182,12 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, extern
 }
 
 /** A row that only shows something: the name and its value, or a control of its own on the right. */
-export function ItemRow({ title, hint, value, icon, tone, children, ...rest }: {
+export function ItemRow({ title, hint, value, icon, leading, tone, children, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
   value?: ReactNode;
   icon?: GlyphIcon;
+  leading?: ReactNode;
   tone?: "danger" | "warn";
   children?: ReactNode;
   onClick?: MouseEventHandler<HTMLDivElement>;
@@ -184,19 +195,60 @@ export function ItemRow({ title, hint, value, icon, tone, children, ...rest }: {
   "data-sheet-row"?: string;
 }) {
   return (
-    <div {...rest} className={rowCls}>
+    <div {...rest} className={cn(rowCls, "max-sm:flex-wrap")}>
       {icon && <RowIcon icon={icon} />}
+      {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} tone={tone} />
       <RowValue value={value} />
-      {children}
+      <div className={rowEndCls}>{children}</div>
     </div>
   );
 }
 
-/** A plain on/off: the name, and Grok's switch on the right (a bot's own colours when given). */
-export function SwitchRow({ title, hint, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
+export function OpenRow({ as: Row = "div", title, hint, value, leading, label, tooltip, onOpen, disabled, children, ...rest }: {
+  as?: "div" | "li";
   title: ReactNode;
   hint?: ReactNode;
+  value?: ReactNode;
+  leading?: ReactNode;
+  label?: string;
+  tooltip?: string;
+  onOpen?: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+  "data-login-row"?: string;
+  "data-login-detail"?: string;
+  "data-saved-secret"?: string;
+}) {
+  const id = useId();
+  const words = (
+    <>
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} titleId={`${id}-title`} hintId={`${id}-hint`} />
+    </>
+  );
+  const wordsCls = "flex min-w-0 flex-1 items-center gap-[inherit] text-start";
+  return (
+    <Row {...rest} className={cn(rowCls, "relative", onOpen && !disabled && "hover:bg-ink/[0.035]")}>
+      {onOpen ? (
+        <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
+          disabled={disabled} onClick={onOpen}
+          className={cn(wordsCls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>
+          {words}
+        </button>
+      ) : <div title={tooltip} className={wordsCls}>{words}</div>}
+      <RowValue value={value} />
+      <div className={cn(rowEndCls, "relative shrink-0")}>{children}</div>
+      {onOpen && <ChevronRight size={14} className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
+    </Row>
+  );
+}
+
+/** A plain on/off: the name, and Grok's switch on the right (a bot's own colours when given). */
+export function SwitchRow({ title, hint, icon, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
+  title: ReactNode;
+  hint?: ReactNode;
+  icon?: GlyphIcon;
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
@@ -209,6 +261,7 @@ export function SwitchRow({ title, hint, checked, onChange, disabled, tone, labe
 }) {
   return (
     <div {...rest} className={rowCls}>
+      {icon && <RowIcon icon={icon} />}
       <RowText title={title} hint={hint} />
       {extra}
       <Toggle
@@ -277,6 +330,7 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
   onClick: () => void;
   disabled?: boolean;
   role?: "checkbox" | "radio" | "option";
+  tabIndex?: number;
   "data-panel-choice"?: string;
   "data-sheet-row"?: string;
   "data-bot-id"?: string;
@@ -295,7 +349,7 @@ export function CheckRow({ title, hint, leading, checked, onClick, disabled, rol
     >
       {leading}
       <RowText title={title} hint={hint} />
-      <span className="flex w-3 shrink-0 justify-end text-ink">{checked && <Icon name="check" size={12} />}</span>
+      <span className="flex w-3 shrink-0 justify-end text-ink max-sm:w-5">{checked && <Icon name="check" size={12} className="max-sm:size-5" />}</span>
     </button>
   );
 }
@@ -323,7 +377,7 @@ export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: 
 export function NoteRow({ children, tone, ...rest }: { children: ReactNode; tone?: "warn" | "danger"; "data-sheet-row"?: string }) {
   return (
     <div {...rest} role={tone ? "alert" : undefined} className={rowCls}>
-      <div className={cn("min-w-0 text-[13px] leading-[18px] tracking-[0.015em] [overflow-wrap:anywhere]", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>
+      <div data-row-note="" className={cn("min-w-0 text-[13px] leading-[18px] tracking-[0.015em] [overflow-wrap:anywhere]", tone === "danger" ? "text-danger" : tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>
     </div>
   );
 }
@@ -421,7 +475,7 @@ export function BackButton({ onBack, label = t("common.back") }: { onBack: () =>
       aria-label={label}
       title={label}
       className={cn(
-        "-ms-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.56] transition-colors duration-150 ease-[ease] hover:bg-ink/[0.06] hover:text-ink-secondary",
+        "-ms-[11px] me-px inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink/[0.56] transition-colors duration-150 ease-[ease] hover:bg-ink/[0.06] hover:text-ink-secondary",
         "outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
       )}
     >
@@ -435,9 +489,9 @@ export function BackButton({ onBack, label = t("common.back") }: { onBack: () =>
 export function PaneHeader({ title, onBack, backLabel, headingId, children }: { title: ReactNode; onBack?: () => void; backLabel?: string; headingId?: string; children?: ReactNode }) {
   return (
     <header className="settings-pane-header">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-center max-sm:gap-1.5">
         {onBack && <BackButton onBack={onBack} label={backLabel} />}
-        <h2 id={headingId} className={cn("settings-pane-title truncate outline-none", onBack && "ps-0")}>{title}</h2>
+        <h2 id={headingId} className="settings-pane-title truncate outline-none">{title}</h2>
       </div>
       {children}
     </header>
@@ -562,10 +616,11 @@ function WebOwnSheetPane({ title, footer, children, ...rest }: { title: string; 
 
 /** Grok's compact form dialog for typing something in (a name, a key, a login): fields, then a quiet Cancel and an ink
  * Save on the right. Always its own sheet, even when opened from inside a railed sheet's pane. */
-export function FormDialog({ title, description, saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
+export function FormDialog({ title, description, saveLabel = t("common.save"), busyLabel = saveLabel, cancelLabel, canSave = true, busy = false, error, width = 400, onSave, onClose, nativeForm, children, ...rest }: {
   title: ReactNode;
   description?: ReactNode;
   saveLabel?: string;
+  busyLabel?: string;
   cancelLabel?: string;
   canSave?: boolean;
   busy?: boolean;
@@ -615,19 +670,21 @@ export function FormDialog({ title, description, saveLabel, cancelLabel, canSave
         width={width}
         onClose={onClose}
         nativeAction={{
-          label: onSave ? saveLabel ?? t("common.save") : t("common.done"),
+          label: onSave ? busy ? busyLabel : saveLabel : t("common.done"),
           role: onSave ? "confirm" : "done",
           disabled: Boolean(onSave) && (!canSave || busy),
           onPress: runSave,
         }}
         alwaysOnFooter={onSave
-          ? <button type="button" className={rowButtonCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
-          : <button type="submit" form={formId} className={rowPrimaryCls}>{t("common.done")}</button>}
-        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={rowPrimaryCls}>{saveLabel ?? t("common.save")}</button>}
+          ? <button type="button" className={mdSecondaryCls} onClick={onClose}>{cancelLabel ?? t("common.cancel")}</button>
+          : <button type="submit" form={formId} className={mdPrimaryCls}>{t("common.done")}</button>}
+        footer={onSave && <button type="submit" form={formId} disabled={!canSave || busy} className={mdPrimaryCls}>
+          {busyLabel === saveLabel ? saveLabel : <SteadyLabel words={[saveLabel, busyLabel]}>{busy ? busyLabel : saveLabel}</SteadyLabel>}
+        </button>}
       >
         <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
           {children}
-          {error && <p role="alert" className="m-0 text-[12px] leading-4 text-danger">{error}</p>}
+          {error && <p role="alert" className="m-0 px-2.5 text-[12px] leading-4 text-danger">{error}</p>}
         </form>
       </GrokDialog>
     </DialogPane.Provider>

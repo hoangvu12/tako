@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import { useOwnerRecord } from "@/lib/owner-record";
 import { OwnerRecordNotice } from "./FromOwner";
@@ -6,78 +6,30 @@ import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
-import { openBotSettings, type BotSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
-import { shortPath } from "@/lib/short-path";
+import type { SettingsBotTarget } from "@/lib/open-settings";
 import { api, BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
-import { usePlaceChoices } from "./bot-panel/use-place-choices";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
-import { useMemoryCount } from "./bot-panel/use-memory-library";
-import { DefaultBotSidebarRow } from "./DefaultBotControls";
-import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { Card, NavRow, SheetInSettings, SwitchRow, useSubPage } from "./ListRows";
-import { effortLabel } from "./ModelPicker";
-import { effortLevelsFor } from "./model-picker-reasoning";
+import { SheetInSettings, useSubPage } from "./ListRows";
 import { ModelSelectRow } from "./native/ModelSelectRow";
-import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
-import { SettingsSelect } from "./SettingsSelect";
-import { useSkillsOnLine } from "./skills/use-skills";
+import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { DialogPane } from "./ui/GrokDialog";
 import { NewBotEffortRow } from "./AppSettingsRows";
-
-const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
-  backups: () => t("settings.bots.hint.backups"),
-  tools: () => t("settings.bots.hint.tools"),
-  permissions: () => t("settings.bots.hint.permissions"),
-  folder: () => t("settings.bots.hint.folder"),
-  where: () => t("settings.bots.hint.where"),
-  identity: () => t("settings.bots.hint.identity"),
-};
-
-/** What the Bots pane configures: new bots' defaults, or one bot. */
-export type BotsScope = "defaults" | `bot:${string}`;
-
-// the pane's picker in its header and its body read one choice; a link from a panel sets it
-let chosenScope: BotsScope | null = null;
-const watchers = new Set<() => void>();
-const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
-export function chooseBotsScope(scope: BotsScope | null): void {
-  if (chosenScope === scope) return;
-  chosenScope = scope;
-  for (const watch of Array.from(watchers)) watch();
-}
-
-export function scopeOf(target: SettingsBotTarget): BotsScope {
-  return `bot:${target.id}`;
-}
+import { LoadFailedRow } from "./usage/LoadFailedRow";
 
 /** The page a target's row opens, as Settings' page stack holds it. */
-export function targetPage(target: SettingsBotTarget | null, bot?: Bot): { id: string; title: string } | null {
-  if (!target?.row) return null;
-  return bot ? { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) } : null;
+export function targetPage(target: SettingsBotTarget, bot: Bot): { id: string; title: string } {
+  return { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
 }
 
-/** The scope shown: the one picked, else the bot open in the chat, else new bots' defaults. */
-export function useBotsScope(): { scope: BotsScope; bot?: Bot } {
-  const { state } = useStore();
-  const picked = useSyncExternalStore(subscribe, () => chosenScope, () => chosenScope);
-  const selected = state.bots.find((bot) => bot.id === state.selectedId && !bot.hidden);
-  const scope: BotsScope = picked ?? (selected ? `bot:${selected.id}` : "defaults");
-  const bot = scope.startsWith("bot:") ? state.bots.find((entry) => entry.id === scope.slice(4)) : undefined;
-  return bot ? { scope, bot } : { scope: "defaults" };
-}
-
-/** The Bots pane: the picked bot's settings as Grok's rows, a row with more to it opening its page under the pane's header. */
-export function BotsPane() {
-  const { scope, bot } = useBotsScope();
-  const sub = useSubPage();
-  const top = sub.stack?.[0]?.id;
+export function BotsPane({ bot, onDone }: { bot: Bot; onDone: () => void }) {
+  const { stack } = useSubPage();
+  const top = stack?.[0]?.id;
   const record = useOwnerRecord(bot);
-  if (!bot) return <BotDefaultsRows />;
   if (record !== "here") return <OwnerRecordNotice record={record} of={bot} />;
-  const page = top?.startsWith("bot:") ? <BotPage key={top} bot={bot} page={top.slice(4) as SheetPage} onDone={sub.back} /> : <BotRows key={scope} bot={bot} />;
-  return <OnBotDevice of={bot}><OfflineLine name={bot.name} /><OffWhileOffline>{page}</OffWhileOffline></OnBotDevice>;
+  if (!top) return null;
+  return <OnBotDevice of={bot}><OfflineLine name={bot.name} /><OffWhileOffline><BotPage key={top} bot={bot} page={top.slice("bot:".length) as SheetPage} onDone={onDone} /></OffWhileOffline></OnBotDevice>;
 }
 
 /** Defaults for new bots: on the Models pane, the only part of Bots that is not one bot's own. Just the model and how
@@ -88,7 +40,6 @@ export function BotDefaultsRows() {
       <SettingsRows>
         <NewBotModelRow />
         <NewBotEffortRow />
-        <DefaultBotSidebarRow simple />
       </SettingsRows>
     </SettingsGroup>
   );
@@ -101,15 +52,18 @@ function NewBotModelRow() {
   const parent = useStore();
   const [selection, setSelection] = useState<ModelSelection | null>(null);
   const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setFailed(false);
     void api<BotDefaultsAnswer>("/api/bot-defaults").then((answer) => {
       const saved = startingTemplate(answer, false).profile.modelSelection;
       if (live && saved) setSelection(saved);
-    }, () => {});
+    }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, []);
-  if (!selection) return null;
+  }, [attempt]);
+  if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : null;
   const save = (next: ModelSelection) => {
     const previous = selection;
     setSelection(next);
@@ -138,78 +92,6 @@ function NewBotModelRow() {
   );
 }
 
-function useMemoryLine(bot: Bot): string {
-  const notes = useMemoryCount(bot) ?? 0;
-  return notes === 0 ? t("settings.bots.panel.botPanelMemoryNothingYet") : notes === 1 ? t("settings.bots.panel.botPanelMemoryNote") : t("settings.bots.panel.botPanelMemoryNotes", { count: notes });
-}
-
-function ReasoningRow({ bot }: { bot: Bot }) {
-  const { state, dispatch } = useStore();
-  const selection = bot.modelSelection;
-  const levels = effortLevelsFor(state.instances.find((instance) => instance.instanceId === selection.instanceId), selection.model);
-  if (!levels?.length) return null;
-  return (
-    <SettingRow title={t("model.simple.reasoning")}>
-      <SettingsSelect
-        aria-label={t("model.effort.label")}
-        value={selection.effort ?? ""}
-        disabled={Boolean(bot.busy) || bot.yourAccess === "view"}
-        options={[{ value: "", label: t("model.effort.default") }, ...levels.map((level) => ({ value: level, label: effortLabel(level) }))]}
-        onChange={(event) => dispatch({
-          type: "setModel", botId: bot.id, threadId: bot.threadId, updateBotDefault: true,
-          selection: { ...selection, effort: levels.find((level) => level === event.target.value) },
-        })}
-      />
-    </SettingRow>
-  );
-}
-
-/** One bot's settings: its model, what it knows, what it can reach, and who it is. */
-function BotRows({ bot }: { bot: Bot }) {
-  const { open } = useSubPage();
-  const derived = useBotSettingsDerived(bot);
-  const { dispatch } = useStore();
-  const skillsLine = useSkillsOnLine(bot, { on: "settings.bots.panel.botPanelSkillsOn", none: "settings.bots.panel.botPanelNone" });
-  const { capabilities } = useDesktopCapabilities();
-  const { currentLabel } = usePlaceChoices(bot);
-  const memoryLine = useMemoryLine(bot);
-  const editable = bot.yourAccess !== "view";
-  const memoryOn = bot.memoryEnabled !== false;
-  const backupOn = bot.fallback === undefined || bot.fallback.length > 0;
-  const soul = (bot.soul ?? "").trim();
-  const row = (page: BotSettingsRow, value?: string, hint: string | undefined = BOT_HINTS[page]?.(), tooltip?: string) => (
-    <NavRow data-panel-page={page} title={sheetLabel(page, bot)} value={value} hint={hint} tooltip={tooltip} onClick={() => open(`bot:${page}`, sheetLabel(page, bot))} />
-  );
-
-  return (
-    <>
-      <SettingsGroup label={t("model.simple.model")} block="bot-model">
-        <SettingsRows>
-          <ModelSelectRow bot={bot} />
-          <ReasoningRow bot={bot} />
-          {row("backups", backupOn ? t("botPanel.backupAi.valueOn") : t("botPanel.backupAi.valueOff"))}
-        </SettingsRows>
-      </SettingsGroup>
-      <Card label={t("settings.bots.panel.botPanelSectionThisBot")} data-settings-block="bot-knows">
-        {row("instructions", undefined, soul ? soul.split("\n")[0] : t("settings.bots.hint.noInstructions"))}
-        <SwitchRow title={t("settings.bots.panel.botPanelMemoryRow")} hint={memoryOn ? memoryLine : t("settings.bots.panel.botPanelMemoryOff")} label={t("memory.enable")} checked={memoryOn}
-          disabled={Boolean(bot.busy) || !editable} onChange={() => derived.patch({ memoryEnabled: !memoryOn })} />
-        {memoryOn && <NavRow data-panel-page="memory" title={t("sheet.rows.notes")} hint={t("settings.bots.hint.notes")} onClick={() => open("bot:memory", sheetLabel("memory", bot))} />}
-        <NavRow data-panel-page="skills" title={sheetLabel("skills", bot)} value={skillsLine} hint={t("settings.bots.hint.skills")} onClick={() => dispatch(openBotSettings({ id: bot.id, row: "skills" }))} />
-      </Card>
-      <Card label={t("botSettings.sections.access")} data-settings-block="bot-access">
-        {row("tools", bot.toolScope !== undefined ? t("settings.bots.panel.botPanelToolsCustom") : undefined)}
-        {row("permissions", bot.chiefOfStaff ? t("permissions.chief.title") : undefined)}
-        {row("folder", bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("settings.bots.panel.botPanelFolderPrivate"), undefined, bot.cwd ?? undefined)}
-        {row("where", currentLabel ?? t("computer.simple.dest.letItChoose"))}
-      </Card>
-      <Card data-settings-block="bot-identity">
-        {row("identity", bot.title?.trim() || bot.name)}
-      </Card>
-    </>
-  );
-}
-
 function BotPage({ bot, page, onDone }: { bot: Bot; page: SheetPage; onDone: () => void }) {
   const derived = useBotSettingsDerived(bot);
   return (
@@ -222,4 +104,3 @@ function BotPage({ bot, page, onDone }: { bot: Bot; page: SheetPage; onDone: () 
     </SheetInSettings.Provider>
   );
 }
-

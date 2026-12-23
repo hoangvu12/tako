@@ -7,26 +7,10 @@ import {
 } from "../lib/companion-state";
 import type { CompanionState } from "./PhoneSetupFlow";
 import {
-  deriveCompanionPanelStatus,
   deriveTailscalePairingStatus,
 } from "./CompanionSection";
 
 describe("companion status refresh", () => {
-  it("omits the redundant status pill when device access is ready for its first pairing", () => {
-    expect(deriveCompanionPanelStatus({
-      enabled: true,
-      devices: [],
-    })).toBeNull();
-  });
-
-  it("does not show a healthy status when the enabled sidecar reports an error", () => {
-    expect(deriveCompanionPanelStatus({
-      enabled: true,
-      devices: [],
-      error: "sidecar stopped responding",
-    })).toEqual({ label: "Remote access needs attention", good: false });
-  });
-
   it("does not let a pre-mutation poll overwrite a newly opened pairing", async () => {
     const pairingToken = `omb_pair_${"a".repeat(43)}`;
     const staleState: CompanionState = {
@@ -73,10 +57,7 @@ describe("manual pairing code placement", () => {
 
 describe("Tailscale pairing onboarding", () => {
   it("explains every step between unchecked and ready", () => {
-    expect(deriveTailscalePairingStatus({ enabled: false }, false)).toMatchObject({
-      kind: "unchecked",
-      detail: expect.stringContaining("turns on remote access"),
-    });
+    expect(deriveTailscalePairingStatus({ enabled: false }, false).kind).toBe("unchecked");
     expect(deriveTailscalePairingStatus({ enabled: true }, false).kind).toBe("unavailable");
     expect(deriveTailscalePairingStatus({
       enabled: true,
@@ -99,7 +80,6 @@ describe("Tailscale pairing onboarding", () => {
     }, false)).toEqual({
       kind: "error",
       title: "Remote access needs attention",
-      detail: "the companion is not responding",
     });
   });
 });

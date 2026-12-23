@@ -82,8 +82,8 @@ function Imported() {
 /** Anything else this computer holds (Settings only): its mark, what it holds, and its own quiet Bring in. */
 function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowState; busy: boolean; onImport: () => void }) {
   return (
-    <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start">
-      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-app"><FindMark find={find} size={16} /></span>
+    <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start in-data-[import-section=bring]:gap-4 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4">
+      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-app in-data-[import-section=bring]:size-6 in-data-[import-section=bring]:rounded-md"><FindMark find={find} size={16} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[14px] font-medium leading-5 text-ink">{find.app}</span>
         <span className="truncate text-[12px] leading-4 text-ink-tertiary">{lineFor(find)}</span>
@@ -135,7 +135,7 @@ export type BringChoice = ReturnType<typeof useBringChoice>;
 /** One of the three steps, its number on a soft tonal disc. */
 function How({ n, children }: { n: number; children: ReactNode }) {
   return (
-    <li className="flex items-start gap-3">
+    <li className="flex items-start gap-3 in-data-[import-section=bring]:gap-4">
       <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-[12px] font-medium leading-4 tabular-nums text-ink-secondary">{n}</span>
       <span className="min-w-0 pt-[3px] text-pretty text-[13px] leading-[18px] text-ink-secondary">{children}</span>
     </li>
@@ -155,13 +155,13 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
   const copyPrompt = async () => setCopy((await copyNotesPrompt()) ? "copied" : "failed");
 
   const steps = (
-    <div className={cn("rounded-[18px] bg-ink/[0.035] p-4 transition-[background-color] duration-150 ease-[ease] motion-reduce:transition-none", notes.over && "bg-ink/[0.07]")}>
+    <div className={cn("rounded-[18px] bg-ink/[0.035] p-4 sm:in-data-[import-section=bring]:p-3.5 transition-[background-color] duration-150 ease-[ease] motion-reduce:transition-none", notes.over && "bg-ink/[0.07]")}>
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
         <How n={1}>{t("bring.howCopy")}</How>
         <How n={2}>{t("bring.howPaste")}</How>
         <How n={3}>{t("bring.howFile")}</How>
       </ol>
-      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 ps-9">
+      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 ps-9 in-data-[import-section=bring]:ps-10">
         <button type="button" data-bring-copy="" onClick={() => void copyPrompt()} className={ROW_BUTTON}>
           {copy === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
           <span>{copy === "copied" ? t("bring.copiedShort") : t("bring.copyPrimary")}</span>
@@ -173,7 +173,7 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
         </button>
       </div>
       {copy !== "idle" && (
-        <p role="status" data-bring-copied={copy} className={cn("place-reveal mb-0 mt-2 ps-9 text-pretty text-[12px] leading-4", copy === "failed" ? "text-danger" : "text-ink-tertiary")}>
+        <p role="status" data-bring-copied={copy} className={cn("place-reveal mb-0 mt-2 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-[12px] leading-4", copy === "failed" ? "text-danger" : "text-ink-tertiary")}>
           {copy === "failed" ? t("bring.copyFailed") : t("bring.copied")}
         </p>
       )}
@@ -186,7 +186,7 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
         </div>
       </div>
       {grokWaiting.length > 0 && (
-        <p data-bring-grok="" className="mb-0 mt-3 ps-9 text-pretty text-[12px] leading-4 text-ink-tertiary">
+        <p data-bring-grok="" className="mb-0 mt-3 ps-9 in-data-[import-section=bring]:ps-10 text-pretty text-[12px] leading-4 text-ink-tertiary">
           {t("bring.grokLine", { names: listFormat([...grokWaiting]) })}{" "}
           <button type="button" data-bring-grok-copy="" onClick={() => void copyPrompt()} className="rounded text-ink-secondary underline decoration-ink/25 underline-offset-2 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{t("bring.grokCopy")}</button>
         </p>
@@ -199,12 +199,12 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
       {folded ? (
         <h2 className="m-0">
           <button type="button" id={`${promptId}-label`} data-bring-online="" aria-expanded={unfolded} aria-controls={`${promptId}-steps`} onClick={() => setUnfolded((was) => !was)}
-            className="flex min-h-9 w-full items-center gap-1 rounded-full px-1 text-start text-[12px] font-normal leading-4 text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+            className="flex min-h-9 w-full items-center gap-1 rounded-full px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-start text-[12px] font-normal leading-4 text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
             <span className="min-w-0">{t("bring.onlineLabel")}</span>
             <ChevronDown size={14} aria-hidden="true" className={cn("shrink-0 transition-transform duration-200 ease-[var(--dusk-ease-out)] motion-reduce:transition-none", unfolded && "rotate-180")} />
           </button>
         </h2>
-      ) : <h2 id={`${promptId}-label`} className={titled ? "m-0 mb-2 px-1 text-[12px] font-normal leading-4 text-ink-tertiary" : "sr-only"}>{t("bring.onlineLabel")}</h2>}
+      ) : <h2 id={`${promptId}-label`} className={titled ? "m-0 mb-2 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[12px] font-normal leading-4 text-ink-tertiary" : "sr-only"}>{t("bring.onlineLabel")}</h2>}
       <div id={`${promptId}-steps`} inert={!shown} className={cn("grid transition-[grid-template-rows,opacity] duration-[240ms] ease-[var(--dusk-ease-out)] motion-reduce:transition-none", shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
         <div className={cn("min-h-0 overflow-hidden", folded && "pt-1")}>{steps}</div>
       </div>
@@ -304,7 +304,7 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport, step = fals
       )}
       {others.length > 0 && (
         <section aria-labelledby="bring-others" className="mt-5 w-full text-start">
-          <h2 id="bring-others" className="m-0 mb-1 px-1 text-[12px] font-normal leading-4 text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
+          <h2 id="bring-others" className="m-0 mb-1 px-1 in-data-[import-section=bring]:px-3.5 max-sm:in-data-[import-section=bring]:px-4 text-[12px] font-normal leading-4 text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {front.map((find) => <FindRow key={find.id} find={find} state={rowState(find)} busy={busy} onImport={() => { setSourceLast(false); onImport?.(find); }} />)}
           </ul>

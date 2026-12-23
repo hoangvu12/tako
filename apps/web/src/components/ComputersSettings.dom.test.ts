@@ -24,6 +24,7 @@ it("adds an SSH box that signs in with a token, sending the token as the secret 
       return new Response(JSON.stringify({ computer: { id: "abcdefabcdef", kind: "ssh", name: "Token box", address: "203.0.113.7:2222", alias: "dusk-computer-abcdefabcdef" } }), { status: 201 });
     }
     if (path === "/api/computers") return new Response(JSON.stringify({ computers: [] }));
+    if (path === "/api/computers/vps") return new Response(JSON.stringify({ configured: false, available: false, problem: null, instances: [] }));
     throw new Error(`Unexpected fixture request: ${path}`);
   }));
   const container = document.createElement("div");
@@ -55,4 +56,70 @@ it("adds an SSH box that signs in with a token, sending the token as the secret 
     act(() => root.unmount());
     container.remove();
   }
+});
+
+const GARAGE = { id: "0a1b2c3d4e5f", kind: "ssh", name: "Garage box", address: "sam@203.0.113.7:22", alias: "dusk-computer-0a1b2c3d4e5f" };
+const desktop = (over: object) => ({ name: "duskbot-vps-aaaaaaaaaaaa", state: "running", vpsAlias: GARAGE.alias, ownerBotId: "b1", ownerName: "Nova", orphaned: false, inUse: false, ...over });
+
+async function showDesktops(instances: object[], more: object = {}) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const posted: { path: string; body: unknown }[] = [];
+  let left = instances;
+  vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
+    if (path === "/api/computers") return new Response(JSON.stringify({ computers: [GARAGE] }));
+    if (path === "/api/computers/vps") return new Response(JSON.stringify({ configured: true, available: true, problem: null, instances: left, ...more }));
+    if (init?.method === "POST") {
+      posted.push({ path, body: JSON.parse(String(init.body)) });
+      if (path.endsWith("/remove")) left = [];
+      return new Response("{}");
+    }
+    throw new Error(`Unexpected fixture request: ${path}`);
+  }));
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  await act(async () => { root.render(createElement(ComputersGroup)); });
+  const rows = () => [...container.querySelectorAll<HTMLElement>('[data-panel-row="bot-desktop"]')];
+  const button = (within: ParentNode, name: string) => [...within.querySelectorAll("button")].find((entry) => entry.textContent === name);
+  return { container, posted, rows, button, close: () => act(async () => root.unmount()) };
+}
+
+it("lists each bot's desktop, one with no computer of its own named by where it is, and a leftover by its id", async () => {
+  const shown = await showDesktops([
+    desktop({}),
+    desktop({ name: "duskbot-vps-bbbbbbbbbbbb", state: "exited", vpsAlias: "own-host", ownerName: "Quill" }),
+    desktop({ name: "duskbot-vps-cccc12345678", state: "dead", ownerName: null, orphaned: true }),
+  ]);
+  expect(shown.rows().map((row) => row.textContent)).toEqual([
+    "Nova's desktopRunningRestartRemove",
+    "Leftover desktop · ID 12345678Needs attentionRemove",
+    "Quill's desktopown-hostStoppedRemove",
+  ]);
+  expect(shown.container.textContent).not.toContain("dusk-computer-");
+  await shown.close();
+});
+
+it("removes a desktop only once it is confirmed, naming the desktop and where it is", async () => {
+  const shown = await showDesktops([desktop({})]);
+  await act(async () => shown.button(shown.rows()[0]!, "Remove")!.click());
+  const dialog = document.querySelector('[role="alertdialog"]')!;
+  expect(dialog.textContent).toContain("Remove Nova's desktop?");
+  expect(shown.posted).toEqual([]);
+  await act(async () => shown.button(dialog, "Remove")!.click());
+  await vi.waitFor(() => expect(shown.posted).toEqual([{ path: "/api/computers/vps/duskbot-vps-aaaaaaaaaaaa/remove", body: { confirmName: "duskbot-vps-aaaaaaaaaaaa", alias: GARAGE.alias } }]));
+  await vi.waitFor(() => expect(shown.rows()).toEqual([]));
+  await shown.close();
+});
+
+it("lets a stuck desktop be restarted while its bot works, but not removed", async () => {
+  const shown = await showDesktops([desktop({ inUse: true })]);
+  expect(shown.button(shown.rows()[0]!, "Restart")!.disabled).toBe(false);
+  expect(shown.button(shown.rows()[0]!, "Remove")!.disabled).toBe(true);
+  await shown.close();
+});
+
+it("keeps the desktops it could read beside the reason others are missing", async () => {
+  const shown = await showDesktops([desktop({})], { available: false, problem: "Couldn't reach own-host." });
+  expect(shown.rows()).toHaveLength(1);
+  expect(shown.container.textContent).toContain("Couldn't reach own-host.");
+  await shown.close();
 });

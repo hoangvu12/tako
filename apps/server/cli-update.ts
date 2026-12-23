@@ -24,7 +24,7 @@ const ISSUES = "https://github.com/hoangvu12/takodachi";
 export const EXIT_UPDATE_AVAILABLE = 10;
 const PACKAGE_CAP = 512 * 1024 * 1024;
 
-export type UpdateInstall = "desktop" | "managed" | "docker" | "podman" | "npm" | "git" | "unknown";
+export type UpdateInstall = "desktop" | "docker" | "podman" | "npm" | "git" | "unknown";
 
 export interface UpdateArgs {
   command: "update" | "version";
@@ -207,7 +207,7 @@ export interface UpdateReport {
   install: UpdateInstall;
   changes: ChangeRelease[];
   changelog: string;
-  action: { kind: "none" | "install" | "command" | "app" | "managed" | "manual"; message: string; command?: string };
+  action: { kind: "none" | "install" | "command" | "app" | "manual"; message: string; command?: string };
   installed?: string;
   error?: string;
 }

@@ -8,7 +8,8 @@ import type { MobileConnectionRecord } from "../../../../../packages/shared/mobi
 import { PlatformContext, type MobilePlatform } from "../platform";
 import { NotificationSettings } from "../sheets/NotificationSettings";
 import { CONNECTIONS_KEY } from "./connections";
-import { ensurePairedPhone, registerPushForConnection, sendTestPush } from "./push";
+import { finishedNotificationsEnabled, setFinishedNotifications } from "@/lib/notification-preferences";
+import { chooseFinishedPushes, ensurePairedPhone, registerPushForConnection, sendTestPush } from "./push";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -132,6 +133,42 @@ describe("push on a phone that only signed in", () => {
     await vi.waitFor(() => expect(host.querySelector("[data-push-undeliverable]")).toBeNull());
     act(() => root.unmount());
     host.remove();
+  });
+});
+
+describe("Tell me when a bot finishes", () => {
+  afterEach(() => { setFinishedNotifications(true); });
+
+  function pushPlace({ knows = true } = {}) {
+    const asked: Array<{ url: string; finished: unknown }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (init.method !== "PUT") return Response.json({ device: { id: "dev-1", push: "apns" }, delivering: true });
+      const { finished = true } = JSON.parse(String(init.body)) as { finished?: boolean };
+      asked.push({ url, finished });
+      return Response.json({ ok: true, delivering: true, ...(knows ? { finished } : {}) });
+    }));
+    return asked;
+  }
+
+  it("tells the place this phone is on and the other linked ones", async () => {
+    const { platform, prefs } = phone({ deviceId: "dev-1" });
+    const [here] = JSON.parse(prefs.get(CONNECTIONS_KEY)!) as MobileConnectionRecord[];
+    prefs.set(CONNECTIONS_KEY, JSON.stringify([here, { ...here, id: "other", environmentId: "env-2", origin: "https://other.example", sessionRef: "token.other" }]));
+    await platform.secrets.set("token.other", "bearer");
+    prefs.set("dusk.mobile.push.other", "{}");
+    const asked = pushPlace();
+    expect(await chooseFinishedPushes(platform, false)).toBe(true);
+    await vi.waitFor(() => expect(asked).toEqual([
+      { url: "/api/mobile/push", finished: false }, { url: "https://other.example/api/mobile/push", finished: false },
+    ]));
+    expect(finishedNotificationsEnabled()).toBe(false);
+  });
+
+  it("stays on when the server is too old to leave finished bots out", async () => {
+    const { platform } = phone({ deviceId: "dev-1" });
+    pushPlace({ knows: false });
+    expect(await chooseFinishedPushes(platform, false)).toBe(false);
+    expect(finishedNotificationsEnabled()).toBe(true);
   });
 });
 

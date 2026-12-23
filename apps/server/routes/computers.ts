@@ -349,7 +349,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
       const action = z.enum(["run", "start", "stop", "remove"]).parse(m[2]);
       const target = localVmTargetForBot(bot.id);
       if (target.key === SHARED_LOCAL_VM_TARGET.key) {
-        return json(res, 409, { error: "Shared mode manages this desktop in Settings → Computer → Advanced → Where bots work" });
+        return json(res, 409, { error: "Shared mode manages this desktop in Settings → Computer" });
       }
       if (localVmImageBusy.get() || localVmModeChangeBusy.get() || localVmLifecycleBusy.has(target.key)) {
         return json(res, 409, { error: "this bot's Local VM setup action is still running" });
@@ -425,7 +425,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
         return json(res, 409, { error: "This conversation is not using the Local VM" });
       }
       if (localVmMode(cfg) !== "per-bot") {
-        return json(res, 409, { error: "Phone control requires a per-bot Local VM. Choose Per bot under Isolation in Settings → Computer → Advanced → Where bots work → Setup and options." });
+        return json(res, 409, { error: "Phone control requires a per-bot Local VM. Choose Per bot under Isolation in Settings → Computer." });
       }
       const lease = controlLeaseIdSchema.safeParse(url.searchParams.get("controlLeaseId") ?? undefined);
       if (!lease.success) return json(res, 400, { error: "controlLeaseId is required" });

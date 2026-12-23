@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, BookOpen, CalendarClock, Check, FileText, Globe, KeyRound, Lock, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
+import { Bell, BookOpen, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -18,8 +18,6 @@ import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../co
 import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease, spring } from "../motion";
-import { LEGAL_LINKS } from "../legal";
-import { useAiConsent } from "../consent/AiConsent";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
@@ -27,17 +25,17 @@ import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
 import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
 import { useNativePush } from "../chrome";
-import { closesOnBack, Sheet, SheetStack, StackPage } from "../Sheet";
+import { closesOnBack, closeTopSheet, Sheet, SheetStack, StackPage } from "../Sheet";
 import { SheetPush, useSheetPushSettled } from "../SheetPush";
 import { NavStack } from "../NavStack";
 import { useSystemControl } from "@/lib/system-control";
+import { AboutYouPage } from "./AboutYouPage";
 import { NotificationsSheet } from "./NotificationsSheet";
 import { NotificationSettings } from "./NotificationSettings";
 import { RoutinesSheet } from "./RoutinesSheet";
 import { ConnectorsSheet } from "./ConnectorsSheet";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmPage } from "./ConfirmPage";
-import { removePlace } from "../connection/remove-place";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
@@ -71,7 +69,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
 }
 
 type SettingsPage =
-  | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "connectors" | "vault" | "removeComputer" | "updates" | "whatsNew" | "advanced"
+  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "connectors" | "vault" | "updates" | "whatsNew" | "advanced"
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
@@ -80,27 +78,22 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-export function shownComputer(connections: readonly MobileConnectionRecord[], activeId: string | null): MobileConnectionRecord | null {
-  return connections.find((connection) => connection.id === activeId) ?? null;
-}
-const SETTINGS_PAGES: readonly string[] = ["language", "textSize", "voice", "notifications", "routines", "skills", "connectors", "vault", "updates", "whatsNew", "advanced"];
+const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "skills", "connectors", "vault", "updates", "whatsNew", "advanced"];
 
 /** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
  * system's slide and edge swipe back. Notifications, routines, apps and the vault are the same pages the rest of the
  * app opens as sheets, drawn here as pages, so nothing in Settings leaves it. */
 export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet, open, onClose, onOpenSheet, onOpenChat }) => {
   const { state } = useStore();
-  const platform = usePlatform();
-  const { connections, activeId } = useConnections();
   const placesState = usePlaces(state.connected === true);
-  const computer = shownComputer(connections, activeId);
-  const computerName = readableWorkspace(computer?.label) ?? t("mobile.connection.yourComputer");
   const [page, setPage] = useState<SettingsPage | null>(SETTINGS_PAGES.includes(sheet.page ?? "") ? sheet.page as SettingsPage : null);
   const wasOpen = useRef(open);
   useEffect(() => {
     if (open && !wasOpen.current) setPage(SETTINGS_PAGES.includes(sheet.page ?? "") ? sheet.page as SettingsPage : null);
     wasOpen.current = open;
   }, [open, sheet.page]);
+  const [pageHolds, setPageHolds] = useState(false);
+  const close = pageHolds ? () => { closeTopSheet(); } : onClose;
   const nativePush = useNativePush();
   const lastPage = useRef<SettingsPage | null>(null);
   if (page) lastPage.current = page;
@@ -114,15 +107,13 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
   const pageProps = { open: true, onClose: pop, onOpenSheet, onOpenChat };
   const removeTarget = shownPage && typeof shownPage === "object" && shownPage.kind === "removePlace" ? shownPage.place : null;
   const removeCopy = removeTarget ? removePlaceCopy(removeTarget) : null;
-  const shown = shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
+  const shown = shownPage === "aboutYou" ? <AboutYouPage onClose={pop} onHold={setPageHolds} />
+    : shownPage === "notifications" ? <NotificationsSheet sheet={{ kind: "notifications" }} {...pageProps} />
     : shownPage === "routines" ? <RoutinesSheet sheet={{ kind: "routines" }} {...pageProps} />
     : shownPage === "connectors" ? <ConnectorsSheet sheet={{ kind: "connectors" }} {...pageProps} />
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
-    : shownPage === "removeComputer" && computer ? <ConfirmPage title={t("mobile.settings.removeComputer")} heading={t("mobile.settings.removeComputerTitle", { name: computerName })}
-      body={t("mobile.settings.removeComputerBody", { name: computerName })} action={t("mobile.settings.removeComputerAction")}
-      onConfirm={async () => { await removePlace(platform, computer.id); window.location.reload(); }} onCancel={pop} />
     : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <RenamePlacePage key={shownPage.place.key} place={shownPage.place}
       onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok; }} onCancel={pop} />
     : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.key} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
@@ -144,7 +135,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
   const base = <StackPage open title={t("mobile.settings.title")} onClose={onClose}><SettingsList onClose={onClose} push={setPage} placesState={placesState} /></StackPage>;
   if (nativePush) {
     return (
-      <Sheet open={open} onClose={onClose} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
+      <Sheet open={open} onClose={close} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
         {base}
         <SheetPush open={Boolean(page && shown)} onClose={pop} bare>
           {shown && <SheetStack value={stack}>{shown}</SheetStack>}
@@ -154,13 +145,14 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     );
   }
   return (
-    <Sheet open={open} onClose={onClose} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
+    <Sheet open={open} onClose={close} full flush label={t("mobile.settings.title")} bodyClassName="overflow-hidden pt-0! pb-0">
       <NavStack
         snappy
         base={base}
         page={shown && <SheetStack value={stack}>{shown}</SheetStack>}
         pageKey={pageKey}
         onBack={pop}
+        ignoresBackGesture={pageHolds}
       />
       {skills}
     </Sheet>
@@ -188,10 +180,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     selected: Math.max(0, APPEARANCES.indexOf(skin as typeof APPEARANCES[number])),
     label: t("mobile.settings.appearance"),
   }, (index) => { if (typeof index === "number" && APPEARANCES[index]) { haptic("segment"); applySkinChoice(APPEARANCES[index]); } });
-  const computer = shownComputer(connections, activeId);
   const face = you?.face ?? null;
   const identity = settingsIdentity({ name: state.config?.profile?.name, identity: phoneIdentity(connections, activeId) });
-  const consent = useAiConsent();
   const unread = state.notifications.filter((entry) => !entry.read).length;
 
   const choosePlace = async (place: Place) => {
@@ -261,28 +251,10 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     });
   };
 
-  const confirmRemoveComputer = () => {
-    haptic("tap");
-    const dialogs = systemDialogs();
-    if (!dialogs || !computer) { push("removeComputer"); return; }
-    const name = readableWorkspace(computer.label) ?? t("mobile.connection.yourComputer");
-    void dialogs.alert({
-      title: t("mobile.settings.removeComputerTitle", { name }),
-      message: t("mobile.settings.removeComputerBody", { name }),
-      confirmLabel: t("mobile.settings.removeComputerAction"),
-      cancelLabel: t("mobile.settings.cancel"),
-      tone: "danger",
-    }).then(async (choice) => {
-      if (choice !== "confirm") return;
-      await removePlace(platform, computer.id);
-      window.location.reload();
-    });
-  };
-
   return (
     <div className="pb-6">
       <SettingsSection card>
-        <div className="flex w-full items-center gap-4 px-4 py-3.5">
+        <button type="button" onClick={() => push("aboutYou")} className="mobile-row flex w-full items-center gap-4 px-4 py-3.5 text-left">
           <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.07] text-[20px] font-semibold text-ink">
             {face ? <UserFace account={face} size={56} className="size-full" /> : you?.initials ?? <UserRound aria-hidden size={24} />}
           </span>
@@ -290,7 +262,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
             <span className="block truncate text-[19px] font-semibold leading-6 tracking-[-0.01em] text-ink">{identity.title}</span>
             <span data-settings-identity className="block truncate text-[14px] text-ink-secondary">{identity.subtitle}</span>
           </span>
-        </div>
+          <ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" />
+        </button>
       </SettingsSection>
 
       <SettingsSection card title={t("mobile.settings.workspaces")} hint={error ? <span role="alert" className="text-danger">{error}</span> : undefined}>
@@ -307,8 +280,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("dusk:add-place")); }} />
       </SettingsSection>
 
-      <SettingsSection card>
-        <SettingsRow icon={<Bell />} label={t("mobile.settings.notifications")} value={unread || undefined} onClick={() => push("notifications")} />
+      <SettingsSection card title={t("mobile.settings.notifications")}>
+        <SettingsRow icon={<Bell />} label={t("mobile.notifications.title")} value={unread || undefined} onClick={() => push("notifications")} />
         <NotificationSettings />
       </SettingsSection>
 
@@ -338,23 +311,10 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />
       </SettingsSection>
 
-      {consent && (
-        <SettingsSection card title={t("mobile.settings.privacyTitle")}>
-          <SettingsRow icon={<ShieldCheck />} label={t("mobile.settings.aiSharing")} value={t(consent.covered ? "mobile.settings.aiSharingOn" : "mobile.settings.aiSharingOff")} onClick={() => { onClose(); consent.open(); }} />
-        </SettingsSection>
-      )}
-
       <SettingsSection card title={t("mobile.settings.about")}>
-        <SettingsRow icon={<RefreshCw />} label={t("settings.updates.check")} onClick={() => push("updates")} />
+        <SettingsRow icon={<RefreshCw />} label={t("settings.simple.page.updates")} onClick={() => push("updates")} />
         <SettingsRow icon={<Sparkles />} label={t("whatsNew.title")} onClick={() => push("whatsNew")} />
-        <SettingsRow icon={<Lock />} label={t("mobile.settings.privacy")} onClick={() => void platform.openExternal(LEGAL_LINKS.privacy)} />
-        <SettingsRow icon={<FileText />} label={t("mobile.settings.terms")} onClick={() => void platform.openExternal(LEGAL_LINKS.terms)} />
       </SettingsSection>
-      {computer && (
-        <SettingsSection card>
-          <SettingsRow icon={<MonitorX />} label={t("mobile.settings.removeComputer")} chevron={false} onClick={confirmRemoveComputer} />
-        </SettingsSection>
-      )}
       <p className="mx-auto mt-6 px-4 py-3 text-center text-[13px] text-ink-tertiary">
         {t("mobile.settings.version", { version: platform.appVersion })}
       </p>
@@ -474,8 +434,8 @@ const DOT: Record<PlaceStatus, string> = {
   online: "bg-[var(--m-status-online,#34c759)] ring-[3px] ring-[var(--m-status-online-ring,rgb(52_199_89/0.18))]",
   offline: "border-[1.5px] border-ink/[0.34] bg-transparent",
 };
-const ROW = "flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-left";
-const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left";
+const ROW = "flex min-h-[52px] w-full items-center gap-4 px-4 py-2 text-left";
+const ROW_WITH_MENU = "flex min-h-[52px] min-w-0 flex-1 items-center gap-4 py-2 pl-4 pr-1 text-left";
 
 function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }: {
   places: Place[] | null;
@@ -491,7 +451,7 @@ function PlacesList({ places, expected, opening, onChoose, onRename, onRemove }:
     <div role="status" aria-label={t("mobile.settings.placesLoading")}>
       {Array.from({ length: Math.max(expected, 1) }, (_, index) => (
         <div key={index} aria-hidden className={ROW}>
-          <span className="flex size-5 shrink-0 items-center justify-center"><span className="size-2 rounded-full bg-ink/[0.08]" /></span>
+          <span className="flex size-6 shrink-0 items-center justify-center"><span className="size-2 rounded-full bg-ink/[0.08]" /></span>
           <span className="h-4 rounded-full bg-ink/[0.06]" style={{ width: `${[46, 34, 40][index % 3]}%` }} />
         </div>
       ))}
@@ -662,11 +622,11 @@ function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
   onRemove: () => void;
 }) {
   const content = <>
-    <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
-      <span data-place-status={place.status} className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />
+    <span aria-hidden data-place-status={place.status ?? ""} className="flex size-6 shrink-0 items-center justify-center">
+      {place.status && <span className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />}
     </span>
     <span className={`min-w-0 flex-1 truncate text-[16px] text-ink ${place.active ? "font-semibold" : "font-medium"}`}>{place.name}</span>
-    {working ? <WorkingDots size={3} /> : <span className="shrink-0 text-[15px] text-ink-secondary">{t(STATUS_LABEL[place.status])}</span>}
+    {working ? <WorkingDots size={3} /> : place.status && <span className="shrink-0 text-[15px] text-ink-secondary">{t(STATUS_LABEL[place.status])}</span>}
   </>;
   return (
     <>

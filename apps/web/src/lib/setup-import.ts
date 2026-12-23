@@ -23,20 +23,24 @@ function isDetection(value: unknown): value is SetupDetection {
   return Boolean(record) && Array.isArray(record!.tools);
 }
 
-/** Settles within the time box: a slow, failed or empty look skips the step rather than holding up the welcome flow. */
-export function detectSetupWithin(client: SetupImportClient, ms = DETECT_TIME_BOX_MS): { found: Promise<SetupDetection | null>; cancel(): void } {
+interface SetupLook {
+  found: Promise<SetupDetection | null>;
+  cancel(): void;
+}
+
+export function lookForSetup(client: SetupImportClient, ms: number): SetupLook {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
+  const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
-      resolve(null);
+      reject(new Error("the look ran over its time"));
     }, ms);
   });
-  const look = client.detect(controller.signal).then(
-    (detection) => (isDetection(detection) && detectionCount(detection) > 0 ? detection : null),
-    () => null,
-  );
+  const look = client.detect(controller.signal).then((detection) => {
+    if (!isDetection(detection)) throw new Error("the look gave no list");
+    return detectionCount(detection) > 0 ? detection : null;
+  });
   return {
     found: Promise.race([look, late]).finally(() => clearTimeout(timer)),
     cancel: () => {
@@ -44,4 +48,9 @@ export function detectSetupWithin(client: SetupImportClient, ms = DETECT_TIME_BO
       controller.abort();
     },
   };
+}
+
+export function detectSetupWithin(client: SetupImportClient, ms = DETECT_TIME_BOX_MS): SetupLook {
+  const look = lookForSetup(client, ms);
+  return { ...look, found: look.found.catch(() => null) };
 }

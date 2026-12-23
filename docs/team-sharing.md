@@ -102,7 +102,7 @@ If any step fails, everything the import created is removed again.
 
 ## Moving from Grok Bot
 
-**Settings → General → Start import** opens **Bring in from other apps**, where
+**Settings → General → Bring in from other apps** opens the import page, where
 Grok Bot has its own row. It needs no sign-in. Grok Bot has no export button, so
 each Bot writes down its own setup. Desktop app only, on the computer running
 dusk bot.

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
 
-import { api, useStore, type InstanceInfo } from "@/state/store";
-import { EngineCard, EngineSections, RefreshEngines, engineReady } from "./EngineLibrary";
+import { ApiError, api, useStore, type InstanceInfo } from "@/state/store";
+import { EngineCard, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { cn } from "@/lib/cn";
 import { inAiOrder, useAiOrder } from "@/lib/ai-order";
@@ -14,14 +14,19 @@ import { forgetAppCopySwitches } from "@/state/engine-install";
 import { AccountsCard, AddAccount, accountGroupOf, accountsReady, type AccountGroup } from "./EngineAccounts";
 import { DEVICE_SIGN_IN_COPY, deviceSignInProvider } from "./DeviceSignIn";
 import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
-import { CacheKeepWarmSettings } from "./CacheKeepWarmSettings";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { Card, FormDialog, FormField, ItemRow, LabelAction, NavRow, NoteRow, useSubPage } from "./ListRows";
 import { textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
+import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "./ProviderIcons";
-import { OtherOpenAiCompatServers } from "./OpenAiCompatServers";
 import { friendlyError } from "@/lib/plain-error";
+import { LoadFailedRow } from "./usage/LoadFailedRow";
+import { useOtherDevice } from "@/lib/other-device";
+import { AiCards, aiCardTiles } from "./onboarding/AiCards";
+import { connectedCards, readConnectedCache } from "./onboarding/ai-connected-cache";
+import type { AiTileId } from "./onboarding/funnel";
 
 const RowsCard = Card;
 
@@ -205,12 +210,12 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
       <ItemRow title={t("settings.s2.engine.program")} hint={[path, instance.snapshot.version].filter(Boolean).join(" · ") || t("settings.s2.engine.programDefault")}>
         {instance.driverKind === "claudeAgent" && (
           <button type="button" className="ui-button" onClick={updateClaude} disabled={switching || updating}>
-            {updating ? t("engines.updating") : t("engines.updateClaude")}
+            <SteadyLabel words={[t("engines.updating"), t("engines.updateClaude")]}>{updating ? t("engines.updating") : t("engines.updateClaude")}</SteadyLabel>
           </button>
         )}
         {instance.cli && (
           <button type="button" className="ui-button" onClick={reset} disabled={switching || updating}>
-            {switching ? t("engines.resetting") : t("engines.reset")}
+            <SteadyLabel words={[t("engines.resetting"), t("engines.reset")]}>{switching ? t("engines.resetting") : t("engines.reset")}</SteadyLabel>
           </button>
         )}
       </ItemRow>
@@ -257,7 +262,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
     <ItemRow title={instance.displayName}
       hint={usedBy > 0 ? t("accounts.inUse", { count: String(usedBy) }) : undefined}>
       <button type="button" className={remove ? "ui-button ui-button-danger" : "ui-button"} disabled={running || usedBy > 0} onClick={() => setConfirming(true)}>
-        {running ? <Loader2 size={13} className="animate-spin" /> : label}
+        <SteadyLabel words={[label]}>{running ? <Loader2 size={13} className="animate-spin" /> : label}</SteadyLabel>
       </button>
     </ItemRow>
     {error && <NoteRow tone="danger">{error}</NoteRow>}
@@ -285,7 +290,7 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
     <RowsCard>
       <ItemRow title={t("engines.found.title")} hint={t("engines.found.hint", { name: instance.displayName })}>
         <button type="button" className="ui-button ui-button-primary" data-use-found={instance.instanceId} disabled={busy} onClick={use}>
-          {busy ? t("engines.found.using") : t("engines.found.use")}
+          <SteadyLabel words={[t("engines.found.using"), t("engines.found.use")]}>{busy ? t("engines.found.using") : t("engines.found.use")}</SteadyLabel>
         </button>
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}
@@ -335,9 +340,8 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   );
 }
 
-function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, onAntigravityAdded }: {
+function EngineRow({ instance, autoSignIn = false, onAutoSignIn, onAntigravityAdded }: {
   instance: InstanceInfo;
-  bare?: boolean;
   autoSignIn?: boolean;
   onAutoSignIn?: () => void;
   onAntigravityAdded?: (instanceId: string) => void;
@@ -347,12 +351,12 @@ function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, o
     instance.authentication?.method === "device-code" ? t(DEVICE_SIGN_IN_COPY[deviceSignInProvider(instance.driverKind)].connectedAccount)
       : instance.authentication?.method === "paste-code" && instance.driverKind === "claudeAgent" ? t("engineSetup.claude.connectedAccount") : null);
   return (
-    <EngineCard instance={instance} bare={bare}>
+    <EngineCard instance={instance}>
       <FoundProvider instance={instance} />
-      {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows={bare} autoSignIn={bare && autoSignIn} onAutoSignIn={onAutoSignIn} />}
-      {engineReady(instance) && <ApiKeyEngineManage instance={instance} />}
+      {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows autoSignIn={autoSignIn} onAutoSignIn={onAutoSignIn} />}
+      {engineReady(instance) && <ApiKeyEngineManage instance={instance} rows />}
       {/* The setup panel that first said so is gone once the engine is Ready. */}
-      {engineReady(instance) && <AppCopyNotice instance={instance} />}
+      {engineReady(instance) && <AppCopyNotice instance={instance} className="px-3.5" />}
       {(signedIn || instance.snapshot.update || instance.snapshot.warning) && (
         <RowsCard>
           {signedIn && <ItemRow title={signedIn} value={<Check size={13} className="text-success" aria-label={t("onboarding.engines.ready")} />} />}
@@ -366,7 +370,6 @@ function EngineRow({ instance, bare = false, autoSignIn = false, onAutoSignIn, o
           {instance.snapshot.authenticated && <ItemRow title={instance.snapshot.account?.email ?? t("engineSetup.antigravity.emailUnavailable")} />}
           <AddAccount label={t("engineSetup.antigravity.addAccount")} endpoint="/api/instances/antigravity-accounts" extra={{ sourceInstanceId: instance.instanceId }}
             onAdded={(instanceId, displayName) => {
-              if (!bare) return;
               onAntigravityAdded?.(instanceId);
               open(`engine:${instanceId}`, displayName);
             }} />
@@ -387,8 +390,6 @@ function simpleStatus(instance: InstanceInfo, ready: boolean, disconnected: bool
   if (ready) return email ? t("settings.simple.ai.connectedAs", { email }) : t("settings.simple.ai.connected");
   return t(disconnected ? "model.picker.disconnectedStatus" : "settings.simple.ai.connect");
 }
-
-const CUSTOM_PROVIDER_PAGE = "custom-provider";
 
 type ModelsRefresh = { state: "running" } | { state: "done"; added: number } | { state: "failed"; reason: string };
 
@@ -429,24 +430,34 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
       <LabelAction data-panel-action="refresh-models" disabled={running || !engines.length} onClick={() => void run()}>
         <span className="inline-flex items-center gap-1.5">
           <RefreshCw size={13} aria-hidden="true" className={cn(running && "animate-spin")} />
-          {running ? t("models.refresh.running") : t("models.refresh")}
+          <SteadyLabel words={[t("models.refresh.running"), t("models.refresh")]}>{running ? t("models.refresh.running") : t("models.refresh")}</SteadyLabel>
         </span>
       </LabelAction>
     </div>
   );
 }
 
-function SimpleEngines({ rows, isReady, renderEngine, more }: {
+function useAiCardPlaces(instances: readonly InstanceInfo[]) {
+  const elsewhere = useOtherDevice() !== null;
+  const [cached] = useState(() => elsewhere ? new Set<AiTileId>() : readConnectedCache());
+  const cards = aiCardTiles(instances);
+  const { shown: connected } = connectedCards(cards, (card) => engineReady(card.instance), cached);
+  const [connectedAtOpen, setConnectedAtOpen] = useState<ReadonlySet<AiTileId> | null>(null);
+  if (connectedAtOpen === null && cards.length) setConnectedAtOpen(connected);
+  const listed = new Set([...connected].filter((id) => (connectedAtOpen ?? connected).has(id)));
+  return { cards, listed };
+}
+
+function EnginePages({ rows, isReady, renderEngine }: {
   rows: InstanceInfo[];
   isReady: (instance: InstanceInfo) => boolean;
-  renderEngine: (instance: InstanceInfo, bare?: boolean) => ReactNode;
-  more: { id: string; open: boolean; onToggle: () => void };
+  renderEngine: (instance: InstanceInfo) => ReactNode;
 }) {
+  const { state } = useStore();
   const { at, open, back } = useSubPage();
   const connectedBefore = useConnectedBefore();
-  const disconnected = (instance: InstanceInfo) => !isReady(instance) && disconnectedAi(instance, connectedBefore);
-  const featured = rows.filter((instance) => isReady(instance) || instance.authentication !== undefined || disconnected(instance));
-  const others = rows.filter((instance) => !featured.includes(instance));
+  const { cards, listed } = useAiCardPlaces(state.instances);
+  const [reconnected, setReconnected] = useState<ReadonlySet<string>>(NONE);
   const shown = at?.startsWith("engine:") ? rows.find((instance) => `engine:${instance.instanceId}` === at) : undefined;
   const gone = Boolean(at?.startsWith("engine:")) && !shown;
   const backOnce = useRef<string | undefined>(undefined);
@@ -456,59 +467,84 @@ function SimpleEngines({ rows, isReady, renderEngine, more }: {
     back();
   }, [gone, at, back]);
   if (gone) return null;
-  if (shown) return <div data-simple-engine={shown.instanceId} className="flex flex-col gap-5">{renderEngine(shown, true)}</div>;
-  if (at === CUSTOM_PROVIDER_PAGE) return <Card><div className="px-2 py-1.5"><OtherOpenAiCompatServers /></div></Card>;
-  // the panel's row: the provider's mark and name, its status on the right, a chevron to its page
-  const row = (instance: InstanceInfo) => (
+  if (shown) return <div data-simple-engine={shown.instanceId} className="flex flex-col gap-5">{renderEngine(shown)}</div>;
+
+  const sameAi = (one: InstanceInfo, other: InstanceInfo) => one === other || (accountGroupOf(one) !== null && accountGroupOf(one) === accountGroupOf(other));
+  const above = rows.filter((instance) => !reconnected.has(instance.instanceId));
+  const yours = above.filter((instance) => {
+    const card = cards.find((one) => one.candidates.some((candidate) => sameAi(candidate, instance)));
+    if (!card) return isReady(instance);
+    return listed.has(card.id) && (isReady(instance) || (!engineReady(card.instance) && sameAi(card.instance, instance)));
+  });
+  const others = above.filter((instance) => !isReady(instance) && !cards.some((card) => sameAi(card.instance, instance)));
+  const leaveOut = new Set(cards.filter((card) => listed.has(card.id) || reconnected.has(card.instance.instanceId)).map((card) => card.id));
+  const openEngine = (instance: InstanceInfo) => { const { page, title } = enginePageOf(state.instances, instance); open(page, title); };
+  const row = (instance: InstanceInfo, value: string) => (
     <NavRow
       key={instance.instanceId}
       data-panel-page={`engine:${instance.instanceId}`}
-      title={<span className="flex min-w-0 items-center gap-2.5"><span aria-hidden="true" className="flex shrink-0"><InstanceProviderMark instance={instance} size={16} /></span><span className="truncate">{instance.displayName}</span></span>}
-      value={simpleStatus(instance, isReady(instance), disconnected(instance))}
+      leading={<InstanceProviderMark instance={instance} size={16} />}
+      title={<span className="block truncate">{instance.displayName}</span>}
+      value={value}
       onClick={() => open(`engine:${instance.instanceId}`, instance.displayName)}
     />
   );
-  if (at === "more-engines") return <Card>{others.map(row)}</Card>;
-  void more;
+  if (at === "more-engines") return <Card>{others.map((instance) => row(instance, simpleStatus(instance, false, disconnectedAi(instance, connectedBefore))))}</Card>;
+  const moreTitle = t("settings.simple.ai.more", { count: String(others.length) });
   return (
     <>
-      <Card label={t("settings.simple.ai.yours")} action={<RefreshModels engines={featured.filter(isReady)} />}>
-        {featured.map(row)}
-        {others.length > 0 && (
-          <NavRow data-panel-page="more-engines" title={t("settings.simple.ai.more", { count: String(others.length) })}
-            onClick={() => open("more-engines", t("settings.simple.ai.more", { count: String(others.length) }))} />
-        )}
-        <NavRow data-panel-page={CUSTOM_PROVIDER_PAGE} title={t("settings.simple.ai.custom")}
-          onClick={() => open(CUSTOM_PROVIDER_PAGE, t("settings.simple.ai.custom"))} />
-      </Card>
-      <HiddenEngines />
+      {yours.length > 0 && (
+        <Card label={t("settings.simple.ai.yours")} action={<RefreshModels engines={yours.filter(isReady)} />}>
+          {yours.map((instance) => row(instance, isReady(instance) ? simpleStatus(instance, true, false) : t("common.checking")))}
+        </Card>
+      )}
+      {(cards.length > leaveOut.size || others.length > 0) && (
+        <Card label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
+          {cards.length > leaveOut.size && <div className="p-2"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} /></div>}
+          {others.length > 0 && <NavRow data-panel-page="more-engines" title={moreTitle} onClick={() => open("more-engines", moreTitle)} />}
+        </Card>
+      )}
+      <HiddenEngines onReconnected={setReconnected} />
     </>
   );
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 type HiddenEngine = { instanceId: string; displayName: string; removable?: boolean };
 
-/** Providers someone disconnected: listed apart, each one click from coming back, and one they added can be removed. */
-export function HiddenEngines() {
+export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: ReadonlySet<string>) => void }) {
   const { state, refreshInstances } = useStore();
   const [hidden, setHidden] = useState<HiddenEngine[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<HiddenEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [back, setBack] = useState<ReadonlySet<string>>(NONE);
+  const rows = useSteadyRows(hidden, (entry) => entry.instanceId, back);
+  useEffect(() => { onReconnected?.(back); }, [onReconnected, back]);
+  useEffect(() => () => onReconnected?.(NONE), [onReconnected]);
   useEffect(() => {
     let alive = true;
-    // An older server has no such route: nothing is hidden there.
+    setFailed(false);
     api<{ instances?: HiddenEngine[] } | undefined>("/api/instances/hidden")
       .then((result) => { if (alive) setHidden(Array.isArray(result?.instances) ? result.instances : []); })
-      .catch(() => {});
+      .catch((cause: unknown) => {
+        const olderServerWithoutTheList = cause instanceof ApiError && cause.status === 404;
+        if (alive && !olderServerWithoutTheList) setFailed(true);
+      });
     return () => { alive = false; };
-  }, [state.instances]);
-  if (hidden.length === 0) return null;
+  }, [state.instances, attempt]);
+  if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => setAttempt((n) => n + 1)} /></Card> : null;
   const unhide = (instanceId: string) => {
     setBusy(instanceId);
     setError(null);
     api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) })
-      .then(() => Promise.resolve(refreshInstances()).catch(() => {}))
+      .then(() => {
+        setBack((ids) => new Set([...ids, instanceId]));
+        return Promise.resolve(refreshInstances()).catch(() => {});
+      })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(null));
   };
@@ -525,8 +561,8 @@ export function HiddenEngines() {
       .finally(() => setBusy(null));
   };
   return (
-    <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(hidden.length) })} footnote={t("engines.disconnected.hint")}>
-      {hidden.map((entry) => (
+    <div data-hidden-engines="" className="contents"><Card label={t("engines.disconnected.title", { count: String(rows.filter((entry) => !back.has(entry.instanceId)).length) })} footnote={t("engines.disconnected.hint")}>
+      {rows.map((entry) => back.has(entry.instanceId) ? <ItemRow key={entry.instanceId} title={entry.displayName} value={<span role="status">{t("chat.line.reconnected")}</span>} /> : (
         <ItemRow key={entry.instanceId} title={entry.displayName}>
           <div className="flex items-center gap-2">
             {entry.removable && (
@@ -535,7 +571,7 @@ export function HiddenEngines() {
               </button>
             )}
             <button type="button" className="ui-button" data-unhide-engine={entry.instanceId} disabled={busy !== null} onClick={() => unhide(entry.instanceId)}>
-              {busy === entry.instanceId ? t("engines.reconnecting") : t("engines.reconnect")}
+              <SteadyLabel words={[t("engines.reconnecting"), t("engines.reconnect")]}>{busy === entry.instanceId ? t("engines.reconnecting") : t("engines.reconnect")}</SteadyLabel>
             </button>
           </div>
         </ItemRow>
@@ -559,7 +595,7 @@ export function enginePageOf(instances: readonly InstanceInfo[], instance: Insta
   return { page: `engine:${row.instanceId}`, title: row.displayName };
 }
 
-export function EnginesSettings({ simple = false, more }: { simple?: boolean; more?: { id: string; open: boolean; onToggle: () => void } }) {
+export function EnginesSettings() {
   const { state } = useStore();
   const [autoSignInId, setAutoSignInId] = useState<string | null>(null);
   const { order: aiOrder } = useAiOrder();
@@ -578,34 +614,19 @@ export function EnginesSettings({ simple = false, more }: { simple?: boolean; mo
   };
   const rows = inAiOrder(listed.filter((instance) => !accountGroupOf(instance) || groupOf(instance)), aiOrder);
   const isReady = (instance: InstanceInfo) => { const group = groupOf(instance); return group ? accountsReady(groups.get(group)!) : engineReady(instance); };
-  const renderEngine = (instance: InstanceInfo, bare = false) => {
+  const renderEngine = (instance: InstanceInfo) => {
     const group = groupOf(instance);
     return group
       ? <>
-        {bare && <FoundProvider instance={instance} />}
-        <AccountsCard group={group} accounts={groups.get(group)!} bare={bare}
-          advanced={<>{!bare && <FoundProvider instance={instance} />}<EngineAdvanced instance={instance} /><DisconnectProvider instance={instance} /></>} />
+        <FoundProvider instance={instance} />
+        <AccountsCard group={group} accounts={groups.get(group)!}
+          advanced={<><EngineAdvanced instance={instance} /><DisconnectProvider instance={instance} /></>} />
       </>
-      : <EngineRow instance={instance} bare={bare}
+      : <EngineRow instance={instance}
         autoSignIn={autoSignInId === instance.instanceId}
         onAutoSignIn={() => setAutoSignInId((current) => current === instance.instanceId ? null : current)}
         onAntigravityAdded={setAutoSignInId} />;
   };
 
-  if (simple && more) return <SimpleEngines rows={rows} isReady={isReady} renderEngine={renderEngine} more={more} />;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-6 pb-2">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-60 space-y-2 px-4">
-          <h1 className="text-[22px] font-semibold tracking-tight text-ink">{t("settings.engines.title")}</h1>
-          <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-ink-secondary">{t("engines.library.intro")}</p>
-        </div>
-        <RefreshEngines />
-      </div>
-      <EngineSections instances={rows} isReady={isReady} renderEngine={renderEngine} />
-      <HiddenEngines />
-      <CacheKeepWarmSettings />
-    </div>
-  );
+  return <EnginePages rows={rows} isReady={isReady} renderEngine={renderEngine} />;
 }

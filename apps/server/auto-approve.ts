@@ -134,7 +134,7 @@ export function undeliveredApprovalTool(
 ): FailedTurnTool | { name: string; ok: false } {
   if (outcome !== "rejected") return failedTurnRow("could not deliver approval to the provider; retry the task after reconnecting.");
   const grant = source === "command-allowlist" ? "the saved command permission"
-    : source === "tool-allowlist" ? "the saved tool permission" : "Full access";
+    : source === "tool-allowlist" ? "the saved tool permission" : "“Just do it”";
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 
@@ -143,9 +143,9 @@ export const HELD_NOTE = {
   "approval.held.outbound": "This sends something on your behalf, so it asks you first.",
   "approval.held.native": "The provider requires your approval for this action.",
   "approval.held.sandbox":
-    "This loosens the AI's own safety limits, so only full access can approve it automatically.",
-  "approval.held.undeliveredFull": "Full access couldn't deliver this approval.",
-  "approval.held.undelivered": "Approve for me couldn't answer this one.",
+    "This loosens the AI's own safety limits, so only “Just do it” can approve it automatically.",
+  "approval.held.undeliveredFull": "“Just do it” couldn't deliver this approval.",
+  "approval.held.undelivered": "“Decide for me” couldn't answer this one.",
 } as const;
 
 export type HeldNoteKey = keyof typeof HELD_NOTE;

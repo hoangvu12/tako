@@ -408,16 +408,12 @@ describe("keyboard shortcuts dialog state", () => {
   });
 });
 
-describe("Settings opened on the phone pairing", () => {
-  it("counts each request, and clears on any other Settings navigation", () => {
-    expect(initialState.appSettingsPhonePairing).toBe(0);
-    const phone = { type: "toggleAppSettings", open: true, section: "companion", phonePairing: true } as const;
-    const opened = reducer(initialState, phone);
-    expect(opened).toMatchObject({ appSettingsOpen: true, appSettingsSection: "companion", appSettingsPhonePairing: 1 });
-    expect(reducer(opened, phone).appSettingsPhonePairing).toBe(2);
-    expect(reducer(opened, { type: "toggleAppSettings", open: true, section: "companion" }).appSettingsPhonePairing).toBe(0);
-    expect(reducer(opened, { type: "toggleAppSettings", open: false }).appSettingsPhonePairing).toBe(0);
-    expect(reducer(initialState, { ...phone, open: false }).appSettingsPhonePairing).toBe(0);
+describe("Settings opened again", () => {
+  it("reopens on the page it was on, but on General after a bot's page", () => {
+    const at = (section: "bots" | "usage") => reducer(reducer(initialState, { type: "toggleAppSettings", open: true, section }), { type: "toggleAppSettings", open: false });
+    expect(reducer(at("usage"), { type: "toggleAppSettings", open: true }).appSettingsSection).toBe("usage");
+    expect(reducer(at("bots"), { type: "toggleAppSettings", open: true }).appSettingsSection).toBe("general");
+    expect(reducer(at("bots"), { type: "toggleAppSettings", open: true, section: "bots" }).appSettingsSection).toBe("bots");
   });
 });
 
@@ -1031,9 +1027,8 @@ describe("config status frames", () => {
     expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, openaiLiveKey: { configured: false } });
   });
 
-  it("keeps the computer's name and the new-bot effort through a live config update", () => {
-    const status = configStatusFromFrame({ computerName: "Studio Mac", newBots: { effort: "high" } } as ConfigStatusFrame);
-    expect(status.computerName).toBe("Studio Mac");
+  it("keeps the new-bot effort through a live config update", () => {
+    const status = configStatusFromFrame({ newBots: { effort: "high" } } as ConfigStatusFrame);
     expect(status.newBots).toEqual({ effort: "high" });
   });
 

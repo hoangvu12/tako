@@ -24,15 +24,15 @@ recreating a removed fixture directory.
 
 ## Checks
 
-1. Settings groups cards into Ready / Needs setup with two columns at 1280px;
-   onboarding uses one compact list with status pills and collapsed setup rows.
-   Both retain provider marks and the selected skin's colors. At 390px,
-   Settings cards become one column; no horizontal page overflow; onboarding Continue
-   and Settings Close remain reachable while the engine list scrolls.
-2. Expand Antigravity in Settings, expand **CLI path and updates**, choose
+1. Settings → Models lists the connected AIs under **Your AI**, each row opening
+   that AI's own page. The others are cards under **Connect an AI**, with the ones
+   that have no card behind **More AI providers**; onboarding uses one compact
+   list with status pills and collapsed setup rows. Both retain provider marks and
+   the selected skin's colors. At 390px there is no horizontal page overflow, and
+   onboarding Continue and Settings Close remain reachable while the list scrolls.
+2. Open Antigravity's page in Settings, expand **Program and updates**, choose
    **Set CLI…**, and enter `/preview/keep-this-draft`. Click **Toggle sample
-   connection**. Its card moves into Ready while staying expanded and retaining
-   that unsaved path. Collapse/reopen the card; the draft must remain.
+   connection**. The page stays open and retains that unsaved path.
 3. In onboarding, toggle the sample connection. Group counts and Antigravity's
    status change immediately without reopening onboarding or changing focus.
    `Claude · Local` remains Ready despite having no cloud login.
@@ -40,36 +40,35 @@ recreating a removed fixture directory.
    error appears and the button becomes enabled again. Settings must remain
    closable. Real Google browser, callback and account flows are deliberately
    not exercised by this fixture.
-5. Expand Codex/Claude and check that each account row keeps its identity and
+5. Open the Codex and Claude pages and check that each account row keeps its identity and
    that **Sign out** stays in the row's **⋯** menu. Expand the advanced CLI disclosure to reach path,
-   reset and update controls. Tab to a card and press Enter/Space; its native
-   disclosure must work with a visible focus indicator.
-6. Expand Kimi to find **Install Kimi on this server**, and OpenCode to find
+   reset and update controls. Tab to a row and press Enter/Space; its page must
+   open, with a visible focus indicator on the row.
+6. Open Kimi's page to find **Install Kimi on this server**, and OpenCode's to find
    **Update OpenCode on this server**. Click each and confirm the fixture error
    appears with its button usable again. Terminal commands remain under
    **Prefer a terminal?**. These clicks never perform a real installation.
-7. Expand Claude and use **Add another Claude account** inside its card. Enter
-   an account name, collapse/reopen the card, and confirm the draft remains.
-   Cancel, then repeat with **Add another ChatGPT account** in the ChatGPT card.
-   Submit once to check that the fixture-only error stays inside that card and
-   the form remains editable. Neither action should appear below the engine
-   grid, in unrelated providers, or in read-only managed cards. Provider-icon
+7. Open Claude's page and use **Add another Claude account**. Enter an account
+   name, cancel, then repeat with **Add another ChatGPT account** on the ChatGPT
+   page. Submit once to check that the fixture-only error stays in that window and
+   the form remains editable. Neither action should appear on the list, on other
+   providers' pages, or on read-only managed ones. Provider-icon
    editing controls should not appear. Repeat at a 390px viewport.
    Repeat with **Add Google account** inside Antigravity. Toggle its sample
    connection and confirm `google@example.test` appears without losing the
    account-name draft. A failed save must leave the draft editable.
-7. Expand Codex, choose **Google Gemini** under **Provider icon**, and reload.
+7. Open Codex's page, choose **Google Gemini** under **Provider icon**, and reload.
    The selected icon should persist while sibling instances keep their icons.
-   Upload a small PNG, JPEG, or WebP and check that it renders in the card and
+   Upload a small PNG, JPEG, or WebP and check that it renders in the list and
    picker. Reject unsupported or invalid images with a visible error. **Reset**
    restores the default icon. Check the controls in both themes at desktop and
    narrow widths. The server API test separately verifies on-disk persistence;
    this preview's synthetic state does not survive process restart.
-8. Expand **ChatGPT plan**. Its setup card offers **Continue with ChatGPT**,
+8. Open **ChatGPT plan**. Its page offers **Continue with ChatGPT**,
    not a device code or terminal login. Toggle the sample plan connection:
    the first-use dialog should focus **Got it**, fit at 390px, and explain
    ChatGPT plan usage separately from dusk cloud. Dismiss it, disconnect
-   and reconnect the sample: it must not return. The connected card retains
+   and reconnect the sample: it must not return. The connected page retains
    **Using ChatGPT plan**, **Manage usage**, the synthetic account address,
    and protected sign-out. Check Midnight and Atelier; no horizontal overflow.
 

@@ -32,7 +32,7 @@ const KEY = /^[\w.:-]{1,160}$/u;
 const MAX_VALUE = 64 * 1024;
 
 /** Whole settings, as one. */
-const WHOLE = ["language", "talkingStyle", "spokenProgress", "voiceInput", "defaultModelSelection", "automaticRecovery", "cacheKeepWarm", "newBotDefaults", "newBots", "mcp", "context", "memory", "loopGuard", "safetyFloor"] as const;
+const WHOLE = ["language", "talkingStyle", "spokenProgress", "voiceInput", "defaultModelSelection", "automaticRecovery", "newBotDefaults", "newBots", "mcp", "context", "memory", "loopGuard", "safetyFloor"] as const;
 /** One field of a section, the rest of which may belong to this computer or hold a secret. In order: a voice provider
  * goes before its voice, which a change of provider clears. */
 const FIELDS = [
@@ -55,7 +55,7 @@ export const SYNCED_SECRETS = [
 ] as const;
 /** What stays on one computer, for the inventory and Settings' "This computer only". */
 export const MACHINE_SETTINGS = [
-  "customDomain", "cliStartup", "vps", "localVm", "browserEngine", "browserProfiles", "instances", "computerName", "helper",
+  "customDomain", "cliStartup", "vps", "localVm", "browserEngine", "browserProfiles", "instances", "helper",
   "tts.baseUrl", "threads", "decisions",
   "onboarding.completedAt", "onboarding.version", "onboarding.firstTurnAt", "mcpServers",
 ] as const;

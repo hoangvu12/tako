@@ -12,6 +12,7 @@ import { formatCost } from "@/lib/usage-trace";
 import { useStore, type Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { Card as RowsCard } from "../ListRows";
+import { LoadFailedRow } from "./LoadFailedRow";
 
 const DAYS = 14;
 const H = 168;
@@ -101,10 +102,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
   if (failed && !report) {
     return (
       <RowsCard label={t("usage.graph.title")} data-settings-block="usage-graph">
-        <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[13px] leading-[18px]">
-          <span role="alert" className="text-ink-secondary">{t("usage.graph.failed")}</span>
-          <button type="button" onClick={retry} className="ui-button">{t("usage.graph.retry")}</button>
-        </div>
+        <LoadFailedRow text={t("usage.graph.failed")} onRetry={retry} />
       </RowsCard>
     );
   }
@@ -144,7 +142,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
 
   return (
     <RowsCard label={t("usage.graph.title")} action={action} data-settings-block="usage-graph">
-      <div className="px-1 pb-1 pt-2">
+      <div className="px-[var(--row-x,8px)] pb-1 pt-2">
         <div
           ref={box}
           data-usage-graph={empty ? "empty" : "data"}
@@ -215,7 +213,7 @@ export function UsageGraph({ version = 0 }: { version?: number }) {
           )}
         </div>
         {!empty && (
-          <ul aria-label={t("usage.graph.legend")} className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1.5 px-2 pb-1">
+          <ul aria-label={t("usage.graph.legend")} className="m-0 mt-2 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 pb-1">
             {series.map((one, i) => (
               <li key={one.key} className={cn("flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary")}>
                 <SeriesMark bot={one.botId ? bots.find((bot) => bot.id === one.botId) : undefined} color={colors[i]!} />

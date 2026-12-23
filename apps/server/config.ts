@@ -24,7 +24,6 @@ import { EFFORT_LEVELS, type EffortLevel } from "../../packages/shared/wire.ts";
 import { isModelVariant, type InstanceConfigMap, type McpServerSpec, type ModelSelection } from "./contracts.ts";
 import { API_KEY_FLEET, DEFAULT_FLEET, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, CLAUDE_API_INSTANCE, PRODUCT_FLEET_ADDITIONS } from "./instance-fleets.ts";
 export { CLAUDE_API_INSTANCE, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, XAI_API_INSTANCE } from "./instance-fleets.ts";
-import { DEFAULT_WINDOW_MINUTES, MAX_WINDOW_MINUTES } from "./cache-keepwarm.ts";
 import { PROVIDER_ICON_PRESETS, providerIconError } from "../../packages/shared/provider-icon.ts";
 import { helperStoredShape, type HelperConfig } from "./side-jobs.ts";
 import { loopGuardConfigSchema, type LoopGuardConfig } from "./host/loop-guard-config.ts";
@@ -262,11 +261,6 @@ const automaticRecoverySchema = z.object({
   backup: defaultModelSelectionSchema.optional(),
 }).strict().refine((recovery) => !recovery.enabled || recovery.backup !== undefined,
   { message: "Choose a backup model before enabling automatic recovery", path: ["backup"] });
-/** Prompt-cache keep-warm. Off unless enabled; a bot's own `cacheKeepWarm` overrides it. */
-const cacheKeepWarmSchema = z.object({
-  enabled: z.boolean(),
-  windowMinutes: z.number().int().min(15).max(MAX_WINDOW_MINUTES).optional(),
-}).strict();
 const threadsConfigSchema = z.object({
   maxConcurrentPerBot: z.number().int().min(1).max(MAX_CONCURRENT_BOT_THREADS),
   /** Byte cap for each thread's events/ and native/ log; absent means unbounded. */
@@ -293,7 +287,6 @@ const appConfigSchema = z.object({
   /** The person picked the default model themselves, so it never gives way to another AI by itself. */
   defaultModelChosen: z.boolean().optional(),
   automaticRecovery: automaticRecoverySchema.optional(),
-  cacheKeepWarm: cacheKeepWarmSchema.optional(),
   newBotDefaults: newBotDefaultsSchema.optional(),
   newBots: newBotsConfigSchema.optional(),
   /** CLI launch preferences; never enables remote access implicitly. */
@@ -366,7 +359,7 @@ const appConfigSchema = z.object({
    * account's name and avatar last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText, accountFace: accountFaceSchema.nullable().optional() }).optional(),
   /** UI language override (BCP-47, lowercase), absent follows the system; what a paired phone calls this computer, "" for the default. */
-  language: optionalText, computerName: z.string().trim().max(63).optional(), talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
+  language: optionalText, talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
   mcp: mcpConfigSchema.optional(),
   context: z.object(replaySettings).optional(),
   memory: z.object({
@@ -413,7 +406,6 @@ export interface AppConfig extends HelperConfig {
   defaultModelChosen?: boolean;
   /** Off by default; one backup attempt only before any work starts. */
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
-  cacheKeepWarm?: { enabled: boolean; windowMinutes?: number };
   /** UI creation template. Saving it never mutates a bot or grants access. */
   newBotDefaults?: NewBotDefaults;
   newBots?: { effort?: EffortLevel };
@@ -423,7 +415,7 @@ export interface AppConfig extends HelperConfig {
     phone?: "ios" | "android";
   };
   mcpServers?: Record<string, unknown>;
-  language?: string; computerName?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** What a voice call says while a bot works; absent is human. */ spokenProgress?: SpokenProgress; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
+  language?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** What a voice call says while a bot works; absent is human. */ spokenProgress?: SpokenProgress; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
   xai?: { key?: string; url?: string };
   mistral?: { key?: string };
   cerebras?: { key?: string }; treg?: { key?: string };
@@ -576,10 +568,6 @@ export function compactIdleChatsEnabled(cfg: Pick<AppConfig, "features">): boole
   return cfg.features?.compactIdleChats !== false;
 }
 
-export function cacheKeepWarmSettings(cfg: AppConfig): { enabled: boolean; windowMinutes: number } {
-  return { enabled: cfg.cacheKeepWarm?.enabled === true, windowMinutes: cfg.cacheKeepWarm?.windowMinutes ?? DEFAULT_WINDOW_MINUTES };
-}
-
 export function threadEventLogMaxBytes(cfg: AppConfig): number | null {
   const cap = cfg.threads?.eventLogMaxBytes;
   return typeof cap === "number" && Number.isFinite(cap) && cap > 0 ? cap : null;
@@ -608,8 +596,12 @@ export const showToolCallsEnabled = (cfg: Pick<AppConfig, "features">): boolean 
 export const advancedModeEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedMode === true;
 export const advancedStopInComposerEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedStopInComposer ?? advancedModeEnabled(cfg);
 
+export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(env.DUSK_AGENT_BROWSER_PATH?.trim());
+}
+
 export function builtInBrowserEnabled(cfg: AppConfig, env: NodeJS.ProcessEnv = process.env): boolean {
-  return cfg.features?.browser !== false && Boolean(env.DUSK_AGENT_BROWSER_PATH?.trim());
+  return cfg.features?.browser !== false && builtInBrowserOffered(env);
 }
 
 
@@ -859,11 +851,10 @@ export function saveConfig(
     disk[key] = merged;
   }
   if (checkedPatch.vps !== undefined) disk.vps = { ...mergeVpsConfig(normalizeVpsConfig(disk.vps), checkedPatch.vps) };
-  for (const key of ["language", "computerName", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
+  for (const key of ["language", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
   if (checkedPatch.customDomain !== undefined) disk.customDomain = checkedPatch.customDomain;
   // Replace the section so clearing a backup cannot revive the old selection.
   if (checkedPatch.automaticRecovery !== undefined) disk.automaticRecovery = checkedPatch.automaticRecovery;
-  if (checkedPatch.cacheKeepWarm !== undefined) disk.cacheKeepWarm = checkedPatch.cacheKeepWarm;
   if (checkedPatch.defaultModelSelection !== undefined) {
     disk.defaultModelSelection = checkedPatch.defaultModelSelection;
     if (disk.newBotDefaults) {

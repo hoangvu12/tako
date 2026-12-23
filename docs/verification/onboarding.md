@@ -164,7 +164,7 @@ For a look without the app, `pnpm dev` and open `/src/windows/previews/island-in
 
 ## Bring your bots from another app (Nov 12 2026)
 
-On the desktop app, Settings → General → Bring in from other apps → Start import looks (within 2.5 s) for bots another
+On the desktop app, Settings → General → Bring in from other apps → Open looks (within 2.5 s) for bots another
 agent app keeps on this computer and, when it finds some, offers each app with what comes over in counts. Progress names each bot as it moves; the done line says what moved and what stayed behind. The first
 run does not look. A dusk cloud the desktop app set up gets the same offer as a step of its own first run (`bring`).
 

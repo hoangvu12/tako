@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { connectOnePassword, disconnectOnePassword, refreshOnePassword } from "@/lib/logins";
+import { onePasswordSummary } from "@/lib/one-password-summary";
 import { phoneApp } from "@/lib/store-app";
 import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
 import { KitActions, KitBody, KitButton, KitField, KitLink, KitStatus, KitText } from "./detail-kit";
@@ -35,7 +36,7 @@ export function OnePasswordBody({ status, onChange, onManage }: {
     <KitBody data-onepassword="">
       {status.connected ? (
         <>
-          <KitText>{t("settings.logins.onePassword.connected", { vaults: (status.vaults ?? []).map((vault) => vault.title).join(", ") || "-", count: String(status.items ?? 0) })}</KitText>
+          <KitText>{onePasswordSummary(status)}</KitText>
           {status.error && <KitStatus tone="danger">{status.error}</KitStatus>}
           <KitActions>
             <KitButton variant="secondary" disabled={busy !== null} onClick={() => void run("refresh", refreshOnePassword)}>
