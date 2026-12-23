@@ -2,6 +2,7 @@ import type { Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { SkillsSheet } from "../../skills/SkillsSheet";
 import { BackupsModal } from "./BackupsModal";
+import { ChatAppsModal } from "./ChatAppsModal";
 import { FolderModal } from "./FolderModal";
 import { InstructionsModal } from "./InstructionsModal";
 import { MemoryModal } from "./MemoryModal";
@@ -28,6 +29,8 @@ export function PanelModal({ page, bot, derived, onClose }: {
       return <ToolsModal bot={bot} derived={derived} onClose={onClose} />;
     case "permissions":
       return <PermissionsModal bot={bot} derived={derived} onClose={onClose} />;
+    case "chatApps":
+      return <ChatAppsModal bot={bot} />;
     case "folder":
       return <FolderModal bot={bot} onClose={onClose} />;
     case "where":

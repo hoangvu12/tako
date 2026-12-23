@@ -13,13 +13,10 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
   `service`); the desktop app always keeps `owner` behind its per-launch
   capability. Under `service` a session-less loopback request may use only
   `SERVICE_ALLOW` (`apps/server/request-auth.ts`): health, who-am-I, edition,
-  brand, the bot list, thread messages, attachments, new threads, the guarded
-  send, the exact request fence and its stop, withdrawing a queued line,
+  brand, the bot list, thread messages, attachments, new threads,
+  the exact request fence and its stop, withdrawing a queued line,
   `POST /api/threads/:id/respond` (decline only), and the bots' capability
-  routes under `/api/internal/*`. Everything else answers 403. That is
-  exactly the set the cloud Slack worker calls (checked against the cloud
-  repository's worker source, every released version), so the deployed
-  worker needs no change.
+  routes under `/api/internal/*`. Everything else answers 403.
 - **The CLI under service trust.** `tako serve` hands the server it
   starts a per-launch secret over the server's stdin; that secret opens
   `/api/auth/pairing` for that CLI alone, so `serve` still prints the first
@@ -32,7 +29,7 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
   request (`sender.id`), who the thread was opened for, and for a thread a
   bot opened while working on someone's request, that person — may be
   answered only by them, an admin or the owner. A card that names nobody
-  (owner-sent, routine, webhook, Slack, pre-upgrade) may be answered by any
+  (owner-sent, routine, webhook, pre-upgrade) may be answered by any
   member, as before. A `service` caller may only decline. This applies to
   both respond routes and to "always allow". It adds no card, prompt or
   gate: the provider CLI's own approval is the card. Who a thread was opened
@@ -72,8 +69,7 @@ pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.
   names nobody is answered by any member, an admin and the owner answer
   anyone's card, and under `DUSK_LOOPBACK_TRUST=service` a session-less caller
   cannot approve (or use the bot-scoped route or always-allow) but can
-  decline, while a Slack-shaped guarded request stays answerable by any
-  member. Each answer's decision row and card name who answered.
+  decline. Each answer's decision row and card name who answered.
 - `apps/server/cli-service-trust.e2e.test.ts` runs the real `tako serve`
   with `DUSK_LOOPBACK_TRUST=service`: it prints a pairing code and keeps
   running, the pairing route refuses every other local caller, and later
@@ -81,15 +77,10 @@ pnpm exec vp test run apps/server/request-auth.test.ts apps/server/decision-log.
 
 ## Not proven here
 
-- The live Slack worker was not run against this build; its calls are pinned
-  from its source and exercised route by route above.
 - "Always allow" by a refused member is covered by code, not by the fake
   engine, whose cards carry no allow key.
-- Not closed: a bot's shell under `service` trust can still use the guarded
-  route to post into an existing Full-access thread, or open one while shared
-  Full access is on, so a member can get Full-access work done without a
-  card. It can also stop a request and decline a card, and read files its
-  user owns. A worker-only relay token is the planned fix.
+- Not closed: a bot's shell under `service` trust can still open a thread, stop
+  a request and decline a card, and read files its user owns.
 - The Settings screens and the sign-in redirect were checked by rendering and
   unit tests, not in Electron or a browser.
 

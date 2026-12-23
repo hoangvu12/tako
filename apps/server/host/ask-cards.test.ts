@@ -227,6 +227,14 @@ describe("how an open question card settles", () => {
     return { w, node, card };
   };
 
+  it("still becomes the card when the turn's files landed below that reply", () => {
+    const w = world();
+    w.store.appendMessage("work", { role: "bot", kind: "text", text: `Done.\nNEEDS INPUT: ${QUESTION}`, turnId: "t1" });
+    w.store.appendMessage("work", { role: "bot", kind: "text", text: "", turnId: "t1", attachments: [{ kind: "audio", path: "/a.ogg", mime: "audio/ogg" }] });
+    w.cards.ownQuestion("ledger", "work", "t1");
+    expect(w.rows("work").at(-1)).toMatchObject({ kind: "options", card: { subtitle: QUESTION } });
+  });
+
   it("says Stop ended it, or that the wait ran out, and leaves an answered or finished one alone", () => {
     const stopped = parked();
     stopped.w.cards.closed({ ...stopped.node, status: "cancelled", outcome: "stopped" });

@@ -50,6 +50,18 @@ describe("lineNote: what a person-role line carries", () => {
     expect(lineNote({ ...typed, relayed: true, reaction: "👍" }, PRIVATE_CHAT)).toContain("· reaction · information only]");
   });
 
+  it("tells the bot which chat app its person wrote from and how to write there, and changes none of their words", () => {
+    const note = lineNote({ role: "user", via: "telegram" }, { ...PRIVATE_CHAT, name: () => "Ada" })!;
+    expect(note).toBe("[From Ada (on Telegram) · message · their own request: write short, no tables or headers, no passwords or keys: your person finds those in Takodachi]");
+    expect(note).toMatch(NOTE);
+    expect(labelledLine({ role: "user", via: "telegram" }, "yes, send it", PRIVATE_CHAT).endsWith("]\nyes, send it")).toBe(true);
+    expect(lineNote({ role: "user", via: "call" }, PRIVATE_CHAT)).toBeUndefined();
+  });
+
+  it("names who wrote in a chat app's group, as information only", () => {
+    expect(lineNote({ ...typed, relayed: true, via: "discord" }, PRIVATE_CHAT)).toBe("[From Ben (person, in a Discord group) · message · information only]");
+  });
+
   it("marks a line through the API as information only, whoever it names", () => {
     expect(lineNote({ ...typed, via: "api" }, shared)).toBe("[From an app, through the API · message · information only]");
   });

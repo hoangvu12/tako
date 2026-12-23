@@ -13,6 +13,7 @@ import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { usePlaceChoices } from "./bot-panel/use-place-choices";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
+import { useConnectedChatApps } from "./bot-panel/use-chat-apps";
 import { useMemoryCount } from "./bot-panel/use-memory-library";
 import { DefaultBotSidebarRow } from "./DefaultBotControls";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
@@ -30,6 +31,7 @@ const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
   backups: () => t("settings.bots.hint.backups"),
   tools: () => t("settings.bots.hint.tools"),
   permissions: () => t("settings.bots.hint.permissions"),
+  chatApps: () => t("settings.bots.hint.chatApps"),
   folder: () => t("settings.bots.hint.folder"),
   where: () => t("settings.bots.hint.where"),
   identity: () => t("settings.bots.hint.identity"),
@@ -173,6 +175,7 @@ function BotRows({ bot }: { bot: Bot }) {
   const { capabilities } = useDesktopCapabilities();
   const { currentLabel } = usePlaceChoices(bot);
   const memoryLine = useMemoryLine(bot);
+  const chatApps = useConnectedChatApps(bot);
   const editable = bot.yourAccess !== "view";
   const memoryOn = bot.memoryEnabled !== false;
   const backupOn = bot.fallback === undefined || bot.fallback.length > 0;
@@ -200,6 +203,7 @@ function BotRows({ bot }: { bot: Bot }) {
       <Card label={t("botSettings.sections.access")} data-settings-block="bot-access">
         {row("tools", bot.toolScope !== undefined ? t("settings.bots.panel.botPanelToolsCustom") : undefined)}
         {row("permissions", bot.chiefOfStaff ? t("permissions.chief.title") : undefined)}
+        {row("chatApps", chatApps)}
         {row("folder", bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("settings.bots.panel.botPanelFolderPrivate"), undefined, bot.cwd ?? undefined)}
         {row("where", currentLabel ?? t("computer.simple.dest.letItChoose"))}
       </Card>

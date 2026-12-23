@@ -3,8 +3,10 @@ import { liveCardKind } from "../../../packages/shared/live-approval.ts";
 import { splitTranscriptAttachments } from "../../web/src/lib/composer-attachments.ts";
 import { movesPastCards, personWait } from "../../../packages/shared/person-wait.ts";
 import { allowsTool, type ToolIdentity } from "../../../packages/shared/tool-scope.ts";
-import type { OptionCardData } from "../../../packages/shared/wire.ts";
+import { isMessengerPlatform } from "../../../packages/shared/messengers.ts";
+import type { LineVia, OptionCardData } from "../../../packages/shared/wire.ts";
 import type { HandoffView } from "../coordinator.ts";
+import { whyUnfit, writtenAnswer } from "../messengers/cards.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { isStopCommand } from "../stop-command.ts";
@@ -12,6 +14,7 @@ import { needsInputQuestion } from "../runtime-coordinator.ts";
 import { withDefault } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 
+export const UNFIT_ANSWER = 422;
 const OPEN_QUESTION = "needs-input-";
 const NEEDS_INPUT_LINE = /^needs input:/i;
 
@@ -165,29 +168,35 @@ export function createAskCards(deps: AskCardsDeps) {
    * on, as a tap would; a line carrying an attachment is not an answer. A line that replies to no card reaches the engine
    * marked as possibly about something else. Null leaves the line to be sent (steered or queued) as usual. */
   async function typed(auth: RequestAuth, threadId: string, text: string, target: Message | undefined,
-    line: { sendId?: string; sender?: Message["sender"] }): Promise<{ status: number; message?: Message; error?: string } | null> {
+    line: { sendId?: string; sender?: Message["sender"]; via?: LineVia }): Promise<{ status: number; message?: Message; error?: string } | null> {
     if (isStopCommand(text) || carriesAttachments(text)) return null;
+    const askedAsList = isMessengerPlatform(line.via);
+    const answerable = (card: OptionCardData | undefined): card is OptionCardData => askedAsList ? liveCardKind(card) === "question" : answerableInWords(card);
     const asked = target
-      ? answerableInWords(target.card) ? target : undefined
-      : store.messagesFor(threadId).findLast((message) => answerableInWords(message.card) && deps.live(threadId, message.card!.requestId!));
+      ? answerable(target.card) ? target : undefined
+      : store.messagesFor(threadId).findLast((message) => answerable(message.card) && deps.live(threadId, message.card!.requestId!));
     if (!asked?.card?.requestId) return null;
     const requestId = asked.card.requestId;
     const origin = deps.answeredIn(threadId, requestId);
     if (origin === threadId && !deps.live(threadId, requestId)) return null;
     const again = line.sendId ? store.messagesFor(threadId).find((message) => message.sendId === line.sendId) : undefined;
     if (again) return { status: 202, message: again };
-    const answered = await deps.answerCard({ auth, threadId, requestId, behavior: "answer", message: typedAnswer(asked.card, text),
-      ...(target ? {} : { engineMessage: typedAnswer(asked.card, `${text} ${TYPED_WHILE_ASKED_NOTE}`) }) });
+    const unfit = askedAsList && whyUnfit(asked.card, text);
+    if (unfit) return { status: UNFIT_ANSWER, error: unfit };
+    const answer = askedAsList ? writtenAnswer(asked.card, text) : typedAnswer(asked.card, text);
+    if (answer === null) return null;
+    const answered = await deps.answerCard({ auth, threadId, requestId, behavior: "answer", message: answer,
+      ...(target ? {} : { engineMessage: askedAsList ? `${answer}\n\n${TYPED_WHILE_ASKED_NOTE}` : typedAnswer(asked.card, `${text} ${TYPED_WHILE_ASKED_NOTE}`) }) });
     if (!answered.ok) return { status: answered.status, error: answered.error };
     const posted = store.appendMessage(threadId, { role: "user", kind: "text", text, replyToId: asked.id,
-      ...(line.sendId ? { sendId: line.sendId } : {}), ...(line.sender ? { sender: line.sender } : {}) });
+      ...(line.sendId ? { sendId: line.sendId } : {}), ...(line.sender ? { sender: line.sender } : {}), ...(line.via ? { via: line.via } : {}) });
     return { status: 202, message: posted };
   }
 
   /** A bot's own reply in its own chat ended on a NEEDS INPUT line: the line becomes a question card the person taps or
    * answers in words, as their next message there. */
   function ownQuestion(botId: string, threadId: string, turnId: string): void {
-    const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.turnId === turnId);
+    const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.text && message.turnId === turnId);
     const question = reply ? needsInputQuestion(reply.text ?? "") : undefined;
     if (!reply || question === undefined) return;
     questionCard({ id: `${botId}-${turnId}`, threadId, botId, executions: 1, createdAt: reply.at, startedAt: reply.at } as HandoffView, question);

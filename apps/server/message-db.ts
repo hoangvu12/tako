@@ -201,7 +201,7 @@ export interface FollowupPayload {
   runsAlone?: true;
   passedOn?: Message["passedOn"];
   mode?: "chat" | "goal";
-  via?: "api" | "call";
+  via?: Message["via"];
   callId?: string;
   fromApp?: Message["fromApp"];
   sender?: ResolvedSender;

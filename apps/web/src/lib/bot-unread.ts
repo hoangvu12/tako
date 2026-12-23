@@ -1,11 +1,11 @@
 
-import { apartThread } from "../../../../packages/shared/wire";
+import { onBotRow } from "../../../../packages/shared/wire";
 
 type UnreadBot = {
   unread?: boolean;
   threadId?: string;
   mainThreadId?: string;
-  tasks?: ReadonlyArray<{ threadId?: string; unread?: boolean; routineRunId?: string; background?: true; archivedAt?: number; openAsks?: number }> | null;
+  tasks?: ReadonlyArray<{ threadId?: string; unread?: boolean; routineRunId?: string; background?: true; archivedAt?: number; openAsks?: number; chatGroup?: unknown }> | null;
 };
 
 /** Whether the one conversation a bot's chat shows (its main thread, else its current one) has a reply not yet read.
@@ -14,8 +14,8 @@ export function botShowsUnread(bot: UnreadBot): boolean {
   if (!bot.tasks?.length) return Boolean(bot.unread);
   const home = bot.mainThreadId && bot.tasks.some((task) => task.threadId === bot.mainThreadId) ? bot.mainThreadId : bot.threadId;
   const shown = home === undefined ? undefined : bot.tasks.find((task) => task.threadId === home);
-  if (!shown) return bot.tasks.some((task) => Boolean(task.unread) && !apartThread(task) && task.archivedAt === undefined);
-  return Boolean(shown.unread) && !apartThread(shown) && shown.archivedAt === undefined;
+  if (!shown) return bot.tasks.some((task) => Boolean(task.unread) && onBotRow(task) && task.archivedAt === undefined);
+  return Boolean(shown.unread) && onBotRow(shown) && shown.archivedAt === undefined;
 }
 
 /** The asks waiting on the person in a bot's conversations: on a team, the ones in their inbox. */

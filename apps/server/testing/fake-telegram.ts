@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
-export interface FakeTelegramCall { method: string; token: string; params: Record<string, unknown>; file?: { field: string; name: string; bytes: number } }
+export interface FakeTelegramCall { method: string; token: string; params: Record<string, unknown>; file?: { field: string; name: string; bytes: number }; messageId?: number }
 
 /** A loopback Bot API: getMe, getUpdates (long poll over a queue), webhooks, sends, getFile and file downloads. */
 export async function startFakeTelegram(options: { token: string; bot?: { id: number; username: string; first_name: string } }) {
@@ -10,6 +10,7 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
   const queue: Array<Record<string, unknown>> = [];
   const files = new Map<string, { path: string; bytes: Buffer; mime: string }>();
   const waiters = new Set<() => void>();
+  const failures: Array<{ times: number; status: number; matches: (text: string) => boolean }> = [];
   let nextUpdate = 1, nextMessage = 100, webhook = { url: "", secret: "" };
   let commands: Array<{ command: string; description: string }> = [];
 
@@ -49,7 +50,10 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
     if (token !== options.token) return reply(401, { ok: false, error_code: 401, description: "Unauthorized" });
     const read = await body(req), file = read.file;
     const params = { ...Object.fromEntries(url.searchParams), ...read.params };
-    calls.push({ method: method!, token: token!, params, ...(file ? { file } : {}) });
+    const call: FakeTelegramCall = { method: method!, token: token!, params, ...(file ? { file } : {}) };
+    const failing = method === "sendMessage" ? failures.find((one) => one.times > 0 && one.matches(String(params.text))) : undefined;
+    if (failing) { failing.times--; return reply(failing.status, { ok: false, error_code: failing.status, description: "Not now" }); }
+    calls.push(call);
     switch (method) {
       case "getMe": return ok({ ...bot, is_bot: true });
       case "getWebhookInfo": return ok({ url: webhook.url, pending_update_count: 0 });
@@ -76,7 +80,8 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
       }
       case "sendMessage": {
         if (params.parse_mode === "HTML" && String(params.text).includes("<broken")) return reply(400, { ok: false, error_code: 400, description: "Bad Request: can't parse entities" });
-        return ok({ message_id: nextMessage++, chat: { id: params.chat_id }, text: params.text });
+        call.messageId = nextMessage++;
+        return ok({ message_id: call.messageId, chat: { id: params.chat_id }, text: params.text });
       }
       case "sendPhoto": case "sendDocument": case "sendVoice": case "sendAudio": return ok({ message_id: nextMessage++ });
       case "sendChatAction": case "setMessageReaction": case "answerCallbackQuery": case "editMessageText": case "editMessageReplyMarkup": return ok(true);
@@ -108,6 +113,10 @@ export async function startFakeTelegram(options: { token: string; bot?: { id: nu
     press(input: { from: { id: number; first_name: string }; chatId: number; messageId: number; data: string }) {
       return push({ callback_query: { id: `q${nextUpdate}`, from: { ...input.from, is_bot: false }, message: { message_id: input.messageId, chat: { id: input.chatId, type: "private" } }, data: input.data } });
     },
+    react(input: { from: { id: number; first_name: string }; chatId: number; messageId: number; emoji: string }) {
+      return push({ message_reaction: { chat: { id: input.chatId, type: "private" }, user: { ...input.from, is_bot: false }, message_id: input.messageId, date: 0, old_reaction: [], new_reaction: [{ type: "emoji", emoji: input.emoji }] } });
+    },
+    fail(input: { times: number; status: number; matches?: (text: string) => boolean }) { failures.push({ times: input.times, status: input.status, matches: input.matches ?? (() => true) }); },
     addFile(fileId: string, bytes: Buffer, mime: string) { files.set(fileId, { path: `photos/${fileId}.jpg`, bytes, mime }); },
     sent(method = "sendMessage") { return calls.filter((call) => call.method === method); },
     close: () => new Promise<void>((resolve) => { for (const wake of Array.from(waiters)) wake(); server.closeAllConnections(); server.close(() => resolve()); }),
@@ -123,7 +132,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const input = chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown> : {};
-    const answer = req.url === "/message" ? fake.message(input as Parameters<typeof fake.message>[0]) : req.url === "/calls" ? fake.calls : null;
+    const answer = req.url === "/message" ? fake.message(input as Parameters<typeof fake.message>[0]) : req.url === "/added" ? fake.added(input as Parameters<typeof fake.added>[0])
+        : req.url === "/press" ? fake.press(input as Parameters<typeof fake.press>[0]) : req.url === "/calls" ? fake.calls : null;
     res.writeHead(answer ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(answer));
   });

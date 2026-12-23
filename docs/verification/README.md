@@ -28,10 +28,8 @@ exception: `DUSK_OPENAI_LIVE_URL` crosses when it is a loopback
 `http://127.0.0.1:PORT` (the fake GPT-Live that
 `node --experimental-strip-types apps/server/testing/fake-openai-live.ts` prints),
 and `DUSK_OPENAI_LIVE_KEY` crosses only with it, so that key can only ever
-reach the fake. The chat-app fakes' `DUSK_TELEGRAM_API_URL`, `DUSK_DISCORD_API_URL` and
-`DUSK_TWILIO_API_URL` cross the same way, loopback only, and
-`DUSK_WEBHOOK_PUBLIC_URL` crosses only as an https origin on the reserved
-`.invalid` domain ([SMS](sms.md)).
+reach the fake. The chat-app fakes' `DUSK_TELEGRAM_API_URL` and `DUSK_DISCORD_API_URL`
+cross the same way, loopback only.
 
 Pass the printed URL explicitly from a second terminal:
 
@@ -77,7 +75,6 @@ Use only mapped, tested commands:
 - [Lists and quotes in the message box](composer-lists.md)
 - [The Inbox](inbox.md)
 - [Reactions](reactions.md)
-- [SMS (Twilio) chat channel](sms.md)
 - [Task fidelity: right place, right route, draft first](task-fidelity.md)
 - [Browser bench: hard real-world pages through the real browser](browser-bench.md)
 - [Browser feel: frame rate and latency of the live view](browser-feel.md)
@@ -220,9 +217,7 @@ between Claude, Copilot and a custom ACP agent with fake engines.
 The [mobile generated-image checks](mobile-generated-images.md) cover native image
 attachments and message-scoped download authorization using isolated fixtures.
 
-The [guarded external messages fixture](guarded-messages.md) checks atomic
-branch and approval preconditions, retry receipts, and refusal to queue or
-steer messages from external interfaces. It also verifies bounded request
+[Following and stopping one request](following-one-request.md) checks bounded request
 lineage snapshots, Chief continuations and exact-execution Stop without
 interrupting a newer request.
 
