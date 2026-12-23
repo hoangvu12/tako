@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useProfileForm } from "@/components/ProfileSettings";
 import { t } from "@/lib/i18n";
 import { closesOnBack, Sheet } from "../Sheet";
@@ -6,17 +6,19 @@ import { closesOnBack, Sheet } from "../Sheet";
 const BUTTON = "mobile-press flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-[15px] font-semibold";
 
 export function AboutYouPage({ onClose, onHold }: { onClose: () => void; onHold: (holds: boolean) => void }) {
-  const form = useProfileForm(onClose);
+  const [closed, setClosed] = useState(false);
+  const form = useProfileForm(() => { setClosed(true); onClose(); });
+  const holds = form.holds && !closed;
   const leave = useRef(form.leave);
   leave.current = form.leave;
   useEffect(() => {
-    if (!form.holds) return;
+    if (!holds) return;
     onHold(true);
     const release = closesOnBack(() => leave.current());
     return () => { release(); onHold(false); };
-  }, [form.holds, onHold]);
+  }, [holds, onHold]);
   return (
-    <div data-no-swipe={form.holds ? "" : undefined} className="h-full">
+    <div data-no-swipe={holds ? "" : undefined} className="h-full">
       <Sheet open onClose={form.leave} back={form.leave} title={form.title}>
         <form className="flex flex-col gap-5 px-6 pt-1" onSubmit={(event) => { event.preventDefault(); if (form.canSubmit) form.submit(); }}>
           {form.body}
