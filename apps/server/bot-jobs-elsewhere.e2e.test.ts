@@ -411,3 +411,28 @@ it("waits for a device that is off, and gets the answer once it is back, also af
   expect(bots.ran("off-chart")).toBe(1);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 180_000);
+
+it("wakes a bot's thread there with its subagent's result once the bot's own device is back, also after a restart there", async () => {
+  const desk = await bots.bot(here, "Late Desk", "full");
+  bots.script(desk,
+    { key: "late-go", match: ["LATE-GO"], steps: [start("Survey", "LATE-SURVEY: go", there.host)], reply: "Started." },
+    { key: "late-survey", match: ["LATE-SURVEY"], steps: [start("Count", "LATE-COUNT: count them")], reply: "Counting." },
+    { key: "late-count", match: ["LATE-COUNT"], readyFile: bots.gate("late-runs"), gateFile: bots.gate("late"), reply: "Forty." },
+    { key: "late-answer", match: ["#Count finished", "Forty."], reply: "There are forty." },
+    { key: "late-read", match: ["#Survey", "There are forty."], reply: "Noted." });
+  await bots.say(desk, "LATE-GO");
+  await bots.reached("late-runs");
+  const survey = (await bots.tasks({ ...desk, server: there })).find((task) => task.title === "Survey")!.threadId;
+  const queuedThere = async () => (await bots.api(there, "GET", "bots?messages=0")).body.botQueuedMessages[survey]?.length;
+  const reachable = bots.wires[0]!.hold(() => true);
+  await soon(async () => (await bots.api(there, "GET", "devices")).body.devices.find((device: { id: string }) => device.id === here.id).online).toEqual(false);
+  bots.open("late");
+  await soon(queuedThere).toEqual(1);
+  await there.stopKeepingTailscaleOnline();
+  await there.start();
+  expect(await queuedThere()).toBe(1);
+  reachable();
+
+  await soon(() => [bots.ran("late-answer"), bots.ran("late-read")]).toEqual([1, 1]);
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 180_000);

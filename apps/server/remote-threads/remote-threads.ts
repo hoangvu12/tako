@@ -310,6 +310,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     for (const record of saved.hosted) void deliver(record);
     const online = new Set(link.devices().filter((device) => device.online).map((device) => device.id));
     for (const { threadId, deviceId, parent, stopOwed } of saved.started) if (stopOwed && online.has(deviceId)) void workers.stopThreads({ id: parent.botId, name: parent.botName }, [threadId], stopOwed);
+    if (saved.hosted.some(({ bot, threadId }) => hasQueuedSteeredMessages(bot.botId, threadId))) deps.drainQueue();
   }, REDELIVER_MS);
   redeliver.unref();
 
