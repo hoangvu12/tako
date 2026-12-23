@@ -1,5 +1,5 @@
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
-import { usesAddedMcpServer, type AccountChoices } from "../connector-account-choice.ts";
+import { isDirectLink, type AccountChoices } from "../connector-account-choice.ts";
 
 export type AccountPick =
   | { ok: true; account: ConnectedAccount }
@@ -25,7 +25,7 @@ export function pickAccount({ app, wanted, botId, accounts, choices }: {
   }
   const own = choices.bots[botId]?.[app.id];
   const standard = choices.defaults[app.id];
-  if (usesAddedMcpServer(own ?? standard)) return { ok: false, why: "ask", text: `This bot uses ${app.label} through its own connection. Use that connection's tools, or name one of these accounts: ${names}.` };
+  if (isDirectLink(own ?? standard)) return { ok: false, why: "ask", text: `This bot uses ${app.label} through its own connection. Use that connection's tools, or name one of these accounts: ${names}.` };
   const chosen = own ?? standard;
   const found = connected.find((account) => account.id === chosen);
   if (found) return { ok: true, account: found };

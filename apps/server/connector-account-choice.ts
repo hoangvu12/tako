@@ -13,7 +13,7 @@ export const ACCOUNT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const picks = z.record(z.string().regex(/^[a-z0-9_][a-z0-9_-]{0,80}$/), z.string().regex(ACCOUNT_ID));
 const MAX_ENTRIES = 500;
 
-export const usesAddedMcpServer = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
+export const isDirectLink = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
 
 const choicesSchema = z.object({ defaults: picks.default({}), bots: z.record(z.string().regex(BOT_ID), picks).default({}) });
 export type AccountChoices = z.infer<typeof choicesSchema>;
@@ -69,7 +69,7 @@ export function forgetBotAccounts(botId: string, dir = DATA_DIR): void {
 export function keepDefaultAccount(app: string, accounts: readonly ConnectedAccount[], dir = DATA_DIR): void {
   const { [app]: held } = readAccountChoices(dir).defaults;
   const own = accounts.filter((account) => account.app === app);
-  const defaultStillConnected = held && (usesAddedMcpServer(held) || own.some((account) => account.id === held));
+  const defaultStillConnected = held && (isDirectLink(held) || own.some((account) => account.id === held));
   if (defaultStillConnected) return;
   const onlyAccount = own.length === 1 ? own[0]!.id : null;
   if (onlyAccount || held) setAccountChoice({ slug: app, accountId: onlyAccount }, dir);
