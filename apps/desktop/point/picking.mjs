@@ -89,7 +89,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
         return;
       }
       Object.assign(picked, seenAs(found), { record: recordOf(found), picture: { type: found.pictureType, bytes: Buffer.from(found.picture, "base64") } });
-      if (isUnnamed) put(picked); else if (isHere) onChange();
+      if (isUnnamed) put(picked); else if (isHere) { onChange(); onPick(); }
     });
   }
 

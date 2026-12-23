@@ -37,7 +37,8 @@ export interface PointBarBridge {
   bot(botId: string): void;
   held(keys: { adds: boolean; away: boolean }): void;
   pointAgain(): void;
-  send(text: string): void;
+  /** Resolves to what was picked, once every pick is read. */
+  send(text: string): Promise<PointPick[]>;
   act(act: AmbientAct): void;
   openLink(url: string): void;
   openChat(): void;

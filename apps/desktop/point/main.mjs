@@ -70,6 +70,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
         tellBar();
       });
       for (const [channel, take] of Object.entries(FROM_BAR)) win.webContents.ipc.on(channel, (_event, payload) => take(payload));
+      win.webContents.ipc.handle("point:send", (_event, text) => send(text));
     }
     openScenes();
   }
@@ -123,12 +124,13 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     }
   }
 
+  const forBar = (picks) => picks.map(({ id, app, icon, label }) => ({ id, app, icon, label }));
   const tellBots = () => { if (bar && snapshot) bar.webContents.send("point:bots", snapshot); };
   function tellBar() {
     if (!bar) return;
     bar.webContents.send("point:state", {
       opening, isPointing, isChatting, isClosing, isDark: isDark(), botId, place,
-      picks: picking.picks().map(({ id, app, icon, label }) => ({ id, app, icon, label })),
+      picks: forBar(picking.picks()),
     });
   }
 
@@ -243,7 +245,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
 
   function send(text) {
     const to = bot();
-    if (!opening || isClosing || !to || (!text.trim() && !picking.picks().length)) return;
+    if (!opening || isClosing || !to || (!text.trim() && !picking.picks().length)) return [];
     isChatting = true;
     lastUsed = { botId, at: Date.now() };
     const handed = picking.takeAllRead();
@@ -257,6 +259,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
         picks: picks.map(({ record, picture }) => ({ record, picture })),
       });
     });
+    return handed.then(forBar);
   }
 
   function choose(id) {
@@ -279,7 +282,6 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       tellScenes();
     },
     "point:again": () => { if (opening && !isClosing && !isPointing) { startPointing(); bar.moveTop(); tellBar(); } },
-    "point:send": send,
     "point:open-link": openLink,
     "point:act": (act) => bots.receive("ambient:act", act),
     "point:open-chat": () => {

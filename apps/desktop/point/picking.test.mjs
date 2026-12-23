@@ -5,15 +5,16 @@ import { createPicking } from "./picking.mjs";
 
 const PROGRAM = fileURLToPath(new URL("../fixtures/point-helper.mjs", import.meta.url));
 const BUTTON = { x: 120, y: 110 }, PRIVATE = { x: 220, y: 110 }, PAINTED = { x: 320, y: 110 }, SILENT = { x: 420, y: 110 }, EMPTY = { x: 20, y: 110 };
-let helper, picking, missed, handed;
+let helper, picking, missed, handed, told;
 const seen = (read) => vi.waitFor(() => { const value = read(); expect(value).toBeTruthy(); return value; }, 5_000);
 
 beforeEach(() => {
   missed = [];
+  told = [];
   handed = null;
   helper = createHelper({ command: process.execPath, args: [PROGRAM], answerWithinMs: 1_000 });
   helper.open(["1"]);
-  picking = createPicking({ helper, areaLabel: ({ width, height }) => `Area ${width} × ${height}`, onChange() {}, onPick() {}, onMiss: (why) => missed.push(why) });
+  picking = createPicking({ helper, areaLabel: ({ width, height }) => `Area ${width} × ${height}`, onChange() {}, onPick: () => told.push(picking.picks().map(({ app }) => app)), onMiss: (why) => missed.push(why) });
 });
 afterEach(() => { picking.stop(); helper.closeWhenAnswered(); });
 
@@ -45,6 +46,13 @@ it("adds things with the key down, takes a picked one away again, and a plain cl
   expect(picking.picks().map(({ label }) => label)).toEqual(["Area 300 × 90"]);
   picking.click(BUTTON, false);
   expect(picking.picks().map(({ label }) => label)).toEqual(["Order"]);
+});
+
+it("tells of a dragged box at once, and again when its program is known", async () => {
+  picking.area({ x: 10, y: 20, width: 300, height: 90 }, false);
+  expect(told).toEqual([[""]]);
+  await seen(() => told.length === 2);
+  expect(told[1]).toEqual(["Edge"]);
 });
 
 it("takes back a pick that turns out to be private, and says why a click picked nothing", async () => {

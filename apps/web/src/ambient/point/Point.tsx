@@ -9,11 +9,12 @@ import { Hint } from "./Hint";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
 import type { Talk } from "./talk";
 import { TalkList } from "./TalkList";
-import type { PointBarBridge, PointPlaceDip, PointState } from "./types";
+import type { PointBarBridge, PointPick, PointPlaceDip, PointState } from "./types";
 import { useBarSize } from "./useBarSize";
 
 const CHAT_WIDTH = 625 / ZOOM;
 const HAPPY_MS = 900;
+const iconsOf = (picks: readonly PointPick[]) => [...new Set(picks.flatMap(({ icon }) => icon ?? []))];
 const seatOf = (element: Element): Seat => element.getBoundingClientRect();
 
 export function Point({ bridge }: { bridge: PointBarBridge }) {
@@ -85,14 +86,17 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const send = () => {
     if (!canSend || isClosing) return;
     seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
-    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: [...new Set(picks.flatMap(({ icon }) => icon ?? []))] };
+    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks) };
     setTalks((was) => {
       const talk = was[bot.id] ?? { newestAtFirstSend: bot.chat?.at(-1)?.at ?? 0, sent: [] };
       return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
     });
     if (!isChat) setBarHeight(size.height * ZOOM);
     setText("");
-    bridge.send(text);
+    void bridge.send(text).then((read) => setTalks((was) => {
+      const talk = was[bot.id]!;
+      return { ...was, [bot.id]: { ...talk, sent: talk.sent.map((each) => (each.id === sent.id ? { ...each, icons: iconsOf(read) } : each)) } };
+    }));
   };
   const takeFlightStart = useCallback(() => {
     const taken = seats.current;
