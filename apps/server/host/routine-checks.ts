@@ -7,11 +7,11 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
-import { SourceError, type CalendarEvent, type ConnectedReads, type EmailHeader, type ReadApp, type ReadSession } from "../connected-reads.ts";
+import { READ_APP_NAMES, READ_APPS, SourceError, type CalendarEvent, type ConnectedReads, type EmailHeader, type ReadApp, type ReadState, type ReadTrouble } from "../connected-reads.ts";
 import type { RoutineCheckContext } from "../routine-check-pacing.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "../routines.ts";
 import {
-  clashes, emailSince, fingerprint, keepNewest, LOOKAHEAD_MS, mergeMeetings, nextMeetingDue, planMail, planMeetings, pruneMeetings, type MeetingRecord,
+  clashes, emailSince, fingerprint, keepNewest, LOOKAHEAD_MS, mergeMeetings, nextMeetingDue, planMail, planMeetings, pruneMeetings, TRIAGE_BATCH, type MeetingRecord,
 } from "./check-plan.ts";
 import { afterRuns, nextHop } from "../routine-chain.ts";
 import { checkedPrompt, watchPrompt, type CheckItems } from "./check-prompts.ts";
@@ -25,7 +25,6 @@ export const PROACTIVE_MS = 30 * MINUTE;
 /** The local hours a proactive check may happen in: from the brief's morning to the evening. */
 const PROACTIVE_HOURS = { from: 8, until: 22 };
 const MAX_JUDGED = 1_000;
-const MAIL_READ_LIMIT = 100;
 /** A run that took items and was never heard of again gives them back after this long. */
 const PENDING_MS = 3 * 60 * MINUTE;
 /** A read that keeps failing is tried again after 15 minutes doubled each time, at most 2 hours. */
@@ -35,20 +34,26 @@ export const CHECKS_FILE = "routine-checks.json";
 
 const at = z.number().finite().nonnegative();
 const id = z.string().min(1).max(512);
+const mailbox = z.string().max(320);
+const seenSchema = z.object({ mailCursor: at.optional(), judged: z.array(id).max(MAX_JUDGED).optional() });
 const pendingSchema = z.object({
   at,
+  /** The address whose mail the run was handed. */
+  mailbox: mailbox.optional(),
   mailCursor: at.optional(), mail: z.array(id).max(200), prep: z.array(id).max(50), runsCursor: at.optional(),
   /** The threads a draft may answer, each to its own sender: the run's emails, nothing else. */
   replies: z.array(z.object({ threadId: id, to: z.string().max(320) })).max(200),
   drafted: z.array(id).max(200).optional(),
 });
-const failureSchema = z.object({ since: at, count: z.number().int().min(1), signedOut: z.boolean().optional(), lastAt: at });
+const failureSchema = z.object({ since: at, count: z.number().int().min(1), lastAt: at });
 const routineStateSchema = z.object({
-  mailCursor: at.optional(),
-  judged: z.array(id).max(MAX_JUDGED).optional(),
+  /** What was last seen in the mailbox at `address`. */
+  ...seenSchema.shape,
+  /** What was last seen in the other mailboxes this routine has read, by address. */
+  otherMailboxes: z.record(mailbox, seenSchema).optional(),
   meetings: z.record(id, z.object({ start: at, fingerprint: z.string().max(64), prepStartedAt: at.optional(), preppedAt: at.optional(), remindedAt: at.optional() })).optional(),
   runsCursor: at.optional(),
-  address: z.string().max(320).optional(),
+  address: mailbox.optional(),
   pending: z.record(id, pendingSchema).optional(),
   failures: z.object({ gmail: failureSchema.optional(), googlecalendar: failureSchema.optional() }).optional(),
   /** Its next wake is a proactive check, not a meeting's. */
@@ -69,8 +74,8 @@ export interface CheckReport {
   remind?: CalendarEvent[];
   /** Other routines' runs that finished since the last check. */
   runs?: RoutineRun[];
-  /** Apps that could not be read, and whether reconnecting fixes it. */
-  trouble?: Array<{ app: ReadApp; signedOut: boolean }>;
+  /** Apps that could not be read, and why. */
+  trouble?: AppTrouble[];
   /** New emails that wait for a later run, or true when there were more than one check reads. */
   waiting?: number | true;
   /** Mail and meetings that need an AI this bot's engine cannot fence, so they were not sorted. */
@@ -81,16 +86,14 @@ export interface CheckReport {
   gmail?: { connected: boolean; address?: string };
   /** Emails the helper models picked for the brief, with a why built in plain code. */
   picked?: Array<{ email: EmailHeader; why: string; needsReply: boolean }>;
-  /** The reads of this check, for the brief's own follow-ups (a reply already sent). */
-  session?: ReadSession;
 }
+
+export interface AppTrouble { app: ReadApp; why: ReadTrouble }
 
 export interface RoutineChecksDeps {
   dataDir: string;
   reads: ConnectedReads;
   now?: () => number;
-  /** Connected apps are on for this bot and its app switches let it read this app. */
-  mayRead(botId: string, app: ReadApp): boolean;
   /** The bot's AI refuses every tool outside a run's allowlist, so a read-and-draft run is safe on it. */
   fenced(botId: string): boolean;
   timeZone(): string | undefined;
@@ -119,13 +122,34 @@ export function nextProactiveAt(at: number, timeZone: string | undefined, quiet:
 }
 
 const ACTIVE = new Set(["queued", "running", "waiting"]);
-const appName: Record<ReadApp, string> = { gmail: "Gmail", googlecalendar: "Google Calendar" };
 const addressOf = (from: string): string => (/<([^<>\s]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
 
-export function troubleSentence(trouble: ReadonlyArray<{ app: ReadApp; signedOut: boolean }>): string | undefined {
-  if (!trouble.length) return undefined;
-  const names = trouble.map((one) => appName[one.app]).join(" or ");
-  return trouble.some((one) => one.signedOut) ? `Couldn't read ${names}. Reconnect it in Connected apps.` : `Couldn't read ${names}. I'll try again soon.`;
+const TROUBLE_SENTENCES: Record<ReadTrouble, (apps: string) => string> = {
+  "signed-out": (apps) => `Couldn't read ${apps}. Reconnect it in Connected apps.`,
+  "pick-account": (apps) => `Couldn't read ${apps}. Choose which account this bot uses in Connected apps.`,
+  "home-offline": (apps) => `Couldn't read ${apps}: Home is offline. I'll try again once it's back.`,
+  failed: (apps) => `Couldn't read ${apps}. I'll try again soon.`,
+};
+
+export function troubleSentence(trouble: readonly AppTrouble[]): string | undefined {
+  const whys = [...new Set(trouble.map((one) => one.why))];
+  return whys.map((why) => TROUBLE_SENTENCES[why](trouble.filter((one) => one.why === why).map((one) => READ_APP_NAMES[one.app]).join(" or "))).join(" ") || undefined;
+}
+
+const isTrouble = (state: ReadState): state is ReadTrouble => state !== "ready" && state !== "not-connected" && state !== "not-allowed";
+
+/** Turns to the mailbox at `address`: what was last seen in the one before is kept for when the person goes back to it. */
+function turnToMailbox(entry: RoutineState, address: string): void {
+  if (entry.address !== undefined && entry.address !== address) {
+    const { [address]: back, ...others } = entry.otherMailboxes ?? {};
+    entry.otherMailboxes = { ...others, [entry.address]: { mailCursor: entry.mailCursor, judged: entry.judged } };
+    Object.assign(entry, { mailCursor: back?.mailCursor, judged: back?.judged });
+  }
+  entry.address = address;
+}
+
+function seenIn(entry: RoutineState, address: string | undefined): z.infer<typeof seenSchema> {
+  return address === undefined || address === entry.address ? entry : entry.otherMailboxes?.[address] ?? {};
 }
 
 export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
@@ -187,9 +211,10 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     if (!owner) return;
     const [routineId, pending] = owner;
     const entry = of(routineId);
-    if (pending.mailCursor !== undefined) entry.mailCursor = Math.max(entry.mailCursor ?? 0, pending.mailCursor);
+    const seen = seenIn(entry, pending.mailbox);
+    if (pending.mailCursor !== undefined) seen.mailCursor = Math.max(seen.mailCursor ?? 0, pending.mailCursor);
     if (pending.runsCursor !== undefined) entry.runsCursor = Math.max(entry.runsCursor ?? 0, pending.runsCursor);
-    entry.judged = keepNewest([...new Set([...(entry.judged ?? []), ...pending.mail])], MAX_JUDGED);
+    seen.judged = keepNewest([...new Set([...(seen.judged ?? []), ...pending.mail])], MAX_JUDGED);
     for (const meeting of pending.prep) {
       const record = entry.meetings?.[meeting];
       if (!record) continue;
@@ -200,13 +225,15 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     save();
   }
 
-  /** A read that failed counts toward its app's failure streak, so the brief says so once and reads back off. */
-  function failed(entry: RoutineState, app: ReadApp, error: unknown): { app: ReadApp; signedOut: boolean } {
-    const signedOut = error instanceof SourceError && error.signedOut;
-    const previous = entry.failures?.[app];
-    entry.failures = { ...entry.failures, [app]: { since: previous?.since ?? now(), count: (previous?.count ?? 0) + 1, lastAt: now(), ...(signedOut ? { signedOut } : {}) } };
-    console.warn(`checks: could not read ${appName[app]}: ${error instanceof Error ? error.message : String(error)}`);
-    return { app, signedOut };
+  /** Only a read that failed for no known reason makes the next ones wait longer: a sign-in or a Home device that is back is noticed at the next check. */
+  function failed(entry: RoutineState, app: ReadApp, error: unknown): AppTrouble {
+    const why = error instanceof SourceError ? error.why : "failed";
+    if (why === "failed") {
+      const previous = entry.failures?.[app];
+      entry.failures = { ...entry.failures, [app]: { since: previous?.since ?? now(), count: (previous?.count ?? 0) + 1, lastAt: now() } };
+    }
+    console.warn(`checks: could not read ${READ_APP_NAMES[app]}: ${error instanceof Error ? error.message : String(error)}`);
+    return { app, why };
   }
   const readsBackOff = (entry: RoutineState, app: ReadApp): boolean => {
     const failure = entry.failures?.[app];
@@ -229,25 +256,30 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       const run = deps.runs().find((candidate) => candidate.checkKey === key);
       if ((run && !ACTIVE.has(run.status)) || (!run && at - pending.at > PENDING_MS)) release(key);
     }
-    // The first check fixes where mail is watched from, so mail a failed read or run gave back is read again.
-    if (checks.includes("mail")) entry.mailCursor ??= emailSince({ now: at });
     const aiAllowed = !context.hold && (routine.access !== "read-and-draft" || deps.fenced(routine.botId));
     const report: CheckReport = { routine, at };
-    const trouble: Array<{ app: ReadApp; signedOut: boolean }> = [];
+    const trouble: AppTrouble[] = [];
     const items: CheckItems = { mail: [], prep: [], runs: [] };
     const pending: Omit<Pending, "at"> = { mail: [], prep: [], replies: [] };
     const held = new Set(Object.values(entry.pending ?? {}).flatMap((one) => [...one.mail, ...one.prep]));
     let wakeAt: number | undefined;
-    const apps = checks.includes("calendar") || checks.includes("mail") ? await deps.reads.connected().catch(() => null) : null;
-    const session = deps.reads.session();
-    report.session = session;
-    const readable = (app: ReadApp): boolean => apps?.[app] === true && deps.mayRead(routine.botId, app) && !trouble.some((one) => one.app === app) &&
-      (context.manual || !readsBackOff(entry, app));
-    if (readable("gmail") && entry.address === undefined) {
-      try { entry.address = await session.address(); } catch (error) { trouble.push(failed(entry, "gmail", error)); }
+    const session = checks.includes("calendar") || checks.includes("mail") ? await deps.reads.open(routine.botId) : null;
+    for (const app of session ? READ_APPS : []) {
+      const state = session!.apps[app];
+      if (isTrouble(state) && checks.includes(app === "gmail" ? "mail" : "calendar")) trouble.push({ app, why: state });
+    }
+    const readable = (app: ReadApp): boolean => session?.apps[app] === "ready" && !trouble.some((one) => one.app === app) && (context.manual || !readsBackOff(entry, app));
+    if (session && readable("gmail")) {
+      try {
+        turnToMailbox(entry, await session.address());
+        // The first check of a mailbox fixes where it is watched from, so mail a failed read or run gave back is read again.
+        if (checks.includes("mail")) entry.mailCursor ??= emailSince({ now: at });
+      } catch (error) {
+        trouble.push(failed(entry, "gmail", error));
+      }
     }
 
-    if (checks.includes("calendar") && readable("googlecalendar")) {
+    if (session && checks.includes("calendar") && readable("googlecalendar")) {
       try {
         const meetings = mergeMeetings(await session.events(at - 60 * MINUTE, at + LOOKAHEAD_MS), entry.address);
         succeeded(entry, "googlecalendar");
@@ -281,14 +313,13 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       }
     }
 
-    if (checks.includes("mail") && readable("gmail")) {
+    if (session && checks.includes("mail") && readable("gmail")) {
       try {
-        const since = emailSince({ now: at, emailCursor: entry.mailCursor });
-        const { emails, more } = await session.emails(since, MAIL_READ_LIMIT);
-        succeeded(entry, "gmail");
         const judged = new Set([...(entry.judged ?? []), ...held]);
-        const plan = planMail({ now: at, emails, judged });
-        const waiting = plan.waiting.length;
+        const { emails, waiting, more } = await session.newMail({ since: emailSince({ now: at, emailCursor: entry.mailCursor }), seen: judged, limit: TRIAGE_BATCH });
+        succeeded(entry, "gmail");
+        const plan = planMail({ now: at, emails });
+        pending.mailbox = entry.address;
         const advanced = waiting || more ? undefined : at;
         const helpers = brief && deps.inbox?.ready() === true;
         if (helpers) report.helpersSort = true;
@@ -335,7 +366,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       } else if (!finished.length) entry.runsCursor = at;
     }
 
-    if (apps) report.gmail = { connected: apps.gmail === true, ...(entry.address ? { address: entry.address } : {}) };
+    if (session) report.gmail = { connected: session.apps.gmail === "ready", ...(entry.address ? { address: entry.address } : {}) };
     if (trouble.length) report.trouble = trouble;
     let run: RoutineCheckResult["run"];
     const work = brief ? items.mail.length + items.prep.length : items.mail.length + items.prep.length + items.runs.length;

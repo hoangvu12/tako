@@ -150,12 +150,10 @@ export function clashes<T extends CalendarEvent>(meetings: readonly T[], input: 
   return pairs;
 }
 
-/** New mail not yet sorted: the newest batch goes to the AI, older than a day stays quiet, and the rest waits. */
-export function planMail(input: { now: number; emails: readonly EmailHeader[]; judged: ReadonlySet<string> }): { batch: EmailHeader[]; quiet: EmailHeader[]; waiting: EmailHeader[] } {
-  const fresh = input.emails.filter((email) => !input.judged.has(email.id));
-  const quiet = fresh.filter((email) => input.now - email.at > EMAIL_MAX_AGE_MS);
-  const recent = fresh.filter((email) => input.now - email.at <= EMAIL_MAX_AGE_MS).sort((a, b) => b.at - a.at);
-  return { batch: recent.slice(0, TRIAGE_BATCH), quiet, waiting: recent.slice(TRIAGE_BATCH) };
+/** New mail not yet sorted: it goes to the AI, and mail older than a day stays quiet. */
+export function planMail(input: { now: number; emails: readonly EmailHeader[] }): { batch: EmailHeader[]; quiet: EmailHeader[] } {
+  const old = (email: EmailHeader): boolean => input.now - email.at > EMAIL_MAX_AGE_MS;
+  return { batch: input.emails.filter((email) => !old(email)), quiet: input.emails.filter(old) };
 }
 
 /** The person replied in the thread after this email arrived. */
