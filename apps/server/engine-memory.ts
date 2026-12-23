@@ -3,6 +3,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChildProcess } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import type { WireEvent } from "../../packages/shared/bot-work.ts";
 import { newEventId, newId, TurnNotStartedError, type ProviderAdapter, type ProviderInstance, type RuntimeEvent, type RuntimeEventListener } from "./contracts.ts";
 
 const MB = 1024 * 1024;
@@ -262,7 +263,7 @@ export class EngineMemory {
   /** Resolves once a new engine process, or a session in the running one `joining` names by pid, fits for this thread;
    * `notify` tells the person when it has to wait. False when aborted. A thread joining a process counts on it at once, so
    * that process is never stopped as idle to make room for its own new session. */
-  async admit(threadId: string, abort: AbortSignal, notify: (text: string) => void, start: "process" | "session" = "process",
+  async admit(threadId: string, abort: AbortSignal, notify: (english: string, text: string) => void, start: "process" | "session" = "process",
     joining?: number): Promise<boolean> {
     if (!this.enabled) return true;
     if (joining !== undefined) this.engines.get(joining)?.threads.add(threadId);
@@ -289,7 +290,8 @@ export class EngineMemory {
             this.waits?.began(threadId, { running: others, ahead });
             if (this.waitingSince.size === 1) this.waits?.changed();
           }
-          notify(this.waits?.text(threadId, { first, running: others, ahead }) ?? (first ? memoryWaitText(others) : memoryStillWaitingText(others)));
+          const english = first ? memoryWaitText(others) : memoryStillWaitingText(others);
+          notify(english, this.waits?.text(threadId, { first, running: others, ahead }) ?? english);
           announced = this.now();
         }
         await new Promise<void>((resolve) => {
@@ -507,15 +509,21 @@ export function withEngineMemory(instance: ProviderInstance, memory: EngineMemor
       const { threadId } = input;
       const admit = async (start: "process" | "session", joining?: number) => {
         const controller = new AbortController();
+        const notice = (fields: { message: string; event?: WireEvent; waitOver?: true }) => {
+          for (const listener of listeners) listener(event(threadId, { type: "runtime.notice", ...fields }));
+        };
+        let waited = false;
         waiting.get(threadId)?.abort();
         waiting.set(threadId, controller);
         try {
-          const admitted = await memory.admit(threadId, controller.signal, (message) => {
-            for (const listener of listeners) listener(event(threadId, { type: "runtime.notice", message }));
+          const admitted = await memory.admit(threadId, controller.signal, (message, why) => {
+            waited = true;
+            notice({ message, event: { kind: "wait", for: "cloud", state: "waiting", why } });
           }, start, joining);
           if (!admitted) throw new TurnNotStartedError(newId(), "stopped while waiting for memory");
         } finally {
           if (waiting.get(threadId) === controller) waiting.delete(threadId);
+          if (waited) notice({ message: "", waitOver: true });
         }
       };
       const driverAdmits = adapter.capabilities.engineAdmission === true;

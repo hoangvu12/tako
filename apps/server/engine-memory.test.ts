@@ -278,9 +278,9 @@ describe("who goes first when memory holds several", () => {
     let changes = 0;
     h.memory.useWaits({ text: (threadId, wait) => `${threadId} ${wait.first ? "first" : "again"} ${wait.running} ${wait.ahead}`, began: (threadId, wait) => began.push(`${threadId} ${wait.ahead}`), changed: () => { changes += 1; } });
     const order: string[] = [];
-    void h.memory.admit("handoff", new AbortController().signal, (text) => said.push(text)).then(() => order.push("handoff"));
+    void h.memory.admit("handoff", new AbortController().signal, (_english, text) => said.push(text)).then(() => order.push("handoff"));
     await settle();
-    void h.memory.admit("person", new AbortController().signal, (text) => said.push(text)).then(() => order.push("person"));
+    void h.memory.admit("person", new AbortController().signal, (_english, text) => said.push(text)).then(() => order.push("person"));
     await settle();
     expect(said).toEqual(["handoff first 1 0", "person first 1 0"]);
     expect(began).toEqual(["handoff 0", "person 0"]);
@@ -557,6 +557,7 @@ describe("an engine's adapter on a Cloud home", () => {
     expect(seen).toEqual([expect.objectContaining({ type: "runtime.notice", threadId: "t1", provider: "opencodeGo", message: memoryWaitText(1) })]);
     await decorated.adapter.interruptTurn("t1");
     await expect(turn).rejects.toBeInstanceOf(TurnNotStartedError);
+    expect(seen.slice(1), "the wait's line goes away").toEqual([expect.objectContaining({ type: "runtime.notice", threadId: "t1", waitOver: true })]);
     expect(sent).toEqual([]);
   });
 
