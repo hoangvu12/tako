@@ -103,14 +103,14 @@ export function KeyPlainRow({ mark, title, hint, value, actions, titleId, classN
 }) {
   return (
     <div role="group" aria-labelledby={titleId} {...rest} className={cn(rowCls, "group flex-col items-stretch justify-center gap-0 scroll-mt-24 data-[key-highlight]:bg-ink/[0.06]!", className)}>
-      <div className="flex items-center gap-[var(--row-gap,8px)]">
+      <div className="flex items-center gap-x-[var(--row-gap,8px)] gap-y-2 max-sm:flex-wrap">
         <span className="flex size-6 shrink-0 items-center justify-center">{mark}</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-36">
           <div id={titleId} data-row-title="" className="truncate text-[13px] leading-[18px] text-ink">{title}</div>
           {hint && <div data-row-hint="" className="truncate text-[13px] leading-[18px] text-ink-secondary">{hint}</div>}
         </div>
         {value && <span data-panel-value="" className="min-w-0 max-w-[40%] truncate text-[13px] leading-[18px] text-ink-secondary">{value}</span>}
-        {actions && <span className="flex shrink-0 items-center gap-2">{actions}</span>}
+        {actions && <span className="ms-auto flex shrink-0 items-center gap-2">{actions}</span>}
       </div>
       {children}
     </div>

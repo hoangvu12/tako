@@ -118,7 +118,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
   };
   return (
     <Sheet open={open} onClose={onClose} full title={t("mobile.vault.title")}>
-      <div className="px-4 pt-2">
+      <div className="px-4">
         {view === "skeleton" ? <div role="status" aria-label={t("mobile.vault.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-4 py-3"><span className="size-7 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div>
           : view === "list" ? <ul data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&>*]:bg-menu [&_.mobile-row]:rounded-none">
               {entries.map((entry) => <li key={`${entry.kind}:${entry.value.id}`}><button type="button" onClick={() => { setSelected(entry); setConfirming(false); setError(null); }} className="mobile-row flex min-h-[84px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left"><VaultTile /><span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-[16px] font-medium leading-[22px] text-ink">{title(entry)}</span><span dir="auto" className="block truncate text-[14px] leading-5 text-ink-secondary">{account(entry)}</span><span className="block truncate text-[14px] leading-5 text-ink-secondary">{who(entry.value.bots)}</span></span><ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" /></button></li>)}

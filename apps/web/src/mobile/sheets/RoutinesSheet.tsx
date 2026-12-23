@@ -122,7 +122,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   const title = bot ? t("mobile.routines.botTitle", { name: bot.name }) : t("mobile.routines.title");
   return (
     <Sheet open={open} onClose={onClose} full title={title}>
-      <div className="px-4 pt-2">
+      <div className="px-4">
         {listError && !selected && (!loadFailed || routines.length > 0) && <p role="alert" className="px-4 py-3 text-[14px] leading-5 text-danger">{listError}</p>}
         {loadFailed && routines.length === 0 && !loading && <EmptyState tone="error" art="clock" title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => { void load(); void readFollowUps(); } }} className="pt-16" />}
         {(loading || state.routinesLoadState === "loading" && !error) && !routines.length && !followUps.length ? <div role="status" aria-label={t("mobile.routines.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-4 py-3"><span className="size-7 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div> : routines.length || followUps.length ? (

@@ -240,7 +240,7 @@ function AddFactDialog({ bot, library, shared, onClose }: { bot: Bot; library: M
       onClose={onClose}
     >
       <FormField label={t("botPanel.memory.addKind")}>
-        <SettingsSelect value={choice} aria-label={t("botPanel.memory.addKind")} data-settings-select="memory-add-kind"
+        <SettingsSelect value={choice} aria-label={t("botPanel.memory.addKind")} data-settings-select="memory-add-kind" className="h-8! w-full justify-between rounded-[10px]! bg-ink/[0.08]! px-[9px]! text-ink!"
           onChange={(event) => setChoice(event.target.value as AddChoice)}
           options={choices.map((value) => ({ value, label: t(`botPanel.memory.kind.${value}`) }))} />
       </FormField>
