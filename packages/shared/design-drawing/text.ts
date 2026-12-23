@@ -1,7 +1,7 @@
 import type { Canvas, CanvasKit, Paragraph, StrutStyle, TextStyle } from "canvaskit-wasm";
 import type { Design, DesignNode } from "../design/design.ts";
 import type { DrawingFiles } from "./files.ts";
-import { EMOJI_FONT, fontFiles, INTER } from "./fonts.ts";
+import { EMOJI_FONT, fontFiles, INTER, isLatinSlice } from "./fonts.ts";
 import type { MeasureText, PlacedNode } from "./layout.ts";
 import { lettersOf, runsOf, type Letters, type Run } from "./letters.ts";
 import type { Reach } from "./reach.ts";
@@ -19,6 +19,9 @@ const toWhole = (length: number) => Math.round(Math.round(length * 1000) / 1000)
 
 /** What the emoji variation selector asks for, such as ❤️: text fonts have some of these too, as plain signs. */
 const AS_EMOJI = /(.\uFE0F\u20E3?(?:\u200D.\uFE0F?)*)/su;
+
+/** Letters no Latin slice has. HarfBuzz builds ế from the ê and the accent in it, one on top of the other, and doesn't ask the slice that has the letter. */
+const BEYOND_A_LATIN_SLICE = /([\u0100-\u0130\u0132-\u0151\u0154-\u024F\u1E00-\u1EFF]+)/;
 
 const HALF_A_LETTER = /[\uD800-\uDBFF]$/;
 
@@ -116,11 +119,16 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
         strutStyle: { ...lineOf(outer), strutEnabled: true, forceStrutHeight: linesAlike, fontFamilies: [stackOf(outer)[0]!] },
       }), collection);
       for (const { text, letters } of parts) {
-        const style = styleOf(letters);
-        for (const [i, part] of text.split(AS_EMOJI).entries()) {
-          builder.pushStyle(new CK.TextStyle(i % 2 ? { ...style, fontFamilies: [EMOJI_FONT, ...style.fontFamilies!].filter(files.has) } : style));
+        const style = styleOf(letters), stack = stackOf(letters), [first, ...others] = stack;
+        const add = (part: string, fontFamilies: string[]) => {
+          builder.pushStyle(new CK.TextStyle({ ...style, fontFamilies }));
           builder.addText(part);
           builder.pop();
+        };
+        for (const [i, part] of text.split(AS_EMOJI).entries()) {
+          if (i % 2) add(part, [EMOJI_FONT, ...stack].filter(files.has));
+          else if (!isLatinSlice(first!)) add(part, stack);
+          else for (const [j, some] of part.split(BEYOND_A_LATIN_SLICE).entries()) add(some, j % 2 ? [...others, first!] : stack);
         }
       }
       const paragraph = builder.build();
