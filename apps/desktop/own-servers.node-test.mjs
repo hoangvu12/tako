@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import test from "node:test";
-import { createOwnServers, OWNER_KNOWN_MS, OWNER_RETRY_MS } from "./own-servers.mjs";
+import { createOwnServers, OWNER_KNOWN_MS, OWNER_RETRY_MS, watchSessions } from "./own-servers.mjs";
 
 const garage = { id: "g", kind: "remote", name: "Garage server", origin: "https://garage.example.test" };
 const family = { id: "f", kind: "remote", name: "Family server", origin: "https://family.example.test" };
@@ -51,18 +52,35 @@ test("a server that does not answer is asked once at a time, and again only afte
   assert.deepEqual([times(garage), times(family)], [4, 2], "the silent one's first ask still waits");
 });
 
-test("a server asked before the person signed in there is asked again right after, and only then", async (t) => {
-  const answers = { [garage.origin]: { signedOut: true }, [family.origin]: { own: false } };
+test("a sign-in or sign-out throws away the check that is going, and whoever waits gets the newer answer", async (t) => {
+  const answers = { [garage.origin]: { silent: true }, [family.origin]: { own: false } };
   const { own, times } = ask(t, answers);
   own.refresh();
+  const waited = own.answered().then(() => own.owns(garage));
   answers[garage.origin] = { own: true };
-  await own.signedIn("garage.example.test");
+  own.sessionChanged("garage.example.test");
+  assert.equal(await waited, true);
+  answers[garage.origin] = { signedOut: true };
+  own.sessionChanged("garage.example.test");
+  assert.equal(own.owns(garage), false, "the old word is gone at once");
   await own.answered();
-  assert.equal(own.owns(garage), true);
-  await own.signedIn("garage.example.test");
-  await own.signedIn("family.example.test");
-  await own.answered();
-  assert.deepEqual([times(garage), times(family)], [4, 2], "a sign-in it already knew of asks nothing");
+  assert.equal(own.owns(garage), false);
+  assert.equal(times(family), 2, "a session elsewhere is no reason to ask");
+});
+
+test("a session changes with a new value or when it goes, not when its cookie is renewed", () => {
+  const cookies = new EventEmitter(), changed = [];
+  watchSessions(cookies, (host) => changed.push(host));
+  const set = (value, name = "dusk_session_1_a") => cookies.emit("changed", {}, { name, domain: "garage.example.test", value }, "explicit", false);
+  const goes = (cause) => cookies.emit("changed", {}, { name: "dusk_session_1_a", domain: "garage.example.test", value: "one" }, cause, true);
+  set("one");
+  goes("overwrite"); set("one");
+  set("light", "theme");
+  assert.equal(changed.length, 1);
+  goes("expired-overwrite");
+  assert.equal(changed.length, 2);
+  set("two");
+  assert.deepEqual(changed, Array(3).fill("garage.example.test"));
 });
 
 test("whoever needs the list can wait for the check that is going", async (t) => {

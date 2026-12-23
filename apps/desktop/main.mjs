@@ -84,7 +84,7 @@ import { colorDotIcons, placeKindIcons } from "./menu-icons.mjs";
 import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 import { installMacPermissions } from "./mac-permissions.mjs";
 import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs";
-import { createOwnServers, handSaved } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
+import { createOwnServers, handSaved, watchSessions } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installSettingsSyncMain } from "./settings-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; import { installUserPresence } from "./user-presence.mjs";
 import { settledActive } from "./workspace-choice.mjs"; import { createWorkspaceReconnect, installWorkspaceReconnectIpc, proxyAnswersForDownServer, RECONNECT_PATH } from "./workspace-reconnect.mjs";
 import { createWorkspaceSwitch, installWorkspaceSwitchIpc } from "./workspace-switch.mjs";
@@ -2304,7 +2304,7 @@ app.whenReady().then(async () => {
   // Registry before lease: the lease and the child's DUSK_DATA_DIR both follow a named environment.
   environmentsState = environmentsStore.read();
   ownServers.refresh();
-  session.defaultSession.cookies.on("changed", (_event, cookie, _cause, removed) => { if (!removed && cookie.name.startsWith("dusk_session_")) void ownServers.signedIn(cookie.domain); });
+  watchSessions(session.defaultSession.cookies, ownServers.sessionChanged);
   let bootDataDir = desktopDataDir();
   if (app.isPackaged) {
     const boot = bootEnvironmentDir(environmentsState, desktopDataDir());
