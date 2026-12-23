@@ -31,14 +31,14 @@ async function mount() {
 }
 
 describe("useOwnerOrAdmin", () => {
-  it("looks the session up again after a failed read and shows owner controls once it answers", async () => {
+  it("does not call the owner a non-admin while the server can't be reached, and answers once it can", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValue(new Response(JSON.stringify({ kind: "loopback" }), { status: 200 }));
     vi.stubGlobal("fetch", fetch);
 
     await mount();
-    expect(seen.at(-1)).toBe(false);
+    expect(seen.at(-1)).toBeNull();
 
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -55,7 +55,7 @@ describe("useOwnerOrAdmin", () => {
     act(() => root?.unmount());
     seen = [];
     await mount();
-    expect(seen).toEqual([false]);
+    expect(seen).toEqual([null]);
     expect(fetch).toHaveBeenCalledOnce();
 
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
