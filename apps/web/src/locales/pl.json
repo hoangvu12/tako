@@ -3490,7 +3490,7 @@
   "botAccess.grants.search": "Szukaj narzędzi",
   "botAccess.grants.noMatches": "Brak narzędzi pasujących do wyszukiwania.",
   "botAccess.grants.addAll": "Dodaj wszystkie",
-  "botAccess.grants.lost": "Działania zapisane dla {app} już nie istnieją, więc ten bot nie może z niej korzystać. Wybierz je ponownie.",
+  "botAccess.grants.lost": "To, co wybrano dla {app}, już nie istnieje, więc ten bot nie może używać tej aplikacji. Wybierz ponownie.",
   "botAccess.grants.pickAgain": "Wybierz ponownie",
   "desktopViewer.title": "Podgląd pulpitu",
   "desktopViewer.reconnect": "Połącz ponownie",
@@ -4843,5 +4843,6 @@
   "server.hermes.modelGoneDefault": "Hermes nie może już uruchomić {model}, więc ten czat używa domyślnego modelu Hermesa. Wybierz inny model, aby ten komunikat zniknął.",
   "settings.simple.language.partial": "Na razie przetłumaczona jest tylko część aplikacji.",
   "botPanel.closePanel": "Zamknij panel",
-  "chat.setupCard.close": "Zamknij pytanie"
+  "chat.setupCard.close": "Zamknij pytanie",
+  "tokenApps.gmail.description": "Czytaj, wyszukuj i wysyłaj pocztę"
 }

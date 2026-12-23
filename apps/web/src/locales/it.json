@@ -3378,7 +3378,7 @@
   "botAccess.grants.search": "Cerca strumenti",
   "botAccess.grants.noMatches": "Nessuno strumento corrisponde a questa ricerca.",
   "botAccess.grants.addAll": "Aggiungi tutte",
-  "botAccess.grants.lost": "Le azioni salvate per {app} non esistono più, quindi questo bot non può usarla. Sceglile di nuovo.",
+  "botAccess.grants.lost": "Ciò che avevi scelto per {app} non esiste più, quindi questo bot non può usarla. Scegli di nuovo.",
   "botAccess.grants.pickAgain": "Scegli di nuovo",
   "desktopViewer.title": "Visualizzatore desktop",
   "desktopViewer.reconnect": "Riconnetti",
@@ -4717,5 +4717,6 @@
   "server.hermes.modelGoneDefault": "Hermes non può più usare {model}, quindi questa chat usa il modello predefinito di Hermes. Scegli un altro modello per non vedere più questo avviso.",
   "settings.simple.language.partial": "Per ora solo una parte dell'app è tradotta.",
   "botPanel.closePanel": "Chiudi pannello",
-  "chat.setupCard.close": "Chiudi domanda"
+  "chat.setupCard.close": "Chiudi domanda",
+  "tokenApps.gmail.description": "Leggi, cerca e invia email"
 }

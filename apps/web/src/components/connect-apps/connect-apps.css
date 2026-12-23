@@ -70,6 +70,7 @@
   outline: none;
   outline-offset: 1px;
 }
+:root[data-focus-nav] .ca-dialog select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 
 .ca-icon-button {
   display: inline-flex;
@@ -709,6 +710,9 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-card-row > .ca-primary:first-child,
 .ca-card-row > .ca-pill:first-child { flex: 0 0 auto; }
 /* grok's accounts: a name, a needs-reconnect mark, Disconnect that asks once more in place */
+.ca-account-row { flex-wrap: wrap; }
+.ca-account-row > [data-glyph] + * { flex-basis: 160px; overflow-wrap: anywhere; }
+.ca-account-actions { display: flex; gap: 8px; margin-inline-start: 24px; }
 .ca-account-tag { margin-inline-start: 6px; color: var(--color-danger); font-size: 12px; }
 .ca-pill[data-tone="danger"] { color: var(--color-danger); }
 .ca-pill[data-tone="danger-solid"] { background: var(--color-danger); color: var(--color-app); }
@@ -732,8 +736,8 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-connect { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ca-connect-note { margin: 0; color: var(--ca-ink-68); line-height: 18px; }
 .ca-connect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 36px; }
-.ca-connect-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ca-ink-68); font-size: 13px; line-height: 18px; }
-.ca-connect-status > svg { flex: 0 0 auto; }
+.ca-connect-status { display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--ca-ink-68); font-size: 13px; line-height: 18px; }
+.ca-connect-status > svg { flex: 0 0 auto; height: 1lh; }
 .ca-connect-status[data-tone="alert"] { color: var(--color-danger); }
 .ca-connect-status[data-tone="done"] > svg { color: var(--color-success); }
 .ca-connect .ca-guide { align-self: stretch; }
@@ -840,13 +844,14 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-fields .ca-kit-input { border-color: var(--ca-ink-24); }
 .ca-fields .ca-kit-field > input:focus-visible,
 .ca-fields .ca-kit-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
-.ca-fields .ca-kit-field > [aria-invalid="true"] { border-color: var(--color-danger); }
+.ca-fields .ca-kit-field [aria-invalid="true"] { border-color: var(--color-danger); }
 .ca-fields textarea.ca-kit-input { height: auto; min-height: 88px; padding-block: 7px; resize: vertical; }
 .ca-field-switch { display: flex; align-items: center; justify-content: space-between; align-self: stretch; gap: 12px; }
 .ca-field-switch small { display: block; }
+.ca-field-switch [role="switch"][aria-checked="false"] { background: var(--ca-ink-24); }
 .ca-field-problem { margin: 0; color: var(--color-danger); line-height: 18px; }
 .ca-connect-help { white-space: pre-line; overflow-wrap: anywhere; }
-.ca-connect-help .ca-link { display: inline; }
+.ca-pane .ca-connect-help .ca-link { display: inline; text-decoration: underline; }
 .ca-disconnect { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 12px 38px; }
 .ca-disconnect > p { margin: 0; color: var(--ca-ink-68); line-height: 18px; }
 .ca-kit-actions {
@@ -1055,6 +1060,7 @@ a.ca-pill { color: inherit; text-decoration: none; }
 }
 .ca-abilities-search:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
 .ca-card-row.ca-abilities-label { min-height: 0; margin: 0; padding-block: 10px 2px; color: var(--ca-ink-56); font-size: 12px; line-height: 16px; }
+.ca-card-row.ca-abilities-label:empty { padding: 0; }
 /* the list folds by sliding its height (grid rows) and fading, at settings' pace; reduced motion keeps the fade only */
 .ca-abilities-fold {
   display: grid;
@@ -1066,7 +1072,7 @@ a.ca-pill { color: inherit; text-decoration: none; }
 .ca-abilities-fold > .ca-abilities { min-height: 0; overflow: hidden; }
 .ca-abilities [data-ability] { min-height: 0; padding-block: 6px; }
 /* the abilities flow into as many columns as the window has room for, so 7 or 500 of them read as one tidy block */
-.ca-abilities [data-ability-group] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+.ca-abilities [data-ability-group] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .ca-abilities [data-ability-group] > .ca-abilities-label { grid-column: 1 / -1; }
 .ca-abilities [data-ability] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ca-card-row.ca-abilities-foot { margin-top: 4px; font-size: 13px; }

@@ -4063,7 +4063,7 @@
   "botAccess.grants.search": "搜索工具",
   "botAccess.grants.noMatches": "没有工具匹配该搜索。",
   "botAccess.grants.addAll": "全部添加",
-  "botAccess.grants.lost": "为 {app} 保存的操作已不存在，此机器人无法使用它。请重新选择。",
+  "botAccess.grants.lost": "你为 {app} 选择的内容已不存在，因此这个机器人无法使用它。请重新选择。",
   "botAccess.grants.pickAgain": "重新选择",
   "desktopViewer.title": "桌面查看器",
   "desktopViewer.reconnect": "重新连接",
@@ -6048,5 +6048,6 @@
   "settings.vault.copyDone": "已将 {count} 复制到 {place}。",
   "settings.vault.copyPartial": "已将 {kept} 复制到 {place}。{failed} 无法复制。",
   "settings.vault.copyNone": "未复制任何内容。",
-  "settings.vault.copyOnePassword": "1Password 连接"
+  "settings.vault.copyOnePassword": "1Password 连接",
+  "tokenApps.gmail.description": "读取、搜索和发送邮件"
 }

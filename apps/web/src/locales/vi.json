@@ -2924,7 +2924,7 @@
   "botAccess.grants.search": "Tìm kiếm công cụ",
   "botAccess.grants.noMatches": "Không có công cụ nào khớp với tìm kiếm đó.",
   "botAccess.grants.addAll": "Thêm tất cả",
-  "botAccess.grants.lost": "Các hành động đã lưu cho {app} không còn nữa nên bot này không dùng được ứng dụng. Hãy chọn lại.",
+  "botAccess.grants.lost": "Những gì bạn đã chọn cho {app} không còn nữa, nên bot này không dùng được ứng dụng. Hãy chọn lại.",
   "botAccess.grants.pickAgain": "Chọn lại",
   "desktopViewer.title": "Trình xem desktop",
   "desktopViewer.reconnect": "Kết nối lại",
@@ -4078,5 +4078,6 @@
   "server.hermes.modelGoneDefault": "Hermes không còn chạy được {model}, nên cuộc trò chuyện này dùng mô hình mặc định của Hermes. Hãy chọn mô hình khác để không thấy thông báo này nữa.",
   "settings.simple.language.partial": "Hiện mới chỉ dịch được một phần ứng dụng.",
   "botPanel.closePanel": "Đóng bảng",
-  "chat.setupCard.close": "Đóng câu hỏi"
+  "chat.setupCard.close": "Đóng câu hỏi",
+  "tokenApps.gmail.description": "Đọc, tìm và gửi email"
 }

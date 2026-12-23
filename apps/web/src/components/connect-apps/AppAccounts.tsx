@@ -111,7 +111,7 @@ function AccountRow({ account, listing, busy, isDefault, onMakeDefault, onReconn
   };
   return (
     <div data-account={account.id}>
-      <div className="ca-card-row">
+      <div className="ca-card-row ca-account-row">
         <span data-glyph="" aria-hidden="true"><Icon name="person" size={16} /></span>
         <span>
           {account.label}
@@ -119,16 +119,18 @@ function AccountRow({ account, listing, busy, isDefault, onMakeDefault, onReconn
           {account.needsReconnect && <span className="ca-account-tag" data-needs-reconnect="">{t("connectApps.account.needsReconnect")}</span>}
           {account.identity && account.identity !== account.label && <small>{account.identity}</small>}
         </span>
-        {!confirming && onMakeDefault && (
-          <button type="button" className="ca-pill" disabled={busy} aria-label={t("connectApps.account.makeDefaultAria", { title: account.label })} onClick={onMakeDefault}>
-            <span>{t("connectApps.account.makeDefault")}</span>
-          </button>
-        )}
-        {!confirming && account.needsReconnect && (
-          <button type="button" className="ca-pill" disabled={busy} aria-label={t("connectors.reconnectAria", names)} onClick={onReconnect}><span>{t("connectors.action.reconnect")}</span></button>
-        )}
         {!confirming && (
-          <button type="button" className="ca-pill" disabled={busy} aria-label={t("connectors.disconnectAria", names)} onClick={() => setConfirming(true)}><span>{t("connectors.disconnect")}</span></button>
+          <span className="ca-account-actions">
+            {onMakeDefault && (
+              <button type="button" className="ca-pill" disabled={busy} aria-label={t("connectApps.account.makeDefaultAria", { title: account.label })} onClick={onMakeDefault}>
+                <span>{t("connectApps.account.makeDefault")}</span>
+              </button>
+            )}
+            {account.needsReconnect && (
+              <button type="button" className="ca-pill" disabled={busy} aria-label={t("connectors.reconnectAria", names)} onClick={onReconnect}><span>{t("connectors.action.reconnect")}</span></button>
+            )}
+            <button type="button" className="ca-pill" disabled={busy} aria-label={t("connectors.disconnectAria", names)} onClick={() => setConfirming(true)}><span>{t("connectors.disconnect")}</span></button>
+          </span>
         )}
       </div>
       {confirming && (

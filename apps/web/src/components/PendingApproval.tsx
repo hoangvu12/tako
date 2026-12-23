@@ -279,7 +279,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       {(inline || heldNote || open) && (
         <div className="space-y-2 p-4">
           {inline && <AskDetail text={inline} mono={readsAsCode(pending.tool, inline)} label={t("approval.aria.reviewDetails")} />}
-          {heldNote && (outbound ? (
+          {heldNote && (outbound && !outbound.opaque ? (
             <p className="flex items-center gap-1.5 text-[13px] leading-[18px] text-warning">
               <Send size={13} aria-hidden="true" className="shrink-0" />
               <span title={heldNote}>{t("approval.compact.maySend")}</span>

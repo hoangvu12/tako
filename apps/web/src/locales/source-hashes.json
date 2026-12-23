@@ -6942,7 +6942,6 @@
       "tokenApps.gmail.make": "17868b0dfe4d9dc6e47ee442840c1e820da700d0cc3aebed068cac481ad70b69",
       "tokenApps.gmail.work": "9f51ded999c37259ae65bfbc4483c35f3760318909ee6dc6c904984d2ef2afb3",
       "connectApps.way.appPassword": "b12508e8faf3ae0cbd821f9718aa49b5cfb2f5a1e1f0013a849bb344b104e68c",
-      "tokenApps.gmail.description": "b600189854ae889add4526640fe4ec79daa5f5641b78902d101cdf01791ebf94",
       "tokenApps.description.github": "90a9dffb6e560bad40e2a9d551791f4b1c356e256c0161f561f0660022802f33",
       "tokenApps.description.notion": "714ebae2b600c80c697f9dd1905692139e9202069ffd84a75665752fbe46e8ad",
       "tokenApps.description.linear": "cd8ae44a3b40c4bb4142de3bc665191b1c503ed8aff800e35a6ba3d4541f0703",
@@ -7603,7 +7602,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -7630,7 +7628,19 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "permissions.emailReview.title": "b683aaa51b0183bf08ef6f27b09d836a8d0d7d142d20c8bca283463b0a1f93ec",
+      "permissions.emailReview.on": "00837080a30591c3cd65f6bef7d661a758ee170dd3a6fecaad253addd457d08d",
+      "permissions.emailReview.off": "721d01e15015a49a6909db94ad4743c15bd026e1c3aacef90148828ee3c742be",
+      "emailReview.bcc": "8f38aab1bbb676624b0491d0105956c385fa372111b53bdff5103f176ea8b8d0",
+      "emailReview.files": "abc7e9892806b047b4d4786b3685285543f76ca314c4c76246d5f6544c7856c9",
+      "emailReview.approved": "87b42e40c2a290e01d87b721bf381c3c5e259d1eb0a4660e41fdbf8bc73f7ddd",
+      "emailReview.sending": "b8ed5279e897be5def6b902caa5121b3c1ee6957209f715187878a93ae0ca8be",
+      "emailReview.failed": "bfcf51469dc264f070ffea66665f41136bc0d7a21274e919b7c2abc4e6257487",
+      "emailReview.unknown": "7c5069818414d3d8a8dc5815de850c709b70fcff24c80560e516052ffb37429e",
+      "emailReview.sentExcept": "c24df7229c561900603b0db60262bd52885341b02532750d559c00f541569487",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -14609,7 +14619,6 @@
       "tokenApps.gmail.make": "17868b0dfe4d9dc6e47ee442840c1e820da700d0cc3aebed068cac481ad70b69",
       "tokenApps.gmail.work": "9f51ded999c37259ae65bfbc4483c35f3760318909ee6dc6c904984d2ef2afb3",
       "connectApps.way.appPassword": "b12508e8faf3ae0cbd821f9718aa49b5cfb2f5a1e1f0013a849bb344b104e68c",
-      "tokenApps.gmail.description": "b600189854ae889add4526640fe4ec79daa5f5641b78902d101cdf01791ebf94",
       "tokenApps.description.github": "90a9dffb6e560bad40e2a9d551791f4b1c356e256c0161f561f0660022802f33",
       "tokenApps.description.notion": "714ebae2b600c80c697f9dd1905692139e9202069ffd84a75665752fbe46e8ad",
       "tokenApps.description.linear": "cd8ae44a3b40c4bb4142de3bc665191b1c503ed8aff800e35a6ba3d4541f0703",
@@ -15133,7 +15142,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -15160,7 +15168,19 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "permissions.emailReview.title": "b683aaa51b0183bf08ef6f27b09d836a8d0d7d142d20c8bca283463b0a1f93ec",
+      "permissions.emailReview.on": "00837080a30591c3cd65f6bef7d661a758ee170dd3a6fecaad253addd457d08d",
+      "permissions.emailReview.off": "721d01e15015a49a6909db94ad4743c15bd026e1c3aacef90148828ee3c742be",
+      "emailReview.bcc": "8f38aab1bbb676624b0491d0105956c385fa372111b53bdff5103f176ea8b8d0",
+      "emailReview.files": "abc7e9892806b047b4d4786b3685285543f76ca314c4c76246d5f6544c7856c9",
+      "emailReview.approved": "87b42e40c2a290e01d87b721bf381c3c5e259d1eb0a4660e41fdbf8bc73f7ddd",
+      "emailReview.sending": "b8ed5279e897be5def6b902caa5121b3c1ee6957209f715187878a93ae0ca8be",
+      "emailReview.failed": "bfcf51469dc264f070ffea66665f41136bc0d7a21274e919b7c2abc4e6257487",
+      "emailReview.unknown": "7c5069818414d3d8a8dc5815de850c709b70fcff24c80560e516052ffb37429e",
+      "emailReview.sentExcept": "c24df7229c561900603b0db60262bd52885341b02532750d559c00f541569487",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17718,7 +17738,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -17745,7 +17764,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -20302,7 +20323,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -20329,7 +20349,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -25023,7 +25045,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -25050,7 +25071,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -29894,7 +29917,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -29921,7 +29943,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -35122,7 +35146,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -35149,7 +35172,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -39969,7 +39994,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -39996,7 +40020,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -44713,7 +44739,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -44740,7 +44765,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -49567,7 +49594,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -49594,7 +49620,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -53649,7 +53677,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -53676,7 +53703,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -56500,7 +56529,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -56527,7 +56555,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -60582,7 +60612,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -60609,7 +60638,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -66634,7 +66665,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -66661,7 +66691,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -71503,7 +71535,6 @@
       "approval.outbound.direct": "af99cb28549806f6e91fd3cef5d6e4cd92e9eee82cf191e561a6885816d62407",
       "approval.outbound.directNote": "966c6aea8827155e2a2a9dbfc62b3d21886aef9f2661e9daa478de181fa6db41",
       "botAccess.grants.addAll": "f0a1581b60978b57a0bf885fd2c69b853253c7b50c474f08066c3a1a0401e879",
-      "botAccess.grants.lost": "6f4e0568571b3bc8de31cb0bef0dead352512ce146b70dda7b0f419f33b2b239",
       "botAccess.grants.pickAgain": "7566bf7187bfc05f4ad9fe5aa26b0a196029df870a6dfa3b30f57e949b04ab24",
       "connectApps.canDo.failed": "936816b994a706935e5ddea342ca9a9407c4e3c5c7f3611df03aa7a7afe1ab22",
       "connectApps.signIn.blocked": "51434965e7daf400a592fb1c2c0bb7f062b93befe27117d2fab9b252958bf66d",
@@ -71530,7 +71561,9 @@
       "connectApps.field.required": "7cbc34273af86ec46925adb1c01e4a72471ccc9ba6e692839b67f7591bf6b693",
       "connectApps.homeOffline": "873974c82c697bf7f9082b6d5b1728595ad3a36b3e591af8fb6ac080b18c4457",
       "connectApps.homeOffline.short": "b269a5b09f7c7754d5b02d320b3b8ac96d414afb2794eda137f35e1a4cb1d498",
-      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9"
+      "connectApps.needsNothing": "dd7d9e9bbdb9fc3806dd63ae293fec79958a733f7b2869f084932283f8620da9",
+      "botAccess.grants.lost": "d22b91d76a8819a5422ce6630169444f0e3184ef8c7fc9214f41b831b06b70b9",
+      "tokenApps.gmail.description": "fa5be7a80028911309398c0623ac880cd448e93821326afb621d04ad4cfb65ba"
     }
   }
 }

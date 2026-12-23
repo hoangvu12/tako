@@ -68,7 +68,7 @@ export function AppAbilities({ listing }: { listing: AppListing }) {
               {shown.map((action) => <div key={action.name} className="ca-card-row" data-ability=""><span data-tip-clipped={action.label}>{action.label}</span></div>)}
             </div>
           ))}
-          <p role="status" className="ca-card-row ca-abilities-label empty:hidden">{needle && !matches.length ? t("connectApps.noResults", { query: query.trim() }) : null}</p>
+          <p role="status" className="ca-card-row ca-abilities-label">{needle && !matches.length ? t("connectApps.noResults", { query: query.trim() }) : null}</p>
           {hidden > 0 && (
             <div className="ca-card-row ca-abilities-foot">
               <button type="button" className="ca-link" onClick={() => setWhole(true)}>{t("connectApps.canDo.showMore", { count: hidden })}</button>

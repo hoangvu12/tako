@@ -71,7 +71,7 @@ describe("per-app tools as rows", () => {
     await vi.waitFor(() => expect(list.host.textContent).toContain("Pick again"));
     flushSync(() => root!.unmount());
     const { host } = mount(createElement(ConnectorGrantPage, { bot: saved, patch, slug: "notion", slugs: ["notion"] }));
-    await vi.waitFor(() => expect(host.textContent).toContain("The actions saved for Notion no longer exist"));
+    await vi.waitFor(() => expect(host.textContent).toContain("What you picked for Notion no longer exists"));
     expect(patch, "looking changes nothing").not.toHaveBeenCalled();
     expect([...host.querySelectorAll("[data-sheet-row^='tool:']")].map((row) => row.getAttribute("aria-checked"))).toEqual(["false", "false", "false"]);
     host.querySelector<HTMLButtonElement>('[data-sheet-row="grant-add-read"]')!.click();

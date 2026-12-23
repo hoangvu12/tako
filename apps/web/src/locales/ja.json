@@ -3544,7 +3544,7 @@
   "botAccess.grants.search": "ツールを検索",
   "botAccess.grants.noMatches": "検索に一致するツールはありません。",
   "botAccess.grants.addAll": "すべて追加",
-  "botAccess.grants.lost": "{app} 用に保存した操作はもう存在しないため、このボットはこのアプリを使えません。選び直してください。",
+  "botAccess.grants.lost": "{app} で選択した内容はもう存在しないため、このボットは使えません。もう一度選んでください。",
   "botAccess.grants.pickAgain": "選び直し",
   "desktopViewer.title": "デスクトップビューアー",
   "desktopViewer.reconnect": "再接続",
@@ -4867,5 +4867,6 @@
   "server.hermes.modelGoneDefault": "Hermes は {model} を使えなくなったため、このチャットは Hermes の既定のモデルを使います。このメッセージを消すには別のモデルを選んでください。",
   "settings.simple.language.partial": "今のところ、アプリの一部だけが翻訳されています。",
   "botPanel.closePanel": "パネルを閉じる",
-  "chat.setupCard.close": "質問を閉じる"
+  "chat.setupCard.close": "質問を閉じる",
+  "tokenApps.gmail.description": "メールの閲覧、検索、送信"
 }

@@ -44,13 +44,13 @@ async function readApps(): Promise<AppsSnapshot> {
     api<{ servers: McpServerListing[] }>("/api/mcp/servers"),
     listLogins(),
     api<{ state: string }>("/api/email"),
-    api<{ using: string | null }>("/api/x/status"),
+    api<{ treg?: { configured?: boolean } }>("/api/config"),
   ]);
   const added = new Set<string>();
   if (inventory.status === "fulfilled") for (const id of connectedAppIds(inventory.value.accounts)) added.add(id);
   if (logins.status === "fulfilled" && logins.value.onePassword?.connected) added.add("1password");
   if (email.status === "fulfilled" && email.value.state === "connected") added.add("email");
-  if (x.status === "fulfilled" && x.value.using != null) added.add("x");
+  if (x.status === "fulfilled" && x.value.treg?.configured) added.add("x");
   const mcp = servers.status === "fulfilled" ? servers.value.servers.filter((server) => !server.bot) : [];
   for (const [id, connected] of Object.entries(hostedConnections(mcp))) if (connected) added.add(id);
   const own: AppEntry[] = [

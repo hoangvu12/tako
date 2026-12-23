@@ -2924,7 +2924,7 @@
   "botAccess.grants.search": "Araçları ara",
   "botAccess.grants.noMatches": "Bu aramayla eşleşen araç yok.",
   "botAccess.grants.addAll": "Tümünü ekle",
-  "botAccess.grants.lost": "{app} için kaydedilen eylemler artık yok, bu yüzden bu bot onu kullanamıyor. Yeniden seç.",
+  "botAccess.grants.lost": "{app} için seçtiklerin artık yok, bu yüzden bu bot uygulamayı kullanamıyor. Yeniden seç.",
   "botAccess.grants.pickAgain": "Yeniden seç",
   "desktopViewer.title": "Masaüstü görüntüleyici",
   "desktopViewer.reconnect": "Yeniden bağlan",
@@ -4078,5 +4078,6 @@
   "server.hermes.modelGoneDefault": "Hermes artık {model} modelini çalıştıramıyor, bu yüzden bu sohbet Hermes'in varsayılan modelini kullanıyor. Bu mesajı bir daha görmemek için başka bir model seç.",
   "settings.simple.language.partial": "Şimdilik uygulamanın yalnızca bir kısmı çevrildi.",
   "botPanel.closePanel": "Paneli kapat",
-  "chat.setupCard.close": "Soruyu kapat"
+  "chat.setupCard.close": "Soruyu kapat",
+  "tokenApps.gmail.description": "E-postaları oku, ara ve gönder"
 }

@@ -1492,7 +1492,7 @@
   "botAccess.grants.search": "टूल खोजें",
   "botAccess.grants.noMatches": "इस खोज से कोई टूल नहीं मिला।",
   "botAccess.grants.addAll": "सभी जोड़ें",
-  "botAccess.grants.lost": "{app} के लिए सहेजी गई कार्रवाइयाँ अब मौजूद नहीं हैं, इसलिए यह बॉट इसे इस्तेमाल नहीं कर सकता। उन्हें फिर से चुनें।",
+  "botAccess.grants.lost": "{app} के लिए आपने जो चुना था वह अब मौजूद नहीं है, इसलिए यह बॉट इसे इस्तेमाल नहीं कर सकता। फिर से चुनें।",
   "botAccess.grants.pickAgain": "फिर से चुनें",
   "place.view.local.line": "आपकी स्क्रीन, माउस और कीबोर्ड का उपयोग करता है।",
   "place.view.vm.line": "इस डिवाइस पर एक निजी Linux डेस्कटॉप, आपकी अपनी स्क्रीन से अलग।",
@@ -2580,5 +2580,6 @@
   "server.hermes.modelGoneDefault": "Hermes अब {model} नहीं चला सकता, इसलिए यह चैट Hermes का डिफ़ॉल्ट मॉडल इस्तेमाल करती है। यह संदेश हटाने के लिए कोई दूसरा मॉडल चुनें।",
   "settings.simple.language.partial": "अभी ऐप का सिर्फ़ कुछ हिस्सा ही अनुवादित है।",
   "botPanel.closePanel": "पैनल बंद करें",
-  "chat.setupCard.close": "सवाल बंद करें"
+  "chat.setupCard.close": "सवाल बंद करें",
+  "tokenApps.gmail.description": "मेल पढ़ें, खोजें और भेजें"
 }

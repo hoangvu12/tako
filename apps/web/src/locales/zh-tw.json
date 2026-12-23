@@ -3218,7 +3218,7 @@
   "botAccess.grants.search": "搜尋工具",
   "botAccess.grants.noMatches": "沒有工具符合該搜尋。",
   "botAccess.grants.addAll": "全部加入",
-  "botAccess.grants.lost": "為 {app} 儲存的動作已不存在，這個機器人無法使用它。請重新選擇。",
+  "botAccess.grants.lost": "你為 {app} 選擇的內容已不存在，因此這個機器人無法使用它。請重新選擇。",
   "botAccess.grants.pickAgain": "重新選擇",
   "desktopViewer.title": "桌面檢視器",
   "desktopViewer.reconnect": "重新連線",
@@ -4865,5 +4865,6 @@
   "settings.vault.copyDone": "已將 {count} 複製到 {place}。",
   "settings.vault.copyPartial": "已將 {kept} 複製到 {place}。{failed} 無法複製。",
   "settings.vault.copyNone": "未複製任何內容。",
-  "settings.vault.copyOnePassword": "1Password 連線"
+  "settings.vault.copyOnePassword": "1Password 連線",
+  "tokenApps.gmail.description": "讀取、搜尋和傳送郵件"
 }

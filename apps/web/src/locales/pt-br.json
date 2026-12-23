@@ -3399,7 +3399,7 @@
   "botAccess.grants.search": "Pesquisar ferramentas",
   "botAccess.grants.noMatches": "Nenhuma ferramenta corresponde à pesquisa.",
   "botAccess.grants.addAll": "Adicionar todas",
-  "botAccess.grants.lost": "As ações salvas para {app} não existem mais, então este bot não pode usá-lo. Escolha de novo.",
+  "botAccess.grants.lost": "O que você escolheu para {app} não existe mais, então este bot não pode usar o app. Escolha de novo.",
   "botAccess.grants.pickAgain": "Escolher de novo",
   "desktopViewer.title": "Visualizador do desktop",
   "desktopViewer.reconnect": "Reconectar",
@@ -4740,5 +4740,6 @@
   "server.hermes.modelGoneStays": "O Hermes não consegue mais usar {model}, então este chat continua em {running}. Escolha outro modelo para parar de ver este aviso.",
   "server.hermes.modelGoneDefault": "O Hermes não consegue mais usar {model}, então este chat usa o modelo padrão do Hermes. Escolha outro modelo para parar de ver este aviso.",
   "settings.simple.language.partial": "Por enquanto, só parte do app está traduzida.",
-  "botPanel.closePanel": "Fechar painel"
+  "botPanel.closePanel": "Fechar painel",
+  "tokenApps.gmail.description": "Leia, pesquise e envie e-mails"
 }

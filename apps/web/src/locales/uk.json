@@ -1763,7 +1763,7 @@
   "botAccess.grants.search": "Пошук інструментів",
   "botAccess.grants.noMatches": "Жодний інструмент не відповідає пошуку.",
   "botAccess.grants.addAll": "Додати всі",
-  "botAccess.grants.lost": "Збережених для {app} дій більше немає, тому цей бот не може ним користуватися. Виберіть їх знову.",
+  "botAccess.grants.lost": "Того, що ви вибрали для {app}, більше немає, тому бот не може використовувати цей застосунок. Виберіть знову.",
   "botAccess.grants.pickAgain": "Виберіть знову",
   "place.view.local.line": "Використовує ваш екран, мишу і клавіатуру.",
   "place.view.vm.line": "Приватний Linux-стіл на цьому пристрої, окремо від вашого екрана.",
@@ -2847,5 +2847,6 @@
   "server.hermes.modelGoneDefault": "Hermes більше не може запускати {model}, тому цей чат використовує модель Hermes за замовчуванням. Виберіть іншу модель, щоб це повідомлення більше не з'являлося.",
   "settings.simple.language.partial": "Поки що перекладено лише частину застосунку.",
   "botPanel.closePanel": "Закрити панель",
-  "chat.setupCard.close": "Закрити питання"
+  "chat.setupCard.close": "Закрити питання",
+  "tokenApps.gmail.description": "Читання, пошук і надсилання листів"
 }

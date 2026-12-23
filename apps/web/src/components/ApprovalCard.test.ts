@@ -843,8 +843,7 @@ describe("one approval, one card", () => {
     expect(row).toContain("Send a request straight to GitHub?");
     expect(row).not.toContain("/repos/acme/site");
     expect(row).toContain('aria-label="Details"');
-    expect(row).toMatch(/>May send<\/span>/);
-    expect(row).toContain('title="This can read, change or delete anything your account can, so it always asks first."');
+    expect(row).toContain("This can read, change or delete anything your account can, so it always asks first.");
     expect(panel).not.toContain("This sends something");
     expect(panel.slice(panel.indexOf('id="approval-details-'))).toContain("/repos/acme/site");
   });
