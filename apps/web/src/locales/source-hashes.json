@@ -7288,7 +7288,8 @@
       "ambient.point.more": "9f214c35974cf91578d2ff11f7a3d83b5094fee9e48e5abc89125e0d6bd89127",
       "ambient.point.tab": "a9c0ddec3168d3c7acb8323ee2ae06d2c0bfdbf00fb06b72c8c556ea78d256c8",
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
-      "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb"
+      "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
+      "palette.also.point": "cdaf98475c8d933dca687765e537aaaf64a83675390e88daa41f6b8311f9e5b5"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -14473,7 +14474,8 @@
       "ambient.point.more": "9f214c35974cf91578d2ff11f7a3d83b5094fee9e48e5abc89125e0d6bd89127",
       "ambient.point.tab": "a9c0ddec3168d3c7acb8323ee2ae06d2c0bfdbf00fb06b72c8c556ea78d256c8",
       "ambient.point.switch": "90890cf141ae3b6250d115e56c8728bd7743a1c66a886a2a3638aa1038cecd12",
-      "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb"
+      "ambient.point.again": "b40b1deeb41dff2ee87f4b52a61f5c598ea2efb392e36188fc20d40cbd2daccb",
+      "palette.also.point": "cdaf98475c8d933dca687765e537aaaf64a83675390e88daa41f6b8311f9e5b5"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
