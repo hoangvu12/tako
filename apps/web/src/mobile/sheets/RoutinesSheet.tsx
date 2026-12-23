@@ -123,17 +123,17 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   return (
     <Sheet open={open} onClose={onClose} full title={title}>
       <div className="px-4 pt-2">
-        {listError && !selected && (!loadFailed || routines.length > 0) && <p role="alert" className="px-3 py-3 text-[15px] text-danger">{listError}</p>}
+        {listError && !selected && (!loadFailed || routines.length > 0) && <p role="alert" className="px-4 py-3 text-[14px] leading-5 text-danger">{listError}</p>}
         {loadFailed && routines.length === 0 && !loading && <EmptyState tone="error" art="clock" title={t("mobile.routines.loadErrorTitle")} body={t("mobile.routines.loadErrorBody")} action={{ label: t("mobile.routines.retry"), onClick: () => { void load(); void readFollowUps(); } }} className="pt-16" />}
-        {(loading || state.routinesLoadState === "loading" && !error) && !routines.length && !followUps.length ? <div role="status" aria-label={t("mobile.routines.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-3 py-3"><span className="size-9 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div> : routines.length || followUps.length ? (
+        {(loading || state.routinesLoadState === "loading" && !error) && !routines.length && !followUps.length ? <div role="status" aria-label={t("mobile.routines.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-4 py-3"><span className="size-7 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div> : routines.length || followUps.length ? (
           <ul data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&>*]:bg-menu [&_.mobile-row]:rounded-none">{routines.map((routine) => {
             const owner = state.bots.find((entry) => entry.id === routine.botId);
             return <li key={routine.id} aria-busy={busy.includes(routine.id)}><OffWhen off={owner?.deviceOffline} className="pointer-events-none">
               <SwipeRow actions={[{ label: armed === routine.id ? t("mobile.routines.confirmDelete") : t("mobile.routines.delete"), danger: true, onPress: () => void work(routine, "delete") }]}>
                 <div className="flex items-center">
-                  <button type="button" onClick={() => { setSelectedId(routine.id); setError(null); setNotice(false); setArmed(null); }} className="mobile-row flex min-h-[84px] min-w-0 flex-1 items-center gap-3 rounded-2xl px-3 py-3 text-left">
-                    {owner && <BotAvatar bot={owner} size={36} animated={false} label="" />}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold text-ink">{routine.name}</span><span className="mt-0.5 block text-[14px] text-ink-secondary">{upperFirst(scheduleLabel(routine.schedule))}</span><span className="block text-[14px] text-ink-secondary">{routineNextLabel(routine)}</span></span>
+                  <button type="button" onClick={() => { setSelectedId(routine.id); setError(null); setNotice(false); setArmed(null); }} className="mobile-row flex min-h-[84px] min-w-0 flex-1 items-center gap-3 rounded-2xl px-4 py-3 text-left">
+                    {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-medium leading-[22px] text-ink">{routine.name}</span><span className="block text-[14px] leading-5 text-ink-secondary">{upperFirst(scheduleLabel(routine.schedule))}</span><span className="block text-[14px] leading-5 text-ink-secondary">{routineNextLabel(routine)}</span></span>
                   </button>
                   <div className="w-[68px] shrink-0 [&_button>span:first-child]:sr-only [&_button]:justify-center [&_button]:gap-0 [&_button]:px-2"><SettingsSwitch label={t("mobile.routines.enable", { name: routine.name })} checked={routine.enabled} onChange={() => { if (!pending.current.has(routine.id)) { haptic("toggle"); void work(routine, "toggle"); } }} /></div>
                 </div>
@@ -141,27 +141,27 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
             </OffWhen></li>;
           })}{followUps.map((item) => {
             const owner = state.bots.find((entry) => entry.id === item.botId);
-            return <li key={item.id} aria-busy={busy.includes(item.id)}><OffWhen off={owner?.deviceOffline}><div className="flex min-h-[84px] items-center gap-3 px-3 py-3">
-              {owner && <BotAvatar bot={owner} size={36} animated={false} label="" />}
-              <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold text-ink">{item.name}</span><span className="mt-0.5 block text-[14px] text-ink-secondary">{followUpWhen(item)}</span></span>
+            return <li key={item.id} aria-busy={busy.includes(item.id)}><OffWhen off={owner?.deviceOffline}><div className="flex min-h-[84px] items-center gap-3 px-4 py-3">
+              {owner && <BotAvatar bot={owner} size={28} animated={false} label="" />}
+              <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-medium leading-[22px] text-ink">{item.name}</span><span className="block text-[14px] leading-5 text-ink-secondary">{followUpWhen(item)}</span></span>
               <button type="button" disabled={busy.includes(item.id)} aria-label={t("botPanel.followUp.cancel", { name: item.name })} onClick={() => void cancelFollowUp(item)} className="mobile-press h-11 shrink-0 rounded-full bg-ink/[0.05] px-4 text-[15px] font-medium text-ink disabled:opacity-40">{t("common.cancel")}</button>
             </div></OffWhen></li>;
           })}</ul>
         ) : !error && !loadFailed && !missing.length && state.routinesLoadState === "ready" ? <EmptyState art="clock" title={t("mobile.routines.empty")} body={t("mobile.routines.emptyHint")} action={askBot ? { label: t("mobile.routines.ask", { name: askBot.name }), onClick: () => { onClose(); onOpenChat(askBot.id); } } : undefined} className="pt-16" /> : null}
-        {!loadFailed && <MissingDevicesLine devices={missing} className="px-3 py-3 text-[15px] leading-5" />}
+        {!loadFailed && <MissingDevicesLine devices={missing} className="px-4 py-3 text-[14px] leading-5" />}
       </div>
       <SheetPush open={Boolean(selected)} onClose={back} title={shown?.name}>
         {shown && (
           <div className="px-4 pt-2">
-            {error && <p role="alert" className="px-3 py-3 text-[15px] text-danger">{error}</p>}
-            <div className="flex flex-col gap-5 px-3">
-              <div><h2 className="text-[14px] font-medium text-ink-secondary">{t("mobile.routines.schedule")}</h2><p className="mt-1 text-[16px] text-ink">{upperFirst(scheduleLabel(shown.schedule))}</p><p className="mt-1 text-[14px] text-ink-secondary">{routineNextLabel(shown)}</p></div>
+            {error && <p role="alert" className="px-4 py-3 text-[14px] leading-5 text-danger">{error}</p>}
+            <div className="flex flex-col gap-5 px-4">
+              <div><h2 className="text-[14px] font-semibold leading-5 text-ink-secondary">{t("mobile.routines.schedule")}</h2><p className="mt-1 text-[16px] text-ink">{upperFirst(scheduleLabel(shown.schedule))}</p><p className="mt-1 text-[14px] text-ink-secondary">{routineNextLabel(shown)}</p></div>
               <p className="whitespace-pre-wrap text-[16px] text-ink-secondary">{shown.prompt}</p>
               <button type="button" disabled={busy.includes(shown.id) || selectedBot?.deviceOffline} onClick={() => void work(shown, "run")} className="mobile-press flex h-12 items-center justify-center gap-2 rounded-full bg-ink text-[16px] font-semibold text-app disabled:opacity-40">{busy.includes(shown.id) && <WorkingDots size={4} />}{t("mobile.routines.run")}</button>
               {notice && <p role="status" className="text-[14px] text-ink-secondary">{t("mobile.routines.started")}</p>}
               <button type="button" disabled={!selectedBot} onClick={() => { if (selectedBot) { onClose(); onOpenChat(selectedBot.id); dispatch({ type: "switchTask", botId: selectedBot.id, threadId: botOpensTo(selectedBot) }); } }} className="mobile-press h-12 rounded-full bg-ink/[0.05] text-[16px] font-semibold text-ink disabled:opacity-40">{t("mobile.routines.results")}</button>
               <button type="button" data-routine-action="duplicate" disabled={busy.includes(shown.id) || selectedBot?.deviceOffline} onClick={() => void work(shown, "duplicate")} className="mobile-press h-12 rounded-full bg-ink/[0.05] text-[16px] font-semibold text-ink disabled:opacity-40">{t("mobile.routines.duplicate")}</button>
-              <section><h2 className="pb-2 text-[14px] font-medium text-ink-secondary">{t("mobile.routines.runs")}</h2>
+              <section><h2 className="pb-2 text-[14px] font-semibold leading-5 text-ink-secondary">{t("mobile.routines.runs")}</h2>
                 {runs.length ? <ul>{runs.map((run) => <li key={run.id} className="flex min-h-14 items-center justify-between gap-3 py-2"><span className="text-[16px] font-semibold text-ink">{routineRunLabel(run)}</span><time dateTime={new Date(routineRunTime(run)).toISOString()} className="text-right text-[14px] text-ink-secondary">{routineDateTime(routineRunTime(run))}</time></li>)}</ul> : <p className="py-3 text-[14px] text-ink-secondary">{t("mobile.routines.noRuns")}</p>}
               </section>
             </div>
