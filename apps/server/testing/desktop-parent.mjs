@@ -49,8 +49,13 @@ if (token || cuaFile || appDir) {
       on(event, listener) {
         if (event !== "message") return;
         listeners.push(listener);
-        if (token) queueMicrotask(() => listener({ data: { type: "duskbot:desktop-mutation-token", token } }));
-        if (cuaFile) queueMicrotask(() => listener({ data: cuaGrant() }));
+        if (listeners.length > 1) return;
+        const waiting = [
+          ...(token ? [{ type: "duskbot:desktop-mutation-token", token }] : []),
+          { type: "duskbot:saved-secrets-key", unavailable: true },
+          ...(cuaFile ? [cuaGrant()] : []),
+        ];
+        setImmediate(() => { for (const data of waiting) for (const heard of listeners) heard({ data }); });
       },
       postMessage(message) { app?.receive(server, message); },
     },

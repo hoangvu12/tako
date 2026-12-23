@@ -86,8 +86,8 @@ Cloudflare Worker answers with 404), anything below it below that address, with 
 upstream's own. MCP Settings → **Test** reaches a URL server the same way where turns are boxed
 (`apps/server/bot-box/broker-probe.ts`): a grant made like a turn's, through the broker's socket, revoked when the test
 ends. A server that answers directly but not through the broker fails the test with "Your bots can't reach this
-server", never "Connected", and says the fault is ours. Connected apps (Composio)
-were already behind the harness (`/api/internal/connectors/*` with a per-turn bearer) and stay there.
+server", never "Connected", and says the fault is ours. [Connected apps](connected-apps.md)
+are behind the harness (`/api/internal/connectors/*` with a per-turn bearer).
 
 Codex takes no base URL from the environment; each of its model providers names its address and its key's variable on
 the command line (`-c model_providers.<id>.base_url=…`, `…env_key=…`): the ChatGPT plan's token, a Company key, a local

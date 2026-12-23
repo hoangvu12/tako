@@ -276,7 +276,7 @@ describe("phoneSecretAAD", () => {
     const context = { deviceId: "paired-device-1", target: "anthropicApiKey", requestKey: "credential-request-1" };
     expect(() => assertPhoneSecretRequestMatches(context, "paired-device-1", { target: "anthropicApiKey", requestKey: "credential-request-1" }))
       .toThrow("Paste this key in Takodachi on your computer: a phone cannot save it yet.");
-    for (const target of ["composioApiKey", "customSecret"]) {
+    for (const target of ["openaiImageApiKey", "customSecret"]) {
       expect(() => assertPhoneSecretRequestMatches({ ...context, target }, "paired-device-1", { target, requestKey: "credential-request-1" })).not.toThrow();
     }
   });

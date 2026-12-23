@@ -1,15 +1,4 @@
-// The harness-side verdict for connected-app tool calls: every Composio call crosses POST /api/internal/connectors/mcp,
-// where the loopback token names the bot. Unrecognized argument shapes are denied: "this bot may call exactly these tools"
-// must hold even against a model that garbles the protocol.
-import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../../packages/shared/wire.ts";
-
-/** The only Composio meta-tool whose arguments name target tools. */
-export const COMPOSIO_MULTI_EXECUTE_TOOL = "COMPOSIO_MULTI_EXECUTE_TOOL";
-
-export type ConnectorCall =
-  | { kind: "passthrough" }
-  | { kind: "tools"; invoked: string; names: string[] }
-  | { kind: "unrecognized"; invoked: string; reason: string };
+import type { ConnectorToolGrant } from "../../packages/shared/wire.ts";
 
 export interface ConnectorDenial {
   tool: string;
@@ -26,7 +15,6 @@ export interface ConnectorVerdict {
   rule: string;
 }
 
-/** Composio's upper-snake prefix before the first underscore, lowercased (GMAIL_SEND_EMAIL → gmail); no underscore, no service. */
 export function serviceSlugFor(tool: string): string | null {
   const underscore = tool.indexOf("_");
   if (underscore <= 0) return null;
@@ -42,61 +30,6 @@ export function serviceSlugForCandidates(tool: string, candidates: readonly stri
     }
   }
   return match;
-}
-
-export function connectorCallFromFrame(payload: unknown): ConnectorCall {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { kind: "passthrough" };
-  const frame = payload as { method?: unknown; params?: unknown };
-  if (frame.method !== "tools/call") return { kind: "passthrough" };
-  const params = frame.params;
-  if (!params || typeof params !== "object" || Array.isArray(params)) {
-    return { kind: "unrecognized", invoked: "tools/call", reason: "the call carried no params object" };
-  }
-  const name = (params as { name?: unknown }).name;
-  if (typeof name !== "string" || !name) {
-    return { kind: "unrecognized", invoked: "tools/call", reason: "the call named no tool" };
-  }
-  if (name === COMPOSIO_MULTI_EXECUTE_TOOL) {
-    return multiExecuteCall(name, (params as { arguments?: unknown }).arguments);
-  }
-  if (name.startsWith("COMPOSIO_")) return { kind: "passthrough" };
-  // Per-service connection cards keep their card flow in any spelling.
-  if (name.endsWith("_MANAGE_CONNECTIONS") || name.endsWith("_WAIT_FOR_CONNECTIONS")) {
-    return { kind: "passthrough" };
-  }
-  if (!CONNECTOR_TOOL_NAME_PATTERN.test(name)) {
-    return { kind: "unrecognized", invoked: name, reason: "the tool name is not a Composio tool name" };
-  }
-  return { kind: "tools", invoked: name, names: [name] };
-}
-
-/** Composio's schema is a 1-50 item `tools` array of { tool_slug, arguments } (a legacy single { tool_slug } is accepted); anything else is denied. */
-function multiExecuteCall(invoked: string, args: unknown): ConnectorCall {
-  if (!args || typeof args !== "object" || Array.isArray(args)) {
-    return { kind: "unrecognized", invoked, reason: "the arguments were not an object" };
-  }
-  const tools = (args as { tools?: unknown }).tools;
-  const singleSlug = (args as { tool_slug?: unknown }).tool_slug;
-  if (Array.isArray(tools)) {
-    if (tools.length === 0) {
-      return { kind: "unrecognized", invoked, reason: "the tools list was empty" };
-    }
-    const names: string[] = [];
-    for (const item of tools) {
-      const slug = item && typeof item === "object" && !Array.isArray(item)
-        ? (item as { tool_slug?: unknown }).tool_slug
-        : undefined;
-      if (typeof slug !== "string" || !slug) {
-        return { kind: "unrecognized", invoked, reason: "an entry in the tools list named no tool_slug" };
-      }
-      names.push(slug);
-    }
-    return { kind: "tools", invoked, names };
-  }
-  if (typeof singleSlug === "string" && singleSlug) {
-    return { kind: "tools", invoked, names: [singleSlug] };
-  }
-  return { kind: "unrecognized", invoked, reason: "the arguments named no tools to execute" };
 }
 
 /** No record is the legacy all-tools bot; a record, even empty, allows only what it names. Service keys are own properties
@@ -136,18 +69,7 @@ export function connectorRefusalText(denials: ConnectorDenial[]): string {
   ].join(" ");
 }
 
-export function connectorUnrecognizedText(invoked: string, reason: string): string {
-  return [
-    "A " + invoked + " call arrived in a shape Takodachi could not read (" + reason + "), so it was not performed.",
-    invoked === COMPOSIO_MULTI_EXECUTE_TOOL
-      ? "Send it again with the tools to execute as tools: [{ tool_slug, arguments }]."
-      : "Send a well-formed call that names the tools to execute.",
-    "Ask the person to grant any tool this bot needs.",
-  ].join(" ");
-}
-
-export function connectorScopeRefusalText(call: ConnectorCall, reason: "app" | "write", bot: string, app: string, tool: string): string {
-  if (call.kind === "unrecognized") return connectorUnrecognizedText(call.invoked, call.reason);
+export function connectorScopeRefusalText(reason: "app" | "write", bot: string, app: string, tool: string): string {
   return reason === "app"
     ? `Takodachi did not run this: ${bot} has not been given access to ${app}. Ask the user to allow it under the bot's Access settings, and do not retry.`
     : `Takodachi did not run this: ${app} is read-only for ${bot}, and ${tool} would write to it. Ask the user before trying again.`;

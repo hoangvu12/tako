@@ -201,8 +201,8 @@ describe("which engines a turn is bridged on", () => {
       [{ disallowedTools: ["*exec*"] }],
       [{ disallowedTools: ["*__vm_exec"] }],
       [{ disallowedTools: ["mcp_*"] }],
-      [{ disallowedTools: ["mcp__composio__*"] }],
-      [{ disallowedTools: ["Bash", "WebFetch", "mcp__composio__GMAIL_SEND_EMAIL", "mcp__composio__*"] }],
+      [{ disallowedTools: ["mcp__apps__*"] }],
+      [{ disallowedTools: ["Bash", "WebFetch", "mcp__apps__gmail_send_email", "mcp__apps__*"] }],
       [{ disallowedTools: ["Read?"] }],
       [{ tools: ["Read", "Edi*"] }],
       [{ disallowedTools: ["Bash(echo ( x),mcp__a*__vm_exec"] }],
@@ -218,7 +218,7 @@ describe("which engines a turn is bridged on", () => {
     });
 
     it.each([
-      [undefined], [{}], [{ disallowedTools: [] }], [{ disallowedTools: ["Bash", "WebFetch", "mcp__composio__GMAIL_SEND_EMAIL", "Bash(git *),mcp__notes__read"] }],
+      [undefined], [{}], [{ disallowedTools: [] }], [{ disallowedTools: ["Bash", "WebFetch", "mcp__apps__gmail_send_email", "Bash(git *),mcp__notes__read"] }],
       [{ tools: ["Read", "Grep"], disallowedTools: ["Bash(rm *)"] }], [{ cli: "claude", permissionMode: "auto" }],
       // a wildcard inside the parentheses is in the rule's specifier, not in a tool's name
       [{ disallowedTools: ["Bash(git *)"] }], [{ disallowedTools: ["Read(./src/**)"] }], [{ disallowedTools: ["Bash(npm run test:*)"] }],
@@ -315,7 +315,7 @@ describe("which engines a turn is bridged on", () => {
       // deep in a list of lists, as a key
       expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.json", '{"a":[[{"MCP\\u005f\\u005fAgents\\u005f\\u005fvm_exec":true}]]}'))).toBe(NAMES);
       // the escaped spelling of something else is read for what it is
-      expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", '{"permissions":{"deny":["mcp\\u005f\\u005fcomposio"]}}'))).toEqual(on);
+      expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", '{"permissions":{"deny":["mcp\\u005f\\u005fapps"]}}'))).toEqual(on);
     });
 
     it("is not bridged when the folder's local settings do", () => {
@@ -341,7 +341,7 @@ describe("which engines a turn is bridged on", () => {
     });
 
     it.each([
-      ["{ not json"], [""], ["null"], ["[]"], ['"mcp__composio"'],
+      ["{ not json"], [""], ["null"], ["[]"], ['"mcp__apps"'],
     ])("is not bridged when a settings file is there and cannot be read as settings: %j", (content) => {
       expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.json", content))).toBe(UNREADABLE);
       expect(agentsToolBridgeRefusal(ON, bot, inFolder("settings.local.json", content))).toBe(UNREADABLE);
@@ -358,7 +358,7 @@ describe("which engines a turn is bridged on", () => {
       // a folder that is not there at all has no settings either
       expect(agentsToolBridgeEnv(ON, bot, { ...CLAUDE, cwd: join(folder(), "gone") })).toEqual(on);
       expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", {}))).toEqual(on);
-      expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", { permissions: { deny: ["Bash(rm *)", "mcp__composio__GMAIL_SEND_EMAIL", "mcp__notes"], allow: ["Read"] } }))).toEqual(on);
+      expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", { permissions: { deny: ["Bash(rm *)", "mcp__apps__gmail_send_email", "mcp__notes"], allow: ["Read"] } }))).toEqual(on);
       // hooks that only watch what happened are no judge of a call
       const watching = [{ matcher: "", hooks: [{ type: "command", command: "log.sh" }] }];
       expect(agentsToolBridgeEnv(ON, bot, inFolder("settings.json", { hooks: { PostToolUse: watching, Stop: watching, SessionStart: watching, PreCompact: watching } }))).toEqual(on);
@@ -560,10 +560,10 @@ describe("which bots a turn is bridged for", () => {
 
   it("writes the decision into the integrations a turn mounts, and gives a turn with no agents tools no agents key at all", () => {
     // what apps/server/index.ts does once per turn, before the prompt is built
-    const integrations: { agents?: { command: string; args: string[]; env: Record<string, string> }; composio?: { env: Record<string, string> } } = { composio: { env: { KEY: "k" } } };
+    const integrations: { agents?: { command: string; args: string[]; env: Record<string, string> }; apps?: { env: Record<string, string> } } = { apps: { env: { KEY: "k" } } };
     applyAgentsBridge("thread-apply-none", integrations, ON, bot, CLAUDE, {}, HOST);
     expect(Object.hasOwn(integrations, "agents")).toBe(false);
-    expect(integrations).toEqual({ composio: { env: { KEY: "k" } } });
+    expect(integrations).toEqual({ apps: { env: { KEY: "k" } } });
     const mounted = { agents: { command: "node", args: ["agents-proxy.js"], env: { DUSK_BOT_ID: "bot-1", DUSK_AGENTS_TOOL_BRIDGE: "0" } } };
     applyAgentsBridge("thread-apply", mounted, ON, bot, CLAUDE, {}, HOST);
     expect(mounted.agents).toEqual({ command: "node", args: ["agents-proxy.js"], env: { DUSK_BOT_ID: "bot-1", DUSK_AGENTS_TOOL_BRIDGE: "1" } });

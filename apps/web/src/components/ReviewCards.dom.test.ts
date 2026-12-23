@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import type { Message } from "@/state/store";
+import type { Bot, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
 vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ dispatch: fixture.dispatch, state: { bots: [] } }) }));
@@ -11,6 +11,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
 import { ApprovalCard } from "./ApprovalCard";
 import { ProductsMessage } from "./ReviewCards";
+import { optionsCardRow } from "./OptionsCardRow";
 
 const purchase = { merchant: "Acme Kitchen", items: [{ name: "Electric kettle", quantity: 2, price: "$40.00" }], total: "$85.00", shipping: "$5.00", paymentMethod: "Visa •••• 4242", address: "1 Main St, Springfield", delivery: "Fri, Nov 21" };
 const email = { app: "Gmail", to: ["sam@example.com"], subject: "Friday", body: "See you at 5." };
@@ -98,16 +99,110 @@ describe("the email card", () => {
   });
 });
 
+const type = (label: string, value: string) => act(() => {
+  const field = container.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]:is(input, textarea)`)!;
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+describe("the message card", () => {
+  it("shows who it goes out as, who gets it, its subject and its text", () => {
+    pendingView(card({ title: "Send this message?", tool: "example/send", messageReview: { app: "SMS", from: "+15550002222", to: "+15550001111", subject: "Order", text: "It's ready." }, outboundRequest: { tool: "example/send", app: "SMS" } }));
+    for (const part of ["From", "+15550002222", "To", "+15550001111", "Subject", "Order", "It's ready."]) expect(container.textContent).toContain(part);
+  });
+});
+
+describe("an email that waits in the conversation", () => {
+  const waiting = (extra: Partial<NonNullable<Message["card"]>> = {}) => card({
+    title: "Send this email?", tool: "EMAIL_SEND_MESSAGE", waits: true, revision: 1, requestId: "w1",
+    email: { ...email, from: "me@shop.example", inReplyTo: "Lunch · sam@example.com" }, outboundRequest: { tool: "EMAIL_SEND_MESSAGE", app: "Email" }, ...extra,
+  });
+  const bot = { id: "b1", name: "Pepper", color: "green" } as Bot;
+  const draw = (message: Message) => {
+    act(() => root.render(optionsCardRow({ message, transcript: [message], botId: "b1", botName: "Pepper", threadId: "t1", asker: bot })));
+    return (name: string) => [...container.querySelectorAll("button")].find((node) => node.textContent === name);
+  };
+
+  it("sits in the chat and leaves the message box free", () => {
+    draw(waiting());
+    for (const part of ["Send this email?", "From", "me@shop.example", "In reply to", "Lunch · sam@example.com", "sam@example.com", "See you at 5."]) expect(container.textContent).toContain(part);
+    expect(pendingApprovals([waiting()])).toEqual([]);
+  });
+
+  it("saves an edit without sending it, and shows the saved version once it arrives", () => {
+    const button = draw(waiting());
+    act(() => button("Edit")!.click());
+    type("Email text", "Never mind.");
+    act(() => button("Undo edits")!.click());
+    expect(container.textContent).toContain("See you at 5.");
+    act(() => button("Edit")!.click());
+    type("Email text", "See you at 6.");
+    act(() => button("Save")!.click());
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "answer", revision: 1, edits: expect.objectContaining({ body: "See you at 6." }) }));
+    const saved = draw(waiting({ revision: 2, email: { ...email, body: "See you at 7." } }));
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(container.textContent).toContain("See you at 7.");
+    act(() => saved("Send email")!.click());
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", revision: 2, edits: undefined }));
+  });
+
+  it.each([
+    [{ kind: "changed", what: "plan.pdf" }, "Not sent. plan.pdf changed after the bot wrote this. Read it again before you send it."],
+    [{ kind: "gone", what: "plan.pdf" }, "Not sent. plan.pdf is no longer there. Ask the bot to write this email again."],
+    [{ kind: "failed", reason: "Mailbox full." }, "Not sent. Mailbox full."],
+  ] as const)("says why it came back: %o", (emailProblem, line) => {
+    draw(waiting({ emailProblem }));
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(line);
+  });
+
+  it("shows the plain text of one that can't be shown field by field", () => {
+    const button = draw(waiting({ email: undefined, subtitle: "body: Hello; tracking: on" }));
+    expect(container.textContent).toContain("body: Hello; tracking: on");
+    expect(button("Edit")).toBeUndefined();
+    expect(button("Send email")).toBeDefined();
+    draw(waiting({ email: undefined, subtitle: "body: Hello; tracking: on", answered: "allow", sendResult: { state: "unknown" } }));
+    expect(container.textContent).toContain("Not sure it was sent. Check Email");
+  });
+
+  it("reads as no longer available once its email is gone", () => {
+    draw(waiting({ answered: "unavailable", dismissed: true }));
+    act(() => root.render(createElement(ApprovalCard, { message: waiting({ answered: "unavailable", dismissed: true }) })));
+    expect(container.textContent).toContain("No longer available, not sent");
+  });
+
+  it("offers this bot's review switch in its menu, and changing it leaves this email waiting", () => {
+    const button = draw(waiting());
+    act(() => button("Needs approval")!.click());
+    const choices = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    expect(choices().map((one) => one.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(choices()[1]!.textContent).toContain("Don't review Pepper's emails");
+    act(() => choices()[1]!.click());
+    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "updateBot", botId: "b1", patch: { emailReview: false } }]);
+  });
+});
+
 describe("what an email card shows beside its text", () => {
   const outboundRequest = { tool: "GMAIL_SEND_EMAIL", app: "Gmail" };
   const whole = { ...email, cc: ["lee@example.com"], bcc: ["boss@example.com"], files: [{ name: "plan.pdf", size: 2048 }] };
 
+  it("lets the person take someone off Bcc and add someone to Cc", () => {
+    const { button } = pendingView(card({ title: "Send this email?", email: whole, outboundRequest, requestId: "r5" }));
+    act(() => button("Edit")!.click());
+    type("Cc", "lee@example.com, nobody");
+    expect(button("Send email")!.disabled).toBe(true);
+    type("Cc", "lee@example.com, kim@example.com");
+    type("Bcc", "");
+    act(() => button("Send email")!.click());
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ edits: expect.objectContaining({ to: ["sam@example.com"], cc: ["lee@example.com", "kim@example.com"], bcc: [] }) }));
+  });
+
   it("keeps Cc, Bcc and the files in sight while the person edits", () => {
     const { button } = pendingView(card({ title: "Send this email?", email: whole, outboundRequest }));
+    const shown = () => `${container.textContent} ${[...container.querySelectorAll("input")].map((field) => field.value).join(" ")}`;
     const parts = ["Cc", "lee@example.com", "Bcc", "boss@example.com", "Files", "plan.pdf", "2.0 KB"];
-    for (const part of parts) expect(container.textContent).toContain(part);
+    for (const part of parts) expect(shown()).toContain(part);
     act(() => button("Edit")!.click());
-    for (const part of parts) expect(container.textContent, "editing").toContain(part);
+    for (const part of parts) expect(shown(), "editing").toContain(part);
     act(() => button("Undo edits")!.click());
   });
 
@@ -119,7 +214,7 @@ describe("what an email card shows beside its text", () => {
     const { button } = pendingView(card({ title: "Send this email?", email: { ...whole, to: [] }, outboundRequest, requestId: "r2" }));
     act(() => button("Edit")!.click());
     act(() => button("Send email")!.click());
-    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", edits: { subject: "Friday", body: "See you at 5." } }));
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "allow", edits: { cc: ["lee@example.com"], bcc: ["boss@example.com"], subject: "Friday", body: "See you at 5." } }));
     const addressed = pendingView(card({ title: "Send this email?", email: whole, outboundRequest, requestId: "r3" }));
     act(() => addressed.button("Edit")!.click());
     clear(container.querySelector<HTMLInputElement>('input[aria-label="To"]')!);

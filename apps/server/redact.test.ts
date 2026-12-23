@@ -73,12 +73,12 @@ describe("redactSecrets", () => {
     expect(out).toContain("credential");
   });
 
-  it("masks a Composio key in an MCP header and an env object", () => {
+  it("masks a key in an MCP header and an env object", () => {
     const config = {
       mcpServers: {
-        composio: {
+        notes: {
           type: "http",
-          url: "https://app.composio.dev/tool_router/v3/trs_test/mcp",
+          url: "https://mcp.notes.example/mcp",
           headers: { "x-api-key": "ak_live_supersecret" },
         },
         computer: { env: { ELECTRON_RUN_AS_NODE: "1", DUSK_BOX_TOKEN: "box_live_zzz" } },
@@ -88,7 +88,7 @@ describe("redactSecrets", () => {
     const out = flat(redactSecrets(config));
     expect(out).not.toContain("ak_live_supersecret");
     expect(out).not.toContain("box_live_zzz");
-    expect(out).toContain("app.composio.dev");
+    expect(out).toContain("mcp.notes.example");
     expect(out).toContain("ELECTRON_RUN_AS_NODE");
     expect(out).toContain('"1"');
   });

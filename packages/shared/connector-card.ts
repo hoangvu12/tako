@@ -1,7 +1,7 @@
 export interface ConnectorCardData {
-  /** What the card connects: a Composio app (absent or "composio"), or a sign-in to an MCP server ("mcp"). */
-  source?: "composio" | "mcp";
-  /** Composio toolkit slug, or the MCP server's name. It is validated server-side before every action. */
+  /** "mcp": a sign-in to an MCP server; otherwise an app of the list. */
+  source?: "mcp";
+  /** The app's id, or the MCP server's name. It is validated server-side before every action. */
   slug: string;
   label: string;
   description: string;
@@ -10,6 +10,8 @@ export interface ConnectorCardData {
   resumeKey: string;
   /** Account alias supplied by the agent when adding a second account. */
   alias?: string;
+  /** The account to sign in to again: signing in replaces its access and keeps its id. */
+  account?: string;
   error?: string;
   dismissed?: boolean;
   /** A newer card for the same request replaced this one: it is hidden as `dismissed` is, and nothing waits on it. */

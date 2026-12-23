@@ -125,7 +125,7 @@ export function AskCard({
 export function CardTitlebar({ icon, label, trailing }: { icon: ReactNode; label: ReactNode; trailing?: ReactNode }) {
   return (
     <div className="flex min-h-[52px] min-w-0 items-center gap-2 px-4 py-3.5">
-      <CardSourceIcon>{icon}</CardSourceIcon>
+      {icon && <CardSourceIcon>{icon}</CardSourceIcon>}
       <span dir="auto" className="min-w-0 truncate text-[13px] font-medium leading-[18px] text-ink">{label}</span>
       {trailing && <span className="ms-auto flex shrink-0 items-center">{trailing}</span>}
     </div>

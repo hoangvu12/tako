@@ -1,15 +1,28 @@
 // Real renderer, disposable fake engine and browser profile only.
 import { spawn, type ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlDusk } from "../control-dusk.ts";
-import { UI_TOOLS_DIR } from "./control-dusk-ui.ts";
-import { clickByName, openBotSheet, sheetPage } from "./grok-nav.ts";
+import type { AppActionListing, AppListing, ConnectedAccount } from "../../packages/shared/connected-apps.ts";
+import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-dusk-ui.ts";
+import { clickByName, openBotSheet, settled, sheetPage } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const enabled = process.env.DUSK_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
+const GMAIL: AppListing = { id: "gmail", label: "Gmail", about: "Read, search and send mail", categories: ["Communication"], actions: 2, ways: [{ kind: "sign-in", fields: [] }] };
+const WORK: ConnectedAccount = { id: "acc_1", app: "gmail", label: "Work", way: "sign-in", connectedAt: 1 };
+const GMAIL_ACTIONS: AppActionListing[] = [
+  { name: "gmail_search_mail", label: "Find email", about: "Finds email by words or sender.", effect: "read" },
+  { name: "send_email", label: "Send email", about: "Sends an email.", effect: "write" },
+];
+const APP_ANSWERS = {
+  "**/api/connectors/accounts": { accounts: [WORK] },
+  "**/api/connectors/apps": [GMAIL],
+  "**/api/connectors/apps/gmail/actions": GMAIL_ACTIONS,
+};
 interface FixtureInfo { ui: string; url: string; logPath: string }
 interface SavedBot { id: string; name: string; modelSelection: { instanceId: string; model: string }; outbound?: unknown; connectorScopes?: unknown; fallback?: unknown }
 
@@ -53,6 +66,18 @@ describe("trust controls in the real renderer", () => {
       })()`);
       await ui("type", "--name", name, "--text", text);
     };
+    const page = "document.querySelector('[data-settings-sheet] .settings-wipe-layer:not([data-wipe-out])')";
+    const openRow = async (name: string) => {
+      const row = `${page}?.querySelector('[data-sheet-row=${JSON.stringify(name)}]')`;
+      await expect.poll(() => evaluate(`Boolean(${row})`), { timeout: 10_000, message: `row ${name}` }).toBe(true);
+      await settled(ui);
+      await evaluate(`${row}.click(); true`);
+    };
+    const back = async () => {
+      await settled(ui);
+      await evaluate(`${page}.querySelector('[data-settings-back]').click(); true`);
+      await settled(ui);
+    };
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const bots = async (): Promise<SavedBot[]> => (await fetch(`${info.url}/api/bots`).then(response => response.json())).bots;
     const bot = (await bots()).find(candidate => candidate.name === "Pepper")!;
@@ -63,6 +88,11 @@ describe("trust controls in the real renderer", () => {
     // purpose in 65902595e, so the run is not read back on screen here.
     await runControlDusk(["send", "--bot", bot.id, "--text", "Run the harmless fixture tool.", "--url", info.url]);
     await runControlDusk(["wait", "--bot", bot.id, "--timeout", "20", "--url", info.url]);
+
+    const handle = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
+    const browser = (...args: string[]) => agentBrowser(handle.binary, sessionEnv(handle), args);
+    for (const [url, answer] of Object.entries(APP_ANSWERS)) await browser("network", "route", url, "--body", JSON.stringify(answer));
+    await browser("reload");
 
     await openBotSheet(ui, "Pepper", "permissions");
     // Sending on your behalf is a menu on its row
@@ -77,29 +107,21 @@ describe("trust controls in the real renderer", () => {
     await clickByName(ui, "Ask every time", "option");
     await expect.poll(async () => (await saved()).outbound, { timeout: 10_000 }).toEqual({ policy: "ask", dailyCap: 7 });
 
-    // Only this page's inventory reads are synthetic; policy writes still
-    // pass through the real bot queue and server validation.
-    await evaluate(`(async () => {
-      const original = window.fetch.bind(window);
-      window.fetch = (input, init) => String(input) === '/api/connectors/connected'
-        ? Promise.resolve(new Response(JSON.stringify({ services: { gmail: { connected: true } } }), { headers: {'content-type':'application/json'} }))
-        : String(input) === '/api/connectors/tools'
-          ? Promise.resolve(new Response(JSON.stringify({ configured: true, services: { gmail: [] } }), { headers: {'content-type':'application/json'} }))
-          : original(input, init);
-      await (await import('/src/lib/connected-apps.ts')).preloadConnectedApps(true);
-      return true;
-    })()`);
     await sheetPage(ui, "tools");
     // Which apps opens the app limits as a page of the sheet; each app's access is a menu on its row
-    await expect.poll(() => evaluate("Boolean(document.querySelector('[data-settings-sheet] [data-sheet-row=app-limits]'))"), { timeout: 10_000 }).toBe(true);
-    await evaluate("document.querySelector('[data-settings-sheet] [data-sheet-row=app-limits]').click(); true");
+    await openRow("app-limits");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Limit this bot to specific apps");
     await click("Limit this bot to specific apps");
     await expect.poll(async () => (await saved()).connectorScopes, { timeout: 10_000 }).toEqual({ apps: {} });
     await clickByName(ui, /access$/, "combobox");
     await clickByName(ui, "Read", "option");
     await expect.poll(async () => (await saved()).connectorScopes, { timeout: 10_000 }).toEqual({ apps: { gmail: "read" } });
-    expect(await snapshot()).toContain("Per-app tools");
+    await openRow("grants");
+    await openRow("grant:gmail");
+    await expect.poll(snapshot, { timeout: 10_000 }).toContain("Find email");
+    expect(await snapshot()).toContain("Send email");
+    await back();
+    await back();
     await clickByName(ui, /access$/, "combobox");
     await clickByName(ui, "Read & write", "option");
     await expect.poll(async () => (await saved()).connectorScopes, { timeout: 10_000 }).toEqual({ apps: { gmail: "write" } });
@@ -113,8 +135,7 @@ describe("trust controls in the real renderer", () => {
     });
     expect(seeded.ok).toBe(true);
     await sheetPage(ui, "backups");
-    await expect.poll(snapshot, { timeout: 10_000 }).toContain("Used in order when the main AI fails.");
-    expect(await snapshot()).toContain('list "Backup AIs"');
+    await expect.poll(snapshot, { timeout: 10_000 }).toContain('list "Backup AIs"');
     await clickByName(ui, /^Remove .+ from backups$/, "button");
     await expect.poll(async () => (await saved()).fallback, { timeout: 10_000 }).toEqual([]);
     expect((await saved()).modelSelection).toEqual(bot.modelSelection);

@@ -1,10 +1,9 @@
 // Which business outcome a finished app tool call is, and how many minutes a
-// person would spend on one by hand. Connected-app tools are named
-// APP_VERB_NOUN (Composio's GMAIL_SEND_EMAIL, an MCP server's
-// mcp__notion__notion-create-pages); built-in tools and the app's own
-// coordination tools are not outcomes and classify as nothing.
-import { connectorCallsIn, isOutboundTool } from "./outbound.ts";
-import { isConnectedAppsServer } from "./own-apps.ts";
+// person would spend on one by hand: an action of a connected app, or an MCP
+// server's tool (mcp__notion__notion-create-pages). Built-in tools and the
+// app's own coordination tools are not outcomes and classify as nothing.
+import { isOutboundTool } from "./outbound.ts";
+import { actionWordsWithoutAppName, isConnectedAppsServer, usedAppAction } from "./own-apps.ts";
 
 export const OUTCOME_CATEGORIES = ["emailRead", "draft", "emailSent", "message", "doc", "report", "lead", "other"] as const;
 export type OutcomeCategory = (typeof OUTCOME_CATEGORIES)[number];
@@ -54,8 +53,6 @@ const LEAD_VERBS = new Set(["CREATE", "ADD", "UPDATE", "UPSERT", "ENRICH", "SEAR
 
 /** The app's own MCP servers: coordination, computers and the permission bridge, never a business outcome. */
 const OWN_SERVERS = new Set(["agents", "computer", "localComputer", "device", "browser", "dweb", "dusk"]);
-const COMPOSIO_META = new Set(["COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS", "COMPOSIO_CHECK_ACTIVE_CONNECTION", "COMPOSIO_INITIATE_CONNECTION"]);
-const MULTI_EXECUTE = "COMPOSIO_MULTI_EXECUTE_TOOL";
 const APP_TOOL = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/;
 
 const words = (text: string): string[] => text.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
@@ -64,7 +61,9 @@ const any = (tokens: readonly string[], set: ReadonlySet<string>) => tokens.some
 interface AppTool { app: string; action: string[] }
 
 /** The app and action words of a connected-app tool, or null for a built-in or one of the app's own tools. */
-export function appTool(name: string): AppTool | null {
+export function appTool(name: string, input?: string): AppTool | null {
+  const used = usedAppAction(name, input);
+  if (used) return { app: words(used.app).join(""), action: actionWordsWithoutAppName(used) };
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");
     const action = rest.join("__");
@@ -82,8 +81,7 @@ export function appTool(name: string): AppTool | null {
     : { app: tokens[0]!, action: tokens.slice(1) };
 }
 
-function classifyAction({ app, action }: AppTool, name: string): OutcomeCategory | null {
-  if (app === "COMPOSIO") return COMPOSIO_META.has(name) ? null : "other";
+function classifyAction({ app, action }: AppTool): OutcomeCategory | null {
   const first = action[0] ?? "";
   if (action.includes("DRAFT") || action.includes("DRAFTS")) {
     if (action.includes("SEND")) return "emailSent";
@@ -99,49 +97,21 @@ function classifyAction({ app, action }: AppTool, name: string): OutcomeCategory
   if (any(action, LEAD_VERBS) && (any(action, new Set(["LEAD", "LEADS", "PROSPECT", "PROSPECTS"])) || (CRM_APPS.has(app) && any(action, LEAD_NOUNS)))) return "lead";
   if ((action.includes("EMAIL") || action.includes("MAIL")) && any(action, SEND)) return "emailSent";
   if (DOC_APPS.has(app) && !READ.has(first) && any(action, WRITE)) return "doc";
-  if (isOutboundTool(name)) return any(action, MONEY) ? "other" : "message";
+  if (isOutboundTool([app, ...action].join("_"))) return any(action, MONEY) ? "other" : "message";
   if (any(action, OTHER_ACTION)) return "other";
   if (any(action, READ)) return null;
   return "other";
 }
 
-const SLUG_IN_PREVIEW = /"(?:tool_slug|slug)"\s*:\s*"([A-Z][A-Z0-9_]+)"/g;
-
-/** The app tools one multi-execute call ran, read from its recorded input preview. */
-function executedSlugs(input: string | undefined): string[] {
-  if (!input) return [];
-  try {
-    const slugs = connectorCallsIn(MULTI_EXECUTE, JSON.parse(input)).map((call) => call.slug);
-    if (!slugs.includes("COMPOSIO_PROXY_EXECUTE")) return slugs;
-  } catch {}
-  return [...input.matchAll(SLUG_IN_PREVIEW)].map((match) => match[1]!);
-}
-
-/**
- * The outcomes one finished tool call produced: one per app tool it ran. A
- * multi-execute call is read through its recorded input; when that names no
- * tool it counts once, as "other".
- */
 export function classifyToolCall(name: string, input?: string): OutcomeCategory[] {
-  const tool = appTool(name);
-  if (!tool) return [];
-  const bare = tool.app === "COMPOSIO" ? `COMPOSIO_${tool.action.join("_")}` : name;
-  if (bare === MULTI_EXECUTE) {
-    const slugs = executedSlugs(input);
-    if (!slugs.length) return ["other"];
-    return slugs.flatMap((slug) => classifyToolCall(slug));
-  }
-  const category = classifyAction(tool, bare.startsWith("mcp__") ? [tool.app, ...tool.action].join("_") : bare);
+  const tool = appTool(name, input);
+  const category = tool ? classifyAction(tool) : /(?:^|_)run_app_action$/.test(name) ? "other" : null;
   return category ? [category] : [];
 }
 
-/** The apps a tool call touched, for naming a broken connection. */
-export function toolApps(name: string, input?: string): string[] {
-  const tool = appTool(name);
-  if (!tool) return [];
-  if (tool.app !== "COMPOSIO") return [tool.app];
-  if (`COMPOSIO_${tool.action.join("_")}` !== MULTI_EXECUTE) return [];
-  return [...new Set(executedSlugs(input).flatMap((slug) => appTool(slug)?.app ?? []))];
+/** The app a tool call touched, for naming a broken connection. */
+export function toolApp(name: string, input?: string): string | undefined {
+  return appTool(name, input)?.app;
 }
 
 const REPORT_NAME = /\b(?:brief|briefing|report|summary|digest|recap|round-?up|overview|stand-?up|kpis?|metrics|newsletter|analytics|insights)s?\b/i;

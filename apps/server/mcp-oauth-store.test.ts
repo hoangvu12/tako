@@ -71,11 +71,11 @@ describe("sealed on disk", () => {
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
     const file = join(mkdtempSync(join(tmpdir(), "mcp-oauth-sealed-")), "mcp-oauth.json");
-    writeFileSync(file, JSON.stringify({ servers: { composio: { url: "https://connect.composio.dev/mcp", state: "signed-in", tokens: { access: "plain-secret" } } } }));
+    writeFileSync(file, JSON.stringify({ servers: { linear: { url: "https://mcp.linear.app/mcp", state: "signed-in", tokens: { access: "plain-secret" } } } }));
     const store = new McpOAuthStore(file);
-    expect(store.get("composio", "https://connect.composio.dev/mcp")?.tokens?.access).toBe("plain-secret");
-    store.put("composio", { url: "https://connect.composio.dev/mcp", state: "signed-in", tokens: { access: "new-secret" } });
+    expect(store.get("linear", "https://mcp.linear.app/mcp")?.tokens?.access).toBe("plain-secret");
+    store.put("linear", { url: "https://mcp.linear.app/mcp", state: "signed-in", tokens: { access: "new-secret" } });
     expect(readFileSync(file).includes(Buffer.from("new-secret"))).toBe(false);
-    expect(new McpOAuthStore(file).get("composio", "https://connect.composio.dev/mcp")?.tokens?.access).toBe("new-secret");
+    expect(new McpOAuthStore(file).get("linear", "https://mcp.linear.app/mcp")?.tokens?.access).toBe("new-secret");
   });
 });

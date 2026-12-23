@@ -248,7 +248,7 @@ describe("control-dusk isolated verification loop", () => {
   it("launches, drives a real fake-engine turn, and removes only its test data", async () => {
     const parentEnv = {
       ...process.env,
-      COMPOSIO_API_KEY: "must-not-reach-the-fixture",
+      DUSK_TREG_KEY: "must-not-reach-the-fixture",
       DUSK_SKILLS_DIR: "/must/not/reach/the/fixture",
       XAI_API_KEY: "must-not-reach-the-fixture",
       FAKE_CLAUDE_PROBE: "fixture-scripting-knob",
@@ -268,7 +268,7 @@ describe("control-dusk isolated verification loop", () => {
       const transcript = await runControlDusk(["messages", "--bot", botId, "--limit", "10"], { env }) as any;
       expect(transcript.messages.some((message: { role?: string }) => message.role === "bot")).toBe(true);
       const fixtureEnv = JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).env as Record<string, string>;
-      expect(fixtureEnv).not.toHaveProperty("COMPOSIO_API_KEY");
+      expect(fixtureEnv).not.toHaveProperty("DUSK_TREG_KEY");
       expect(fixtureEnv).not.toHaveProperty("DUSK_SKILLS_DIR");
       expect(fixtureEnv).not.toHaveProperty("XAI_API_KEY");
       expect(JSON.stringify(fixtureEnv)).not.toContain("must-not-reach-the-fixture");

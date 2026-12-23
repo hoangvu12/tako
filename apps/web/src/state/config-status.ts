@@ -35,7 +35,6 @@ export interface ConfigStatus {
   /** what this server is entitled to; Settings shows only what works here.
    * `license` reaches admins only, and only while the key is inside its
    * warning window or grace period. */
-  composio: SavedKey & { mode?: "self-hosted" | "unavailable"; viaConnect?: boolean };
   /** `included`: cloud computers come with Cloud Pro, no key is saved. */
   box: SavedKey & { included?: boolean };
   vps: {
@@ -199,7 +198,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     openai: frame.openai,
     openrouter: frame.openrouter,
     openaiCompat: frame.openaiCompat,
-    composio: frame.composio,
     box: frame.box,
     vps: frame.vps,
     mcp: frame.mcp,

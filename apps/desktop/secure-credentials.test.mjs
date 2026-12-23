@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import { readSecureCredentials, secureComposioConfig } from "./secure-credentials.mjs";
+import { dropRetiredCredentials, readSecureCredentials } from "./secure-credentials.mjs";
 
 const transient = () =>
   new Error("safeStorage.decryptStringAsync is temporarily unavailable. Please try again.");
@@ -13,7 +9,7 @@ const deps = (over = {}) => ({
   exists: () => true,
   isAvailable: async () => true,
   readFile: () => Buffer.from("cipher"),
-  decrypt: async () => JSON.stringify({ composioApiKey: "ak_live" }),
+  decrypt: async () => JSON.stringify({ xaiApiKey: "xai_live" }),
   sleep: async () => {},
   ...over,
 });
@@ -27,7 +23,7 @@ describe("readSecureCredentials", () => {
   it("returns the stored credentials when the store opens", async () => {
     const result = await readSecureCredentials(deps());
     expect(result.status).toBe("ok");
-    expect(result.credentials).toEqual({ composioApiKey: "ak_live" });
+    expect(result.credentials).toEqual({ xaiApiKey: "xai_live" });
   });
 
   it("tries again when the OS says the store is temporarily unavailable", async () => {
@@ -35,11 +31,11 @@ describe("readSecureCredentials", () => {
       .fn()
       .mockRejectedValueOnce(transient())
       .mockRejectedValueOnce(transient())
-      .mockResolvedValue(JSON.stringify({ composioApiKey: "ak_live" }));
+      .mockResolvedValue(JSON.stringify({ xaiApiKey: "xai_live" }));
     const result = await readSecureCredentials(deps({ decrypt }));
     expect(decrypt).toHaveBeenCalledTimes(3);
     expect(result.status).toBe("ok");
-    expect(result.credentials).toEqual({ composioApiKey: "ak_live" });
+    expect(result.credentials).toEqual({ xaiApiKey: "xai_live" });
   });
 
   it("waits between attempts instead of hammering the keychain", async () => {
@@ -89,25 +85,18 @@ describe("readSecureCredentials", () => {
   });
 });
 
-it("migrates a project key of any format only after the encrypted store accepts it", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "dusk-composio-key-"));
-  try {
-    const configPath = join(dir, "config.json");
-    const config = { composio: { apiKey: "fixture-project-token", sessionId: "session" } };
-    writeFileSync(configPath, JSON.stringify(config));
-    const credentials = {};
-    const save = vi.fn().mockRejectedValueOnce(new Error("keychain unavailable")).mockResolvedValue(undefined);
-    const migrate = () => secureComposioConfig({ configPath, credentials, save, log: vi.fn() });
+describe("dropRetiredCredentials", () => {
+  const credentials = { composioApiKey: "ak_old", assemblyAiApiKey: "aai_old", xaiApiKey: "xai" };
 
-    await migrate();
-    expect(JSON.parse(readFileSync(configPath, "utf8"))).toEqual(config);
-    expect(credentials).toEqual({});
-    await migrate();
-    expect(save).toHaveBeenCalledTimes(2);
-    expect(save).toHaveBeenLastCalledWith({ composioApiKey: "fixture-project-token" });
-    expect(credentials).toEqual({ composioApiKey: "fixture-project-token" });
-    expect(JSON.parse(readFileSync(configPath, "utf8")).composio).toEqual({ apiKey: "", sessionId: "session" });
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  it("saves the store without the retired keys and keeps the others", async () => {
+    let stored = credentials;
+    const save = async (next) => { stored = next; };
+    expect(await dropRetiredCredentials({ credentials, save, log: () => {} })).toEqual({ xaiApiKey: "xai" });
+    expect(stored).toEqual({ xaiApiKey: "xai" });
+  });
+
+  it("keeps what is loaded when the store refuses the save, so the next start tries again", async () => {
+    const save = async () => { throw new Error("keychain locked"); };
+    expect(await dropRetiredCredentials({ credentials, save, log: () => {} })).toBe(credentials);
+  });
 });

@@ -1,6 +1,6 @@
 ## Terms of use
 
-Effective date: 12 November 2026. Last updated: 12 November 2026.
+Effective date: 12 November 2026. Last updated: 23 December 2026.
 
 These terms govern your use of dusk bot, dusk.bot, and the account dashboard at dusk.bot/dashboard. The services are operated by dusk bot. In these terms, “dusk bot”, “we” and “us” mean the operator of the services, and your agreement is with that operator. Contact hello@dusk.bot with questions before you use the services. Legal notices may also be sent to that address.
 
@@ -56,7 +56,7 @@ Cloud desktop backups are encrypted with a key held by the account service. Afte
 
 ## Your content and privacy
 
-Your content stays yours. These terms do not transfer ownership of your chats, files, prompts or other material to us. You authorise processing needed to provide the services you choose, including hosting your content on a dusk cloud desktop and carrying tool traffic for optional connected apps.
+Your content stays yours. These terms do not transfer ownership of your chats, files, prompts or other material to us. You authorise processing needed to provide the services you choose, including hosting your content on a dusk cloud desktop.
 
 Your chosen AI providers and connected apps apply their own terms and privacy policies. Review them before sending information. Our [privacy policy](privacy.md) explains what our services collect and how you can export or delete account data. Local content and data held by another provider are separate from your dusk bot account records.
 

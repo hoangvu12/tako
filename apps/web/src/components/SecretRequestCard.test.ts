@@ -249,14 +249,6 @@ describe("SecretRequestCard key analytics", () => {
     expect(callTo("/api/config")).toEqual(["/api/config", { method: "PUT", body: JSON.stringify({ anthropic: { everyClaudeBot: false }, sealed: { keyId: "k1", encapsulatedKey: "E", ciphertext: "sealed-config-anthropic.key" }, sealedPaths: ["anthropic.key"] }) }]);
   });
 
-  it("saves the Composio key in the desktop store's slot, as Settings does", async () => {
-    const setCredential = vi.fn().mockResolvedValue({ composio: { configured: true } });
-    desktop({ setCredential });
-    fixture.api.mockResolvedValueOnce({ ok: true });
-    await submit("composioApiKey", "ak_ZZtestSECRET0123456789");
-    expect(setCredential).toHaveBeenCalledExactlyOnceWith("composioApiKey", "ak_ZZtestSECRET0123456789");
-  });
-
   it("keeps a custom secret behind its card", async () => {
     const setCredential = vi.fn();
     desktop({ setCredential });

@@ -5,15 +5,15 @@ import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 
 import { loadAppCards } from "./bot-settings/useBotApps";
-import { preloadConnectedApps } from "@/lib/connected-apps";
-import { ServiceTile, type TileArt, type ToolkitCard } from "./ServiceIcon";
+import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
+import { ServiceTile, type TileArt, type AppCard } from "./ServiceIcon";
 import { appLogo } from "./connect-apps/logos";
 import notionMark from "@/assets/notion-mark.svg";
 import { Icon } from "./Icon";
 import { GROK_FOCUS, GROK_HOVER_TINT, SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 import { ConnectAppsHost, openConnectApps, preloadConnectApps, useConnectApps } from "./connect-apps";
 
-export type AppFace = Pick<ToolkitCard, "slug" | "label" | "logo" | "domain"> & Pick<TileArt, "image" | "padded" | "background" | "scale">;
+export type AppFace = Pick<AppCard, "slug" | "label" | "logo" | "domain"> & Pick<TileArt, "image" | "padded" | "background" | "scale">;
 
 /** The three apps the footer shows before anything is connected, each in its own colours. */
 export const POPULAR_APPS: readonly AppFace[] = [
@@ -58,8 +58,8 @@ export function useSidebarApps(): SidebarApps {
     if (state.pluginsOpen || window) return;
     let alive = true;
     void preloadConnectedApps()
-      .then(async (inventory) => {
-        const connected = Object.entries(inventory.services).filter(([, status]) => status.connected).map(([slug]) => slug).sort();
+      .then(async ({ accounts }) => {
+        const connected = connectedAppIds(accounts);
         const cards = await loadAppCards().catch(() => new Map<string, AppFace>());
         if (alive) setApps({ faces: appFaces(connected, cards), connected: connected.length >= FOLD_AT });
       })

@@ -1,81 +1,71 @@
+import { useSyncExternalStore } from "react";
+
+import { ApiError, snapshotArrays } from "@/state/api";
 import { api } from "@/state/store";
-import { THIS_DEVICE } from "@/lib/device-facts";
-import { apiOf } from "@/lib/device-api";
-import { unlessRefused } from "@/lib/admin-scope";
-import { readCachedInventory, writeCachedInventory } from "@/lib/connected-apps-cache";
-import type { ConnectorStatus } from "@/lib/connector-status";
+import { lacksAdminScope, unlessRefused } from "@/lib/admin-scope";
+import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
 
-// The connected-apps inventory and its 30 s memory cache. Its own module so the sidebar, the usage meter and a bot's apps
-// can ask for it without loading the Apps panel.
+export type ConnectedAppsState = "unread" | "ready" | "home-offline" | "failed" | "refused";
+export interface ConnectedApps { state: ConnectedAppsState; accounts: ConnectedAccount[] }
 
-let cachedConnectorStatus: Record<string, ConnectorStatus> | null = null;
-let cachedConnectorStatusAt = 0;
-let cachedConnectorStatusAuthoritative = true;
-let cachedThroughComposioConnect: string[] = [];
-let connectorStatusRequest: Promise<ConnectorInventory> | null = null;
-const CONNECTOR_STATUS_CACHE_MS = 30_000;
+const ROUTE = "/api/connectors/accounts";
+const FRESH_MS = 30_000;
 
-export interface ConnectorInventory {
-  services: Record<string, ConnectorStatus>;
-  /** false when the server could not read the credential store: nothing may be cleared on the strength of it. */
-  authoritative: boolean;
-  /** Apps connected through Composio Connect, from any device: they are not in `services`. */
-  composioConnect?: string[];
-  /** This session may not see the connected apps: its role, not the credential store. */
-  refused?: true;
+let current: ConnectedApps = { state: "unread", accounts: [] };
+let readAt = 0;
+let request: Promise<ConnectedApps> | null = null;
+const watchers = new Set<() => void>();
+
+function publish(next: ConnectedApps): ConnectedApps {
+  current = next;
+  for (const watch of Array.from(watchers)) watch();
+  return next;
 }
 
-interface ConnectedAnswer { services?: Record<string, ConnectorStatus>; credentialStore?: string; inventoryComplete?: boolean; composioConnect?: string[] }
-const isWhole = (answer: ConnectedAnswer) => answer.credentialStore !== "unavailable" && answer.inventoryComplete !== false;
+export const homeIsOffline = (cause: unknown): boolean => cause instanceof ApiError && cause.body?.code === "home_offline";
 
-const REFUSED_INVENTORY: ConnectorInventory = { services: {}, authoritative: true, refused: true };
-
-export function preloadConnectedApps(force = false, background = false): Promise<ConnectorInventory> { // background: apps/web/src/state/api.ts
-  if (!force && cachedConnectorStatus !== null && Date.now() - cachedConnectorStatusAt < CONNECTOR_STATUS_CACHE_MS) {
-    return Promise.resolve({
-      services: cachedConnectorStatus,
-      authoritative: cachedConnectorStatusAuthoritative,
-      composioConnect: cachedThroughComposioConnect,
-    });
-  }
-  if (connectorStatusRequest) return connectorStatusRequest;
-  connectorStatusRequest = unlessRefused<ConnectedAnswer | null>("/api/connectors/connected", () => api("/api/connectors/connected", background ? { background: true } : undefined), null)
-    .then((response): ConnectorInventory => {
-      if (!response) return REFUSED_INVENTORY;
-      const services: Record<string, ConnectorStatus> = response.services ?? {};
-      const composioConnect = response.composioConnect ?? [];
-      cachedThroughComposioConnect = composioConnect;
-      if (!isWhole(response)) {
-        cachedConnectorStatusAuthoritative = false;
-        return { services: readCachedInventory()?.services ?? services, authoritative: false, composioConnect };
-      }
-      cachedConnectorStatus = services;
-      cachedConnectorStatusAt = Date.now();
-      cachedConnectorStatusAuthoritative = true;
-      writeCachedInventory(services, Date.now());
-      return { services, authoritative: true, composioConnect };
-    })
-    .catch(() => ({ services: readCachedInventory()?.services ?? {}, authoritative: false, composioConnect: cachedThroughComposioConnect }))
-    .finally(() => {
-      connectorStatusRequest = null;
-    });
-  return connectorStatusRequest;
+export function noteConnectedAccounts(accounts: ConnectedAccount[]): ConnectedApps {
+  readAt = Date.now();
+  return publish({ state: "ready", accounts });
 }
 
-export function connectedAppsOn(deviceId: string): Promise<ConnectorInventory> {
-  if (deviceId === THIS_DEVICE) return preloadConnectedApps();
-  return apiOf(deviceId)<ConnectedAnswer>("/api/connectors/connected")
-    .then((answer) => ({ services: answer.services ?? {}, authoritative: isWhole(answer) }), () => ({ services: {}, authoritative: false }));
+export function noteConnectedAccount(account: ConnectedAccount): ConnectedApps {
+  const { id } = account;
+  const known = current.accounts.some((one) => one.id === id);
+  return noteConnectedAccounts(known ? current.accounts.map((one) => one.id === id ? account : one) : [...current.accounts, account]);
 }
 
-/** What the Apps panel starts from: the last answer this page holds, if any. */
-export function connectorStatusMemory(): { services: Record<string, ConnectorStatus>; authoritative: boolean } | null {
-  return cachedConnectorStatus === null ? null : { services: cachedConnectorStatus, authoritative: cachedConnectorStatusAuthoritative };
+export function preloadConnectedApps(force = false, background = false): Promise<ConnectedApps> {
+  if (!force && current.state === "ready" && Date.now() - readAt < FRESH_MS) return Promise.resolve(current);
+  request ??= unlessRefused<{ accounts: ConnectedAccount[] } | null>(ROUTE, () => api(ROUTE, background ? { background: true } : undefined), null)
+    .then((answer) => answer ? noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts) : publish({ state: "refused", accounts: [] }))
+    .catch((cause: unknown) => publish({ state: homeIsOffline(cause) ? "home-offline" : lacksAdminScope(cause) ? "refused" : "failed", accounts: current.accounts }))
+    .finally(() => { request = null; });
+  return request;
 }
 
-/** The Apps panel's own reads land here, so the next preload within 30 s reuses them. */
-export function rememberConnectorStatus(services: Record<string, ConnectorStatus>, authoritative: boolean): void {
-  cachedConnectorStatus = services;
-  cachedConnectorStatusAt = Date.now();
-  cachedConnectorStatusAuthoritative = authoritative;
+export async function disconnectAccount(id: string): Promise<void> {
+  const answer = await api<{ accounts: ConnectedAccount[] }>(`${ROUTE}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  noteConnectedAccounts(snapshotArrays(answer, "accounts").accounts);
+}
+
+export async function connectWithKey(app: string, how: { values: Record<string, unknown>; label?: string; replaces?: string }): Promise<ConnectedAccount> {
+  const { account } = await api<{ account: ConnectedAccount }>(`/api/connectors/apps/${encodeURIComponent(app)}/key`, { method: "POST", body: JSON.stringify(how) });
+  noteConnectedAccount(account);
+  return account;
+}
+
+const subscribe = (watch: () => void) => {
+  watchers.add(watch);
+  return () => { watchers.delete(watch); };
+};
+const snapshot = () => current;
+
+export const connectedAppsNow = snapshot;
+export function useConnectedApps(): ConnectedApps {
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
+}
+
+export function connectedAppIds(accounts: readonly ConnectedAccount[]): string[] {
+  return [...new Set(accounts.filter((account) => !account.needsReconnect).map((account) => account.app))].sort();
 }

@@ -29,7 +29,7 @@ const FLAGGED_SOURCES = [
   ["src/assets/sounds/chime-b.wav", "Grok Bot notification sound"],
   ["src/assets/sounds/gallery-loop.mp3", "Grok Bot sound"],
 ];
-/** The app logos copied from Grok Bot's plugin catalog: every png, and this one svg (the other svgs are Composio's). */
+/** The app logos copied from Grok Bot's plugin catalog: every png, and this one svg (the other svgs are the apps' own marks). */
 const FLAGGED_LOGO = (name) => name.endsWith(".png") || name === "1password.svg";
 
 /** Names a bundler keeps: font families, and asset file names before their content hash. */

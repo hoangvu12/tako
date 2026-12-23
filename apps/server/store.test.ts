@@ -872,10 +872,10 @@ describe("Store", () => {
       { Gmail: { tools: "*" } },
       { "bad slug!": { tools: "*" } },
       { gmail: { tools: [] } },
-      { gmail: { tools: ["gmail_send_email"] } },
-      { gmail: { tools: ["GMAIL_SEND_EMAIL", 7] } },
+      { gmail: { tools: ["send an email"] } },
+      { gmail: { tools: ["gmail_send_email", 7] } },
       { gmail: { tools: "*", accountId: "private" } },
-      { gmail: { tools: "GMAIL_SEND_EMAIL" } },
+      { gmail: { tools: "gmail_send_email" } },
       { gmail: "*" },
     ];
     for (const value of malformed) {

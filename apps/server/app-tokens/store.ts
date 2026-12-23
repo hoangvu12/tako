@@ -1,13 +1,9 @@
 // Token apps' credentials, sealed under a key of their own (a 0600 file beside the store), like the email store.
 // Security: no route, card, bot or log gets a token back; the box hides the data folder from every bot's shell.
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import { TOKEN_APPS, type TokenAccountView, type TokenAppId } from "../../../packages/shared/app-tokens.ts";
-import { writeFileAtomic } from "../atomic.ts";
-import { decryptBrowserState, encryptBrowserState } from "../browser-sites.ts";
+import { SealedFile } from "../sealed-file.ts";
 
 export const APP_TOKENS_FILE = "app-tokens.json.enc";
 export const APP_TOKENS_KEY_FILE = "app-tokens-key";
@@ -42,59 +38,22 @@ export const accountView = (account: TokenAccount): TokenAccountView => ({
 });
 
 export class TokenStore {
-  private readonly file: string;
-  private readonly keyFile: string;
-  private cache: StoreFile | null = null;
+  private readonly file: SealedFile<StoreFile>;
 
   constructor(dataDir: string) {
-    this.file = join(dataDir, APP_TOKENS_FILE);
-    this.keyFile = join(dataDir, APP_TOKENS_KEY_FILE);
-  }
-
-  private key(create: boolean): string | null {
-    try {
-      const existing = readFileSync(this.keyFile, "utf8").trim();
-      if (/^[0-9a-f]{64}$/u.test(existing)) return existing;
-    } catch {}
-    if (!create) return null;
-    const key = randomBytes(32).toString("hex");
-    mkdirSync(dirname(this.keyFile), { recursive: true });
-    writeFileAtomic(this.keyFile, `${key}\n`, { mode: 0o600 });
-    return key;
-  }
-
-  private read(): StoreFile {
-    if (this.cache) return this.cache;
-    let data = EMPTY;
-    if (existsSync(this.file)) {
-      try {
-        const key = this.key(false);
-        if (!key) throw new Error("missing key");
-        data = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
-      } catch {
-        // never log an unreadable file's contents
-        console.warn("App tokens: the saved tokens could not be opened; connect those apps again");
-      }
-    }
-    this.cache = data;
-    return data;
+    this.file = new SealedFile({
+      dataDir, file: APP_TOKENS_FILE, key: APP_TOKENS_KEY_FILE, schema: fileSchema, empty: EMPTY,
+      warningWithoutContents: "App tokens: the saved tokens could not be opened; connect those apps again",
+    });
   }
 
   private write(accounts: TokenAccount[]): void {
-    const parsed = fileSchema.parse({ version: 1, accounts });
-    if (!parsed.accounts.length) {
-      this.cache = EMPTY;
-      rmSync(this.file, { force: true });
-      return;
-    }
-    const key = this.key(true)!;
-    mkdirSync(dirname(this.file), { recursive: true });
-    writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
-    this.cache = parsed;
+    if (accounts.length) this.file.write({ version: 1, accounts });
+    else this.file.remove();
   }
 
   list(): readonly TokenAccount[] {
-    return this.read().accounts;
+    return this.file.read().accounts;
   }
 
   get(id: string): TokenAccount | null {
