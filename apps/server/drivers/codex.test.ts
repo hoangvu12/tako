@@ -2186,6 +2186,29 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(recorder.events.find((e) => e.type === "item.started" && e.itemType === "tool")).toMatchObject({ summary: "/bin/zsh -lc 'pnpm test'" });
   });
 
+  it("lists a command that runs for 5 seconds without its shell, with its output, and stops it while the turn goes on", async () => {
+    const gate = join(scratch, "turn-done");
+    Object.assign(process.env, { FAKE_CODEX_COMMAND: "/bin/zsh -lc 'pnpm dev'", FAKE_CODEX_COMMAND_OUTPUT: JSON.stringify(["ready\n", "on port 5199\n"]), FAKE_CODEX_COMMAND_GATE: gate });
+    try {
+      await create();
+      const commands = instance.adapter.commands!;
+      await instance.adapter.sendTurn({ threadId: "t-commands", text: "start the app" });
+      await recorder.until((e) => e.type === "item.output" && e.text.includes("5199"));
+      expect(commands.list("t-commands"), "too short to show yet").toEqual([]);
+      await expect.poll(() => commands.list("t-commands"), { timeout: 10_000 }).toEqual([expect.objectContaining({ label: "pnpm dev", command: "pnpm dev", state: "running", canStop: true })]);
+      const [{ id }] = commands.list("t-commands");
+      expect(await commands.output("t-commands", id)).toEqual({ text: "ready\non port 5199\n", truncated: false });
+
+      expect(await commands.stop("t-commands", id)).toBe(true);
+      await expect.poll(() => commands.list("t-commands")).toEqual([expect.objectContaining({ id, state: "stopped", canStop: false })]);
+      expect(instance.adapter.hasSession("t-commands"), "the turn goes on").toBe(true);
+      writeFileSync(gate, "done");
+      await recorder.until((e) => e.type === "turn.completed" && e.ok);
+    } finally {
+      for (const key of ["FAKE_CODEX_COMMAND", "FAKE_CODEX_COMMAND_OUTPUT", "FAKE_CODEX_COMMAND_GATE"]) delete process.env[key];
+    }
+  }, 30_000);
+
   it("tries thread/resume with a cursor and reuses the thread id", async () => {
     await create({ mode: "resume" });
     const dump = join(scratch, "dump.json");
