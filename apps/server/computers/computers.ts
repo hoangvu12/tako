@@ -20,7 +20,7 @@ import type { BotRecord, Store } from "../store.ts";
 import { ONCE_PREFIX, VPS_COMPUTERS_CONFIG, VPS_SSH_DIR, serveSshLogins, sshConfigPath, type SshLogin } from "../vps-ssh.ts";
 
 const APPLY_MS = 2_000;
-const VAULT_OWNER = "computers";
+export const VAULT_OWNER = "computers";
 const ID = /^[a-f0-9]{12}$/;
 const ADDRESS = /^(?:([A-Za-z0-9._-]{1,64})@)?([A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}))(?::(\d{1,5}))?$/;
 const PRIVATE_KEY = /^-----BEGIN [A-Z ]*PRIVATE KEY-----\n[\s\S]+\n-----END [A-Z ]*PRIVATE KEY-----$/;

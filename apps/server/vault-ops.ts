@@ -1,4 +1,5 @@
 import type { LoginBots } from "../../packages/shared/logins.ts";
+import { VAULT_OWNER as COMPUTERS } from "./computers/computers.ts";
 import type { FillCandidate } from "./login-fill.ts";
 import type { LoginPatch, LoginStore, NewLogin } from "./login-store.ts";
 import type { OnePasswordLogins } from "./onepassword.ts";
@@ -70,7 +71,7 @@ export function vaultOps(deps: { logins: LoginStore; onePassword: OnePasswordLog
       logins.setOnePasswordGrant(vaultId, bots);
       return onePassword.status();
     },
-    secretList: () => secrets.list(),
+    secretList: () => secrets.list().filter((secret) => !secret.bots.includes(COMPUTERS)),
     secretLabels: (botId: string) => secrets.labelsFor(botId),
     secretFind: (label: string, botId: string) => secrets.find(label, botId),
     secretSave: (input: { label: string; botId: string; value: string }) => secrets.save(input),
