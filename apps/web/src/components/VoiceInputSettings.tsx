@@ -400,7 +400,7 @@ function MicrophoneRow({ device }: { device: VoiceDevice }) {
   return (
     <SettingRow title={t("settings.voice.mic")} subtitle={state === "denied" ? t("settings.voice.mic.deniedHint") : undefined}>
       <span className="flex flex-wrap items-center justify-end gap-2">
-        <span data-voice-mic={state} className="flex items-center gap-1 text-[13px] leading-[18px] text-ink-secondary">
+        <span data-voice-mic={state} data-panel-value="" className="flex items-center gap-1 text-[13px] leading-[18px] text-ink-secondary">
           {state === "denied" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
           {t(`settings.voice.mic.${state}`)}
         </span>

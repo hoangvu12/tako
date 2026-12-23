@@ -100,8 +100,8 @@ export function ModelDirectory() {
 function ProviderSectionRows({ section, providers, onOpen }: { section: ProviderSection; providers: ProviderInfo[]; onOpen: (id: string) => void }) {
   if (!providers.length) return null;
   return (
-    <div role="group" aria-label={t(`models.section.${section}`)} data-provider-section={section} className="mt-1 flex flex-col">
-      <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium leading-4 text-ink-tertiary">{t(`models.section.${section}`)}</div>
+    <div role="group" aria-label={t(`models.section.${section}`)} data-provider-section={section} className="mt-1 flex flex-col gap-0.5">
+      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{t(`models.section.${section}`)}</div>
       {providers.map((provider) => {
         const status = providerStatus(provider);
         return (
@@ -135,8 +135,8 @@ export function matchingProviders(providers: readonly ProviderInfo[], query: str
 
 function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[] | null; query: string; onConnect: (providerId: string, model?: string) => void; providers: ProviderInfo[] }) {
   const providerRows = providers.length > 0 && (
-    <div role="group" aria-label={t("models.directory.providers")} data-model-directory-providers className="mt-1 flex flex-col">
-      <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-medium leading-4 text-ink-tertiary">{t("models.directory.providers")}</div>
+    <div role="group" aria-label={t("models.directory.providers")} data-model-directory-providers className="mt-1 flex flex-col gap-0.5">
+      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{t("models.directory.providers")}</div>
       {providers.map((provider) => {
         const status = providerStatus(provider);
         return (
@@ -150,19 +150,19 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
   );
   if (hits === null) {
     return (
-      <div role="status" className="flex items-center gap-2 px-3 py-2 text-[13px] text-ink-tertiary">
+      <div role="status" className="flex items-center gap-2 px-[var(--row-x,8px)] py-2 text-[13px] text-ink-tertiary">
         <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.searching")}
       </div>
     );
   }
-  if (!hits.length) return providerRows || <p role="status" className="m-0 px-3 py-3 text-[13px] text-ink-secondary">{t("model.noMatch", { query: query.trim() })}</p>;
+  if (!hits.length) return providerRows || <p role="status" className="m-0 px-[var(--row-x,8px)] py-3 text-[13px] text-ink-secondary">{t("model.noMatch", { query: query.trim() })}</p>;
   return (
     <div data-model-directory-results className="flex flex-col">
       {providerRows}
       {hits.map((hit) => (
-        <div key={`${hit.group.providerId}:${hit.group.instanceId ?? ""}`} role="group" aria-label={hit.group.label} className="mt-1 flex flex-col">
-          <div className="flex items-center gap-2 px-2 pb-0.5 pt-1.5">
-            <span className="min-w-0 flex-1 truncate text-[11px] font-medium leading-4 text-ink-tertiary">{hit.group.label}</span>
+        <div key={`${hit.group.providerId}:${hit.group.instanceId ?? ""}`} role="group" aria-label={hit.group.label} className="mt-1 flex flex-col gap-0.5">
+          <div className="flex items-center gap-2 px-[var(--row-x,8px)] pb-1 pt-2">
+            <span data-settings-heading="" className="min-w-0 flex-1 truncate text-ink-secondary">{hit.group.label}</span>
             {hit.group.connected
               ? <span className={cn(STATUS, "text-ink-tertiary")}>{t("models.status.connected")}</span>
               : (
@@ -177,7 +177,7 @@ function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[
               hint={<span className="flex min-w-0 items-center gap-2"><span className="truncate font-mono text-[11px]">{model.id}</span><ModelBadges model={model} /></span>} />
           ))}
           {hit.total > hit.models.length && (
-            <p className="m-0 px-2 pb-1 text-[12px] leading-4 text-ink-tertiary">{t("models.directory.moreMatches", { count: hit.total - hit.models.length })}</p>
+            <p className="m-0 px-[var(--row-x,8px)] pb-1 text-[12px] leading-4 text-ink-tertiary">{t("models.directory.moreMatches", { count: hit.total - hit.models.length })}</p>
           )}
         </div>
       ))}

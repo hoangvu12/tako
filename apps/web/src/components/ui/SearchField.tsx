@@ -18,7 +18,7 @@ export function SearchField({ value, onChange, label, placeholder = label, class
     field.current?.focus();
   };
   return (
-    <label className={cn("flex h-8 min-w-0 shrink-0 cursor-text items-center gap-2 rounded-[10px] border border-transparent bg-ink/[0.08] ps-[9px] pe-px text-ink-secondary touch:h-10 touch:pe-[5px]", className)}>
+    <label className={cn("flex h-8 min-w-0 shrink-0 cursor-text items-center gap-2 rounded-[10px] border border-transparent bg-ink/[0.08] ps-[9px] pe-px text-ink-secondary max-sm:h-10 max-sm:pe-[5px]", className)}>
       <Icon name="search" size={14} className="shrink-0" />
       <input
         autoComplete="off"
