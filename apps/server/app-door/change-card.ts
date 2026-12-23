@@ -27,10 +27,9 @@ function shownInput(call: AppCall): string {
 
 function appAction(call: AppCall, app: AppListing) {
   const input = (call.arguments ?? {}) as Record<string, unknown>;
-  const url = input.url && typeof input.url === "object" ? (input.url as { url?: unknown }).url : input.url;
   const shown = { id: app.id, label: app.label, domain: app.website && URL.canParse(app.website) ? new URL(app.website).hostname : null };
   return call.app.raw
-    ? appActionCard("api_request", shown, undefined, toolCallFacts({ method: input.method, path: url }))
+    ? appActionCard("api_request", shown, undefined, toolCallFacts({ method: input.method, path: input.path }))
     : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: false, destructive: call.app.effect === "delete" }, toolCallFacts(input));
 }
 

@@ -1,6 +1,5 @@
-// Which connected apps a routine run found signed out, read from its own chat: the note the connector proxy adds to a
-// call that failed for want of a sign-in (connector-signed-out-hint.ts), or a reconnect card the run asked for.
 import type { ConnectorCardData } from "../../../packages/shared/connector-card.ts";
+import { toolkitName } from "../activity.ts";
 import type { RoutineRun } from "../routines.ts";
 import { RECONNECT_KEY } from "./routine-guard.ts";
 
@@ -27,14 +26,12 @@ export function signedOutApps(messages: readonly RunMessage[], run: Pick<Routine
   return [...apps];
 }
 
-export const appLabel = (slug: string): string => slug.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-
 /** The one card that reconnects the app: Connect on it resumes the routine (RECONNECT_KEY). */
 export function reconnectCard(routineId: string, slug: string, text: string): { role: "bot"; kind: "connector"; text: string; connector: ConnectorCardData } {
   return {
     role: "bot",
     kind: "connector",
     text,
-    connector: { slug, label: appLabel(slug), description: text, status: "required", resumeKey: `${RECONNECT_KEY}${routineId}` },
+    connector: { slug, label: toolkitName(slug), description: text, status: "required", resumeKey: `${RECONNECT_KEY}${routineId}` },
   };
 }

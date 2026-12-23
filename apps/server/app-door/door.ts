@@ -2,7 +2,9 @@ import { appSlug, changesApp, sendsWithApp, type AppCall } from "../../../packag
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../../packages/shared/failed-turn.ts";
+import { draftReviewOf, type EmailReview } from "../../../packages/shared/email-review.ts";
 import type { ConnectorCall, SendResult } from "../../../packages/shared/outbound.ts";
+import { AppConnectError } from "../app-accounts/connect-error.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import { AppAccountError } from "../app-accounts/errors.ts";
 import type { AppAccess, AppActions, AppFile, AppRunResult } from "../app-actions/contract.ts";
@@ -84,11 +86,17 @@ export function filePaths(value: unknown): string[] {
   return typeof value.$file === "string" ? [value.$file] : Object.values(value).flatMap(filePaths);
 }
 
+/** What to tell the bot when the accounts couldn't be asked, or null for any other error. */
+export function accountsAway(error: unknown): string | null {
+  if (error instanceof HomeOffline) return "Not done: the person's home device is offline, and connected apps work again once it's back.";
+  return error instanceof AppConnectError ? `Not done: ${error.message}` : null;
+}
+
 /** What became of a send whose app answered with an error. */
 function unsent(call: AppCall, { why, status }: Extract<AppRunResult, { ok: false }>): "failed" | "unknown" {
-  if (why === "not-started") return "failed";
+  if (why === "not-started" || (why === "wrong-input" && status === undefined)) return "failed";
   const mail = appMailOf(call);
-  const turnedDown = status !== undefined && status >= 400 && status < 500 && status !== 408;
+  const turnedDown = status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 409;
   return turnedDown && (!mail || mail.certain) ? "failed" : "unknown";
 }
 
@@ -107,6 +115,8 @@ export function createAppDoor(deps: AppDoorDeps) {
     };
   }
 
+  const limitOn = (bot: DoorBot, call: AppCall, app: AppListing): AppRefusal | null => appCallRefusal(bot, call, { ...app, actions: actions.actions(app.id) });
+
   /** What stops the call right now, by the bot's limits and the list of apps as they are at this moment. */
   function standing(botId: string, threadId: string | undefined, call: AppCall): { bot: DoorBot; app: AppListing } | AppRefusal {
     const bot = deps.bot(botId, threadId);
@@ -115,7 +125,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     const action = actionOf(call.app.id, call.app.action);
     if (!app || !action) return { rule: "unknown-action", text: "Tako has no such action any more." };
     if (action.effect !== call.app.effect || action.raw !== call.app.raw) return { rule: "changed-action", text: `"${action.label}" works differently since this was asked. Ask again.` };
-    return appCallRefusal(bot, call, app) ?? { bot, app };
+    return limitOn(bot, call, app) ?? { bot, app };
   }
 
   /** Runs one checked call. `recheck` is asked right before the action starts and stops it by throwing. */
@@ -165,11 +175,19 @@ export function createAppDoor(deps: AppDoorDeps) {
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
+  /** The saved draft a send would put out, read with the bot's own limits. */
+  async function savedDraft(turn: DoorTurn, call: AppCall, id: string): Promise<EmailReview | null> {
+    const app = listingOf(call.app.id), read = actionOf("gmail", "gmail_get_draft"), account = (await accounts.list()).find((one) => one.id === call.app.account);
+    if (app?.id !== "gmail" || !read || !account) return null;
+    const result = await start(turn, callOf(app, read, { draft_id: id }, account), []);
+    return result.ok ? draftReviewOf(result.output) : null;
+  }
+
   /** What a person has to say yes to first, by the bot's level and what the call does. */
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string }> {
     const full = deps.fullAccess(turn.botId, turn.threadId);
     if (sendsWithApp(call)) {
-      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active });
+      const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, readDraft: (id) => savedDraft(turn, call, id) });
       return answer.ok ? { held: { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) } } : { text: answer.text };
     }
     if (!changesApp(call) || (full && !call.app.raw)) return {};
@@ -190,7 +208,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (!action) return refuse("unknown-action", `${app.label} has no action "${request.action}". Look for it with find_app_actions; names are exact.`);
     const input = request.input ?? {};
     const asked = callOf(app, action, input);
-    const refused = appCallRefusal(bot, asked, app);
+    const refused = limitOn(bot, asked, app);
     if (refused) return refuse(refused.rule, refused.text);
     const detour = draftDetour(asked);
     if (detour) return { ok: false, text: detour };
@@ -226,7 +244,9 @@ export function createAppDoor(deps: AppDoorDeps) {
       showOnCard({ state: "failed" });
       if (error instanceof AppAccountError) return signedOut(app, account);
       if (error instanceof Changed) return { ok: false, text: `Not done: ${error.message}. Make the call again.` };
-      if (error instanceof HomeOffline || error instanceof Refused) return { ok: false, text: `Not done: ${error.message}` };
+      if (error instanceof Refused) return { ok: false, text: `Not done: ${error.message}` };
+      const away = accountsAway(error);
+      if (away) return { ok: false, text: away };
       throw error;
     }
   }
@@ -238,7 +258,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
     const next: Record<Exclude<typeof why, "signed-out">, string> = {
       "not-allowed": "The connected account isn't allowed to do this, so the same call fails again.",
-      "wrong-input": `Nothing was done. read_app_action shows the input "${call.app.action}" takes.`,
+      "wrong-input": `${status === undefined ? "Nothing was done. " : changesApp(call) ? "Part of it may have happened, so check in the app first. " : ""}read_app_action shows the input "${call.app.action}" takes.`,
       "too-many-requests": "The app is limiting requests. Wait a little before one more try.",
       "not-started": "Nothing was done.",
       unknown: changesApp(call) ? "It may or may not have happened. Check in the app before trying again." : "",
@@ -297,7 +317,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       return await actions.choices({ app: app.id, action: action.name, access, input: request.input ?? {}, field, ...(search ? { search } : {}),
         beforeStart: () => { if (!turn.active()) throw new Refused("the turn that asked for this has ended."); } });
     } catch (error) {
-      return `${app.label} did not answer: ${(error as Error).message}`;
+      return accountsAway(error) ?? `${app.label} did not answer: ${(error as Error).message}`;
     }
   }
 
@@ -305,7 +325,7 @@ export function createAppDoor(deps: AppDoorDeps) {
   function open(bot: DoorBot, app: AppListing): (action: AppActionListing) => boolean {
     if (appRefusal(bot, app)) return () => false;
     return (action) => {
-      const refusal = appCallRefusal(bot, callOf(app, action, action.raw ? { method: "GET", url: "/" } : {}), app);
+      const refusal = limitOn(bot, callOf(app, action, action.raw ? { method: "GET", path: "/" } : {}), app);
       return refusal === null;
     };
   }

@@ -10,7 +10,7 @@ const CATALOG: Record<string, { label: string; categories?: string[]; actions: A
   gmail: { label: "Gmail", actions: [
     action("gmail_search_email", "read"), action("gmail_list_threads", "read"), action("gmail_get_message", "read"), action("gmail_get_thread", "read"),
     action("gmail_list_drafts", "read"), action("gmail_get_draft", "read"), action("gmail_create_draft", "write"), action("gmail_update_draft", "write"),
-    action("create_draft_reply", "write"), action("gmail_send_email", "write"), action("gmail_add_label", "write"), action("custom_api_call", "write", "Custom API Call", true),
+    action("gmail_send_draft", "write"), action("gmail_send_email", "write"), action("gmail_add_label", "write"), action("custom_api_call", "write", "Custom API Call", true),
   ] },
   googlecalendar: { label: "Google Calendar", actions: [
     action("google_calendar_list_events", "read"), action("google_calendar_list_calendars", "read"), action("google_calendar_create_event", "write"), action("google_calendar_delete_event", "delete"),
@@ -20,6 +20,8 @@ const CATALOG: Record<string, { label: string; categories?: string[]; actions: A
     action("find_note", "read", "Find Note"), action("find_or_create_note", "write", "Find or Create Note"), action("addNote", "write", "Add Note"), action("delete_note", "delete", "Delete Note"),
     action("custom_api_call", "write", "Custom API Call", true),
   ] },
+  till: { label: "Till", actions: [action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
+  phone: { label: "Phone", actions: [action("makePhoneCall", "write", "Make Phone Call")] },
   shop: { label: "Shop", categories: ["COMMERCE", "PAYMENT_PROCESSING"], actions: [action("get_order", "read", "Get Order"), action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
 };
 

@@ -17,7 +17,7 @@ import type { createReadAndDraft } from "../read-and-draft.ts";
 import type { Store } from "../store.ts";
 import { createChangeCard } from "./change-card.ts";
 import { createConnectCards } from "./connect-cards.ts";
-import { createAppDoor, type DoorBot, type DoorTurn } from "./door.ts";
+import { accountsAway, createAppDoor, type DoorBot, type DoorTurn } from "./door.ts";
 import type { PlainNames } from "./plain-tools.ts";
 import { createAppTools, type AppToolResult } from "./tools.ts";
 
@@ -103,8 +103,9 @@ export function createAppsHost(deps: AppsHostDeps) {
       try {
         return await tools.call(turn, String(params?.name ?? ""), params?.arguments);
       } catch (error) {
-        if (error instanceof HomeOffline) return { content: [{ type: "text", text: `Not done: ${error.message}` }], isError: true };
-        throw error;
+        const away = accountsAway(error);
+        if (!away) throw error;
+        return { content: [{ type: "text", text: away }], isError: true };
       }
     },
   };

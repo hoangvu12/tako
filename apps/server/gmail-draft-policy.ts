@@ -3,11 +3,11 @@ import type { AppCall } from "../../packages/shared/app-calls.ts";
 const CREATE = "gmail_create_draft";
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** Gmail has several actions that write a draft, and only one names the thread it goes in. */
+/** Gmail's send can save a draft instead, but doesn't name the thread it goes in. */
 export function draftDetour(call: AppCall): string | null {
   if (call.app.id !== "gmail" || !isRecord(call.arguments)) return null;
-  const drafts = call.app.action === "create_draft_reply" || call.arguments.draft === true || call.arguments.draft === "true";
-  return drafts ? `Write drafts with ${CREATE}. For a reply, give it the thread_id.` : null;
+  const { draft } = call.arguments;
+  return draft === true || draft === "true" ? `Write drafts with ${CREATE}. For a reply, give it the thread_id.` : null;
 }
 
 // Security invariant: reserve before dispatch, including concurrent calls and uncertain upstream failures.

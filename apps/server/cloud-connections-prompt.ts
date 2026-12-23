@@ -49,7 +49,7 @@ export function createConnectionPrompt(sources: ConnectionPromptSources): (bot: 
       }
     }
     const granted = bot.composio === false ? [] : Object.keys(bot.connectorTools ?? {});
-    const apps = (await connected(granted.filter((slug) => SLUG.test(slug)))).filter(([, on]) => !on).map(([slug]) => toolkitName(slug.toUpperCase()));
+    const apps = (await connected(granted.filter((slug) => SLUG.test(slug)))).filter(([, on]) => !on).map(([slug]) => toolkitName(slug));
     return [
       signedOut.length ? ` Signed out right now: the MCP server${signedOut.length > 1 ? "s" : ""} ${signedOut.join(", ")}. When a task needs one, tell the person in one line to sign in to it in Takodachi's Apps; do not try its tools until then.` : "",
       apps.length ? ` Assigned to this bot but not connected right now: ${apps.join(", ")}. Do not offer or try their tools; when a task needs one, call connect_apps for it, which shows the person a card to connect it, and end the turn.` : "",

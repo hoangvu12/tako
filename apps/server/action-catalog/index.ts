@@ -72,6 +72,7 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
 export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix: string; reason: string })[] = [
   { prefix: "/api/internal/", reason: "a bot tool's own route" },
   { prefix: "/api/vault/contacts", reason: "personal contact details the person keeps in Settings → Vault; a bot reads one field through vault_contact" },
+  { prefix: "/api/connectors/sign-in-page/", reason: "the page an app's sign-in opens in the person's browser" },
   { prefix: "/api/testing/", reason: "exists only in tests" },
   { prefix: "/api/cloud-send/", reason: "a bot moving between devices" },
   { prefix: "/api/sync/", reason: "the desktop app syncing shared folders" },

@@ -37,10 +37,10 @@ interface Setup {
   unattended?: { mayDraft(threadId: string, to: string | undefined): boolean };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   /** What the person does with a card, right after it is shown. */
-  person?: (card: Card) => "allow" | "deny" | null;
+  person?: (card: Card) => "allow" | "deny" | { body: string } | null;
 }
 
-const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
+const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
 
 function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, unattended, answer, person = () => "allow" }: Setup = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "app-door-"));
@@ -55,8 +55,8 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
       const row = { ...message, id: `m${rows.length + 1}` };
       rows.push(row as never);
       cards.push({ ...message.card, id: row.id });
-      const behavior = person(message.card);
-      if (behavior) queueMicrotask(() => requests.resolve({ threadId, requestId: message.card.requestId, behavior }));
+      const said = person(message.card);
+      if (said) queueMicrotask(() => requests.resolve({ threadId, requestId: message.card.requestId, ...(typeof said === "string" ? { behavior: said } : { behavior: "allow", edits: said }) }));
       return row;
     },
     bot: () => state.bot, messagesFor: () => rows,
@@ -85,7 +85,7 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
 }
 
 const text = (answer: DoorAnswer) => answer.ok ? "" : answer.text;
-const RAW_GET = { method: "GET", url: "/v1/things" }, RAW_POST = { method: "POST", url: "/v1/things" };
+const RAW_GET = { method: "GET", path: "/v1/things" }, RAW_POST = { method: "POST", path: "/v1/things" };
 
 describe("a bot's own limits", () => {
   it("runs a read and says in the decision log that it was allowed", async () => {
@@ -175,19 +175,49 @@ describe("what waits for the person", () => {
     expect(await call("notes", "custom_api_call", RAW_GET)).toMatchObject({ ok: true });
     expect(cards).toEqual([]);
     expect(await call("notes", "custom_api_call", RAW_POST)).toMatchObject({ ok: false });
-    expect(await call("notes", "custom_api_call", { url: "/v1/things" })).toMatchObject({ ok: false });
+    expect(await call("notes", "custom_api_call", { path: "/v1/things" })).toMatchObject({ ok: false });
     expect(cards.map((card) => card.appAction)).toEqual([{ app: "Notes", action: "Make a change", target: "/v1/things" }, expect.objectContaining({ app: "Notes" })]);
     expect(ran()).toEqual(["notes/delete_note", "notes/custom_api_call"]);
   });
 
-  it("a mail waits also at Full access, and also when the bot's sends are allowed", async () => {
-    for (const bot of [{}, { outbound: { policy: "allow" as const, dailyCap: 5 } }]) {
+  it("a mail waits also at Full access, unless the person lets the bot send on its own and turned reviewing off", async () => {
+    const mail = { receiver: ["a@example.com"], subject: "Hi", body: "Hello" }, outbound = { policy: "allow" as const, dailyCap: 5 };
+    const free = world({ bot: { outbound, emailReview: false }, full: true, person: () => "deny" });
+    expect(await free.call("gmail", "gmail_send_email", mail)).toMatchObject({ ok: true });
+    expect(await free.call("gmail", "custom_api_call", { method: "POST", path: "/gmail/v1/users/me/messages/send" })).toMatchObject({ ok: false });
+    expect(free.cards).toHaveLength(1);
+    for (const bot of [{}, { outbound, emailReview: true }]) {
       const { call, cards, ran } = world({ bot, full: true, person: () => "deny" });
-      expect(await call("gmail", "gmail_send_email", { receiver: ["a@example.com"], subject: "Hi", body: "Hello" })).toMatchObject({ ok: false });
-      expect(await call("gmail", "custom_api_call", { method: "POST", url: "/gmail/v1/users/me/messages/send" })).toMatchObject({ ok: false });
+      expect(await call("gmail", "gmail_send_email", mail)).toMatchObject({ ok: false });
+      expect(await call("gmail", "custom_api_call", { method: "POST", path: "/gmail/v1/users/me/messages/send" })).toMatchObject({ ok: false });
       expect(cards).toHaveLength(2);
       expect(ran()).toEqual([]);
     }
+  });
+
+  it("a saved draft shows the text that goes out, and can't be read past the bot's limits", async () => {
+    const draft = { id: "d1", message: { payload: { mimeType: "text/plain", headers: [{ name: "To", value: "a@example.com" }, { name: "Subject", value: "Plan" }], body: { data: Buffer.from("See you there").toString("base64url") } } } };
+    const answer = (): AppRunResult => ({ ok: true, output: draft, files: [] });
+    const { call, cards, ran } = world({ full: true, person: () => "deny", answer });
+    expect(await call("gmail", "gmail_send_draft", { draft_id: "d1" })).toMatchObject({ ok: false });
+    expect(cards).toEqual([expect.objectContaining({ title: "Send this email?", email: { app: "Gmail", to: ["a@example.com"], subject: "Plan", body: "See you there", draft: true } })]);
+    expect(ran()).toEqual(["gmail/gmail_get_draft"]);
+    const limited = world({ full: true, person: () => "deny", answer, bot: { connectorTools: { gmail: { tools: ["gmail_send_draft"] } } } });
+    await limited.call("gmail", "gmail_send_draft", { draft_id: "d1" });
+    expect(limited.cards).toHaveLength(1);
+    expect(limited.ran()).toEqual([]);
+  });
+
+  it("the text the person changed on the card is what goes out", async () => {
+    const { call, apps } = world({ full: true, person: () => ({ body: "Changed" }) });
+    expect(await call("gmail", "gmail_send_email", { receiver: ["a@example.com"], subject: "Hi", body: "Hello" })).toMatchObject({ ok: true });
+    expect(apps.ran.map((run) => run.input)).toEqual([{ receiver: ["a@example.com"], subject: "Hi", body: "Changed" }]);
+  });
+
+  it("a send whose name doesn't say so waits for the person too", async () => {
+    const { call, cards } = world({ full: true, bot: { outbound: { policy: "ask", dailyCap: 5 } }, person: () => "deny" });
+    expect(await call("phone", "makePhoneCall", { to: "+1" })).toMatchObject({ ok: false });
+    expect(cards.map((card) => card.title)).toEqual(["Send on your behalf?"]);
   });
 
   it("a message counts against the day's limit at Full access and asks below it", async () => {
@@ -232,18 +262,11 @@ describe("raw calls", () => {
     expect(ran()).toEqual([]);
   });
 
-  it("only read in an app that takes payments", async () => {
+  it.each(["shop", "till"])("only read in an app that takes payments, by its kind or by what its actions do: %s", async (shop) => {
     const { call, ran } = world({ full: true });
-    expect(await call("shop", "custom_api_call", RAW_GET)).toMatchObject({ ok: true });
-    expect(text(await call("shop", "custom_api_call", RAW_POST))).toContain("takes payments");
-    expect(ran()).toEqual(["shop/custom_api_call"]);
-  });
-
-  it.each(["https://evil.example/x", "//evil.example/x", "/\\evil.example", "v1/things", ""])("take only a path of the app's own address, not %j", async (url) => {
-    const { call, ran } = world({ full: true });
-    expect(text(await call("notes", "custom_api_call", { method: "GET", url }))).toContain('single "/"');
-    expect(text(await call("notes", "custom_api_call", { method: "GET", url: { url } }))).toContain('single "/"');
-    expect(ran()).toEqual([]);
+    expect(await call(shop, "custom_api_call", RAW_GET)).toMatchObject({ ok: true });
+    expect(text(await call(shop, "custom_api_call", RAW_POST))).toContain("takes payments");
+    expect(ran()).toEqual([`${shop}/custom_api_call`]);
   });
 });
 
@@ -284,9 +307,8 @@ describe("Gmail drafts", () => {
     expect(ran()).toHaveLength(2);
   });
 
-  it("the other ways to write a draft lead to the one that names its thread", async () => {
+  it("a send that would save a draft leads to the action that names its thread", async () => {
     const { call, ran } = world({ full: true });
-    expect(text(await call("gmail", "create_draft_reply", { message_id: "m1" }))).toContain("gmail_create_draft");
     expect(text(await call("gmail", "gmail_send_email", { draft: true, in_reply_to: "m1" }))).toContain("gmail_create_draft");
     expect(ran()).toEqual([]);
   });
@@ -378,12 +400,18 @@ describe("a mail sent after its card, without a turn", () => {
   });
 
   it("is unknown after the start, whatever went wrong, and never tried again", async () => {
-    for (const answer of [(): AppRunResult => ({ ok: false, why: "signed-out", message: "expired", status: 401 }), (): AppRunResult => ({ ok: false, why: "unknown", message: "timed out" }), (): AppRunResult => { throw new Error("process killed"); }]) {
+    for (const answer of [(): AppRunResult => ({ ok: false, why: "unknown", message: "timed out" }), (): AppRunResult => { throw new Error("process killed"); }]) {
       const given = world({ answer });
       expect(await send(given)).toMatchObject({ outcome: "unknown" });
       expect(given.ran()).toHaveLength(1);
     }
-    expect(await send(world({ answer: () => ({ ok: false, why: "not-started", message: "no package" }) }))).toMatchObject({ outcome: "failed" });
+  });
+
+  it("failed when the app can't have sent it: nothing started, input nobody took, or a plain no", async () => {
+    for (const answer of [{ why: "not-started" }, { why: "wrong-input" }, { why: "wrong-input", status: 400 }, { why: "not-allowed", status: 403 }, { why: "signed-out", status: 401 }] as const) {
+      expect(await send(world({ answer: () => ({ ok: false, message: "no", ...answer }) }))).toMatchObject({ outcome: "failed" });
+    }
+    for (const status of [408, 409, 500]) expect(await send(world({ answer: () => ({ ok: false, why: "unknown", message: "no", status }) }))).toMatchObject({ outcome: "unknown" });
   });
 });
 

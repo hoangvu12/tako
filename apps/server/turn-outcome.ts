@@ -109,7 +109,7 @@ export function outwardActions(rows: readonly Message[]): string[] {
     const tool = row.tool!;
     if (tool.ok === false) continue;
     const used = usedAppAction(tool.name, tool.input);
-    if (used) { if (isOutboundTool(appActionWords(used).join("_"))) add(usedActionName(used)); continue; }
+    if (used) { if (isOutboundTool(appActionWords(used).join(" "))) add(usedActionName(used)); continue; }
     if (isOutboundTool(tool.name)) { add(tool.name); continue; }
     if (!SHELL_TOOL.test(tool.name)) continue;
     const command = [tool.input, tool.summary].filter((text): text is string => typeof text === "string").join("\n");

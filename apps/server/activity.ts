@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../../packages/shared/agents-tool-names.ts";
 import { appActionWords, isConnectedAppsServer, usedActionNamed, usedAppAction } from "../../packages/shared/own-apps.ts";
+import { builtInCatalog } from "./app-actions/catalog.ts";
 import { bridgedCallName } from "./agents-bridge-names.ts";
 import { readDecisions, type DecisionKind, type DecisionRow } from "./decision-log.ts";
 import { statusCallText } from "./harness/status-calls.ts";
@@ -11,22 +12,8 @@ import type { ActivityOutcome, ActivityRow } from "../../packages/shared/activit
 
 export type { ActivityOutcome, ActivityRow };
 
-/** App ids whose display name is not just a capitalised word. */
-const TOOLKIT_NAMES: Record<string, string> = {
-  GMAIL: "Gmail",
-  GITHUB: "GitHub",
-  GOOGLESHEETS: "Google Sheets",
-  GOOGLECALENDAR: "Google Calendar",
-  GOOGLEDRIVE: "Google Drive",
-  GOOGLEDOCS: "Google Docs",
-  HUBSPOT: "HubSpot",
-  HIGHLEVEL: "HighLevel",
-  LINKEDIN: "LinkedIn",
-  YOUTUBE: "YouTube",
-  TWITTER: "X",
-  WHATSAPP: "WhatsApp",
-  ONEDRIVE: "OneDrive",
-};
+/** Apps named otherwise than in the list, or no longer in it. */
+const OTHER_APP_NAMES: Record<string, string> = { twitter: "X", highlevel: "HighLevel", youtube: "YouTube", onedrive: "OneDrive" };
 
 const BUILTIN_LABELS: Record<string, string> = {
   Bash: "Ran a command",
@@ -57,8 +44,9 @@ function humanize(raw: string): string {
   return spaced ? spaced[0].toUpperCase() + spaced.slice(1) : raw;
 }
 
-export function toolkitName(slug: string): string {
-  return TOOLKIT_NAMES[slug] ?? slug[0] + slug.slice(1).toLowerCase();
+export function toolkitName(app: string): string {
+  const id = app.toLowerCase();
+  return OTHER_APP_NAMES[id] ?? builtInCatalog().apps.find((one) => one.id === id)?.label ?? id.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 /** A saved chat may name an app's action APP_ACTION_WORDS, all upper case. */
@@ -112,7 +100,7 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
   if (builtin) return { app: null, label: builtin };
 
   const used = usedAppAction(name, input) ?? usedActionNamed(name);
-  if (used) return { app: toolkitName(used.app.toUpperCase()), label: humanize(appActionWords(used).join("_")) };
+  if (used) return { app: toolkitName(used.app), label: humanize(appActionWords(used).join("_")) };
 
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");

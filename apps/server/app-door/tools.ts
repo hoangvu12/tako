@@ -90,7 +90,11 @@ export function createAppTools(deps: AppToolsDeps) {
       const choices = await door.choices(turn, requestOf(args), field, word(args.search) || undefined);
       return typeof choices === "string" ? refused(choices) : said(recordsText(app.label, JSON.stringify(choices)));
     }
-    return said(JSON.stringify({ app: id, action: name, about: action.about || action.label, effect: action.raw ? "depends on the method" : action.effect, input: await actions.describe(id, name) }));
+    try {
+      return said(JSON.stringify({ app: id, action: name, about: action.about || action.label, effect: action.raw ? "depends on the method" : action.effect, input: await actions.describe(id, name) }));
+    } catch (error) {
+      return refused(`${app.label}'s actions couldn't be read: ${(error as Error).message}`);
+    }
   }
 
   function requestOf(args: Args): AppRequest {

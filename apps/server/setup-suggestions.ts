@@ -4,6 +4,7 @@
 // letter key always picks a job the person could read. Without anything to go on the fixed answers (initial-greeting.ts)
 // show; when no one can write them, the card keeps what it shows.
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
+import { toolkitName } from "./activity.ts";
 import type { AppConfig } from "./config.ts";
 import type { ProviderAdapter } from "./contracts.ts";
 import { hasSetupChoices, setupChoices } from "./initial-greeting.ts";
@@ -95,9 +96,6 @@ export function setupSuggestionPrompt(facts: SuggestionFacts): string {
     `Reply with only a JSON array of 5 short strings (3 to 5 words each) written in ${language}, on one line. Do not wrap it in \`\`\` marks: start with [ and end with ].`,
   ].join("\n") + "\n";
 }
-
-const appLabel = (slug: string) => ({ googlecalendar: "Google Calendar", googlesheets: "Google Sheets", github: "GitHub", hubspot: "HubSpot" } as Record<string, string>)[slug]
-  ?? slug.split(/[-_]+/).map((part) => part ? part[0]!.toUpperCase() + part.slice(1) : part).join(" ");
 
 const COUNT = 5;
 const MIN_COUNT = 3;
@@ -423,7 +421,7 @@ export function setupSuggestionsFor(host: SetupSuggestionsHost) {
     apps: (bot) => {
       if (!host.engine(bot)?.appsMcp || bot.composio === false || !host.apps.available()) return null;
       const allowed = bot.connectorTools ? new Set(Object.keys(bot.connectorTools)) : null;
-      const named = (found: readonly string[]) => found.filter((slug) => !allowed || allowed.has(slug)).map((slug) => appLabel(slug));
+      const named = (found: readonly string[]) => found.filter((slug) => !allowed || allowed.has(slug)).map((slug) => toolkitName(slug));
       const now = slugs();
       return "later" in now ? { known: [], later: now.later.then(named) } : { known: named(now.known) };
     },

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
-import type { AppRun, AppRunResult } from "../app-actions/contract.ts";
+import { PLAIN_APP_TOOLS } from "../../../packages/shared/own-apps.ts";
+import type { AppActions, AppRun, AppRunResult } from "../app-actions/contract.ts";
+import { createAppActions } from "../app-actions/service.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { signedOutApps } from "../host/routine-auth.ts";
 import type { Message } from "../store.ts";
@@ -10,9 +12,9 @@ import { createConnectCards } from "./connect-cards.ts";
 import { createAppDoor, type DoorBot } from "./door.ts";
 import { createAppTools } from "./tools.ts";
 
-function world({ bot: given = {}, accounts = [], answer, confined = false }: { bot?: Partial<DoorBot>; accounts?: ConnectedAccount[]; answer?: (run: AppRun) => AppRunResult; confined?: boolean } = {}) {
+function world({ bot: given = {}, accounts = [], answer, confined = false, actions }: { bot?: Partial<DoorBot>; accounts?: ConnectedAccount[]; answer?: (run: AppRun) => AppRunResult; confined?: boolean; actions?: AppActions } = {}) {
   const bot = { id: "b1", name: "Scout", color: "green", ...given } as DoorBot;
-  const apps = appsForTests(answer), home = accountsForTests(accounts);
+  const apps = { ...appsForTests(answer), ...(actions ? { actions } : {}) }, home = accountsForTests(accounts);
   const messages: Message[] = [], decisions: Omit<DecisionRow, "at">[] = [], resumed: string[] = [];
   const store = {
     appendMessage: (_thread: string, message: object) => { const row = { ...message, id: `m${messages.length + 1}`, at: 1 } as Message; messages.push(row); return row; },
@@ -47,6 +49,11 @@ describe("the tools a bot is offered", () => {
     expect(reader).toContain("gmail.search_emails");
     expect(reader).not.toContain("gmail.create_draft");
     expect(reader).not.toContain("gmail.send_email");
+  });
+
+  it("all exist in the list Tako comes with", async () => {
+    const real = world({ accounts: [account("c1", "googlecalendar"), account("g1", "gmail")], actions: createAppActions({ dataDir: "" }) });
+    expect((await real.names("dotted")).slice(OWN.length)).toEqual([...PLAIN_APP_TOOLS]);
   });
 });
 

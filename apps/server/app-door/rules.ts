@@ -1,5 +1,6 @@
-import { changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { buysWithApp, changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import type { ConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
+import type { AppActionListing } from "../../../packages/shared/connected-apps.ts";
 import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
 
 export interface AppBot {
@@ -16,6 +17,13 @@ export interface AppRefusal {
   text: string;
 }
 
+export interface LimitedApp {
+  id: string;
+  label: string;
+  categories: readonly string[];
+  actions: readonly AppActionListing[];
+}
+
 const own = <T>(record: Record<string, T>, key: string): T | undefined => Object.hasOwn(record, key) ? record[key] : undefined;
 const limited = (bot: AppBot): boolean => bot.connectorScopes !== undefined || bot.connectorTools !== undefined;
 
@@ -29,7 +37,7 @@ export function appRefusal(bot: AppBot, app: { id: string; label: string }): App
 }
 
 /** Whether the bot may make this call, by its own limits and by what a raw call may do. */
-export function appCallRefusal(bot: AppBot, call: AppCall, app: { id: string; label: string; categories: readonly string[] }): AppRefusal | null {
+export function appCallRefusal(bot: AppBot, call: AppCall, app: LimitedApp): AppRefusal | null {
   const refused = appRefusal(bot, app);
   if (refused) return refused;
   if (call.app.raw) return rawRefusal(bot, call, app);
@@ -43,17 +51,14 @@ export function appCallRefusal(bot: AppBot, call: AppCall, app: { id: string; la
   return null;
 }
 
-const TAKES_PAYMENTS = /payment|commerce/i;
+const takesPayments = (call: AppCall, app: LimitedApp): boolean =>
+  app.categories.some((category) => /payment|commerce/i.test(category))
+  || app.actions.some(({ name: action, label, effect, raw }) => buysWithApp({ ...call, app: { ...call.app, action, label, effect, raw } }));
 
-function rawRefusal(bot: AppBot, call: AppCall, app: { id: string; label: string; categories: readonly string[] }): AppRefusal | null {
+function rawRefusal(bot: AppBot, call: AppCall, app: LimitedApp): AppRefusal | null {
   if (limited(bot)) return { rule: `raw:${app.id}:limited`, text: `A direct API call can't be checked against ${bot.name}'s limits. Use one of ${app.label}'s own actions.` };
-  if (changesApp(call) && app.categories.some((category) => TAKES_PAYMENTS.test(category))) {
+  if (changesApp(call) && takesPayments(call, app)) {
     return { rule: `raw:${app.id}:payments`, text: `${app.label} takes payments, so a direct API call may only read there. Use one of its own actions.` };
-  }
-  const input = call.arguments && typeof call.arguments === "object" ? call.arguments as Record<string, unknown> : {};
-  const url = input.url && typeof input.url === "object" ? (input.url as { url?: unknown }).url : input.url;
-  if (typeof url !== "string" || !/^\/(?![/\\])/.test(url)) {
-    return { rule: `raw:${app.id}:address`, text: `Give the path of ${app.label}'s API, starting with a single "/". Tako adds the address and the sign-in.` };
   }
   return null;
 }

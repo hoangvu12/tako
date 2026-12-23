@@ -28,6 +28,18 @@ export function buysWithApp(call: AppCall): boolean {
   return !call.app.raw && changesApp(call) && named(call, isPurchaseTool);
 }
 
+const REACHES_PEOPLE = /(?:^|_)(?:resend|notify)(?:_|$)|(?:^|_)(?:create|add|new|make|start|launch|schedule)_(?:\w+_)?(?:sms|campaigns?|newsletters?|announcements?|status_update|(?:phone|outbound|agent)_calls?|calls?$|call_agent)(?:_|$)|(?:^|_)make_(?:\w+_)?call(?:_|$)/;
+/** Sends whose own words don't say so. */
+const ALSO_SENDS: ReadonlySet<string> = new Set([
+  "mastodon/create_status", "mastodon/schedule_status", "typefully/typefully_schedule_draft", "kapso/request_user_location", "pinterest/createPinFromMedia", "discord/discord_create_thread", "heartbeat/heartbeat_create_thread", "github/create_pull_request_review", "github/add_collaborator",
+  "asana/add_user_to_workspace",
+]);
+
+function reachesPeople(name: string): boolean {
+  const words = name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  return REACHES_PEOPLE.test(words) && !/(?:^|_)drafts?(?:_|$)/.test(words);
+}
+
 function invitesPeople(call: AppCall): boolean {
   const { attendees } = inputOf(call);
   return Array.isArray(attendees) ? attendees.length > 0 : typeof attendees === "string" && attendees.trim() !== "";
@@ -37,5 +49,5 @@ function invitesPeople(call: AppCall): boolean {
 export function sendsWithApp(call: AppCall): boolean {
   if (!changesApp(call)) return false;
   if (appMailOf(call)) return true;
-  return !call.app.raw && (buysWithApp(call) || invitesPeople(call) || named(call, isOutboundTool));
+  return !call.app.raw && (buysWithApp(call) || invitesPeople(call) || named(call, isOutboundTool) || named(call, reachesPeople) || ALSO_SENDS.has(call.slug));
 }

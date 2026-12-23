@@ -1,5 +1,4 @@
 import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
-import { appMailOf } from "../../packages/shared/app-mail.ts";
 import { DECLINED_BEFORE, declinedBefore, sendKey } from "../../packages/shared/declined-sends.ts";
 
 import { gmailDraftIdOf, editedEmailArguments, editedEmailReview, mailOf, type EmailEdits, type EmailFile, type EmailReview } from "../../packages/shared/email-review.ts";
@@ -54,7 +53,7 @@ export const APP_PURCHASE_REFUSAL = "Takodachi did not do this: it buys, books, 
 type Sending = { kind: "purchase" } | { kind: "email"; review: EmailReview | null } | { kind: "email-with-other-calls" } | { kind: "message"; message: MessageReview } | { kind: "send" };
 
 function sendingOf(calls: ConnectorCall[], nonSendingCalls = 0): Sending {
-  const mail = calls.map((call) => call.app ? appMailOf(call) : mailOf(call)).find((one) => one !== null);
+  const mail = calls.map(mailOf).find((one) => one !== null);
   if (mail) return calls.length + nonSendingCalls > 1 ? { kind: "email-with-other-calls" } : { kind: "email", review: mail.review };
   if (calls.some((call) => call.app ? buysWithApp(call as AppCall) : isPurchaseTool(call.slug))) return { kind: "purchase" };
   const message = messageReviewOf(calls);
