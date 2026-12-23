@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 import type { ModelCatalog } from "../contracts.ts";
 import { userHome } from "../env-path.ts";
-import { conversationLanguage, serverLine } from "../server-lines.ts";
+import { translatedLine, type AppLine } from "../host/app-line.ts";
+import { conversationLanguage } from "../server-lines.ts";
 import { topLevelJsonMember } from "../setup-import.ts";
 
 /** The account config of a very long project history: too large to scan on the server's thread for this list. */
@@ -116,7 +117,7 @@ export function modelSwapNotice(
   picked: string | null | undefined,
   frame: { parent_tool_use_id?: unknown; message?: { model?: unknown } },
   catalog: ModelCatalog,
-): string | null {
+): AppLine | null {
   const answered = frame.message?.model;
   if (frame.parent_tool_use_id || !otherModelAnswered(picked, answered)) return null;
   const said = told.get(session) ?? new Set<string>();
@@ -126,5 +127,5 @@ export function modelSwapNotice(
   said.add(pair);
   const option = (id: string) => catalog.options.find((candidate) => claudeModelKey(candidate.id) === claudeModelKey(id));
   const names = { picked: option(picked!)?.label ?? picked!, answered: option(answered)?.label ?? answered };
-  return serverLine(conversationLanguage(threadId), option(picked!)?.orgBlocked ? "server.model.orgBlockedAnswered" : "server.model.otherAnswered", names);
+  return translatedLine({ kind: "ai", state: "answered-instead", name: names.answered }, conversationLanguage(threadId), option(picked!)?.orgBlocked ? "server.model.orgBlockedAnswered" : "server.model.otherAnswered", names);
 }
