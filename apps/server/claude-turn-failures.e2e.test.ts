@@ -82,7 +82,7 @@ async function launch() {
     play(pesto.id, "usage-limit", weekly(Math.floor(Date.now() / 1000) + 3 * 86_400));
     await send();
     const call = await agentTools(threadId, chief.id);
-    const handed = await call("coordinate_bots", { bot_ids: [pesto.id], message: "Draft the launch note.", request_key: "launch-note" });
+    const handed = await call("coordinate_bots", { title: "Work", bot_ids: [pesto.id], message: "Draft the launch note.", request_key: "launch-note" });
     expect(JSON.stringify(handed)).not.toContain('"isError":true');
     const before = told(threadId, chief.id);
     play(`${threadId}:${chief.id}`, "happy");
@@ -126,7 +126,7 @@ it("tells a Chief whose teammate is past its weekly limit which limit it is and 
     const pesto = (await control(["new-bot", "--name", "Pesto", "--section", "Ops"])).bot;
     const resumed = await handOff(chief.activeTaskId, chief, pesto, () => control(["send", "--bot", chief.id, "--text", "Have Pesto draft the launch note."]));
     const work = readHandoffs(dataDir).find((node) => node.botId === pesto.id)!;
-    expect(resumed).toContain(`@Pesto failed assignment ${work.id}. Read it with assignment_status`);
+    expect(resumed).toContain(`@Pesto failed job ${work.id}. Read it with assignment_status`);
     const report = `${work.outcomeDetail ?? ""}\n${work.result}`;
     expect(report).toMatch(LIMIT_WITH_RESET);
     expect(report).not.toMatch(/\bquota\b|stop_sequence|update_required/);

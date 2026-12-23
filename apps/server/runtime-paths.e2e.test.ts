@@ -15,9 +15,9 @@ import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SETTLED = ". Read it with assignment_status";
-const REPORT_FROM_PEER = "[From @Peer (bot) · report on assignment";
+const REPORT_FROM_PEER = "[From @Peer (bot) · report on job";
 const ROUTINE_TURN = "Execute this routine now";
-const TEAMMATES_CUT = "A restart cut these teammates' turns";
+const TEAMMATES_CUT = "A restart cut these bots' turns";
 const TOKEN = "runtime-paths-external-fixture-token-0123456789abcdef";
 
 const jsonl = (path: string): any[] => existsSync(path)
@@ -72,6 +72,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     const told = (record: any): string => `${record?.system ?? ""}\n${JSON.stringify(record?.prompt ?? "")}`;
     const read = (record: any): string => (record?.reads ?? []).join("\n");
     const messages = async (threadId: string): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=300`)).body.messages ?? [];
+    const jobStates = async (threadId: string) => (await messages(threadId)).filter((message) => message.botJob?.side === "asked").map((message) => message.botJob.state);
     const bot = async (botId: string) => (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: any) => candidate.id === botId);
     const runState = async (runId: string) => (await api("GET", "/api/routines")).body.runs.find((run: any) => run.id === runId);
     const startRoutine = async (name: string, prompt: string) => {
@@ -113,7 +114,7 @@ async function scenario(test: (f: any) => Promise<void>) {
       }, { timeout: 30_000 }).toBe(true);
     };
     try {
-      await test({ api, owner, peer, dataDir, script, say, rows, raw, roots, children, turns, turn, own, told, read, messages, bot, runState, startRoutine,
+      await test({ api, owner, peer, dataDir, script, say, rows, raw, roots, children, turns, turn, own, told, read, messages, jobStates, bot, runState, startRoutine,
         tokenOf, gate, open, ready, awaitReady, settle, restart });
     } catch (error) {
       const names: Record<string, string> = { [owner.id]: "Owner", [peer.id]: "Peer" };
@@ -137,7 +138,7 @@ async function scenario(test: (f: any) => Promise<void>) {
 it("R1 a routine run coordinates a teammate, waits, and completes through a routine resume turn", () => scenario(async (f) => {
   const brief = "R1-BRIEF: produce the fixture report and give the row count.";
   f.script(f.owner.id,
-    { key: "O0", match: ["R1-ROUTINE"], steps: [{ arguments: { bot_ids: [f.peer.id], message: brief, reason: "nightly check" } }], reply: "O0: handed to Peer." },
+    { key: "O0", match: ["R1-ROUTINE"], steps: [{ arguments: { title: "Nightly check", bot_ids: [f.peer.id], message: brief } }], reply: "O0: handed to Peer." },
     { key: "O1", match: [SETTLED], reply: "R1-FINAL: the fixture report has 42 rows." });
   f.script(f.peer.id, { key: "P1", match: ["R1-BRIEF"], gateFile: f.gate("r1-peer"), readyFile: f.ready("r1-peer"), reply: "R1-RESULT: 42 rows." });
   const { routine, run } = await f.startRoutine("R1 report", "R1-ROUTINE: have Peer produce the fixture report, then summarise it.");
@@ -170,8 +171,8 @@ it("R1 a routine run coordinates a teammate, waits, and completes through a rout
   await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("completed");
   expect(f.children()).toHaveLength(1);
   expect(f.children()[0]).toMatchObject({ status: "completed", mode: "work", reply: "resume", botId: f.peer.id, text: brief });
-  expect((await f.messages(run.threadId)).filter((message: any) => message.tool?.name === "Peer replied")).toHaveLength(1);
-  expect((await f.messages(run.threadId)).find((message: any) => message.tool?.name === "Sent to Peer")?.tool?.output).toBe("nightly check");
+  expect(await f.jobStates(run.threadId)).toEqual(["replied"]);
+  expect((await f.messages(run.threadId)).find((message: any) => message.botJob)?.botJob.title).toBe("Nightly check");
 }), hostTimeout(120_000));
 
 it("R3 a consultation reaches a teammate without waiting, and the asker is woken to read the answer", () => scenario(async (f) => {
@@ -186,7 +187,7 @@ it("R3 a consultation reaches a teammate without waiting, and the asker is woken
   const token = await f.tokenOf(job);
 
   const started = Date.now();
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: question, consult: true }, token);
+  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: question, consult: true }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(Date.now() - started).toBeLessThan(5_000);
   expect(asked.body.deprecation).toBeUndefined();
@@ -204,7 +205,7 @@ it("R3 a consultation reaches a teammate without waiting, and the asker is woken
   await expect.poll(() => f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed]), { timeout: 45_000 }).toEqual([["O0", false], ["O1", true]]);
   expect(f.read(f.turn("O1"))).toContain("R3-ANSWER: port 4242");
   await expect.poll(async () => (await f.messages(job)).some((message: any) => message.text === "R3-FINAL: it listens on 4242."), { timeout: 30_000 }).toBe(true);
-  expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Peer replied")).toHaveLength(1);
+  expect(await f.jobStates(job)).toEqual(["replied"]);
   await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("completed");
   expect(f.children()[0]).toMatchObject({ status: "completed", result: "R3-ANSWER: port 4242." });
 }), hostTimeout(120_000));
@@ -217,7 +218,7 @@ it("R3w a short wait returns the answer in the tool result, and the asker is not
   await f.awaitReady("r3w-owner");
   const token = await f.tokenOf(job);
 
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: "R3W-QUESTION: which port?", consult: true, mode: "wait" }, token);
+  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3W-QUESTION: which port?", consult: true, mode: "wait" }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: false, message: "Every teammate finished: each result is in results, and nothing more comes back for them.",
     results: [{ botId: f.peer.id, status: "completed", result: "R3W-ANSWER: port 4242." }] });
@@ -239,7 +240,7 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   await f.awaitReady("r3t-owner");
   const token = await f.tokenOf(job);
 
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token);
+  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: true, results: [{ botId: f.peer.id, status: expect.stringMatching(/^(queued|running)$/) }] });
   expect(asked.body.message).not.toContain("Every teammate finished");
@@ -248,10 +249,10 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   f.open("r3t-owner");
   f.open("r3t-peer");
   await expect.poll(() => f.turns(f.owner.id).map((record: any) => [record.planKey, record.resumed]), { timeout: 45_000 }).toEqual([["O0", false], ["O1", true]]);
-  expect(f.told(f.turn("O1"))).toContain(`finished assignment ${asked.body.results[0].id}${SETTLED}`);
+  expect(f.told(f.turn("O1"))).toContain(`finished job ${asked.body.results[0].id}${SETTLED}`);
 }), hostTimeout(120_000));
 
-it("R4 a one-way notice opens a notify child in the peer's own chat and never resumes the sender", () => scenario(async (f) => {
+it("R4 a one-way notice runs in the two bots' chat and never resumes the sender", () => scenario(async (f) => {
   const notice = "R4-NOTICE: own the release QA from here.";
   f.script(f.owner.id, { key: "O0", match: ["R4-SEND"], gateFile: f.gate("r4-owner"), readyFile: f.ready("r4-owner"), reply: "O0: Peer has the notice." });
   f.script(f.peer.id, { key: "P1", match: ["R4-NOTICE"], reply: "R4-DONE: release QA owned." });
@@ -260,17 +261,14 @@ it("R4 a one-way notice opens a notify child in the peer's own chat and never re
   await f.awaitReady("r4-owner");
   const token = await f.tokenOf(job);
 
-  const sent = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: notice, thread: "new", reply: "none" }, token);
+  const sent = await f.api("POST", "/api/internal/coordinate-bots", { title: "QA", botIds: [f.peer.id], message: notice, reply: "none" }, token);
   expect(sent.status, JSON.stringify(sent.body)).toBe(200);
   expect(sent.body.deprecation).toBeUndefined();
   expect(sent.body.message).toContain("Nothing comes back");
   const receipt = sent.body.receipts[0];
   expect(receipt).toMatchObject({ botId: f.peer.id, outcome: "started" });
-  expect(receipt.threadId).toEqual(expect.any(String));
-  // one chat per bot: even thread "new" lands in the peer's own chat
-  expect(receipt.threadId).toBe(f.peer.activeTaskId);
   await expect.poll(() => f.children().length, { timeout: 15_000 }).toBe(1);
-  expect(f.children()[0]).toMatchObject({ id: receipt.requestId, mode: "notify", reply: "none", threadId: receipt.threadId, text: expect.stringContaining(notice) });
+  expect(f.children()[0]).toMatchObject({ id: receipt.requestId, mode: "notify", reply: "none", text: expect.stringContaining(notice) });
 
   f.open("r4-owner");
   await expect.poll(() => f.turns(f.peer.id).map((record: any) => record.planKey), { timeout: 30_000 }).toEqual(["P1"]);
@@ -283,7 +281,6 @@ it("R4 a one-way notice opens a notify child in the peer's own chat and never re
   await expect.poll(async () => (await f.bot(f.owner.id)).busy, { timeout: 30_000 }).toBeFalsy();
   await f.settle(2_000);
   expect(f.turns(f.owner.id).map((record: any) => record.planKey)).toEqual(["O0"]);
-  expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Peer replied")).toHaveLength(0);
 }), hostTimeout(120_000));
 
 it("R5 an external runtime delegates, long-polls assignment_status for the settled child, and is never woken", () => scenario(async (f) => {
@@ -292,7 +289,7 @@ it("R5 an external runtime delegates, long-polls assignment_status for the settl
   const gateway = { id: f.owner.id, threadId: f.owner.activeTaskId };
   writeFileSync(join(f.dataDir, "external-runtimes.json"), JSON.stringify({ [gateway.id]: { token: TOKEN, threadId: gateway.threadId } }), { mode: 0o600 });
 
-  const handed = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: brief }, TOKEN);
+  const handed = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: brief }, TOKEN);
   expect(handed.status, JSON.stringify(handed.body)).toBe(200);
   expect(handed.body.rootId).toEqual(expect.any(String));
   expect(handed.body.message).toContain("assignment_status");
@@ -330,7 +327,7 @@ it("R5 an external runtime delegates, long-polls assignment_status for the settl
 it("R6 a restart while a routine's teammate runs reruns the teammate once and the run still completes", () => scenario(async (f) => {
   const brief = "R6-BRIEF: rebuild the search index and report the document count.";
   f.script(f.owner.id,
-    { key: "O0", match: ["R6-ROUTINE"], steps: [{ arguments: { bot_ids: [f.peer.id], message: brief } }], reply: "O0: handed to Peer." },
+    { key: "O0", match: ["R6-ROUTINE"], steps: [{ arguments: { title: "Work", bot_ids: [f.peer.id], message: brief } }], reply: "O0: handed to Peer." },
     { key: "O1", match: [SETTLED], reply: "R6-FINAL: the index holds 1200 documents." });
   // The same entry serves the cut turn and its rerun after the restart.
   f.script(f.peer.id, { key: "P1", match: ["R6-BRIEF"], repeat: true, gateFile: f.gate("r6-peer"), readyFile: f.ready("r6-peer"), reply: "R6-RESULT: 1200 documents." });

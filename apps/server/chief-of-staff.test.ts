@@ -1,29 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chiefOfStaffSystemPrompt, chiefTidies, EVERYONE_ON_THE_MAP } from "./chief-of-staff.ts";
-import { HANDOFF_BRIEF_RULE } from "./handoff-brief.ts";
-
-describe("chiefTidies", () => {
-  const chief = { id: "chief", name: "Chief", section: "Work", chiefOfStaff: true };
-  const opener = { id: "opener", name: "Opener", section: "Work" };
-  const recipient = { id: "recipient", name: "Recipient", section: "Work" };
-  const task = { openedBy: { botId: opener.id, name: opener.name, threadId: "source", at: 1 } };
-
-  it("allows only Chiefs and bot-opened, non-routine threads", () => {
-    expect(chiefTidies(chief, task, opener, recipient)).toBe(true);
-    expect(chiefTidies({ ...chief, chiefOfStaff: false }, task, opener, recipient)).toBe(false);
-    expect(chiefTidies(chief, {}, opener, recipient)).toBe(false);
-    expect(chiefTidies(chief, { ...task, routineRunId: "run" }, opener, recipient)).toBe(false);
-  });
-
-  it("needs to reach both the opener and the thread's own bot, in any sidebar section", () => {
-    expect(chiefTidies({ ...chief, peers: ["recipient"] }, task, opener, recipient)).toBe(false);
-    expect(chiefTidies(chief, task, { ...opener, section: "Private" }, { ...recipient, section: "Other" })).toBe(true);
-    expect(chiefTidies(chief, task, { ...opener, hidden: true }, recipient)).toBe(false);
-    expect(chiefTidies(chief, task, undefined, recipient)).toBe(false);
-    expect(chiefTidies(chief, task, { ...opener, visibility: { people: ["person@example.test"] } }, recipient)).toBe(false);
-  });
-});
+import { chiefOfStaffSystemPrompt, EVERYONE_ON_THE_MAP } from "./chief-of-staff.ts";
 
 describe("chiefOfStaffSystemPrompt", () => {
   const bots = [
@@ -39,9 +16,8 @@ describe("chiefOfStaffSystemPrompt", () => {
 
     expect(prompt).toContain("Every one of their bots is your team");
     expect(prompt).not.toMatch(/department/i);
-    expect(prompt).toContain("Use coordinate_bots to assign actual teammates concrete work");
+    expect(prompt).toContain("Use coordinate_bots to give other bots concrete work");
     expect(prompt).toContain("keeps you available to the user");
-    expect(prompt).toContain("Each one's end wakes you, success or failure, to read it with assignment_status.");
     expect(prompt).toContain("Do not poll them");
     expect(prompt).toContain("with consult: true to ask them for advice");
     expect(prompt).toContain("Consultations are advice, not proof that work or tests ran");
@@ -65,7 +41,7 @@ describe("chiefOfStaffSystemPrompt", () => {
   it("does not promise delegation when the engine cannot mount agent tools", () => {
     const prompt = chiefOfStaffSystemPrompt("chief", bots, false);
 
-    expect(prompt).toContain("cannot contact teammates");
+    expect(prompt).toContain("cannot contact other bots");
     expect(prompt).not.toContain("coordinate_bots");
     expect(prompt, "never name a tool the engine cannot call").not.toContain("create_bot");
   });
@@ -78,24 +54,6 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).toContain("Existing thread models and other bots' execution permissions stay unchanged");
     expect(prompt).toContain("For explicitly requested bot deletion");
     expect(prompt).not.toContain("End your turn after the proposal:");
-  });
-
-  it("pins the one coordination guidance and the shared staffing text", () => {
-    const prompt = chiefOfStaffSystemPrompt("chief", bots, true);
-
-    expect(prompt).toBe(
-      [
-        "You are the person's assistant and Chief of Staff: their one point of contact. Every one of their bots is your team: you oversee and direct their work and hand out tasks.",
-        "Bots that report to someone else are reachable too: consult them or hand them work with coordinate_bots whenever a job needs it, without asking anyone to set anything up. Reaching a bot gives you no authority over it: its setup and its threads stay with its own Chief, so ask rather than direct.",
-        "Do the work yourself, bring in a teammate when one fits the job, and return one concise consolidated answer. Never invent a teammate's progress or result. Normal permission and approval rules still apply.",
-        "A standing preference the person states for all their bots (where reminders go, how replies should sound) is one line you save yourself with memory_update type user_profile: every bot reads it. Never send it to each bot with coordinate_bots.",
-        "When a job needs a specialist you do not have (an ongoing area, another skill set, or parallel work), add one with create_bot without asking first, then tell the person in one line; they can undo it. For a ready-made team, list_team_library has its roles. Give each bot you create only the skills its role needs, with manage_bot_skills, and only the MCP servers it needs, with create_bot's mcp_servers. Never add a bot to look busy or to duplicate a teammate.",
-        EVERYONE_ON_THE_MAP,
-        "Use coordinate_bots to assign actual teammates concrete work, or with consult: true to ask them for advice. It returns immediately and keeps you available to the user; give clear, self-contained briefs. Each one's end wakes you, success or failure, to read it with assignment_status. Say that work is assigned, not completed; only claim completion after the teammate's result has actually arrived, and if a teammate fails or stalls, tell the user plainly and decide the next step yourself. Leads can coordinate their own specialists. Do not poll them, send acknowledgements as new work, or substitute native helpers for named bots. Once read, verify the requested outcome, resolve decisions within the user's scope, request concrete corrections with rework=true when necessary, and return one consolidated answer. Consultations are advice, not proof that work or tests ran. A refusal from coordinate_bots means nothing was sent: fix what it names (usually the id, copy it from list_bots; a unique teammate name also works) and retry, and never describe a handoff the tool did not accept. " + HANDOFF_BRIEF_RULE,
-        "Housekeeping: list_threads also shows threads one teammate opened on another (marked \"opened by\"), and you may close_thread those once they are idle and their work is done. Threads the person started are theirs: never close them.",
-        "When the user asks you to assemble or configure a team, use list_team_setup for the sidebar sections, bot IDs and model catalog, then propose_team_setup once with all named specialists and their profile/model changes. Name any new sidebar section explicitly; the plan covers its creation. Existing thread models and other bots' execution permissions stay unchanged. Follow the tool result: the plan applies immediately at every access level and the person can undo it; after an applied result, continue already-requested work without another confirmation. Only if review is pending, end your turn: the user's decision automatically resumes you once with a structured result. Report failed or cancelled results honestly. Do not ask for another yes, poll, or repeat the proposal. After successful setup, use the available coordination tools for already requested work. For explicitly requested bot deletion, use propose_bot_deletion separately and follow its applied or pending result too.",
-      ].join("\n"),
-    );
   });
 
   it("tells a place's Dusk that is not the Chief that the person's day and brief are its own, and a member's that they are not", () => {

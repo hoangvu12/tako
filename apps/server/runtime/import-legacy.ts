@@ -64,7 +64,7 @@ export function importLegacyHandoffs(store: RuntimeStore, file: string, now: num
         level: "ask", levelSource: "own",
         executions: n.status === "source" ? Math.max(1, n.executions) : n.executions, restarts: n.restarts,
         createdAt: n.createdAt, lastActivityAt: n.lastProgressAt ?? n.startedAt ?? n.createdAt,
-        result: n.result.slice(0, 12_000), rework: false, version: 1,
+        result: n.result.slice(0, 12_000), version: 1,
         ...(n.parentId ? { parentId: n.parentId } : {}),
         ...(n.startedAt !== undefined ? { startedAt: n.startedAt } : {}),
         ...(n.restart ? { restart: n.restart } : {}),
@@ -203,7 +203,7 @@ export function importLegacyDelegations(store: RuntimeStore, dataDir: string, no
           assignee: { botId: sourceBotId, destination: { kind: "standing_thread", threadId } },
           mode: "work", reply: external ? "poll" : "resume", brief: "", status: awaited ? "waiting" : "completed",
           level: "ask", levelSource: "own", executions: 1, restarts: 0, createdAt, startedAt: createdAt, lastActivityAt: now,
-          result: "", rework: false, version: 1,
+          result: "", version: 1,
           ...(awaited ? {} : { outcome: "done" as const, finishedAt: now, reportedAt: now }),
         };
         store.insert(root, { kind: "enqueued", at: now, detail: "queued: root, imported from delegations.json" });
@@ -226,7 +226,7 @@ export function importLegacyDelegations(store: RuntimeStore, dataDir: string, no
           assignee: { botId: item.toBotId, destination: { kind: item.targetThreadId ? "work_thread" : "standing_thread", threadId: targetThreadId } },
           mode: notify ? "notify" : "work", reply: notify ? "none" : poll ? "poll" : "resume", brief: clip(item.message, BRIEF_MAX),
           status: "queued", level: "ask", levelSource: "own", executions: 0, restarts: 0,
-          createdAt: item.queuedAt ?? now, lastActivityAt: now, result: "", rework: false, version: 1,
+          createdAt: item.queuedAt ?? now, lastActivityAt: now, result: "", version: 1,
           ...(item.approvalAlreadyGranted ? { approved: true } : {}),
         };
         store.insert(child, { kind: "enqueued", at: now, detail: `queued: imported from delegations.json${notify ? " (one-way)" : poll ? " (external)" : ""}` });
@@ -248,7 +248,7 @@ export function importLegacyDelegations(store: RuntimeStore, dataDir: string, no
           assignee: { botId: sourceBotId, destination: { kind: "standing_thread", threadId: receipt.sourceThreadId } },
           mode: "work", reply: "resume", brief: "", status: "completed", outcome: "done", level: "ask", levelSource: "own",
           executions: 1, restarts: 0, createdAt, startedAt: createdAt, lastActivityAt: finishedAt, finishedAt, reportedAt: finishedAt,
-          result: "", rework: false, version: 1,
+          result: "", version: 1,
         };
         store.insert(root, { kind: "enqueued", at: now, detail: "queued: root, imported from delegation-receipts.json" });
         store.update(root, { kind: "started", at: now, detail: `running: turn 1 (host), level ${root.level}` });
@@ -266,7 +266,7 @@ export function importLegacyDelegations(store: RuntimeStore, dataDir: string, no
         ...(receipt.status === "done" ? {} : { outcomeDetail: `legacy receipt: ${receipt.status}` }),
         level: "ask", levelSource: "own", executions: ran ? 1 : 0, restarts: 0,
         createdAt: receipt.finishedAt, ...(ran ? { startedAt: receipt.finishedAt } : {}), lastActivityAt: receipt.finishedAt,
-        finishedAt: receipt.finishedAt, reportedAt: receipt.finishedAt, result: clip(receipt.result ?? "", BRIEF_MAX), rework: false, version: 1,
+        finishedAt: receipt.finishedAt, reportedAt: receipt.finishedAt, result: clip(receipt.result ?? "", BRIEF_MAX), version: 1,
       };
       store.insert(row, { kind: "enqueued", at: now, detail: "queued: imported from delegation-receipts.json" });
       if (ran) store.update(row, { kind: "started", at: now, detail: `running: imported turn 1, level ${row.level}` });

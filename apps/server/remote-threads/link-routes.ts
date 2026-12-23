@@ -39,7 +39,8 @@ export const registerRemoteThread = linkRoute("remote-thread-register",
   z.object({ registered: z.boolean() }));
 
 export const reportRemoteThread = linkRoute("remote-thread-report",
-  z.object({ threadId: z.string().min(1), parentThreadId: z.string().min(1), messageId: z.string().optional(), ok: z.boolean(), result: z.string() }),
+  z.object({ threadId: z.string().min(1), parentThreadId: z.string().min(1), messageId: z.string().optional(), ok: z.boolean(), result: z.string(),
+    stopped: z.boolean().optional() }),
   z.object({ delivered: z.boolean() }));
 
 export const remoteThreadStates = linkRoute("remote-thread-states",

@@ -14,6 +14,7 @@ export interface PersonStopDeps {
   /** Remembers that the person stopped the turn running in this thread, so it ends as their stop; `said`: the
    * streaming reply's words their app showed, where the kept words end. */
   markStopped(threadId: string, said?: string): void;
+  stopRunningJob(botId: string, threadId: string): boolean;
   /** Ends a goal running in this one-on-one chat, so the interrupted turn is its last. */
   stopGoal(threadId: string): void;
   /** Frees the thread within the Stop grace even if its engine never confirms the stop (turn-watchdog.ts stopRequested). */
@@ -48,6 +49,7 @@ export function createPersonStop(deps: PersonStopDeps) {
   const { store } = deps;
 
   async function stopThreadForPerson(botId: string, threadId: string, said?: string): Promise<void> {
+    if (deps.stopRunningJob(botId, threadId)) return;
     if (deps.cancelHeld?.(threadId) && !deps.working(botId, threadId)) return;
     const routines = deps.routines();
     const routine = routines?.activeBotRunForBot(botId);

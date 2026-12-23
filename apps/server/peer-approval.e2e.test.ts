@@ -75,7 +75,7 @@ it("preserves peer approval outcomes through real HTTP responses and sends no wo
     }, { timeout: 15_000 }).toBe(true);
     const handoffs = () => readHandoffs(dataDir);
     {
-      const pending = api("POST", "/api/internal/coordinate-bots", { botIds: [target.id], message: "Do not dispatch without approval", consult: true }, token, 403);
+      const pending = api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [target.id], message: "Do not dispatch without approval", consult: true }, token, 403);
       void pending.catch(() => {}); // retain the rejection for the awaited assertion below
       const approval = await card(from.threadId);
       expect(approval.card.tool).toBe("ask_bot");
@@ -89,7 +89,7 @@ it("preserves peer approval outcomes through real HTTP responses and sends no wo
       expect(handoffs().filter((node) => node.parentId)).toEqual([]);
       evidence.push({ operation: "coordinate-bots consult", outcome: "deny", result, card: settled.card });
     }
-    const unavailableAsk = api("POST", "/api/internal/coordinate-bots", { botIds: [target.id], message: "Check access again after approval", consult: true }, token, 409);
+    const unavailableAsk = api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [target.id], message: "Check access again after approval", consult: true }, token, 409);
     void unavailableAsk.catch(() => {});
     const unavailableCard = await card(from.threadId);
     await api("PATCH", `/api/bots/${target.id}`, { hidden: true, name: "Private renamed teammate" });
@@ -104,7 +104,7 @@ it("preserves peer approval outcomes through real HTTP responses and sends no wo
     evidence.push({ operation: "consult-after-visibility-revocation", result: unavailableResult, targetDispatched: false });
     await api("PATCH", `/api/bots/${target.id}`, { hidden: false, name: target.name });
 
-    const pendingDelegation = api("POST", "/api/internal/coordinate-bots", { botIds: [target.id], message: "Fixture delegation awaiting approval" }, token, 403);
+    const pendingDelegation = api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [target.id], message: "Fixture delegation awaiting approval" }, token, 403);
     void pendingDelegation.catch(() => {});
     const approval = await card(from.threadId);
     expect(approval.card.tool).toBe("delegate_bot");
@@ -131,7 +131,7 @@ it("preserves peer approval outcomes through real HTTP responses and sends no wo
     const outstanding = await api("GET", "/api/internal/assignment-status", undefined, token);
     expect(outstanding).toEqual({ outstanding: [] });
     const pendingBatch = api("POST", "/api/internal/coordinate-bots", {
-      botIds: [target.id, other.id], message: "Neither teammate should start", requestKey: "approval-fixture-batch",
+      title: "Work", botIds: [target.id, other.id], message: "Neither teammate should start", requestKey: "approval-fixture-batch",
     }, token, 403);
     void pendingBatch.catch(() => {});
     let cards: any[] = [];

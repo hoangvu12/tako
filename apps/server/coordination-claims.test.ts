@@ -182,11 +182,11 @@ describe("a conversation another bot claims", () => {
       fromBotId: outsider.id,
       fromThreadId: insider.threadId,
       botIds: [helper.id],
+      title: "Borrowed",
       message: "borrowing your thread",
       consult: true,
     });
     expect(throughPeerTask.status).toBe(403);
-    expect(str(throughPeerTask.body.error)).toMatch(/does not belong to sender|your own conversation|no longer exists/);
     expect((await messagesOf(helper.threadId)).some((m) => m.role === "user")).toBe(false);
   }, 40_000);
 });
@@ -197,7 +197,7 @@ describe("limits counted per turn on a bearer that outlives the turn", () => {
     const to = await makeBot("Turn Delegate", "Turn delegations");
     const token = await startTurn(from.id, from.threadId);
     const delegated = await asTurn(token, "POST", "/api/internal/coordinate-bots", {
-      botIds: [to.id], message: "Write the summary.",
+      botIds: [to.id], title: "Summary", message: "Write the summary.",
     });
     expect(delegated.status, JSON.stringify(delegated.body)).toBe(200);
     const receipts = Array.isArray(delegated.body.receipts) ? delegated.body.receipts : [];

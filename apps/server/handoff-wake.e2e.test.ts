@@ -20,7 +20,7 @@ it("starts a hand-off at once on a Cloud that just woke, with a dozen teammates 
     const [chief, teammate] = bots;
     await api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
-      [chief.id]: { steps: [{ arguments: { bot_ids: [teammate.id], message: "Fetch the setting" } }], reply: "Asked", resumeReply: "Have it" },
+      [chief.id]: { steps: [{ arguments: { title: "Work", bot_ids: [teammate.id], message: "Fetch the setting" } }], reply: "Asked", resumeReply: "Have it" },
       [teammate.id]: { reply: "Here it is" },
     }));
     // Nothing is due, so the tick has settled on its slowest pace.

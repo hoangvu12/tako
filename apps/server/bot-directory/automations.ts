@@ -6,7 +6,7 @@ import { DeviceLinkError, linkRoute, type LinkRoute } from "../device-link/route
 import type { RosterMember } from "../peer-roster.ts";
 import { setsScript } from "../routine-script.ts";
 import type { JsonValue } from "../schema.ts";
-import type { BotRecord, Store } from "../store.ts";
+import type { BotRecord } from "../store.ts";
 import { parseTriggerRequest, setsUpAutomations, triggerTarget, type AutomationsElsewhere, type ParsedTriggerRequest, type TriggerListing, type TriggerReach } from "../trigger-tools.ts";
 
 const DEADLINE_MS = 10_000;
@@ -31,7 +31,7 @@ export interface AutomationsHere {
 
 type Parsed = Extract<ParsedTriggerRequest, { ok: true }>;
 export interface ChangeServices {
-  store: Pick<Store, "workThread" | "createTask">;
+  mainThread(botId: string): string;
   kindOf(id: string): "schedule" | "webhook";
   chainRefusal(bot: BotRecord, proposal: Extract<Parsed, { kind: "schedule" }>["proposal"]): string | null;
   schedule(input: { botId: string; threadId: string; proposal: Extract<Parsed, { kind: "schedule" }>["proposal"] }): Promise<Record<string, unknown>>;
@@ -42,10 +42,8 @@ export function changeHere(services: ChangeServices): AutomationsHere["change"] 
   return async (bot, from, request) => {
     const parsed = parseTriggerRequest({ ...request, fromBotId: bot.id, fromThreadId: from.threadId, forBotId: undefined }, services.kindOf);
     if (!parsed.ok) return { status: 400, body: { error: parsed.error } };
-    const opened = { botId: from.botId, name: from.name, threadId: from.threadId, at: Date.now(), kind: "work" as const };
-    const task = services.store.workThread(bot.id, from.botId, from.threadId) ?? services.store.createTask(bot.id, `@${from.name} · work`, false, undefined, opened)!;
-    const { threadId, title } = task;
-    const where = { where: `in ${bot.name}'s chat "${title}"` };
+    const threadId = services.mainThread(bot.id);
+    const where = { where: `in ${bot.name}'s own chat` };
     const payload = "payload" in parsed && parsed.payload !== undefined ? { payload: parsed.payload } : {};
     try {
       if (parsed.kind === "webhook") return { status: 201, body: { ...services.webhook({ botId: bot.id, threadId, operation: parsed.operation, ...payload }), ...where } };

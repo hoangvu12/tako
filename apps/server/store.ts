@@ -1644,11 +1644,6 @@ export class Store {
     return this.bot(botId)?.tasks?.find((t) => t.threadId === threadId) ?? this.hosted?.bot(botId)?.tasks?.find((t) => t.threadId === threadId);
   }
 
-  workThread(botId: string, fromBotId: string, fromThreadId: string, also: (task: TaskRecord) => boolean = () => true): TaskRecord | undefined {
-    return this.tasks(botId).find((t) => t.openedBy?.kind === "work" && t.openedBy.botId === fromBotId &&
-      t.openedBy.threadId === fromThreadId && t.archivedAt === undefined && also(t));
-  }
-
   projectBotForTask(botId: string, threadId: string): BotRecord | null {
     const bot = this.bot(botId);
     const task = this.taskByThread(botId, threadId);

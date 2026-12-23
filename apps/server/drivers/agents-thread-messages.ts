@@ -21,7 +21,7 @@ const WORKER_THREAD_TOOLS = [
   },
   {
     name: READ_THREAD_TOOL,
-    description: "Read a thread you started (or one those started), or opened on a teammate on another device: its replies and steps with times, oldest first, 16,000 characters a page. Never answer from earlier messages or your prompt.",
+    description: "Read a thread you started (or one those started), on any device: its replies and steps with times, oldest first, 16,000 characters a page. Never answer from earlier messages or your prompt.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -35,7 +35,7 @@ const WORKER_THREAD_TOOLS = [
   },
   {
     name: STOP_THREAD_TOOL,
-    description: "Stop a thread you or your threads started, on any device; message_thread restarts it. Asked to stop a job they name, stop its thread first; a general stop, or a teammate hand-off (thread_id can't), takes all: true, which stops every thread and hand-off this chat started, and theirs.",
+    description: "Stop a thread you or your threads started, on any device; message_thread restarts it. Asked to stop a job they name, stop its thread first; one job you gave another bot is cancelled with assignment_control; a general stop takes all: true, which stops every thread and job this chat started, and theirs.",
     inputSchema: { type: "object", additionalProperties: false, properties: { thread_id: { type: "string", description: "From start_thread or list_threads." }, all: { type: "boolean" } } },
   },
 ].map((tool) => {

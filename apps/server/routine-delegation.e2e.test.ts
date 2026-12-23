@@ -7,7 +7,7 @@ import { readHandoffs } from "./testing/handoff-rows.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const SETTLED = ". Read it with assignment_status";
-const REPORT_FROM_PEER = "[From @Routine peer (bot) · report on assignment";
+const REPORT_FROM_PEER = "[From @Routine peer (bot) · report on job";
 
 describe("routine delegation through the isolated harness", () => {
   let fixture: VerificationServer;
@@ -45,6 +45,7 @@ describe("routine delegation through the isolated harness", () => {
   };
   const runState = async (id: string) => (await api("GET", "/api/routines")).runs.find((run: any) => run.id === id);
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
+  const jobStates = (transcript: any[]) => transcript.flatMap((message) => message.botJob?.state ?? []);
   const botState = async (botId: string) => (await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.id === botId);
   const rows = () => readHandoffs(fixture.info.dataDir);
   const peerWork = (threadId: string) => rows().find((node) => node.botId === peer.id && node.parentId && rows().find((root) => root.id === node.parentId)?.threadId === threadId);
@@ -63,7 +64,7 @@ describe("routine delegation through the isolated harness", () => {
     return await runState(run.id);
   };
   const delegate = async (threadId: string, outcome: "queued" | "started" = "started") => {
-    const result = await api("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Produce the fixture report." }, await token(threadId));
+    const result = await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(threadId));
     expect(result.receipts).toHaveLength(1);
     expect(result.receipts[0]).toMatchObject({ botId: peer.id, outcome, requestId: expect.any(String) });
     expect(result.message).toBe("Sent.");
@@ -109,8 +110,6 @@ describe("routine delegation through the isolated harness", () => {
     expect((await dump(peerThread)).systemPrompt).not.toContain("Execute this routine now. These instructions already run on a schedule");
     const run = await start();
     expect((await dump(run.threadId)).systemPrompt).toContain("Execute this routine now. These instructions already run on a schedule");
-    expect((await dump(run.threadId)).systemPrompt).toContain("use coordinate_bots for required handoffs");
-    expect((await dump(run.threadId)).systemPrompt).toContain("after an accepted hand-off, end this turn for automatic resumption");
     const { receipts } = await delegate(run.threadId, "queued");
     finish(run.threadId);
     await expect.poll(async () => (await runState(run.id))?.status, { timeout: 15_000 }).toBe("waiting");
@@ -118,17 +117,15 @@ describe("routine delegation through the isolated harness", () => {
     expect((await runState(run.id)).finishedAt).toBeUndefined();
     const work = await awaitPeerWork(run.threadId);
     expect(work).toMatchObject({ id: receipts[0].requestId, status: "queued", mode: "work", reply: "resume", text: "Produce the fixture report." });
-    expect(work.threadId).toBe(peerThread);
     expect(rows().find((node) => node.id === work.parentId)).toMatchObject({ threadId: run.threadId, botId: source.id, status: "waiting" });
     finish(peerThread);
     await dump(work.threadId);
     finish(work.threadId);
     await expect.poll(async () => (await runState(run.id))?.status, { timeout: 20_000 }).toBe("completed");
     const transcript = await messages(run.threadId);
-    expect(transcript.some((message) => message.tool?.name === "Routine peer replied" && message.from?.botId === peer.id)).toBe(true);
-    expect(transcript.some((message) => message.tool?.name?.startsWith("Resumed with Routine peer results"))).toBe(true);
+    expect(jobStates(transcript)).toEqual(["replied"]);
     const finished = await runState(run.id);
-    expect(finished.output).toContain(`assignment ${work.id}${SETTLED}`);
+    expect(finished.output).toContain(`job ${work.id}${SETTLED}`);
     expect((await dump(run.threadId)).systemPrompt).toContain("Execute this routine now. These instructions already run on a schedule");
     expect(peerWork(run.threadId)).toMatchObject({ status: "completed" });
     expect(rows().find((node) => node.id === work.parentId)?.status).toBe("completed");
@@ -139,7 +136,7 @@ describe("routine delegation through the isolated harness", () => {
     await api("PATCH", `/api/bots/${source.id}`, { approvePeerComms: true, approvalMode: "ask" });
     const run = await start();
     // The route asks the person before anything is queued, so the call stays open until the card is answered.
-    const pending = raw("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
+    const pending = raw("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
     await expect.poll(async () => (await messages(run.threadId)).some((message) => message.card?.tool === "delegate_bot"), { timeout: 15_000 }).toBe(true);
     const card = (await messages(run.threadId)).find((message) => message.card?.tool === "delegate_bot");
     expect(rows().map((node) => [Boolean(node.parentId), node.threadId])).toEqual([[false, run.threadId]]);
@@ -177,14 +174,11 @@ describe("routine delegation through the isolated harness", () => {
       await dump(task.threadId);
     }
     finish(work.threadId);
-    await expect.poll(async () => (await messages(run.threadId)).some(
-      (message) => message.tool?.name === "Routine peer replied" && message.from?.botId === peer.id,
-    ), { timeout: 15_000 }).toBe(true);
+    await expect.poll(async () => jobStates(await messages(run.threadId)), { timeout: 15_000 }).toEqual(["replied"]);
     await expect.poll(() => peerWork(run.threadId)?.status, { timeout: 15_000 }).toBe("completed");
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     expect((await runState(run.id)).status).toBe("waiting");
     expect(rows().find((node) => node.id === work.parentId)?.status).toBe("resume");
-    expect((await messages(run.threadId)).some((message) => message.tool?.name?.startsWith("Resumed with"))).toBe(false);
 
     if (resume === "raise") await api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: capacity + 1 } });
     else {
@@ -193,7 +187,6 @@ describe("routine delegation through the isolated harness", () => {
     }
     await expect.poll(async () => (await runState(run.id))?.status, { timeout: 15_000 }).toBe("completed");
     expect((await runState(run.id)).output).toContain(SETTLED);
-    expect((await messages(run.threadId)).some((message) => message.tool?.name?.startsWith("Resumed with Routine peer results"))).toBe(true);
     const bot = await botState(source.id);
     expect(occupiedThreads.map(threadId => bot.tasks.find((task: any) => task.threadId === threadId).busy))
       .toEqual(resume === "raise" ? [true] : [false, true, true]);
@@ -210,7 +203,7 @@ describe("routine delegation through the isolated harness", () => {
     unlinkSync(file(run.threadId, "json"));
     await api("POST", `/api/bots/${source.id}/messages`, { threadId: run.threadId, text: "A new request: ask the peer for a fresh report." });
     const coordinated = await api("POST", "/api/internal/coordinate-bots", {
-      botIds: [peer.id], message: "Produce a fresh fixture report.",
+      title: "Work", botIds: [peer.id], message: "Produce a fresh fixture report.",
     }, await token(run.threadId));
     expect(coordinated.receipts).toHaveLength(1);
     const requestId = coordinated.receipts[0].requestId;
@@ -218,9 +211,7 @@ describe("routine delegation through the isolated harness", () => {
     finish(run.threadId);
     await dump(handoff().threadId);
     finish(handoff().threadId);
-    await expect.poll(async () => (await messages(run.threadId)).some(
-      (message) => message.from?.botId === peer.id && message.roomRequest?.id === requestId && message.roomRequest.phase === "result",
-    ), { timeout: 20_000 }).toBe(true);
+    await expect.poll(async () => jobStates(await messages(run.threadId)), { timeout: 20_000 }).toEqual(["replied"]);
     await control(["wait", "--bot", source.id, "--task", run.threadId]);
     expect(handoff().status).toBe("completed");
     expect(await runState(run.id)).toMatchObject({ status: "completed", finishedAt: finished.finishedAt, output: finished.output });
@@ -230,7 +221,7 @@ describe("routine delegation through the isolated harness", () => {
   it("does not dispatch an approved handoff after the routine was cancelled", async () => {
     await api("PATCH", `/api/bots/${source.id}`, { approvePeerComms: true, approvalMode: "ask" });
     const run = await start();
-    const pending = raw("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
+    const pending = raw("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
     await expect.poll(async () => (await messages(run.threadId)).some((message) => message.card?.tool === "delegate_bot"), { timeout: 15_000 }).toBe(true);
     const card = (await messages(run.threadId)).find((message) => message.card?.tool === "delegate_bot");
     await api("POST", `/api/routine-runs/${run.id}/cancel`);
@@ -268,9 +259,7 @@ describe("routine delegation through the isolated harness", () => {
     await dump(work.threadId);
     finish(work.threadId);
     await expect.poll(() => peerWork(run.threadId)?.status, { timeout: 20_000 }).toBe("completed");
-    await expect.poll(async () => (await messages(run.threadId)).some(
-      (message) => message.tool?.name === "Routine peer replied" && message.from?.botId === peer.id,
-    ), { timeout: 15_000 }).toBe(true);
+    await expect.poll(async () => jobStates(await messages(run.threadId)), { timeout: 15_000 }).toEqual(["replied"]);
     finish(run.threadId);
     await expect.poll(() => rows().find((node) => node.id === work.parentId)?.status, { timeout: 20_000 }).toBe("completed");
     await control(["wait", "--bot", source.id, "--task", run.threadId]);

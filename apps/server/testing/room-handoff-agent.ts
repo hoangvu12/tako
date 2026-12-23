@@ -35,7 +35,7 @@ export function ownTurnText(prompt: unknown): string {
 }
 
 async function readPointed(integration: AgentsIntegration, text: string): Promise<string[]> {
-  const ids = [...text.matchAll(/ assignment ([\w-]+)\. Read it with assignment_status/g)].map((match) => match[1]!);
+  const ids = [...text.matchAll(/ job ([\w-]+)\. Read it with assignment_status/g)].map((match) => match[1]!);
   if (!ids.length) return [];
   const mcp = connectMcp(integration);
   try {

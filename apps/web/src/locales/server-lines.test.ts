@@ -278,7 +278,7 @@ export function findServerLines(paths: readonly string[], read: (path: string) =
     const visit = (node: ts.Node) => {
       if (ts.isObjectLiteralExpression(node)) {
         const role = property(node, "role");
-        if (role && ts.isPropertyAssignment(role) && ts.isStringLiteral(role.initializer) && role.initializer.text === "bot") {
+        if (role && ts.isPropertyAssignment(role) && ts.isStringLiteral(role.initializer) && role.initializer.text === "bot" && !property(node, "forModel")) {
           for (const one of node.properties) {
             if (!ts.isPropertyAssignment(one) && !ts.isShorthandPropertyAssignment(one)) continue;
             const name = nameOf(one.name);
@@ -463,9 +463,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/auto-approve.ts", "The provider rejected this action despite  … ."],
     ["apps/server/default-bot.ts", "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day."],
     ["apps/server/default-bot.ts", "Hi! I'm  … , your helper for everything here."],
-    ["apps/server/host/ask-cards.ts", "Waiting on your  …  in @ …"],
     ["apps/server/host/ask-cards.ts", "Your bot has a question"],
-    ["apps/server/host/ask-cards.ts", "…  needs your input:  …"],
     ["apps/server/index.ts", "Command allowed once, but its allowlist rule could not be saved. Try a"],
     ["apps/server/index.ts", "Couldn't deliver that answer: the request is no longer open, so the a"],
     ["apps/server/index.ts", "Approve for me:  … 's automatic reviewer is not available … , so this"],
@@ -487,7 +485,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
   ],
   "restarts, stops and context": [
     ["apps/server/index.ts", "Resuming after a restart"],
-    ["apps/server/index.ts", "…  was cut off by a restart; resuming"],
     ["apps/server/index.ts", "generated image could not be attached:  …"],
     ["apps/server/index.ts", "invalid image"],
     ["apps/server/index.ts", "Queued follow-up interrupted by restart or restore: it may have alrea"],

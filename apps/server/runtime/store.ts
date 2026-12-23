@@ -8,26 +8,34 @@ import { ensureRoom } from "../disk-room.ts";
 
 import { APPROVAL_MODES } from "../../../packages/shared/approval-mode.ts";
 import { passedOnSchema } from "../passed-on.ts";
-import { TERMINAL, type Assignment, type AssignmentEvent, type EventKind, type InboxItem, type Owner } from "./types.ts";
+import { TERMINAL, type Assignment, type AssignmentEvent, type AwayState, type EventKind, type InboxItem, type Owner } from "./types.ts";
+
+const level = z.enum(APPROVAL_MODES);
+
+export const originSchema = z.object({
+  kind: z.enum(["person", "routine", "outside"]),
+  source: z.enum(["chat", "routine", "webhook", "relay", "external_runtime", "guest", "peer", "api"]),
+  ref: z.string().optional(),
+  quote: z.string().optional(),
+  onBehalfOf: z.string().optional(),
+});
+
+export const jobFilesSchema = z.array(z.object({ stored: z.string().regex(/^[\w-]+\.\w+$/), name: z.string(), image: z.literal(true).optional() }));
 
 const assignmentSchema = z.object({
   id: z.string().min(1),
   rootId: z.string().min(1),
   parentId: z.string().min(1).optional(),
   depth: z.number().int().nonnegative(),
-  origin: z.object({
-    kind: z.enum(["person", "routine", "outside"]),
-    source: z.enum(["chat", "routine", "webhook", "relay", "external_runtime", "guest", "peer", "api"]),
-    ref: z.string().optional(),
-    quote: z.string().optional(),
-    onBehalfOf: z.string().optional(),
-  }),
+  origin: originSchema,
   requester: z.object({
     kind: z.enum(["person", "bot_turn", "routine_run", "external_runtime"]),
     botId: z.string().optional(),
     threadId: z.string().optional(),
     runId: z.string().optional(),
     chief: z.boolean().optional(),
+    device: z.string().min(1).optional(),
+    level: level.optional(),
   }),
   assignee: z.object({
     botId: z.string().min(1),
@@ -35,9 +43,11 @@ const assignmentSchema = z.object({
       kind: z.enum(["work_thread", "standing_thread", "room_thread"]),
       threadId: z.string(),
     }).refine(d => d.threadId.length > 0 || d.kind === "standing_thread", { message: "threadId must not be empty" }),
+    device: z.string().min(1).optional(),
   }),
   mode: z.enum(["work", "consult", "notify"]),
   reply: z.enum(["resume", "poll", "none"]),
+  title: z.string().optional(),
   brief: z.string(),
   passedOn: passedOnSchema.optional(),
   doneWhen: z.string().optional(),
@@ -49,7 +59,7 @@ const assignmentSchema = z.object({
   outcome: z.enum(["done", "needs_input", "cap_continued", "stalled", "interrupted", "budget", "provider_error", "host_error", "denied",
     "expired", "stopped", "refused", "duplicate", "no_output"]).optional(),
   outcomeDetail: z.string().optional(),
-  level: z.enum(APPROVAL_MODES),
+  level,
   levelSource: z.enum(["own", "chief", "engine_cap", "asker"]),
   executions: z.number().int().nonnegative(),
   restarts: z.number().int().nonnegative(),
@@ -59,22 +69,33 @@ const assignmentSchema = z.object({
   lastActivityAt: z.number(),
   finishedAt: z.number().optional(),
   result: z.string(),
+  files: jobFilesSchema.optional(),
+  answerFiles: jobFilesSchema.optional(),
   statusOnly: z.boolean().optional(),
   reportedAt: z.number().optional(),
   deliveredAt: z.number().optional(),
-  rework: z.boolean(),
+  redoOf: z.string().optional(),
+  folder: z.object({ cwd: z.string(), makeWorktreeOf: z.object({ repo: z.string(), commit: z.string(), subfolder: z.string() }).optional() }).optional(),
   question: z.string().optional(),
   decide: z.union([z.literal(true), z.object({}).transform(() => true as const)]).optional(),
   answer: z.string().optional(),
-  answeredBy: z.discriminatedUnion("kind", [z.object({ kind: z.literal("bot"), botId: z.string().min(1) }), z.object({ kind: z.literal("default") })]).optional()
-    .transform((by) => by?.kind === "bot" ? by : undefined),
   // The schema strips any field it does not name: every optional Assignment field must be listed here.
   cards: z.array(z.string()).optional(),
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
   carrying: z.array(z.string()).optional(),
+  helpers: z.array(z.object({
+    threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(),
+    results: z.array(z.object({ id: z.string(), text: z.string(), inTurn: z.literal(true).optional() })),
+  })).optional(),
+  changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), inTurn: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),
+  stoppedBy: z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]).optional(),
+  stopNotTold: z.literal(true).optional(),
   approved: z.boolean().optional(),
   version: z.literal(1),
 });
+
+export const awayStateSchema: z.ZodType<AwayState> = assignmentSchema.pick({ status: true, outcome: true, outcomeDetail: true, stoppedBy: true, level: true, startedAt: true,
+  result: true, answerFiles: true, output: true, question: true, decide: true, cards: true }).extend({ threadId: z.string().min(1) });
 
 export interface RuntimeStore {
   readonly path: string;

@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 import { isoSecond } from "../../../packages/shared/device-link.ts";
+import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { DeviceLink } from "../device-link/link.ts";
+import type { OpenedLines } from "../host/opened-lines.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
 import { newSinceLastHandOver, passedOnFrom, passedOnLead, passedOnSchema, passOnToFollowUp, type PersonWords } from "../passed-on.ts";
@@ -51,9 +53,9 @@ export interface WorkerThreadsDeps {
   steer(threadId: string, prompt: string): Promise<boolean>;
   queue(botId: string, threadId: string, text: string, options: { peerAsk: { botId: string; name: string }; origin?: WorkOrigin; passedOn: Message["passedOn"]; prompt: string }): void;
   stop(botId: string, threadId: string): Promise<void>;
-  openedOn(botId: string, threadId: string): string | undefined;
   messaged(threadId: string): void;
   stopped(threadId: string): void;
+  lines: Pick<OpenedLines, "set">;
   stopJobs(botId: string, threadIds: readonly string[]): { stopped: string[]; failed: string[] };
 }
 
@@ -130,8 +132,6 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     const under = startedUnder(asker);
     const exact = under.find((record) => record.threadId === input.threadId);
     if (exact) return onDevice(exact.deviceId, { ...input, botId: exact.parent.botId });
-    const opened = !asker.deviceId && input.action === "read" ? deps.openedOn(asker.botId, input.threadId) : undefined;
-    if (opened) return onDevice(opened, input);
     const online = new Set(link.devices().filter((device) => device.online && !device.self).map((device) => device.id));
     for (const record of under) {
       if (!online.has(record.deviceId)) continue;
@@ -206,7 +206,17 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     return `Sent to ${where}. It reads this when its current turn ends.${waits}`;
   }
 
-  async function route(input: Request, asker: Asker): Promise<Done> {
+  const openerOf = (threadId: string) => parentOf(threadId)?.threadId ?? families.started.find((record) => record.threadId === threadId)?.parent.threadId;
+
+  async function route(input: Request, asker: Asker, by: StoppedBy = { kind: "bot", botId: input.from.botId, name: input.from.name }): Promise<Done> {
+    const done = await reach(input, asker);
+    const opener = openerOf(input.threadId);
+    if (opener && done.stopped) deps.lines.set(opener, input.threadId, { state: "stopped", stoppedBy: by });
+    if (opener && input.action === "message") deps.lines.set(opener, input.threadId, { state: "running" });
+    return done;
+  }
+
+  async function reach(input: Request, asker: Asker): Promise<Done> {
     const local = owned(input.threadId);
     if (local) {
       const openedByAsker = input.action === "read" && asker.deviceId !== undefined && local.task.openedBy?.botId === asker.botId;
@@ -274,18 +284,44 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     return sweep;
   }
 
-  async function stopAll(from: BotRecord, fromThreadId: string, stopHandOffs: () => string[]): Promise<string> {
-    const teammates = stopHandOffs().map((name) => `the hand-off to ${name}`);
+  async function stopAll(from: BotRecord, fromThreadId: string, stopJobs: () => string[]): Promise<string> {
+    const jobs = stopJobs().map((name) => `the job for ${name}`);
     const { stopped: threads, finished, failed, told } = await stopUnder(from, fromThreadId);
-    const stopped = [...teammates, ...threads];
+    const stopped = [...jobs, ...threads];
     const lines = [
       ...(stopped.length ? [`Stopped: ${stopped.join("; ")}.`] : []),
       ...(finished.length ? [`Already finished: ${finished.join("; ")}.`] : []),
       ...(failed.length ? [`Couldn't confirm stopped: ${failed.join("; ")}. Tell the person these may still be running.`] : []),
       ...told,
     ];
-    return lines.length ? lines.join("\n") : "Nothing this chat started was running: no threads or teammate hand-offs.";
+    return lines.length ? lines.join("\n") : "Nothing this chat started was running: no threads and no jobs for other bots.";
   }
 
-  return { act, stopAll };
+  async function stopThreads(from: BotRecord, threadIds: readonly string[], by?: StoppedBy): Promise<void> {
+    await Promise.all(threadIds.map(async (threadId) => {
+      const top = openerOf(threadId);
+      if (!top) return;
+      try {
+        await route({ botId: from.id, threadId, action: "stop", tree: true, from: { botId: from.id, name: from.name, threadId: top, label: "", device: link.name } }, { botId: from.id }, by);
+      } catch (error) {
+        if (!(error instanceof DeviceLinkError)) throw error;
+        console.error(`worker-threads: could not stop ${threadId}: ${error.message}`);
+      }
+    }));
+  }
+
+  function threadUnder(topThreadId: string, threadId: string): { threadId: string; title: string } | undefined {
+    const seen = new Set<string>();
+    for (let at = threadId; !seen.has(at); ) {
+      seen.add(at);
+      const started = families.started.find((record) => record.threadId === at);
+      const up = started?.parent.threadId ?? parentOf(at)?.threadId;
+      if (up === undefined) return undefined;
+      if (up === topThreadId) return { threadId: at, title: started?.title ?? owned(at)!.task.title };
+      at = up;
+    }
+    return undefined;
+  }
+
+  return { act, stopAll, stopThreads, threadUnder };
 }

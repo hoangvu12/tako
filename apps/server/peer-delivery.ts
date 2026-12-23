@@ -28,7 +28,7 @@ export function peerDeliveryReceipt(receipt: PeerDeliveryReceipt): PeerDeliveryR
 }
 
 const named = (receipt: PeerDeliveryReceipt): string =>
-  peerName(receipt.botName ?? "") || peerName(receipt.botId) || "teammate";
+  peerName(receipt.botName ?? "") || peerName(receipt.botId) || "bot";
 
 export function renderPeerDeliveryReceipts(receipts: readonly PeerDeliveryReceipt[]): string {
   if (!receipts.length) return "";

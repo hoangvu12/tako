@@ -272,15 +272,16 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
       chiefOfStaff: true,
     });
     await api("PATCH", `/api/bots/${specialist.id}/tasks/${specialist.activeTaskId}`, {
-      modelSelection: primary, updateBotDefault: true, approvalMode: "ask",
+      modelSelection: primary, updateBotDefault: true,
     });
+    await api("PATCH", `/api/bots/${specialist.id}`, { approvalMode: "ask" });
     const brief = "VERIFY_RECOVERED_SPECIALIST_2W";
     const specialistReply = "SPECIALIST_BACKUP_VERIFIED_3X";
     const finalReply = "Chief received the recovered specialist result";
     const planPath = join(dataDir, "room-plan.json");
     writeFileSync(planPath, JSON.stringify({
       [chief.id]: { turns: [
-        { steps: [{ arguments: { bot_ids: [specialist.id], request_key: "recovery-check", message: brief } }], reply: "Assigned the recovery check" },
+        { steps: [{ arguments: { title: "Work", bot_ids: [specialist.id], request_key: "recovery-check", message: brief } }], reply: "Assigned the recovery check" },
         { expectContextIncludes: [specialistReply], reply: finalReply },
       ] },
       [specialist.id]: { turns: [{ expectContextIncludes: [brief], reply: specialistReply }] },
@@ -304,19 +305,15 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     expect(calls().some((call) => call.method === "session/prompt")).toBe(false);
     const chiefMessages = (await api("GET", `/api/threads/${chief.activeTaskId}/messages?limit=100`)).messages as any[];
     expect(chiefMessages.filter((message) => message.text === finalReply)).toHaveLength(1);
-    expect(chiefMessages.filter((message) => message.roomRequest?.id === child.id && message.roomRequest.phase === "result")).toHaveLength(1);
+    expect(chiefMessages.filter((message) => message.botJob?.id === child.id && message.botJob.state === "replied")).toHaveLength(1);
     const specialistMessages = (await api("GET", `/api/threads/${child.threadId}/messages?limit=100`)).messages as any[];
     evidence.push({ chiefMessages, specialistMessages, turns });
     expect(specialistMessages.filter((message) => message.text === specialistReply)).toHaveLength(1);
-    expect(specialistMessages.filter((message) => message.roomRequest?.id === child.id && message.roomRequest.phase === "request" && message.text?.includes(brief))).toHaveLength(1);
-    expect(specialistMessages.some((message) => message.role === "user")).toBe(false);
+    expect(specialistMessages.filter((message) => message.jobPart?.id === child.id && message.jobPart.part === "request" && message.text?.includes(brief))).toHaveLength(1);
     expect(specialistMessages.filter((message) => message.tool?.name?.startsWith("recovery:"))).toHaveLength(1);
     const fleet = await api("GET", "/api/bots");
     const after = fleet.bots.find((bot: any) => bot.id === specialist.id);
     expect(after.modelSelection).toEqual(primary);
-    // one chat per bot: the work ran in the specialist's own chat, which moves to the backup the recovery chose and keeps
-    // its own level (the Chief's rode only that turn)
-    expect(child.threadId).toBe(specialist.activeTaskId);
     expect(after.tasks.find((task: any) => task.threadId === child.threadId)).toMatchObject({ modelSelection: backup, approvalMode: "ask", busy: false });
     expect(fleet.bots.find((bot: any) => bot.id === chief.id)).toMatchObject({ busy: false, waitingForTeammates: false });
     await control("messages", "--bot", chief.id, "--task", chief.activeTaskId, "--limit", "20");

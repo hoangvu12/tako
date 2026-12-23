@@ -1,8 +1,9 @@
 import { bridgedToolTitle } from "../agents-bridge-switch.ts";
 import type { RuntimeEvent } from "../contracts.ts";
 import { scrubHeldSecrets } from "../redact.ts";
-import { conversationLanguage, serverLine } from "../server-lines.ts";
+import type { WireOpenedThread } from "../../../packages/shared/bot-work.ts";
 import type { Message, Store } from "../store.ts";
+import type { OpenedLines } from "./opened-lines.ts";
 
 type Row = NonNullable<Message["tool"]>;
 
@@ -11,17 +12,19 @@ interface View {
   threadId: string;
   parentThreadId: string;
   subagentId: string;
-  row: { id: string; tool: Row };
   tools: Map<string, { id: string; at: number; tool: Row }>;
 }
 
-export function createSubagentViews(store: Store) {
+export function createSubagentViews(store: Store, lines: OpenedLines) {
   const views = new Map<string, View>();
   const viewKey = (threadId: string, subagentId: string) => `${threadId}\n${subagentId}`;
 
   for (const bot of store.bots) {
     for (const task of bot.tasks ?? []) {
-      if (task.subagent?.status === "running") store.patchTask(bot.id, task.threadId, { subagent: { status: "failed" } });
+      if (task.subagent?.status === "running") {
+        store.patchTask(bot.id, task.threadId, { subagent: { status: "failed" } });
+        if (task.parent) lines.set(task.parent.threadId, task.threadId, { state: "failed" });
+      }
     }
   }
 
@@ -33,28 +36,25 @@ export function createSubagentViews(store: Store) {
     if (event.prompt?.trim()) {
       store.appendMessage(task.threadId, { role: "user", kind: "text", text: scrubHeldSecrets(event.prompt), peerAsk: { botId, name: bot.name } });
     }
-    const tool: Row = { name: serverLine(conversationLanguage(event.threadId), "server.subagents.row", { title: task.title }), itemId: event.subagentId };
-    const row = store.appendMessage(event.threadId, {
-      role: "bot", kind: "activity", tool, threadRef: { botId, threadId: task.threadId, title: task.title, subagent: true }, ...(event.turnId ? { turnId: event.turnId } : {}),
-    });
-    views.set(viewKey(event.threadId, event.subagentId), { botId, threadId: task.threadId, parentThreadId: event.threadId, subagentId: event.subagentId, row: { id: row.id, tool }, tools: new Map() });
+    lines.opened(event.threadId, { botId, threadId: task.threadId, title: task.title });
+    views.set(viewKey(event.threadId, event.subagentId), { botId, threadId: task.threadId, parentThreadId: event.threadId, subagentId: event.subagentId, tools: new Map() });
   };
 
-  const finish = (key: string, view: View, ok: boolean) => {
+  const finish = (key: string, view: View, state: Exclude<WireOpenedThread["state"], "running">) => {
     views.delete(key);
     store.markTerminalAssistantMessage(view.threadId, view.subagentId);
-    store.patchTask(view.botId, view.threadId, { subagent: { status: ok ? "done" : "failed" } });
-    store.patchMessage(view.parentThreadId, view.row.id, { tool: { ...view.row.tool, ok } });
+    store.patchTask(view.botId, view.threadId, { subagent: { status: state === "finished" ? "done" : "failed" } });
+    lines.set(view.parentThreadId, view.threadId, state === "stopped" ? { state, stoppedBy: { kind: "person" } } : { state });
   };
 
-  const failStillRunning = (parentThreadId: string) => {
-    for (const [key, view] of views) if (view.parentThreadId === parentThreadId) finish(key, view, false);
+  const endStillRunning = (parentThreadId: string, state: "stopped" | "failed") => {
+    for (const [key, view] of views) if (view.parentThreadId === parentThreadId) finish(key, view, state);
   };
 
   return {
     routeToView(botId: string, event: RuntimeEvent): boolean {
       if (event.type === "turn.completed") {
-        failStillRunning(event.threadId);
+        endStillRunning(event.threadId, event.stopReason === "interrupted" ? "stopped" : "failed");
         return false;
       }
       if (event.type === "subagent.started") {
@@ -70,7 +70,7 @@ export function createSubagentViews(store: Store) {
           store.appendMessage(view.threadId, { role: "bot", kind: "text", text: event.text, turnId: event.subagentId });
           return true;
         case "subagent.completed":
-          finish(key, view, event.ok);
+          finish(key, view, event.ok ? "finished" : "failed");
           return true;
         case "item.started": {
           if (event.itemType !== "tool" || !event.itemId || event.itemId === event.subagentId) return true;

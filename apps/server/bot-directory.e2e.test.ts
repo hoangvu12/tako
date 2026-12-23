@@ -86,11 +86,11 @@ describe("list_bots and get_bot read each bot from the Device it runs on", () =>
     const [created] = await leadSays("Courier's parcel check 7d1e", [{ tool: "trigger", arguments: {
       action: "create", when: "schedule", for_bot_id: courier.id, name: "Parcel check", instructions: "Check the parcel queue.", schedule: { type: "daily", time: "09:00" },
     } }]);
-    expect(created).toMatchObject({ error: false, text: expect.stringContaining(`on device-b. It applied at once; the person sees it in Courier's chat "@Lead · work"`) });
+    expect(created).toMatchObject({ error: false, text: expect.stringContaining(`on device-b. It applied at once; the person sees it in Courier's own chat`) });
     expect(created!.text).toMatch(/Read back at \S+: "Parcel check" is stored, on; next run \d{4}-\d\d-\d\dT/);
     const id = created!.text.match(/trigger id ([\w-]+)/)![1]!;
-    const routinesOn = async (server: LinkedServer) => (await api(server, "GET", `/api/routines?onDevice=${server.id}`)).body.routines as Array<{ id: string; botId: string; enabled: boolean }>;
-    expect((await routinesOn(deviceB)).find((one) => one.id === id)).toMatchObject({ botId: courier.id, enabled: true });
+    const routinesOn = async (server: LinkedServer) => (await api(server, "GET", `/api/routines?onDevice=${server.id}`)).body.routines as Array<{ id: string; botId: string; enabled: boolean; sourceThreadId?: string }>;
+    expect((await routinesOn(deviceB)).find((one) => one.id === id)).toMatchObject({ botId: courier.id, enabled: true, sourceThreadId: courier.threadId });
     expect((await routinesOn(deviceA)).some((one) => one.id === id)).toBe(false);
 
     const [paused, listed] = await leadSays("Pause Courier's parcel check 4e2a", [
@@ -120,16 +120,16 @@ describe("list_bots and get_bot read each bot from the Device it runs on", () =>
     }
   }, 180_000);
 
-  it("with Home stopped, lists the bots of the Devices that answer, live, says the list is incomplete, and says why work can't be sent", async () => {
+  it("with Home stopped, lists the bots of the Devices that answer, live, says the list is incomplete, and still sends them work", async () => {
     await homeC.stop();
     await vi.waitFor(async () => { if ((await api(deviceA, "GET", "/api/bots?messages=0")).body.sharedList !== "home-unreachable") throw new Error("device-a has not noticed Home is gone"); }, POLL);
     const [listed, handed] = await leadSays("Who is on the team now 5b3f", [
       { tool: "list_bots", arguments: {} },
-      { arguments: { bot_ids: [courier.id], message: "Carry the parcel 1c4d." }, expectError: true },
+      { arguments: { bot_ids: [courier.id], title: "Parcel", message: "Carry the parcel 1c4d." } },
     ]);
     expect(listed!.text).toMatch(new RegExp(`^- Courier \\[id: ${courier.id}\\] · section Field · device-b · idle`, "m"));
     expect(listed!.text).toMatch(new RegExp(`^- Heron \\[id: ${heron.id}\\] · device-b · idle`, "m"));
     expect(listed!.text.split("\n").at(-1)).toBe("incomplete: Home unreachable, bots on offline Devices not shown");
-    expect(handed!.text).toContain("Courier runs on device-b, but Home can't be reached, so nothing was sent.");
+    expect(handed!.text).toContain("Now: it runs on device-b.");
   }, 180_000);
 });

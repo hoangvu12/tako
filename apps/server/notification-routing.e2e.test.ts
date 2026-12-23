@@ -222,7 +222,6 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       // Seeded unread, or the "no badge" checks below would pass for a hop that had just cleared it.
       expect((await api("PATCH", `/api/bots/${peer.id}`, { unread: true })).status).toBe(200);
       expect((await botState(peer.id))?.unread).toBe(true);
-      const peerConversation = (await botState(peer.id)).messages;
 
       expect((await api("POST", `/api/bots/${asker.id}/messages`, { text: "Pen, ask Ink whether it can take the deploy." })).status).toBe(202);
       await expect.poll(async () => ((await botState(asker.id))?.messages ?? []).some(
@@ -237,15 +236,8 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
 
       const current = await state(40);
       const ink = current.bots.find((candidate: { id: string }) => candidate.id === peer.id);
-      // one chat per bot: the consultation is recorded in Ink's own chat, still with no badge or banner
-      expect(consult.threadId).toBe(peer.threadId);
-      expect(ink.messages.length).toBeGreaterThan(peerConversation.length);
       const pen = current.bots.find((candidate: { id: string }) => candidate.id === asker.id);
-      const replied = pen.messages.find(
-        (message: { kind: string; tool?: { name?: string } }) => message.kind === "activity" && message.tool?.name === "Ink replied",
-      );
-      expect(replied?.tool?.output).toContain("hello from fake claude");
-      expect(replied?.threadRef).toMatchObject({ botId: peer.id, threadId: consult.threadId });
+      expect(pen.messages.find((message: { botJob?: { id: string } }) => message.botJob?.id === consult.id)?.botJob).toMatchObject({ state: "replied", peer: { botId: peer.id } });
       expect(ink.unread).toBe(true);
 
       // A unique bot patch is an SSE ordering barrier: once seen, every notification this exchange raised is in `frames`.
@@ -274,13 +266,12 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       const asked = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [peer.id], message: "Vellum, is the branch green?", consult: true },
+        { title: "Work", botIds: [peer.id], message: "Vellum, is the branch green?", consult: true },
         await capability(asker.id, asker.threadId),
       );
       expect(asked.status, JSON.stringify(asked.body)).toBe(200);
       expect(asked.body.receipts[0]).toMatchObject({ botId: peer.id, outcome: "started" });
       const consult = await consultation(asked.body.receipts[0].requestId);
-      expect(consult.threadId).toBe(peer.threadId);
       await expect.poll(() => handoffs().find((node) => node.id === consult.id)?.status, { timeout: 20_000 }).toBe("completed");
       expect((await botState(peer.id))?.unread).toBeFalsy();
 
@@ -312,13 +303,12 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       const asked = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [peer.id], message: "Folio, still there?", consult: true },
+        { title: "Work", botIds: [peer.id], message: "Folio, still there?", consult: true },
         await capability(asker.id, asker.threadId),
       );
       expect(asked.status, JSON.stringify(asked.body)).toBe(200);
       expect(asked.body.receipts[0]).toMatchObject({ botId: peer.id, outcome: "started" });
       const consult = await consultation(asked.body.receipts[0].requestId);
-      expect(consult.threadId).toBe(peer.threadId);
       await expect.poll(() => handoffs().find((node) => node.id === consult.id)?.status, { timeout: 20_000 }).toBe("failed");
       expect((await botState(peer.id))?.unread).toBeFalsy();
 
@@ -349,7 +339,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
     const asking = api(
       "POST",
       "/api/internal/coordinate-bots",
-      { botIds: [peer.id], message: "Dot, can you take the deploy?", consult: true },
+      { title: "Work", botIds: [peer.id], message: "Dot, can you take the deploy?", consult: true },
       await capability(asker.id, asker.threadId),
     );
     try {
@@ -394,12 +384,11 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       const asked = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [peer.id], message: "Sage, which colour?", consult: true },
+        { title: "Work", botIds: [peer.id], message: "Sage, which colour?", consult: true },
         await capability(asker.id, asker.threadId),
       );
       expect(asked.status, JSON.stringify(asked.body)).toBe(200);
-      const workThread = asked.body.receipts[0].threadId as string;
-      expect(workThread).toBe(peer.threadId);
+      const { threadId: workThread } = await consultation(asked.body.receipts[0].requestId);
       const frame = await stream.until(
         (candidate) => candidate.kind === "notify" && candidate.notification?.botId === peer.id,
         20_000,
@@ -415,9 +404,6 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
         (message: { kind: string; card?: { title?: string } }) => message.kind === "options" && Boolean(message.card),
       );
       expect(card?.card).toMatchObject({ title: "Your bot has a question", subtitle: "Which color?" });
-      expect(((await botState(peer.id))?.messages ?? []).some(
-        (message: { kind: string; card?: { subtitle?: string } }) => message.kind === "options" && message.card?.subtitle === "Which color?",
-      )).toBe(true);
     } finally {
       stream.close();
       await api("POST", `/api/bots/${peer.id}/interrupt`, {}).catch(() => undefined);

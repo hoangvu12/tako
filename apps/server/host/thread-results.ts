@@ -1,6 +1,7 @@
 import { conversationsDb } from "../message-db.ts";
 import type { WorkOrigin } from "../peer-provenance.ts";
-import { lastOutcome } from "../remote-threads/remote-threads.ts";
+import { lastOutcome, STOPPED_BY_PERSON, stoppedByPerson } from "../remote-threads/remote-threads.ts";
+import type { OpenedLines } from "./opened-lines.ts";
 import { NOTHING_DELIVERED } from "../thread-result-log.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
@@ -13,9 +14,13 @@ export interface ThreadResultsDeps {
   awaitsAnswerOrHandOff(threadId: string): boolean;
   workUnder(botId: string, threadId: string): boolean;
   deliver(bot: BotRecord, task: TaskRecord, parentThreadId: string, outcome: ThreadOutcome, accepted: () => void, origin?: WorkOrigin): void;
+  lines: Pick<OpenedLines, "set" | "ended">;
+  wentQuiet(): void;
 }
 
 export const openedOnItself = (bot: BotRecord, task: TaskRecord) => task.openedBy?.botId === bot.id && task.openedBy.threadId ? task.openedBy.threadId : undefined;
+
+const QUIET_BEFORE_LOST_MS = 5_000;
 
 const db = () => conversationsDb();
 
@@ -40,6 +45,8 @@ export function createThreadResults(deps: ThreadResultsDeps) {
   const bootAt = Date.now();
   const watched = new Map<string, { botId: string; origin?: WorkOrigin; deliveredThrough?: string }>();
   const unsettled = new Set<string>();
+  const starting = new Set<string>();
+  const quietSince = new Map<string, number>();
   for (const bot of store.bots) for (const task of bot.tasks ?? []) {
     if (!openedOnItself(bot, task) || task.archivedAt !== undefined) continue;
     const deliveredThrough = lastRecorded(task.threadId);
@@ -47,8 +54,26 @@ export function createThreadResults(deps: ThreadResultsDeps) {
     if (deliveredThrough) unsettled.add(task.threadId);
   }
 
-  const live = (botId: string, task: TaskRecord) => task.activity === "waiting-on-you" || deps.awaitsAnswerOrHandOff(task.threadId) || deps.busy(botId, task.threadId)
+  const live = (botId: string, task: TaskRecord) => starting.has(task.threadId) || task.activity === "waiting-on-you" || deps.awaitsAnswerOrHandOff(task.threadId) || deps.busy(botId, task.threadId)
     || queuedThreadPosition(botId, task.threadId) !== null || hasQueuedSteeredMessages(botId, task.threadId);
+
+  function quietFrom(threadId: string): number {
+    const since = quietSince.get(threadId) ?? Date.now();
+    if (!quietSince.has(threadId)) setTimeout(() => {
+      deps.wentQuiet();
+      const job = watched.get(threadId), opener = job && store.taskByThread(job.botId, threadId)?.openedBy?.threadId;
+      if (opener && whyLost(threadId)) deps.lines.ended(opener, threadId, { ok: false, stopped: false });
+    }, QUIET_BEFORE_LOST_MS).unref();
+    quietSince.set(threadId, since);
+    return since;
+  }
+
+  function whyLost(threadId: string): string | undefined {
+    const job = watched.get(threadId), task = job && store.taskByThread(job.botId, threadId);
+    if (unsettled.has(threadId) || (task && live(job.botId, task)) || Date.now() - quietFrom(threadId) < QUIET_BEFORE_LOST_MS) return undefined;
+    if (!task) return "it was deleted";
+    return stoppedByPerson(store.activePath(threadId)) ? STOPPED_BY_PERSON : "it stopped before it answered";
+  }
 
   function hand(bot: BotRecord, task: TaskRecord, parentThreadId: string, outcome: ThreadOutcome, origin?: WorkOrigin): void {
     deps.deliver(bot, task, parentThreadId, outcome, () => markDelivered(task.threadId, outcome.messageId), origin);
@@ -62,18 +87,27 @@ export function createThreadResults(deps: ThreadResultsDeps) {
       if (!parentThreadId) {
         watched.delete(threadId);
         unsettled.delete(threadId);
+        quietFrom(threadId);
         continue;
       }
       if (live(job.botId, task)) {
+        if (!unsettled.has(threadId)) deps.lines.set(parentThreadId, threadId, { state: "running" });
         unsettled.add(threadId);
+        quietSince.delete(threadId);
         continue;
       }
       if (!unsettled.has(threadId) || deps.workUnder(job.botId, threadId)) continue;
       unsettled.delete(threadId);
       const path = store.activePath(threadId);
       const outcome = lastOutcome(path, job.deliveredThrough ?? path.findLast((row) => row.at <= bootAt)?.id);
-      if (!outcome) continue;
+      if (!outcome) {
+        if (stoppedByPerson(path)) deps.lines.ended(parentThreadId, threadId, { ok: false, stopped: true });
+        quietFrom(threadId);
+        settleSoon();
+        continue;
+      }
       job.deliveredThrough = outcome.messageId;
+      deps.lines.ended(parentThreadId, threadId, { ok: outcome.ok, stopped: false });
       if (record(job.botId, threadId, parentThreadId, outcome, job.origin)) hand(bot, task, parentThreadId, outcome, job.origin);
     }
   }
@@ -108,13 +142,26 @@ export function createThreadResults(deps: ThreadResultsDeps) {
 
   return {
     settleSoon,
-    opened(botId: string, threadId: string, origin: WorkOrigin): void {
-      watched.set(threadId, { botId, origin });
+    async open<S extends { state: string }>(botId: string, threadId: string, parentThreadId: string, origin: WorkOrigin, start: () => Promise<S>): Promise<S> {
+      const job: { botId: string; origin: WorkOrigin; deliveredThrough?: string } = { botId, origin };
+      watched.set(threadId, job);
       unsettled.add(threadId);
-      const parentThreadId = store.taskByThread(botId, threadId)?.openedBy?.threadId;
-      if (parentThreadId) markOwed(botId, threadId, parentThreadId, origin);
+      markOwed(botId, threadId, parentThreadId, origin);
+      starting.add(threadId);
+      const started = await start().finally(() => starting.delete(threadId));
+      const failure = started.state === "failed" ? store.activePath(threadId).at(-1) : undefined;
+      if (failure) {
+        job.deliveredThrough = failure.id;
+        unsettled.delete(threadId);
+        record(botId, threadId, parentThreadId, { messageId: failure.id, ok: false, result: "" }, origin);
+        markDelivered(threadId, failure.id);
+        deps.lines.ended(parentThreadId, threadId, { ok: false, stopped: false });
+      }
+      settleSoon();
+      return started;
     },
     owed: (threadId: string): boolean => unsettled.has(threadId),
+    whyLost,
     owes(parentThreadId: string): boolean {
       return [...unsettled].some((threadId) => {
         const job = watched.get(threadId);

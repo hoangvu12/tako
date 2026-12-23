@@ -990,11 +990,10 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const sent = await fetch(`${BASE}/api/internal/coordinate-bots`, {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-        body: JSON.stringify({ botIds: [teammate.id], message: "Summarise the queue numbers from this morning." }),
+        body: JSON.stringify({ botIds: [teammate.id], title: "Queue summary", message: "Summarise the queue numbers from this morning." }),
       });
-      const queued = await sent.json() as { receipts?: Array<{ threadId?: string }> };
-      expect(sent.status, JSON.stringify(queued)).toBe(200);
-      const workThread = queued.receipts?.[0]?.threadId ?? "";
+      expect(sent.status, await sent.text()).toBe(200);
+      const workThread = (await botById(teammate.id)).tasks.find((task: { title: string }) => task.title === "@Asker").threadId;
       const refused = JSON.stringify(await callTurnComputer(teammate.id));
       expect(refused).toContain("The Takodachi VPS container is stopped");
       expect(refused).toContain("set where this bot works to Cloud desktop");

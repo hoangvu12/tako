@@ -52,7 +52,7 @@
     },
     {
       "name": "assignment_status",
-      "description": "How a hand-off you gave is going: one assignment (id from a coordinate_bots receipt, a wake or a list_threads row), or, with no id, everything this conversation still waits on. Don't call it on a running assignment before its end wakes you. Gives workState (working, waiting_for_children, result_available), hasPendingQuestion, and an ended one's full report; reading that marks it delivered.",
+      "description": "How a job you gave another bot is going: one job (id from a coordinate_bots receipt, a wake or list_threads), or, with no id, everything this conversation still waits on. Don't call it on a running job before its end wakes you. Gives workState (working, waiting_for_children, result_available), hasPendingQuestion, and an ended one's full report; reading that marks it delivered.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -63,7 +63,7 @@
           },
           "wait_ms": {
             "type": "integer",
-            "description": "Only for a standing external runtime: hold the answer up to this many milliseconds (at most 240000) for the assignment to settle. Omit inside a turn."
+            "description": "Only for a standing external runtime: hold the answer up to this many milliseconds (at most 240000) for the job to end. Omit inside a turn."
           }
         }
       },
@@ -90,7 +90,7 @@
     },
     {
       "name": "list_threads",
-      "description": "Your own threads and those you opened on teammates, newest first: bot, title, state (running, waiting on the person, queued, idle, closed), unread for the person, and a handoff's delegation id. Check it before reporting how your threads are going. Write a thread's title as #Title. A Chief of Staff also sees threads teammates opened on each other, and each question a teammate it manages waits on the person for, with since when.",
+      "description": "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person), then the open jobs between you and other bots, by job id, with their state and the threads at work on them. Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

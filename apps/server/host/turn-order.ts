@@ -16,6 +16,6 @@ export function createTurnOrder(deps: TurnOrderDeps) {
     const turn = deps.turn(threadId);
     if (turn?.kind === "person") return true;
     if (turn?.kind === "continuation" && turn.personLine && !deps.unattended(threadId)) return true;
-    return deps.running(threadId).some((node) => node.answer !== undefined && !node.answeredBy);
+    return deps.running(threadId).some((node) => node.answer !== undefined);
   };
 }

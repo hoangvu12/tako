@@ -138,14 +138,6 @@
       "expires": "2027-03-01"
     },
     {
-      "file": "apps/server/teammate-follow-ups.e2e.test.ts",
-      "test": "F4 keeps a second assignment Clive hands Mira in the same turn its own job, though the first is already running",
-      "owner": "Yabuku-xD",
-      "reason": "Failed in CI of PR #479 (run 46726301408, ubuntu shard 7/8) on Dec 1 ('the first was running when the second was sent'); that PR changes only apps/web/src/lib/live-events.ts.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
       "file": "apps/server/drivers/chat-mcp-tools.test.ts",
       "test": "Chat MCP shutdown verdict > an unconfirmed shutdown still fails close when a call was in flight",
       "owner": "Yabuku-xD",

@@ -11,7 +11,7 @@ let laptopC: LinkedServer;
 let serverA: LinkedServer;
 
 type ListedBot = { id: string; name: string; threadId: string; description?: string; deviceOffline?: boolean; defaultBot?: unknown; tasks?: Array<{ threadId: string; title: string }> };
-type Line = { role: string; kind: string; text?: string; tool?: { name: string } };
+type Line = { role: string; kind: string; text?: string; opened?: { threadId: string; device?: string } };
 
 async function api(server: LinkedServer, method: string, path: string, body?: unknown): Promise<any> {
   const res = await fetch(`${server.url}${path}`, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -66,7 +66,7 @@ describe("choosing the Device for a new bot or thread", () => {
     expect((await lines(serverA, started.threadId)).filter((line) => line.role === "user").map((line) => line.text)).toEqual(["Count the files\nin the downloads folder."]);
 
     await expect.poll(async () => (await lines(laptopC, stays.threadId)).some((line) => line.role === "user" && line.text?.startsWith(`#Count the files on server-a finished [thread id: ${started.threadId}]:`)), POLL).toBe(true);
-    expect((await lines(laptopC, stays.threadId)).some((line) => line.kind === "activity" && line.tool?.name.includes("server-a"))).toBe(true);
+    expect((await lines(laptopC, stays.threadId)).some((line) => line.opened?.device === "server-a" && line.opened.threadId === started.threadId)).toBe(true);
   }, 90_000);
 
   it("refuses a thread with no message, or from a conversation that is not the bot's", async () => {

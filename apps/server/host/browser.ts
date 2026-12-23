@@ -61,7 +61,7 @@ export interface BrowserHostDeps {
   activeInternalGenerationByThread: ReadonlyMap<string, string>;
   mintInternalCapability(capability: {
     botId: string; threadId: string; generation: string; browserSession: string; kind: "browser";
-    depth: number; skillAuthoring: boolean; createdBots: number; openedThreads: number;
+    depth: number; skillAuthoring: boolean; createdBots: number;
   }): string;
   DESKTOP_MANAGED: boolean;
   /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
@@ -310,7 +310,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   }
   function turnIntegration(botId: string, session: string, turn: BrowserTurn) {
     const token = mintInternalCapability({ botId, ...turn, browserSession: session,
-      kind: "browser", depth: 0, skillAuthoring: false, createdBots: 0, openedThreads: 0 });
+      kind: "browser", depth: 0, skillAuthoring: false, createdBots: 0 });
     return {
       command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: {
         ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("browser")]: token, DUSK_HARNESS_URL: `http://127.0.0.1:${PORT}`,

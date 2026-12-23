@@ -62,7 +62,7 @@ export interface HostedHere {
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listsIncomplete(): boolean; copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered">; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -323,14 +323,23 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
   }
 
+  async function copyAttachmentHere(deviceId: string, stored: string): Promise<"stored" | "gone" | "unanswered"> {
+    const answer = await sendStream(deviceId, "GET", `${CHAT_ATTACHMENT}${stored}`, {}, undefined, true).catch(() => null);
+    if (answer?.statusCode === 200) {
+      await saveNamedAttachment(stored, answer);
+      return "stored";
+    }
+    answer?.resume();
+    return answer?.statusCode === 404 ? "gone" : "unanswered";
+  }
+
   async function bringAttachment(stored: string, name: string): Promise<void> {
     const others = link.devices().filter((device) => !device.self);
     const unanswered: string[] = [];
     for (const device of others.filter(({ online }) => online)) {
-      const answer = await sendStream(device.id, "GET", `${CHAT_ATTACHMENT}${stored}`, {}, undefined, true).catch(() => null);
-      if (answer?.statusCode === 200) return void await saveNamedAttachment(stored, answer);
-      answer?.resume();
-      if (answer?.statusCode !== 404) unanswered.push(device.name);
+      const got = await copyAttachmentHere(device.id, stored);
+      if (got === "stored") return;
+      if (got === "unanswered") unanswered.push(device.name);
     }
     const mayHaveIt = [...unanswered, ...others.filter(({ online }) => !online).map((device) => device.name)];
     const where = mayHaveIt.length === 1 ? `is on ${mayHaveIt[0]}, which isn't answering` : mayHaveIt.length ? `is on one of these devices, which aren't answering: ${mayHaveIt.join(", ")}` : "isn't on any of your devices any more";
@@ -735,5 +744,5 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
     return livesElsewhere(ctx);
   };
-  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
+  return { routes, index, shapeFrame, copyAttachmentHere, hasBot: (id) => places.holderNow("bot", id) !== undefined, listsIncomplete, botsElsewhere: () => remoteBots(index.lastRead()) };
 }

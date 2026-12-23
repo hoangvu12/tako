@@ -54,9 +54,7 @@ it("keeps a routine waiting through a restart, reruns its cut teammate once, and
     expect((await run()).output).toContain("hello from fake claude");
     await expect.poll(() => nodes().find((n: any) => n.id === "cut-root")?.status, { timeout: 15_000 }).toBe("completed");
     const chiefs = (await request(`/api/threads/${chief.activeTaskId}/messages`, {}, url) as any).messages as any[];
-    expect(chiefs.some((m) => m.tool?.name === "Mira was cut off by a restart; resuming")).toBe(true);
-    expect(chiefs.some((m) => m.tool?.name === "Mira replied")).toBe(true);
-    expect(chiefs.some((m) => String(m.tool?.name ?? "").startsWith("Resumed with Mira results after a restart"))).toBe(true);
+    expect(chiefs.find((m) => m.botJob)?.botJob).toMatchObject({ side: "asked", state: "replied", peer: { name: "Mira" } });
     expect(nodes().map((n: any) => [n.id, n.status, n.executions])).toEqual([["cut-root", "completed", 2], ["cut-work", "completed", 1]]);
   } finally {
     await waitForExit(restarted, { signal: "SIGTERM" });

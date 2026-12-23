@@ -1,5 +1,5 @@
 import type { RuntimeStore } from "./store.ts";
-import { isTerminal, wakeOwner } from "./tree.ts";
+import { isTerminal, runsAway, wakeOwner } from "./tree.ts";
 import type { Assignment, AssignmentEvent, InboxItem, Status } from "./types.ts";
 
 const STATUSES: readonly Status[] = ["queued", "running", "needs_input", "waiting", "resume", "completed", "failed", "cancelled"];
@@ -46,12 +46,13 @@ export function checkInvariants(store: RuntimeStore, live: { running: Set<string
     childrenOf.set(a.parentId, siblings);
   }
   for (const a of rows) {
+    if (runsAway(a)) continue;
     const events = store.events(a.id);
     const label = `${a.id} (${a.status})`;
     if (!isTerminal(a)) {
       if (a.status === "running" && a.parentId && !live.running.has(a.id)) problems.push(`I1 ${label}: running without a live turn`);
       if (a.status === "needs_input" && !live.parked.has(a.id)) problems.push(`I1 ${label}: needs_input without a parked question`);
-      if (a.status === "waiting" && !(childrenOf.get(a.id) ?? []).some(c => c.reply !== "none")) problems.push(`I1 ${label}: waiting on no child`);
+      if (a.status === "waiting" && !a.helpers?.length && !(childrenOf.get(a.id) ?? []).some(c => c.reply !== "none")) problems.push(`I1 ${label}: waiting on no child or thread`);
     }
     const reports = events.filter(e => e.kind === "reported").length;
     const wakes = events.filter(e => e.kind === "woken" && e.detail !== "needs_input").length;

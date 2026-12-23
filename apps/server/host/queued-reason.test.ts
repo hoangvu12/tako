@@ -21,7 +21,7 @@ describe("why a queued handoff has not started", () => {
 
   it("keeps the person's open card first, as before", () => {
     expect(reason({ behindPerson: () => ({ kind: "question", title: "Pick a date" }) })(node()))
-      .toBe('waiting for a free slot: that teammate is waiting on the person\'s answer in its thread "Pick a date"; tell the person to open it');
+      .toBe('waiting for a free slot: that bot is waiting on the person\'s answer in its thread "Pick a date"; tell the person to open it');
   });
 
   it("says when it waits for a computer, or an earlier turn in its thread", () => {
@@ -30,6 +30,6 @@ describe("why a queued handoff has not started", () => {
   });
 
   it("falls back to the plain line when nothing explains it", () => {
-    expect(reason({ slots: () => ({ busy: [], limit: 2 }) })(node())).toBe("waiting for that teammate to be free");
+    expect(reason({ slots: () => ({ busy: [], limit: 2 }) })(node())).toBe("waiting for that bot to be free");
   });
 });

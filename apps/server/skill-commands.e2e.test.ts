@@ -53,7 +53,7 @@ it("calls a skill mid-message from what a person typed, never from a webhook, an
     await reached("asker-start");
     const comms: string = agentsEnv(dump().mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
     const page = await api("POST", "/api/internal/options-card", { tool: "show_html", html: "<p>Pick a slot</p>", title: "Booking" }, comms);
-    await api("POST", "/api/internal/coordinate-bots", { botIds: [scout.id], reply: "none", message: "/standup peer-marker please /standup now\n/standup again" }, comms);
+    await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [scout.id], reply: "none", message: "/standup peer-marker please /standup now\n/standup again" }, comms);
     await reached("peer-marker");
     expect(prompt()).toContain(" /standup now");
     expect(prompt()).toMatch(/^\/standup again/m);

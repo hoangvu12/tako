@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "../store.ts";
 import { createPersonStop, type PersonStopDeps, type TypedStop } from "./person-stop.ts";
 
-function world(over: { working?: string[]; asking?: boolean; threads?: string[] } = {}) {
+function world(over: { working?: string[]; asking?: boolean; threads?: string[]; jobRuns?: boolean } = {}) {
   const rows: Partial<Message>[] = [], stopped: string[] = [], workersStopped: string[] = [];
   const stop = createPersonStop({
     store: {
@@ -12,7 +12,7 @@ function world(over: { working?: string[]; asking?: boolean; threads?: string[] 
       tasks: () => (over.threads ?? ["t", "other"]).map((threadId) => ({ threadId })),
     } as unknown as PersonStopDeps["store"],
     routines: () => null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { stopped.push(threadId); },
-    clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {},
+    clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => over.jobRuns === true,
     working: (_botId, threadId) => (over.working ?? []).includes(threadId), asking: () => over.asking === true, language: () => undefined,
     stopWorkers: async (_botId, threadId) => { workersStopped.push(threadId); },
   });
@@ -28,7 +28,7 @@ describe("a typed stop", () => {
     expect(w.rows).toEqual([expect.objectContaining({ role: "user", text: "alles stoppen" })]);
   });
 
-  it("stops teammates working for this thread, unless the bot is waiting on the person's answer, when it may be that answer", async () => {
+  it("stops the bots working for this thread, unless the bot is waiting on the person's answer, when it may be that answer", async () => {
     const working = world({ working: ["t"] });
     expect(await working.send("stop")).toMatchObject({ ok: true });
     expect(working.stopped).toEqual(["t"]);
@@ -82,7 +82,7 @@ describe("Stop on a turn waiting for its AI's limit to reset", () => {
     const stop = createPersonStop({
       store: { appendMessage: (_threadId: string, row: Partial<Message>) => row as Message, bot: () => ({ name: "Ada" }), tasks: () => [{ threadId: "t" }] } as unknown as PersonStopDeps["store"],
       routines: () => null, handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async (_botId, threadId) => { interrupted.push(threadId); },
-      clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, asking: () => false, language: () => undefined,
+      clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => false, asking: () => false, language: () => undefined,
       working: (_botId, threadId) => held.has(threadId),
       cancelHeld: (threadId) => held.delete(threadId),
     });
@@ -104,6 +104,12 @@ describe("Stop means stop everything the request started", () => {
     expect(w.workersStopped).toEqual(["t"]);
   });
 
+  it("in a conversation between two bots ends the one job at work there, not the chat's other work", async () => {
+    const w = world({ working: ["t"], jobRuns: true });
+    await w.stop.stopThreadForPerson("b", "t");
+    expect([w.stopped, w.workersStopped]).toEqual([[], []]);
+  });
+
   it("a stop with nothing running stops nothing", async () => {
     const w = world();
     await w.send("stop");
@@ -117,7 +123,7 @@ describe("a Stop on a routine's run", () => {
     const stop = createPersonStop({
       store: { appendMessage: () => ({}) as Message, bot: () => ({ name: "Ada" }), botByThread: () => undefined, taskByThread: () => undefined, tasks: () => [] } as unknown as PersonStopDeps["store"],
       routines: () => ({ activeBotRunForBot: () => ({ id: "run-1", threadId: "t" }), cancelRun: async (id: string) => { cancelled.push(id); } }) as never,
-      handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async () => {}, clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {},
+      handoffs: () => ({ stoppedByPerson: () => {} }) as never, interruptDirectThread: async () => {}, clearUnattended: () => {}, markStopped: () => {}, stopGoal: () => {}, stopRunningJob: () => false,
       stopGrace: (threadId) => { graced.push(threadId); }, working: () => true, asking: () => false, language: () => undefined,
     });
     await stop.stopThreadForPerson("b", "t");

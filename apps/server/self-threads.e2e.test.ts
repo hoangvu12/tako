@@ -16,12 +16,13 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
     const open = (title: string, message: string, expectError = false) => ({ tool: "start_thread", arguments: { title, message }, expectError });
     writeFileSync(planPath, JSON.stringify({
       [asker.id]: { script: [
-        { key: "J1", match: ["J1-JOB"], steps: [{ arguments: { bot_ids: [books.id], message: "J1-ASK: check each ledger, one thread per ledger" } }], reply: "J1: asked Books." },
-        { key: "J1-DONE", match: ["J1-ASK: opened"], reply: "J1-DONE: Books checked the ledgers." },
+        { key: "J1", match: ["J1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [books.id], message: "J1-ASK: check each ledger, one thread per ledger" } }], reply: "J1: asked Books." },
+        { key: "J1-DONE", match: ["J1-BACK: ledger 1 balances"], reply: "J1-DONE: Books checked the ledgers." },
       ] },
       [books.id]: { script: [
         { key: "J1-ASK", match: ["J1-ASK"], steps: [open("Ledger 1", "J1-SELF: check ledger 1")], reply: "J1-ASK: opened a thread for ledger 1." },
         { key: "J1-SELF", match: ["J1-SELF"], reply: "Ledger 1 balances." },
+        { key: "J1-BACK", match: ["#Ledger 1 finished"], reply: "J1-BACK: ledger 1 balances." },
         { key: "NEST-1", match: ["NEST-1"], steps: [open("Ledger A", "NEST-2: go one level down")], reply: "Opened the next level." },
         { key: "NEST-2", match: ["NEST-2"], steps: [open("Ledger A.1", "NEST-3: go one level down")], reply: "Opened the next level." },
         { key: "NEST-3", match: ["NEST-3"], steps: [open("Ledger A.1.1", "NEST-4: go one level down")], reply: "Opened the next level." },
@@ -41,8 +42,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
     expect(result("J1-ASK").isError).toBeFalsy();
     expect(text("J1-ASK")).toMatch(/^Opened thread #Ledger 1 on yourself/);
     expect(await titled("Ledger 1")).toMatchObject({ background: true, openedBy: { botId: books.id } });
-    await expect.poll(async () => ((await api(`/api/threads/${books.activeTaskId}/messages?limit=200`, undefined, "GET")).messages as any[])
-      .some((line) => String(line.text).includes("#Ledger 1 finished")), { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => evidence().some((turn) => turn.planKey === "J1-DONE"), { timeout: 30_000 }).toBe(true);
 
     await cli("wait", "--bot", books.id, "--timeout", "60");
     await cli("send", "--bot", books.id, "--text", "NEST-1: split the ledgers as deep as you can");

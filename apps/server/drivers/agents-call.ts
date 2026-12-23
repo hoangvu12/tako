@@ -50,7 +50,7 @@ import { callStatusTool } from "./agents-status-tool.ts";
 import { callSendMessageTool, SEND_MESSAGE_TOOL } from "./agents-send-message-tool.ts";
 import { recallLink } from "./recall-link.ts"; import { callEngineList } from "./agents-thread-tools.ts";
 import { callTrackedTaskTool, TRACKED_TASK_TOOL_NAMES } from "./agents-tracked-tasks.ts";
-import { awayThreadLines, callRemoteThread, coordinateRemoteBots, remoteThreadLines, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
+import { callRemoteThread, remoteThreadLines, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
 
 /** What a turn with no computer still does: most "use your computer" asks are reads a page fetch answers. */
 export const NO_COMPUTER_NOTE = "\nNo computer is available here, but reading pages and searching the web need none: do every part of the task you can with those and your other tools, and say in one line only what setup would let you do the rest.";
@@ -95,8 +95,8 @@ const STATUS_WORDS: Record<string, string> = {
   queued: "queued, not started yet",
   running: "running",
   needs_input: "waiting on the person",
-  waiting: "waiting on its own hand-offs",
-  resume: "wrapping up (a hand-off of its own ended)",
+  waiting: "waiting on its subagents or its own jobs",
+  resume: "wrapping up (work it waited on ended)",
   completed: "completed",
   failed: "failed",
   cancelled: "cancelled",
@@ -121,7 +121,7 @@ function timing(a: Json): string {
 function assignmentLine(a: Json): string {
   const id = typeof a.id === "string" && a.id ? a.id : "?";
   const who = typeof a.botName === "string" && a.botName ? `@${peerName(a.botName)}`
-    : typeof a.botId === "string" && a.botId ? a.botId : "a teammate";
+    : typeof a.botId === "string" && a.botId ? a.botId : "a bot";
   const status = String(a.status ?? "unknown");
   const outcome = typeof a.outcome === "string" && a.outcome && a.outcome !== "done" && a.outcome !== status ? ` (${a.outcome})` : "";
   const detail = typeof a.outcomeDetail === "string" && a.outcomeDetail.trim() ? `: ${a.outcomeDetail.trim()}`
@@ -137,19 +137,27 @@ function workState(status: unknown): string {
   return status === "waiting" || status === "resume" ? "waiting_for_children" : "working";
 }
 
+const JOB_STATES: Record<string, string> = { working: "working", waiting: "not started yet", offline: "its device is off", "needs-answer": "waits on an answer", "needs-ok": "waits on the person's OK" };
+
+function openJobLine(job: Json): string {
+  const between = typeof job.to === "string" ? `you gave it to @${peerName(job.to)}` : `@${peerName(String(job.from))} gave it to you`;
+  const subagents = Array.isArray(job.subagents) ? job.subagents.filter(jsonRecord).map((one) => `#${String(one.title)} [thread id: ${String(one.threadId)}]`) : [];
+  return `- job ${String(job.job)}: "${String(job.title)}" (${between} ${ago(Date.now() - Number(job.askedAt))}, ${JOB_STATES[String(job.state)] ?? String(job.state)}${typeof job.waiting === "string" ? `: ${job.waiting}` : ""}${typeof job.question === "string" ? `: ${JSON.stringify(job.question)}` : ""})${subagents.length ? `, with ${subagents.join(", ")} at work on it` : ""}`;
+}
+
 function renderAssignmentStatus(r: Json, id: string): string {
   const raw = jsonRecord(r.assignment) ? r.assignment : r;
   const a: Json = { id, ...raw, botName: raw.botName ?? r.toBotName };
   const state = workState(a.status);
   const pending = a.status === "needs_input";
-  const lines = [`Assignment ${assignmentLine(a)}`, `workState: ${state}. hasPendingQuestion: ${pending ? "yes" : "no"}.`];
+  const lines = [`Job ${assignmentLine(a)}`, `workState: ${state}. hasPendingQuestion: ${pending ? "yes" : "no"}.`];
   const worktree = a.worktree;
   if (jsonRecord(worktree)) lines.push(`Worktree: ${worktree.path}${typeof worktree.branch === "string" ? ` on branch ${worktree.branch}` : ""}.`);
   const question = typeof a.question === "string" ? a.question.trim() : "";
   if (question && pending && a.asksYou === true) {
-    lines.push(`It is blocked on a question for you: ${JSON.stringify(question)}. Answer it with coordinate_bots answers "${id}" when the answer follows from the task or the user's instructions; otherwise ask the user, then answer it. Never guess an answer.`);
+    lines.push(`It is blocked on a question for you: ${JSON.stringify(question)}. Answer it with coordinate_bots job "${id}" when the answer follows from the task or the user's instructions; otherwise ask the user, then answer it. Never guess an answer.`);
   } else if (question && (pending || a.outcome === "needs_input")) {
-    lines.push(`It is parked on a question for the person: ${JSON.stringify(question)}. Nothing moves until the person answers it in that thread; tell them and do not keep checking.`);
+    lines.push(`It is parked on a question for the person: ${JSON.stringify(question)}. Nothing moves until the person answers its card; tell them and do not keep checking.`);
   }
   const report = typeof r.report === "string" ? r.report.trim() : "";
   const result = typeof a.result === "string" ? a.result.trim() : "";
@@ -157,14 +165,9 @@ function renderAssignmentStatus(r: Json, id: string): string {
   else if (result) lines.push(`Result: ${result}`);
   if (Object.hasOwn(a, "output")) lines.push(`Output: ${JSON.stringify(a.output)}`);
   const children = Array.isArray(r.children) ? r.children.filter(jsonRecord) : [];
-  if (children.length) lines.push("Its own hand-offs:", ...children.map((child) => `- ${assignmentLine(child)}`));
+  if (children.length) lines.push("Its own jobs:", ...children.map((child) => `- ${assignmentLine(child)}`));
   if (state !== "result_available") lines.push(a.reply === "poll" ? "Read it again with wait_ms to wait for its end." : "Its end wakes you; do not wait on it or poll it.");
   return lines.join("\n");
-}
-
-function handoffIds(r: Json): string[] {
-  const receipts = Array.isArray(r.receipts) ? r.receipts.filter(jsonRecord) : [];
-  return receipts.map((receipt) => receipt.requestId).filter((id): id is string => typeof id === "string" && id.trim().length > 0);
 }
 
 export const capResult = (text: string, context: ToolCallContext, force = false) => savedAgentResult(text, (body) => {
@@ -317,29 +320,14 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === "coordinate_bots") {
     const call = coordinateCall(args);
     if ("text" in call) return call;
-    const { canonical, ids, brief, expecting } = call;
-    if (typeof canonical.device === "string" && canonical.device.trim()) {
-      const remote = await coordinateRemoteBots(canonical.device, ids, canonical, brief, context);
-      if (!("here" in remote)) return remote;
-    }
-    const r = await api("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify({
-      botIds: ids, message: brief, expecting: expecting || undefined,
-      reason: typeof canonical.reason === "string" && canonical.reason.trim() ? canonical.reason.trim() : undefined,
-      rework: canonical.rework,
-      thread: canonical.thread, reply: canonical.reply,
-      title: typeof canonical.title === "string" && canonical.title.trim() ? canonical.title.trim() : undefined, consult: canonical.consult, inMyFolder: canonical.in_my_folder, isolation: canonical.isolation,
-      done_when: typeof canonical.done_when === "string" && canonical.done_when.trim() ? canonical.done_when.trim() : undefined,
-      answers: typeof canonical.answers === "string" && canonical.answers.trim() ? canonical.answers.trim() : undefined,
-      mode: canonical.mode,
-      outputSchema: canonical.output_schema,
-    }) });
+    const r = await api("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify(call.request) });
     return { text: JSON.stringify(r), ...(r.error ? { isError: true } : {}) };
   }
   if (name === SUBMIT_OUTPUT_TOOL) return callSubmitOutput(args, context);
   if (name === "assignment_status") {
     const id = args.id === undefined || args.id === null || args.id === "" ? "" : String(args.id).trim();
     if (id && !/^[\w-]{4,64}$/.test(id)) {
-      return { text: 'assignment_status takes an optional "id" (the assignment id from a coordinate_bots receipt or list_threads) and an optional "wait_ms" (0-240000). Omit id to list every outstanding assignment of this conversation.', isError: true };
+      return { text: 'assignment_status takes an optional "id" (the job id from a coordinate_bots receipt or list_threads) and an optional "wait_ms" (0-240000). Omit id to list every open job of this conversation.', isError: true };
     }
     if (args.wait_ms !== undefined && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
       return { text: "assignment_status wait_ms must be a whole number of milliseconds from 0 to 240000.", isError: true };
@@ -350,15 +338,15 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (waitMs > 0) query.set("wait_ms", String(waitMs));
     const { ok, status, body: r } = await apiResponse(`/api/internal/assignment-status${query.size ? `?${query.toString()}` : ""}`);
     if (!ok) {
-      const why = status === 404 ? `No assignment ${id || "(none given)"} is known here: check the id against your coordinate_bots receipt or list_threads.`
+      const why = status === 404 ? `No job ${id || "(none given)"} is known here: check the id against your coordinate_bots receipt or list_threads.`
         : String(r.error ?? `HTTP ${status}`);
       return { text: why, isError: true };
     }
     if (id) return { text: renderAssignmentStatus(r, id) };
     const outstanding = Array.isArray(r.outstanding) ? r.outstanding.filter(jsonRecord) : [];
-    if (!outstanding.length) return { text: "Nothing outstanding: no assignment of this conversation is still open." };
+    if (!outstanding.length) return { text: "Nothing outstanding: no job of this conversation is still open." };
     return {
-      text: `Outstanding assignments of this conversation (${outstanding.length}):\n${outstanding.map((a) => `- ${assignmentLine(a)}`).join("\n")}\n${outstanding.some((a) => a.reply === "poll") ? "Read one with its id and wait_ms to wait for its end." : "Each wakes you when it ends; do not wait on them or poll them."}`,
+      text: `Open jobs of this conversation (${outstanding.length}):\n${outstanding.map((a) => `- ${assignmentLine(a)}`).join("\n")}\n${outstanding.some((a) => a.reply === "poll") ? "Read one with its id and wait_ms to wait for its end." : "Each wakes you when it ends; do not wait on them or poll them."}`,
     };
   }
   if (BOT_TOOL_NAMES.has(name)) return callBotTool(name, args, context);
@@ -383,21 +371,21 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const r = await api(`/api/internal/threads?${query.toString()}`);
     if (r.error) return { text: `Couldn't list threads: ${String(r.error)}`, isError: true };
     const threads = Array.isArray(r.threads) ? r.threads.filter(jsonRecord) : [];
-    const remote = await remoteThreadLines(context), away = awayThreadLines(Array.isArray(r.away) ? r.away.filter(jsonRecord) : []);
-    const elsewhere = `${remote.length ? `\n\nThreads you started on other devices, newest first:\n${remote.join("\n")}` : ""}${away.length ? `\n\nThreads you opened on teammates on other devices:\n${away.join("\n")}` : ""}${typeof r.incomplete === "string" ? `\nincomplete: ${r.incomplete}` : ""}`;
-    const structured = { threads, ...(typeof r.incomplete === "string" ? { incomplete: r.incomplete } : {}) };
-    if (!threads.length) return { text: elsewhere.trim() || "No threads yet: you have none of your own beyond this one, and you have not opened any on a teammate.", structured };
+    const remote = await remoteThreadLines(context), jobs = Array.isArray(r.jobs) ? r.jobs.filter(jsonRecord) : [];
     const lines = threads.map((thread) => {
-      const where = thread.own === true ? "yours" : `on @${String(thread.botName)}${typeof thread.openedBy === "string" && thread.openedBy ? `, opened by @${thread.openedBy}` : ""}`;
-      const state = threadState(thread);
+      const where = thread.own === true ? "yours" : `on @${String(thread.botName)}`;
       const unread = thread.unread === true ? ", unread for the person" : "";
-      const handoff = typeof thread.delegationId === "string" && thread.delegationId ? ` [delegation id: ${thread.delegationId}]` : "";
+      const job = typeof thread.job === "string" ? ` for job ${thread.job}` : "";
       const asked = jsonRecord(thread.asksThePerson) ? thread.asksThePerson : undefined;
-      const waiting = typeof thread.waiting === "string" && thread.waiting ? `: ${thread.waiting}`
-        : asked ? `: asks the person ${JSON.stringify(asked.question)}, since ${isoSecond(Number(asked.since))}` : "";
-      return `- #${String(thread.title)} (${where}, ${state}${waiting}${unread}) [thread id: ${String(thread.threadId)}]${handoff}`;
+      const waiting = asked ? `: asks the person ${JSON.stringify(asked.question)}, since ${isoSecond(Number(asked.since))}` : "";
+      return `- #${String(thread.title)} (${where}${job}, ${threadState(thread)}${waiting}${unread}) [thread id: ${String(thread.threadId)}]`;
     });
-    return { text: `Threads, newest first:\n${lines.join("\n")}${elsewhere}`, structured };
+    const parts = [
+      ...(lines.length ? [`Threads, newest first:\n${lines.join("\n")}`] : []),
+      ...(remote.length ? [`Threads you started on other devices, newest first:\n${remote.join("\n")}`] : []),
+      ...(jobs.length ? [`Open jobs between you and other bots:\n${jobs.map(openJobLine).join("\n")}`] : []),
+    ];
+    return { text: parts.join("\n\n") || "No threads yet: you have none of your own beyond this one, and no job with another bot is open.", structured: { threads, jobs } };
   }
   if (name === "close_thread") {
     const threadId = String(args.thread_id ?? "").trim();
@@ -411,10 +399,9 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const title = String(args.title ?? "").trim();
     const message = String(args.message ?? "").trim();
     if (!title || !message) return { text: "start_thread needs title (one short line) and message (the complete first message).", isError: true };
-    const toBotId = typeof args.bot_id === "string" ? args.bot_id.trim() : "";
+    if (typeof args.bot_id === "string" && args.bot_id.trim()) return { text: "start_thread opens a thread of your own. To give another bot work, use coordinate_bots.", isError: true };
     const folder = typeof args.folder === "string" ? args.folder.trim() : "";
     const body: Json & { modelSelection?: { instanceId: string; model: string } } = { fromBotId: BOT_ID, fromThreadId: THREAD_ID, title, message, depth: DEPTH };
-    if (toBotId) body.toBotId = toBotId;
     if (folder) body.folder = folder;
     if (typeof args.task_id === "string" && args.task_id.trim()) body.taskId = args.task_id.trim();
     const skills = Array.isArray(args.skills) ? args.skills.flatMap((skill) => (typeof skill === "string" && skill.trim() ? [skill.trim()] : [])) : [];
@@ -432,33 +419,18 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (remote && !("here" in remote)) return remote;
     const r = await api("/api/internal/threads", { method: "POST", body: JSON.stringify(body) });
     if (r.error && r.state !== "failed") return { text: `Couldn't open that thread: ${String(r.error)}`, isError: true };
-    const receipt = r.self !== true && Array.isArray(r.receipts) && jsonRecord(r.receipts[0]) ? r.receipts[0] : undefined;
-    const threadTitle = String(r.title ?? receipt?.title ?? title);
-    const threadId = String(r.threadId ?? receipt?.threadId ?? "");
-    const where = r.self === true ? `on yourself${remote ? ` here on ${remote.here}, this device` : ""}` : `on @${String(r.botName ?? receipt?.botName ?? "that bot")}`;
-    const opened = `Opened thread #${threadTitle} ${where} [thread id: ${threadId}].`;
-    if (r.self === true) {
-      const tracked = typeof r.taskId === "string" ? ` Task ${r.taskId}.` : "";
-      if (r.existing === true) return { text: `Task ${String(r.taskId)} already has thread #${threadTitle} [thread id: ${threadId}] (${String(r.state)}), so nothing new started. Send more to it with message_thread.` };
-      const servers = Array.isArray(r.mcp) ? ` Its MCP servers: ${r.mcp.join(" ")}` : "";
-      const back = `Its result comes back here and resumes you: end your turn, and do not wait for it or check on it in this turn.${tracked}${servers}`;
-      if (r.state === "running") return { text: `${opened} It is running now. ${back}` };
-      if (r.state === "queued") {
-        const position = Number(r.position) || 1;
-        return { text: `${opened} You are running all the threads you may at once, so it is ${ordinal(position)} in line and starts by itself when one ends. ${back}` };
-      }
-      return { text: `${opened} It could not start: ${String(r.error ?? "unknown reason")}. The thread exists but nothing is running in it; tell the person.`, isError: true };
+    const threadTitle = String(r.title), threadId = String(r.threadId);
+    const opened = `Opened thread #${threadTitle} on yourself${remote ? ` here on ${remote.here}, this device` : ""} [thread id: ${threadId}].`;
+    const tracked = typeof r.taskId === "string" ? ` Task ${r.taskId}.` : "";
+    if (r.existing === true) return { text: `Task ${String(r.taskId)} already has thread #${threadTitle} [thread id: ${threadId}] (${String(r.state)}), so nothing new started. Send more to it with message_thread.` };
+    const servers = Array.isArray(r.mcp) ? ` Its MCP servers: ${r.mcp.join(" ")}` : "";
+    const back = `Its result comes back here and resumes you: end your turn, and do not wait for it or check on it in this turn.${tracked}${servers}`;
+    if (r.state === "running") return { text: `${opened} It is running now. ${back}` };
+    if (r.state === "queued") {
+      const position = Number(r.position) || 1;
+      return { text: `${opened} You are running all the threads you may at once, so it is ${ordinal(position)} in line and starts by itself when one ends. ${back}` };
     }
-    const assignmentId = handoffIds(r)[0] ?? "";
-    const approval = r.approvalRequired === true
-      ? " The person must approve this handoff first; their card appears after your turn ends."
-      : "";
-    const timing = r.state === "queued"
-      ? ` @${String(r.botName ?? "that bot")} can run ${Number(r.limit) || 0} threads at once and they are all spoken for, so it waits ${ordinal(Number(r.position) || 1)} in line for a free slot after this turn ends.`
-      : " It starts when this turn ends, like any handoff.";
-    return {
-      text: `${opened}${timing}${approval} Its result will be delivered to this conversation automatically (assignment id: ${assignmentId || "unknown"}). Acknowledge it, mention it to the person as #${threadTitle}, and finish your turn; do not check or wait for it in this turn.`,
-    };
+    return { text: `${opened} It could not start: ${String(r.error ?? "unknown reason")}. The thread exists but nothing is running in it; tell the person.`, isError: true };
   }
   if (name === "list_team_setup") {
     return { text: JSON.stringify(await api("/api/internal/team-setup-catalog")) };

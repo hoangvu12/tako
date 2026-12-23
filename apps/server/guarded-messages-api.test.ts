@@ -259,7 +259,7 @@ it("refuses a parked conversation after its own provider settles while its teamm
     const gate = join(fixture.info.dataDir, "guarded-teammate.gate");
     writeFileSync(join(fixture.info.dataDir, "room-plan.json"), JSON.stringify({
       [chief.id]: {
-        steps: [{ arguments: { bot_ids: [teammate.id], request_key: "guard-check", message: "Complete the gated fixture check." } }],
+        steps: [{ arguments: { bot_ids: [teammate.id], title: "Gated check", message: "Complete the gated fixture check." } }],
         reply: "The teammate owns the outstanding check.", resumeReply: "The guarded fixture check is complete.",
       },
       [teammate.id]: { gateFile: gate, reply: "The gated check passed." },

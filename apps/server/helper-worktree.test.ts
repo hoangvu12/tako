@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { resetPathCache } from "./env-path.ts";
-import { createHelperWorktree, worktreeField, removeUntouchedWorktree, worktreeBase } from "./helper-worktree.ts";
+import { createHelperWorktree, worktreeField, worktreeBase } from "./helper-worktree.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
 
@@ -68,26 +68,5 @@ describe("helper worktrees", () => {
       vi.unstubAllEnvs();
       resetPathCache();
     }
-  });
-
-  it("removes only a worktree that is exactly as created", async () => {
-    const from = await base(repo);
-    const untouched = await createHelperWorktree(from, dataDir);
-    const dirty = await createHelperWorktree(from, dataDir);
-    const committed = await createHelperWorktree(from, dataDir);
-    writeFileSync(join(dirty.root, "wip.txt"), "uncommitted\n");
-    writeFileSync(join(committed.root, "done.txt"), "work\n");
-    git(committed.root, "add", ".");
-    git(committed.root, "commit", "-qm", "helper work");
-
-    for (const worktree of [untouched, dirty, committed]) await removeUntouchedWorktree(worktree);
-
-    const branches = git(repo, "branch", "--format=%(refname:short)").split("\n");
-    expect(existsSync(untouched.root)).toBe(false);
-    expect(branches).not.toContain(untouched.branch);
-    expect(existsSync(join(dirty.root, "wip.txt"))).toBe(true);
-    expect(branches).toContain(dirty.branch);
-    expect(existsSync(join(committed.root, "done.txt"))).toBe(true);
-    expect(branches).toContain(committed.branch);
   });
 });

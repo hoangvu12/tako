@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../../scripts/control-dusk.ts";
 
 type Task = { threadId: string; title: string; parent?: { threadId: string }; subagent?: { status: string } };
-type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; output?: string } };
+type Message = { role: string; kind: string; text?: string; tool?: { name: string; ok?: boolean; output?: string }; opened?: { title: string; state: string } };
 
 const PROMPT = "Run `echo gamma` and report its output.";
 const WAITING = "Gamma is being checked; I'll send the result when it's back.";
@@ -100,8 +100,7 @@ describe("a Claude bot's subagent that Claude Code runs in the background", () =
     expect(view.subagent).toEqual({ status: "done" });
     const shown = (await messages(view.threadId)).filter((m) => m.role === "bot").map((m) => m.kind === "activity" ? `${m.tool?.name} -> ${m.tool?.output} (${m.tool?.ok})` : m.text);
     expect(shown).toEqual(["Bash -> gamma (true)", "Gamma report: it printed gamma."]);
-    const row = (await messages(run.mainThread)).find((m) => m.kind === "activity" && m.tool?.name === "Subagent #Check gamma");
-    expect(row?.tool?.ok).toBe(true);
+    expect((await messages(run.mainThread)).find((m) => m.opened)?.opened).toMatchObject({ title: "Check gamma", state: "finished" });
     expect(await said([WAITING, WOKEN])).toEqual([WAITING, WOKEN]);
   }, 120_000);
 });

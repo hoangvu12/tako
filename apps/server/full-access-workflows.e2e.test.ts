@@ -207,7 +207,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
 
     plans[peer.id] = { turns: [{ reply: "Fixture peer verified the reporting instructions." }] };
     await run(chief, chief.activeTaskId, "Have Ada independently verify the fixture reporting instructions and return the result.", [
-      step("coordinate_bots", { bot_ids: [peer.id], request_key: "verify-monthly", message: "Verify the fixture reporting instructions and state your result." }),
+      step("coordinate_bots", { title: "Work", bot_ids: [peer.id], request_key: "verify-monthly", message: "Verify the fixture reporting instructions and state your result." }),
     ], { guarded: "full", resumeReply: "Ada verified the fixture reporting instructions; requested work is complete." });
     const handoffs = readHandoffs(dataDir);
     expect(handoffs.length).toBeGreaterThan(0);
@@ -266,7 +266,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     const interrupted = (await api("POST", `/api/bots/${chief.id}/tasks`, { title: "Restart while awaiting teammate" }, 201)).task;
     const gate = join(dataDir, "restart-peer.gate");
     const peerWorking = join(dataDir, "restart-peer.ready");
-    plans[chief.id].turns.push({ steps: [step("coordinate_bots", { bot_ids: [peer.id], request_key: "restart-proof", message: "Wait at the isolated fixture gate." })],
+    plans[chief.id].turns.push({ steps: [step("coordinate_bots", { title: "Work", bot_ids: [peer.id], request_key: "restart-proof", message: "Wait at the isolated fixture gate." })],
       reply: "Assigned the restart check" }, { reply: "Reviewed the resumed check" });
     plans[peer.id].turns.push({ gateFile: gate, readyFile: peerWorking, reply: "The gated check finished" });
     writeFileSync(planPath, JSON.stringify(plans));
@@ -294,7 +294,7 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     expect(rerun).toMatchObject({ botId: peer.id, resumed: false, permissionMode: "bypassPermissions" });
     expect(JSON.stringify(rerun.prompt)).toContain("this turn continues it");
     expect(review).toMatchObject({ botId: chief.id, threadId: interrupted.threadId, resumed: true });
-    expect(JSON.stringify(review.prompt)).toContain("A restart cut these teammates' turns: Ada (resumed once in place");
+    expect(JSON.stringify(review.prompt)).toContain("A restart cut these bots' turns: Ada (resumed once in place");
     const recovered = await api("GET", pendingRoute);
     expect(recovered).toMatchObject({ phase: "untracked", activeTurnId: null });
     expect(recovered.executionId).not.toBe(beforeSnapshot.executionId);

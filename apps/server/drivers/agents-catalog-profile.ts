@@ -29,7 +29,6 @@ export interface CatalogProfile {
   nativeWeb?: boolean;
   /** The engine has no fetch of its own: read_pages is mounted. Absent means off. */
   pageReader?: boolean;
-  /** This server knows other devices of the owner's: start_thread and coordinate_bots take a device. Absent means off. */
   devices?: boolean;
   builtInBrowser?: boolean;
   workerThread?: boolean;

@@ -52,28 +52,13 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return level ? { level, chief: above.chief, chiefMode } : null;
   }
 
-  /** The teammate's thread switches to the level the work came down with, keeps it, and says so once. */
-  function apply(from: BotRecord, fromThreadId: string, fromNodeId: string | undefined, target: BotRecord, threadId: string): void {
-    const asker = fromNodeId ? deps.node(fromNodeId) : undefined;
-    const own = deps.turnLevel(store.projectBotForTask(target.id, threadId) ?? target, false, threadId);
-    const passed = handedDown({ botId: from.id, threadId: fromThreadId, ...(asker?.parentId ? { parentId: asker.parentId } : {}) }, target, own);
-    const level = passed && askerCap(passed.level, asker?.level, deps.driverKind(target));
-    if (!passed || !level || !approvalModeWidens(own, level) || store.taskByThread(target.id, threadId)?.approvalMode === level) return;
-    store.patchTask(target.id, threadId, { approvalMode: level, autoApprove: false, alwaysAllow: [] });
-    const name = NAMES[level] ?? level;
-    const via = passed.chief.id === from.id ? "" : `from ${passed.chief.name}, `;
-    store.appendMessage(threadId, {
-      role: "bot",
-      kind: "activity",
-      tool: { name: `${name}: handed on by ${from.name}, ${via}a Chief of Staff on ${name}`, ok: true },
-    });
+  function forSubagent(job: Pick<HandoffView, "level">, bot: BotRecord, threadId: string): void {
+    if (deps.turnLevel(bot, false, threadId) !== job.level) store.patchTask(bot.id, threadId, { approvalMode: job.level, autoApprove: false, alwaysAllow: [] });
   }
 
   const riding = new Map<string, { generation: string; from: Hop }>();
   const announced = new Set<string>();
 
-  /** A teammate's own chat keeps its own level: a Chief's level rides only the turn that runs the hand-off (`from`, the
-   * sender's node), and says so once per piece of work (`workId`) it raises. A turn with no hand-off ends the ride. */
   function handOffTurn(target: BotRecord, threadId: string, generation: string, from: Hop | undefined, workId?: string): void {
     if (!from) { riding.delete(threadId); return; }
     riding.set(threadId, { generation, from });
@@ -110,5 +95,5 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return { level, ...(passed?.level === level ? { chief: passed.chiefMode } : {}), driverKind: deps.driverKind(running) };
   }
 
-  return { apply, handOffTurn, ridingLevel, levelOf };
+  return { forSubagent, handOffTurn, ridingLevel, levelOf };
 }

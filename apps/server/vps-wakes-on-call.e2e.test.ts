@@ -74,7 +74,7 @@ beforeAll(async () => {
   }, lead: {
     driver: "claudeAgent", config: { cli: join(ROOT, "apps/server/testing/fake-claude-cli.ts") },
     environment: { FAKE_CLAUDE_DUMP: leadDump, FAKE_CLAUDE_REPLY_STATE: leadReplies, FAKE_CLAUDE_REPLIES: JSON.stringify(["Handed it to Ember.", "Ember is done."]),
-      FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([[{ name: "coordinate_bots", server: "agents", input: { bot_ids: ["Ember fixture"], message: "Write the release note for the new screen reader support." } }], []]) },
+      FAKE_CLAUDE_TOOL_CALLS_BY_TURN: JSON.stringify([[{ name: "coordinate_bots", server: "agents", input: { title: "Work", bot_ids: ["Ember fixture"], message: "Write the release note for the new screen reader support." } }], []]) },
   } } }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;

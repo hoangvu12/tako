@@ -46,7 +46,7 @@ export const AGENTS_TOOL_BRIDGE_PROMPT =
   " If find_tool and use_tool are in your tool list, your other Takodachi tools are reached through them: for a tool named in these instructions, a tool's description or a tool's result that is not itself in your tool list, call find_tool with a few words about what you need or with the tool's name, which returns its description and exact input schema, then run it with use_tool, giving its name and its arguments; find_tool's own description lists the tools reached this way, and they do exactly what they would if called directly. A tool that is in your tool list is always called directly.";
 
 const TOOL_MAP: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ["bots", ["list_bots", "get_bot"]], ["Devices", ["list_devices"]], ["hand-offs", ["assignment_status"]], ["threads", ["list_threads", "read_thread"]],
+  ["bots", ["list_bots", "get_bot"]], ["Devices", ["list_devices"]], ["jobs", ["assignment_status"]], ["threads", ["list_threads", "read_thread"]],
   ["automations", ["trigger_info"]], ["past chats", ["session_search"]], ["saved facts not shown here", ["recall_memory"]],
 ];
 
@@ -306,7 +306,7 @@ const ROUTINE_FAIL_PROMPT =
   " If the job could not be done (its data is broken, a push was refused), call trigger action=fail with a one-line reason so this run counts as failed; never use it because nothing is new.";
 export const READ_ONLY_ROUTINE_EXECUTION_PROMPT = " Execute this automation now within its read-and-draft limits." + ROUTINE_FAIL_PROMPT;
 export const ROUTINE_EXECUTION_PROMPT =
-  " Execute this routine now. These instructions already run on a schedule: do the work now, never set up an automation because they mention a time or a repeat and never save them as a skill, and use coordinate_bots for required handoffs rather than merely announcing that you will wait; after an accepted hand-off, end this turn for automatic resumption, and report a concrete blocker if no handoff is possible. This run sends to other people only what its saved instructions name, to the people they name; anything else goes in your reply as a draft." + ROUTINE_FAIL_PROMPT + AUTOMATION_COMPLETION_PROMPT;
+  " Execute this routine now. These instructions already run on a schedule: do the work now, never set up an automation because they mention a time or a repeat and never save them as a skill, and use coordinate_bots for work another bot must do rather than merely announcing that you will wait; once it is sent, end this turn: the answer resumes you. Report a concrete blocker if it can't be sent. This run sends to other people only what its saved instructions name, to the people they name; anything else goes in your reply as a draft." + ROUTINE_FAIL_PROMPT + AUTOMATION_COMPLETION_PROMPT;
 export const NOT_YET_PROMPT =
   " If this run's job needs something that is due and has not arrived yet (an email, a file, a reply, a page update), send one line starting \"Not yet:\" that says what is missing. Takodachi checks again later by itself, so do not report it as done or failed. A watch for something that may or may not come (\"tell me when X arrives\") that finds nothing sends nothing instead.";
 export const LEARN_PROMPT =
@@ -329,5 +329,5 @@ export function mentionPrompt(tagged: ReadonlyArray<{ id: string; name: string }
   if (!tagged.length) return "";
   return ` The user tagged ${tagged
     .map((t) => `@${t.name} (bot_id ${t.id})`)
-    .join(" and ")} in their message. If they assigned independent work, use coordinate_bots; each teammate's end wakes you to read it. For a quick question, use coordinate_bots with consult: true, and mode "wait" if this turn needs the answer.`;
+    .join(" and ")} in their message. If they assigned independent work, use coordinate_bots; each bot's answer wakes you. For a quick question, use coordinate_bots with consult: true, and mode "wait" if this turn needs the answer.`;
 }

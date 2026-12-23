@@ -243,7 +243,7 @@ it("does not take a person's failed turn in the main chat for the run's own whil
   const { bot: sam } = await s.cli("new-bot", "--name", "Sam");
   const samGate = join(s.dataDir, "sam-counts");
   s.script([
-    { key: "run", match: [s.header("Stock check")], steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [sam.id], message: "Count the boxes in stock." } }], reply: "Asked Sam to count the stock." },
+    { key: "run", match: [s.header("Stock check")], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [sam.id], message: "Count the boxes in stock." } }], reply: "Asked Sam to count the stock." },
     { key: "person", match: ["Any news?"], reply: "never", fail: true },
     { key: "resume", match: ["42 boxes"], reply: "We have 42 boxes in stock." },
   ], { [sam.id]: [{ key: "count", match: ["Count the boxes in stock."], reply: "Counted 42 boxes.", gateFile: samGate }] });

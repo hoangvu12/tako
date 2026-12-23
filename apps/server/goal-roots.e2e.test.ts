@@ -131,7 +131,7 @@ it("a one-on-one goal step hands work to a teammate from its own root, and the r
   const mira = await f.bot("Mira", "Leadership");
   const clive = (await f.bots()).find((bot: any) => bot.id === f.clive.id);
   f.script(f.clive.id,
-    { key: "C-STEP", match: ["R9-GOAL"], steps: [{ arguments: { bot_ids: [mira.id], message: "R9-BRIEF: check the export numbers." } }],
+    { key: "C-STEP", match: ["R9-GOAL"], steps: [{ arguments: { title: "Work", bot_ids: [mira.id], message: "R9-BRIEF: check the export numbers." } }],
       reply: `R9-SENT: Mira is on it.\n${goalDone("Mira is checking the numbers.")}` },
     { key: "C1", match: ["R9-RESULT"], reply: "R9-FINAL: confirmed, 42." });
   f.script(mira.id, { key: "M0", match: ["R9-BRIEF"], reply: "R9-RESULT: the numbers add up." });
@@ -173,7 +173,7 @@ it("a one-on-one goal step still asks the person first when the bot must ask bef
   const clive = (await f.bots()).find((bot: any) => bot.id === f.clive.id);
   expect((await f.api("PATCH", `/api/bots/${clive.id}`, { approvePeerComms: true, approvalMode: "ask" })).status).toBe(200);
   f.script(clive.id,
-    { key: "C-STEP", match: ["R9A-GOAL"], steps: [{ arguments: { bot_ids: [mira.id], message: "R9A-BRIEF: check the export numbers." }, expectError: true }],
+    { key: "C-STEP", match: ["R9A-GOAL"], steps: [{ arguments: { title: "Work", bot_ids: [mira.id], message: "R9A-BRIEF: check the export numbers." }, expectError: true }],
       reply: `R9A-ASKED: I asked before contacting Mira.\n${goalDone("Asked first.")}` });
   expect((await sendGoal(f, clive, "R9A-GOAL: have Mira check the export numbers.")).status).toBe(202);
   const asked = async () => (await f.messages(clive.threadId)).find((message: any) => message.card?.tool === "delegate_bot");
