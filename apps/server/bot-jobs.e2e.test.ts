@@ -119,6 +119,7 @@ it.concurrent("shows the person where a question waits, and takes the asking bot
   const asked = async () => (await bots.messages(server, half!.threadId)).find((row) => row.id === line.at!.messageId)!;
   expect(line.at).toMatchObject({ botId: press.id, threadId: half!.threadId });
   expect((await asked()).jobPart).toEqual({ id: line.id, part: "question" });
+  expect([(await bots.jobLines(press))[0]!.at!.label, line.at!.label]).toEqual(["How long?", undefined]);
   bots.script(desk, { key: "size-tell", match: ["SIZE-TELL"], steps: [{ arguments: { job: line.id, message: "SIZE-TWO: two metres" } }], reply: "Told them." });
   await soon(async () => [bots.ran("size-waits"), (await bots.tasks(desk))[0]!.busy ?? false]).toEqual([1, false]);
   await bots.say(desk, "SIZE-TELL");

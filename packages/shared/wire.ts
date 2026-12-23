@@ -32,6 +32,7 @@ import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { InboxItem, InboxTask } from "./inbox.ts";
+import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
 /** What a team bot's main chat is called, beside each person's own chats. */
 export const SHARED_CHAT_TITLE = "Shared chat";
@@ -388,6 +389,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   connectorTools?: Record<string, ConnectorToolGrant>;
   connectorScopes?: { apps: Record<string, "read" | "write"> };
   outbound?: { policy: "ask" | "allow"; dailyCap: number };
+  /** Whether each of this bot's emails waits for the person. Absent: they do, unless `outbound.policy` is "allow". */
+  emailReview?: boolean;
   /** Backups for a limited, signed-out or failing AI, in order. Absent: automatic; empty: No backup (patch null: automatic). */
   fallback?: Array<{ instanceId: string; model: string }>;
   /** What a turn does when its AI's usage limit refuses it and no backup can take over: "wait" (absent) holds it and
@@ -901,6 +904,8 @@ export type ServerFrame =
   | { kind: "automations.stale" }
   /** Another Device answered late, stopped answering, came back or was unlinked: read notifications, the inbox and Needs you again. */
   | { kind: "lists.stale" }
+  /** A tracked task of this bot was added or changed: read the list of tasks again. */
+  | { kind: typeof TRACKED_TASKS_FRAME; botId: string }
   | { kind: "runtime"; event: RuntimeEvent }
   /** An MCP server was added, changed or removed: a list of them is stale. */
   | { kind: "mcp.changed" }

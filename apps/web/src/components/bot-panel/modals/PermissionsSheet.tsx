@@ -7,7 +7,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
 import { useTeamPeople } from "@/state/team-people";
 import type { ApprovalMode } from "../../../../../../packages/shared/approval-mode";
-import { effectiveOutboundPolicy, type OutboundPolicy } from "../../../../../../packages/shared/outbound";
+import { effectiveOutboundPolicy, reviewsEmail, type OutboundPolicy } from "../../../../../../packages/shared/outbound";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { CommandAllowlistDialog } from "../../CommandAllowlistDialog";
 import { LocalComputerAutoWarning } from "../../LocalComputerAutoWarning";
@@ -88,7 +88,7 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
         {ownerOrAdmin === true && <NavRow data-sheet-row="allowlist" title={t("botPanel.sheet.allowlist")} onClick={() => setAllowlistOpen(true)} />}
       </Card>
 
-      <Sending key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} />
+      <Sending key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />
 
       {allowlistOpen && <CommandAllowlistDialog key={`command-allowlist:${bot.id}`} botId={bot.id} botName={bot.name} onClose={() => setAllowlistOpen(false)} />}
       <LocalComputerAutoWarning
@@ -104,7 +104,7 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
   );
 }
 
-function Sending({ bot, fullAccess, onChange }: { bot: Bot; fullAccess: boolean; onChange: (policy: OutboundPolicy) => void }) {
+function Sending({ bot, fullAccess, onChange, onReviewEmail }: { bot: Bot; fullAccess: boolean; onChange: (policy: OutboundPolicy) => void; onReviewEmail: (on: boolean) => void }) {
   const policy = effectiveOutboundPolicy(bot.outbound, fullAccess);
   const [today, setToday] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
@@ -141,6 +141,13 @@ function Sending({ bot, fullAccess, onChange }: { bot: Bot; fullAccess: boolean;
           onClick={() => setEditing(true)}
         />
       )}
+      <SwitchRow
+        data-sheet-row="email-review"
+        title={t("permissions.emailReview.title")}
+        hint={t(reviewsEmail(bot) ? "permissions.emailReview.on" : "permissions.emailReview.off")}
+        checked={reviewsEmail(bot)}
+        onChange={() => onReviewEmail(!reviewsEmail(bot))}
+      />
       <AnimatePresence>{editing && <DailyCapDialog key="daily-cap-dialog" cap={policy.dailyCap} onClose={() => setEditing(false)} onSave={(dailyCap) => { onChange({ policy: policy.policy, dailyCap }); setEditing(false); }} />}</AnimatePresence>
     </Card>
   );

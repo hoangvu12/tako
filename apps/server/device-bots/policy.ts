@@ -12,7 +12,7 @@ export type RoutePolicy =
   | { to: "owner"; by: readonly Named[]; mustShareHolderWith?: readonly Named[]; otherwise?: AnswerName; onDeviceDecides?: true; whenNotFound?: NeededThere }
   | { to: "several"; answer: MergedAnswer; names?: readonly Named[]; needs?: NeededThere & { whenBodyHas: string } }
   | { to: "home-for-bots-elsewhere" };
-type RoutesAnswer = "automations" | "seen-all" | "chat" | "transcripts" | "inbox" | "inbox-line" | "notifications" | "notification" | "read-all" | "needs-you" | "order" | "attachment";
+type RoutesAnswer = "automations" | "seen-all" | "chat" | "transcripts" | "inbox" | "inbox-line" | "notifications" | "notification" | "read-all" | "needs-you" | "order" | "attachment" | "tracked-tasks";
 
 const named = (where: Named["in"]) => (subject: Subject, field: string, onlyWhenBody?: Named["onlyWhenBody"]): Named => ({ subject, in: where, field, ...(onlyWhenBody ? { onlyWhenBody } : {}) });
 const path = named("path");
@@ -46,6 +46,7 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["* /api/notifications/:id/read", several("notification")],
   ["GET /api/needs-you", several("needs-you")],
   ["GET /api/today", several("needs-you")],
+  ["GET /api/tracked-tasks", several("tracked-tasks")],
   ["POST /api/presence/active", several("presence")],
 
   ["GET /api/routines", several("automations")],

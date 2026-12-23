@@ -37,6 +37,19 @@ describe("a sidebar row's preview follows the newest message live", () => {
     expect(rowLine(patched)).toBe("Routine finished, 3 items.");
   });
 
+  it("leaves the row alone when a subagent works under the bot's chat with another bot, and follows one under its own chat", () => {
+    const own = bot({ previewMessages: [intro] });
+    const pair = { ...own.tasks![1]!, openedBy: { kind: "pair" as const, botId: "juno", name: "Juno", threadId: "juno-main", at: 1 } };
+    const under = (threadId: string, parent: string) => ({ ...own.tasks![1]!, threadId, parent: { botId: "pepper", threadId: parent } });
+    const start = { ...initialState, bots: [{ ...own, tasks: [own.tasks![0]!, pair, under("pair-helper", "task"), under("pair-helper-2", "pair-helper"), under("own-helper", "main")] }], selectedId: "" };
+    const inPair = reducer(start, { type: "messageAdded", threadId: "pair-helper", message: reply("pair-helper", "I counted the pages for Juno.") });
+    expect(rowLine(inPair)).toBe("Hi, I'm Pepper, your helper.");
+    const deeper = reducer(inPair, { type: "messagePatched", threadId: "pair-helper-2", message: reply("pair-helper-2", "Nine pages.") });
+    expect(rowLine(deeper)).toBe("Hi, I'm Pepper, your helper.");
+    const ownWork = reducer(deeper, { type: "messageAdded", threadId: "own-helper", message: reply("own-helper", "Your inbox is sorted.") });
+    expect(rowLine(ownWork)).toBe("Your inbox is sorted.");
+  });
+
   it("leaves the row alone when the bot answers another bot", () => {
     const own = bot({ previewMessages: [intro] });
     const pair = { ...own.tasks![1]!, openedBy: { kind: "pair" as const, botId: "juno", name: "Juno", threadId: "juno-main", at: 1 } };

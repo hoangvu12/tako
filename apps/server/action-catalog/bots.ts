@@ -7,6 +7,7 @@ import { action, type Action } from "./action.ts";
 
 const givesInstructions = (input: Record<string, unknown>) => input.soul !== undefined;
 const switchesOn = (input: Record<string, unknown>) => input.enabled === true || input.everyBot === true;
+const SENDING_SETTINGS = "the bot's Permissions";
 
 export const BOTS: readonly Action[] = [
   action("bot.list", "GET /api/bots", "See every bot with its threads", { messages: z.number().optional(), selected: z.string().optional() }, { risk: "everyday" }),
@@ -75,7 +76,8 @@ export const BOTS: readonly Action[] = [
   action("bot.command-allowlist", "GET /api/bots/:id/command-allowlist", "See a bot's command allowlist", {}, { risk: "everyday" }),
   action("bot.command-allowlist-add", "POST /api/bots/:id/command-allowlist", "Add a command to a bot's allowlist", { command: z.string(), cwd: z.string(), providerInstanceId: z.string() }, { risk: "approval" }),
   action("bot.command-allowlist-remove", "DELETE /api/bots/:id/command-allowlist/:entryId", "Remove a command from a bot's allowlist", {}, { risk: "approval" }),
-  action("bot.set-outbound", "PATCH /api/bots/:id", "Set a bot's outbound sending policy", { outbound: z.unknown() }, { risk: "approval" }),
+  action("bot.set-outbound", "PATCH /api/bots/:id", "Set a bot's outbound sending policy", { outbound: z.unknown() }, { risk: "approval", personOnly: SENDING_SETTINGS }),
+  action("bot.set-email-review", "PATCH /api/bots/:id", "Choose whether a bot's emails wait for the person before they go out", { emailReview: z.boolean() }, { risk: "approval", personOnly: SENDING_SETTINGS }),
   action("bot.outbound", "GET /api/bots/:id/outbound", "See a bot's outbound policy and today's count", {}, { risk: "everyday" }),
   action("bot.set-peers", "PATCH /api/bots/:id", "Choose which bots a bot may talk to", { peers: z.unknown().optional(), approvePeerComms: z.boolean().optional(), acknowledgePeerScope: z.boolean().optional() }, { risk: "approval" }),
   action("bot.set-reads-other-chats", "PATCH /api/bots/:id", "Let a bot read other chats", { readsOtherChats: z.boolean() }, { risk: "approval" }),
@@ -140,10 +142,8 @@ export const BOTS: readonly Action[] = [
   action("thread.compact", "POST /api/bots/:id/compact", "Compact a thread: its engine summarizes the conversation so far and goes on from the summary", { threadId: z.string(), focus: z.string().optional() }, { risk: "everyday" }),
   action("thread.clear", "POST /api/bots/:id/clear", "Reset a conversation: the bot stops seeing its earlier messages, which stay saved", { threadId: z.string() }, { risk: "approval" }),
   action("thread.delete-many", "POST /api/bots/:id/tasks/delete", "Delete several of a bot's conversations", { threadIds: z.array(z.string()) }, { risk: "approval" }),
-  action("tracked-task.list", "GET /api/bots/:id/tracked-tasks", "See a bot's tracked tasks", {}, { risk: "everyday" }),
+  action("tracked-task.list", "GET /api/tracked-tasks", "See every bot's tracked tasks", {}, { risk: "everyday" }),
   action("tracked-task.finish", "POST /api/bots/:id/tracked-tasks/:taskKey/finish", "Mark a tracked task waiting for review as done", {}, { risk: "everyday" }),
-  action("tracked-task.archive", "POST /api/bots/:id/tracked-tasks/:taskKey/archive", "Archive a tracked task", {}, { risk: "everyday" }),
-  action("tracked-task.unarchive", "POST /api/bots/:id/tracked-tasks/:taskKey/unarchive", "Bring an archived tracked task back", {}, { risk: "everyday" }),
   action("local-computer.interrupt", "POST /api/local-computer/interrupt", "Stop every bot using this computer", {}, { risk: "everyday" }),
   action("computer.status", "GET /api/bots/:id/computer", "See a bot's computer and whether it is ready", { threadId: z.string().optional() }, { risk: "everyday" }),
   action("computer.control", "GET /api/bots/:id/computer/control", "Check who holds a bot's desktop", {}, { risk: "everyday" }),

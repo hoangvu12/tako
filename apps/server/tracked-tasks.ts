@@ -28,10 +28,11 @@ export interface TrackedTask {
   createdAt: number;
   updatedAt: number;
   workerThread?: string;
-  archivedAt?: number;
   links: TrackedLink[];
   messages: MessageAddress[];
 }
+
+export type TaskHeadline = Pick<TrackedTask, "key" | "title" | "body" | "status" | "updatedAt" | "originThread" | "workerThread">;
 
 export interface LedgerContext {
   botId: string;
@@ -44,7 +45,7 @@ export interface LedgerContext {
 
 interface Row {
   key: string; title: string; body: string; owner: string; status: TrackedStatus; version: number; editor: string; origin_thread: string;
-  created_at: number; updated_at: number; worker_thread: string | null; archived_at: number | null; pending: Pending | null; prior_status: TrackedStatus | null;
+  created_at: number; updated_at: number; worker_thread: string | null; pending: Pending | null; prior_status: TrackedStatus | null;
 }
 
 export const firstLine = (body: string): string => body.split("\n").map((line) => line.trim()).find(Boolean)?.slice(0, 200) ?? "";
@@ -67,7 +68,7 @@ function hydrate(botId: string, row: Row): TrackedTask {
   return {
     key: row.key, title: row.title, body: row.body, owner: row.owner, status: row.status, version: row.version, editor: row.editor, originThread: row.origin_thread,
     createdAt: row.created_at, updatedAt: row.updated_at,
-    ...(row.worker_thread ? { workerThread: row.worker_thread } : {}), ...(row.archived_at ? { archivedAt: row.archived_at } : {}),
+    ...(row.worker_thread ? { workerThread: row.worker_thread } : {}),
     links: links.map((link) => ({ kind: link.kind, url: link.url, ...(link.label ? { label: link.label } : {}) })),
     messages: messages.map((message) => ({ threadId: message.thread_id, messageId: message.message_id })),
   };
@@ -85,6 +86,14 @@ export function taskForWorker(threadId: string): { botId: string; task: TrackedT
 
 export function botTasks(botId: string): TrackedTask[] {
   return (db().prepare("SELECT * FROM tracked_tasks WHERE bot_id = ? ORDER BY updated_at DESC").all(botId) as unknown as Row[]).map((row) => hydrate(botId, row));
+}
+
+export function everyBotsTasks(): Array<TaskHeadline & { botId: string }> {
+  const rows = db().prepare("SELECT bot_id, key, title, body, status, updated_at, origin_thread, worker_thread FROM tracked_tasks ORDER BY updated_at DESC").all() as unknown as Array<Row & { bot_id: string }>;
+  return rows.map((row) => ({
+    botId: row.bot_id, key: row.key, title: row.title, body: row.body, status: row.status, updatedAt: row.updated_at, originThread: row.origin_thread,
+    ...(row.worker_thread ? { workerThread: row.worker_thread } : {}),
+  }));
 }
 
 function text(value: unknown, field: string, errors: string[], max: number): string | undefined {
@@ -273,11 +282,6 @@ export function setTrackedState(botId: string, key: string, status: TrackedStatu
 export function pendingFor(botId: string, threadId: string): Array<{ key: string; pending: Pending; prior: TrackedStatus | null; workerThread?: string }> {
   const rows = db().prepare("SELECT key, pending, prior_status, worker_thread FROM tracked_tasks WHERE bot_id = ? AND origin_thread = ? AND pending IS NOT NULL AND status = 'started'").all(botId, threadId) as Array<{ key: string; pending: Pending; prior_status: TrackedStatus | null; worker_thread: string | null }>;
   return rows.map((row) => ({ key: row.key, pending: row.pending, prior: row.prior_status, ...(row.worker_thread ? { workerThread: row.worker_thread } : {}) }));
-}
-
-export function archiveTrackedTask(botId: string, key: string, archived: boolean): TrackedTask | undefined {
-  db().prepare("UPDATE tracked_tasks SET archived_at = ? WHERE bot_id = ? AND key = ?").run(archived ? Date.now() : null, botId, key);
-  return trackedTask(botId, key);
 }
 
 export function deleteBotTrackedTasks(botId: string): void {
