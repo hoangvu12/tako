@@ -17,6 +17,7 @@ beforeEach(() => {
   setLocale("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.body.appendChild(document.createElement("div"));
+  root = createRoot(container);
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -37,7 +38,6 @@ async function show(server: { session?: object; offer?: object; signOut?: () => 
     }
     throw new Error(`Unexpected fixture request: ${path}`);
   }));
-  root = createRoot(container);
   await act(async () => { root.render(createElement(ServerPairingCard, { connect: "CONNECT_ROW" })); });
 }
 const button = (name: string) => [...container.querySelectorAll("button")].find((entry) => entry.textContent === name);

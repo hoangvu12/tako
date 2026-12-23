@@ -414,6 +414,10 @@ export function ModelPicker({
 
   const remote = window.duskDesktop?.remoteClient?.active === true;
   const canOpenDirectory = !remote && !phoneApp();
+  const openModelSettings = () => {
+    close(false);
+    dispatch({ type: "toggleAppSettings", open: true, section: "engines" });
+  };
   const openDirectory = () => {
     close(false);
     dispatch({ type: "toggleAppSettings", open: true, section: "companies" });
@@ -539,9 +543,9 @@ export function ModelPicker({
   };
 
   /** A Not connected row: Connect an AI opens on that provider with its connect started; one with no card there goes to
-   * the model directory. */
+   * Settings > Models. */
   const connect = (row: NotConnectedRow) => {
-    if (!row.tile) return openDirectory();
+    if (!row.tile) return openModelSettings();
     close(false);
     setHandoff({ tile: row.tile, scope });
   };
@@ -688,7 +692,7 @@ export function ModelPicker({
     const [row] = notConnectedRows(offered, [{ instance, label: providerName(instance), provider: providerName(instance),
       body: needsCli(instance) ? { kind: "setUp" } : { kind: "signIn" } }]);
     if (row?.tile) connect(row);
-    else if (canOpenDirectory) openDirectory();
+    else if (canOpenDirectory) openModelSettings();
   };
 
   const menuBody = (
