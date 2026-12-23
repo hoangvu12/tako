@@ -32,7 +32,7 @@ describe("the Now card's steps", () => {
     const messages = [
       ask("Build the report"),
       ...Array.from({ length: 5 }, (_, n) => call("Read", { ok: true, step: { activity: "read", target: `notes-${n}.md` } })),
-      { id: "notice", role: "bot", kind: "activity", at: 99, tool: { name: "approve for me: …", ok: true } } as Message,
+      { id: "notice", role: "bot", kind: "activity", at: 99, tool: { name: "Decide for me: …", ok: true } } as Message,
     ];
     const steps = nowSteps(messages, { activity: "write", itemId: "w1", file: "report.md", bytes: 9_000 });
     expect(steps.map((step) => step.label)).toEqual(["Read notes-2.md", "Read notes-3.md", "Read notes-4.md", "Writing report.md"]);

@@ -42,7 +42,7 @@ export function SettingsRow({ icon, label, detail, value, onClick, href, chevron
   return <div data-settings-row="" className={className}>{content}</div>;
 }
 
-export function SettingsSwitch({ icon, label, detail, checked, onChange, disabled = false, ...rest }: { icon?: ReactNode; label: string; detail?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; "data-advanced-switch"?: string }) {
+export function SettingsSwitch({ icon, label, detail, checked, onChange, disabled = false, ...rest }: { icon?: ReactNode; label: string; detail?: ReactNode; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; "data-advanced-switch"?: string }) {
   const id = useId();
   const room = useRef<HTMLSpanElement>(null);
   const system = useSystemControl(room, { kind: "switch", on: checked, disabled, label }, (on) => { if (on !== checked) onChange(Boolean(on)); });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
-import { approvalModeOptionsFor, approvalModeSelectionRequiresLocalDesktop, shownApprovalMode, simpleApprovalName } from "@/lib/approval-mode-options";
+import { approvalModeOptionsFor, approvalModeSelectionRequiresLocalDesktop, shownApprovalMode } from "@/lib/approval-mode-options";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
@@ -92,7 +92,7 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
           label={t("botPanel.ui.permissionsApprovalTitle")}
           disabled={Boolean(bot.busy) || approvalModeSelectionRequiresLocalDesktop(approvalMode, trustedModesAvailable)}
           value={shownApproval}
-          options={approvalOptions.map((option) => ({ value: option.mode, label: simpleApprovalName(option.mode, driverKind), title: option.description }))}
+          options={approvalOptions.map((option) => ({ value: option.mode, label: option.label, title: option.description }))}
           onChange={setApprovalMode}
         />
         {approvalMode === "full" && (

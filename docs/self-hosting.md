@@ -930,7 +930,7 @@ With it on, on macOS or Linux, a command on the list that a grant was about
 to allow is denied instead. The bot is told why, the conversation shows
 `Blocked by the safety floor: …`, and the decision log gets an `auto-denied`
 row with source `safety-floor`. A card you answer yourself is not overridden:
-at "Ask for approval" the request still reaches you, and your Allow stands.
+at "Ask me first" the request still reaches you, and your Allow stands.
 
 A command the floor cannot read is not approved automatically either: one
 with a quote or heredoc that never closes, or longer than 32 KB. The request
