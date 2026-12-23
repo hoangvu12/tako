@@ -4,9 +4,11 @@ import { useEffect, useId, useState } from "react";
 import { ExternalLink } from "../icons";
 import { SPOKEN_PROGRESS, spokenProgressOf } from "../../../../packages/shared/spoken-progress";
 import { openExternalLink } from "@/lib/app-links";
+import { useDeviceVoiceAvailable } from "@/lib/device-voice";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { putConfig } from "@/lib/sealed-send";
+import { useLocalVoiceCall } from "@/lib/voice-call/availability";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { keyEntry, type KeyId } from "./keys/key-catalog";
 import { saveKey } from "./keys/key-save";
@@ -66,7 +68,12 @@ export function SpokenProgressRow() {
 const INPUT = "h-[30px] min-w-[min(100%,12rem)] flex-1 rounded-lg border border-transparent bg-ink/[0.07] px-2.5 font-mono text-[12px] leading-[18px] text-ink outline-none placeholder:font-sans placeholder:text-ink-tertiary hover:bg-ink/[0.09] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
 const LINK = "inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
-/** Says plainly when the bots' server has no voice, and takes the key right here, saved on that server. */
+function useCallsSpeakWithoutKey(): boolean {
+  const builtInVoice = useLocalVoiceCall();
+  const deviceVoice = useDeviceVoiceAvailable();
+  return builtInVoice !== false || deviceVoice;
+}
+
 export function BotVoiceNotice() {
   const { state, dispatch } = useStore();
   const id = useId();
@@ -75,7 +82,8 @@ export function BotVoiceNotice() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  if (!botsHaveNoVoice(tts)) return null;
+  const callsSpeakWithoutKey = useCallsSpeakWithoutKey();
+  if (!botsHaveNoVoice(tts) || callsSpeakWithoutKey) return null;
   const need = botVoiceKey(tts);
   const entry = keyEntry(need.id);
   const target = entry.target!;
