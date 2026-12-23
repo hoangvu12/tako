@@ -1,13 +1,16 @@
-import { useStore, type Bot } from "@/state/store";
+import { t } from "@/lib/i18n";
+import { useStore } from "@/state/store";
 import { DocumentPage } from "../documents/DocumentPage";
+import { Gone } from "./Gone";
 import { tabId, type TabOf } from "./tab-kinds";
 
-export function DocumentTab({ tab, bot }: { tab: TabOf<"document">; bot: Bot }) {
+export function DocumentTab({ tab }: { tab: TabOf<"document"> }) {
   const { state, dispatch } = useStore();
-  const author = state.bots.find((one) => one.id === tab.botId) ?? bot;
+  const author = state.bots.find((one) => one.id === tab.botId);
+  if (!author) return state.hydrated && <Gone>{t("side.document.gone")}</Gone>;
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-1">
-      <DocumentPage bot={author} id={tab.documentId} onTitle={(name) => { if (name !== tab.name) dispatch({ type: "renameTab", id: tabId(tab), name }); }} />
+      <DocumentPage bot={author} id={tab.documentId} keepEditsFor={tabId(tab)} onTitle={(name) => { if (name !== tab.name) dispatch({ type: "renameTab", id: tabId(tab), name }); }} />
     </div>
   );
 }

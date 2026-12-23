@@ -30,8 +30,6 @@ function store<T>(initial: T) {
 const list = store<InboxView | null>(null);
 export const currentInbox = list.get;
 export const useInboxView = (): InboxView | null => useSyncExternalStore(list.subscribe, list.get, list.get);
-const hasList = () => list.get() !== null;
-export const useInboxReady = (): boolean => useSyncExternalStore(list.subscribe, hasList, hasList);
 
 const failed = store(false);
 /** The last read of the list failed; the panel says so while it has no list to show. */

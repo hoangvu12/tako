@@ -69,6 +69,26 @@ describe("Ask about this", () => {
     expect(onAsk).toHaveBeenCalledWith("Here is");
   });
 
+  it("asks in the chat the words were selected in, with another chat beside it", async () => {
+    const chats = [document.createElement("main"), document.createElement("main")];
+    const asked = [vi.fn(), vi.fn()];
+    const roots = chats.map((chat) => {
+      chat.innerHTML = `<div data-quotable=""><p>Words of this chat.</p></div><div></div>`;
+      page.append(chat);
+      return createRoot(chat.lastElementChild!);
+    });
+    await act(async () => { root.render(null); roots.forEach((one, index) => one.render(createElement(SelectionAskPill, { onAsk: asked[index]! }))); });
+    const [main, beside] = chats.map((chat) => chat.querySelector("p")!.firstChild!) as [ChildNode, ChildNode];
+    await select(beside, 0, beside, 5);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "l", metaKey: isMacPlatform(), ctrlKey: !isMacPlatform(), bubbles: true, cancelable: true }));
+    });
+    expect(asked.map((one) => one.mock.calls)).toEqual([[], [["Words"]]]);
+    await select(main, 0, beside, 5);
+    expect([...document.querySelectorAll("[data-selection-ask]")].every((one) => one.getAttribute("aria-hidden") === "true")).toBe(true);
+    await act(async () => { for (const one of roots) one.unmount(); });
+  });
+
   it("stays away from the person's own message, the composer and a selection that leaves the message", async () => {
     const own = page.querySelector("[data-own] p")!.firstChild!;
     await select(own, 0, own, 4);

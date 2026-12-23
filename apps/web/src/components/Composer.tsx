@@ -112,7 +112,7 @@ import {
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { botCommandText } from "@/lib/bot-button";
-import { useAskOnBotDevice } from "@/components/AskConfirm";
+import { useAskOnBotDevice } from "@/components/AskConfirm"; import { chatPane, isKeyForChat } from "@/lib/chat-pane";
 import { chatCommandRows, ranAsChatCommand, startChatOver } from "@/lib/composer-chat-commands";
 import { openCompactableChat } from "@/lib/thread-compaction";
 import { randomUuid } from "@/lib/random-uuid";
@@ -657,7 +657,7 @@ export const Composer = memo(function Composer({
   const retryFailedSend = (failed: FailedComposerSend) => {
     const failedMode = failed.channelMode ?? "chat";
     if (failed.requestText.includes("<attached-image ") && !imageTargetsSupport(failed.requestText)) {
-      dispatch({ type: "error", message: t("composer.error.noImages") });
+      dispatch({ type: "error", message: t("composer.error.noImages"), threadId });
       return;
     }
     forgetFailedComposerSend(draftId, failed.id);
@@ -699,7 +699,7 @@ export const Composer = memo(function Composer({
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText)
     ) {
-      dispatch({ type: "error", message: t("composer.error.noImages") });
+      dispatch({ type: "error", message: t("composer.error.noImages"), threadId });
       return;
     }
     if (recording && dictation.takeForSend()) {
@@ -769,6 +769,7 @@ export const Composer = memo(function Composer({
       if (event.defaultPrevented || !shell || shell.getClientRects().length === 0) return;
       const keys = voiceKeys.current;
       if (voiceShortcut(event)) {
+        if (!isKeyForChat(chatPane(shell), event.target)) return;
         // another field (a search, a dialog) keeps its own keys
         const active = document.activeElement;
         const typingElsewhere = active instanceof HTMLElement && !shell.contains(active) && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
@@ -821,12 +822,12 @@ export const Composer = memo(function Composer({
       if (!engineSupportsImages) {
         dispatch({
           type: "error",
-          message: t("composer.error.noImages"),
+          message: t("composer.error.noImages"), threadId,
         });
         return;
       }
       if (!imageFiles.length) {
-        dispatch({ type: "error", message: t("composer.error.clipboardImage") });
+        dispatch({ type: "error", message: t("composer.error.clipboardImage"), threadId });
         return;
       }
       const notices: string[] = [];
@@ -841,7 +842,7 @@ export const Composer = memo(function Composer({
             if (result.status === "rejected") {
               dispatch({
                 type: "error",
-                message: uploadFailure(kept[index]!.name, result.reason),
+                message: uploadFailure(kept[index]!.name, result.reason), threadId,
               });
             }
           }

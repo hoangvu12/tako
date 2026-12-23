@@ -13,6 +13,7 @@ import { RIGHT_SIDE_ID } from "../bot-panel/side-panel";
 import { roundButtonCls } from "../ListRows";
 import { NewPage } from "./NewPage";
 import { kindOf, tabId, type SideTab } from "./tab-kinds";
+import { useCloseTab } from "./use-close-tab";
 
 export function RightSide({ bot, chatId }: { bot: Bot | undefined; chatId: string }) {
   const { state, dispatch } = useStore();
@@ -38,7 +39,7 @@ export function RightSide({ bot, chatId }: { bot: Bot | undefined; chatId: strin
     <aside id={RIGHT_SIDE_ID} aria-label={t("side.label")} className="flex h-full w-full min-w-0 flex-col bg-app text-ink">
       {!onlyTheBot && <Strip tabs={tabs} front={front} bot={bot} expanded={expanded} />}
       <div role={onlyTheBot ? undefined : "tabpanel"} className="relative flex min-h-0 min-w-0 flex-1">
-        {front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot!} /> : bot && <NewPage bot={bot} />}
+        {front && Draw ? <Draw key={tabId(front)} tab={front} bot={bot} /> : bot && <NewPage bot={bot} />}
       </div>
     </aside>
   );
@@ -48,9 +49,9 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
   const { dispatch } = useStore();
   const { dragProps, noDragStyle } = useCaptionChrome();
   const list = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
   const frontId = front && tabId(front);
-  const movable = tabs.filter((tab) => tab.kind !== "bot").map(tabId);
+  const own = tabs.filter((tab) => tab.kind !== "bot" && kindOf(tab).belongsTo === "bot");
+  const apps = tabs.filter((tab) => kindOf(tab).belongsTo === "app");
   useEffect(() => {
     const strip = list.current!;
     const keepFrontInView = new ResizeObserver(() => {
@@ -79,14 +80,8 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
         }}
       >
         {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} />)}
-        <Reorder.Group as="div" role="presentation" axis="x" values={movable} onReorder={(ids) => dispatch({ type: "orderTabs", ids })} className="flex items-center gap-1">
-          {tabs.filter((tab) => tab.kind !== "bot").map((tab) => (
-            <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}
-              transition={dragging ? undefined : { layout: { duration: 0 } }} className="shrink-0">
-              <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} />
-            </Reorder.Item>
-          ))}
-        </Reorder.Group>
+        <MovablePills tabs={own} bot={bot} frontId={frontId} />
+        <MovablePills tabs={apps} bot={bot} frontId={frontId} />
       </div>
       {bot && <PlusButton isFront={!front} />}
       {front && kindOf(front).expands(front) && (
@@ -102,15 +97,33 @@ function Strip({ tabs, front, bot, expanded }: { tabs: SideTab[]; front: SideTab
   );
 }
 
+function MovablePills({ tabs, bot, frontId }: { tabs: SideTab[]; bot: Bot | undefined; frontId: string | undefined }) {
+  const { dispatch } = useStore();
+  const [dragging, setDragging] = useState(false);
+  const group = useRef<HTMLDivElement>(null);
+  if (!tabs.length) return null;
+  return (
+    <Reorder.Group ref={group} as="div" role="presentation" axis="x" values={tabs.map(tabId)} onReorder={(ids) => dispatch({ type: "orderTabs", ids })} className="flex items-center gap-1">
+      {tabs.map((tab) => (
+        <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} dragConstraints={group} dragElastic={0} onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}
+          transition={dragging ? undefined : { layout: { duration: 0 } }} className="shrink-0">
+          <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} />
+        </Reorder.Item>
+      ))}
+    </Reorder.Group>
+  );
+}
+
 function Pill({ tab, bot, isFront }: { tab: SideTab; bot: Bot | undefined; isFront: boolean }) {
   const { state, dispatch } = useStore();
+  const closeTab = useCloseTab();
   const id = tabId(tab);
   const kind = kindOf(tab);
   const Icon = kind.icon(tab);
   const title = kind.title(tab, bot);
   const face = "botId" in tab ? state.bots.find((one) => one.id === tab.botId) : bot;
   const bringToFront = () => { if (!isFront) dispatch({ type: "frontTab", id }); };
-  const close = () => dispatch({ type: "closeTab", id });
+  const close = () => void closeTab(tab);
   const closes = tab.kind !== "bot";
   return (
     <div

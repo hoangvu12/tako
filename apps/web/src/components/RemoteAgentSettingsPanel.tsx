@@ -1,8 +1,7 @@
-import { useRef, useState } from "react";
-import { Bell, ChevronLeft, ImagePlus, Loader2, Trash2, X } from "../icons";
+import { useRef, useState, type ReactNode } from "react";
+import { Bell, ImagePlus, Loader2, Trash2, X } from "../icons";
 
 import { api, useStore, type Bot } from "@/state/store";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { VoiceSettings } from "./VoiceSettings";
@@ -17,9 +16,10 @@ type RemoteProfilePatch = Partial<
   Pick<Bot, "name" | "title" | "description" | "avatarUrl" | "avatarCrop" | "voice" | "speakReplies" | "notifications">
 >;
 
-export function RemoteAgentSettingsPanel({ bot, overlay = false }: {
+export function RemoteAgentSettingsPanel({ bot, closable, lead }: {
   bot: Bot;
-  overlay?: boolean;
+  closable: boolean;
+  lead: ReactNode;
 }) {
   const { dispatch } = useStore();
   const { dragProps } = useCaptionChrome();
@@ -77,27 +77,19 @@ export function RemoteAgentSettingsPanel({ bot, overlay = false }: {
   };
 
   return (
-    <aside className={cn(
-      "absolute inset-0 z-40 flex h-full min-w-0 flex-col border-l border-transparent bg-panel",
-      overlay ? "md:left-auto md:w-[400px] md:shadow-2xl" : "md:relative md:z-20 md:w-[400px] md:shrink-0",
-    )}>
-      <div {...dragProps} className="flex items-center justify-between px-4 py-3">
+    <div data-remote-bot-panel className="flex h-full w-full min-w-0 flex-col">
+      {closable && <div {...dragProps} className="flex items-center gap-1 px-3 py-3">
+        {lead}
+        <span className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold text-ink">{t("remoteAgent.title")}</span>
         <button
-          onClick={close}
-          aria-label={t("remoteAgent.collapse")}
-          className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-control hover:text-ink"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <span className="text-[15px] font-semibold text-ink">{t("remoteAgent.title")}</span>
-        <button
+          type="button"
           onClick={close}
           aria-label={t("remoteAgent.close")}
-          className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-control hover:text-ink"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.05] hover:text-ink"
         >
-          <X size={18} />
+          <X size={16} />
         </button>
-      </div>
+      </div>}
 
       <div className="flex-1 overflow-y-auto px-5 pb-5">
         <div className="flex flex-col gap-4 pt-4">
@@ -150,6 +142,6 @@ export function RemoteAgentSettingsPanel({ bot, overlay = false }: {
           {error ? <div role="alert" className="text-[12px] text-danger">{error}</div> : null}
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

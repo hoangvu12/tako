@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { COMPOSER_FIELD, escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot, type Message } from "@/state/store";
+import { keptWhileTabIsOpen } from "@/state/tab-memory";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { ELEVATED_FLOAT } from "../elevated";
 import { Icon } from "../Icon";
@@ -77,7 +78,7 @@ function useEscape(threadId: string | null, designId: string) {
   }, [threadId, designId]);
 }
 
-const canvasLeftAt = new Map<string, { view: DesignView; look: DesignLook | undefined }>();
+const canvasLeftAt = keptWhileTabIsOpen<{ view: DesignView; look: DesignLook | undefined }>();
 
 function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: DesignTab; name: string; picksGoTo: string | null }) {
   const { play, design, now, problem } = played;
@@ -88,12 +89,13 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
   const canvas = useCanvasView(surface);
   const { view } = canvas;
   const boxes = useMemo(() => new Map(design && renderer ? renderer.screens(design) : []), [design, renderer, boxesRead]);
-  const { designId, look } = tab;
+  const { look } = tab;
+  const id = tabId(tab);
   const shownFor = useRef<{ look: DesignLook | undefined } | null>(null);
 
   useLayoutEffect(() => {
     if (!boxes.size || (shownFor.current && shownFor.current.look === look)) return;
-    const left = canvasLeftAt.get(designId);
+    const left = canvasLeftAt.get(id);
     const named = look?.screens.flatMap(({ id }) => boxes.get(id) ?? []) ?? [];
     const first = named.length ? named : [...boxes.values()];
     if (shownFor.current) canvas.fitAll(first);
@@ -102,8 +104,8 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
     shownFor.current = { look };
   });
   useEffect(() => {
-    if (view) canvasLeftAt.set(designId, { view, look });
-  }, [designId, view, look]);
+    if (view) canvasLeftAt.set(id, { view, look });
+  }, [id, view, look]);
   useLayoutEffect(() => {
     if (design && renderer && view) renderer.draw(design, view);
   }, [design, renderer, view]);

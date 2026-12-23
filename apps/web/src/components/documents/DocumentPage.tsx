@@ -12,11 +12,10 @@ import { htmlPreviewDocument } from "../HtmlFilePreview";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { parseSheet, sheetCsv } from "../../../../../packages/shared/documents";
 import { documentApi, documentShapeLine, downloadDocument, glyphName, type DocumentWithContent } from "./document-data";
+import { documentEdits, type Draft } from "./document-edits";
 import { SheetGrid } from "./SheetGrid";
 
 const ChatMarkdown = lazy(() => import("../ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
-
-type Draft = { text: string } | { grid: string[][] };
 
 const pill = "dusk-press inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11";
 const quietPill = cn(pill, "bg-ink/[0.06] text-ink hover:bg-ink/[0.1]");
@@ -95,11 +94,12 @@ function Trouble({ children, action }: { children: ReactNode; action?: ReactNode
 
 /** The file the person opened from a chat card or Files: Markdown read as the chat reads it, a sheet as a grid, a page in
  * a sealed frame. Edit turns it into fields; Save keeps it as a new version, refused if the bot changed it meanwhile. */
-export function DocumentPage({ bot, id, onTitle }: { bot: Bot; id: string | null; onTitle?: (title: string) => void }) {
-  const [doc, setDoc] = useState<DocumentWithContent | null>(null);
+export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id: string | null; keepEditsFor?: string; onTitle?: (title: string) => void }) {
+  const [kept] = useState(() => (keepEditsFor ? documentEdits.get(keepEditsFor) : undefined));
+  const [doc, setDoc] = useState<DocumentWithContent | null>(kept?.doc ?? null);
   const [trouble, setTrouble] = useState<"gone" | "load" | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(kept?.draft ?? null);
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,26 +107,32 @@ export function DocumentPage({ bot, id, onTitle }: { bot: Bot; id: string | null
   const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || (kept && attempt === 0)) return;
     let live = true;
     setTrouble(null);
     documentApi.get(bot.id, id)
       .then((next) => { if (live) { setDoc(next); setDraft(null); setError(null); } })
       .catch((reason) => { if (live) setTrouble(reason instanceof ApiError && reason.status === 404 ? "gone" : "load"); });
     return () => { live = false; };
-  }, [bot.id, id, attempt]);
+  }, [bot.id, id, attempt, kept]);
 
   const title = doc?.title;
   const said = useRef(onTitle);
   said.current = onTitle;
   useEffect(() => { if (title) said.current?.(title); }, [title]);
 
+  const dirty = doc !== null && draft !== null && draftText(draft) !== draftText(draftOf(doc));
+  useEffect(() => {
+    if (!keepEditsFor) return;
+    if (doc && draft) documentEdits.set(keepEditsFor, { doc, draft, isDirty: dirty });
+    else documentEdits.delete(keepEditsFor);
+  }, [keepEditsFor, doc, draft, dirty]);
+
   if (!id || deleted) return <Trouble>{t(deleted ? "documents.deleted" : "documents.none")}</Trouble>;
   if (trouble === "gone") return <Trouble>{t("documents.gone")}</Trouble>;
   if (trouble === "load") return <Trouble action={<button type="button" className={quietPill} onClick={() => setAttempt((n) => n + 1)}>{t("chat.retry")}</button>}>{t("documents.error.load")}</Trouble>;
   if (!doc || doc.id !== id) return <Loading />;
 
-  const dirty = draft !== null && draftText(draft) !== draftText(draftOf(doc));
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -195,7 +201,7 @@ export function DocumentPage({ bot, id, onTitle }: { bot: Bot; id: string | null
         <div className="flex shrink-0 items-center gap-1.5">
           {editing ? (
             <>
-              <button type="button" disabled={busy} onClick={() => { setDraft(null); setError(null); }} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
+              <button type="button" disabled={busy} onClick={() => { setDraft(null); setError(null); if (kept) setAttempt((n) => n + 1); }} className={cn(pill, "text-ink-secondary hover:bg-ink/[0.06]")}>{t("common.cancel")}</button>
               <button type="button" data-document-save="" disabled={busy || !dirty} onClick={() => void save()} className={primaryPill}>{t("common.save")}</button>
             </>
           ) : (

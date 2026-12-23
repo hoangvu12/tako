@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { chatInFront } from "@/lib/chat-in-front";
 import { shownChatIsUnread } from "@/lib/shown-chat-unread";
 import { useStore } from "@/state/store";
 
@@ -11,7 +12,7 @@ export function useReadShownChatOnFocus(): void {
   useEffect(() => {
     const readShownChat = () => {
       const { selectedId } = latest.current;
-      if (selectedId && shownChatIsUnread(latest.current)) dispatch({ type: "select", id: selectedId });
+      if (selectedId && chatInFront() && shownChatIsUnread(latest.current)) dispatch({ type: "select", id: selectedId });
     };
     window.addEventListener("focus", readShownChat);
     return () => window.removeEventListener("focus", readShownChat);

@@ -19,6 +19,12 @@ export function useThreadRefs(): ThreadRefsValue {
   return useContext(ThreadRefsContext);
 }
 
+export function PreferThreadsOf({ botId, children }: { botId: string; children: ReactNode }) {
+  const { threads } = useThreadRefs();
+  const value = useMemo(() => ({ threads, currentBotId: botId }), [threads, botId]);
+  return <ThreadRefsContext.Provider value={value}>{children}</ThreadRefsContext.Provider>;
+}
+
 export function collectThreadRefs(
   bots: ReadonlyArray<Pick<Bot, "id" | "name" | "tasks">>,
   groups: ReadonlyArray<Pick<Group, "id" | "name" | "tasks" | "dm">>,

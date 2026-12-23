@@ -4654,7 +4654,6 @@
   "browser.auth.realm": "{origin} richiede «{realm}»",
   "browser.auth.username": "Nome utente",
   "remoteAgent.updateFailed": "Impossibile aggiornare questo agente.",
-  "remoteAgent.collapse": "Comprimi le impostazioni dell’agente remoto",
   "remoteAgent.title": "Impostazioni dell’agente remoto",
   "remoteAgent.close": "Chiudi le impostazioni dell’agente remoto",
   "remoteAgent.notificationsHint": "Attiva le notifiche di completamento e di attenzione per questo agente sull’host e sui client abbinati.",

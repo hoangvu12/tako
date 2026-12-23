@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 import { ClipboardPaste, MessageSquareText, RotateCcw, X } from "../icons";
 import { Icon } from "./Icon";
+import { chatPane } from "@/lib/chat-pane";
 import { cn } from "@/lib/cn";
 import { intakeFiles, type AttachNotice } from "@/lib/intake-files";
 import {
@@ -53,8 +54,6 @@ export function ComposerAttachments({
   const [dragging, setDragging] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const [pane, setPane] = useState<DOMRect | null>(null);
-  // dragenter/dragleave fire once per element crossed, so the overlay tracks depth.
-  const depth = useRef(0);
   // A drop past the images the message can still take is left out with a notice.
   const imageSlots = imageSlotsLeft(items);
   const imageBytes = imageBytesLeft(items);
@@ -67,17 +66,19 @@ export function ComposerAttachments({
 
   useEffect(() => {
     const carriesFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const isOverThisChat = (e: DragEvent) => {
+      const chat = chatPane(anchor.current);
+      return !chat || (e.target instanceof Node && chat.contains(e.target));
+    };
 
     const onEnter = (e: DragEvent) => {
       if (!carriesFiles(e)) return;
-      depth.current += 1;
-      setPane(anchor.current?.closest("main")?.getBoundingClientRect() ?? null);
-      setDragging(true);
+      setPane(chatPane(anchor.current)?.getBoundingClientRect() ?? null);
+      setDragging(isOverThisChat(e));
     };
     const onLeave = (e: DragEvent) => {
-      if (!carriesFiles(e)) return;
-      depth.current = Math.max(0, depth.current - 1);
-      if (depth.current === 0) setDragging(false);
+      const leftTheWindow = e.relatedTarget === null;
+      if (leftTheWindow) setDragging(false);
     };
     // Without preventDefault the window navigates to the dropped file.
     const onOver = (e: DragEvent) => {
@@ -86,8 +87,8 @@ export function ComposerAttachments({
     const onDrop = async (e: DragEvent) => {
       if (!carriesFiles(e)) return;
       e.preventDefault();
-      depth.current = 0;
       setDragging(false);
+      if (!isOverThisChat(e)) return;
       let files = Array.from(e.dataTransfer?.files ?? []);
       const notes = callbacks.current.onNotes ? await notesInFiles(files) : null;
       if (notes) {

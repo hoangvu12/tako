@@ -55,11 +55,11 @@ function elementOf(node: Node | null): Element | null {
   return !node ? null : node instanceof Element ? node : node.parentElement;
 }
 
-/** The selected words when the selection starts and ends in a message the person may ask about, else null. */
-export function quotableSelection(selection: Selection | null): { text: string; range: Range } | null {
+export function quotableSelection(selection: Selection | null, chat: Element | null): { text: string; range: Range } | null {
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   const ends = [elementOf(selection.anchorNode), elementOf(selection.focusNode)];
   if (ends.some((end) => !end?.closest(QUOTABLE) || end.closest(NOT_QUOTABLE))) return null;
+  if (chat && !ends.every((end) => chat.contains(end))) return null;
   const text = cleanSelectionText(selection.toString());
   return text ? { text, range: selection.getRangeAt(0) } : null;
 }

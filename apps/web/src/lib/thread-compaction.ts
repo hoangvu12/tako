@@ -9,9 +9,9 @@ export function openCompactableChat(bot: Pick<Bot, "threadId" | "tasks"> | null 
   return task && !task.subagent ? task : undefined;
 }
 
-export function compactThread(botId: string, threadId: string, focus: string, dispatch: (action: { type: "error"; message: string }) => void): void {
+export function compactThread(botId: string, threadId: string, focus: string, dispatch: (action: { type: "error"; message: string; threadId: string }) => void): void {
   void api(`/api/bots/${botId}/compact`, { method: "POST", body: JSON.stringify({ threadId, ...(focus ? { focus } : {}) }) })
-    .catch((cause) => dispatch({ type: "error", message: friendlyError(cause) }));
+    .catch((cause) => dispatch({ type: "error", message: friendlyError(cause), threadId }));
 }
 
 export function compactsWhenIdle(task: Pick<Task, "compactIdle">, config: FeatureFlagConfig | null | undefined): boolean {
