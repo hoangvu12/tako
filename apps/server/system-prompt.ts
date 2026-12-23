@@ -196,7 +196,6 @@ export function computerPrompt(kind: ComputerPromptKind | null): string {
 export const APPS_PROMPT =
   " The person's apps (mail, calendars, chat, documents, CRMs and hundreds more) are yours to use through find_app_actions, read_app_action and run_app_action. Reach for them before you say you have no access to a service. When one isn't connected or is signed out, connect_apps shows the person a card.";
 
-/** The plain tools of an app, on every engine, for a bot that may use it. */
 const PLAIN_TOOLS_PROMPT: Record<string, { label: string; tools: string; note?: string }> = {
   gmail: { label: "Gmail", tools: "gmail.search_emails, gmail.search_threads, gmail.read_email, gmail.read_email_thread, gmail.create_draft, gmail.list_drafts, gmail.read_draft, gmail.update_draft and gmail.send_email", note: "Being asked for a draft never allows sending. Change a draft by its id; creating always makes another." },
   googlecalendar: { label: "Google Calendar", tools: "googlecalendar.list_events and googlecalendar.list_calendars" },
@@ -210,7 +209,6 @@ function plainToolsPrompt(open: (app: string) => boolean): string {
 
 export const BROWSER_FALLBACK_PROMPT = " When a connected app has no tool for what is needed, or its tool cannot do it, do that step in your browser on the app's own website with the same account instead of refusing; if the site asks to sign in, ask the person to sign in there once.";
 
-/** What a bot is told about the person's apps, by its own limits. */
 export function connectedAppsPrompt({ connectorTools, connectorScopes }: { connectorTools?: Record<string, ConnectorToolGrant>; connectorScopes?: ConnectorScopes }, browser = false): string {
   const granted = connectorTools && Object.keys(connectorTools);
   if (granted?.length === 0 || (connectorScopes && !Object.keys(connectorScopes.apps).length)) {

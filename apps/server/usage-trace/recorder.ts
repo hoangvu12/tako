@@ -104,8 +104,7 @@ const at = (event: RuntimeEvent): number => {
   return Number.isFinite(parsed) ? parsed : Date.now();
 };
 const bare = (name: string) => name.replace(TOOL_NAMESPACE, "");
-/** An app's action is recorded by its own name, not by the tool that runs any of them. */
-function recordedName(name: string, input: unknown): string {
+function appActionOrToolName(name: string, input: unknown): string {
   const used = usedAppAction(name, input);
   return used ? usedActionName(used) : name;
 }
@@ -200,7 +199,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     const id = `${turn.threadId}:${turn.turnId}:${itemId}`;
     if (turn.tools.has(id) || turn.byItem.has(itemId)) return;
     const startedAt = at(event);
-    const name = recordedName(event.title ?? "tool", event.input);
+    const name = appActionOrToolName(event.title ?? "tool", event.input);
     closeStep(turn, startedAt);
     const receipt = turn.receipts.find((tool) => !tool.itemId && bare(tool.name) === bare(name) && Math.abs(tool.startedAt - startedAt) <= RECEIPT_SLACK_MS);
     if (receipt) {
@@ -417,7 +416,7 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
       const request = parsedBodyOf(req) as { method?: unknown; params?: { name?: unknown; arguments?: unknown } } | undefined;
       const name = request?.method === "tools/call" ? request.params?.name : undefined;
       if (typeof name !== "string" || !name) return body;
-      const recorded = recordedName(name, request?.params?.arguments);
+      const recorded = appActionOrToolName(name, request?.params?.arguments);
       const answer = (body ?? {}) as { error?: unknown; result?: { isError?: unknown; content?: Array<{ text?: unknown }> } };
       const failed = answer.error !== undefined || answer.result?.isError === true;
       const detail = toolDetail(name, request?.params?.arguments);

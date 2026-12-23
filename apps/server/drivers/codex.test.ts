@@ -1387,7 +1387,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(argv).toContain("NOTES_TOKEN");
     expect(argv).not.toContain("tok-notes");
     expect(seen.env.NOTES_TOKEN).toBe("tok-notes");
-    expect(argv).toContain('mcp_servers.duskbot_apps.default_tools_approval_mode');
+    expect(argv).toContain('mcp_servers.duskbot_apps.default_tools_approval_mode="approve"');
     expect(argv).not.toContain('mcp_servers.notes.default_tools_approval_mode');
   });
 
