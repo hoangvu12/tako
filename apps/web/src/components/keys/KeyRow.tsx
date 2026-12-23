@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, CircleAlert, ExternalLink, Eye, EyeOff, Loader2, TriangleAlert } from "../../icons";
 import { api, useStore } from "@/state/store";
@@ -29,6 +29,24 @@ export function KeyMarkIcon({ entry }: { entry: KeyEntry }) {
     return <Icon size={16} aria-hidden="true" className="shrink-0 text-ink-tertiary transition-colors group-hover:text-ink-secondary group-focus-within:text-ink-secondary" />;
   }
   return <InstanceProviderMark instance={{ driverKind: mark.driverKind, ...(mark.preset ? { icon: { kind: "preset", preset: mark.preset } } : {}) }} size={16} subtle />;
+}
+
+export function KeyInput(input: ComponentProps<"input">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative min-w-[min(100%,12rem)] flex-1">
+      <input data-key-input type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} {...input} className={cn(KEY_FIELD, "pr-9")} />
+      <button
+        type="button"
+        onClick={() => setShown((current) => !current)}
+        aria-label={shown ? t("keys.row.hide") : t("keys.row.show")}
+        aria-pressed={shown}
+        className="absolute right-0.5 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-tertiary transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
+      >
+        {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+      </button>
+    </div>
+  );
 }
 
 export type KeyStatus = { tone: "busy" | "ok" | "bad"; text: string } | null;
@@ -161,7 +179,6 @@ export function KeyRow({
   const askConfirm = useAskOnBotDevice();
   const titleId = useId();
   const [draft, setDraft] = useState("");
-  const [shown, setShown] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState<"saving" | "checking" | "removing" | null>(null);
@@ -283,7 +300,6 @@ export function KeyRow({
       dispatch({ type: "configStatus", config: status });
       const now = target.saved(status);
       setDraft("");
-      setShown(false);
       setReplacing(false);
       if (compact && now.configured) setDialog(false);
       if (hadFocus) focusAfter.current = now.configured ? "replace" : "input";
@@ -371,53 +387,37 @@ export function KeyRow({
 
   const field = (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-[min(100%,12rem)] flex-1">
-        <input
-          ref={inputRef}
-          data-key-input
-          type={shown ? "text" : "password"}
-          value={draft}
-          onChange={(event) => { setDraft(event.target.value); setNotice(null); setProblem(null); setCheck(null); setUnsure(null); }}
-          onPaste={(event) => {
-            const pasted = cleanKey(event.clipboardData.getData("text"));
-            if (!pasted) return;
+      <KeyInput
+        ref={inputRef}
+        value={draft}
+        onChange={(event) => { setDraft(event.target.value); setNotice(null); setProblem(null); setCheck(null); setUnsure(null); }}
+        onPaste={(event) => {
+          const pasted = cleanKey(event.clipboardData.getData("text"));
+          if (!pasted) return;
+          event.preventDefault();
+          setDraft(pasted);
+          setNotice(null);
+          setProblem(null);
+          setCheck(null);
+          setUnsure(null);
+          if (looksLikeKey(pasted) && !looksLikeOtherKey(row, pasted)) void save(pasted);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
             event.preventDefault();
-            setDraft(pasted);
-            setNotice(null);
-            setProblem(null);
-            setCheck(null);
-            setUnsure(null);
-            if (looksLikeKey(pasted) && !looksLikeOtherKey(row, pasted)) void save(pasted);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              void save(draft);
-            } else if (event.key === "Escape" && replacing && !compact) {
-              event.preventDefault();
-              event.stopPropagation();
-              cancelReplace();
-            }
-          }}
-          disabled={busy === "saving"}
-          placeholder={replacing ? t("keys.row.newKey") : target.placeholderKey ? t(target.placeholderKey) : target.placeholder}
-          aria-label={label}
-          data-autofocus={compact ? "" : undefined}
-          id={compact ? `${titleId}-field` : undefined}
-          autoComplete="off"
-          spellCheck={false}
-          className={cn(KEY_FIELD, "pr-9")}
-        />
-        <button
-          type="button"
-          onClick={() => setShown((current) => !current)}
-          aria-label={shown ? t("keys.row.hide") : t("keys.row.show")}
-          aria-pressed={shown}
-          className="absolute right-0.5 top-1/2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-tertiary transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
-        >
-          {shown ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-        </button>
-      </div>
+            void save(draft);
+          } else if (event.key === "Escape" && replacing && !compact) {
+            event.preventDefault();
+            event.stopPropagation();
+            cancelReplace();
+          }
+        }}
+        disabled={busy === "saving"}
+        placeholder={replacing ? t("keys.row.newKey") : target.placeholderKey ? t(target.placeholderKey) : target.placeholder}
+        aria-label={label}
+        data-autofocus={compact ? "" : undefined}
+        id={compact ? `${titleId}-field` : undefined}
+      />
       {!compact && <span className="flex shrink-0 items-center gap-2">
         <button type="button" data-key-save className="ui-button ui-button-primary" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)}>
           {t("common.save")}
@@ -529,7 +529,6 @@ export function KeyRow({
       setDialog(false);
       setReplacing(false);
       setDraft("");
-      setShown(false);
       setNotice(null);
       setProblem(null);
     };

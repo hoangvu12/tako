@@ -19,6 +19,9 @@ export interface ProviderField {
   optional?: true;
 }
 
+export const KEYLESS_SERVER_PLACEHOLDER_KEY = "local";
+export const LM_STUDIO_PLACEHOLDER_KEY = "lm-studio";
+
 /** Where a bot runs, which is also where its connections live. */
 export type Place = "computer" | "server";
 

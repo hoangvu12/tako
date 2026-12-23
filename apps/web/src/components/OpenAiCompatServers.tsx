@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LM_STUDIO_PLACEHOLDER_KEY } from "../../../../packages/shared/model-providers";
 import { Loader2, Plus } from "../icons";
 import { api, useStore, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
@@ -201,8 +202,6 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
     </div>
   );
 }
-
-export const LM_STUDIO_PLACEHOLDER_KEY = "lm-studio";
 
 export function lmStudioBaseUrl(port: string): string | null {
   const text = port.trim();

@@ -261,7 +261,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
       if (action === "verify_account") return { label: t("failedReply.verifyAccount"), onClick: () => void openExternalLink(verifyPage(tool.verifyUrl)) };
       // a key saved in Settings never reaches an AI that keeps its own: its setup shows the command that changes it
       if (action === "update_key") return ownKeys ? { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) }
-        : { label: t("failedReply.updateKey"), onClick: () => dispatch(openKeys) };
+        : { label: t("failedReply.updateKey"), onClick: () => dispatch(lead.engine?.addedConnection ? openEngines : openKeys) };
       if (action === "open_folder") return leadBotId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId: leadBotId, page: "folder" }) } : null;
       if (action === "set_up_engine") return { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) };
       if (action === "new_chat") return !group && leadBotId ? { label: t("failedReply.newChat"), onClick: () => { close(); dispatch({ type: "newTask", botId: leadBotId }); } } : null;

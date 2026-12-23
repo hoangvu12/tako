@@ -22,7 +22,7 @@ export function withInstanceIcon(cfg: AppConfig, instanceId: string, icon: Provi
 }
 
 /** Who runs a server, by its host. `*` is one DNS label, or the rest of one. Only providers we have a mark for:
- * Groq, Together, Fireworks, Ollama and LM Studio servers keep the driver's own mark. */
+ * Together, Fireworks, Ollama and LM Studio servers keep the driver's own mark. */
 const SERVER_HOSTS: Record<string, ProviderIconPreset> = {
   "api.openai.com": "openai", "*.api.openai.com": "openai",
   "*.openai.azure.com": "azure", "*.services.ai.azure.com": "azure", "*.cognitiveservices.azure.com": "azure",
@@ -38,6 +38,7 @@ const SERVER_HOSTS: Record<string, ProviderIconPreset> = {
   "api.anthropic.com": "anthropic",
   "api.llama.com": "meta", "api.meta.ai": "meta",
   "api.minimax.io": "minimax", "api.minimax.cn": "minimax", "api.minimaxi.com": "minimax",
+  "api.groq.com": "groq", "api.cerebras.ai": "cerebras",
 };
 const SERVER_MARKS = Object.entries(SERVER_HOSTS).map(([host, preset]) =>
   [new RegExp(`^${host.replaceAll(".", "\\.").replaceAll("*", "[a-z0-9-]+")}$`), preset] as const);

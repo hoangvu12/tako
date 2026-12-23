@@ -27,6 +27,7 @@ export const KEYS: readonly Action[] = [
   action("engine.set-cli", "PATCH /api/instances/:id", "Choose which CLI binary an engine runs", { cli: z.string() }, { risk: "approval" }),
   action("engine.set-tools", "PATCH /api/instances/:id", "Turn tools on or off for an API engine", { tools: z.unknown() }, { risk: "approval" }),
   action("engine.set-reply-wait", "PATCH /api/instances/:id", "Set the reply wait for an OpenAI-compatible server", { replyWaitMinutes: z.number() }, { risk: "everyday" }),
+  action("engine.change-key", "PATCH /api/instances/:id", "Change the key of a server or provider the person added", { key: z.string() }, { risk: "approval", personOnly: "Settings → Models → Your AI → the provider" }),
   action("engine.set-icon", "PATCH /api/instances/:id/icon", "Set a provider's icon", { icon: z.unknown() }, { risk: "everyday" }),
   action("provider.list", "GET /api/model-providers", "Browse model providers", {}, { risk: "everyday" }),
   action("provider.search", "GET /api/model-providers/search", "Search every model", { q: z.string() }, { risk: "everyday" }),
