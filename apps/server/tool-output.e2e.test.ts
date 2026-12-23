@@ -53,7 +53,7 @@ it("saves a real skill read to the chat's folder, reads every line back, isolate
     const path = /saved to (\S+agent-tools\/[0-9a-f-]{36}\.txt) \(([\d,]+) bytes, ([\d,]+) lines\)/.exec(preview)?.[1];
     expect(path).toBeTruthy();
     expect(readFileSync(path!, "utf8")).toContain("Step-69");
-    const last = await first.tool("read_file", { path, offset: -3 });
+    const last = await first.tool("read_file", { path, offset: -5 });
     expect(last.isError).toBeFalsy();
     expect(last.content[0].text).toContain("Step-69");
     expect(last.content[0].text).toContain("[End of file:");
@@ -90,7 +90,7 @@ it("saves a real skill read to the chat's folder, reads every line back, isolate
     expect(readFileSync(writtenPath!, "utf8")).toContain("Step-00");
     const pointer = (await api("/api/internal/tool-output", { text: path, force: true }, resumed.token)).body.text as string;
     const pointerPath = /Output written to (\S+) \(/.exec(pointer)![1];
-    const through = await resumed.tool("read_file", { path: `$file:${pointerPath}`, offset: -1 });
+    const through = await resumed.tool("read_file", { path: `$file:${pointerPath}`, offset: -5 });
     expect(through.content[0].text).toContain("Step-69");
     expect((await resumed.tool("read_file", { path: "$file:/etc/passwd" })).content[0].text).toContain("Nothing was run");
     expect((await second.tool("read_file", { path: `$file:${pointerPath}` })).isError).toBe(true);

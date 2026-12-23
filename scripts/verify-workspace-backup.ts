@@ -126,7 +126,9 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
       name: "backup-check", description: "Verify restored fixture files.", source: "package:fixture", warnings: [], text: skill, enabled: false,
     })).status, 201);
     const memory = "WORKSPACE_MEMORY_MARKER: preserve this memory.\n";
-    writeFileSync(join(source.info.dataDir, "workspaces", bot.id, "MEMORY.md"), memory, { mode: 0o600 });
+    const workspace = join(source.info.dataDir, "workspaces", bot.id);
+    mkdirSync(workspace, { recursive: true });
+    writeFileSync(join(workspace, "MEMORY.md"), memory, { mode: 0o600 });
     assert.equal((await api(source, "PATCH", `/api/bots/${bot.id}/skills/backup-check`, { enabled: true })).status, 200);
     const sourceSkills = (await api(source, "GET", `/api/bots/${bot.id}/skills`)).body;
     assert.equal(sourceSkills.skills[0].enabled, true);

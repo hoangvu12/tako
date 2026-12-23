@@ -37,7 +37,6 @@ afterEach(() => vi.restoreAllMocks());
 describe("the first run's list of what this Mac holds", () => {
   it("puts what is used lately and holds enough first, best first, and leaves thin or idle sources for Show more", () => {
     const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), DETECTION, { now: NOW });
-    // nothing passes the bar here: all by score, the bots first (2 bots outweigh 12 notes and a tool)
     expect(finds.map((find) => [find.id, find.summary, find.strong])).toEqual([
       ["bots:openclaw", "2 bots", false],
       ["setup:claudeCode", "12 notes about you and 1 tool", false],
@@ -76,7 +75,7 @@ describe("the first run's list of what this Mac holds", () => {
     const topics = { preferences: true, aboutYou: true, workStyle: false, projects: 4 };
     const detection = {
       tools: [],
-      memory: [{ source: "claudeCode" as const, files: 9, notes: 40, topics }, { source: "codex" as const, files: 1, notes: 6 }, { source: "gemini" as const, files: 1, notes: 30 }],
+      memory: [{ source: "claudeCode" as const, files: 9, notes: 40, topics }, { source: "codex" as const, files: 1, notes: 60 }, { source: "gemini" as const, files: 1, notes: 30 }],
       // Gemini knows a lot but was barely used; Hermes's files were touched today but it hasn't been talked to
       usage: { claudeCode: 31, codex: 22, gemini: 2 }, activity: { hermes: NOW, gemini: NOW },
     };
@@ -86,7 +85,7 @@ describe("the first run's list of what this Mac holds", () => {
     const source = memorySource(finds)!;
     expect(source.id).toBe("setup:claudeCode");
     expect(knowsLine(source)).toBe("It's learned your preferences, who you are, and 4 of your projects.");
-    expect(memorySource(finds.filter((find) => find !== source))?.id, "Codex next: used, with a few notes").toBe("setup:codex");
+    expect(memorySource(finds.filter((find) => find !== source))?.id, "Codex next: it knows more, and is used less").toBe("setup:codex");
     expect(memorySource(finds.filter((find) => find.id !== "setup:claudeCode" && find.id !== "setup:codex")), "nothing else is really used").toBeNull();
     expect(knowsLine(finds.find((find) => find.id === "bots:hermes agent")!)).toBe("It remembers 25 things about you.");
   });

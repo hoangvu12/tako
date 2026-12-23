@@ -1,6 +1,3 @@
-// "Bring what you already use": the MCP servers, instructions and notes of a person's other AI tools that the app finds on
-// this computer and brings in. Their skills come in on their own (app-skills.ts).
-
 export type SetupSource = "claudeCode" | "claudeDesktop" | "cursor" | "codex" | "gemini" | "windsurf" | "vscode" | "openhands" | "pi";
 /** Skills come as skill folders, and as the tools' own saved commands, prompts and workflows made into skills. */
 export type SkillSource = Extract<SetupSource, "claudeCode" | "codex" | "gemini" | "windsurf" | "openhands" | "pi">;
@@ -42,7 +39,6 @@ export interface SetupImportRequest {
 /** "conflict": a different server already has that name here; "failed": it could not be saved. */
 export type ToolSkip = "limit" | "busy" | "conflict" | "failed";
 
-/** Names and counts only. */
 export interface SetupImportResult {
   tools?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: ToolSkip }> };
   /** The files' text, credentials redacted, for the first bot's memory; recorded as brought in once read. */

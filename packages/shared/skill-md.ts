@@ -107,7 +107,6 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
   };
 }
 
-/** The same SKILL.md under another name. */
 export const withSkillName = (skillMd: string, name: string): string => skillMd.replace(/^(\uFEFF?---\r?\n[\s\S]*?^name:[ \t]*)[^\r\n]*/im, `$1${name}`);
 
 /** The single-line `key: value` fields of a SKILL.md's frontmatter, keys lowercased; null without a frontmatter block. */
@@ -140,7 +139,6 @@ export function readSkillFrontmatter(raw: string): { fields: Record<string, stri
   return { fields, body: match[2] ?? "" };
 }
 
-/** What is said about a skill a person must read first. */
 export const SKILL_WARNINGS = {
   blob: "contains a long base64-looking blob: a common wrapper for hidden instructions or payloads",
   shell: "pipes a download straight into a shell (curl|sh); never enable without understanding why",

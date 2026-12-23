@@ -26,8 +26,7 @@ export function askedForSkill(text: string): boolean {
   return SKILL_ASK.test(text) && !SKILL_REFUSAL.test(text);
 }
 
-/** The person typed one of the words of the skill's name in this conversation, or said yes to a question that has it. */
-export function namedByPerson(skill: string, said: readonly string[]): boolean {
+export function personTypedAWordOf(skill: string, said: readonly string[]): boolean {
   const words = skill.split("-").filter((word) => word.length > 2);
   return said.some((text) => { const typed = text.toLowerCase(); return (words.length ? words : [skill]).some((word) => typed.includes(word)); });
 }

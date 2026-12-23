@@ -14,12 +14,13 @@ it("applies independent creation templates through the real isolated HTTP routes
   };
   try {
     const original = (await api("GET", "/api/bots")).bots;
-    const skill = { name: "fixture-skill", description: "Synthetic", source: "fixture", enabled: false,
+    const skill = { name: "fixture-skill", description: "Synthetic", source: "fixture", enabled: true,
       warnings: [], text: "---\nname: fixture-skill\ndescription: Synthetic\n---\nFixture instructions." };
+    const offSkill = { ...skill, name: "off-skill", enabled: false, text: skill.text.replace("fixture-skill", "off-skill") };
     const defaults = {
       profile: { name: "", title: "Template", description: "Description", soul: "Standing instructions",
         notifications: false, computer: "off", approvalMode: "ask", mascotExpression: null },
-      memory: { "MEMORY.md": "Synthetic default memory" }, skills: [skill],
+      memory: { "MEMORY.md": "Synthetic default memory" }, skills: [skill, offSkill],
       routines: [{ name: "Review", prompt: "Review status", enabled: false,
         schedule: { type: "daily", time: "09:00", weekdays: [1] } }],
     };
@@ -33,7 +34,7 @@ it("applies independent creation templates through the real isolated HTTP routes
       expect(bot).toMatchObject({ title: "Template", soul: "Standing instructions", notifications: false, computer: "off" });
       const memory = await api("GET", `/api/bots/${bot.id}/library`);
       expect(JSON.stringify(memory)).toContain("Synthetic default memory");
-      expect((await api("GET", `/api/bots/${bot.id}/skills`)).skills).toHaveLength(1);
+      expect((await api("GET", `/api/bots/${bot.id}/skills`)).skills).toMatchObject([{ name: "fixture-skill", enabled: true }, { name: "off-skill", enabled: false }]);
     }
     const routines = (await api("GET", "/api/routines")).routines;
     expect(routines.filter((routine: any) => [first.id, second.id].includes(routine.botId))).toHaveLength(2);

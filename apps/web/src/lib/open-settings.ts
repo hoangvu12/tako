@@ -66,8 +66,6 @@ const watchers = new Set<() => void>();
 const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
 
-/** Open Settings on the Bots pane with this bot picked, at one of its rows' pages when given; its skills are the Skills
- * pane with this bot picked. */
 export function openBotSettings(target: { id: string; row?: BotSettingsRow }): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();

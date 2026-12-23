@@ -1,6 +1,3 @@
-// Settings → general → bring in from other apps: what this computer holds (bots from OpenClaw, Hermes Agent and Grok
-// bot's saved files, and the AI tools' memory, tools and instructions), each with its own Bring in, then the
-// first run's one prompt for AIs online, and what comes in when its answer is pasted or dropped here.
 import { useEffect, useMemo, useState } from "react";
 
 import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";

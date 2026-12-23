@@ -1,4 +1,3 @@
-// Loaded with --import by a test's real server: raw.githubusercontent.com answers with the files of DUSK_TEST_SKILL_SITE.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

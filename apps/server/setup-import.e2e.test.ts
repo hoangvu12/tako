@@ -115,7 +115,6 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     // The prompt preview in Bot Settings says the same.
     const preview = JSON.parse((await api("GET", `/api/bots/${later.id}/system-prompt`)).text) as { sections: Array<{ id: string; text: string }> };
     expect(preview.sections.find((section) => section.id === "skills")?.text).toContain("- review-pr: Reviews a pull request.");
-    // `/name` runs one too.
     const called = await turn(later, "/review-pr the open change");
     expect(called.message).toContain(
       // `message` is the prompt as JSON, so the sentence appears JSON-escaped (on Windows the path's \ twice over).

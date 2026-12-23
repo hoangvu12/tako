@@ -39,7 +39,6 @@ function claudeCodeSkill(name: string, text = skillMd(name)) {
   writeFileSync(file, text);
 }
 
-/** The person writes `text` to Lead, which makes these calls; what each one answered. */
 async function ask(text: string, steps: Step[]): Promise<Array<{ text: string; error: boolean }>> {
   const script = steps.map(({ tool = "manage_bot_skills", ...args }) => ({ tool, arguments: args, anyOutcome: true }));
   writeFileSync(deviceA.planPath, JSON.stringify({ [lead.id]: { script: [{ key: text, match: [text], steps: script, reply: "Done." }] } }));
@@ -74,7 +73,6 @@ afterAll(async () => {
   await removeTempDir(site);
 }, 60_000);
 
-/** The names on a Skills page left open on `server`: read again only when the server says the list changed. */
 async function openPage(server: LinkedServer): Promise<{ names: () => Promise<string[]>; close: () => void }> {
   const live = await openSse(`${server.url}/api/events`);
   let read = 0, onScreen = await names(server);

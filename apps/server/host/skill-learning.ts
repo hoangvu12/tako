@@ -27,9 +27,8 @@ export function createSkillLearning(deps: SkillLearningDeps) {
       if (target && !learned(target)) return null;
       const refusedWhenStaged = Buffer.byteLength(draft.skillMd, "utf8") > STAGED_SKILL_FILE_MAX_BYTES;
       if (refusedWhenStaged) return null;
-      const skills = deps.skills(bot).filter((skill) => skill.name !== draft.targetName);
       const previous = target ? appSkillText(target.id)?.skillMd ?? null : null;
-      const verdict = checkSkillDraft({ action: draft.action, skillMd: draft.skillMd, previous, skills, asked: askedForSkill(deps.lastAsk(threadId)) });
+      const verdict = checkSkillDraft({ action: draft.action, skillMd: draft.skillMd, previous, skills: deps.skills(bot), asked: askedForSkill(deps.lastAsk(threadId)) });
       return verdict.ok ? null : `Not saved: ${verdict.reason}.`;
     },
   };

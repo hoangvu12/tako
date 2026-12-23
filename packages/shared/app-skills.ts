@@ -13,7 +13,6 @@ export interface AppSkillList {
 /** Where a skill was imported from; "folder" is a bot's own workspace. */
 export type SkillOriginApp = SkillSource | "folder";
 
-/** One skill of the app's list, as the Skills page and a bot's switches see it. */
 export interface AppSkillWire {
   id: string;
   /** Ids the same skill had in another device's list; a bot's switches may still name them. */
@@ -27,8 +26,9 @@ export interface AppSkillWire {
   source: string;
   addedAt: number;
   warnings: string[];
-  /** No bot uses it yet. "read": the scan flagged its text, and a person reads it first. "ask": a bot found it by
-   * itself, and it waits for the person to ask for it. "files": its files are still on another device. */
+  /** No bot uses it yet. "read": a person reads it first, because the scan flagged its text or its files changed
+   * outside the app. "ask": a bot found it by itself, and it waits for the person to ask for it. "files": its files
+   * are still on another device. */
   waiting?: "read" | "ask" | "files";
   /** Its original, in this AI app, has another text now. `changedHere`: so has the skill, since it came in. */
   update?: { app: SkillOriginApp; changedHere: boolean };
@@ -56,13 +56,11 @@ type SwitchedSkill = Pick<AppSkillWire, "id" | "aliases" | "everyBot" | "waiting
 const names = (ids: readonly string[] | undefined, skill: SwitchedSkill) =>
   Boolean(ids?.some((id) => id === skill.id || skill.aliases?.includes(id)));
 
-/** What the bot's switch says, whether or not the skill may be used yet. */
-export const switchSet = (bot: SkillSwitches, skill: SwitchedSkill): boolean =>
+export const switchIsOn = (bot: SkillSwitches, skill: SwitchedSkill): boolean =>
   skill.everyBot ? !names(bot.skillsOff, skill) : names(bot.skillsOn, skill);
 
-export const switchedOn = (bot: SkillSwitches, skill: SwitchedSkill): boolean => !skill.waiting && switchSet(bot, skill);
+export const mayUse = (bot: SkillSwitches, skill: SwitchedSkill): boolean => !skill.waiting && switchIsOn(bot, skill);
 
-/** A project folder's own skill is on until the bot's switch for its name is off. */
 export const projectSwitchedOn = (bot: SkillSwitches, name: string): boolean => !bot.skillsOff?.includes(name);
 
 export function withProjectSwitch(bot: SkillSwitches, name: string, on: boolean): Pick<SkillSwitches, "skillsOff"> {

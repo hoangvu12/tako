@@ -11,6 +11,7 @@ import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { botMcpListError } from "../claude-code-mcp.ts";
 import { resolveBotCreationDefaults } from "../new-bot-defaults.ts";
+import { appSkills, keepOnlyAppSkills } from "../app-skills/list.ts";
 import type { AppSkillsHost } from "../host/app-skills.ts";
 import { PRESET_UNAVAILABLE_MESSAGE, applyPresetToBot, type PresetStore } from "../presets.ts";
 import { adminOnlyBotSetting, clientBotPatchViolation } from "../request-auth.ts";
@@ -169,6 +170,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         // `greeting: false`: the chat starts empty, as Grok Bot's new chat is; the app's Create New Bot asks for that.
         kept.id ? { ...kept, seedMessages: false } : body.greeting === false ? { seedMessages: false } : {});
       const createdRoutines: Array<{ id: string; enabled: boolean }> = [];
+      const skillsBefore = appSkills();
       try {
         const { chiefOfStaff: _chief, toolScope: _toolScope, ...ordinary } = settings;
         store.patchBot(bot.id, {
@@ -199,7 +201,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
           if (presetSkills.has(skill.name)) continue;
           const parsed = parseSkillMd(skill.text);
           if ("error" in parsed || parsed.name !== skill.name) throw Object.assign(new Error("Skill name does not match its contents"), { status: 400 });
-          const added = skills.addForBot(bot, { text: { skillMd: skill.text, files: [] }, source: skill.source, from: bot.name, read: skill.enabled }, skill.enabled);
+          const added = skills.addForBot(bot, { text: { skillMd: skill.text, files: [] }, source: skill.source, nameSuffix: bot.name, trusted: skill.enabled }, skill.enabled);
           if ("error" in added) throw Object.assign(new Error(added.error), { status: 422 });
         }
         for (const routine of template.routines) {
@@ -209,6 +211,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       } catch (error) {
         for (const routine of createdRoutines) routines!.remove(routine.id);
         store.deleteBot(bot.id, { livesElsewhere: kept.id !== undefined });
+        keepOnlyAppSkills(skillsBefore);
         throw error;
       }
       // Creation is complete: activation errors must not invite a duplicate retry or delete a bot whose routine may have run.

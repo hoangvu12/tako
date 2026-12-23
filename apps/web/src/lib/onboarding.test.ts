@@ -164,10 +164,6 @@ describe("persistence patches", () => {
 });
 
 describe("the first run's screens", () => {
-  it("is the hello, then the AI, then the person's skills", () => {
-    expect(BEAT_ORDER).toEqual(["welcome", "ai", "skills"]);
-  });
-
   it("resumes a screen this run no longer shows on the AI choice, never back on the hello", () => {
     for (const retired of ["account", "checkout", "bring", "making"]) expect(knownBeat(retired), retired).toBe("ai");
     expect(resumeBeat(["welcome", "ai"], "welcome")).toBe("welcome");

@@ -18,7 +18,6 @@ export interface SharedDoc {
   /** Security: for a vault store a digest of the sealed file, so no secret is ever hashed. */
   stamp(): string;
   read(): unknown;
-  /** `joining`: this device's own and Home's become one for the first time. */
   write(value: unknown, joining?: boolean): void;
   merge(home: unknown, theirs: unknown, seen?: AgreedVersions): unknown;
   seen?(value: unknown): AgreedVersions;

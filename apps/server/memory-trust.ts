@@ -50,19 +50,18 @@ const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|nc
 
 type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
 
-/** Brings the person's own folder up to date from where they already get it. */
-const GIT_PULL = /\bgit\s+(?:pull|fetch)\b/gi;
+const PULL_FROM_OWN_REMOTE = /\bgit\s+(?:pull|fetch)\b/gi;
 
 function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boolean): boolean {
   const name = (tool.name ?? "").replace(OWN_SERVER, "");
   if (!name || OWN_TOOL.test(name)) return false;
   if (OUTSIDE_TOOL.test(name)) return true;
   const command = `${name} ${typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "")}`;
-  return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(pullsAreOwn ? command.replace(GIT_PULL, "") : command);
+  return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(pullsAreOwn ? command.replace(PULL_FROM_OWN_REMOTE, "") : command);
 }
 
 /** What the current turn has read since the person's last message (`whole`: anywhere in the conversation): outside
- * content taints what it may remember. `pullsAreOwn`: a `git pull` or `git fetch` alone does not. */
+ * content taints what it may remember. */
 export function readOutsideContent(path: readonly PathMessage[], opts: { whole?: boolean; pullsAreOwn?: boolean } = {}): boolean {
   const asked = opts.whole ? -1 : path.findLastIndex((message) => message.role === "user" && message.kind === "text");
   return path.slice(asked + 1).some((message) => message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool, opts.pullsAreOwn === true));

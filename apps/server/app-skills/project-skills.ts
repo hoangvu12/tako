@@ -7,7 +7,6 @@ import { readFileNoFollow } from "./files.ts";
 import { linksIntoApp } from "./links.ts";
 import { personOnlyMark } from "./list.ts";
 
-/** The engine of one turn, as far as which skill folders it loads by itself. */
 export interface SkillEngine {
   driverKind: string;
   config?: unknown;
@@ -19,26 +18,31 @@ export interface ProjectSkill {
   description: string;
   folder: string;
   file: string;
-  /** The skills folder it was found in. */
-  source: string;
+  skillsFolder: string;
   personOnly?: true;
 }
 
-const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+const hasGit = (folder: string) => lstatSync(join(folder, ".git"), { throwIfNoEntry: false }) !== undefined;
 
-/** From `cwd` up to the nearest git root, never the home folder, which holds the person's own skills. */
 function foldersUpToRepo(cwd: string, home: string): string[] {
   const folders: string[] = [];
   for (let at = resolve(cwd); at !== resolve(home); at = dirname(at)) {
     folders.push(at);
-    if (exists(join(at, ".git")) || dirname(at) === at) break;
+    if (hasGit(at) || dirname(at) === at) break;
   }
   return folders;
 }
 
-function readJsonObject(path: string): Record<string, unknown> | null {
+function inRepo(folder: string): boolean {
+  return hasGit(folder) || (dirname(folder) !== folder && inRepo(dirname(folder)));
+}
+
+type ReadText = (path: string) => string;
+const readText: ReadText = (path) => readFileSync(path, "utf8");
+
+function readJsonObject(path: string, read = readText): Record<string, unknown> | null {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const parsed: unknown = JSON.parse(read(path));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
   } catch {
     return null;
@@ -53,12 +57,13 @@ export function piAgentDir(env: Record<string, string | undefined>, home = homed
   return isAbsolute(configured) ? configured : join(home, ".pi", "agent");
 }
 
-/** The `skills` paths of Pi's settings.json in `settingsDir`; its `!`, `+`, `-` and glob entries are left out. */
-export function piSettingsSkillFolders(settingsDir: string, home = homedir()): string[] {
-  const skills = readJsonObject(join(settingsDir, "settings.json"))?.skills;
+const PI_PATTERN_ENTRY = /^[!+-]|[*?]/;
+
+export function piSettingsSkillFolders(settingsDir: string, home = homedir(), read = readText): string[] {
+  const skills = readJsonObject(join(settingsDir, "settings.json"), read)?.skills;
   if (!Array.isArray(skills)) return [];
   return skills.flatMap((entry) =>
-    typeof entry === "string" && entry.trim() && !/^[!+-]|[*?]/.test(entry.trim()) ? [resolve(settingsDir, withHome(entry.trim(), home))] : []);
+    typeof entry === "string" && entry.trim() && !PI_PATTERN_ENTRY.test(entry.trim()) ? [resolve(settingsDir, withHome(entry.trim(), home))] : []);
 }
 
 /** Pi (1.5.2) cannot ask over RPC whether to trust a folder: it trusts one only by the nearest entry of its trust.json,
@@ -82,17 +87,16 @@ export function piProjectSkillFolders(cwd: string, env: Record<string, string | 
 }
 
 /** Claude Code (2.1.304) loads `.claude/skills` and Codex (0.179.0) `.agents/skills` from a turn's folder and each folder
- * above it, up to the nearest git root. */
+ * above it, up to the nearest git root. Outside a git repo Codex looks in the turn's folder only. */
 function projectSkillFolders(engine: SkillEngine, cwd: string, home: string): string[] {
   if (engine.driverKind === "claudeAgent") return foldersUpToRepo(cwd, home).map((folder) => join(folder, ".claude", "skills"));
-  if (engine.driverKind === "codex") return foldersUpToRepo(cwd, home).map((folder) => join(folder, ".agents", "skills"));
+  if (engine.driverKind === "codex") return foldersUpToRepo(cwd, home).slice(0, inRepo(resolve(cwd)) ? undefined : 1).map((folder) => join(folder, ".agents", "skills"));
   if (engine.driverKind === "piAgent") return piProjectSkillFolders(cwd, { ...process.env, ...engine.environment }, home);
   return [];
 }
 
-/** A skill folder may be a link, as the engine follows it; SKILL.md itself must be a plain file of a skill's size. As in
- * Claude Code (2.1.304), the folder names the command, frontmatter is optional, and `user-invocable: false` keeps a
- * skill out of `/`. */
+/** As in Claude Code (2.1.304), the folder names the command, frontmatter is optional, and `user-invocable: false` keeps
+ * a skill out of `/`. */
 function readProjectSkill(root: string, name: string): ProjectSkill | null {
   const folder = join(root, name), file = join(folder, "SKILL.md");
   const info = lstatSync(file, { throwIfNoEntry: false });
@@ -103,7 +107,7 @@ function readProjectSkill(root: string, name: string): ProjectSkill | null {
   if (/^(?:false|no|off|0)$/i.test(frontmatter?.fields["user-invocable"] ?? "")) return null;
   const firstParagraph = (frontmatter?.body ?? text).trim().split(/\r?\n\s*\r?\n/)[0]!.replace(/\s+/g, " ");
   const description = (frontmatter?.fields.description || firstParagraph).slice(0, DESCRIPTION_MAX);
-  return { name, description, folder, file, source: root, ...personOnlyMark(text) };
+  return { name, description, folder, file, skillsFolder: root, ...personOnlyMark(text) };
 }
 
 export function skillsIn(folders: readonly string[]): ProjectSkill[] {
@@ -122,7 +126,5 @@ export function skillsIn(folders: readonly string[]): ProjectSkill[] {
   });
 }
 
-/** The skills an engine loads by itself from the project it works in; the nearer folder wins a name. The app's own links
- * in a conversation's folder are not the project's. */
 export const projectSkills = (engine: SkillEngine, cwd: string, home = homedir()): ProjectSkill[] =>
   skillsIn(projectSkillFolders(engine, cwd, home)).filter((skill) => !linksIntoApp(skill.folder));

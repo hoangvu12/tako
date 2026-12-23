@@ -72,7 +72,6 @@ export function liveDataEnginePath(path: string): boolean {
   return /^bots\/[^/]+\/(?:data\.duckdb(?:\.wal)?$|data-tmp(?:\/|$))/.test(path);
 }
 
-/** Read the link text, never follow it. It points into the app's skills, which the backup carries. */
 export function managedTaskSkillLink(source: string, path: string, roots: string[]): boolean {
   if (!/^task-workspaces\/[^/]+\/[^/]+\/\.(?:claude|agents|grok)\/skills\/[^/]+$/.test(path)) return false;
   let target: string;

@@ -13,8 +13,7 @@ import { BRING_NOTICE, dismissNotice } from "./notices";
 import { setupImportApi, type SetupImportClient } from "./setup-import";
 
 export interface LocalFind {
-  /** "bots:<app key>" for another agent app's bots; "setup:<source>" for an AI tool's tools and memory. */
-  id: string;
+  id: `bots:${string}` | `setup:${SetupSource}`;
   app: string;
   /** What it holds in plain words: "18 notes about you, 12 skills and 2 bots". */
   summary: string;

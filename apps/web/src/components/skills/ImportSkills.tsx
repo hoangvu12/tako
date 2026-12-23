@@ -16,7 +16,6 @@ import { Description, LoadFailed, matchesSearch, NoMatches, SearchSkills } from 
 import { skillAppName, type Read } from "./use-skills";
 
 const MARKS: Partial<Record<SkillSource, typeof ClaudeMark>> = { claudeCode: ClaudeMark, codex: CodexMark, gemini: GeminiMark, pi: PiMark };
-/** Fewer skills than this fit a plain list. */
 export const SEARCH_FROM = 13;
 
 export function SkillAppLabel({ app }: { app: SkillSource }) {
@@ -24,7 +23,6 @@ export function SkillAppLabel({ app }: { app: SkillSource }) {
   return <span className="flex items-center gap-1.5"><span aria-hidden="true">{Mark ? <Mark size={14} /> : <Icon name="skills" size={14} />}</span>{skillAppName(app)}</span>;
 }
 
-/** The skills found, one group per app they are in. */
 export const byApp = (skills: readonly ImportableSkill[]): Array<[SkillSource, ImportableSkill[]]> =>
   [...new Set(skills.map((skill) => skill.app))].map((app) => [app, skills.filter((skill) => skill.app === app)]);
 
@@ -46,13 +44,12 @@ export function FoundSkills({ label, action, skills, ticked }: { label?: ReactNo
 
 export const importLabel = (count: number) => (count === 0 ? t("appSkills.import.title") : count === 1 ? t("appSkills.import.countOne") : t("appSkills.import.count", { count }));
 
-/** Brings skills in. The note says what stayed behind, if anything did; `failed`: a whole skill or all of them. */
-export async function importSkills(request: typeof api, ids: Iterable<string>, botId?: string): Promise<{ note: string | null; failed: boolean }> {
+export async function importSkills(request: typeof api, ids: Iterable<string>, botId?: string): Promise<{ note: string | null; someFailed: boolean }> {
   try {
     const { failed, filesLeftOut } = await request<{ failed: string[]; filesLeftOut: number }>("/api/app-skills/import", { method: "POST", body: JSON.stringify({ ids: [...ids], botId }) });
-    return { note: failed.length ? t("appSkills.import.failed", { names: listOf(failed) }) : filesLeftOut ? t("appSkills.import.leftOut") : null, failed: failed.length > 0 };
+    return { note: failed.length ? t("appSkills.import.failed", { names: listOf(failed) }) : filesLeftOut ? t("appSkills.import.leftOut") : null, someFailed: failed.length > 0 };
   } catch (cause) {
-    return { note: friendlyError(cause, t("appSkills.notSaved")), failed: true };
+    return { note: friendlyError(cause, t("appSkills.notSaved")), someFailed: true };
   }
 }
 

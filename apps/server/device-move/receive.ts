@@ -36,7 +36,7 @@ export interface ReceiveDeps {
   dataDir: string;
   keepAutoChoice(botId: string, choice: AutoChoice): void;
   movedOut: Pick<MovedOutEntries, "get" | "remove">;
-  parcels: Pick<Parcels, "unpack" | "takeInSkills" | "startWaiting" | "takeOver">;
+  parcels: Pick<Parcels, "unpack" | "addSkillsSwitchedOn" | "startWaiting" | "takeOver">;
   closeFiles(botId: string): Promise<void>;
   stopUsing(botId: string): Promise<void>;
   tell(botId: string, text: string): void;
@@ -327,7 +327,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
     await once("designs", () => { if (existsSync(designs)) new DesignStore(join(deps.dataDir, "designs")).takeIn(into, designs); });
     for (const automation of parcel.automations) await once(`routine:${automation.id}`, () => takeInRoutine({ routines, self: api(bot) }, { bot, into, folder, parcel }, automation));
     await once("memory", async () => { joins!.notes = await joinMemory(into, folder, parcel.memory); });
-    await once("skills", () => deps.parcels.takeInSkills(into, parcel.skills));
+    await once("skills", () => deps.parcels.addSkillsSwitchedOn(into, parcel.skills));
     await once("waits", () => deps.parcels.takeOver(main, parcel));
     await once("on", () => switchOn(into, parcel.on));
     const onlyInFolder = joins!.notes ?? [];

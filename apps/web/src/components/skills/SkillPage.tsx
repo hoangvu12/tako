@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
-import { switchSet, type AppSkillWire } from "../../../../../packages/shared/app-skills";
+import { switchIsOn, type AppSkillWire } from "../../../../../packages/shared/app-skills";
 import { askConfirm } from "../ConfirmDialog";
 import { Card, ItemRow, NavRow, NoteRow, pillCls, pillPrimaryCls, rowCls, RowText, SwitchRow, useSubPage } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
@@ -13,7 +13,7 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
   const { open, back } = useSubPage();
   const { name, update, everyBot } = skill;
   const busy = saves.busy(skill.id);
-  const users = bots.filter((bot) => switchSet(bot, skill));
+  const users = bots.filter((bot) => switchIsOn(bot, skill));
 
   async function remove() {
     const body = everyBot ? t("appSkills.remove.fromEvery") : users.length ? t("appSkills.remove.from", { names: listOf(users.map((bot) => bot.name)) }) : t("appSkills.remove.fromNone");
@@ -37,7 +37,7 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
       <Card label={t("appSkills.bots")}>
         <SwitchRow title={t("appSkills.everyBot")} hint={t("appSkills.everyBotHint")} checked={everyBot === true} disabled={busy || (skill.waiting === "read" && !everyBot)} onChange={() => void saves.setEveryBot(skill, !everyBot)} />
         {bots.flatMap((bot) => {
-          const on = switchSet(bot, skill), key = switchKey(bot, skill.id);
+          const on = switchIsOn(bot, skill), key = switchKey(bot, skill.id);
           return [
             <div key={bot.id} data-panel-row={`bot:${bot.name}`} className={rowCls}>
               <BotFace bot={bot} />
@@ -53,7 +53,6 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
   );
 }
 
-/** A skill's own text and files, as written: nothing in it is drawn or followed. */
 export function ReadSkill({ skill, view }: { skill: AppSkillWire; view: SkillsView }) {
   const { back } = useSubPage();
   const { value, failed, reload } = useSkillsRead<{ text: string | null; files: Array<{ path: string; content: string }> }>(`/api/app-skills/${skill.id}`, view.deviceId);

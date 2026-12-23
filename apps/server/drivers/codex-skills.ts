@@ -25,7 +25,6 @@ function skillFiles(root: string): string[] {
   return files;
 }
 
-/** The thread config that keeps a bot from the skills Codex finds by itself: the person's own, and its project's that are off. */
 export function codexSkillsOff(env: Record<string, string | undefined>, projectSkills: SendTurnInput["projectSkills"] = []): { skills?: { config: { path: string; enabled: false }[] } } {
   const home = env.HOME || homedir(), codexHome = env.CODEX_HOME && isAbsolute(env.CODEX_HOME) ? env.CODEX_HOME : join(home, ".codex");
   const off = [...new Set([

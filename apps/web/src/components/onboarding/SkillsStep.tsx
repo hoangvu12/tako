@@ -14,7 +14,6 @@ const MOST_USED = 4;
 
 const lookForSkills = () => api<{ skills: ImportableSkill[] }>("/api/app-skills/import", { timeoutMs: LOOK_MS }).then(({ skills }) => skills, () => []);
 
-/** The skills of this computer's AI apps, and the look for them, for whoever has to wait for it. */
 export function useSkillsHere(): { skills: readonly ImportableSkill[]; looked: Promise<readonly ImportableSkill[]> } {
   const [looked] = useState(lookForSkills);
   const [skills, setSkills] = useState<readonly ImportableSkill[]>([]);
@@ -30,8 +29,8 @@ export function SkillsStep({ skills, botId, onNext }: { skills: readonly Importa
   const ticked = useTicked(most.map((skill) => skill.id));
   const [query, setQuery] = useState("");
   const [importing, setImporting] = useState(false);
-  const [result, setResult] = useState<{ note: string | null; failed: boolean }>({ note: null, failed: false });
-  const { note, failed } = result, imported = note !== null && !failed;
+  const [result, setResult] = useState<{ note: string | null; someFailed: boolean }>({ note: null, someFailed: false });
+  const { note, someFailed } = result, imported = note !== null && !someFailed;
   const many = skills.length >= SEARCH_FROM, rest = skills.filter((skill) => !most.includes(skill));
   const [mostShown, restShown] = [most, rest].map((group) => group.filter(matchesSearch(query))) as [ImportableSkill[], ImportableSkill[]];
 

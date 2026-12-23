@@ -333,7 +333,7 @@ import { createAppSkillsHost } from "./host/app-skills.ts";
 import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botMadeDefaults, newBotDefaultsSchema } from "./new-bot-defaults.ts";
-import { namedByPerson, expandLearnTurnText, learnSource } from "./skill-learn.ts";
+import { personTypedAWordOf, expandLearnTurnText, learnSource } from "./skill-learn.ts";
 import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { setThreadSkills, withThreadMcp } from "./thread-picks.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import type { SkillRequestCardData } from "../../packages/shared/skill-request.ts";
@@ -10097,7 +10097,7 @@ const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.
     return registry.get(id)?.displayName;
   },
   decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, home: () => home?.home() ?? null, botsHere, everyBot: botDirectory.members, ownerControl, imports: skillImport, skills: skillsHost,
-  request: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id, personsWords: (threadId) => personsOwnWords(store.activePath(threadId)),
+  requestMessageId: (threadId) => directRequestOwners.get(threadId)?.messageId ?? activeRoutineRunForThread(threadId)?.id, personsWords: (threadId) => personsOwnWords(store.activePath(threadId)),
   tell: ({ id, name, color }, threadId, change) => { store.appendMessage(threadId, { role: "bot", kind: "options", from: { botId: id, name, color }, card: skillsChangeCard(change) }); } });
 // after the save's own reload of cfg, which the same tick finishes
 onConfigSaved(() => { setImmediate(() => settingsSync.touch()); });
@@ -11196,7 +11196,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const staged = stageSkillWrite(from, {
           action,
           targetName: targetName || undefined,
-          asked: ownerControl(from.id, fromThreadId) === null && namedByPerson(targetName, personsOwnWords(store.activePath(fromThreadId))),
+          namedByPerson: ownerControl(from.id, fromThreadId) === null && personTypedAWordOf(targetName, personsOwnWords(store.activePath(fromThreadId))),
           files,
           gist: typeof body.gist === "string" ? body.gist : undefined,
           source: learnSource(source),

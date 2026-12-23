@@ -33,7 +33,6 @@ export function NoMatches({ query, onClear }: { query: string; onClear: () => vo
 
 export const Warnings = ({ of: { warnings } }: { of: AppSkillWire }) => warnings.map((warning) => <NoteRow key={warning} tone="warn">{skillWarning(warning)}</NoteRow>);
 
-/** One line in a row; one that is cut off is whole on hover. */
 export const Description = ({ of: { description } }: { of: { description: string } }) => <span data-tip-clipped={description} className="block truncate">{description}</span>;
 
 export const BotFace = ({ bot }: { bot: Bot }) => <BotAvatar bot={bot} size={20} animated={false} trackPointer={false} />;

@@ -9,6 +9,7 @@ import {
 } from "./package-parts.ts";
 import type { PresetRegistry } from "./presets.ts";
 import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
+import { appSkills, keepOnlyAppSkills } from "./app-skills/list.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
 import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
@@ -98,7 +99,6 @@ export interface PackageImportResult {
   bots: BotRecord[];
   routines: Routine[];
   offeredSkills: string[];
-  /** Package skills whose name the app already had for another text, by the name they came in under. */
   renamedSkills: Record<string, string>;
   connections: Array<{ key: string; name: string; label: string }>;
   skipped: ImportSkip[];
@@ -233,6 +233,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   const takenNames = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const botIds = new Map<string, string>();
   const renamedSkills: Record<string, string> = {};
+  const skillsBefore = appSkills();
   let section: string | undefined;
   let notes = 0;
   try {
@@ -332,11 +333,11 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         const skill = skillByName.get(skillName);
         if (!skill) throw new Error(`Package skill "${skillName}" is unavailable`);
         // The organization channel names its own source, so ownership can never be forged.
-        const text = { skillMd: skill.instructions, files: [] }, from = pkg!.id;
+        const text = { skillMd: skill.instructions, files: [] }, nameSuffix = pkg!.id;
         const added = org
-          ? deps.skills.addForBot(created, { text, from, source: `org:${org.ref}@${pkg!.release}`, read: true,
+          ? deps.skills.addForBot(created, { text, nameSuffix, source: `org:${org.ref}@${pkg!.release}`, trusted: true,
               package: { installId: org.installId, key: skill.name, release: pkg!.release, ...pair(skill.instructions, skill.instructions) } }, true)
-          : deps.skills.addForBot(created, { text, from, source: skill.source ?? `package:${pkg!.id}` }, false);
+          : deps.skills.addForBot(created, { text, nameSuffix, source: skill.source ?? `package:${pkg!.id}` }, false);
         if ("error" in added) throw new Error(`Package skill "${skillName}" could not be imported: ${added.error}`);
         if (added.name !== skillName) renamedSkills[skillName] = added.name;
       }
@@ -450,6 +451,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   } catch (error) {
     for (const routine of createdRoutines) deps.routines.remove(routine.id);
     for (const bot of importedBots) store.deleteBot(bot.id);
+    keepOnlyAppSkills(skillsBefore);
     deps.presets?.remove(createdPresets);
     if (createdServers.length) {
       const next: Record<string, unknown> = { ...deps.mcp.servers() };

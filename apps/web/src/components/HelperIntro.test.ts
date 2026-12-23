@@ -197,7 +197,7 @@ describe("in the chat (Simple mode)", () => {
     expect(chips()[0]).toBe("ai");
   });
 
-  it("offers to bring in skills this computer has, looking only from its own window", async () => {
+  it("offers to bring in what this computer has, looking only from its own window", async () => {
     f.local = true;
     f.found = { tools: [{ name: "github", source: "claudeCode" }] };
     await show();

@@ -8,7 +8,7 @@ import {
     expandLearnTurnText,
     learnSource,
     parseLearnCommand,
-    parseSaveRunRequest, namedByPerson } from "./skill-learn.ts";
+    parseSaveRunRequest, personTypedAWordOf } from "./skill-learn.ts";
 import { SAVE_RUN_AS_SKILL_LINE } from "../../packages/shared/learn-request.ts";
 
 describe("parseLearnCommand", () => {
@@ -57,11 +57,11 @@ describe("expandLearnTurnText", () => {
     });
 });
 
-describe("namedByPerson", () => {
+describe("personTypedAWordOf", () => {
   it("finds a skill the person means by a word of its name, and no other", () => {
-    expect(namedByPerson("travel-planner", ["Change my Travel skill so it also checks prices"])).toBe(true);
-    expect(namedByPerson("travel-planner", ["make it check prices too"])).toBe(false);
-    expect(namedByPerson("travel-planner", [])).toBe(false);
+    expect(personTypedAWordOf("travel-planner", ["Change my Travel skill so it also checks prices"])).toBe(true);
+    expect(personTypedAWordOf("travel-planner", ["make it check prices too"])).toBe(false);
+    expect(personTypedAWordOf("travel-planner", [])).toBe(false);
   });
 });
 

@@ -365,7 +365,7 @@ export function applyPresetToBot(bot: BotRecord, resolved: ResolvedPreset, deps:
     // The organization channel names its own source; a file's is display only.
     const source = org && row.ref ? `org:${row.ref}@${row.release}` : skill.source ?? `package:${row.packageId}`;
     const added = deps.skills.addForBot(bot, {
-      text: { skillMd: skill.instructions, files: [] }, source, from: row.packageId, read: org,
+      text: { skillMd: skill.instructions, files: [] }, source, nameSuffix: row.packageId, trusted: org,
       ...(stamped ? { package: { installId: row.installId, key: skill.name, release: row.release, ...pair(skill.instructions, skill.instructions), via: "preset" as const } } : {}),
     }, org);
     if ("error" in added) throw new Error(`The preset's skill "${name}" could not be added: ${added.error}`);

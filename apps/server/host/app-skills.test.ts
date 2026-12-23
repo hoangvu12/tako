@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { skillFolder } from "../app-skills/files.ts";
-import { appSkill, appSkills, clearWait, removeAppSkill, setEveryBot } from "../app-skills/list.ts";
+import { appSkill, appSkills, markSkillRead, removeAppSkill, setEveryBot } from "../app-skills/list.ts";
 import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
 import { setThreadSkills } from "../thread-picks.ts";
 import { noteTypedSend } from "../typed-sends.ts";
@@ -47,10 +47,10 @@ describe("a bot's switches", () => {
   it("take a skill out of the app only with the last bot that has it", () => {
     skillInApp("travel");
     const ada = newBot({}, ["travel"]), wren = newBot({}, ["travel"]);
-    expect(skills.takeFromBot(ada, "travel")).toBeNull();
+    expect(skills.switchOffOrRemove(ada, "travel")).toBeNull();
     expect(skills.turnSkills(ada)).toEqual([]);
     expect(skills.turnSkills(wren)).toHaveLength(1);
-    expect(skills.takeFromBot(wren, "travel")).toBeNull();
+    expect(skills.switchOffOrRemove(wren, "travel")).toBeNull();
     expect(appSkill("travel")).toBeUndefined();
   });
 });
@@ -78,7 +78,7 @@ describe("the skills a bot can find", () => {
     expect((await skills.readSkillTool(bot, "main", { name: "csv-tools" })).text).toContain("Steps for csv-tools.");
     expect(skills.notInPool(bot, "main", ["csv-tools", "pdf-tools", "nothing-here"])).toEqual(["pdf-tools", "nothing-here"]);
     expect(skills.turnSkills(bot)).toEqual([]);
-    clearWait(flagged.id, "read");
+    markSkillRead(flagged.id);
     expect(skills.turnSkills(bot).map((skill) => skill.name)).toEqual(["pdf-tools"]);
   });
 

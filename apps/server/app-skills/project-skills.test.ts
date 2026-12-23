@@ -11,14 +11,13 @@ import { TASK_WORKSPACES_DIR } from "../workspace.ts";
 import { skillFolder } from "./files.ts";
 import { appSkill, appSkills, removeAppSkill } from "./list.ts";
 
-// HOME and the data folder are this test file's own temporary ones (apps/server/testing/setup.ts).
-const HOME = join(DATA_DIR, "..");
+const TEMP_HOME = join(DATA_DIR, "..");
 const SHARED = join(TASK_WORKSPACES_DIR, ".claude", "skills");
-const PROJECTS = join(HOME, "projects");
-const PI_AGENT = join(HOME, ".pi", "agent");
+const PROJECTS = join(TEMP_HOME, "projects");
+const PI_AGENT = join(TEMP_HOME, ".pi", "agent");
 afterEach(() => {
   for (const skill of appSkills()) removeAppSkill(skill.id);
-  for (const dir of [TASK_WORKSPACES_DIR, join(HOME, ".claude"), PROJECTS, join(HOME, ".pi"), join(HOME, ".agents"), join(HOME, ".codex")]) rmSync(dir, { recursive: true, force: true });
+  for (const dir of [TASK_WORKSPACES_DIR, join(TEMP_HOME, ".claude"), PROJECTS, join(TEMP_HOME, ".pi"), join(TEMP_HOME, ".agents"), join(TEMP_HOME, ".codex")]) rmSync(dir, { recursive: true, force: true });
 });
 
 function plant(root: string, name: string): string {
@@ -134,17 +133,25 @@ describe("skills an engine loads from the project it works in", () => {
   });
 
   it("never come from the person's own folders of an AI tool", () => {
-    plant(join(HOME, ".claude", "skills"), "personal-notes");
-    plant(join(HOME, ".agents", "skills"), "agents-notes");
-    plant(join(HOME, ".codex", "skills"), "codex-notes");
+    plant(join(TEMP_HOME, ".claude", "skills"), "personal-notes");
+    plant(join(TEMP_HOME, ".agents", "skills"), "agents-notes");
+    plant(join(TEMP_HOME, ".codex", "skills"), "codex-notes");
     plant(join(PI_AGENT, "skills"), "pi-notes");
     writeFileSync(join(PI_AGENT, "settings.json"), JSON.stringify({ skills: ["skills"] }));
     for (const engine of ["claudeAgent", "codex", "piAgent"]) {
-      for (const cwd of [undefined, HOME, join(HOME, "elsewhere")]) {
+      for (const cwd of [undefined, TEMP_HOME, join(TEMP_HOME, "elsewhere")]) {
         const { host, bot } = hostFor(engine, { cwd });
         expect(listed(host.everySkill(bot)), `${engine} in ${cwd ?? "its own folder"}`).toEqual([]);
       }
     }
+  });
+
+  it("reach a Codex bot outside a git repo only from the folder it works in", () => {
+    const cwd = join(PROJECTS, "loose", "part");
+    plant(join(PROJECTS, "loose", ".agents", "skills"), "above");
+    plant(join(cwd, ".agents", "skills"), "here");
+    const { host, bot } = hostFor("codex", { cwd });
+    expect(listed(host.listBotSkills(bot))).toEqual(["here:project"]);
   });
 
   it("reach a Codex bot from .agents/skills up to the git root", () => {

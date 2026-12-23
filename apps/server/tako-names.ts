@@ -232,7 +232,7 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
         for (const file of [{ path: "SKILL.md", content: text.skillMd }, ...files]) keepText(join("skills", skill.name, file.path), file.content);
         const next = replaceAppSkill(skill.id, {
           skillMd: withTakoNames(text.skillMd), files: text.files.map((file) => ({ ...file, content: withTakoNames(file.content) })),
-        }, { read: skill.readRevision === skill.revision });
+        }, { trusted: skill.readRevision === skill.revision });
         if ("error" in next) throw new Error(next.error);
       });
     });
