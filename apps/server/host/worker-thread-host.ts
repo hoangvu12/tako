@@ -1,6 +1,7 @@
 import type { WorkerThreadsDeps } from "../remote-threads/worker-threads.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition, queueSteeredMessage } from "../steer-queue.ts";
 import type { Store } from "../store.ts";
+import { passedOnLead } from "../passed-on.ts";
 import { answerableInWords } from "./ask-cards.ts";
 
 export interface WorkerThreadHostDeps {
@@ -28,10 +29,10 @@ export function createWorkerThreadHost(deps: WorkerThreadHostDeps) {
       const card = store.messagesFor(threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.openAsk(threadId, row.card!.requestId))?.card;
       return card?.requestId ? { requestId: card.requestId, question: card.subtitle || card.title } : undefined;
     },
-    answer: async (botId, threadId, requestId, text, by) => {
-      if (!(await deps.answerAsk(botId, threadId, requestId, `@${by.name} answered: ${text}`))) return false;
+    answer: async (botId, threadId, requestId, text, by, passedOn) => {
+      if (!(await deps.answerAsk(botId, threadId, requestId, `${passedOnLead(passedOn, text)}@${by.name} answered: ${text}`))) return false;
       const row = store.messagesFor(threadId).find((one) => !one.inbox && one.card?.requestId === requestId);
-      if (row?.card) store.patchMessage(threadId, row.id, { card: { ...row.card, answered: "answer", answeredText: text, answeredBy: { kind: "bot", name: by.name } } });
+      if (row?.card) store.patchMessage(threadId, row.id, { passedOn, card: { ...row.card, answered: "answer", answeredText: text, answeredBy: { kind: "bot", name: by.name } } });
       return true;
     },
     steer: async (threadId, prompt) => deps.canSteer(threadId) && (await deps.steer(threadId, prompt)) !== "refused",

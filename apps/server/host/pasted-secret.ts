@@ -1,8 +1,7 @@
 // A secret the person already wrote in their own message (a NAME=value line, "Hindsight token: x"): the server takes it
 // from the stored message, so the model never has to copy the value into a tool call and no card asks for it again.
 import type { Message } from "../store.ts";
-import { typedByPerson } from "../memory-trust.ts";
-import { routineStartOf } from "../../../packages/shared/routine-run.ts";
+import { typedInThisChat, writtenByPersonOf } from "../memory-trust.ts";
 import { VAULT_REF_ADDRESS } from "../../../packages/shared/vault-ref.ts";
 import { SECRET_VALUE_MAX_BYTES } from "../secret-vault.ts";
 
@@ -79,20 +78,21 @@ export function valueUnderName(text: string, name: string): string | null {
  * with a key inside it included. */
 export function pastedSecret(path: readonly Message[], wanted: readonly string[]): string | null {
   const links = wanted.filter(namesLink);
+  const written = writtenByPersonOf(path);
   let seen = 0;
   for (let index = path.length - 1; index >= 0 && seen < RECENT_PERSON_MESSAGES; index--) {
-    const message = path[index]!;
-    if (message.role !== "user" || typeof message.text !== "string") continue;
+    const message = path[index]!, text = message.text!;
+    if (!written(message)) continue;
     seen++;
-    const pairs = namedValues(message.text).reverse();
+    const pairs = namedValues(text).reverse();
     for (const pair of pairs) if (wanted.some((name) => names(pair, name))) return pair.value;
     if (links.length) {
-      const address = soleAddress(message.text);
-      if (address && (namesApp(message.text, links) || answersBot(path, index, wanted))) return address;
+      const address = soleAddress(text);
+      if (address && (namesApp(text, links) || answersBot(path, index, wanted))) return address;
       continue;
     }
-    const only = soleKey(message.text);
-    if (only && (mentions(message.text, only, wanted) || answersBot(path, index, wanted))) return only;
+    const only = soleKey(text);
+    if (only && (mentions(text, only, wanted) || answersBot(path, index, wanted))) return only;
   }
   return null;
 }
@@ -129,7 +129,7 @@ export function loginIn(text: string): PastedLogin | null {
   return separated ? { username: separated[1]!, password: separated[2]! } : null;
 }
 
-const ownersOwn = (message: Message): boolean => typedByPerson(message) && !message.sender && !routineStartOf(message);
+const ownersOwn = (message: Message): boolean => typedInThisChat(message) && !message.sender;
 
 export function pastedLogin(path: readonly Message[], askId: string | undefined): (PastedLogin & { inAsk: boolean }) | null {
   const at = path.findIndex((message) => message.id === askId);

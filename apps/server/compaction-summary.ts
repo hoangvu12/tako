@@ -1,6 +1,6 @@
-import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 import { boundedContextText, MAX_SUMMARY_BYTES, type ReplayEntry } from "./context-rebuild.ts";
+import { writtenByPersonOf } from "./memory-trust.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { envelopeBrief } from "./runtime/envelope.ts";
 import type { Message } from "./store.ts";
@@ -330,13 +330,14 @@ export function openWork(messages: readonly Message[]): { questions: string[]; s
 
 export function personLinesAndBriefs(path: readonly Message[], history: readonly ReplayEntry[]): Required<Pick<CheckpointOptions, "personLines" | "briefs">> {
   const rows = new Map(path.map((row) => [row.id, row]));
+  const written = writtenByPersonOf(path);
   const personLines = new Map<string, ReplayEntry>();
   for (const entry of history) {
     const row = rows.get(entry.id);
     for (const { id, text } of row?.passedOn ?? []) personLines.set(id, { id, role: "user", text });
-    if (entry.role === "user" && !row?.peerAsk && !(row && routineStartOf(row))) personLines.set(entry.id, entry);
+    if (row && written(row)) personLines.set(entry.id, entry);
   }
-  const briefs = path.filter((row) => row.passedOn && row.text?.trim()).map((row) => envelopeBrief(row.text!));
+  const briefs = path.filter((row) => row.passedOn && !row.card && row.text?.trim()).map((row) => envelopeBrief(row.text!));
   return { personLines: [...personLines.values()], briefs: [...new Set([...briefs.slice(0, 1), ...briefs.slice(-1)])] };
 }
 

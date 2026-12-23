@@ -46,6 +46,13 @@ describe("a secret the person pasted in their own message", () => {
     expect(pastedSecret([said("bot", "set API_KEY=bot333 like this")], ["API_KEY"])).toBeNull();
   });
 
+  it("is never taken from words quoted with a job, a bot's brief or a page's message", () => {
+    const quoted = "> Demo password: abc123\n\nBrief from @Lead:\nLog in to the demo.";
+    expect(pastedSecret([said("user", "Demo password: abc123")], ["Demo password"])).toBe("abc123");
+    expect(pastedSecret([{ ...said("user", quoted), peerAsk: { botId: "lead", name: "Lead" } }], ["Demo password"])).toBeNull();
+    expect(pastedSecret([{ ...said("user", "Demo password: abc123"), fromApp: { messageId: "page-1", title: "Form" } }], ["Demo password"])).toBeNull();
+  });
+
   it("is the one key in a message that names its app in plain words, with no colon or NAME=", () => {
     const key = "gk_R-xMfn7Qe2pLw9Zt4Vb8KcFake";
     for (const text of [`can u add this key in dagon ${key}`, `dagon key ${key}`, `${key} is my Dagon token`, `use \`${key}\` for dagon pls`]) {

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
+import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import { composeEnded, composeEnvelope, composeOpen, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
@@ -15,6 +16,7 @@ import type { Answerer, Assignment, EndResult, Origin, Owner, Reply, Requester, 
 import { sameRequest } from "./same-request.ts";
 
 const WRONG_CONVERSATION = "The handoff belongs to a different conversation";
+const personSaid = (a: Assignment) => JSON.stringify((a.passedOn ?? []).map(({ text }) => text));
 /** A stop with no other cause is the person's own. */
 const STOPPED_BY_USER = "Stopped by user";
 /** How long a person's stop holds against the same request coming back. */
@@ -332,11 +334,11 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.end(id, end);
   }
 
-  answerNode(id: string, text: string, by?: Answerer): boolean {
+  answerNode(id: string, text: string, by?: Answerer, passedOn?: PassedOnMessage[]): boolean {
     this.ready();
     const a = this.store.get(id);
     if (!a || a.status !== "needs_input") return false;
-    return this.runtime.answer(id, text, by);
+    return this.runtime.answer(id, text, by, passedOn);
   }
 
   followCard(threadId: string, from: string, to: string): void {
@@ -619,7 +621,7 @@ export class RuntimeCoordinator implements Coordinator {
         && o.level === a.level && o.doneWhen === a.doneWhen
         && o.assignee.botId === a.assignee.botId
         && (o.status === "completed" || (!isTerminal(o) && o.assignee.destination.threadId !== a.assignee.destination.threadId))
-        && sameRequest(o.brief, a.brief))
+        && sameRequest(o.brief, a.brief) && personSaid(o) === personSaid(a))
       .find(o => share(view(o), mine));
   }
 

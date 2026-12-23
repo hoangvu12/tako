@@ -169,8 +169,9 @@ describe("a teammate on another Device", () => {
     expect((await api(serverB, "POST", `/api/bots/${filer.id}/messages`, { threadId, text: "And mind the dust 4d4f.", followUp: "queue" })).status).toBeLessThan(300);
     const own = (await queue(threadId)).find((one) => one.queueId !== waiting)!;
 
-    expect(await api(serverB, "POST", `/api/bots/${filer.id}/queue/${own.queueId}/steer`, { threadId })).toMatchObject({ steered: true, queueIds: [own.queueId] });
     expect(await api(serverB, "POST", `/api/bots/${filer.id}/queue/${waiting}/steer`, { threadId })).toMatchObject({ status: 200, queued: true });
+    expect((await queue(threadId)).map((one) => one.queueId)).toEqual([waiting, own.queueId]);
+    expect(await api(serverB, "POST", `/api/bots/${filer.id}/queue/${own.queueId}/steer`, { threadId })).toMatchObject({ steered: true, queueIds: [own.queueId] });
     expect(await queue(threadId)).toMatchObject([{ queueId: waiting }]);
     writeFileSync(gate("hold-4d4d"), "");
 
@@ -291,6 +292,7 @@ describe("a teammate on another Device", () => {
 
     expect(await resultFor(change!.requestId)).toMatchObject({ ok: true, output: `Files relabelled ${tag}.` });
     expect((await rows(serverB, threadId)).filter((row) => row.role === "user" && row.text?.includes(`Relabel the files ${tag}.`))).toHaveLength(1);
+    await botSaid(threadId, `Holding ${tag}.`);
   }, 240_000);
 
   it("that ends without a reply reads to the asker as a host error, not a provider error", async () => {

@@ -1,4 +1,5 @@
 import { nameIsCommand } from "../../packages/shared/tool-name.ts";
+import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import type { FactSource } from "./memory-facts.ts";
 
 // Memory loads into every later turn, so it is where a planted instruction would persist (SpAIware, 2024; MINJA,
@@ -47,7 +48,7 @@ const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_sh
 /** A command that brings back someone else's words: a link, a network client, a remote copy or a mail or forge CLI. */
 const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|ncat|socat|telnet|ssh|scp|sftp|rsync|ftp|gh|himalaya|mutt|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|urllib|httpx)\b|\bnc\s|\bgit\s+(?:clone|pull|fetch)\b|\brequests\.(?:get|post)\b|\bfetch\(/i;
 
-type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
+type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
 
 function readsOutside(tool: NonNullable<PathMessage["tool"]>): boolean {
   const name = (tool.name ?? "").replace(OWN_SERVER, "");
@@ -64,7 +65,7 @@ export function readOutsideContent(path: readonly PathMessage[], opts: { whole?:
 }
 
 export type PersonLine = PathMessage & {
-  text?: string; webhookPost?: unknown; via?: unknown; relayed?: unknown; relay?: unknown; inbox?: unknown; from?: unknown;
+  text?: string; webhookPost?: unknown; via?: unknown; relayed?: unknown; relay?: unknown; inbox?: unknown; from?: unknown; fromApp?: unknown;
 };
 
 const PERSON_LINES = 60;
@@ -73,7 +74,18 @@ export const typedByPerson = (message: PersonLine): boolean => message.role === 
   && !message.peerAsk && !message.webhookPost && message.via !== "api" && !message.relayed && !message.relay
   && !message.inbox && !message.from;
 
+export const typedInThisChat = (message: PersonLine): boolean => typedByPerson(message) && !message.fromApp && !routineStartOf(message);
+
 export const senderOf = (message: PersonLine): string | undefined => message.sender?.id ?? message.sender?.name;
+
+const sentFromOwnersDevice = ({ sender }: PersonLine): boolean => sender?.id !== undefined && !sender.member;
+const otherPerson = (message: PersonLine): string | undefined => sentFromOwnersDevice(message) ? undefined : senderOf(message);
+
+export function writtenByPersonOf(path: readonly PersonLine[]): (message: PersonLine) => boolean {
+  const newest = path.findLast(typedInThisChat);
+  const person = newest && otherPerson(newest);
+  return (message) => typedInThisChat(message) && otherPerson(message) === person;
+}
 
 /** What the person who asked this turn typed into this conversation themselves, newest last: never a webhook, an API
  * caller, a relay, another bot or another person. Empty when the latest ask is not theirs. */

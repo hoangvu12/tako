@@ -525,6 +525,12 @@ describe("RuntimeCoordinator: one answer to the same request from two teammates"
       begun(w, lead, "gen-2");
       w.coordinator.enqueue(lead, "gen-2", undefined, builderForLead, ASK, { doneWhen: "A number of days, with the reason." });
     }],
+    ["a request with other words from the person", (w) => {
+      for (const [source, turn, target, text] of [[chief, "gen-1", builder, "keep it cheap"], [lead, "gen-2", builderForLead, "keep it fast"]] as const) {
+        begun(w, source, turn);
+        w.coordinator.enqueue(source, turn, undefined, target, ASK, { passedOn: [{ id: text, text }] });
+      }
+    }],
     ["the requester's own second ask, which may mean to ask again", (w) => {
       send(w, chief, "gen-1", undefined, builder, ASK);
       send(w, chief, "gen-1", undefined, builderForLead, ASKED_AGAIN);

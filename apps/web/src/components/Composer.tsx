@@ -458,7 +458,7 @@ export const Composer = memo(function Composer({
   const interruptTurn = () => {
     if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId });
   };
-  const queueHeadId = queuedMessages[0]?.queueId;
+  const queueHeadId = queuedMessages.find((item) => !item.runsAlone)?.queueId;
   const steerQueued = () => {
     if (!queueHeadId) return;
     setSteering(true);

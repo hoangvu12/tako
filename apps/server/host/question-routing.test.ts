@@ -44,7 +44,7 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
     return made;
   };
   nodes.set("root", { id: "root", rootId: "root", threadId: "inbox", botId: "fuchs", status: "waiting" } as HandoffView);
-  const answeredNodes: Array<{ id: string; text: string; by: Answerer }> = [];
+  const answeredNodes: Array<{ id: string; text: string; by: Answerer; passedOn: string[] }> = [];
   const answeredLive: Array<{ threadId: string; requestId: string; text: string }> = [];
   const settled: string[] = [];
   const steered: Array<{ threadId: string; text: string }> = [];
@@ -53,10 +53,10 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
     active: () => [...nodes.values()],
     node: (id) => nodes.get(id),
     parkedFor: (botId) => [...nodes.values()].filter((one) => one.botId === botId && one.status === "waiting" && one.question !== undefined),
-    answerNode: (id, text, by) => {
+    answerNode: (id, text, by, passedOn) => {
       const parked = nodes.get(id);
       if (!parked || parked.status !== "waiting") return false;
-      answeredNodes.push({ id, text, by });
+      answeredNodes.push({ id, text, by, passedOn: passedOn.map((message) => message.text) });
       nodes.set(id, { ...parked, status: "queued", question: undefined });
       return true;
     },
@@ -141,13 +141,13 @@ describe("an answer passed on by another bot", () => {
     return node;
   };
 
-  it("answers the question it names, from any conversation, and the card says which bot answered", async () => {
+  it("answers the question it names, from any conversation, with what the person wrote since, and the card says which bot answered", async () => {
     const w = world();
-    const node = parked(w);
-    const receipt = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Marco sagt: kurz und freundlich", answers: node.id });
+    const node = parked(w, { passedOn: [{ id: "p1", text: "Schreib Anna" }] });
+    const receipt = await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Marco sagt: kurz und freundlich", answers: node.id, passedOn: [{ id: "p1", text: "Schreib Anna" }, { id: "p2", text: "kurz und freundlich" }] });
     expect(receipt).toMatchObject({ botId: "dachs", outcome: "injected", threadId: "work", requestId: node.id });
     expect(receipt?.detail).toContain('answered its question "Welche Formulierung?"');
-    expect(w.answeredNodes).toEqual([{ id: node.id, text: "Marco sagt: kurz und freundlich", by: { kind: "bot", botId: "fuchs" } }]);
+    expect(w.answeredNodes).toEqual([{ id: node.id, text: "Marco sagt: kurz und freundlich", by: { kind: "bot", botId: "fuchs" }, passedOn: ["kurz und freundlich"] }]);
     expect(w.rows("work")[0]!.card).toMatchObject({ answered: "answer", answeredText: "Marco sagt: kurz und freundlich", answeredBy: { kind: "bot", name: "Fuchs" } });
     expect(w.rows("inbox").map((row) => row.tool?.name)).toEqual(["Answered Dachs's question"]);
   });

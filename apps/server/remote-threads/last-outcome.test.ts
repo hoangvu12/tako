@@ -12,6 +12,12 @@ const failedStep = row({ role: "bot", kind: "activity", tool: { name: "Bash", ok
 const failedTurn = row({ role: "bot", kind: "activity", tool: failedTurnTool("The engine returned 529 overloaded.") });
 
 describe("the outcome a thread hands back", () => {
+  it("is the later turn's reply when a line first saved as steered started that turn", () => {
+    const correction = row({ role: "user", kind: "text", text: "Count the returns too.", steered: true, requestPending: false });
+    const second = row({ role: "bot", kind: "text", text: "Stock and returns: 52.", turnTerminal: true });
+    expect(lastOutcome([asked, reply, correction, second])).toMatchObject({ ok: true, result: "Stock and returns: 52." });
+  });
+
   it("is its reply when a tool step failed after it", () => {
     expect(lastOutcome([asked, reply, failedStep])).toMatchObject({ ok: true, result: "Stock counted: 40." });
   });

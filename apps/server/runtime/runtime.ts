@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { plainComputerFailure } from "../../../packages/shared/computer-unreachable.ts";
 
+import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { askerCap, assignmentLevel } from "./level.ts";
 import type { RuntimeStore } from "./store.ts";
@@ -464,12 +465,13 @@ export class Runtime {
   }
 
   /** A parked question is answered, by the person unless `by` says otherwise; the next turn carries it. */
-  answer(id: string, text: string, by?: Answerer): boolean {
+  answer(id: string, text: string, by?: Answerer, passedOn: PassedOnMessage[] = []): boolean {
     const n = this.store.get(id);
     if (!n || n.status !== "needs_input") return false;
     const now = this.clock.now();
     n.answer = clip(text, BRIEF_MAX); delete n.question; delete n.decide; n.status = "queued"; n.lastActivityAt = now;
     if (by) n.answeredBy = by; else delete n.answeredBy;
+    if (passedOn.length) n.passedOn = [...n.passedOn ?? [], ...passedOn];
     const root = n.parentId ? this.store.get(n.rootId) : undefined;
     this.store.transaction(() => {
       this.store.update(n, { kind: "answered", at: now, detail: `queued: answered${by ? ` by ${by.botId}` : ""}` });

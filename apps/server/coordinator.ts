@@ -186,7 +186,7 @@ export interface Coordinator {
   beginTurn(req: BeginTurnRequest): HandoffView;
   endTurn(id: string, result: HostTurnResult): void;
   /** The parked node's next turn carries `text`, given by the person unless `by` says otherwise. */
-  answerNode(id: string, text: string, by?: Answerer): boolean;
+  answerNode(id: string, text: string, by?: Answerer, passedOn?: PassedOnMessage[]): boolean;
   answerRoot(id: string, text: string): boolean;
   /** Live nodes assigned to this bot that are parked on the person or on their requester. */
   parkedFor(botId: string): HandoffView[];

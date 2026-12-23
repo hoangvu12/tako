@@ -663,7 +663,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
 
 export interface PassedOnMessage {
   id: string;
-  at: number;
   text: string;
 }
 
@@ -874,7 +873,7 @@ export type SteerQueueReason = "capacity";
 
 /** Pending steer-queue chips, as `queuedSteerSnapshot` emits them and the
  * `bot.queued` frame carries them: threadId → queued items. */
-export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
+export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; /** Never steered: it waits for a turn of its own. */ runsAlone?: true; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string }>>;
 
 export type { SkillsLibrarySkillWire } from "./skills-library-wire.ts";
 

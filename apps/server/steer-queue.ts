@@ -104,7 +104,7 @@ export function queuedSteerSnapshot(ownsThread: (botId: string, threadId: string
   return Object.fromEntries([...queues]
     .filter(([threadId, entry]) => ownsThread(entry.botId, threadId))
     .map(([threadId, entry]) => [threadId, entry.items.filter((item) => !item.rowId).map((item) => ({
-      queueId: item.messageId, text: item.text, ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
+      queueId: item.messageId, text: item.text, ...(item.runsAlone ? { runsAlone: true as const } : {}), ...(item.reason ? { reason: item.reason, why: whyHeld(threadId, item.reason) } : {}),
     }))]));
 }
 
@@ -309,7 +309,9 @@ export function cancelSteeredMessage(botId: string, messageId: string, expectedT
 /** The entry leaves first, so a racing settle cannot also dispatch these words; the caller must restore or settle it. */
 export function holdSteeredQueue(botId: string, threadId: string, queueId: string): HeldSteerQueue | null {
   const entry = queues.get(threadId);
-  if (!entry || entry.botId !== botId || !entry.items.some((item) => !item.rowId && item.messageId === queueId)) return null;
+  const selected = entry?.botId === botId ? entry.items.find((item) => !item.rowId && item.messageId === queueId) : undefined;
+  if (!entry || !selected) return null;
+  if (selected.runsAlone) return { botId, threadId, items: [], order: [] };
   const staysInLine = (item: QueueEntry["items"][number]) => Boolean(item.rowId || item.runsAlone);
   const left = entry.items.filter(staysInLine);
   if (left.length) queues.set(threadId, { botId, items: left });
