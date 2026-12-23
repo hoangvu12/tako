@@ -84,6 +84,8 @@ const queued = async (threadId: string) => (await queue(threadId)).length;
 const queuedOnB = (threadId: string) => vi.waitFor(async () => { if (!await queued(threadId)) throw new Error("server-b has not queued the work"); }, POLL);
 const started = (threadId: string, text: string) => vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "user" && row.text?.includes(text))) throw new Error(`"${text}" has not started on server-b`); }, POLL);
 const botSaid = (threadId: string, text: string) => vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "bot" && row.text === text)) throw new Error(`server-b has not said "${text}"`); }, POLL);
+const personSends = async (bot: Bot, threadId: string, text: string) =>
+  expect(await api(serverB, "POST", `/api/bots/${bot.id}/messages`, { threadId, text })).toMatchObject({ steered: true });
 async function personQueues(bot: Bot, threadId: string, text: string): Promise<void> {
   expect((await api(serverB, "POST", `/api/bots/${bot.id}/messages`, { threadId, text, followUp: "queue" })).status).toBeLessThan(300);
   await queuedOnB(threadId);
@@ -103,7 +105,7 @@ async function busyThread(name: string, tag: string, reply = `Holding ${tag}.`):
 }
 
 beforeAll(async () => {
-  linked = await launchLinkedServers(["server-a", "server-b"], { scripted: true, env: { ...process.env, FAKE_CLAUDE_PLAIN_TEXT: PLAIN } });
+  linked = await launchLinkedServers(["server-a", "server-b"], { scripted: true, wires: true, env: { ...process.env, FAKE_CLAUDE_PLAIN_TEXT: PLAIN } });
   [serverA, serverB] = linked.servers as [LinkedServer, LinkedServer];
   expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
   planner = await newBot(serverA, "Planner");
@@ -158,6 +160,82 @@ describe("a teammate on another Device", () => {
     expect(turns(serverB).filter((one) => one.planKey === "rename")).toHaveLength(1);
   }, 180_000);
 
+  it("busy with the person's message keeps a waiting change in line when the person steers their own next message in", async () => {
+    const { filer, threadId } = await busyThread("Binder", "4d4d");
+    script(serverB, filer, { key: "bind", match: ["Bind the files 4d4e."], reply: "Files bound 4d4e." });
+    const [change] = await handOver("hand-bind", { to: filer, message: "Bind the files 4d4e.", thread: threadId });
+    await queuedOnB(threadId);
+    const [{ queueId: waiting }] = await queue(threadId) as [{ queueId: string }];
+    expect((await api(serverB, "POST", `/api/bots/${filer.id}/messages`, { threadId, text: "And mind the dust 4d4f.", followUp: "queue" })).status).toBeLessThan(300);
+    const own = (await queue(threadId)).find((one) => one.queueId !== waiting)!;
+
+    expect(await api(serverB, "POST", `/api/bots/${filer.id}/queue/${own.queueId}/steer`, { threadId })).toMatchObject({ steered: true, queueIds: [own.queueId] });
+    expect(await api(serverB, "POST", `/api/bots/${filer.id}/queue/${waiting}/steer`, { threadId })).toMatchObject({ status: 200, queued: true });
+    expect(await queue(threadId)).toMatchObject([{ queueId: waiting }]);
+    writeFileSync(gate("hold-4d4d"), "");
+
+    expect(await resultFor(change!.requestId)).toMatchObject({ ok: true, output: "Files bound 4d4e." });
+  }, 180_000);
+
+  it("that sent its result before the person wrote into the same turn hands that result back", async () => {
+    const teller = await teammate("Tallier");
+    script(serverB, teller, { key: "tally", match: ["Tally the boxes 5t5t."], steps: [{ tool: "send_message", arguments: { text: "12 boxes 5t5t.", end_turn: false } }],
+      gateFile: gate("tally"), reply: PLAIN }, { key: "tally-again", match: [RECOVERY], reply: PLAIN });
+    const [{ requestId, threadId }] = await handOver("hand-tally", { to: teller, message: "Tally the boxes 5t5t." }) as [Receipt];
+    await botSaid(threadId, "12 boxes 5t5t.");
+    await personSends(teller, threadId, "Thanks, good to know 5t5u.");
+    writeFileSync(gate("tally"), "");
+
+    expect(await resultFor(requestId)).toMatchObject({ ok: true, output: "12 boxes 5t5t." });
+  }, 180_000);
+
+  it("whose answer to the hand-over got lost still hands back its result, and only work that never arrived counts as not sent", async () => {
+    const [porter, sleeper] = [await teammate("Porter"), await teammate("Sleeper")];
+    script(serverB, porter, { key: "carry", match: ["Carry the crates 8c8c."], gateFile: gate("carry"), reply: "Crates carried 8c8c." });
+    const lost = { status: 504, error: "server-b did not answer." };
+    const wire = linked.wires[1]!;
+
+    let mend = wire.replaceAnswer(({ route }) => route === "teammate-run", lost);
+    const [carried] = await handOver("hand-carry", { to: porter, message: "Carry the crates 8c8c." });
+    await started(carried!.threadId, "Carry the crates 8c8c.");
+    mend();
+    writeFileSync(gate("carry"), "");
+    expect(await resultFor(carried!.requestId)).toMatchObject({ ok: true, output: "Crates carried 8c8c." });
+
+    mend = wire.answerInstead(({ route }) => route === "teammate-run", lost);
+    const [never] = await handOver("hand-never", { to: sleeper, message: "Wake at dawn 8c8d." });
+    expect(await resultFor(never!.requestId)).toMatchObject({ ok: false, name: expect.stringContaining("nothing was sent to Sleeper") });
+    mend();
+  }, 180_000);
+
+  it("whose turn was stopped before it answered says so to the asker", async () => {
+    const painter = await teammate("Painter");
+    script(serverB, painter, { key: "paint", match: ["Paint the fence 1p1p."], gateFile: gate("paint"), reply: "Fence painted 1p1p." });
+    const [{ requestId, threadId }] = await handOver("hand-paint", { to: painter, message: "Paint the fence 1p1p." }) as [Receipt];
+    await started(threadId, "Paint the fence 1p1p.");
+    expect((await api(serverB, "POST", `/api/bots/${painter.id}/interrupt`, { threadId })).status).toBeLessThan(300);
+
+    expect(await resultFor(requestId)).toMatchObject({ ok: false, name: expect.stringContaining("It was stopped in that thread before it answered.") });
+  }, 180_000);
+
+  it("runs waiting work after the asker restarts, even before that device has written its bots to the new Home", async () => {
+    expect((await api(serverA, "PUT", "/api/home", { home: serverB.id })).status).toBe(200);
+    const { filer, threadId } = await busyThread("Packer", "2h2h");
+    script(serverB, filer, { key: "pack", match: ["Pack the files 2h2i."], reply: "Files packed 2h2i." });
+    const [change] = await handOver("hand-pack", { to: filer, message: "Pack the files 2h2i.", thread: threadId });
+    await queuedOnB(threadId);
+
+    const letWrite = linked.wires[0]!.hold(({ route }) => route === "index-write");
+    expect((await api(serverA, "PUT", "/api/home", { home: serverA.id })).status).toBe(200);
+    await serverA.stop();
+    await serverA.start();
+    await sleep(3_000);
+    letWrite();
+    writeFileSync(gate("hold-2h2h"), "");
+
+    expect(await resultFor(change!.requestId)).toMatchObject({ ok: true, output: "Files packed 2h2i." });
+  }, 240_000);
+
   it("busy when the asker stops the change waiting there drops only that change", async () => {
     const { filer, threadId } = await busyThread("Stacker", "6k6k");
     script(serverB, filer, { key: "restack", match: ["Restack the files 6k6l."], reply: "Files restacked 6k6l." });
@@ -200,7 +278,7 @@ describe("a teammate on another Device", () => {
 
   it.each(["server-a", "server-b"])("runs a change that waits there once when %s restarts meanwhile", async (host) => {
     const tag = `8r8r-${host}`;
-    const { filer, threadId } = await busyThread(`Keeper ${host}`, tag);
+    const { filer, threadId } = await busyThread(`Labeller ${host}`, tag);
     script(serverB, filer, { key: `relabel-${host}`, match: [`Relabel the files ${tag}.`], reply: `Files relabelled ${tag}.` });
     const [change] = await handOver(`hand-relabel-${host}`, { to: filer, message: `Relabel the files ${tag}.`, thread: threadId });
     await queuedOnB(threadId);
