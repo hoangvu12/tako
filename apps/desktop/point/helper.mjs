@@ -4,10 +4,10 @@ import readline from "node:readline";
 export const ANSWER_WITHIN_MS = 4_000;
 const FAILED = Object.freeze({ found: "failed" });
 
-/** The program that says what is at a point of the screen, started when first asked. It answers one question at a time;
- * one that takes longer than `answerWithinMs` is given up on, and the next question starts a new one. */
+/** The program that says what is at a point of the screen. It answers one question at a time; one that takes longer than
+ * `answerWithinMs` is given up on, and the next question starts a new one. */
 export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS, log = () => {} }) {
-  let running = null, overlays = [], lastId = 0, queue = Promise.resolve();
+  let running = null, isOpen = false, overlays = [], lastId = 0, queue = Promise.resolve();
 
   function start() {
     const child = spawn(command, args, { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
@@ -24,7 +24,7 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
       const answer = JSON.parse(line);
       if (answer.id === lastId) helper.answered?.(answer);
     });
-    if (overlays.length) child.stdin.write(`overlays ${overlays.join(",")}\n`);
+    child.stdin.write(`overlays ${overlays.join(",")}\n`);
     return helper;
   }
 
@@ -49,19 +49,25 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
   }
 
   return {
+    /** Starts it, so the first answer comes sooner. `through` are the window handles it looks through. */
+    open(through) {
+      isOpen = true;
+      overlays = through;
+      running ??= start();
+    },
     /** What a pointer at `point` rests on: only what an outline needs. All numbers are physical pixels. */
     look: ({ x, y }) => ask("look", [x, y]),
     /** Everything about it, with its picture. */
     take: ({ x, y }) => ask("take", [x, y]),
     takeArea: ({ x, y, width, height }) => ask("area", [x, y, width, height]),
-    /** The window handles it looks through. */
-    lookThrough(handles) {
-      overlays = handles;
-      running?.child.stdin.write(`overlays ${overlays.join(",")}\n`);
-    },
-    stop() {
-      running?.child.stdin.end();
-      running = null;
+    /** Ends it once what was asked is answered. */
+    close() {
+      isOpen = false;
+      queue = queue.then(() => {
+        if (isOpen) return;
+        running?.child.stdin.end();
+        running = null;
+      });
     },
   };
 }

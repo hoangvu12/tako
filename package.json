@@ -77,7 +77,7 @@
     "build:ssh2": "node scripts/bundle-ssh2.mjs",
     "package:prepare": "pnpm build && node scripts/bundle-cloud-seal.mjs && pnpm build:server && pnpm build:companion && pnpm build:cloudflared && pnpm build:duckdb",
     "package:mac": "pnpm package:prepare && pnpm build:browser && pnpm build:speech && pnpm build:cua && node scripts/pack-browser-part.mjs && electron-builder --config build/electron-builder.yml --mac --publish never",
-    "package:win": "pnpm package:prepare && node scripts/build-screen-control.mjs && node scripts/package-win.mjs",
+    "package:win": "pnpm package:prepare && node scripts/build-screen-control.mjs && node scripts/build-point-helper.mjs && node scripts/package-win.mjs",
     "package:win:cross": "pnpm package:prepare && node scripts/stage-win-cross.mjs && electron-builder --config build/electron-builder.yml --win --x64 --publish never && echo \"This build can't control its screen from another device: only a Windows machine builds that helper.\"",
     "package:linux": "pnpm package:prepare && pnpm build:browser && pnpm build:cua:linux && electron-builder --config build/electron-builder.yml --linux --x64 --publish never -c.productName=dusk-bot",
     "package:linux:offline": "pnpm package:prepare && pnpm build:browser && pnpm build:cua:linux:offline && electron-builder --config build/electron-builder.yml --linux --x64 --publish never -c.productName=dusk-bot",

@@ -7,6 +7,7 @@ export const AMBIENT_STATUSES = Object.freeze(["idle", "thinking", "working", "t
 const COLORS = new Set(["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral", "brown", "silver", "chrome",
   "plum", "lavender", "indigo", "lime", "grey"]);
 const ID = /^[\w.:-]{1,128}$/;
+const INK = /^#[0-9a-f]{6}$/i;
 const BODY = /^[a-z0-9-]{1,40}$/;
 const MAX_BOTS = 40;
 const MAX_CHOICES = 4;
@@ -14,6 +15,7 @@ const MAX_CHOICES = 4;
  * more than MAX_CHAT_TOTAL messages in one summary. */
 const MAX_CHAT = 120;
 const MAX_CHAT_TEXT = 2000;
+const MAX_WRITTEN = 12_000;
 const MAX_CHAT_TOTAL = 400;
 const MAX_STREAMING = 4000;
 /** Spaces collapse; a chat line keeps its line breaks. */
@@ -22,7 +24,7 @@ const WAITS = ["question", "approval", "sign-in", "password", "connect", "review
 const STEPS = ["thinking", "reply", "read", "fetch", "web", "search", "command", "write", "edit", "tool"];
 /** A typed answer to a question that takes one. */
 const MAX_ANSWER = 2000;
-const MAX_LABELS = 48;
+const MAX_LABELS = 80;
 const LABEL = /^[a-z][\w.-]{0,40}$/i;
 
 const text = (value, max) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -35,7 +37,8 @@ function chatLine(raw, index) {
   if (!raw || typeof raw !== "object") return null;
   const said = lines(raw.text, MAX_CHAT_TEXT);
   if (!said) return null;
-  return { id: id(raw.id) ?? `m${index}`, from: raw.from === "you" ? "you" : "bot", text: said, at: Number.isFinite(raw.at) && raw.at > 0 ? Math.floor(raw.at) : 0 };
+  return { id: id(raw.id) ?? `m${index}`, from: raw.from === "you" ? "you" : "bot", text: said, at: Number.isFinite(raw.at) && raw.at > 0 ? Math.floor(raw.at) : 0,
+    ...(typeof raw.written === "string" ? { written: raw.written.slice(0, MAX_WRITTEN) } : {}) };
 }
 
 function bot(raw) {
@@ -56,6 +59,7 @@ function bot(raw) {
     threadId,
     name: text(raw.name, 60) || "Bot",
     color: COLORS.has(raw.color) ? raw.color : "green",
+    ...(typeof raw.ink === "string" && INK.test(raw.ink) ? { ink: raw.ink } : {}),
     body: typeof raw.body === "string" && BODY.test(raw.body) ? raw.body : null,
     face: raw.face === "white" || raw.face === "black" ? raw.face : null,
     avatar: avatar(raw.avatar),
@@ -98,7 +102,7 @@ export function parseSnapshot(raw) {
     for (const [key, value] of Object.entries(raw.labels).slice(0, MAX_LABELS)) if (LABEL.test(key) && typeof value === "string") labels[key] = text(value, 160);
   }
   const lang = typeof raw.lang === "string" && /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(raw.lang) ? raw.lang : "";
-  return raw.away === true ? { bots: [], labels, lang, away: true } : { bots, labels, lang };
+  return raw.away === true ? { bots: [], labels, lang, away: true } : { bots, labels, lang, ...(id(raw.main) ? { main: raw.main } : {}) };
 }
 
 /** The actions an island or dock may ask the app's page to take; anything else is dropped. */

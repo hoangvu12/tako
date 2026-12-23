@@ -31,7 +31,7 @@ body[data-away] { cursor: none !important; }
 .tag span { overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--base) 68%, transparent); }
 #name {
   position: absolute; left: 0; top: 0; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 13px; line-height: 22px; font-weight: 500; white-space: nowrap;
-  color: #fff; background: var(--bright); box-shadow: 0 1px 3px #00000029; transform-origin: 0 0; pointer-events: none;
+  color: #fff; background: oklch(from var(--bright) min(l, .62) c h); box-shadow: 0 1px 3px #00000029; transform-origin: 0 0; pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .picked::after { animation: none; }

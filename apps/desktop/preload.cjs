@@ -79,7 +79,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "desktopBots", "requireUserPresence", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
@@ -194,6 +194,16 @@ const bridge = {
       ipcRenderer.on("ambient:act", handler);
       return () => ipcRenderer.removeListener("ambient:act", handler);
     },
+  },
+  // Point and Chat (point/main.mjs), Windows only. A server's page asks only from the person's click.
+  point: process.platform !== "win32" ? undefined : {
+    shortcut: () => ipcRenderer.invoke("point:shortcut"),
+    setShortcut: (change) => isLocalPage || navigator.userActivation?.isActive === true
+      ? ipcRenderer.invoke("point:set-shortcut", {
+        ...(typeof change?.enabled === "boolean" ? { enabled: change.enabled } : {}),
+        ...(typeof change?.key === "string" ? { key: change.key } : {}),
+      }) : Promise.reject(new Error("Choose a setting to change it.")),
+    start: (botId) => navigator.userActivation?.isActive === true ? ipcRenderer.invoke("point:start", String(botId)) : Promise.reject(new Error("Pointing starts from a click.")),
   },
   // This computer's page only: where the person's bots live while it has none (apps/desktop/bots-elsewhere.mjs).
   elsewhere: {

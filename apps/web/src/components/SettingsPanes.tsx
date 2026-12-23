@@ -58,6 +58,7 @@ import { Card as RowsCard, FormDialog, ItemRow, NavRow, SwitchRow, useSubPage } 
 import { SettingsSelect } from "./SettingsSelect";
 import { personFace, useServerUpdateItem } from "./SidebarProfileMenu";
 import { SkillsSection } from "./SkillsSection";
+import { PointSettingsRows } from "./PointSettingsRows";
 import { TalkShortcutRow } from "./TalkShortcutRow";
 import { ThemeRow, useSkinChoice } from "./ThemeRow";
 import { UsageSection } from "./UsageSection";
@@ -180,6 +181,7 @@ export function GeneralPane({ has, remoteActive }: { has: Has; remoteActive: boo
         <SettingsGroup label={tPreferred("settings.docs.typing", "settings.simple.group.system")} block="system">
           <SettingsRows>
             <TalkShortcutRow />
+            <PointSettingsRows />
             <SendKeyRow simple />
             <FollowUpRow simple />
             <QuickUpdatesRow />

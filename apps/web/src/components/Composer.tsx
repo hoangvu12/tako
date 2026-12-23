@@ -157,6 +157,7 @@ export const Composer = memo(function Composer({
   const locked = Boolean(bot?.awaitingThreadSnapshot);
   const { state, dispatch } = useStore();
   const askConfirm = useAskOnBotDevice();
+  const pointBridge = window.duskDesktop?.point;
   const { threads, currentBotId } = useThreadRefs();
   // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field and the mic.
   const singleRow = usePhoneLayout();
@@ -959,7 +960,7 @@ export const Composer = memo(function Composer({
           {singleRow && !locked && <PhonePlus onAttach={pickers.files} attachChoices={pickers.choices} />}
           {!locked && !singleRow && (
             <div className={cn("flex items-center gap-1", simpleDock ? "shrink-0" : "flex-wrap")}>
-              {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} />}
+              {simpleDock && <ComposerPlusMenu onAttach={pickers.files} attachChoices={pickers.choices} onPoint={pointBridge && bot ? () => void pointBridge.start(bot.id) : undefined} />}
               {/* a mode's chip shows only while it is on, so a choice made in the + menu or the bot panel stays in view */}
               {goal?.on && typedGoalText === null && <GoalToggle {...goal} compact={simpleDock} />}
               {simpleDock && approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}

@@ -3,7 +3,7 @@
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { TurnLive } from "@/state/turn-status";
 import { botShowsUnread, openAsksOf } from "@/lib/bot-unread";
-import { stateForBot } from "@/lib/mascot";
+import { MASCOT_INK, stateForBot } from "@/lib/mascot";
 import { t } from "@/lib/i18n";
 import { turnNowPhrases } from "@/lib/live-activity";
 import { pendingApprovals, type Pending } from "@/components/PendingApproval";
@@ -17,8 +17,10 @@ import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientStep, AmbientViewing, AmbientWait } from "./types";
 import { liveReply, shownReplyText } from "@/state/live-reply";
+import { chiefFor, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
 import { withoutCitationMarkers } from "@/lib/citations";
+import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { isClientCancellation } from "../../../../packages/shared/client-cancel";
 
 /** A proposal (a routine, a skill, a profile, a model, a team setup) needs its full card: the island only opens it. */
@@ -76,18 +78,20 @@ export const VIEWED_CHARS = 2000;
 /** The longest stretch of one chat a surface may ask for. */
 export const VIEWED_MAX = 120;
 const STREAM_CHARS = 4000;
+const WRITTEN_CHARS = 12_000;
 
 /** The newest things said in the chat, as plain text: the person's messages and the bot's replies, nothing else. */
-export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars = CHAT_CHARS): AmbientMessage[] {
+export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars = CHAT_CHARS, written = false): AmbientMessage[] {
   const said: AmbientMessage[] = [];
   for (let index = visible.length - 1; index >= 0 && said.length < limit; index--) {
     const message = visible[index]!;
     if (message.kind !== "text" || isReceipt(message)) continue;
-    const raw = withoutCitationMarkers(message.text ?? "");
+    const cited = withoutCitationMarkers(message.text ?? "");
+    const raw = message.role === "user" ? splitTranscriptAttachments(cited).display : cited;
     // a long stretch keeps its lines, each read plain; a preview is one line
     const text = (chars > CHAT_CHARS ? raw.split(/\n+/).map(plainPreviewText).filter(Boolean).join("\n") : plainPreviewText(raw)).slice(0, chars);
     if (!text || (message.role !== "user" && isClientCancellation(message.text ?? ""))) continue;
-    said.unshift({ id: message.id, from: message.role === "user" ? "you" : "bot", text, at: message.at });
+    said.unshift({ id: message.id, from: message.role === "user" ? "you" : "bot", text, at: message.at, ...(written ? { written: raw.slice(0, WRITTEN_CHARS) } : {}) });
   }
   return said;
 }
@@ -104,7 +108,7 @@ export function fromRoutine(visible: readonly Message[]): boolean {
   return Boolean(visible.findLast((message) => message.role === "user")?.routineStart);
 }
 
-export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, viewed = 0): AmbientBot {
+export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, viewed = 0, written = false): AmbientBot {
   const visible = sidebarPreviewMessages(bot);
   const approvals = pendingApprovals(visible);
   const asks = Math.max(openAsksOf(bot), approvals.length);
@@ -126,6 +130,7 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
     threadId: bot.threadId,
     name: bot.name,
     color: bot.color,
+    ink: MASCOT_INK[bot.color],
     look: bot.look ?? null,
     body: bot.takoBody ?? null,
     face: bot.mascotFaceColor ?? null,
@@ -144,7 +149,7 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
     step: bot.busy ? stepOf(live) : null,
     ...(bot.busy && bot.turnStartedAt ? { since: bot.turnStartedAt } : {}),
     ...(fromRoutine(visible) ? { scheduled: true } : {}),
-    chat: viewed ? chatOf(visible, Math.min(VIEWED_MAX, viewed), VIEWED_CHARS) : chatOf(visible),
+    chat: viewed ? chatOf(visible, Math.min(VIEWED_MAX, viewed), VIEWED_CHARS, written) : chatOf(visible),
     // what it is writing now, word by word, in the chat it writes it to
     ...(bot.busy ? streamingOf(workingOn) : {}),
     ...(viewed && bot.hasMore ? { hasMore: true } : {}),
@@ -175,15 +180,18 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
 }
 
 /** Every bot the sidebar lists, as the surfaces show them. */
-export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null): AmbientSnapshot {
+export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, viewer?: string | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);
+  const own = myDefaultBot(shown, viewer);
+  const main = chiefFor(shown, own) ?? own ?? shown[0];
   return {
     bots: shown.map((bot) => {
-      const ambient = ambientBot(bot, instances, turnLive, viewedOf(bot.id));
+      const ambient = ambientBot(bot, instances, turnLive, viewedOf(bot.id), viewing?.written);
       return watch ? watching(watchKey(Boolean(bot.busy), bot.turnStartedAt, ambient), ambient, watch, viewing?.botId === bot.id) : ambient;
     }),
     labels: ambientLabels(),
     lang,
+    ...(main && viewer !== undefined ? { main: main.id } : {}),
   };
 }

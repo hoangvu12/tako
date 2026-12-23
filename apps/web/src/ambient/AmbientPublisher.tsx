@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore, type AppState } from "@/state/store";
 import { onAnyTurnLive, turnLive } from "@/state/turn-status";
 import { activeLocale } from "@/lib/i18n";
+import { useViewerEmail } from "@/lib/default-bot";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { pendingApprovals } from "@/components/PendingApproval";
 import { sidebarPreviewMessages } from "@/components/sidebar-preview";
@@ -15,6 +16,7 @@ import { VIEWED_MAX, ambientSnapshot, answerableInPlace, questionOf } from "./su
 import { onAnyLiveReply } from "@/state/live-reply";
 import { DesktopBots } from "./DesktopBots";
 import { useAmbientAwayValue } from "./away";
+import { sendPointed } from "./send-pointed";
 import type { AmbientAct, AmbientViewing } from "./types";
 
 /** Summaries go out at most this often: a streaming reply changes a bot's status line many times a second. */
@@ -56,6 +58,9 @@ export function AmbientPublisher() {
   const away = useAmbientAwayValue();
   const awayNow = useRef(away);
   awayNow.current = away;
+  const viewer = useViewerEmail();
+  const viewerNow = useRef(viewer);
+  viewerNow.current = viewer;
   const latest = useRef(state);
   latest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,7 +87,7 @@ export function AmbientPublisher() {
       const focused = document.hasFocus() && document.visibilityState === "visible";
       const snapshot = awayNow.current
         ? { bots: [], labels: {}, lang: activeLocale(), away: true as const }
-        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current);
+        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current, viewerNow.current);
       const key = JSON.stringify(snapshot);
       if (key === sent.current) return;
       sent.current = key;
@@ -95,12 +100,12 @@ export function AmbientPublisher() {
     if (!wanted) { sent.current = ""; return; }
     if (!state.hydrated) return;
     schedule();
-  }, [wanted, away, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
+  }, [wanted, away, viewer, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
   useEffect(() => (wanted ? onAnyTurnLive(schedule) : undefined), [wanted, schedule]);
   useEffect(() => (wanted ? onAnyLiveReply(() => { if (viewing.current) schedule(); }) : undefined), [wanted, schedule]);
   const asked = useRef("");
   useEffect(() => bridge?.onViewing?.((next) => {
-    viewing.current = next && typeof next.botId === "string" ? { botId: next.botId, limit: Math.max(1, Math.min(VIEWED_MAX, Math.floor(next.limit) || 0)) } : null;
+    viewing.current = next && typeof next.botId === "string" ? { botId: next.botId, limit: Math.max(1, Math.min(VIEWED_MAX, Math.floor(next.limit) || 0)), ...(next.written === true ? { written: true } : {}) } : null;
     const bot = viewing.current && latest.current.bots.find((entry) => entry.id === viewing.current!.botId);
     // more than the page holds: the next older page, once per stretch asked for
     const key = bot ? `${bot.threadId}:${viewing.current!.limit}` : "";
@@ -118,6 +123,6 @@ export function AmbientPublisher() {
     return () => { window.removeEventListener("focus", schedule); window.removeEventListener("blur", schedule); document.removeEventListener("visibilitychange", schedule); };
   }, [wanted, schedule]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  useEffect(() => bridge?.onAct((act) => runAmbientAct(act, latest.current, dispatch)), [bridge, dispatch]);
+  useEffect(() => bridge?.onAct((act) => (act.kind === "point" ? sendPointed(act, latest.current, dispatch) : runAmbientAct(act, latest.current, dispatch))), [bridge, dispatch]);
   return <DesktopBots />;
 }

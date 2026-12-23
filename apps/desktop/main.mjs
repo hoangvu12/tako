@@ -14,6 +14,7 @@ import { finishSpeech, speechBusy, startSpeech, stopSpeech } from "./speech.mjs"
 import { installTalk, isTalkPanel } from "./talk-main.mjs";
 import { installVoiceInput } from "./voice-input-main.mjs";
 import { installAmbient, isAmbientWindow } from "./ambient-main.mjs";
+import { installPoint, isPointWindow } from "./point/main.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
 import { linuxDisablesGpu } from "./linux-gpu.mjs"; import { installGpuCrashFallback } from "./gpu-crash-fallback.mjs";
 import { pasteMenuItem } from "./paste-menu-item.mjs";
@@ -137,7 +138,7 @@ let desktopWorkspaceOwner = null;
 // a link with the old scheme opens like a new one
 process.argv.splice(0, process.argv.length, ...process.argv.map(fromLegacyLink));
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win));
 }
 let pendingPackageInstallUrl = packageUrlFromCommandLine(process.argv);
 let pendingChatLink = chatLinkFromCommandLine(process.argv);
@@ -1802,7 +1803,7 @@ ipcMain.handle("desktop:skin", (event, skin) => {
   if (chromeRail.owns(event)) return true;
   try {
     talk.skin(skin); const { color } = skinChrome(skin);
-    if (mainWindow && event.sender === mainWindow.webContents) rememberStartupTheme(skinIsLight(skin));
+    if (mainWindow && event.sender === mainWindow.webContents) { rememberStartupTheme(skinIsLight(skin)); isSkinDark = !skinIsLight(skin); }
     const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
     if (win && !win.isDestroyed()) {
       try { win.setBackgroundColor(color); } catch {}
@@ -1934,6 +1935,9 @@ installVoiceInput({ ipcMain, localOnly, placePage: event => Boolean(activePageOr
 const ambientSurfaces = installAmbient({ ipcMain, BrowserWindow, page: () => mainWindow?.webContents ?? null, origin: confirmedRendererOrigin, file: jsonFile(path.join(app.getPath("userData"), "ambient-prefs.json")),
   openChat: (botId, threadId, origin) => origin && desktopNotifications.openAt(origin, { botId, threadId }), reveal: revealForLink, log: slog,
   activity: { app, powerMonitor, focused: () => Boolean(BrowserWindow.getFocusedWindow()) } });
+let isSkinDark = false;
+const pointAndChat = installPoint({ ipcMain, BrowserWindow, ambient: ambientSurfaces, page: () => mainWindow?.webContents ?? null, origin: confirmedRendererOrigin, window: () => mainWindow,
+  reveal: revealForLink, openLink: async url => { try { await shell.openExternal(externalLinkUrl(url)); } catch {} }, isPackaged: app.isPackaged, isDark: () => isSkinDark, log: slog });
 desktopCommands.add("island-and-dock", change => ambientSurfaces.setPrefs(change));
 if (process.platform === "darwin") desktopCommands.add("talk-shortcut", change => talk.setShortcut(change));
 if (process.platform === "linux") desktopCommands.add("local-control", ({ on }) => setLinuxControl(on === true));
@@ -2406,6 +2410,7 @@ app.whenReady().then(async () => {
     page: event => senderIsLocal(event) ? "local" : activePageOrigin(event) ? "server" : null });
   talk.start({ globalShortcut, screen, prefs: desktopPrefs, remote: () => Boolean(desktopRemoteAccess), starting: () => !serverReady, localRequest: localServerRequest, dataDir: () => runningDataDir });
   ambientSurfaces.start(screen);
+  pointAndChat.start({ screen, globalShortcut, prefs: desktopPrefs });
   ownOriginSettled();
   appPermissions = appPermissionHandlers({
     rendererOrigin: confirmedRendererOrigin,
@@ -2586,7 +2591,7 @@ ipcMain.handle("app-update:seen", localOrAppPage("app-update:seen", () => { if (
 void app.whenReady().then(() => { companionWake.watchPower(powerMonitor); });
 void app.whenReady().then(() => installSessionEndFlush({ app, windows: () => BrowserWindow.getAllWindows(), powerMonitor, flusher: browsersFlush, quit: () => app.quit(), log: slog, onSessionEnd: () => { windowsSessionEnding = true; } }));
 app.on("before-quit", (e) => {
-  talk.close(); ambientSurfaces.close();
+  talk.close(); pointAndChat.close(); ambientSurfaces.close();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
   ownServers.close();

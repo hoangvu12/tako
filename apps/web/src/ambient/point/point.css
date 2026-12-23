@@ -1,0 +1,123 @@
+.point {
+  --base: #1c1c1c; --elevated: #fff; --chrome: #fcfcfc; --glass: #f6f6f8;
+  /* white words stay readable on the light bot colours */
+  --tint: oklch(from var(--bright) min(l, .62) c h);
+  --fill: color-mix(in srgb, var(--tint) 93%, #000);
+  --bubble: color-mix(in srgb, var(--tint) 86%, #000);
+  --bubble-bot: color-mix(in srgb, var(--base) 6%, transparent);
+  --rim: inset 0 1px .5px #fffc, inset 0 0 0 .5px #fff6;
+  --hair: #0000001a;
+  --soft: cubic-bezier(.22, 1, .36, 1); --drawer: cubic-bezier(.32, .72, 0, 1);
+  --amb-ink: var(--base); --amb-ink-2: color-mix(in srgb, var(--base) 68%, transparent); --amb-ink-3: color-mix(in srgb, var(--base) 56%, transparent);
+  --amb-panel: var(--elevated); --amb-raised: color-mix(in srgb, var(--base) 5%, transparent); --amb-raised-hover: color-mix(in srgb, var(--base) 9%, transparent);
+  --color-ink: var(--base);
+  color-scheme: light;
+  position: absolute; width: 0; height: 0; color: var(--base); font-size: 15px; line-height: 22px;
+}
+.point[data-dark] {
+  --base: #f5f5f5; --elevated: #1f1f1f; --chrome: #121212; --glass: #26262a;
+  --fill: color-mix(in srgb, var(--tint) 85%, #000);
+  --bubble: color-mix(in srgb, var(--tint) 80%, #000);
+  --bubble-bot: color-mix(in srgb, var(--base) 4%, transparent);
+  --rim: inset 0 1px .5px #ffffff2e, inset 0 0 0 .5px #ffffff1a;
+  --hair: #0000008c;
+  color-scheme: dark;
+}
+.point[data-chat] { transition: left 280ms var(--drawer); }
+
+.point-shell {
+  position: absolute; left: 0; top: 0; transform: scale(1.125); transform-origin: 0 0; overflow: hidden; border-radius: 20px;
+  background: color-mix(in srgb, var(--fill) 3%, var(--glass));
+  box-shadow: 0 0 0 .5px var(--hair), 0 12px 32px -8px #00000047, 0 2px 6px #0000000f;
+  transition: width 220ms var(--soft), height 220ms var(--soft), border-radius 220ms var(--soft), background-color 120ms linear;
+}
+.point-shell::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--rim); pointer-events: none; z-index: 2; }
+.point[data-up] .point-shell { top: auto; bottom: 0; transform-origin: 0 100%; }
+.point[data-chat] .point-shell { border-radius: 30.9px; background: var(--chrome); transition-duration: 280ms, 280ms, 280ms, 120ms; transition-timing-function: var(--drawer), var(--drawer), var(--drawer), linear; }
+.point[data-closing] .point-shell { border-radius: 20px; transition-duration: 200ms, 200ms, 200ms, 120ms; pointer-events: none; }
+
+.point-field, .point-measure { font-size: 17px; line-height: 22px; letter-spacing: -.008em; }
+.point-measure { position: absolute; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.point-field { position: absolute; left: 46px; right: 46px; top: 13px; height: 22px; }
+.point-field textarea {
+  display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; resize: none; background: none; color: inherit; caret-color: var(--fill);
+  font: inherit; letter-spacing: inherit; overflow: hidden auto; overflow-wrap: anywhere; scrollbar-width: none; user-select: text; cursor: text;
+}
+.point-field textarea:focus-visible { background-image: none; }
+.point-hint { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: color-mix(in srgb, var(--base) 36%, transparent); }
+.point-hint > span { position: absolute; left: 0; top: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.point-bar { position: absolute; inset: 0; }
+.point-bar[data-stacked] .point-field { left: 16px; right: auto; height: auto; bottom: 54px; }
+.point-bot { position: absolute; left: 8px; bottom: 8px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; transition: background-color 120ms; }
+.point-bot > span, .point-who > span, .point-working-face { display: grid; place-items: center; }
+.point-round { position: absolute; bottom: 10px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; }
+.point-round:active:enabled, .point-corner:active { transform: scale(.96); }
+.point-send { right: 10px; background: var(--fill); color: #fff; opacity: 0; transition: opacity 66ms linear; }
+.point-send[data-shown] { opacity: 1; }
+
+.point-chat { position: absolute; left: 0; top: 0; width: 555.6px; display: flex; flex-direction: column; }
+.point[data-up] .point-chat { top: auto; bottom: 0; }
+.point[data-closing] .point-chat { opacity: 0; transition: opacity 200ms ease-out; }
+.point-head {
+  position: absolute; inset: 0 0 auto; z-index: 1; height: 70px; padding: 15px 18.6px 0; display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: start;
+  background: linear-gradient(var(--chrome) 62%, transparent); pointer-events: none; animation: point-in 126ms ease-out 56ms backwards;
+}
+.point-head > button { pointer-events: auto; border: 0; background: var(--elevated); box-shadow: 0 0 0 .5px var(--hair), 0 1px 3px #00000014; transition: background-color 120ms; }
+.point-corner { width: 28px; height: 28px; margin-top: 3.6px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+.point-corner:last-child { justify-self: end; }
+.point-who { height: 35px; max-width: 320px; padding: 0 14px 0 8px; border-radius: 18px; display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+@keyframes point-in { from { opacity: 0; } }
+
+.point-list { position: relative; flex: 0 1 auto; min-height: 0; padding: 76px 18.6px 17px; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; scrollbar-width: none; user-select: text; }
+.point-list > * { flex: none; }
+.point-row { display: flex; align-items: center; gap: 8px; max-width: min(80%, 560px); align-self: flex-start; }
+.point-row[data-from="you"] { align-self: flex-end; justify-content: flex-end; max-width: 92%; }
+.point-icons { display: flex; flex: none; }
+.point-icons img { width: 24px; height: 24px; }
+.point-icons img + img { margin-left: -8px; }
+.point-bubble { min-width: 0; padding: 8px 14px; border-radius: 19px; overflow-wrap: anywhere; transform-origin: 0 0; }
+[data-from="you"] > .point-bubble { white-space: pre-wrap; color: #fff; background: var(--bubble) linear-gradient(color-mix(in srgb, var(--bubble) 94%, #fff), var(--bubble)); }
+[data-from="bot"] > .point-bubble { background: var(--bubble-bot); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--base) 6%, transparent); animation: point-in 66ms linear; }
+.point-bubble > :first-child { margin-top: 0; }
+.point-bubble > :last-child { margin-bottom: 0; }
+.point-bubble :is(p, ul, ol, pre, table, blockquote) { margin: 8px 0; }
+.point-bubble :is(ul, ol) { padding-left: 22px; }
+.point-bubble li { margin: 3px 0; padding-left: 2px; }
+.point-bubble li::marker { color: color-mix(in srgb, var(--base) 45%, transparent); }
+.point-bubble :is(h1, h2, h3, h4, h5, h6) { margin: 12px 0 4px; font-size: 15px; line-height: 22px; font-weight: 600; }
+.point-bubble code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.point-bubble pre { padding: 8px 10px; border-radius: 10px; overflow-x: auto; background: color-mix(in srgb, var(--base) 5%, transparent); }
+.point-bubble table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 13px; line-height: 18px; }
+.point-bubble :is(th, td) { padding: 4px 10px 4px 0; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--base) 12%, transparent); }
+.point-bubble blockquote { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--base) 20%, transparent); }
+.point-bubble a { color: inherit; text-decoration-color: color-mix(in srgb, var(--base) 45%, transparent); text-underline-offset: 2px; }
+.point-working { height: 22px; margin-top: 3.6px; padding-left: 1px; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; }
+.point-doing { position: relative; flex: 1; min-width: 0; height: 18px; }
+.point-doing > span {
+  position: absolute; left: 0; top: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: transparent;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--base) 42%, transparent) 0 35%, var(--base) 50%, color-mix(in srgb, var(--base) 42%, transparent) 65% 100%) 0 0 / 300% 100%;
+  background-clip: text; animation: point-shimmer 1400ms linear infinite;
+}
+@keyframes point-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.point-failure { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; line-height: 18px; color: var(--amb-bad); }
+.point-ask { padding: 10px 14px; border-radius: 19px; background: var(--bubble-bot); }
+.point-ask p { margin: 0 0 8px; }
+
+.point-dock { position: relative; flex: none; min-height: 44px; margin: 0 8.9px 8.9px; padding: 11px 46px; border-radius: 22px; background: var(--elevated); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--base) 20%, transparent); animation: point-in 70ms linear 100ms backwards; }
+.point-dock .point-field { position: relative; inset: 0; height: auto; }
+.point-dock textarea { field-sizing: content; height: auto; min-height: 22px; max-height: 132px; }
+.point-dock .point-round { bottom: 8px; }
+.point-dock .point-send { right: 8px; }
+.point-plus { left: 8px; color: color-mix(in srgb, var(--base) 68%, transparent); background: color-mix(in srgb, var(--base) 8%, transparent); transition: background-color 120ms, color 120ms; }
+.point-plus[data-on] { color: #fff; background: var(--fill); }
+
+@media (hover: hover) {
+  .point-bot:hover { background: color-mix(in srgb, var(--base) 5%, transparent); }
+  .point-head > button:hover { background: color-mix(in srgb, var(--base) 5%, var(--elevated)); }
+  .point-plus:not([data-on]):hover { background: color-mix(in srgb, var(--base) 13%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .point[data-chat], .point .point-shell, .point[data-closing] .point-chat { transition-duration: 0s; }
+  .point-doing > span { animation: none; color: color-mix(in srgb, var(--base) 68%, transparent); background: none; }
+}

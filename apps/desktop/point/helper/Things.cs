@@ -152,12 +152,13 @@ static class WebThings {
     return thing;
   }
 
+  // Firefox puts a password field's dots in a child of their own.
   static IEnumerable<Node> LeavesOf(Node start, Rectangle inside) {
     Stack<Node> left = new Stack<Node>();
     left.Push(start);
     while (left.Count > 0) {
       Node node = left.Pop();
-      if ((int)node.Child == 0) {
+      if ((int)node.Child == 0 && !node.IsPassword) {
         int found = 0;
         object[] children = new object[node.Owner.accChildCount];
         if (children.Length > 0) AccessibleChildren(node.Owner, 0, children.Length, children, out found);
@@ -204,7 +205,7 @@ static class AppThings {
     ControlType.Button, ControlType.CheckBox, ControlType.ComboBox, ControlType.DataItem, ControlType.Hyperlink, ControlType.ListItem,
     ControlType.MenuItem, ControlType.RadioButton, ControlType.SplitButton, ControlType.TabItem, ControlType.TreeItem,
   };
-  static readonly HashSet<ControlType> PartOfOne = new HashSet<ControlType> { ControlType.Text, ControlType.Image };
+  static readonly HashSet<ControlType> PartOfOne = new HashSet<ControlType> { ControlType.Edit, ControlType.Image, ControlType.Text };
   static readonly PropertyCondition IsPassword = new PropertyCondition(AutomationElement.IsPasswordProperty, true);
 
   static CacheRequest Details() {

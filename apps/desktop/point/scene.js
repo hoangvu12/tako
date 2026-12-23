@@ -41,7 +41,7 @@ function showHover() {
   const at = pointer && !press?.box ? state.hover : null;
   hover.hidden = !at || at.isPicked;
   if (!hover.hidden) show(hover, at);
-  for (const box of picks.children) box.firstElementChild.hidden = at ? !(at.isPicked && box.dataset.id === String(at.id)) : box !== picks.lastElementChild || !state.hasNewest;
+  for (const box of picks.children) box.firstElementChild.hidden = box.dataset.id !== String(at ? at.isPicked && at.id : state.newest);
 }
 
 function showPicks() {
@@ -115,6 +115,10 @@ scene.on("state", (next) => {
   showHover();
   placeName();
 });
+scene.on("pointer", (at) => {
+  pointer = at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight ? at : null;
+  if (pointer) scene.send("move", pointer);
+});
 scene.on("say", say);
 scene.on("hush", hush);
 
@@ -123,8 +127,8 @@ addEventListener("mousemove", (event) => {
   const cameIn = !pointer;
   pointer = { x: event.clientX, y: event.clientY };
   if (cameIn) nameTag.hidden = !nameTag.textContent;
-  if (press && !press.box && Math.hypot(pointer.x - press.from.x, pointer.y - press.from.y) >= DRAG_AFTER) hush();
   if (press && (press.box || Math.hypot(pointer.x - press.from.x, pointer.y - press.from.y) >= DRAG_AFTER)) {
+    if (!press.box) hush();
     press.box = boxOf(press.from, pointer);
     drag.hidden = false;
     place(drag, press.box);

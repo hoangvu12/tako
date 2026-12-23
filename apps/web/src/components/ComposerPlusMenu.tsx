@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Camera, Check, Images, ListChecks, Paperclip, Plus, Target, X } from "../icons";
+import { Camera, Check, Images, ListChecks, MousePointer2, Paperclip, Plus, Target, X } from "../icons";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import {
   approvalModeOptions,
@@ -128,10 +128,12 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
   );
 }
 
-/** The composer's round +: uploads only. On a phone or touch screen the photo library and the camera stand beside Files;
+/** The composer's round +: uploads, and pointing at the screen. On a phone or touch screen the photo library and the camera stand beside Files;
  * with Files the only choice, the + opens the file picker. */
-export function ComposerPlusMenu({ onAttach, attachChoices, circle = false }: {
+export function ComposerPlusMenu({ onAttach, attachChoices, onPoint, circle = false }: {
   onAttach: () => void;
+  /** Starts pointing at the screen, where this computer's app can (Windows). */
+  onPoint?: () => void;
   /** A phone or touch screen: the photo library and the camera beside Files (ComposerFilePickers). */
   attachChoices?: AttachChoices;
   /** The phone dock: a round button of its own beside the field, not a small chip inside it. */
@@ -143,6 +145,7 @@ export function ComposerPlusMenu({ onAttach, attachChoices, circle = false }: {
       { key: "attach:camera", label: t("composer.attach.camera"), icon: <Camera size={16} />, onSelect: attachChoices.camera },
     ] satisfies SidebarMenuItem[] : []),
     { key: "attach", label: t(attachChoices ? "composer.attach.files" : "composer.attachFiles"), icon: circle || attachChoices ? <Paperclip size={16} /> : <Icon name="paperclip" size={14} />, onSelect: onAttach },
+    ...(onPoint ? [{ key: "point", label: t("composer.pointAtScreen"), icon: <MousePointer2 size={16} />, onSelect: onPoint }] : []),
   ];
   const trigger = (open: boolean) => circle ? (
     <span

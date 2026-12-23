@@ -1,4 +1,5 @@
 // The summary the app's page publishes for the notch island and the bot dock, as apps/desktop/ambient-state.mjs checks it.
+import type { ScreenPick } from "../../../../packages/shared/screen-pick";
 import type { MausColor } from "../../../../packages/shared/wire";
 
 export type AmbientStatus = "idle" | "thinking" | "working" | "talking" | "needs-you" | "done" | "error";
@@ -12,6 +13,8 @@ export interface AmbientBot {
   threadId: string;
   name: string;
   color: MausColor;
+  /** The colour itself, "#rrggbb". */
+  ink?: string;
   look: string | null;
   body?: string | null;
   face: "white" | "black" | null;
@@ -56,6 +59,8 @@ export interface AmbientBot {
 export interface AmbientViewing {
   botId: string;
   limit: number;
+  /** The messages as they were written too, not only their plain words. */
+  written?: boolean;
 }
 
 export interface AmbientMessage {
@@ -63,6 +68,8 @@ export interface AmbientMessage {
   from: "you" | "bot";
   text: string;
   at: number;
+  /** Its Markdown, for a surface that asked for it. */
+  written?: string;
 }
 
 export interface AmbientSnapshot {
@@ -70,6 +77,8 @@ export interface AmbientSnapshot {
   /** The surfaces' words in the person's language (labels.ts). */
   labels: import("./say").AmbientLabels;
   lang: string;
+  /** The bot a question goes to when the person named none. */
+  main?: string;
   /** The app's window shows the first run or the places hub, no place's bots: the surfaces stay closed. */
   away?: true;
 }
@@ -80,6 +89,15 @@ export type AmbientAct =
   | { kind: "answer"; botId: string; threadId: string; requestId: string; text: string }
   | { kind: "stop"; botId: string; threadId: string }
   | { kind: "new-bot" };
+
+/** A message with what the person pointed at on their screen, each with its picture (PNG). */
+export interface PointAct {
+  kind: "point";
+  botId: string;
+  threadId: string;
+  text: string;
+  picks: Array<{ record: Omit<ScreenPick, "picture" | "number">; picture: Uint8Array<ArrayBuffer> }>;
+}
 
 export interface IslandLayout {
   surface: "island";
@@ -142,7 +160,7 @@ export interface AmbientAppBridge {
   wanted(): Promise<boolean>;
   onWanted(cb: (wanted: boolean) => void): () => void;
   publish(snapshot: AmbientSnapshot): void;
-  onAct(cb: (act: AmbientAct) => void): () => void;
+  onAct(cb: (act: AmbientAct | PointAct) => void): () => void;
   /** Which bot's chat a surface is showing (absent on an older app). */
   onViewing?(cb: (viewing: AmbientViewing | null) => void): () => void;
 }
@@ -159,5 +177,7 @@ declare global {
   interface Window {
     /** The island's and the dock's own bridge (apps/desktop/ambient-preload.cjs); absent anywhere else. */
     ambient?: AmbientBridge;
+    /** The bar's own bridge (apps/desktop/point/bar-preload.cjs); absent anywhere else. */
+    point?: import("./point/types").PointBarBridge;
   }
 }

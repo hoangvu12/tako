@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { useReducedMotion } from "motion/react";
+import { ArrowUp, ArrowUpRight, Plus, X } from "../../icons";
+import { useRowMoments } from "../rows";
+import { say } from "../say";
+import { BotMark, usePointerRegion } from "../shared";
+import type { AmbientBot, AmbientSnapshot } from "../types";
+import { Hint } from "./Hint";
+import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
+import type { Talk } from "./talk";
+import { TalkList } from "./TalkList";
+import type { PointBarBridge, PointPlace, PointState } from "./types";
+import { useBarSize } from "./useBarSize";
+
+const CHAT_WIDTH = 625 / ZOOM;
+const HAPPY_MS = 900;
+const seatOf = (element: Element): Seat => element.getBoundingClientRect();
+
+/** The bar under what the person points at, and the small chat it grows into. */
+export function Point({ bridge }: { bridge: PointBarBridge }) {
+  const [snapshot, setSnapshot] = useState<AmbientSnapshot | null>(null);
+  const [state, setState] = useState<PointState | null>(null);
+  useEffect(() => {
+    const offs = [bridge.onBots(setSnapshot), bridge.onState(setState)];
+    bridge.ready();
+    return () => { for (const off of offs) off(); };
+  }, [bridge]);
+  const place = state?.place;
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(bridge.drawn); });
+    return () => cancelAnimationFrame(frame);
+  }, [bridge, place]);
+  const bot = snapshot?.bots.find(({ id }) => id === state?.botId);
+  if (!snapshot || !state?.opening || !place || !bot) return null;
+  return <Opened key={state.opening} bridge={bridge} snapshot={snapshot} state={state} place={place} bot={bot} />;
+}
+
+function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridge; snapshot: AmbientSnapshot; state: PointState; place: PointPlace; bot: AmbientBot }) {
+  const { labels, bots } = snapshot, { picks, isPointing, isClosing } = state;
+  const reduced = useReducedMotion() === true;
+  const shell = useRef<HTMLDivElement>(null), face = useRef<HTMLSpanElement>(null), field = useRef<HTMLTextAreaElement>(null);
+  const seats = useRef<{ words: Seat; face: Seat | null } | null>(null);
+  const [text, setText] = useState("");
+  const [talks, setTalks] = useState<Readonly<Record<string, Talk>>>({});
+  const isChat = Object.keys(talks).length > 0;
+  const { size, measure } = useBarSize(isChat ? "" : text, !picks.length, place.bar.right - place.bar.x);
+  const { height: chatHeight, content } = useHeight();
+  const { sent: answered, markSent } = useRowMoments(bots);
+  const canSend = Boolean(text.trim() || picks.length);
+  const message = say(labels, "pointMessage", { name: bot.name });
+
+  usePointerRegion(bridge, (x, y) => {
+    const at = shell.current!.getBoundingClientRect();
+    return x >= at.left && x < at.right && y >= at.top && y < at.bottom;
+  }, () => {}, () => {});
+  useEffect(() => (reduced ? undefined : bridge.onShake(() => { shake(shell.current!); })), [bridge, reduced]);
+  useEffect(() => {
+    if (!isClosing) return;
+    const timer = setTimeout(bridge.gone, reduced ? 0 : CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [bridge, isClosing, reduced]);
+  useLayoutEffect(() => {
+    const focus = () => field.current?.focus({ preventScroll: true });
+    focus();
+    window.addEventListener("focus", focus);
+    return () => window.removeEventListener("focus", focus);
+  }, [isChat]);
+
+  const newestPick = picks.at(-1)?.id;
+  const isHappy = useMomentAfter(newestPick, HAPPY_MS);
+  useEffect(() => { if (newestPick && face.current && !reduced) nod(face.current); }, [newestPick, reduced]);
+  const firstBot = useRef(bot.id);
+  useEffect(() => {
+    if (firstBot.current === bot.id) return;
+    firstBot.current = "";
+    if (face.current && !reduced) bump(face.current);
+  }, [bot.id, reduced]);
+
+  const switchBot = (step: number) => bridge.bot(bots[(bots.indexOf(bot) + step + bots.length) % bots.length]!.id);
+  const send = () => {
+    if (!canSend || isClosing) return;
+    seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
+    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: [...new Set(picks.flatMap(({ icon }) => icon ?? []))] };
+    setTalks((was) => {
+      const talk = was[bot.id] ?? { after: bot.chat?.at(-1)?.at ?? 0, sent: [] };
+      return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
+    });
+    setText("");
+    bridge.send(text);
+  };
+  const takeSeats = useCallback(() => {
+    const taken = seats.current;
+    seats.current = null;
+    return taken;
+  }, []);
+
+  useKeys({
+    onEscape: bridge.close,
+    onTab: switchBot,
+    held: (keys) => { if (isPointing) bridge.held(keys); },
+    isSpaceFree: isPointing && !text,
+  });
+  const onFieldKey = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    send();
+  };
+  const input = { field, text, message, onText: setText, onKeyDown: onFieldKey };
+  const sendButton = (
+    <button type="button" className="point-round point-send" data-shown={canSend || undefined} disabled={!canSend} aria-label={say(labels, "send")} onClick={send}>
+      <ArrowUp size={16} strokeWidth={2} aria-hidden />
+    </button>
+  );
+  const width = isClosing ? 280 : isChat ? CHAT_WIDTH : size.width, height = isClosing ? 48 : isChat ? chatHeight : size.height;
+
+  return (
+    <div
+      className="point"
+      data-dark={state.isDark || undefined}
+      data-chat={isChat || undefined}
+      data-closing={isClosing || undefined}
+      data-up={place.up || undefined}
+      style={{ "--bright": bot.ink, left: isChat ? place.chat.x : place.bar.x, top: place.y } as CSSProperties}
+      onMouseDown={keepsFocus}
+    >
+      <div ref={measure} className="point-measure" aria-hidden>{`${text}\u200b`}</div>
+      <div ref={shell} className="point-shell" role="dialog" aria-label={message} style={{ width, height }}>
+        {!isChat && (
+          <div className="point-bar" data-stacked={size.isStacked || undefined}>
+            <Field {...input} width={size.isStacked ? size.width - 32 : undefined}
+              hints={[message, say(labels, picks.length ? "pointMore" : "pointTeach"), say(labels, "pointTab")]} cycles={isPointing} />
+            <button type="button" className="point-bot" title={say(labels, "pointSwitch")} aria-label={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
+              <span ref={face}><BotMark key={bot.id} bot={bot} size={22} state={isHappy ? "happy" : "idle"} animated awake /></span>
+            </button>
+            {sendButton}
+          </div>
+        )}
+        {isChat && (
+          <div ref={content} className="point-chat" style={{ maxHeight: place.chat.height / ZOOM }}>
+            <header className="point-head">
+              <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={bridge.close}><X size={14} strokeWidth={2} aria-hidden /></button>
+              <button type="button" className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
+                <span ref={face}><BotMark key={bot.id} bot={bot} size={22} state={isHappy ? "happy" : "idle"} animated awake /></span>{bot.name}
+              </button>
+              <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={bridge.openChat}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
+            </header>
+            <TalkList
+              key={bot.id}
+              bot={bot}
+              labels={labels}
+              talk={talks[bot.id] ?? { after: Infinity, sent: [] }}
+              takeSeats={takeSeats}
+              isAnswered={answered.has(bot.id)}
+              onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
+              onOpen={bridge.openChat}
+              onLink={bridge.openLink}
+            />
+            <div className="point-dock">
+              <button type="button" className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={bridge.pointAgain}><Plus size={16} strokeWidth={2} aria-hidden /></button>
+              <Field {...input} hints={[message]} cycles={false} />
+              {sendButton}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({ field, text, message, onText, onKeyDown, width, hints, cycles }: {
+  field: RefObject<HTMLTextAreaElement | null>; text: string; message: string; onText: (text: string) => void; onKeyDown: (event: KeyboardEvent) => void;
+  width?: number; hints: readonly string[]; cycles: boolean;
+}) {
+  return (
+    <div className="point-field" style={{ width }}>
+      {!text && <Hint lines={hints} cycles={cycles} />}
+      <textarea ref={field} rows={1} value={text} aria-label={message} maxLength={32_000} spellCheck={false} onChange={(event) => onText(event.target.value)} onKeyDown={onKeyDown} />
+    </div>
+  );
+}
+
+/** Pressing a button leaves the caret in the field; the words of the talk can still be selected. */
+function keepsFocus(event: MouseEvent<HTMLElement>) {
+  if (!(event.target as Element).closest("textarea, input, .point-list")) event.preventDefault();
+}
+
+function useHeight() {
+  const [height, setHeight] = useState(0);
+  const content = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    const read = () => setHeight(node.offsetHeight);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, []);
+  return { height, content };
+}
+
+/** True for `ms` after `key` changes. */
+function useMomentAfter(key: number | undefined, ms: number): boolean {
+  const [isNow, setIsNow] = useState(false);
+  useEffect(() => {
+    if (!key) return;
+    setIsNow(true);
+    const timer = setTimeout(() => setIsNow(false), ms);
+    return () => clearTimeout(timer);
+  }, [key, ms]);
+  return isNow;
+}
+
+function useKeys(keys: { onEscape: () => void; onTab: (step: number) => void; held: PointBarBridge["held"]; isSpaceFree: boolean }) {
+  const latest = useRef(keys);
+  latest.current = keys;
+  useEffect(() => {
+    const down = (event: globalThis.KeyboardEvent) => {
+      const { onEscape, onTab, held, isSpaceFree } = latest.current;
+      if (event.isComposing) return;
+      if (event.key === "Escape") onEscape();
+      else if (event.key === "Control") held({ adds: true, away: false });
+      else if (event.key === "Tab") {
+        event.preventDefault();
+        onTab(event.shiftKey ? -1 : 1);
+      } else if (event.key === " " && isSpaceFree && !(event.target instanceof HTMLInputElement)) {
+        event.preventDefault();
+        if (!event.repeat) held({ adds: false, away: true });
+      }
+    };
+    const letGo = () => latest.current.held({ adds: false, away: false });
+    const up = (event: globalThis.KeyboardEvent) => { if (event.key === "Control" || event.key === " ") letGo(); };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", letGo);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", letGo);
+    };
+  }, []);
+}

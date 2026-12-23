@@ -43,6 +43,20 @@ export const AMBIENT_LABELS = {
   wakeFailed: "ambient.wake.failed",
   wakeLongDone: "ambient.wake.longDone",
   wakeScheduled: "ambient.wake.scheduled",
+  pointHint: "ambient.point.hint",
+  pointBox: "ambient.point.box",
+  pointMiss: "ambient.point.miss",
+  pointRefused: "ambient.point.refused",
+  pointFailed: "ambient.point.failed",
+  pointArea: "ambient.point.area",
+  pointAsk: "ambient.point.ask",
+  pointMessage: "composer.placeholder.bot",
+  pointTeach: "ambient.point.teach",
+  pointMore: "ambient.point.more",
+  pointTab: "ambient.point.tab",
+  pointSwitch: "ambient.point.switch",
+  pointAgain: "ambient.point.again",
+  pointClose: "common.close",
 } as const satisfies Record<AmbientLabel, LocaleKey>;
 
 export type { AmbientLabel, AmbientLabels } from "./say";
