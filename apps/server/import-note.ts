@@ -32,7 +32,6 @@ export function importNoteText(input: ImportNoteFacts, language?: string): strin
   if (facts.threads) lines.push(counted(facts.threads, "server.importNote.threadsOne", "server.importNote.threads"));
   if (facts.instructions.length) lines.push(say("server.importNote.instructions", { apps: and(facts.instructions) }));
   if (facts.skills) lines.push(counted(facts.skills, "server.importNote.skillsOne", "server.importNote.skills"));
-  if (facts.tools) lines.push(counted(facts.tools, "server.importNote.toolsOne", "server.importNote.tools"));
   if (!lines.length) {
     if (!facts.nothingNew) return null;
     return [facts.failed ? say("server.importNote.failed") : say("server.importNote.nothingNew", { apps: and(facts.from) }), ...cut].join(" ");

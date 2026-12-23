@@ -44,9 +44,7 @@ for (const app of look.apps) {
   add(app.app, "channels", app.channels.length);
   add(app.app, "unreadableFiles", app.unreadable.length);
 }
-const host = { mcpServers: () => ({}), mcpPolicyRefusal: () => undefined, persistMcpServers: () => { throw new Error("dry run"); }, mcpConfigBusy: { get: () => false, set: () => {} } };
-const setup = detectSetup(machine, host);
+const setup = detectSetup(machine);
 for (const skill of findSkills(machine)) add(`setup:${skill.source}`, "skills", 1);
-for (const tool of setup.tools) add(`setup:${tool.source}`, "mcpServers", 1);
 for (const file of setup.instructions ?? []) add(`setup:${file.source}`, "instructionFiles", 1);
 console.log(JSON.stringify(rows, null, 2));

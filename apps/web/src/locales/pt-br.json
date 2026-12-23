@@ -1541,7 +1541,6 @@
   "onboarding.engines.signInHint": "Use a conta do {name} que você já tem. Você entra pelo site deles, então sua senha fica com eles.",
   "onboarding.engines.ready": "Prontos",
   "onboarding.engines.needsSetup": "Precisa de configuração",
-  "onboarding.import.tools": "Ferramentas",
   "onboarding.import.source.claudeCode": "Claude Code",
   "onboarding.import.source.claudeDesktop": "Claude Desktop",
   "onboarding.import.source.cursor": "Cursor",

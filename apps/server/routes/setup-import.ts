@@ -1,13 +1,11 @@
 import { z } from "zod";
 
-import { DATA_DIR, type AppConfig } from "../config.ts";
+import { DATA_DIR } from "../config.ts";
 import { channelLinks, lookForBots } from "../bot-move-local.ts";
 import type { MessengerStatus } from "../../../packages/shared/messengers.ts";
 import { lookForGrokBot, lookForNotes, removeOldCursorSignIn } from "../grok-local.ts";
-import { ownMcpServers } from "../own-mcp-servers.ts";
-import { applySetupImport, detectSetup, thisMachine, type SetupHost, type SetupMachine } from "../setup-import.ts";
+import { applySetupImport, detectSetup, thisMachine, type SetupMachine } from "../setup-import.ts";
 import { SETUP_SOURCES } from "../../../packages/shared/setup-import.ts";
-import type { BusyFlag } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface SetupImportRouteDeps {
@@ -15,9 +13,6 @@ export interface SetupImportRouteDeps {
    * among them, is the owner's loopback; nor on a Cloud home or a hosted organization server, whose files are not the
    * person's own. */
   local: boolean;
-  cfg: Pick<AppConfig, "mcpServers">;
-  mcpConfigBusy: BusyFlag;
-  persistMcpServers(next: Record<string, unknown>): void;
   /** A bot of this person's here, whose memory imported notes may go to. */
   botExists?(id: string): boolean;
   /** The computer whose files are read; tests point it at a fixture home. */
@@ -35,10 +30,10 @@ export const NOTES_LOOK_PATH = "/api/setup-import/notes";
 /** POST { ref, botId }: the moved bot answers again on the chat apps its old app answered on. */
 export const CHANNELS_CARRY_PATH = "/api/setup-import/channels";
 const carrySchema = z.strictObject({ ref: z.string().min(3).max(4096), botId: z.string().regex(/^[\w-]{1,128}$/) });
-const LOCAL_ONLY = "Only the desktop app on the computer running Takodachi can bring in that computer's tools and notes.";
+const LOCAL_ONLY = "Only the desktop app on the computer running Takodachi can bring in that computer's bots and notes.";
 const SOURCES = SETUP_SOURCES;
 const requestSchema = z.object({
-  tools: z.boolean().optional(), instructions: z.boolean().optional(), memory: z.boolean().optional(),
+  instructions: z.boolean().optional(), memory: z.boolean().optional(),
   memoryBot: z.string().min(1).max(200).optional(),
   sources: z.array(z.enum(SOURCES)).max(SOURCES.length).optional(),
 }).strict();
@@ -48,12 +43,6 @@ const requestSchema = z.object({
 export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandler {
   removeOldCursorSignIn(deps.dataDir ?? DATA_DIR);
   const machine = deps.machine ?? thisMachine;
-  const host: SetupHost = {
-    mcpServers: () => deps.cfg.mcpServers ?? {},
-    ownEntries: () => ownMcpServers(deps.cfg.mcpServers ?? {}, machine()).entries,
-    persistMcpServers: deps.persistMcpServers,
-    mcpConfigBusy: deps.mcpConfigBusy,
-  };
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (path === NOTES_LOOK_PATH) {
       if (method !== "GET") return json(res, 405, { error: "method not allowed" });
@@ -94,17 +83,17 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
     if (method !== "GET" && method !== "POST") return json(res, 405, { error: "method not allowed" });
     if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: LOCAL_ONLY });
     res.setHeader("Cache-Control", "no-store");
-    if (method === "GET") return json(res, 200, detectSetup(machine(), host));
+    if (method === "GET") return json(res, 200, detectSetup(machine()));
     if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
       return json(res, 415, { error: "content-type must be application/json" });
     }
     const parsed = requestSchema.safeParse(await readBody(req, 4_096));
-    if (!parsed.success || (!parsed.data.tools && !parsed.data.instructions && !parsed.data.memory)) {
-      return json(res, 400, { error: "Choose tools, instructions or memory." });
+    if (!parsed.success || (!parsed.data.instructions && !parsed.data.memory)) {
+      return json(res, 400, { error: "Choose instructions or memory." });
     }
     if (parsed.data.memory && (!parsed.data.memoryBot || !deps.botExists?.(parsed.data.memoryBot))) {
       return json(res, 400, { error: "Memory goes to one of your bots: memoryBot must name one." });
     }
-    return json(res, 200, applySetupImport(machine(), host, parsed.data));
+    return json(res, 200, applySetupImport(machine(), parsed.data));
   };
 }

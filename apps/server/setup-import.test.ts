@@ -13,10 +13,11 @@ import { aloneLink } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import {
   applySetupImport, detectSetup, MEMORY_LIMITS, memoryNotes, secretName, setupPaths, SKILL_COPY_LIMITS, thisMachine, topLevelJsonMember, withoutJsonComments,
-  type SetupFs, type SetupHost, type SetupMachine,
+  type SetupFs, type SetupMachine,
 } from "./setup-import.ts";
 import { plantAgentTools, SENTINEL as SECRET } from "./testing/agent-app-fixtures.ts";
 import { factsOf } from "./memory-facts.ts";
+import { ownMcpServers } from "./own-mcp-servers.ts";
 import { readMemoryTopic } from "./workspace.ts";
 
 // Every home here is a fresh temporary folder; nothing reads the real ~/.claude, ~/.codex or other dotfiles.
@@ -68,23 +69,6 @@ function machineFor(home: string, platform: NodeJS.Platform = "darwin", env: Rec
   const machine: SetupMachine = { home, platform, env, fs };
   // a change time is looked at, never opened: what was touched is what was listed, opened or followed
   return { machine, ops, touched: () => ops.filter((entry) => entry.op !== "mtime").map((entry) => entry.path) };
-}
-
-function hostFor(options: { servers?: Record<string, unknown>; saveFails?: boolean } = {}) {
-  let servers = options.servers ?? {};
-  let busy = false;
-  const saves: Array<Record<string, unknown>> = [];
-  const host: SetupHost = {
-    mcpServers: () => servers,
-    ownEntries: () => [],
-    persistMcpServers: (next) => {
-      if (options.saveFails) throw new Error("config.json could not be written");
-      servers = next;
-      saves.push(next);
-    },
-    mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
-  };
-  return { host, saves, servers: () => servers, busy: { set: (value: boolean) => { busy = value; } } };
 }
 
 const importer = (machine: SetupMachine) => createSkillImport({ link: aloneLink, machine: () => machine });
@@ -187,7 +171,7 @@ function contentsUnder(root: string): string {
 describe("finding what another AI tool already set up on this computer", () => {
   it("finds nothing in an empty home", () => {
     const { machine } = machineFor(fixtureHome());
-    expect(detectSetup(machine, hostFor().host)).toEqual({ tools: [] });
+    expect(detectSetup(machine)).toEqual({});
   });
 
   it("lists each valid skill, Claude Code first, the same one in two tools once, skipping dot folders, loose files and broken SKILL.md", async () => {
@@ -245,36 +229,6 @@ describe("finding what another AI tool already set up on this computer", () => {
     expect(await found(machine)).toEqual(["review from codex"]);
   });
 
-  it("reads MCP servers from Claude Code, Claude Desktop, Cursor, Codex and Gemini CLI, each server once", () => {
-    const home = fixtureHome();
-    plantTools(home);
-    const { machine } = machineFor(home);
-    expect(detectSetup(machine, hostFor().host).tools).toEqual([
-      { name: "github", source: "claudeCode" },
-      { name: "linear", source: "claudeCode" },
-      { name: "filesystem", source: "claudeDesktop" },
-      { name: "notion", source: "cursor" },
-      { name: "sentry", source: "codex" },
-      { name: "figma", source: "codex" },
-      { name: "context7", source: "gemini" },
-      { name: "legacy", source: "gemini" },
-      { name: "local-tool", source: "gemini" },
-    ]);
-  });
-
-  it("reads Windsurf's and VS Code's MCP servers in their own shapes", () => {
-    const home = fixtureHome();
-    put(home, ".codeium/windsurf/mcp_config.json", JSON.stringify({ mcpServers: { linear: { serverUrl: "https://mcp.linear.app/sse" }, git: { command: "uvx", args: ["mcp-server-git"] } } }));
-    put(home, "Library/Application Support/Code/User/mcp.json", JSON.stringify({ servers: { playwright: { type: "stdio", command: "npx", args: ["@playwright/mcp"] } }, inputs: [] }));
-    const { machine } = machineFor(home);
-    expect(detectSetup(machine, hostFor().host).tools).toEqual([
-      { name: "linear", source: "windsurf" }, { name: "git", source: "windsurf" }, { name: "playwright", source: "vscode" },
-    ]);
-    const { host, servers } = hostFor();
-    applySetupImport(machine, host, { tools: true, sources: ["vscode"] });
-    expect(Object.keys(servers()), "only the chosen tool's servers").toEqual(["playwright"]);
-  });
-
   it("offers each tool's standing instructions until they are brought in, and again once they change", () => {
     const home = fixtureHome();
     put(home, ".claude/CLAUDE.md", "Use pnpm. Token ghp_abcdefghijklmnopqrstuvwxyz0123456789 is old.\n");
@@ -282,17 +236,16 @@ describe("finding what another AI tool already set up on this computer", () => {
     put(home, ".gemini/GEMINI.md", "   \n");
     put(home, ".codeium/windsurf/memories/global_rules.md", "Answer in British English.\n");
     const { machine } = machineFor(home);
-    const { host } = hostFor();
-    expect(detectSetup(machine, host).instructions).toEqual([
+    expect(detectSetup(machine).instructions).toEqual([
       { name: "CLAUDE.md", source: "claudeCode" }, { name: "AGENTS.md", source: "codex" }, { name: "global_rules.md", source: "windsurf" },
     ]);
-    const brought = applySetupImport(machine, host, { instructions: true, sources: ["claudeCode", "windsurf"] }).instructions!;
+    const brought = applySetupImport(machine, { instructions: true, sources: ["claudeCode", "windsurf"] }).instructions!;
     expect(brought.map((file) => file.name)).toEqual(["CLAUDE.md", "global_rules.md"]);
     expect(brought[0]!.text).toContain("Use pnpm.");
     expect(brought[0]!.text, "a token in the file is redacted").not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789");
-    expect(detectSetup(machine, host).instructions).toEqual([{ name: "AGENTS.md", source: "codex" }]);
+    expect(detectSetup(machine).instructions).toEqual([{ name: "AGENTS.md", source: "codex" }]);
     put(home, ".claude/CLAUDE.md", "Use bun now.\n");
-    expect(detectSetup(machine, host).instructions?.map((file) => file.name)).toEqual(["CLAUDE.md", "AGENTS.md"]);
+    expect(detectSetup(machine).instructions?.map((file) => file.name)).toEqual(["CLAUDE.md", "AGENTS.md"]);
   });
 
   it("follows a linked instructions file only to Markdown in the home folder, never into Documents", () => {
@@ -304,69 +257,8 @@ describe("finding what another AI tool already set up on this computer", () => {
     symlinkSync(join(home, "dotfiles", "CLAUDE.md"), join(home, ".claude", "CLAUDE.md"));
     symlinkSync(join(home, "Documents", "private.md"), join(home, ".codex", "AGENTS.md"));
     const { machine, touched } = machineFor(home, "darwin");
-    expect(detectSetup(machine, hostFor().host).instructions).toEqual([{ name: "CLAUDE.md", source: "claudeCode" }]);
+    expect(detectSetup(machine).instructions).toEqual([{ name: "CLAUDE.md", source: "claudeCode" }]);
     expect(touched().filter((path) => path.startsWith(join(home, "Documents") + sep))).toEqual([]);
-  });
-
-  it("finds Claude Desktop's config where each system keeps it", () => {
-    for (const [platform, path, env] of [
-      ["win32", "Roaming/Claude/claude_desktop_config.json", { APPDATA: "Roaming" }],
-      ["linux", ".config/Claude/claude_desktop_config.json", {}],
-    ] as const) {
-      const home = fixtureHome();
-      put(home, path, JSON.stringify({ mcpServers: { memory: { command: "npx", args: ["-y", "@modelcontextprotocol/server-memory"] } } }));
-      const appData = "APPDATA" in env ? { APPDATA: join(home, env.APPDATA) } : {};
-      const { machine } = machineFor(home, platform, appData);
-      expect(detectSetup(machine, hostFor().host).tools, platform).toEqual([{ name: "memory", source: "claudeDesktop" }]);
-    }
-  });
-
-  it("skips a missing or malformed config and still reads the others", () => {
-    const home = fixtureHome();
-    put(home, ".cursor/mcp.json", "{ not json");
-    put(home, ".codex/config.toml", "[mcp_servers.x\ncommand = 1");
-    put(home, ".claude.json", '{"mcpServers": {"half": ');
-    put(home, ".gemini/settings.json", JSON.stringify({ mcpServers: { ok: { command: "ok-tool" }, bad: { args: ["no command"] }, list: [] } }));
-    const { machine } = machineFor(home);
-    expect(detectSetup(machine, hostFor().host).tools).toEqual([{ name: "ok", source: "gemini" }]);
-  });
-
-  it("reads past a hostile config.toml: one table header 60,000 levels deep only drops that file", () => {
-    const home = fixtureHome();
-    put(home, ".codex/config.toml", `[mcp_servers.evil.command${".a".repeat(60_000)}]\nx = 1\n[mcp_servers.fine]\ncommand = "fine-tool"\n`);
-    put(home, ".gemini/settings.json", JSON.stringify({ mcpServers: { ok: { command: "ok-tool" } } }));
-    const { machine } = machineFor(home);
-    const { host } = hostFor();
-    expect(detectSetup(machine, host).tools).toEqual([{ name: "ok", source: "gemini" }]);
-    expect(applySetupImport(machine, host, { tools: true })).toMatchObject({ tools: { added: ["ok"] } });
-  });
-
-  it("accepts a trailing comma, gives a name dusk bot keeps for itself an mcp- prefix, and calls a different server by a taken name a conflict", () => {
-    const home = fixtureHome();
-    put(home, ".cursor/mcp.json", '{ "mcpServers": { "notion": { "url": "https://mcp.notion.com/mcp", }, }, }');
-    put(home, ".gemini/settings.json", JSON.stringify({ mcpServers: { browser: { command: "my-browser-tool" }, github: { command: "docker", args: ["run", "github-mcp"] } } }));
-    const { machine } = machineFor(home);
-    const github = { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: {}, enabled: true };
-    const { host, servers } = hostFor({ servers: { github } });
-    expect(detectSetup(machine, host).tools).toEqual([{ name: "notion", source: "cursor" }, { name: "mcp-browser", source: "gemini" }]);
-    expect(applySetupImport(machine, host, { tools: true }).tools).toEqual({
-      added: ["notion", "mcp-browser"], present: [], skipped: [{ name: "github", reason: "conflict" }],
-    });
-    expect(servers().github).toEqual(github);
-  });
-
-  it("leaves out servers already here by name, command or address, and all of them when the list is full", () => {
-    const home = fixtureHome();
-    plantTools(home);
-    const { machine } = machineFor(home);
-    const servers = {
-      notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: {}, enabled: true },
-      gh: { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: {}, enabled: false },
-    };
-    const names = detectSetup(machine, hostFor({ servers }).host).tools.map((tool) => tool.name);
-    expect(names).toEqual(["linear", "filesystem", "sentry", "figma", "context7", "legacy", "local-tool"]);
-    const full = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`s${i}`, { command: `tool-${i}`, args: [], env: {}, enabled: false }]));
-    expect(detectSetup(machine, hostFor({ servers: full }).host).tools).toEqual([]);
   });
 
   it("never lists, opens or returns a credential, session, history or transcript file", async () => {
@@ -375,9 +267,9 @@ describe("finding what another AI tool already set up on this computer", () => {
     plantSkills(home);
     const planted = plantPrivateFiles(home);
     const { machine, ops, touched } = machineFor(home);
-    const { host, servers } = hostFor();
-    const detection = detectSetup(machine, host);
-    const result = { ...applySetupImport(machine, host, { tools: true }), skills: await bringAll(machine) };
+    const detection = detectSetup(machine);
+    const { servers } = ownMcpServers({}, machine);
+    const skills = await bringAll(machine);
 
     const allowed = setupPaths(machine);
     const roots = [...allowed.skills.map((skill) => skill.root), ...allowed.commands.map((command) => command.root)];
@@ -406,10 +298,11 @@ describe("finding what another AI tool already set up on this computer", () => {
     expect(inSkills.filter((path) => path.split(sep).some((part) => part.startsWith(".") && part !== ".claude" && part !== ".codex"))).toEqual([]);
     expect(inSkills.filter((path) => path.split(sep).some(secretName))).toEqual([]);
 
-    const said = JSON.stringify({ detection, result, saved: servers() });
+    const said = JSON.stringify({ detection, skills, servers });
+    expect(servers).toHaveProperty("github");
     expect(said).not.toContain(SENTINEL);
     expect(said).not.toContain("project-only");
-    expect(JSON.stringify({ detection, result })).not.toMatch(/ghp_secret_value|lin_secret_value|sntrys_secret_value/);
+    expect(JSON.stringify({ detection, skills })).not.toMatch(/ghp_secret_value|lin_secret_value|sntrys_secret_value/);
     expect(contentsUnder(APP_SKILLS_DIR)).not.toContain(SENTINEL);
   });
 
@@ -446,7 +339,7 @@ describe("finding what another AI tool already set up on this computer", () => {
     // A skills folder that is a tool's whole folder is not read at all.
     rmSync(join(home, ".codex", "skills"), { recursive: true, force: true });
     link(join(home, ".codex"), ".codex/skills");
-    detectSetup(machine, hostFor().host);
+    detectSetup(machine);
     expect(await found(machine)).toEqual([]);
     const configs = new Set([...setupPaths(machine).tools.map((tool) => tool.path), ...setupPaths(machine).instructions.map((file) => file.path), ...setupPaths(machine).commands.map((command) => command.root)]);
     const sessions = join(home, ".codex", "sessions");
@@ -501,7 +394,7 @@ describe("finding what another AI tool already set up on this computer", () => {
     try {
       const { machine } = machineFor(home);
       const started = Date.now();
-      expect(detectSetup(machine, hostFor().host)).toMatchObject({ tools: [{ name: "ok", source: "gemini" }] });
+      expect(Object.keys(ownMcpServers({}, machine).servers)).toEqual(["ok"]);
       expect(await found(machine)).toEqual([]);
       expect(Date.now() - started).toBeLessThan(800);
     } finally {
@@ -514,7 +407,7 @@ describe("finding what another AI tool already set up on this computer", () => {
     put(home, ".cursor/mcp.json", JSON.stringify({ mcpServers: { big: { command: "big-tool" } }, padding: "x".repeat(1024 * 1024) }));
     put(home, ".gemini/settings.json", JSON.stringify({ mcpServers: { small: { command: "small-tool" } } }));
     const { machine } = machineFor(home);
-    expect(detectSetup(machine, hostFor().host).tools).toEqual([{ name: "small", source: "gemini" }]);
+    expect(Object.keys(ownMcpServers({}, machine).servers)).toEqual(["small"]);
     const fs = thisMachine().fs;
     const original = put(home, "notes/original.md", "# Notes\n");
     linkSync(original, join(home, "notes", "twin.md"));
@@ -595,6 +488,14 @@ describe("bringing skills in", () => {
     expect(await found(machine), "nothing is offered twice").toEqual([]);
   });
 
+  it("reports a skill that could not be saved as failed", async () => {
+    const home = fixtureHome();
+    put(home, ".claude/skills/pdf/SKILL.md", skillMd("pdf"));
+    const { machine } = machineFor(home);
+    put(APP_SKILLS_DIR, "skills.json", "not a list");
+    expect(await bringAll(machine)).toEqual({ added: [], failed: ["pdf"], filesLeftOut: 0 });
+  });
+
   it("stops copying a skill's files at its file count", async () => {
     const home = fixtureHome();
     put(home, ".claude/skills/many/SKILL.md", skillMd("many"));
@@ -628,75 +529,6 @@ describe("bringing skills in", () => {
   });
 });
 
-describe("bringing MCP servers in", () => {
-  it("adds them switched off, the way Paste config does, keeping their keys on this computer and out of the answer", () => {
-    const home = fixtureHome();
-    plantTools(home);
-    const { machine } = machineFor(home);
-    const { host, servers, saves } = hostFor();
-    const result = applySetupImport(machine, host, { tools: true });
-    expect(result.tools).toEqual({
-      added: ["github", "linear", "filesystem", "notion", "sentry", "figma", "context7", "legacy", "local-tool"],
-      present: [],
-      skipped: [],
-    });
-    expect(saves).toHaveLength(1);
-    const saved = servers() as Record<string, Record<string, unknown>>;
-    expect(Object.values(saved).map((server) => server.enabled)).toEqual(Array(9).fill(false));
-    expect(saved.github).toEqual({ command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: { GITHUB_TOKEN: "ghp_secret_value" }, enabled: false });
-    expect(saved.linear).toEqual({ type: "http", url: "https://mcp.linear.app/mcp", headers: { Authorization: "Bearer lin_secret_value" }, enabled: false });
-    expect(saved.sentry).toMatchObject({ command: "npx", env: { SENTRY_TOKEN: "sntrys_secret_value" } });
-    expect(saved.figma).toEqual({ type: "http", url: "https://mcp.figma.com/mcp", headers: {}, enabled: false });
-    expect(saved.context7).toMatchObject({ type: "http", url: "https://mcp.context7.com/mcp" });
-    expect(saved.legacy).toMatchObject({ type: "sse", url: "https://legacy.example.test/sse" });
-    expect(saved["local-tool"]).toEqual({ command: "node", args: ["server.js", "8080"], env: {}, enabled: false });
-    expect(JSON.stringify(result)).not.toMatch(/secret_value|Bearer/);
-  });
-
-  it("adds each server once and fills the list only to its limit", () => {
-    const home = fixtureHome();
-    plantTools(home);
-    const { machine } = machineFor(home);
-    const existing = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`s${i}`, { command: `tool-${i}`, args: [], env: {}, enabled: true }]));
-    const { host, servers } = hostFor({ servers: { ...existing, notion: { type: "http", url: "https://MCP.notion.com/mcp", headers: {}, enabled: true } } });
-    expect(applySetupImport(machine, host, { tools: true }).tools).toEqual({
-      added: ["github", "linear"],
-      present: ["notion"],
-      skipped: [
-        { name: "filesystem", reason: "limit" }, { name: "sentry", reason: "limit" }, { name: "figma", reason: "limit" },
-        { name: "context7", reason: "limit" }, { name: "legacy", reason: "limit" }, { name: "local-tool", reason: "limit" },
-      ],
-    });
-    expect(Object.keys(servers())).toHaveLength(20);
-    expect((servers().notion as { enabled: boolean }).enabled).toBe(true);
-    expect(applySetupImport(machine, host, { tools: true }).tools?.added).toEqual([]);
-  });
-
-  it("reports what could not be saved as failed", async () => {
-    const home = fixtureHome();
-    plantTools(home);
-    put(home, ".claude/skills/pdf/SKILL.md", skillMd("pdf"));
-    const { machine } = machineFor(home);
-    const { tools } = applySetupImport(machine, hostFor({ saveFails: true }).host, { tools: true });
-    expect(tools?.added).toEqual([]);
-    expect(tools?.skipped.map((entry) => entry.reason)).toEqual(Array(9).fill("failed"));
-    put(APP_SKILLS_DIR, "skills.json", "not a list");
-    expect(await bringAll(machine)).toEqual({ added: [], failed: ["pdf"], filesLeftOut: 0 });
-  });
-
-  it("waits out another MCP change instead of interleaving with it", () => {
-    const home = fixtureHome();
-    plantTools(home);
-    const { machine } = machineFor(home);
-    const { host, saves, busy } = hostFor();
-    busy.set(true);
-    const result = applySetupImport(machine, host, { tools: true });
-    expect(result.tools?.added).toEqual([]);
-    expect(result.tools?.skipped.every((entry) => entry.reason === "busy")).toBe(true);
-    expect(saves).toEqual([]);
-  });
-});
-
 describe("bringing memory in", () => {
   const FAKE_KEY = "sk-ant-api03-FAKEfakeFAKEfake1234567890abcdef";
 
@@ -719,7 +551,7 @@ describe("bringing memory in", () => {
     const old = new Date("2026-01-02T00:00:00Z");
     for (const path of [".codex/AGENTS.md", ".codex/history.jsonl", ".codex/sessions", ".codex/sessions/2026/10/16", ".codex/sessions/2026/10", ".codex/sessions/2026"]) utimesSync(join(home, path), old, old);
     const { machine, ops } = machineFor(home);
-    const activity = detectSetup(machine, hostFor().host).activity!;
+    const activity = detectSetup(machine).activity!;
     expect(activity.codex).toBe(old.getTime());
     expect(activity.claudeCode).toBeGreaterThan(Date.now() - 60_000);
     expect(ops.filter(({ op, path }) => op === "read" && /history\.jsonl|sessions/.test(path))).toEqual([]);
@@ -729,7 +561,7 @@ describe("bringing memory in", () => {
     const home = fixtureHome();
     plantMemory(home);
     const { machine, touched } = machineFor(home);
-    const memory = detectSetup(machine, hostFor().host).memory;
+    const memory = detectSetup(machine).memory;
     // CLAUDE.md: 2 notes; deploy.md: the deploy line, the redacted key line (the repeat and the instruction are out);
     // MEMORY.md only points at the others
     const preferences = { preferences: true, aboutYou: false, workStyle: false, projects: 0 };
@@ -746,9 +578,8 @@ describe("bringing memory in", () => {
     const home = fixtureHome();
     plantMemory(home);
     const { machine } = machineFor(home);
-    const { host } = hostFor();
     const bot = newBot();
-    const result = applySetupImport(machine, host, { memory: true, memoryBot: bot, sources: ["claudeCode", "codex"] });
+    const result = applySetupImport(machine, { memory: true, memoryBot: bot, sources: ["claudeCode", "codex"] });
     expect(result.memory).toEqual({ added: 5, sources: ["claudeCode", "codex"], failed: false });
     const topic = readMemoryTopic(bot, "imported-claude-code.md")!;
     expect(topic).toContain("title: From Claude Code");
@@ -763,11 +594,11 @@ describe("bringing memory in", () => {
     expect(facts.length).toBe(4);
     expect(facts.every((fact) => fact.source === "import")).toBe(true);
     // brought in: only Gemini's is left to offer, and a second import adds nothing
-    expect(detectSetup(machine, host).memory).toMatchObject([{ source: "gemini", files: 1, notes: 1 }]);
-    expect(applySetupImport(machine, host, { memory: true, memoryBot: bot, sources: ["claudeCode"] }).memory).toEqual({ added: 0, sources: [], failed: false });
+    expect(detectSetup(machine).memory).toMatchObject([{ source: "gemini", files: 1, notes: 1 }]);
+    expect(applySetupImport(machine, { memory: true, memoryBot: bot, sources: ["claudeCode"] }).memory).toEqual({ added: 0, sources: [], failed: false });
     // a new note later is offered on its own
     put(home, ".codex/AGENTS.md", "Use pnpm for every JavaScript project I work on.\nMy timezone is Asia/Kolkata and I work late.\n");
-    expect(detectSetup(machine, host).memory).toContainEqual(expect.objectContaining({ source: "codex", files: 1, notes: 1 }));
+    expect(detectSetup(machine).memory).toContainEqual(expect.objectContaining({ source: "codex", files: 1, notes: 1 }));
   });
 
   it("takes the notes about the person first and never more than the limit, however long one file is", () => {
@@ -777,10 +608,10 @@ describe("bringing memory in", () => {
     put(home, ".claude/projects/-a/memory/review.md", "---\nname: review\nmetadata:\n  type: feedback\n---\n\nKeep code reviews short and lead with the risk.\n");
     for (let i = 0; i < 30; i++) put(home, `.claude/projects/-p${i}/memory/notes.md`, `---\nname: p${i}\ntype: project\n---\n\nProject ${i} ships on Fridays to the staging box.\n`);
     const { machine } = machineFor(home);
-    const [claude] = detectSetup(machine, hostFor().host).memory!;
+    const [claude] = detectSetup(machine).memory!;
     expect(claude).toMatchObject({ notes: MEMORY_LIMITS.notes, topics: { preferences: true, aboutYou: true, workStyle: true } });
     const bot = newBot();
-    applySetupImport(machine, hostFor().host, { memory: true, memoryBot: bot });
+    applySetupImport(machine, { memory: true, memoryBot: bot });
     const topic = readMemoryTopic(bot, "imported-claude-code.md")!;
     expect(topic).toContain("designer who lives in Pune");
     expect(topic).toContain("lead with the risk");
@@ -803,7 +634,7 @@ describe("bringing memory in", () => {
     const hermes = put(home, ".hermes/sessions/s1.json", SENTINEL);
     utimesSync(hermes, day(60), day(60));
     const { machine, ops } = machineFor(home);
-    expect(detectSetup(machine, hostFor().host).usage).toEqual({ claudeCode: 4, codex: 2 });
+    expect(detectSetup(machine).usage).toEqual({ claudeCode: 4, codex: 2 });
     expect(ops.filter(({ op, path }) => op === "read" && /\.jsonl$|sessions/.test(path))).toEqual([]);
   });
 
@@ -811,7 +642,7 @@ describe("bringing memory in", () => {
     const home = fixtureHome();
     plantMemory(home);
     const { machine } = machineFor(home);
-    expect(applySetupImport(machine, hostFor().host, { memory: true }).memory).toEqual({ added: 0, sources: [], failed: true });
+    expect(applySetupImport(machine, { memory: true }).memory).toEqual({ added: 0, sources: [], failed: true });
   });
 
   it("reads notes out of Markdown: prose and list items, cut long, never code, headings or tables", () => {

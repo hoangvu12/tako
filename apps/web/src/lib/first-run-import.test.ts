@@ -21,9 +21,8 @@ const app = (name: string, bots: string[], where = "~/.openclaw"): AppMove => ({
 });
 const plan = (...apps: AppMove[]): BotMovePlan => ({ apps, grokWaiting: [] });
 const DETECTION: SetupDetection = {
-  tools: [{ name: "notion", source: "cursor" }, { name: "github", source: "claudeCode" }, { name: "sentry", source: "codex" }],
   memory: [{ source: "claudeCode", files: 3, notes: 12 }],
-  activity: { claudeCode: NOW - 2 * 3_600_000, codex: NOW - 3 * DAY, cursor: NOW - 90 * DAY, openclaw: NOW - 5 * DAY, hermes: NOW - DAY },
+  activity: { claudeCode: NOW - 2 * 3_600_000, codex: NOW - 3 * DAY, openclaw: NOW - 5 * DAY, hermes: NOW - DAY },
 };
 
 beforeEach(() => {
@@ -39,20 +38,18 @@ describe("the first run's list of what this Mac holds", () => {
     const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), DETECTION, { now: NOW });
     expect(finds.map((find) => [find.id, find.summary, find.strong])).toEqual([
       ["bots:openclaw", "2 bots", false],
-      ["setup:claudeCode", "12 notes about you and 1 tool", false],
-      ["setup:codex", "1 tool", false],
-      ["setup:cursor", "1 tool", false],
+      ["setup:claudeCode", "12 notes about you", false],
     ]);
     const busy = localFinds(plan(app("OpenClaw", ["Atlas", "Juno", "Mo"])), {
-      ...DETECTION, tools: [...DETECTION.tools, ...Array.from({ length: 19 }, (_, i) => ({ name: `t${i}`, source: "codex" as const }))],
+      ...DETECTION, memory: [...DETECTION.memory!, { source: "codex", files: 2, notes: 60 }],
     }, { now: NOW });
-    expect(busy.map((find) => [find.id, find.strong])).toEqual([["setup:codex", true], ["bots:openclaw", true], ["setup:claudeCode", false], ["setup:cursor", false]]);
+    expect(busy.map((find) => [find.id, find.strong])).toEqual([["setup:codex", true], ["bots:openclaw", true], ["setup:claudeCode", false]]);
   });
 
   it("counts a source as in use only within a month, and as worth it only above a little", () => {
     expect(sourceScore({ skills: 9 }, NOW - 10 * DAY, NOW).strong).toBe(true);
     expect(sourceScore({ skills: 9 }, NOW - 40 * DAY, NOW).strong).toBe(false);
-    expect(sourceScore({ skills: 2, tools: 3 }, NOW, NOW).strong).toBe(false);
+    expect(sourceScore({ skills: 2, routines: 3 }, NOW, NOW).strong).toBe(false);
     expect(sourceScore({ skills: 9 }, null, NOW).strong).toBe(false);
     expect(sourceScore({ notes: 100 }, NOW, NOW).score).toBeGreaterThan(sourceScore({ notes: 100 }, NOW - 20 * DAY, NOW).score);
   });
@@ -64,7 +61,7 @@ describe("the first run's list of what this Mac holds", () => {
     const grok = { ...app("Grok Bot", ["Desk"], "~/Downloads"), from: { name: "Grok Bot", key: "grok-bot" } };
     const finds = localFinds(plan(hermes, claude, grok), { ...DETECTION, memory: [{ source: "claudeCode", files: 3, notes: 40 }] }, { now: NOW });
     const claudeFind = finds.find((find) => find.id === "bots:claude code")!;
-    expect(claudeFind).toMatchObject({ source: "claudeCode", summary: "40 notes about you, 1 bot, and 1 tool", lastUsed: NOW - 2 * 3_600_000, strong: true });
+    expect(claudeFind).toMatchObject({ source: "claudeCode", summary: "40 notes about you and 1 bot", lastUsed: NOW - 2 * 3_600_000, strong: true });
     expect(finds.find((find) => find.id === "bots:hermes agent")).toMatchObject({ summary: "6 notes about you, 2 bots, 3 skills, and 2 paused routines", lastUsed: NOW - DAY, strong: true });
     expect(finds.map((find) => find.id)).not.toContain("bots:grok-bot");
     expect(localFinds(plan(grok), DETECTION, { grokExports: true, now: NOW }).map((find) => find.id), "Settings, which may read Downloads, lists Grok bot's saved files")
@@ -74,7 +71,6 @@ describe("the first run's list of what this Mac holds", () => {
   it("offers one memory source: the app really used on 5 or more of the last 30 days that knows the person, most used first", () => {
     const topics = { preferences: true, aboutYou: true, workStyle: false, projects: 4 };
     const detection = {
-      tools: [],
       memory: [{ source: "claudeCode" as const, files: 9, notes: 40, topics }, { source: "codex" as const, files: 1, notes: 60 }, { source: "gemini" as const, files: 1, notes: 30 }],
       // Gemini knows a lot but was barely used; Hermes's files were touched today but it hasn't been talked to
       usage: { claudeCode: 31, codex: 22, gemini: 2 }, activity: { hermes: NOW, gemini: NOW },
@@ -91,7 +87,7 @@ describe("the first run's list of what this Mac holds", () => {
   });
 
   it("is empty when nothing is here, and leaves out an app whose bots are all here already", () => {
-    expect(localFinds(plan(app("Hermes Agent", [])), { tools: [] })).toEqual([]);
+    expect(localFinds(plan(app("Hermes Agent", [])), {})).toEqual([]);
     expect(localFinds(null, null)).toEqual([]);
   });
 });
@@ -99,21 +95,20 @@ describe("the first run's list of what this Mac holds", () => {
 describe("bringing the chosen in", () => {
   it("asks for only the chosen tools' things and their memory for the first bot, moves the bots, and says so in one line", async () => {
     const apply = vi.fn(async () => ({
-      tools: { added: ["github"], present: [], skipped: [] },
       memory: { added: 12, sources: ["claudeCode" as const], failed: false },
     }));
     f.api.mockResolvedValue({ ok: true });
     f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }, { id: "b", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
-    const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), DETECTION, { now: NOW }).filter((find) => find.id !== "setup:cursor" && find.id !== "setup:codex");
-    const run = bringChosen(finds, { dispatch: vi.fn(), firstBotId: "dusk", client: { detect: vi.fn(), apply }, memory: true });
+    const finds = localFinds(plan(app("OpenClaw", ["Atlas", "Juno"])), DETECTION, { now: NOW });
+    const run = bringChosen(finds, { dispatch: vi.fn(), firstBotId: "dusk", client: { detect: vi.fn(), apply } });
     expect(bringRunNow()).toEqual({ kind: "working", ids: finds.map((find) => find.id), brought: [] });
     await run;
-    expect(apply).toHaveBeenCalledExactlyOnceWith({ tools: true, sources: ["claudeCode"], memory: true, memoryBot: "dusk" });
+    expect(apply).toHaveBeenCalledExactlyOnceWith({ sources: ["claudeCode"], memory: true, memoryBot: "dusk" });
     expect(f.runBotMove).toHaveBeenCalledOnce();
-    expect(bringRunNow()).toEqual({ kind: "done", failed: false, line: "Your bots now know 12 things about you. Also brought in 2 bots and 1 tool.", brought: finds.map((find) => find.id), known: 12 });
+    expect(bringRunNow()).toEqual({ kind: "done", failed: false, line: "Your bots now know 12 things about you. Also brought in 2 bots.", brought: finds.map((find) => find.id), known: 12 });
     await vi.waitFor(() => expect(f.api).toHaveBeenCalledWith("/api/bots/dusk/import-note", expect.anything()));
     const note = JSON.parse(f.api.mock.calls.find(([path]) => path === "/api/bots/dusk/import-note")![1].body);
-    expect(note).toMatchObject({ from: ["OpenClaw", "Claude Code"], skills: 0, tools: 1, memories: 12, instructions: ["Claude Code"], failed: false });
+    expect(note).toMatchObject({ from: ["OpenClaw", "Claude Code"], skills: 0, memories: 12, instructions: ["Claude Code"], failed: false });
   });
 
   it("counts the skills the moved bots brought, and a fact several of them knew once", async () => {
@@ -138,7 +133,6 @@ describe("bringing the chosen in", () => {
 
   it("records the bring card as seen once something came in, keeping the hints already saved", async () => {
     const apply = vi.fn(async () => ({
-      tools: { added: [], present: [], skipped: [] },
       memory: { added: 50, sources: ["claudeCode" as const], failed: false },
     }));
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) =>
@@ -170,7 +164,7 @@ describe("bringing the chosen in", () => {
   });
 
   it("brings one app in on its own Import, and remembers it alongside the next", async () => {
-    const apply = vi.fn(async () => ({ tools: { added: [], present: [], skipped: [] } }));
+    const apply = vi.fn(async () => ({ memory: { added: 12, sources: ["claudeCode" as const], failed: false } }));
     f.api.mockResolvedValue({ ok: true });
     f.runBotMove.mockResolvedValue([{ app: app("OpenClaw", []), report: { bots: [{ id: "a", skills: 0, memories: 0, notes: 0 }], moved: [], unreadable: [], failed: [] } }]);
     const finds = localFinds(plan(app("OpenClaw", ["Atlas"])), DETECTION, { now: NOW });

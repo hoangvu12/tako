@@ -9,7 +9,7 @@ import { thisMachine } from "./setup-import.ts";
 const homes: string[] = [];
 afterEach(() => { for (const home of homes.splice(0)) rmSync(home, { recursive: true, force: true }); });
 
-function computer(files: Record<string, unknown>, env: Record<string, string> = {}) {
+function computer(files: Record<string, unknown>, env: Record<string, string> = {}, platform: NodeJS.Platform = "linux") {
   const home = mkdtempSync(join(tmpdir(), "dusk-own-mcp-"));
   homes.push(home);
   const write = (path: string, content: unknown) => {
@@ -17,7 +17,7 @@ function computer(files: Record<string, unknown>, env: Record<string, string> = 
     writeFileSync(join(home, path), typeof content === "string" ? content : JSON.stringify(content));
   };
   for (const [path, content] of Object.entries(files)) write(path, content);
-  const machine = { ...thisMachine(), home, platform: "linux" as const, env };
+  const machine = { ...thisMachine(), home, platform, env };
   return { write, read: (added: Record<string, unknown> = {}) => ownMcpServers(added, machine), servers: (added: Record<string, unknown> = {}) => ownMcpServers(added, machine).servers };
 }
 
@@ -35,6 +35,54 @@ describe("the MCP servers of the person's AI apps", () => {
       files: { source: "cursor", spec: { command: "files-mcp", args: ["--here"], env: {} } },
       docs: { source: "codex", spec: { type: "http", url: "https://docs.example.com/mcp", headers: {} } },
     });
+  });
+
+  it("reads each app's file in that app's own shape, and none of a project's servers", () => {
+    const { servers } = computer({
+      ".claude.json": { projects: { "/work/app": { mcpServers: { "project-only": { command: "project-mcp" } } } }, mcpServers: { github: { type: "stdio", command: "github-mcp", env: { TOKEN: "t" } } } },
+      ".config/Claude/claude_desktop_config.json": { mcpServers: { memory: { command: "memory-mcp" } } },
+      ".cursor/mcp.json": '{ "mcpServers": { "notion": { "url": "https://notion.example.com/mcp", }, }, }',
+      ".gemini/settings.json": `{
+        // Gemini CLI allows comments
+        "mcpServers": {
+          "streamed": { "httpUrl": "https://streamed.example.com/mcp" },
+          "events": { "url": "https://events.example.com/sse" }, /* an SSE server */
+          "local": { "command": "local-mcp", "args": ["--port", 8080], "trust": true },
+          "browser": { "command": "browser-mcp" },
+          "no-command": { "args": ["x"] },
+          "a-list": []
+        }
+      }`,
+      ".codeium/windsurf/mcp_config.json": { mcpServers: { linear: { serverUrl: "https://linear.example.com/mcp" } } },
+      ".config/Code/User/mcp.json": { servers: { playwright: { type: "stdio", command: "playwright-mcp" } }, inputs: [] },
+    });
+    expect(servers()).toEqual({
+      github: { source: "claudeCode", spec: { command: "github-mcp", args: [], env: { TOKEN: "t" } } },
+      memory: { source: "claudeDesktop", spec: { command: "memory-mcp", args: [], env: {} } },
+      notion: { source: "cursor", spec: { type: "http", url: "https://notion.example.com/mcp", headers: {} } },
+      streamed: { source: "gemini", spec: { type: "http", url: "https://streamed.example.com/mcp", headers: {} } },
+      events: { source: "gemini", spec: { type: "sse", url: "https://events.example.com/sse", headers: {} } },
+      local: { source: "gemini", spec: { command: "local-mcp", args: ["--port", "8080"], env: {} } },
+      "mcp-browser": { source: "gemini", spec: { command: "browser-mcp", args: [], env: {} } },
+      linear: { source: "windsurf", spec: { type: "http", url: "https://linear.example.com/mcp", headers: {} } },
+      playwright: { source: "vscode", spec: { command: "playwright-mcp", args: [], env: {} } },
+    });
+  });
+
+  it.each([
+    ["darwin", "Library/Application Support/Claude"],
+    ["win32", "AppData/Roaming/Claude"],
+  ] as const)("finds Claude Desktop's file where %s keeps it", (platform, folder) => {
+    const { servers } = computer({ [`${folder}/claude_desktop_config.json`]: { mcpServers: { memory: { command: "memory-mcp" } } } }, {}, platform);
+    expect(servers()).toMatchObject({ memory: { source: "claudeDesktop" } });
+  });
+
+  it("leaves out only the file with a table header 60,000 levels deep", () => {
+    const { servers } = computer({
+      ".codex/config.toml": `[mcp_servers.evil.command${".a".repeat(60_000)}]\nx = 1\n[mcp_servers.fine]\ncommand = "fine-mcp"\n`,
+      ".gemini/settings.json": { mcpServers: { ok: { command: "ok-mcp" } } },
+    });
+    expect(Object.keys(servers())).toEqual(["ok"]);
   });
 
   it("leaves out one the person added in Takodachi, by name or by what it runs, and one switched off in its app", () => {

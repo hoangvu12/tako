@@ -208,25 +208,6 @@ turned on when it answers, like a single one; a name already taken gets a
 number (`notes-2`), so nothing here is overwritten. An `enabled` in the paste
 is ignored.
 
-The desktop app's first-run tour does the same for you in its **Bring what you
-already use** step (`apps/server/setup-import.ts`). On the computer running
-dusk bot, and only for the desktop app's own window there, it reads the
-`mcpServers` of Claude Code (only the top-level key of `~/.claude.json`),
-Claude Desktop, Cursor (`~/.cursor/mcp.json`) and Gemini CLI
-(`~/.gemini/settings.json`), and the `[mcp_servers.*]` tables of Codex's
-`config.toml`. Every bot already has the servers that are on there (see
-[below](#the-mcp-servers-of-your-own-ai-apps)), so it offers only those switched
-off in their app. Each goes through the import parser, switched off;
-one already here by command or address is left alone, a different server
-under a name already taken is skipped and named in the result, a name
-dusk bot keeps for itself (`browser`, `computer`, `data`…) gets an `mcp-`
-prefix, a trailing comma is accepted, and the list stops at its limit. One
-entry or file it cannot read drops only itself, and a kind that cannot be
-saved is reported as failed while the other still comes in. Token variables (Codex `bearer_token_env_var`)
-are not resolved: add the token as a header when you test the server.
-
-The step also brings in the person's own skills: see [skills](skills.md).
-
 Open a bot’s **Tools → Access → MCP servers** to narrow the enabled global
 servers offered to it. Existing bots keep all enabled global servers until you
 choose a subset; switching them all off means none. **Use every enabled server**
