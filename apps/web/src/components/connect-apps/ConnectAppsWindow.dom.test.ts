@@ -496,6 +496,17 @@ describe("connecting with a key", () => {
     expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/attio/key", body: { values: { workspace: "acme", token: "right", limit: 10 } } });
     expect(dialog().querySelector("[data-account='acc_attio']")).not.toBeNull();
   });
+
+  it("keeps the form and what was typed when the answer names no account", async () => {
+    act(() => { noteConnectedAccounts([]); });
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith("/attio/key") ? {} : serve(path, init));
+    await press("Connect Attio", appRow("attio"));
+    await type(labelled("Workspace"), "acme");
+    await type(labelled("Access token"), "right");
+    await press("Connect Attio");
+    expect(alerts()).toHaveLength(1);
+    expect(labelled("Workspace").value).toBe("acme");
+  });
 });
 
 describe("an app's accounts", () => {
@@ -564,8 +575,8 @@ describe("connected apps that could not be read", () => {
     expect(dialog().textContent).not.toContain("Home is offline");
   });
 
-  it("says it could not check when the read failed", async () => {
-    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => { if (path === "/api/connectors/accounts") throw new ApiError("no", 500, {}); return serve(path, init); });
+  it.each([["failed", () => { throw new ApiError("no", 500, {}); }], ["came back without a list", () => ({})]])("says it could not check when the read %s", async (_, answer) => {
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path === "/api/connectors/accounts" ? answer() : serve(path, init));
     await open({ kind: "home" });
     expect(dialog().textContent).toContain("Couldn't check your apps");
     expect(dialog().textContent).not.toContain("0 connected");
