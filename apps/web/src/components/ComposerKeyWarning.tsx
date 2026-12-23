@@ -98,14 +98,13 @@ export function VaultKeyDialog({ botName, keyValue, name: suggested, asIsLabel, 
 
 type Held = KeyInSend & { at: string; followUp: FollowUp | undefined; pasted?: { text: string; start: number; end: number } };
 
-export function useKeyGate({ text, clearOnChange, messages, botName, bots, keep, replaceInDraft, landPaste, focus }: {
+export function useKeyGate({ text, clearOnChange, messages, botName, bots, removeFromDraft, replaceInDraft, landPaste, focus }: {
   text: string;
   clearOnChange: string;
   messages: readonly Message[] | undefined;
   botName: string;
   bots: readonly string[];
-  /** takes the key out of the words and leaves them in the field */
-  keep: (key: string) => void;
+  removeFromDraft: (key: string) => void;
   replaceInDraft: (key: string, replacement: string) => void;
   landPaste: (pasted: string, start: number, end: number) => void;
   /** returns the caret to the field once the warning is gone, unless the key's Secrets card took it */
@@ -149,7 +148,7 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, keep,
           onKeepOut={() => {
             setHeld(null);
             offerToSecretCard(held.cardId!, held.key);
-            keep(held.key);
+            removeFromDraft(held.key);
           }}
           onSendAnyway={() => sendAsIs(send, held.followUp)}
           onDismiss={() => { setHeld(null); focus(); }}

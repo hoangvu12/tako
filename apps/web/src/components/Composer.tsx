@@ -637,7 +637,7 @@ export const Composer = memo(function Composer({
     requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); });
   };
   const keyGate = useKeyGate({ text, clearOnChange: `${threadId}\n${effectiveText}`, messages: bot?.messages, botName: bot?.name ?? "", bots: bot ? [bot.id] : [],
-    keep: (key) => { const rest = withoutKey(text, key); editText(rest); setCaret(rest.length); }, landPaste: (pasted, start, end) => landPaste(pasted, start, end, true),
+    removeFromDraft: (key) => { const rest = withoutKey(text, key); editText(rest); setCaret(rest.length); }, landPaste: (pasted, start, end) => landPaste(pasted, start, end, true),
     replaceInDraft: (key, ref) => { editText(text.replace(key, ref)); editAttachments((prev) => prev.map((one) => one.kind === "paste" && one.text.includes(key) ? { ...pasteAttachment(one.text.replace(key, ref)), id: one.id } : one)); },
     focus: () => requestAnimationFrame(() => inputRef.current?.focus()) }); const clearField = () => { editText(""); setCaret(0); };
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
