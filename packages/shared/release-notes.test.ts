@@ -73,10 +73,12 @@ describe("latest.json for Android", () => {
   });
 
   it("links only our own downloads, and our releases page for any other", () => {
-    const ours = "https://github.com/hoangvu12/takodachi/releases/download/v0.2.48-nightly.202612190204/DuskBot-Nightly-0.2.48-nightly.202612190204.apk";
-    expect(feed({ version: "0.2.48-nightly.202612190204", code: 507004, url: ours }).android)
-      .toEqual({ version: "0.2.48-nightly.202612190204", code: 507004, url: ours });
-    for (const url of ["https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.31/DuskBot.apk", "https://dusk.bot/download", "https://evil.example/DuskBot.apk"]) {
+    for (const repo of ["tako", "takodachi"]) {
+      const ours = `https://github.com/hoangvu12/${repo}/releases/download/v0.2.48-nightly.202612190204/DuskBot-Nightly-0.2.48-nightly.202612190204.apk`;
+      expect(feed({ version: "0.2.48-nightly.202612190204", code: 507004, url: ours }).android)
+        .toEqual({ version: "0.2.48-nightly.202612190204", code: 507004, url: ours });
+    }
+    for (const url of ["https://github.com/hoangvu12/takoyaki/releases/download/v0.2.31/DuskBot.apk", "https://github.com/DuskBotAI/duskbot-releases/releases/download/v0.2.31/DuskBot.apk", "https://dusk.bot/download", "https://evil.example/DuskBot.apk"]) {
       expect(feed({ version: "1.2.12", url }).android?.url, url).toBe(RELEASES_PAGE);
     }
   });
