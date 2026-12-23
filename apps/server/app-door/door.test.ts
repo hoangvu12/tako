@@ -376,6 +376,29 @@ describe("which account", () => {
   });
 });
 
+describe("an app that needs no sign-in", () => {
+  it("runs with no account and with Home offline, under the same rules as any app", async () => {
+    const offline = world({ accounts: [] });
+    offline.home.accounts.list = async () => { throw new HomeOffline(); };
+    expect(await offline.call("headlines", "get_headlines")).toMatchObject({ ok: true });
+    expect(offline.cards).toEqual([]);
+    expect(await offline.call("headlines", "post_headline")).toMatchObject({ ok: true });
+    expect(offline.cards).toHaveLength(1);
+    expect(await offline.door.choices(offline.turn, { app: "headlines", action: "get_headlines" }, "topic")).toEqual([{ label: "General", value: "C1" }]);
+    const limited = world({ accounts: [], bot: { connectorScopes: { apps: { headlines: "read" } } } });
+    expect(text(await limited.call("headlines", "post_headline"))).toContain("may only read");
+    const testing = world({ accounts: [], testRun: true });
+    expect(text(await testing.call("headlines", "post_headline"))).toContain("test run");
+    expect([...limited.ran(), ...testing.ran()]).toEqual([]);
+  });
+
+  it("isn't tried again or called signed out when the app says no", async () => {
+    const { call, ran } = world({ accounts: [], answer: () => ({ ok: false, why: "signed-out", message: "Unauthorized", status: 401 }) });
+    expect(await call("headlines", "get_headlines")).toEqual({ ok: false, text: "Headlines said: Unauthorized (HTTP 401)\nTako uses Headlines without a sign-in, so the same call fails again." });
+    expect(ran()).toEqual(["headlines/get_headlines"]);
+  });
+});
+
 describe("a sign-in the app turns down", () => {
   const refuseFirst = (times: number) => { let left = times; return (): AppRunResult => left-- > 0 ? { ok: false, why: "signed-out", message: "expired", status: 401 } : { ok: true, output: "fine", files: [] }; };
 

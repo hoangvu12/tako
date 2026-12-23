@@ -4,6 +4,7 @@ import type { AppActions, AppFile } from "../app-actions/contract.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import { recordsText } from "../records-block.ts";
+import { needsNoAccount } from "./account.ts";
 import type { ConnectCards, ConnectRequest } from "./connect-cards.ts";
 import { filePaths, type AppDoor, type AppRequest, type DoorBot, type DoorTurn } from "./door.ts";
 import { plainToolEntries, plainToolRequest, type PlainNames } from "./plain-tools.ts";
@@ -73,7 +74,7 @@ export function createAppTools(deps: AppToolsDeps) {
     const closed = app && appRefusal(bot, app);
     if (closed) return refused(closed.text);
     const open = new Map(actions.apps().filter((one) => !appRefusal(bot, one)).map((one) => [one.id, door.open(bot, one)]));
-    const have = new Set((await connected()).map((account) => account.app));
+    const have = new Set([...(await connected()).map((account) => account.app), ...actions.apps().filter(needsNoAccount).map((one) => one.id)]);
     const found = actions.find(query, app ? [app.id] : [...open.keys()]).filter((one) => open.get(one.app)?.(one.action))
       .toSorted((a, b) => Number(have.has(b.app)) - Number(have.has(a.app))).slice(0, FOUND_MAX)
       .map(({ app: id, action }) => ({ app: id, action: action.name, about: action.about || action.label, effect: action.raw ? "depends on the call" : action.effect, connected: have.has(id) }));
@@ -124,7 +125,7 @@ export function createAppTools(deps: AppToolsDeps) {
     const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name) } : { id: word(item), name: "" });
     if (!asked.length || asked.length > CARDS_MAX) return refused(`Give apps: one to ${CARDS_MAX} of {"app": "<id>"}.`);
     const accounts = await deps.accounts.list();
-    const requests: ConnectRequest[] = [], already: AppListing[] = [];
+    const requests: ConnectRequest[] = [], already: AppListing[] = [], ready: AppListing[] = [];
     for (const { id, name } of asked) {
       const app = door.listingOf(id);
       if (!app) return refused(`Tako has no app "${id}". Look for its id with find_app_actions.`);
@@ -133,6 +134,7 @@ export function createAppTools(deps: AppToolsDeps) {
         deps.decide({ threadId: turn.threadId, botId: bot.id, botName: bot.name, tool: "connect_apps", summary: id, decision: "auto-denied", source: "connector-scope", rule: closed.rule });
         return refused(closed.text);
       }
+      if (needsNoAccount(app)) { ready.push(app); continue; }
       if (name.length > NAME_MAX) return refused(`An account's name has at most ${NAME_MAX} characters.`);
       const own = accounts.filter((account) => account.app === id);
       if (name) requests.push({ app, name });
@@ -142,6 +144,7 @@ export function createAppTools(deps: AppToolsDeps) {
     if (!turn.active()) return refused("The turn that asked for this has ended.");
     if (requests.length) deps.cards.show(turn.threadId, requests);
     return said([
+      ready.length ? `Ready to use without connecting: ${ready.map((app) => app.label).join(", ")}.` : "",
       already.length ? `Already connected: ${already.map((app) => app.label).join(", ")}.` : "",
       requests.length ? `The person now has a card for ${requests.map(({ app, name }) => name ? `${app.label} (${name})` : app.label).join(", ")}. End your turn: the work goes on by itself once they connected.` : "",
     ].filter(Boolean).join(" "));

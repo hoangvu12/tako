@@ -1,9 +1,11 @@
-import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import type { AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { isDirectLink, type AccountChoices } from "../connector-account-choice.ts";
 
 export type AccountPick =
   | { ok: true; account: ConnectedAccount }
   | { ok: false; why: "none" | "ask"; text: string };
+
+export const needsNoAccount = (app: AppListing): boolean => app.ways.every((way) => way.kind === "none");
 
 const nameOf = (account: ConnectedAccount): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
 

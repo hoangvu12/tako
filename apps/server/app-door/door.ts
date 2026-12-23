@@ -16,7 +16,7 @@ import { HomeOffline } from "../home/vault.ts";
 import { DRY_RUN_REFUSAL } from "../host/routine-guard.ts";
 import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
-import { pickAccount } from "./account.ts";
+import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange } from "./change-card.ts";
 import { appCallRefusal, appRefusal, type AppBot, type AppRefusal } from "./rules.ts";
 
@@ -122,6 +122,9 @@ export function createAppDoor(deps: AppDoorDeps) {
     };
   }
 
+  const accessOf = (app: string, account: string, options?: { refused: AppAccess }): ReturnType<AppAccounts["access"]> =>
+    account ? accounts.access(app, account, options) : Promise.resolve({ access: {}, connectedAt: 0 });
+
   const limitOn = (bot: DoorBot, call: AppCall, app: AppListing): AppRefusal | null => appCallRefusal(bot, call, { ...app, actions: actions.actions(app.id) });
 
   function standing(botId: string, threadId: string | undefined, call: AppCall): { bot: DoorBot; app: AppListing } | AppRefusal {
@@ -138,7 +141,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     const { id: app, action, account, connectedAt, version } = call.app;
     const work = get === undefined ? { action, input: (call.arguments ?? {}) as Record<string, unknown> } : getting(app, get);
     const attempt = async (refused?: AppAccess) => {
-      const { access, connectedAt: since } = await accounts.access(app, account, refused ? { refused } : undefined);
+      const { access, connectedAt: since } = await accessOf(app, account, refused && { refused });
       if (since !== connectedAt) throw new Changed("another sign-in took this account's place");
       let stopped: Error | undefined, begun = false;
       const beforeStart = () => {
@@ -160,6 +163,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     };
     const turnedDown = ({ result }: { result: AppRunResult }) => !result.ok && result.why === "signed-out";
     let last = await attempt();
+    if (!account) return last.result;
     if (turnedDown(last) && !changesApp(call)) last = await attempt(last.access);
     if (!turnedDown(last)) return last.result;
     try {
@@ -170,11 +174,12 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
-  async function accountFor(bot: DoorBot, app: AppListing, wanted?: string): Promise<ConnectedAccount | Extract<DoorAnswer, { ok: false }>> {
+  async function accountFor(bot: DoorBot, app: AppListing, wanted?: string): Promise<{ account?: ConnectedAccount } | Extract<DoorAnswer, { ok: false }>> {
+    if (needsNoAccount(app)) return {};
     const picked = pickAccount({ app, wanted, botId: bot.id, accounts: await accounts.list(), choices: deps.choices() });
     if (!picked.ok) return { ok: false, text: picked.text, app };
     if (picked.account.needsReconnect) return signedOut(app, picked.account);
-    return picked.account;
+    return { account: picked.account };
   }
 
   const signedOut = (app: AppListing, account?: ConnectedAccount): Extract<DoorAnswer, { ok: false }> =>
@@ -221,7 +226,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     try {
       const found = await accountFor(bot, app, request.account);
       if ("ok" in found) return found;
-      account = found;
+      ({ account } = found);
       const call = callOf(app, action, input, account);
       const read = deps.files.read(bot.id, turn.threadId, filePaths(input));
       if (typeof read === "string") return { ok: false, text: read };
@@ -254,6 +259,7 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   function failed(app: AppListing, call: AppCall, { why, message, status }: Extract<AppRunResult, { ok: false }>): DoorAnswer {
     const said = `${app.label} said: ${message}${status ? ` (HTTP ${status})` : ""}`;
+    if (!call.app.account && (why === "signed-out" || why === "not-allowed")) return { ok: false, text: `${said}\nTako uses ${app.label} without a sign-in, so the same call fails again.` };
     if (why === "signed-out") {
       return { ok: false, text: `${said}\nThe sign-in was renewed. ${changesApp(call) ? "Check whether the change happened before making the call again." : "Make the call again."}` };
     }
@@ -323,9 +329,9 @@ export function createAppDoor(deps: AppDoorDeps) {
     const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
     if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId) || deps.outsideDriven(turn.threadId)) return "This bot may not look that up.";
     try {
-      const account = await accountFor(bot, app, request.account);
-      if ("ok" in account) return account.text;
-      const { access } = await accounts.access(app.id, account.id);
+      const found = await accountFor(bot, app, request.account);
+      if ("ok" in found) return found.text;
+      const { access } = await accessOf(app.id, found.account?.id ?? "");
       return await actions.choices({ app: app.id, action: action.name, access, input: request.input ?? {}, field, ...(search ? { search } : {}),
         beforeStart: () => { if (!turn.active()) throw new Refused("the turn that asked for this has ended."); } });
     } catch (error) {

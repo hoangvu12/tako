@@ -1,4 +1,4 @@
-import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
+import type { AppActionListing, AppListing, AppWayIn, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import type { AppAccountChange, AppAccounts } from "../app-accounts/contract.ts";
 import { AppAccountError } from "../app-accounts/errors.ts";
 import type { AppActions, AppRun, AppRunResult } from "../app-actions/contract.ts";
@@ -6,7 +6,7 @@ import type { AppActions, AppRun, AppRunResult } from "../app-actions/contract.t
 const action = (name: string, effect: AppActionListing["effect"], label = name.replace(/[_-]+/g, " "), raw?: true): AppActionListing =>
   ({ name, label, about: label, effect, ...(raw ? { raw } : {}) });
 
-const CATALOG: Record<string, { label: string; categories?: string[]; actions: AppActionListing[] }> = {
+const CATALOG: Record<string, { label: string; categories?: string[]; ways?: AppWayIn[]; actions: AppActionListing[] }> = {
   gmail: { label: "Gmail", actions: [
     action("gmail_search_email", "read"), action("gmail_list_threads", "read"), action("gmail_get_message", "read"), action("gmail_get_thread", "read"), action("gmail_get_profile", "read"),
     action("gmail_list_drafts", "read"), action("gmail_get_draft", "read"), action("gmail_create_draft", "write"), action("gmail_update_draft", "write"),
@@ -22,6 +22,7 @@ const CATALOG: Record<string, { label: string; categories?: string[]; actions: A
     action("custom_api_call", "write", "Custom API Call", true),
   ] },
   till: { label: "Till", actions: [action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
+  headlines: { label: "Headlines", ways: [{ kind: "none" }], actions: [action("get_headlines", "read", "Get Headlines"), action("post_headline", "write", "Add Headline")] },
   phone: { label: "Phone", actions: [action("makePhoneCall", "write", "Make Phone Call")] },
   shop: { label: "Shop", categories: ["COMMERCE", "PAYMENT_PROCESSING"], actions: [action("get_order", "read", "Get Order"), action("create_payment", "write", "Create Payment"), action("custom_api_call", "write", "Custom API Call", true)] },
 };
@@ -30,7 +31,7 @@ export function appsForTests(answer: (run: AppRun) => AppRunResult | Promise<App
   const ran: AppRun[] = [];
   const versions: Record<string, string> = Object.fromEntries(Object.keys(CATALOG).map((id) => [id, "1.0.0"]));
   const actions: AppActions = {
-    apps: () => Object.entries(CATALOG).map(([id, app]): AppListing => ({ id, label: app.label, about: app.label, categories: app.categories ?? [], ways: [{ kind: "sign-in", fields: [] }], actions: app.actions.length })),
+    apps: () => Object.entries(CATALOG).map(([id, app]): AppListing => ({ id, label: app.label, about: app.label, categories: app.categories ?? [], ways: app.ways ?? [{ kind: "sign-in", fields: [] }], actions: app.actions.length })),
     actions: (app) => CATALOG[app]?.actions ?? [],
     version: (app) => versions[app],
     signInSpec: () => undefined,
