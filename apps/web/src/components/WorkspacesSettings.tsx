@@ -42,8 +42,8 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
     </>
   );
   const status = current
-    ? <span data-workspace-current="" className="flex h-7 shrink-0 items-center gap-1 px-2.5 text-[12px] leading-4 text-ink"><Icon name="check" size={12} />{t("connectedWorkspaces.current")}</span>
-    : <span aria-hidden="true" className="flex h-7 shrink-0 items-center rounded-full bg-ink/[0.06] px-2.5 text-[12px] leading-4 text-ink">{t("connectedWorkspaces.switch")}</span>;
+    ? <span data-workspace-current="" className="flex h-7 shrink-0 items-center gap-1 text-[13px] leading-[18px] text-ink-secondary max-sm:text-[15px] max-sm:leading-5"><Icon name="check" size={12} />{t("connectedWorkspaces.current")}</span>
+    : <span aria-hidden="true" className="flex h-7 shrink-0 items-center rounded-full bg-ink/[0.06] px-3 text-[13px] leading-[18px] text-ink max-sm:text-[15px] max-sm:leading-5">{t("connectedWorkspaces.switch")}</span>;
   return (
     <div data-workspace={place.kind} className="relative flex min-h-12 min-w-0 items-center gap-4 px-2.5 py-[9px]">
       {current

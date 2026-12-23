@@ -607,7 +607,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
                 <div data-panel-row={`mcp:${server.name}`} className="flex min-h-[30px] items-center gap-x-4 gap-y-2 max-sm:flex-wrap">
                   <RowText title={<>{hosted ? hosted.label : server.name}{auth && <span className="text-ink-secondary"> · {t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}{server.bot && <span data-mcp-own-bot className="text-ink-secondary"> · {t("mcp.onlyFor", { bot: botName(server.bot) })}</span>}</>}
                     hint={said || <span className="block truncate">{where}</span>} />
-                  <div className="flex shrink-0 items-center gap-2 max-sm:shrink max-sm:basis-full max-sm:flex-wrap">
+                  <div className="flex shrink-0 items-center gap-2 max-sm:shrink max-sm:basis-full max-sm:flex-wrap max-sm:justify-end">
                     {fix && (
                       <button type="button" disabled={locked} className="ui-button"
                         onClick={() => fix === "mcp.check.fixKeys" ? openEditor(server.name, true) : void connect(server.name)}>{t(fix)}</button>
