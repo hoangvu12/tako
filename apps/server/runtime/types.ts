@@ -92,6 +92,7 @@ export interface Helper {
   title: string;
   openedIn: number;
   owed: boolean;
+  files?: JobFile[];
   results: HelperResult[];
 }
 
@@ -353,7 +354,7 @@ export interface TurnRunner {
   /** What the cut turn of this node already did, as short lines, for the turn that reruns it. */
   progress?(a: Assignment): string[];
   lostHelperText?(helper: Helper): string | undefined;
-  answered?(a: Assignment, helpers: readonly string[]): { files: JobFile[]; note?: string };
+  answered?(a: Assignment, helpers: readonly Helper[]): { files: JobFile[]; note?: string };
   stopHelpers?(a: Assignment, threadIds: readonly string[]): void;
 }
 

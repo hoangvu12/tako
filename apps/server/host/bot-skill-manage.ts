@@ -83,7 +83,7 @@ export function createBotSkillManage<T extends RosterMember>(deps: {
     }
     if (change.action !== "install") {
       const listed = deps.skills(target).find((skill) => skill.name === change.name);
-      if (change.action === "enable" && listed?.origin === "imported" && !listed.enabled && listed.warnings.length) {
+      if (change.action === "enable" && listed && !listed.enabled && personMustReadFirst(listed)) {
         return refuse(409, `${change.name} was flagged when it was brought in (${listed.warnings.join("; ")}). The person can read it and switch it on in ${target.name}'s Skills settings. Tell them.`);
       }
       const result = deps.switchSkill(target, change.name, change.action === "enable");

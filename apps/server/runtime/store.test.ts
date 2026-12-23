@@ -127,6 +127,18 @@ describe("runtime store", () => {
     expect(store.prune(500)).toBe(0);
   });
 
+  it("keeps an ended tree whose stop another device hasn't heard of yet", () => {
+    const store = open();
+    const old = assignment("old", { status: "completed", outcome: "done", finishedAt: 100 });
+    const stopped = child("old1", old, { status: "cancelled", outcome: "stopped", finishedAt: 90, stopNotTold: true });
+    store.insert(old, { kind: "enqueued" });
+    store.insert(stopped, { kind: "enqueued" });
+    expect(store.prune(500)).toBe(0);
+    const { stopNotTold: _, ...told } = stopped;
+    store.update(told);
+    expect(store.prune(500)).toBe(2);
+  });
+
   it("refuses a row that no longer matches the record schema", () => {
     const store = open();
     store.insert(assignment("ok"), { kind: "enqueued" });

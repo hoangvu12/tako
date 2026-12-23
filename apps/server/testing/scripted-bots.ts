@@ -6,10 +6,11 @@ import { expect, vi } from "vite-plus/test";
 
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { WireBot, WireMessage, WireTask } from "../../../packages/shared/wire.ts";
+import { writeFileAtomic } from "../atomic.ts";
 import { launchLinkedServers, type LinkedServer } from "./linked-servers.ts";
 
 export type ScriptEntry = { key: string; match: string[]; repeat?: boolean; [field: string]: unknown };
-export type ScriptedTurn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; prompt?: unknown; reads?: string[] };
+export type ScriptedTurn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; prompt?: unknown; reads?: string[]; permissionMode?: string; evidence?: Array<{ step?: object; response: { error?: unknown; result?: { content?: Array<{ text?: string }> } } }> };
 export function soon<T>(read: () => T | Promise<T>) {
   const { stack } = new Error();
   return {
@@ -48,6 +49,8 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
     open: (name: string) => writeFileSync(gate(name), ""),
     reached: (name: string) => soon(() => existsSync(gate(name))).toEqual(true),
     ran: (key: string) => turns().filter((turn) => turn.planKey === key).length,
+    told: (key: string) => (turns().findLast((turn) => turn.planKey === key)?.evidence ?? []).filter((row) => row.step).map(({ response }) => (response.result?.content ?? []).map((part) => part.text ?? "").join("\n") || JSON.stringify(response.error)),
+    levels: (...keys: string[]) => keys.map((key) => turns().find((turn) => turn.planKey === key)?.permissionMode),
     prompt: (key: string) => JSON.stringify(turns().findLast((turn) => turn.planKey === key)?.prompt),
     answers: (bot: ScriptedBot) => turns().filter((turn) => turn.botId === bot.id).flatMap((turn) => turn.reads ?? [])
       .flatMap((read) => /What @[^:]+ said: (".*")/.exec(read)?.slice(1).map((words) => JSON.parse(words) as string) ?? []),
@@ -60,9 +63,13 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
     script(bot: ScriptedBot, ...entries: ScriptEntry[]): void {
       scripts.set(bot.id, [...scripts.get(bot.id) ?? [], ...entries]);
       const plan = JSON.stringify(Object.fromEntries([...scripts].map(([id, script]) => [id, { script }])));
-      for (const { planPath } of linked.servers) writeFileSync(planPath, plan);
+      for (const { planPath } of linked.servers) writeFileAtomic(planPath, plan);
     },
     say: async (bot: ScriptedBot, text: string) => expect((await api(bot.server, "POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202),
+    async fireWebhook(bot: ScriptedBot, prompt: string): Promise<void> {
+      const { credential } = (await api(bot.server, "POST", "webhooks", { name: "Orders", prompt, botId: bot.id })).body;
+      expect((await fetch(credential.url, { method: "POST", headers: { authorization: `Bearer ${credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text: "one table" }) })).status).toBe(202);
+    },
     settled: async (bot: ScriptedBot) => soon(async () => (await tasks(bot)).some((task) => task.busy || task.waitingForTeammates)).toEqual(false),
     half: async (bot: ScriptedBot, other: ScriptedBot) => (await tasks(bot)).filter((task) => task.openedBy?.kind === "pair" && task.openedBy.botId === other.id),
     file(bot: ScriptedBot, name: string, content: string): string {

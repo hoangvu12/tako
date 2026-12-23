@@ -133,9 +133,9 @@ describe("every agents call is held to its full schema", () => {
 
   it("reads a null as a field left out, and names every problem up to four", () => {
     const schema = fullInputSchema("coordinate_bots");
-    expect(outOfBounds("coordinate_bots", schema, { bot_ids: ["a"], message: "hi", title: null, reason: null })).toBeUndefined();
+    expect(outOfBounds("coordinate_bots", schema, { bot_ids: ["a"], message: "hi", title: null, done_when: null })).toBeUndefined();
     const refused = outOfBounds("coordinate_bots", schema, {
-      bot_ids: ["a", "a", "b", "c", "d"], message: "m".repeat(120_001), title: "t".repeat(81), reason: "r".repeat(201), done_when: "d".repeat(1_001),
+      bot_ids: ["a", "a", "b", "c", "d"], message: "m".repeat(120_001), title: "t".repeat(81), done_when: "d".repeat(1_001), expecting: "e".repeat(301),
     })!;
     expect(refused).toContain("bot_ids takes at most 4 items (it has 5)");
     expect(refused).toContain("bot_ids must not repeat an item");

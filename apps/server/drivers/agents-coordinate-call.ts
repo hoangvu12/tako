@@ -19,12 +19,12 @@ export function coordinateCall(args: Json): { request: Json } | ToolCallResult {
     && (given.reply === undefined || given.reply === "resume" || given.reply === "none")
     && optional("consult", "boolean") && optional("in_my_folder", "boolean")
     && (given.isolation === undefined || given.isolation === "shared" || given.isolation === "worktree")
-    && (doneWhen === undefined || typeof doneWhen === "string") && optional("expecting", "string") && optional("context", "string") && optional("reason", "string") && optional("title", "string") && optional("job", "string")
+    && (doneWhen === undefined || typeof doneWhen === "string") && optional("expecting", "string") && optional("context", "string") && optional("title", "string") && optional("job", "string")
     && (given.mode === undefined || given.mode === "async" || given.mode === "wait")
     && (given.output_schema === undefined || (typeof given.output_schema === "object" && !Array.isArray(given.output_schema)));
   if (!usable) {
     return {
-      text: `coordinate_bots takes snake_case arguments: message, with bot_ids (an array of 1-4 bot ids) and title for new work, or job (the id of a job) for one that exists; files (an array of up to 10 full paths), reason, reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), isolation ("shared" or "worktree"), mode ("async" or "wait"), expecting, context, done_when and output_schema (a JSON Schema object) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
+      text: `coordinate_bots takes snake_case arguments: message, with bot_ids (an array of 1-4 bot ids) and title for new work, or job (the id of a job) for one that exists; files (an array of up to 10 full paths), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), isolation ("shared" or "worktree"), mode ("async" or "wait"), expecting, context, done_when and output_schema (a JSON Schema object) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
       isError: true,
     };
   }

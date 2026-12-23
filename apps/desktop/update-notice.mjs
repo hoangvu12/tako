@@ -8,7 +8,7 @@ export function createUpdateNotice({ request, notify, open, memory, held = async
       if (!response.ok) return null;
       const answer = await response.json();
       if (answer?.install !== "desktop" || answer.available !== true || typeof answer.latest !== "string" || typeof answer.releaseUrl !== "string") return null;
-      if (!answer.releaseUrl.startsWith("https://github.com/hoangvu12/takodachi/")) return null;
+      if (!/^https:\/\/github\.com\/hoangvu12\/(?:tako|takodachi)\//.test(answer.releaseUrl)) return null;
       let told = null;
       try { told = memory.read()?.told ?? null; } catch {}
       if (told === answer.latest) return null;

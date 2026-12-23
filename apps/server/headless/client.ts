@@ -119,7 +119,7 @@ export async function openClient(flags: Flags, deps: ClientDeps, mutating: boole
 }
 
 export function serverWords(message: string): string {
-  const body = /^Takodachi API error \(\d+\): ([\s\S]*)$/i.exec(message)?.[1];
+  const body = /^(?:Tako|Takodachi) API error \(\d+\): ([\s\S]*)$/i.exec(message)?.[1];
   if (body === undefined) return message;
   try {
     const said = (JSON.parse(body) as { error?: unknown }).error;

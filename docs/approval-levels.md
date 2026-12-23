@@ -152,7 +152,8 @@ hop, not just the first: when Ada, working for Clive, hands part of it to Bea,
 Bea's work runs at Clive's level too. Each hand-off looks up its chain to the
 nearest Chief conversation (`apps/server/host/delegated-level.ts`). The level is
 computed once when the job is written and recorded on it
-(docs/runtime-contract.md §3); the turn runs with exactly that level.
+(docs/runtime-contract.md §3); the turn runs with exactly that level. A subagent
+works at the job's level only while the job is open, and at the bot's own after.
 
 It only ever raises: a teammate already on a higher level keeps it, a teammate
 on Custom keeps its own configuration, and a Chief handing work out from an

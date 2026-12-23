@@ -12,7 +12,7 @@ import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
 import { personOnly, requesterDecides } from "./runtime/questions.ts";
 import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./runtime/status-reply.ts";
 import { awaited, childrenSince, hasNews, helperResults, helping, isJob, isTerminal, path } from "./runtime/tree.ts";
-import type { Assignment, AwayState, Change, EndResult, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
+import type { Assignment, AwayState, Change, EndResult, JobFile, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
 import { sameRequest } from "./same-request.ts";
 
 const WRONG_CONVERSATION = "The handoff belongs to a different conversation";
@@ -293,9 +293,9 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.changeTold(id, changeId);
   }
 
-  stopTold(id: string): void {
+  stopTold(id: string, there?: AwayState): void {
     this.ready();
-    this.runtime.stopTold(id);
+    this.runtime.stopTold(id, there);
   }
 
   takeReport(id: string): string | undefined {
@@ -660,7 +660,7 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.helperNotStarted(id, threadId);
   }
 
-  helperResult(threadId: string, result: { id: string; text: string }): boolean {
+  helperResult(threadId: string, result: { id: string; text: string; files?: JobFile[] }): boolean {
     this.ready();
     return this.runtime.helperResult(threadId, result);
   }

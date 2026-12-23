@@ -1,4 +1,5 @@
 import type { WorkOrigin } from "../peer-provenance.ts";
+import type { JobFile } from "../runtime/types.ts";
 
 const GATHER_MS = 2_000;
 
@@ -8,6 +9,7 @@ export interface ThreadResult {
   threadId: string;
   id: string;
   text: string;
+  files?: JobFile[];
   prompt: string;
   peerAsk: { botId: string; name: string };
   origin?: WorkOrigin;
