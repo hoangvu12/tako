@@ -1,11 +1,12 @@
 import diagnostics from "node:diagnostics_channel";
 import { createRequire } from "node:module";
-import { Socket } from "node:net";
+import { lookup, type LookupAddress } from "node:dns";
+import { BlockList, isIP, Socket, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import tls from "node:tls";
 
 import type { AppRunFailure } from "./contract.ts";
-import type { DescribedAuth, RunnerAnswer, RunnerRequest, WireFile } from "./runner-protocol.ts";
+import type { DescribedAuth, OffLimits, RunnerAnswer, RunnerInput, RunnerRequest, WireFile } from "./runner-protocol.ts";
 
 type Json = Record<string, unknown>;
 type Call = (...args: never[]) => unknown;
@@ -84,13 +85,51 @@ function closeProcess(): void {
 
 const traffic = { tried: false, reached: false, onlyHost: null as string | null, last: null as { status: number; signed: boolean } | null };
 
-function watchTraffic(secrets: string[]): void {
+interface Destination { host?: string; port?: number | string; lookup?: LookupFunction }
+
+/** `connect` takes options, or a port and a host; `net.connect` passes both forms on as one array. */
+function destinationIn(args: unknown[]): Destination {
+  const given = Array.isArray(args[0]) ? args[0] as unknown[] : args;
+  if (isRecord(given[0])) given[0] = { ...given[0] };
+  else if (Number(given[0]) > 0) given[0] = { port: given[0], host: typeof given[1] === "string" ? given.splice(1, 1)[0] : undefined };
+  return isRecord(given[0]) ? given[0] : {};
+}
+
+const family = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
+
+function keepOff(offLimits: OffLimits[]): (to: Destination) => void {
+  const closed = offLimits.map(({ closedPorts, atNetworks }) => {
+    const addresses = new BlockList();
+    for (const [address, prefixLength] of atNetworks) addresses.addSubnet(address, prefixLength, family(address));
+    return { ports: new Set(closedPorts), addresses };
+  });
+  const refusal = () => new Refusal("wrong-input", "That address belongs to Tako itself. An app can't open it.");
+  return (to) => {
+    const here = closed.filter(({ ports }) => ports.has(Number(to.port)));
+    if (!here.length) return;
+    const isClosed = (found: string) => { const [address] = found.split("%") as [string]; return here.some(({ addresses }) => addresses.check(address, family(address))); };
+    const host = to.host || "localhost";
+    if (isIP(host)) {
+      if (isClosed(host)) throw refusal();
+      return;
+    }
+    const find = to.lookup ?? (lookup as LookupFunction);
+    to.lookup = (name, options, done) => find(name, options, (error, found, foundFamily) => {
+      const addresses = ([found ?? []].flat() as (string | LookupAddress)[]).map((one) => typeof one === "string" ? one : one.address);
+      if (!error && addresses.some(isClosed)) done(refusal(), found, foundFamily);
+      else done(error, found, foundFamily);
+    });
+  };
+}
+
+function watchTraffic(secrets: string[], offLimits: OffLimits[]): void {
   const connect = Socket.prototype.connect as Call;
+  const refuseTako = keepOff(offLimits);
   Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
     traffic.tried = true;
-    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-    const host = isRecord(first) ? first.host : args[1];
-    if (traffic.onlyHost !== null && host !== traffic.onlyHost) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
+    const to = destinationIn(args);
+    if (traffic.onlyHost !== null && to.host !== traffic.onlyHost) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
+    refuseTako(to);
     this.once(this instanceof tls.TLSSocket ? "secureConnect" : "connect", () => { traffic.reached = true; });
     return connect.apply(this, args as never[]);
   } as typeof Socket.prototype.connect;
@@ -463,7 +502,7 @@ async function answer(piece: Piece, request: RunnerRequest): Promise<RunnerAnswe
 async function main(): Promise<void> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-  const request = JSON.parse(Buffer.concat(chunks).toString("utf8")) as RunnerRequest;
+  const request = JSON.parse(Buffer.concat(chunks).toString("utf8")) as RunnerInput;
   const secrets = "access" in request ? secretsOf(request.access) : [];
   let done = false;
   const finish = (result: RunnerAnswer) => {
@@ -476,7 +515,7 @@ async function main(): Promise<void> {
   process.on("unhandledRejection", (error) => finish(failureOf(error)));
   closeProcess();
   keepCertificateChecks();
-  watchTraffic(secrets);
+  watchTraffic(secrets, request.offLimits);
   try {
     const exported = Object.values(createRequire(import.meta.url)(process.argv[2]!) as Json);
     const piece = exported.find((one) => isRecord(one) && typeof one.actions === "function") as Piece | undefined;
