@@ -13,8 +13,7 @@ import { BRING_NOTICE, dismissNotice } from "./notices";
 import { setupImportApi, type SetupImportClient } from "./setup-import";
 
 export interface LocalFind {
-  /** "bots:<app key>" for another agent app's bots; "setup:<source>" for an AI tool's skills, tools and memory. */
-  id: string;
+  id: `bots:${string}` | `setup:${SetupSource}`;
   app: string;
   /** What it holds in plain words: "18 notes about you, 12 skills and 2 bots". */
   summary: string;
@@ -22,7 +21,7 @@ export interface LocalFind {
   bots?: AppMove;
   source?: SetupSource;
   /** What an AI tool's own setup holds; `memory`: its notes not brought in yet. */
-  setup?: { skills: number; tools: number; memory: number };
+  setup?: { tools: number; memory: number };
   /** When the app was last used (ms), from its files' change times; null when unknown. */
   lastUsed: number | null;
   /** How worth bringing it is: how much it holds, weighed by how recently it was used. */
@@ -128,19 +127,18 @@ export function localFinds(plan: BotMovePlan | null, detection: SetupDetection |
       amount: { notes: 0, skills: counts.skills, tools: 0, bots: counts.bots, memories: counts.memories + (counts.facts ?? 0), routines: counts.routines } });
   }
   for (const source of SOURCE_ORDER) {
-    const skills = detection?.skills.filter((one) => one.source === source).length ?? 0;
     const tools = detection?.tools.filter((one) => one.source === source).length ?? 0;
     const memory = detection?.memory?.find((one) => one.source === source)?.notes ?? 0;
-    if (!skills && !tools && !memory) continue;
+    if (!tools && !memory) continue;
     const name = t(`onboarding.import.source.${source}` as LocaleKey);
-    const setup = { skills, tools, memory };
+    const setup = { tools, memory };
     const topics = detection?.memory?.find((one) => one.source === source)?.topics;
     const same = found.find((one) => one.find.bots && !one.find.source && one.find.app === name);
     if (same) {
       Object.assign(same.find, { source, setup, lastUsed: Math.max(same.find.lastUsed ?? 0, activity[source] ?? 0) || null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) });
-      Object.assign(same.amount, { notes: memory, skills: same.amount.skills + skills, tools });
+      Object.assign(same.amount, { notes: memory, tools });
     } else {
-      found.push({ find: { id: `setup:${source}`, app: name, source, setup, lastUsed: activity[source] ?? null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) }, amount: { notes: memory, skills, tools, bots: 0, memories: 0, routines: 0 } });
+      found.push({ find: { id: `setup:${source}`, app: name, source, setup, lastUsed: activity[source] ?? null, activeDays: usage[source] ?? 0, ...(topics ? { topics } : {}) }, amount: { notes: memory, skills: 0, tools, bots: 0, memories: 0, routines: 0 } });
     }
   }
   return found
@@ -212,12 +210,11 @@ export async function bringChosen(finds: readonly LocalFind[], context: {
   if (sources.length) {
     try {
       const memory = context.memory !== false && context.firstBotId !== null && finds.some((find) => (find.setup?.memory ?? 0) > 0);
-      const result = await client.apply({ skills: true, tools: true, sources, ...(memory ? { memory: true, memoryBot: context.firstBotId! } : {}) });
-      skills = result.skills?.added.length ?? 0;
+      const result = await client.apply({ tools: true, sources, ...(memory ? { memory: true, memoryBot: context.firstBotId! } : {}) });
       tools = result.tools?.added.length ?? 0;
       notes = result.memory?.added ?? 0;
       if (notes) kept.push(...(result.memory?.sources ?? []).map((source) => t(`onboarding.import.source.${source}` as LocaleKey)));
-      failed ||= Boolean(result.skills?.skipped.some((one) => one.reason === "failed") || result.tools?.skipped.some((one) => one.reason === "failed") || result.memory?.failed);
+      failed ||= Boolean(result.tools?.skipped.some((one) => one.reason === "failed") || result.memory?.failed);
     } catch {
       failed = true;
     }

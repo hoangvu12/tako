@@ -19,7 +19,7 @@ export interface SharedDoc {
   /** Security: for a vault store a digest of the sealed file, so no secret is ever hashed. */
   stamp(): string;
   read(): unknown;
-  write(value: unknown): void;
+  write(value: unknown, joining?: boolean): void;
   merge(home: unknown, theirs: unknown, seen?: AgreedVersions): unknown;
   seen?(value: unknown): AgreedVersions;
   handToHome?: { heldHere(): boolean; clearHere(): void };

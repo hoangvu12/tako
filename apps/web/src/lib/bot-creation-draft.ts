@@ -119,23 +119,6 @@ export class BotCreationDraft {
       this.patch(body); result = { bot: this.bot };
     } else if (path === `${base}/soul` && method === "GET") {
       result = { soul: this.bot.soul, revision: "draft", bytes: new TextEncoder().encode(this.bot.soul).length, limit: 24000, file: "", drift: false };
-    } else if (path === `${base}/skills` && method === "GET") {
-      result = { skills: this.template.skills, staged: [] };
-    } else if (path === `${base}/skills` && method === "POST") {
-      const preview = await this.network<{ skills: NewBotDefaults["skills"] }>("/api/bot-defaults/skills/preview", { method: "POST", body: JSON.stringify(body) });
-      const names = new Set(this.template.skills.map(skill => skill.name));
-      if (preview.skills.some(skill => names.has(skill.name))) throw new Error("A skill with this name is already in the draft");
-      this.template.skills.push(...preview.skills); this.changed(); result = { installed: preview.skills };
-    } else if (path.startsWith(`${base}/skills/`)) {
-      const name = decodeURIComponent(path.slice(`${base}/skills/`.length));
-      const skill = this.template.skills.find(skill => skill.name === name);
-      if (!skill) throw new Error("No such draft skill");
-      if (method === "GET") result = { text: skill.text };
-      else if (method === "PATCH" && typeof body.enabled === "boolean") {
-        skill.enabled = body.enabled; this.changed(); result = { ok: true };
-      } else if (method === "DELETE") {
-        this.template.skills = this.template.skills.filter(item => item !== skill); this.changed(); result = { ok: true };
-      } else throw new Error("Unsupported draft skill operation");
     } else if (path === `${base}/avatar/generate` && method === "POST") {
       const { name, title, description } = this.bot;
       const { dataUrl } = await this.network<{ dataUrl: string }>("/api/bot-defaults/avatar", {

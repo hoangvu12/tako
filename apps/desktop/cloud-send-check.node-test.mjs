@@ -7,7 +7,7 @@ const manifest = (extra = {}) => ({
   v: 1, appVersion: "0.1.120",
   items: [
     { key: "bot:ember", kind: "bot", label: "Ember", id: "ember", parts: { soul: "s1", team: "t1" } },
-    { key: "skill:ember:notes", kind: "skill", label: "notes", id: "notes", bot: "ember", parts: { text: "n1", on: "on" } },
+    { key: "webhook:w1", kind: "webhook", label: "Digest", id: "w1", bot: "ember", parts: { def: "d1" } },
     { key: "bot:juno", kind: "bot", label: "Juno", id: "juno", parts: { soul: "j1" } },
   ],
   memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1" }],
@@ -35,17 +35,17 @@ test("a part changed on both sides since it last went keeps the other computer's
 
 test("a move's check names what the other computer lacks: items, parts, memory and conversations, leaving out what was removed there", () => {
   const here = manifest();
-  const there = manifest({ items: here.items.filter((item) => item.key !== "skill:ember:notes" && item.key !== "bot:juno").map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s2", team: "t1" } } : item),
+  const there = manifest({ items: here.items.filter((item) => item.key !== "webhook:w1" && item.key !== "bot:juno").map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s2", team: "t1" } } : item),
     memory: [], conversations: [] });
   assert.deepEqual(manifestGaps(here, there), {
-    items: [{ key: "skill:ember:notes", kind: "skill", label: "notes" }, { key: "bot:juno", kind: "bot", label: "Juno" }],
+    items: [{ key: "webhook:w1", kind: "webhook", label: "Digest" }, { key: "bot:juno", kind: "bot", label: "Juno" }],
     parts: [{ key: "bot:ember", label: "Ember", parts: ["soul"] }],
     memory: [{ bot: "ember", path: "MEMORY.md" }],
     conversations: ["t-ember", "t-juno"],
     files: [], runs: [], journal: [], learned: [], teams: [], settings: [],
   });
   const removed = new Set(["bot:juno"]);
-  const gaps = manifestGaps(here, there, { removed, skip: new Set(["skill:ember:notes"]) });
+  const gaps = manifestGaps(here, there, { removed, skip: new Set(["webhook:w1"]) });
   assert.deepEqual([gaps.items, gaps.conversations], [[], ["t-ember"]], "a bot removed there takes its conversations with it");
   assert.equal(manifestGaps(null, there), null);
 });

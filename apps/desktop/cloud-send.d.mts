@@ -3,7 +3,6 @@ import type { SendKind } from "./cloud-send-parts.mjs";
 export interface CloudSendResult {
   bots: string[];
   updatedBots: string[];
-  skills: number;
   chats: { conversations: number; messages: number; left?: number } | null;
   failed: Array<{ key: string; kind: SendKind | "chats" | "memory" | "files"; label: string; error: string; final?: true }>;
   moved: number;

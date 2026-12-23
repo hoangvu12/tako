@@ -15,10 +15,11 @@ async function installation() {
   vi.stubEnv("USERPROFILE", home);
   const { Store } = await import("./store.ts");
   const { RoutineManager } = await import("./routines.ts");
-  const skills = await import("./skills.ts");
+  const { createAppSkillsHost } = await import("./host/app-skills.ts");
   const workspace = await import("./workspace.ts");
   const importer = await import("./package-import.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
+  const skills = createAppSkillsHost({ device: "laptop", store });
   const routines = new RoutineManager({
     file: join(home, "routines.json"),
     botState: (id) => (store.bot(id) && !store.bot(id)!.hidden ? "ready" : "missing"),
@@ -29,7 +30,7 @@ async function installation() {
   const mcp = { servers: {} as Record<string, unknown> };
   const deps = {
     store, routines,
-    skills: { install: skills.installSkill, setEnabled: skills.setSkillEnabled },
+    skills,
     memory: { writeIndex: workspace.writeMemoryFile, writeTopic: workspace.writeMemoryTopic },
     mcp: { servers: () => mcp.servers, persist: (next: Record<string, unknown>) => { mcp.servers = next; } },
     sections: { writeBrief: () => {} },
@@ -77,7 +78,7 @@ describe("a moved Bot, through the real package path", () => {
     expect(app.routines.listRoutines()[0]).toMatchObject({ name: "Desk: Open up", enabled: false, botId: bot.id, schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Asia/Tokyo" } });
 
     // The package path leaves it off; the move switches on what the scan passed, through the bot's own skill route.
-    expect(app.skills.listSkills(bot.id).filter((skill) => skill.name === "greet").map((skill) => skill.enabled)).toEqual([false]);
+    expect(app.skills.everySkill(bot).filter((skill) => skill.name === "greet").map((skill) => skill.enabled)).toEqual([false]);
 
     const memory = app.workspace.readMemoryFile(bot.id).text;
     expect(memory).toContain("- The door sticks");

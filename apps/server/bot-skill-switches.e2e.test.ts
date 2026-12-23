@@ -9,7 +9,7 @@ import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 const SKILL = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\nDo it plainly.\n`;
-const OWN = "newsletter-format", EVERY_BOT = "house-style", ASSIGNED = "git-flow", IMPORTED = "review-pr", NATIVE = "release-notes";
+const OWN = "newsletter-format", EVERY_BOT = "house-style", OFFERED = "git-flow", PROJECT = "release-notes";
 
 type Bot = { id: string; threadId: string; name: string; mcpServers?: string[] };
 let fixture: VerificationServer;
@@ -62,16 +62,10 @@ beforeAll(async () => {
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-dusk-desktop-owner": owner } });
   fixture = await launchVerificationServer({ ...process.env, DUSK_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
 
-  plantInFixtureHome(`.codex/skills/${IMPORTED}/SKILL.md`, SKILL(IMPORTED, "Reviews a pull request."));
-  expect((await api("POST", "/api/setup-import", { skills: true, tools: true })).skills.added).toEqual([IMPORTED]);
-  plantInFixtureHome(`.claude/skills/${NATIVE}/SKILL.md`, SKILL(NATIVE, "Writes release notes."));
-  await api("PATCH", "/api/app-settings", { claudeUserSkills: true });
-  await api("PATCH", "/api/config", { features: { skillsLibrary: true } });
-  for (const [name, description] of [[EVERY_BOT, "Writes in the house style."], [ASSIGNED, "Branches, commits and merges with git."]] as const) {
-    await api("POST", "/api/skills-library", { text: SKILL(name, description) }, 201);
-    await api("PATCH", `/api/skills-library/${name}`, { enabled: true });
-  }
-  await api("PATCH", `/api/skills-library/${EVERY_BOT}`, { everyBot: true });
+  plantInFixtureHome(`task-workspaces/.claude/skills/${PROJECT}/SKILL.md`, SKILL(PROJECT, "Writes release notes."));
+  await api("POST", "/api/app-skills", { text: SKILL(OFFERED, "Branches, commits and merges with git.") }, 201);
+  const { skills: [house] } = await api("POST", "/api/app-skills", { text: SKILL(EVERY_BOT, "Writes in the house style.") }, 201);
+  await api("PATCH", `/api/app-skills/${house.id}`, { everyBot: true });
 
   const claude = (await api("GET", "/api/instances")).instances.find((item: any) => item.instanceId === "claude");
   const make = async (name: string) => (await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: claude.models.default } }, 201)).bot as Bot;
@@ -87,7 +81,7 @@ afterAll(async () => {
   if (gates) await removeTempDir(gates);
 });
 
-it("on the person's ask the Chief makes a bot that starts with none of the shared skills and only the MCP servers it names, and switches on only what its role needs", async () => {
+it("on the person's ask the Chief makes a bot that starts with the skills every bot has and only the MCP servers it names, and switches on what its role needs", async () => {
   let writer: Bot | undefined;
   await whileChiefTurnHeldOpen("Make me a bot that writes the weekly newsletter.", async (manage, token) => {
     const created = await api("POST", "/api/internal/create-bot", {
@@ -97,50 +91,48 @@ it("on the person's ask the Chief makes a bot that starts with none of the share
     writer = (await api("GET", "/api/bots")).bots.find((bot: Bot) => bot.id === created.id);
     expect(writer!.mcpServers).toEqual(["notes"]);
 
-    const listed = (await manage({ action: "list", forBotId: writer!.id })).text as string;
-    for (const name of [EVERY_BOT, IMPORTED, NATIVE]) expect(listed).toContain(`${name} (off`);
-    expect(listed).not.toContain(ASSIGNED);
+    const listed = (await manage({ action: "list" })).text as string;
+    for (const line of [`${EVERY_BOT} (on for every bot)`, `${OFFERED} (off)`, `${PROJECT} (on)`]) expect(listed).toContain(line);
 
-    await manage({ action: "enable", forBotId: writer!.id, name: EVERY_BOT });
-    await manage({ action: "install", forBotId: writer!.id, skillMd: SKILL(OWN, "Lays out the newsletter.") });
-    const after = (await manage({ action: "list", forBotId: writer!.id })).text as string;
-    for (const name of [IMPORTED, NATIVE]) expect(after).toContain(`${name} (off`);
-    for (const name of [EVERY_BOT, OWN]) expect(after).toContain(`${name} (on`);
+    await manage({ action: "disable", bots: [writer!.id], skills: [PROJECT] });
+    await manage({ action: "add", bots: [writer!.id], skillMd: SKILL(OWN, "Lays out the newsletter.") });
+    expect((await manage({ action: "list" })).text).toContain(`${OWN} (on for Newsletter Writer)`);
   });
 
   const seen = await claudeTurnSkills(writer!);
-  expect(seen.told([OWN, EVERY_BOT, IMPORTED])).toEqual([OWN, EVERY_BOT]);
-  expect(seen.off).toEqual([NATIVE]);
+  expect(seen.told([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT]);
+  expect(seen.off).toEqual([PROJECT]);
   const other = await claudeTurnSkills(untouched);
-  expect(other.told([EVERY_BOT, IMPORTED])).toEqual([EVERY_BOT, IMPORTED]);
+  expect(other.told([OWN, EVERY_BOT, OFFERED])).toEqual([EVERY_BOT]);
   expect(other.off).toEqual([]);
 
   await whileChiefTurnHeldOpen("Give Newsletter Writer my git skills.", async (manage) => {
-    await manage({ action: "enable", forBotId: "Newsletter Writer", name: ASSIGNED });
-    expect((await manage({ action: "list", forBotId: writer!.id })).text).toContain(`${ASSIGNED} (on`);
+    await manage({ action: "enable", bots: ["Newsletter Writer"], skills: [OFFERED] });
+    expect((await manage({ action: "list" })).text).toContain(`${OFFERED} (on for Newsletter Writer)`);
   });
   const later = await claudeTurnSkills(writer!);
-  expect(later.told([OWN, ASSIGNED, EVERY_BOT, IMPORTED])).toEqual([OWN, ASSIGNED, EVERY_BOT]);
-  expect(later.off).toEqual([NATIVE]);
+  expect(later.told([OWN, EVERY_BOT, OFFERED])).toEqual([OWN, EVERY_BOT, OFFERED]);
+  expect(later.off).toEqual([PROJECT]);
 }, 240_000);
 
-it("the Skills list switches one skill of each kind off, and back on, for one bot only", async () => {
-  await api("POST", `/api/bots/${edited.id}/skill-template`, { name: OWN, description: "Lays out the newsletter.", source: "e2e", text: SKILL(OWN, "Lays out the newsletter."), enabled: true }, 201);
-  await api("PUT", `/api/bots/${edited.id}/skills-library`, { skills: [ASSIGNED] });
-  expect((await claudeTurnSkills(edited)).told([OWN, ASSIGNED, EVERY_BOT, IMPORTED])).toEqual([OWN, ASSIGNED, EVERY_BOT, IMPORTED]);
+it("the Skills list switches a skill of each kind off, and back on, for one bot only", async () => {
+  const names = ["own-notes", EVERY_BOT, OFFERED], all = [...names, PROJECT];
+  await api("POST", `/api/bots/${edited.id}/skill-template`, { name: "own-notes", description: "Takes notes.", source: "e2e", text: SKILL("own-notes", "Takes notes."), enabled: true }, 201);
+  await api("PATCH", `/api/bots/${edited.id}/skills/${OFFERED}`, { enabled: true });
+  expect((await claudeTurnSkills(edited)).told(names)).toEqual(names);
 
-  for (const name of [OWN, ASSIGNED, EVERY_BOT, IMPORTED, NATIVE]) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: false });
+  for (const name of all) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: false });
   const listed = (await api("GET", `/api/bots/${edited.id}/skills`)).skills as Array<{ name: string; enabled: boolean }>;
-  expect(Object.fromEntries(listed.map((skill) => [skill.name, skill.enabled]))).toEqual({ [OWN]: false, [ASSIGNED]: false, [EVERY_BOT]: false, [IMPORTED]: false, [NATIVE]: false });
+  expect(listed.filter((skill) => all.includes(skill.name) && skill.enabled)).toEqual([]);
   const off = await claudeTurnSkills(edited);
-  expect(off.told([OWN, ASSIGNED, EVERY_BOT, IMPORTED])).toEqual([]);
-  expect(off.off).toEqual([NATIVE]);
+  expect(off.told(names)).toEqual([]);
+  expect(off.off).toEqual([PROJECT]);
   const other = await claudeTurnSkills(untouched);
-  expect(other.told([EVERY_BOT, IMPORTED])).toEqual([EVERY_BOT, IMPORTED]);
+  expect(other.told(names)).toEqual([EVERY_BOT]);
   expect(other.off).toEqual([]);
 
-  for (const name of [OWN, ASSIGNED, EVERY_BOT, IMPORTED, NATIVE]) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: true });
+  for (const name of all) await api("PATCH", `/api/bots/${edited.id}/skills/${name}`, { enabled: true });
   const on = await claudeTurnSkills(edited);
-  expect(on.told([OWN, ASSIGNED, EVERY_BOT, IMPORTED])).toEqual([OWN, ASSIGNED, EVERY_BOT, IMPORTED]);
+  expect(on.told(names)).toEqual(names);
   expect(on.off).toEqual([]);
 }, 240_000);

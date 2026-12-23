@@ -27,7 +27,7 @@ export function migrateLegacyFeatureFlags(dataDir: string): void {
   }
 }
 
-const HOME_FEATURES = ["claudeUserMcp", "claudeUserSkills"] as const;
+const HOME_FEATURE = "claudeUserMcp";
 
 export function moveHomeFeatures(dataDir: string): void {
   const p = join(dataDir, "config.json");
@@ -36,10 +36,9 @@ export function moveHomeFeatures(dataDir: string): void {
     const disk = jsonObjectSchema.safeParse(parseJson(readFileSync(p, "utf8")));
     if (!disk.success) return;
     const features = jsonObjectSchema.safeParse(disk.data.features);
-    if (!features.success || !HOME_FEATURES.some((name) => Object.hasOwn(features.data, name))) return;
-    const next: JsonObject = { ...features.data };
-    writeAppSettingsFileUnlessPresent(dataDir, { claudeUserMcp: next.claudeUserMcp === true, claudeUserSkills: next.claudeUserSkills === true, claudeUserSetup: false });
-    for (const name of HOME_FEATURES) delete next[name];
+    if (!features.success || !Object.hasOwn(features.data, HOME_FEATURE)) return;
+    const { [HOME_FEATURE]: claudeUserMcp, ...next } = features.data;
+    writeAppSettingsFileUnlessPresent(dataDir, { claudeUserMcp: claudeUserMcp === true, claudeUserSetup: false });
     writeFileAtomic(p, JSON.stringify({ ...disk.data, features: next }, null, 2), { mode: 0o600 });
   } catch (error) {
     console.error(`[config] could not move the Claude Code switches out of config.json: ${error instanceof Error ? error.message : String(error)}`);

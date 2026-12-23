@@ -144,13 +144,13 @@ linuxBox("the box plan", () => {
   it("a folder the engine's command line names (Claude Code's --add-dir) stays writable when the turn may write it", () => {
     const own = join(dataDir, "workspaces", "bot-a"), chats = join(dataDir, "task-workspaces", "bot-a");
     const plan = planBox(setup(), {
-      command: "/usr/local/bin/claude", args: ["-p", "--add-dir", own, "--add-dir", chats, "--add-dir", join(dataDir, "skills-library", "s")],
+      command: "/usr/local/bin/claude", args: ["-p", "--add-dir", own, "--add-dir", chats, "--add-dir", join(dataDir, "app-skills", "s")],
       cwd, env: { HOME: home }, rw: [chats],
     });
     expect(visibleInBox(plan, join(own, "accesstest"))).toBe("rw");
     expect(visibleInBox(plan, join(chats, "thread-0", "cloudflare", "wr.sh"))).toBe("rw");
     expect(visibleInBox(plan, cwd)).toBe("rw");
-    expect(visibleInBox(plan, join(dataDir, "skills-library", "s", "SKILL.md"))).toBe("ro");
+    expect(visibleInBox(plan, join(dataDir, "app-skills", "s", "SKILL.md"))).toBe("ro");
   });
 
   it("a cwd outside the data folder is the turn's folder; a bot named by the caller gets its own folder", () => {

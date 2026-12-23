@@ -19,8 +19,8 @@ describe("a skill draft", () => {
   });
 
   it("is refused when another skill already covers the work, so the bot updates that one", () => {
-    const twin = check({ skills: [{ name: "bakery-supplier-price-check", description: "Checks supplier prices for the bakery.", archived: true }] });
-    expect(twin).toEqual({ ok: false, reason: expect.stringContaining('"bakery-supplier-price-check" (archived) already covers this kind of work: update it') });
+    const twin = check({ skills: [{ name: "bakery-supplier-price-check", description: "Checks supplier prices for the bakery." }] });
+    expect(twin).toEqual({ ok: false, reason: expect.stringContaining('"bakery-supplier-price-check" already covers this kind of work: update it') });
     expect(check({ skills: [{ name: "supplier-price-check", description: "Anything." }] }).ok).toBe(false);
     expect(check({ skills: [{ name: "weekly-report", description: "Writes the weekly status report." }] })).toEqual({ ok: true });
   });

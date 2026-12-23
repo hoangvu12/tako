@@ -14,7 +14,6 @@ const sources = (extra: Partial<CloudSendSources> = {}): CloudSendSources => ({
   appVersion: "0.1.117",
   bots: () => [bot()],
   greetingOnly: () => false,
-  skills: () => [{ name: "weekly-summary", sha256: "a".repeat(64), enabled: true }],
   picture: () => new Uint8Array([1, 2, 3]),
   ...extra,
 });
@@ -34,27 +33,27 @@ describe("what a server reports for Send to My Cloud", () => {
     expect(botParts(bot({ cwd: "/Users/amit/work" }), () => null)).toEqual(parts);
   });
 
-  it("lists bots and their skills, without their text or a picture's bytes", () => {
+  it("lists bots without their text or a picture's bytes", () => {
     const summary = cloudSendSummary(sources({ bots: () => [bot({ avatarUrl: "/api/attachments/ember.png" })] }));
-    expect(summary.items.map((item) => item.key)).toEqual([itemKey.bot("ember-0001"), itemKey.skill("ember-0001", "weekly-summary")]);
+    expect(summary.items.map((item) => item.key)).toEqual([itemKey.bot("ember-0001")]);
     const text = JSON.stringify(summary);
     for (const content of ["Be brief.", "AQID"]) expect(text).not.toContain(content);
   });
 
   it("leaves out a bot nobody has touched since it was made, so a fresh install's starter never lands beside My Cloud's own", () => {
     const starter = bot({ soul: "" });
-    expect(unused(starter, 0, () => true)).toBe(true);
-    expect(unused(starter, 0, () => false)).toBe(false);
-    expect(unused(starter, 1, () => true)).toBe(false);
-    expect(unused(bot({ soul: "", title: "Research" }), 0, () => true)).toBe(false);
-    expect(cloudSendSummary(sources({ bots: () => [starter], greetingOnly: () => true, skills: () => [] })).items.some((item) => item.kind === "bot")).toBe(false);
+    expect(unused(starter, () => true)).toBe(true);
+    expect(unused(starter, () => false)).toBe(false);
+    expect(unused({ ...starter, skillsOn: ["weekly-summary"] }, () => true)).toBe(false);
+    expect(unused(bot({ soul: "", title: "Research" }), () => true)).toBe(false);
+    expect(cloudSendSummary(sources({ bots: () => [starter], greetingOnly: () => true })).items.some((item) => item.kind === "bot")).toBe(false);
   });
 
   it("moves the starter once its memory holds notes, so notes brought in from other AI apps reach My Cloud", () => {
     const starter = bot({ soul: "" });
     const remembers = (botId: string) => botId === starter.id;
-    expect(unused(starter, 0, () => true, undefined, remembers)).toBe(false);
-    const base = { bots: () => [starter], greetingOnly: () => true, skills: () => [] };
+    expect(unused(starter, () => true, undefined, remembers)).toBe(false);
+    const base = { bots: () => [starter], greetingOnly: () => true };
     expect(cloudSendSummary(sources({ ...base, remembers }), { move: true }).items.some((item) => item.kind === "bot" && item.id === starter.id)).toBe(true);
     expect(cloudSendSummary(sources({ ...base, remembers: () => false }), { move: true }).items.some((item) => item.kind === "bot")).toBe(false);
   });

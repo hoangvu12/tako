@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative } from "node:path";
@@ -12,8 +11,8 @@ import { botScope, factsIn, libraryFactRows, reviseFactText, userScope } from ".
 import type { RoutineManager } from "./routines.ts";
 import { SECRET_RUN_COMMAND } from "./secret-run-command.ts";
 import { readSelfUpdate } from "./self-update-state.ts";
-import { readSkillLibraryIndexState, skillsLibraryRoot, updateLibrarySkill } from "./skill-library.ts";
-import { applyStagedSkillWrite, listSkills, listStagedSkillWrites, readSkillFile, readSkillReferences, rejectStagedSkillWrite, stageSkillWrite, type StagedSkillWrite } from "./skills.ts";
+import { appSkills, appSkillText, replaceAppSkill } from "./app-skills/list.ts";
+import { listStagedSkillWrites } from "./app-skills/written.ts";
 import type { Store } from "./store.ts";
 import type { WebhookManager } from "./webhooks.ts";
 import { isMemoryTopicName, listMemoryLogs, MEMORY_LOG_DIR, TASK_WORKSPACES_DIR, workspaceDir, writeMemoryFile, writeMemoryTopic } from "./workspace.ts";
@@ -67,8 +66,6 @@ function entriesAt(value: unknown, field: JsonField): Array<[string, string]> {
   return Array.isArray(at) ? at.flatMap((item, index): Array<[string, string]> => typeof item === "string" ? [[`${name}[${index}]`, item]] : []) : [];
 }
 
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-
 export interface TakoNamesDeps {
   dataDir: string;
   version: string;
@@ -114,16 +111,6 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
     const target = join(backup, inside);
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
     writeFileAtomic(target, text, { mode: 0o600 });
-  };
-  const earlierCopy = (file: string, sha: string, current: string): string | null => {
-    const runs = existsSync(backups) ? readdirSync(backups) : [];
-    for (const run of runs) {
-      const copy = join(backups, run, insideBackup(file));
-      if (!existsSync(copy)) continue;
-      const text = readFileSync(copy, "utf8");
-      if (sha256(text) === sha && withTakoNames(text) === current) return text;
-    }
-    return null;
   };
   const step = (what: string, files: string[], change: () => void) => {
     try {
@@ -175,6 +162,7 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
 
   const botsFile = join(deps.dataDir, "bots.json");
   const home = deps.home ?? homedir();
+  const waiting = new Set<string>();
   for (const bot of deps.store.bots) {
     if (renamed(bot.soul)) step(`${bot.name}: soul`, [botsFile, join(deps.dataDir, "bots", bot.id, "SOUL.md")], () => { deps.store.setSoul(bot.id, withTakoNames(bot.soul!)); });
     const scope = bot.toolScope;
@@ -225,81 +213,30 @@ export function migrateTakoNames(deps: TakoNamesDeps): TakoNamesReport | null {
       }
     });
 
-    const skillState = join(deps.dataDir, "skill-state", bot.id);
-    const pending = listStagedSkillWrites(bot.id);
-    const stageRecord = (skill: string) => join("skills", bot.id, skill, "stage.json");
-    const stagedByUs = (skill: string, write: StagedSkillWrite) => (existsSync(backups) ? readdirSync(backups) : []).some((run) => {
-      try {
-        const record = JSON.parse(readFileSync(join(backups, run, stageRecord(skill)), "utf8")) as { stageId?: unknown; files?: unknown };
-        return record.stageId === write.id && JSON.stringify(record.files) === JSON.stringify(write.files);
-      } catch {
-        return false;
-      }
-    });
-    for (const skill of listSkills(bot.id)) {
-      const text = readSkillFile(bot.id, skill.name);
-      const references = readSkillReferences(bot.id, skill.name) ?? [];
-      const changedReferences = references.filter((file) => renamed(file.content));
-      const waiting = pending.find((write) => write.name === skill.name);
-      if (!renamed(text) && !changedReferences.length) {
-        if (waiting?.files.some((file) => renamed(file.content))) report.left.push(`${bot.name}: skill ${skill.name} (an update waiting for approval still has old names)`);
-        continue;
-      }
-      if (!skill.editable) {
-        report.left.push(`${bot.name}: skill ${skill.name} (imported)`);
-        continue;
-      }
-      const skillMd = withTakoNames(text!);
-      if (waiting && !stagedByUs(skill.name, waiting)) {
-        report.left.push(`${bot.name}: skill ${skill.name} (an update is waiting for approval)`);
-        continue;
-      }
-      step(`${bot.name}: skill ${skill.name}`, [join(skillState, "skills.json"), join(skillState, "staged.json")], () => {
-        keepText(join("skills", bot.id, skill.name, "SKILL.md"), text!);
-        for (const file of changedReferences) keepText(join("skills", bot.id, skill.name, file.path), file.content);
-        const staged = waiting ?? stageSkillWrite(bot.id, {
-          action: "update", targetName: skill.name, source: skill.source,
-          files: [{ path: "SKILL.md", content: skillMd }, ...changedReferences.map((file) => ({ path: file.path, content: withTakoNames(file.content) }))],
-        });
-        if ("error" in staged) throw new Error(staged.error);
-        if (!waiting) keepText(stageRecord(skill.name), `${JSON.stringify({ stageId: staged.id, files: staged.files }, null, 2)}\n`);
-        const applied = applyStagedSkillWrite(bot.id, staged.id, { expectedSha256: staged.sha256, expectedReferencesSha256: staged.referencesSha256 ?? null });
-        if ("error" in applied) {
-          rejectStagedSkillWrite(bot.id, staged.id);
-          throw new Error(applied.error);
-        }
-      });
-    }
-    for (const write of pending) {
-      if (write.action === "create" && write.files.some((file) => renamed(file.content))) report.left.push(`${bot.name}: skill ${write.name} (a new skill waiting for approval has old names)`);
+    for (const write of listStagedSkillWrites(bot.id)) {
+      waiting.add(write.name);
+      if (write.files.some((file) => renamed(file.content))) report.left.push(`${bot.name}: skill ${write.name} (a version waiting for approval has old names)`);
     }
   }
 
-  const library = skillsLibraryRoot(deps.dataDir);
-  guarded("library index", () => {
-    if (readFile("library index", join(library, "index.json")) === null) return;
-    const read = readSkillLibraryIndexState(library);
-    if ("error" in read) throw new Error(read.error);
-    for (const entry of Object.values(read.index)) {
-      guarded(`library skill ${entry.name}`, () => {
-        const file = join(library, "skills", entry.name, "SKILL.md");
-        const onDisk = readFile(`library skill ${entry.name}`, file);
-        const listed = onDisk !== null && sha256(onDisk) === entry.sha256 ? onDisk : null;
-        const original = listed ?? (onDisk === null ? null : earlierCopy(file, entry.sha256, onDisk));
-        if (original === null) {
-          if (renamed(onDisk)) report.left.push(`library skill ${entry.name} (its SKILL.md no longer matches the library index)`);
-          return;
-        }
-        if (!renamed(original)) return;
-        step(`library skill ${entry.name}`, [join(library, "index.json"), file], () => {
-          if (listed === null) writeFileAtomic(file, original, { mode: 0o600 });
-          const updated = updateLibrarySkill({ name: entry.name, instructions: withTakoNames(original), expectSha256: entry.sha256, root: library });
-          if ("error" in updated) throw new Error(updated.error);
-          if ("stale" in updated) throw new Error("it changed while it was read");
-        });
+  for (const skill of appSkills()) {
+    guarded(`skill ${skill.name}`, () => {
+      const text = appSkillText(skill.id);
+      const files = text?.files.filter((file) => renamed(file.content)) ?? [];
+      if (!text || !(renamed(text.skillMd) || files.length)) return;
+      if (skill.origins.length || waiting.has(skill.name)) {
+        report.left.push(`skill ${skill.name} (${skill.origins.length ? "imported" : "an update is waiting for approval"})`);
+        return;
+      }
+      step(`skill ${skill.name}`, [], () => {
+        for (const file of [{ path: "SKILL.md", content: text.skillMd }, ...files]) keepText(join("skills", skill.name, file.path), file.content);
+        const next = replaceAppSkill(skill.id, {
+          skillMd: withTakoNames(text.skillMd), files: text.files.map((file) => ({ ...file, content: withTakoNames(file.content) })),
+        }, { trusted: skill.readRevision === skill.revision });
+        if ("error" in next) throw new Error(next.error);
       });
-    }
-  });
+    });
+  }
 
   const notes = factsIn([...deps.store.bots.map((bot) => botScope(bot.id)), userScope(aboutOwner())], ["live", "history", "quarantine"]).filter((fact) => renamed(fact.text));
   if (notes.length) {

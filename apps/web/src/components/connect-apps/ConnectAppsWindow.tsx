@@ -15,8 +15,7 @@ import { listLogins } from "@/lib/logins";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { useMcpServers } from "@/lib/mcp-servers";
 import { HOSTED_MCP_APPS, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
-import { skillsLibraryEnabled } from "@/lib/feature-flags";
-import type { SkillsLibrarySkillWire } from "../../../../../packages/shared/wire";
+import type { AppSkillWire } from "../../../../../packages/shared/app-skills";
 import { Icon } from "../Icon";
 import { DuskMark } from "../mascot-view";
 import { AppsSection } from "../AppsSection";
@@ -65,7 +64,7 @@ const memory: {
   natives: Record<NativeId, boolean | null>;
   hosted: HostedConnections | null;
   onePassword: OnePasswordStatus | null;
-  skills: SkillsLibrarySkillWire[] | null;
+  skills: AppSkillWire[] | null;
 } = { natives: { x: null, email: null }, hosted: null, onePassword: null, skills: null };
 // a row keeps the place it was first drawn in for the whole session, whichever source answers later
 const rowOrder = new Map<string, number>();
@@ -130,7 +129,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const [natives, setNatives] = useState<Record<NativeId, boolean | null>>(() => memory.natives);
   const [hosted, setHosted] = useState<HostedConnections | null>(() => memory.hosted);
   const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => memory.onePassword);
-  const [skills, setSkills] = useState<SkillsLibrarySkillWire[] | null>(() => memory.skills);
+  const [skills, setSkills] = useState<AppSkillWire[] | null>(() => memory.skills);
   const [waited, setWaited] = useState(false);
   const layout = useRef<Layout | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -168,10 +167,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   useEffect(() => {
     let alive = true;
     listLogins().then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); }).catch(() => { if (alive) setOnePassword(null); });
-    (skillsLibraryEnabled(state.config) ? fetch("/api/skills-library") : Promise.resolve(null))
-      .then(async (response) => (response?.ok ? ((await response.json()) as { skills?: SkillsLibrarySkillWire[] }).skills ?? [] : []))
-      .then((list) => { if (alive) setSkills(list); })
-      .catch(() => { if (alive) setSkills([]); });
+    api("/api/app-skills").then((answer: { skills: AppSkillWire[] }) => { if (alive) setSkills(answer.skills); }).catch(() => { if (alive) setSkills([]); });
     return () => { alive = false; };
   }, []);
 

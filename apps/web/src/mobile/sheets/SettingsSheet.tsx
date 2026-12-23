@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, CalendarClock, Check, FileText, Globe, KeyRound, Lock, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
+import { Bell, BookOpen, CalendarClock, Check, FileText, Globe, KeyRound, Lock, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -23,6 +23,8 @@ import { useAiConsent } from "../consent/AiConsent";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
+import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
+import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
 import { useNativePush } from "../chrome";
 import { closesOnBack, Sheet, SheetStack, StackPage } from "../Sheet";
@@ -69,7 +71,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
 }
 
 type SettingsPage =
-  | "language" | "textSize" | "voice" | "notifications" | "routines" | "connectors" | "vault" | "removeComputer" | "updates" | "whatsNew" | "advanced"
+  | "language" | "textSize" | "voice" | "notifications" | "routines" | "skills" | "connectors" | "vault" | "removeComputer" | "updates" | "whatsNew" | "advanced"
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
@@ -81,7 +83,7 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
 export function shownComputer(connections: readonly MobileConnectionRecord[], activeId: string | null): MobileConnectionRecord | null {
   return connections.find((connection) => connection.id === activeId) ?? null;
 }
-const SETTINGS_PAGES: readonly string[] = ["language", "textSize", "voice", "notifications", "routines", "connectors", "vault", "updates", "whatsNew", "advanced"];
+const SETTINGS_PAGES: readonly string[] = ["language", "textSize", "voice", "notifications", "routines", "skills", "connectors", "vault", "updates", "whatsNew", "advanced"];
 
 /** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
  * system's slide and edge swipe back. Notifications, routines, apps and the vault are the same pages the rest of the
@@ -105,7 +107,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
   const shownPage = nativePush ? (page ?? lastPage.current) : page;
   const pop = useCallback(() => setPage(null), []);
   const stack = useMemo(() => ({ back: pop }), [pop]);
-  const stepsBackOnBack = !nativePush && page !== null;
+  const stepsBackOnBack = !nativePush && page !== null && page !== "skills";
   useEffect(() => {
     if (stepsBackOnBack) return closesOnBack(pop);
   }, [stepsBackOnBack, pop]);
@@ -137,7 +139,8 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "whatsNew" ? <WhatsNewPage onClose={pop} />
     : shownPage === "voice" ? <Sheet open onClose={pop} title={t("settings.voice.title")}><div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}><VoiceInputSettings /></div></Sheet>
     : null;
-  const pageKey = typeof page === "string" ? page : page ? `${page.kind}:${page.place.key}` : null;
+  const skills = <PhoneSettingsPage open={page === "skills"} pageId="skills" onClose={pop}><SkillsSheet /></PhoneSettingsPage>;
+  const pageKey = page === "skills" ? null : typeof page === "string" ? page : page ? `${page.kind}:${page.place.key}` : null;
   const base = <StackPage open title={t("mobile.settings.title")} onClose={onClose}><SettingsList onClose={onClose} push={setPage} placesState={placesState} /></StackPage>;
   if (nativePush) {
     return (
@@ -146,6 +149,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
         <SheetPush open={Boolean(page && shown)} onClose={pop} bare>
           {shown && <SheetStack value={stack}>{shown}</SheetStack>}
         </SheetPush>
+        {skills}
       </Sheet>
     );
   }
@@ -158,6 +162,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
         pageKey={pageKey}
         onBack={pop}
       />
+      {skills}
     </Sheet>
   );
 };
@@ -327,6 +332,7 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
 
       <SettingsSection card title={t("mobile.settings.bots")}>
         <SettingsRow icon={<CalendarClock />} label={t("mobile.settings.routines")} onClick={() => push("routines")} />
+        <SettingsRow icon={<BookOpen />} label={t("settings.section.skills")} onClick={() => push("skills")} />
         <SettingsRow icon={<Plug />} label={t("mobile.settings.connectors")} onClick={() => push("connectors")} />
         <SettingsRow icon={<KeyRound />} label={t("mobile.settings.vault")} onClick={() => push("vault")} />
         <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />

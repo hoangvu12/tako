@@ -23,7 +23,7 @@ export function createAnswerAs(port: number) {
     answer(auth: RequestAuth, call: RouteCall): Promise<RouteAnswer> {
       const ticket = randomBytes(32).toString("base64url");
       tickets.set(ticket, auth);
-      const headers = { host: `127.0.0.1:${port}`, [ACTING_HEADER]: ticket, ...(call.body ? { "content-type": call.body.type } : {}) };
+      const headers = { host: `127.0.0.1:${port}`, [ACTING_HEADER]: ticket, ...(call.body ? { "content-type": call.body.type, "content-length": call.body.bytes.length } : {}) };
       return new Promise<RouteAnswer>((resolve, reject) => {
         const req = request({ host: "127.0.0.1", port, path: call.path, method: call.method, headers }, (res) => {
           const chunks: Buffer[] = [];

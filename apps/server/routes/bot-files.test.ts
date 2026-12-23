@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { BotFilesReport } from "../../../packages/shared/storage-api.ts";
-import { syncImportedSkillLinks } from "../imported-skills.ts";
+import { linkSkills } from "../app-skills/links.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { createBotFilesRoutes } from "./bot-files.ts";
@@ -148,7 +148,7 @@ describe("cleaning up a chat's work folder", () => {
     const skill = join(w.outside, "pdf"), chat = join(w.chats, "pepper", "small");
     file(join(skill, "SKILL.md"), 96 * KB);
     file(join(skill, "scripts", "run.sh"), 4 * KB);
-    syncImportedSkillLinks("pepper", chat, [{ name: "pdf", description: "Reads PDFs.", folder: skill, file: join(skill, "SKILL.md") }]);
+    linkSkills(chat, [{ name: "pdf", folder: skill }]);
     const links = [".claude", ".agents", ".grok"].map((engine) => join(chat, engine, "skills", "pdf"));
     expect(links.map((link) => lstatSync(link).isSymbolicLink())).toEqual([true, true, true]);
     expect(readFileSync(join(links[0]!, "SKILL.md")).length).toBe(96 * KB);

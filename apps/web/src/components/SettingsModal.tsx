@@ -29,6 +29,7 @@ import { ADVANCED_PAGES, SETTINGS_PANES, consumeBotTarget, settingsLocation, use
 import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
+import { SkillsPane } from "./skills/SkillsPane";
 import { StoragePane } from "./storage/StoragePane";
 import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
 import { BOT_SHARING_ENABLED } from "../../../../packages/shared/bot-sharing";
@@ -44,7 +45,7 @@ const REMOTE_SECTIONS: readonly AppSettingsSection[] = ["appearance", "companion
 
 const RAIL_GROUPS: ReadonlyArray<{ id: string; labelKey: LocaleKey; panes: readonly SettingsPane[] }> = [
   { id: "you", labelKey: "settings.rail.you", panes: ["general", "voice"] },
-  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "permissions", "vault", "models", "bots"] },
+  { id: "bots", labelKey: "settings.rail.yourBots", panes: ["computer", "texting", "permissions", "vault", "models", "skills", "bots"] },
   { id: "app", labelKey: "settings.rail.thisApp", panes: ["usage", "storage", "updates", "advanced"] },
 ];
 
@@ -177,10 +178,12 @@ export function SettingsModal() {
   }
   // a bot asked for from its panel: the Bots pane on it, at its row's page
   const [seenBot, setSeenBot] = useState(0);
+  const [skillsBotId, setSkillsBotId] = useState<string>();
   if (botTarget && botTarget.nonce !== seenBot) {
     setSeenBot(botTarget.nonce);
-    chooseBotsScope(scopeOf(botTarget));
-    if (pane === "bots") setSub({ key: paneKey, stack: botPages() });
+    if (botTarget.row === "skills") setSkillsBotId(botTarget.id);
+    else chooseBotsScope(scopeOf(botTarget));
+    if (pane === "bots" || pane === "skills") setSub({ key: paneKey, stack: pane === "bots" ? botPages() : [] });
   }
   useEffect(() => {
     if (botTarget) consumeBotTarget();
@@ -263,6 +266,7 @@ export function SettingsModal() {
       case "permissions": return <PermissionsPane has={has} />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
+      case "skills": return <AdminOnly><SkillsPane botId={skillsBotId} onPickBot={setSkillsBotId} /></AdminOnly>;
       case "bots": return <BotsPane />;
       case "usage": return <UsagePane has={has} />;
       case "storage": return <StoragePane />;

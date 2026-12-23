@@ -1,5 +1,5 @@
-export type MoveKind = "routine" | "call" | "webhook" | "app-event" | "imported-skill" | "library-skill" | "tracked-tasks";
-export type SendKind = "bot" | "skill" | MoveKind;
+export type MoveKind = "routine" | "call" | "webhook" | "app-event" | "tracked-tasks";
+export type SendKind = "bot" | MoveKind;
 
 export interface SendItem {
   key: string;
@@ -42,7 +42,6 @@ export declare const KINDS: readonly SendKind[];
 export declare const EMPTY: "-";
 export declare const itemKey: Readonly<{
   bot(id: string): string;
-  skill(botId: string, name: string): string;
   moved(kind: MoveKind, id: string): string;
 }>;
 export declare function parseSendSummary(value: unknown): SendSummary | null;

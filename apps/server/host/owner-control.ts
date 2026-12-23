@@ -22,6 +22,8 @@ export interface ControlTurn {
   writesInstructions: boolean;
 }
 
+export type ControlledWrite = boolean | "own folders";
+
 const OWNER_RUNS: ReadonlySet<RoutineRunTrigger> = new Set(["schedule", "manual", "startup"]);
 
 export const CONTROL_REFUSALS = {

@@ -17,6 +17,7 @@ import { BringStatus } from "./BringStep";
 import { autoConnects, funnelSteps, nextStep, previousStep, type FunnelStep } from "./funnel";
 import { useFreeWarmup } from "./free-warmup";
 import { FunnelBar, WelcomeStep } from "./FunnelSteps";
+import { SkillsStep, useSkillsHere } from "./SkillsStep";
 import { useWelcomeAi } from "./welcome-ai";
 import { localDesktopPage } from "./WelcomeGate";
 import "../../styles/onboarding.css";
@@ -66,7 +67,9 @@ export function WelcomeFlow({
   const aiFound = useRef(false);
   const resumedPast = useRef(Boolean(saved && saved !== "welcome"));
   if (!resumedPast.current && atNow.current === "welcome") aiFound.current = Boolean(tested && tested.state !== "failed") && !replay;
-  const steps = funnelSteps({ hello: window.duskDesktop?.remoteClient?.active !== true, aiFound: aiFound.current });
+  const { skills, looked } = useSkillsHere();
+  const stepsWith = (found: typeof skills) => funnelSteps({ hello: window.duskDesktop?.remoteClient?.active !== true, aiFound: aiFound.current, skillsFound: found.length > 0 });
+  const steps = stepsWith(skills);
 
   const [at, setAt] = useState<FunnelStep>(() => resumeBeat(steps, saved));
   atNow.current = at;
@@ -142,7 +145,7 @@ export function WelcomeFlow({
     setFrom(direction);
     setAt(step);
   }, [toChat, markFound]);
-  const next = useCallback(() => go(nextStep(steps, at), "next"), [go, steps, at]);
+  const next = async () => go(nextStep(stepsWith(await looked), at), "next");
   const back = previousStep(steps, at);
 
   const placeSheet = usePlaceSetupOpen();
@@ -162,7 +165,7 @@ export function WelcomeFlow({
       if (event.defaultPrevented || overlayOpen) return;
       event.preventDefault();
       if (at === "welcome") return;
-      next();
+      void next();
       return;
     }
     trapTab(event, root.current);
@@ -171,10 +174,13 @@ export function WelcomeFlow({
   let body: ReactNode;
   switch (at) {
     case "welcome":
-      body = <WelcomeStep onStart={next} />;
+      body = <WelcomeStep onStart={() => void next()} />;
       break;
     case "ai":
-      body = <AiStep tested={tested} onNext={next} />;
+      body = <AiStep tested={tested} onNext={() => void next()} />;
+      break;
+    case "skills":
+      body = <SkillsStep skills={skills} botId={(chiefFor(state.bots, maus) ?? maus ?? state.bots.find((bot) => !bot.hidden))?.id} onNext={() => void next()} />;
       break;
   }
 

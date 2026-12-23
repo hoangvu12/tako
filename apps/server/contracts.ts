@@ -200,15 +200,14 @@ export interface SendTurnInput {
   cwd?: string;
   /** The person's Claude Code MCP servers switched on for this bot, by name, as ~/.claude.json writes them. */
   claudeCodeMcp?: Record<string, Record<string, unknown>>;
-  /** Claude Code loads the person's own `~/.claude/skills` from this folder's `.claude/skills` (`--add-dir`). */
-  userSkillsDir?: string;
   /** The person's own Claude Code folder (`~/.claude`): the turn also follows its CLAUDE.md, and its settings.json's hooks,
    * attribution, deny and ask rules and env, never its allow rules or sign-in. */
   claudeUserSetupDir?: string;
   /** The bot's own Claude Code settings: `.claude/settings.json` in its working folder, else in its own folder. A Claude
    * turn in any other folder takes their hooks, plugins, permission rules and env. */
   botSettingsFile?: string;
-  nativeSkillsOff?: string[];
+  /** The skills of the project folder this turn works in; only an `on` one may the engine use by itself. */
+  projectSkills?: readonly { name: string; file: string; on: boolean }[];
   /** Per-call ceiling (ms) for this turn's MCP tools; absent is the driver's default (10 min). */
   mcpCallTimeoutMs?: number;
   /** Times an API-model turn that answers after a failed tool call, without saying what failed, is sent back to fix it
