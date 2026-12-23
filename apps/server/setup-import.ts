@@ -210,8 +210,7 @@ const GUARDED_HOME_FOLDERS = new Set(["desktop", "documents", "downloads", "libr
 const MAX_LINK_HOPS = 16;
 
 interface Places {
-  /** The home folder as given and as it really is, and the folders CODEX_HOME and PI_CODING_AGENT_DIR name: nothing outside them is looked at. */
-  homes: string[];
+  allowedRoots: string[];
   darwin: boolean;
   /** Where the tools keep their logins and history. */
   toolHomes: string[];
@@ -226,17 +225,17 @@ const within = (base: string, path: string) => {
 };
 const samePath = (a: string, b: string) => relative(a, b) === "";
 
-/** Where `path` really is, each link followed one at a time while it stays in the home folder and out of the folders
+/** Where `path` really is, each link followed one at a time while it stays in an allowed root and out of the folders
  * macOS guards; null when a link leads anywhere else, or nothing is there. Nothing outside is ever looked at. */
-function locate(machine: SetupMachine, places: Pick<Places, "homes" | "darwin">, path: string): { path: string; info: Stats } | null {
+function locate(machine: SetupMachine, places: Pick<Places, "allowedRoots" | "darwin">, path: string): { path: string; info: Stats } | null {
   let current = resolve(path);
   for (let hops = 0; hops <= MAX_LINK_HOPS; hops++) {
-    const home = places.homes.find((candidate) => within(candidate, current));
-    if (!home) return null;
-    const parts = relative(home, current).split(/[\\/]/).filter(Boolean);
+    const root = places.allowedRoots.find((candidate) => within(candidate, current));
+    if (!root) return null;
+    const parts = relative(root, current).split(/[\\/]/).filter(Boolean);
     if (places.darwin && parts.length && GUARDED_HOME_FOLDERS.has(parts[0]!.toLowerCase())) return null;
-    let at = home;
-    let info = machine.fs.lstat(home);
+    let at = root;
+    let info = machine.fs.lstat(root);
     let next: string | null = null;
     for (let index = 0; index < parts.length && next === null; index++) {
       at = join(at, parts[index]!);
@@ -257,30 +256,30 @@ function locate(machine: SetupMachine, places: Pick<Places, "homes" | "darwin">,
 function placesFor(machine: SetupMachine): Places {
   const real = machine.fs.realpath(machine.home);
   const spellings = [...new Set([machine.home, ...(real ? [real] : [])])], paths = setupPaths(machine);
-  const homes = [...new Set([...spellings, paths.codexHome, paths.piDir])];
+  const allowedRoots = [...new Set([...spellings, paths.codexHome, paths.piDir])];
   const darwin = machine.platform === "darwin";
   /** A path under the home folder in each of its spellings, and where it really is. */
   const forms = (path: string) => {
     const rel = relative(machine.home, path);
     const spelled = rel.startsWith("..") || isAbsolute(rel) ? [path] : spellings.map((home) => join(home, rel));
-    const found = locate(machine, { homes, darwin }, path);
+    const found = locate(machine, { allowedRoots, darwin }, path);
     return [...new Set([...spelled, ...(found ? [found.path] : [])])];
   };
   const toolHomes = [join(machine.home, ".claude"), paths.codexHome, paths.piDir, join(machine.home, ".gemini"), join(machine.home, ".cursor")].flatMap(forms);
   const roots = new Map<string, string>();
   for (const { root } of paths.skills) {
-    const found = locate(machine, { homes, darwin }, root);
+    const found = locate(machine, { allowedRoots, darwin }, root);
     // A skills folder that is the home folder or a tool's own folder (or holds one) would list their private files.
-    if (!found?.info.isDirectory() || homes.some((home) => within(found.path, home)) || toolHomes.some((tool) => within(found.path, tool))) continue;
+    if (!found?.info.isDirectory() || allowedRoots.some((allowed) => within(found.path, allowed)) || toolHomes.some((tool) => within(found.path, tool))) continue;
     roots.set(root, found.path);
   }
-  return { homes, darwin, toolHomes, roots, skillRoots: [...roots.keys()].flatMap(forms) };
+  return { allowedRoots, darwin, toolHomes, roots, skillRoots: [...roots.keys()].flatMap(forms) };
 }
 
 /** A skill folder must stay a skill folder wherever its link leads: never a skills folder itself, nor a place in a
  * tool's own folder (~/.claude, $CODEX_HOME, Pi's agent folder, ~/.gemini, ~/.cursor) outside its skills. */
 function skillFolderAllowed(places: Places, real: string): boolean {
-  if (places.homes.some((home) => within(real, home)) || places.skillRoots.some((root) => samePath(root, real))) return false;
+  if (places.allowedRoots.some((allowed) => within(real, allowed)) || places.skillRoots.some((root) => samePath(root, real))) return false;
   return !places.toolHomes.some((tool) => within(tool, real)) || places.skillRoots.some((root) => within(root, real));
 }
 
@@ -699,7 +698,7 @@ function memoryKind(text: string): MemoryKind {
 function findMemory(machine: SetupMachine): FoundMemory[] {
   const index = readMemoryIndex();
   const real = machine.fs.realpath(machine.home);
-  const places = { homes: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
+  const places = { allowedRoots: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
   const paths = setupPaths(machine);
   const files = new Map<InstructionsSource, Array<{ text: string; kind: MemoryKind; project: string | null }>>();
   const add = (source: InstructionsSource, path: string, project: string | null) => {
@@ -872,7 +871,7 @@ function readInstructionsIndex(): Record<string, string> {
 function findInstructions(machine: SetupMachine) {
   const index = readInstructionsIndex();
   const real = machine.fs.realpath(machine.home);
-  const places = { homes: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
+  const places = { allowedRoots: [...new Set([machine.home, ...(real ? [real] : [])])], darwin: machine.platform === "darwin" };
   return setupPaths(machine).instructions.flatMap((file) => {
     const found = locate(machine, places, file.path);
     if (!found?.info.isFile() || !/\.md$/i.test(found.path)) return [];

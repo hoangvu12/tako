@@ -125,7 +125,6 @@ export function completeSkillMd(raw: string, nameWithoutOne: string): string | n
 }
 
 function splitFrontmatter(raw: string): { lines: string[]; body: string } | null {
-  // A byte order mark (Notepad, PowerShell) would hide the opening ---.
   const match = raw.replace(/^\uFEFF/, "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   return match && { lines: match[1]!.split(/\r?\n/), body: match[2] ?? "" };
 }
