@@ -16,6 +16,8 @@ export const KEEP_WORDS: ReadonlySet<string> = new Set([
   "English", "Japanese", "German", "French", "Spanish", "Italian", "Portuguese", "Russian", "Polish", "Turkish", "Ukrainian",
   "Vietnamese", "Chinese", "Korean", "Hindi",
   "Halloween",
+  // keys
+  "Ctrl",
 ]);
 
 /** names of more than one word, or words that are only a name in one context */
