@@ -5,9 +5,8 @@ import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
 import { jobFilesSchema } from "../runtime/store.ts";
-import { botApps } from "./persona.ts";
+import { botApps, remoteScope } from "./persona.ts";
 
-export const remoteScope = z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() });
 const modelSelection = z.object({ instanceId: z.string().min(1), model: z.string().min(1) });
 
 export const remoteThreadState = z.enum(["running", "queued", "waiting-on-you", "done", "failed"]);
