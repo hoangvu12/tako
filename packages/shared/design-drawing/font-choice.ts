@@ -81,9 +81,9 @@ function choose({ fontFamily: family, fontWeight: weight, fontStyle: style }: Le
     const sheet = sheetOf(web);
     if (!sheet) return null;
     const found = left.map((char) => slicesOf(sheet).find(([, ranges]) => isIn(ranges, char))?.[0]);
-    const slices = new Set(found.filter((slice) => slice !== undefined));
+    const slices = slicesOf(sheet).map(([slice]) => slice).filter((slice) => found.includes(slice));
     const drawnWeight = sheet.weights === "variable" ? "wght" : weightCssPicks(sheet.weights, weight), drawnStyle = sheet.styles.includes(style) ? style : sheet.styles[0]!;
-    if (slices.size) entries.push(`${fontId(web)}_${sheet.version}_${drawnWeight}-${drawnStyle}:${[...slices].join(",")}`);
+    if (slices.length) entries.push(`${fontId(web)}_${sheet.version}_${drawnWeight}-${drawnStyle}:${slices.join(",")}`);
     const taken = left.filter((_, i) => found[i] !== undefined);
     left = left.filter((_, i) => found[i] === undefined);
     return taken;

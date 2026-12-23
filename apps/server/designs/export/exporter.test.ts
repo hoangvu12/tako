@@ -13,14 +13,13 @@ import { saveIn, type SavedScreen } from "./saving.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dusk-design-export-"));
 const dir = join(root, "designs"), kept = filesFolder(dir, "pepper");
-const exporter = createExporter(dir);
 const RED = [255, 0, 0], WHITE = [255, 255, 255];
 
 beforeAll(() => { mkdirSync(kept, { recursive: true }); });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
 let exports = 0;
-async function exported(design: Design, order: ExportOrder, isWanted = () => true): Promise<{ into: string; made: SavedScreen[] | { problem: string } | null }> {
+async function exported(design: Design, order: ExportOrder, isWanted = () => true, exporter = createExporter(dir)): Promise<{ into: string; made: SavedScreen[] | { problem: string } | null }> {
   const into = join(root, `export-${exports += 1}`);
   mkdirSync(into);
   return { into, made: await saveIn(into, exporter(design, order), isWanted).catch((error: Error) => ({ problem: error.message })) };
@@ -120,9 +119,18 @@ describe("a Design exported as pictures", () => {
     expect(await problemOf({ format: "html", scale: 1, node: title })).toEqual({ problem: expect.stringContaining("HTML is made of whole Screens") });
     expect(await problemOf({ format: "png", scale: 1 }, designOf())).toEqual({ problem: '"Sample" has no Screens yet.' });
 
+    expect(await problemOf({ format: "pdf", scale: 1, node: title })).toEqual({ problem: expect.stringContaining("A PDF is made of whole Screens") });
+
     let screens = 0;
     const { into, made } = await exported(named("One", "Two", "Three"), { format: "jpeg", scale: 1 }, () => (screens += 1) < 3);
     expect(made).toBeNull();
     expect(readdirSync(into)).toEqual(["one.jpg", "two.jpg"]);
+  });
+
+  it("says what to do when there is no browser to print a PDF with, or it doesn't start, and leaves no file of it", async () => {
+    const madeWith = async (browser: string | null) => (await exported(named("One"), { format: "pdf", scale: 1 }, () => true, createExporter(dir, () => browser))).made;
+    expect(await madeWith(null)).toEqual({ problem: expect.stringContaining("Install Google Chrome there") });
+    expect(await madeWith(join(root, "no-such-browser"))).toEqual({ problem: expect.stringContaining("The browser that prints a PDF didn't start.") });
+    expect(readdirSync(join(root, "tmp", "design-exports"))).toEqual([]);
   });
 });

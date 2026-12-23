@@ -106,10 +106,12 @@ MIT License, and Phosphor, Copyright (c) Phosphor Icons, used under the MIT
 License. They are saved as JPEG and WebP with jSquash, Copyright Google Inc. and
 Jamie Sinclair, used under the Apache License 2.0, which contains MozJPEG and
 libwebp, used under their BSD-style licenses. This software is based in part on
-the work of the Independent JPEG Group. The full license texts, with those of
-the libraries inside the WebAssembly files, are in third_party/canvaskit,
-third_party/taffy, third_party/design-fonts, third_party/design-icons and
-third_party/image-encoders (server/designs/licenses in a package).
+the work of the Independent JPEG Group. In SVG exports their letters are
+outlines read with fontkit, Copyright (c) 2014-present Devon Govett, used under
+the MIT License. The full license texts, with those of the libraries inside the
+WebAssembly files, are in third_party/canvaskit, third_party/taffy,
+third_party/design-fonts, third_party/design-icons, third_party/image-encoders
+and third_party/fontkit (server/designs/licenses in a package).
 
 The iOS companion app bundles a prebuilt WebRTC library for Live calls
 (stasel/WebRTC), built from the WebRTC project, Copyright (c) 2011, The WebRTC

@@ -8,7 +8,7 @@ import { LOGO, PHOTO } from "../../../../packages/shared/design-drawing/testing/
 import { writeSampleFiles } from "../../../../packages/shared/design-drawing/testing/sample-files.ts";
 import { ALLOWED_DIFFERENCES, designOf, SAMPLES, type SampleNode } from "../../../../packages/shared/design-drawing/testing/samples.ts";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../scripts/testing/headless-chrome.ts";
-import { decodePng, encodePng } from "../../../../scripts/testing/png.ts";
+import { decodePng, encodePng, shareOfMisplacedPixels } from "../../../../scripts/testing/png.ts";
 import { filesFolder, svgItWasDrawnFrom } from "../kept-files.ts";
 import { createExporter } from "./exporter.ts";
 import { saveIn, type SavedScreen } from "./saving.ts";
@@ -34,7 +34,6 @@ const HABITS = designOf({ name: "Today", width: 390, flexDirection: "column", ga
   { name: "Harbour at dawn", src: PHOTO, height: 90, objectFit: "cover" },
 ] });
 
-const COLOR_SLACK = 32;
 const POINTS_PER_PIXEL = 72 / 96;
 const RED_AND_BLUE = `<rect width="10" height="10" fill="#ff0000"/><rect x="10" width="10" height="10" fill="#0000ff"/>`;
 const [LOGO_FROM_SVG, LOGO_WITH_LETTERS] = ["img_00000000000000c3_20x10.png", "img_00000000000000d4_20x10.png"];
@@ -44,19 +43,6 @@ function writeImagesFromSvgs(folder: string): void {
     writeFileSync(join(folder, file), encodePng(2048, 1024, (x) => (x < 1024 ? [255, 0, 0] : [0, 0, 255])));
     writeFileSync(join(folder, svgItWasDrawnFrom(file)), `<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">${RED_AND_BLUE}${letters}</svg>`);
   }
-}
-
-function shareOfMisplacedPixels(a: Buffer, b: Buffer): number {
-  const [one, other] = [decodePng(a), decodePng(b)], { width, height } = one;
-  if (other.width !== width || other.height !== height) return 1;
-  const colours = Array.from({ length: width * height }, (_, at) => other.pixel(at % width, Math.floor(at / width)));
-  let count = 0;
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const around = [y - 1, y, y + 1].flatMap((v) => [x - 1, x, x + 1].filter((u) => u >= 0 && u < width && v >= 0 && v < height).map((u) => colours[v * width + u]!));
-    const fits = one.pixel(x, y).every((colour, part) => colour >= Math.min(...around.map((near) => near[part]!)) - COLOR_SLACK && colour <= Math.max(...around.map((near) => near[part]!)) + COLOR_SLACK);
-    if (!fits) count += 1;
-  }
-  return count / (width * height);
 }
 
 describe.skipIf(!enabled)("a Design exported as web pages", () => {
@@ -99,7 +85,7 @@ describe.skipIf(!enabled)("a Design exported as web pages", () => {
     for (const [i, { url, w, h }] of pictures.entries()) {
       writeFileSync(onWhite, `<body style="margin: 0"><img src="${url}" style="display: block">`);
       const picture = await open(pathToFileURL(onWhite).href, w!, h!);
-      shares.push(shareOfMisplacedPixels(picture, await open(pages[i]!.url, w!, h!)));
+      shares.push(shareOfMisplacedPixels(decodePng(picture), decodePng(await open(pages[i]!.url, w!, h!))));
     }
     return shares;
   }

@@ -18,7 +18,7 @@ import { gateChromeSettings } from "./browser/egress/gate.ts";
 import { missingLibraries } from "./browser/chrome/host-setup.ts";
 import { installChromeForTesting } from "./browser/chrome/install.ts";
 import { commandOnPath, hostLibraryInstall, installChromeLibraries, type LibraryInstallDeps } from "./browser/chrome/linux-libraries.ts";
-import { chromeHost, legacyBrowserFound, resolveChromePlan, type ChromeHost } from "./browser/chrome/resolve.ts";
+import { anyChrome, chromeHost, legacyBrowserFound, resolveChromePlan, type ChromeHost } from "./browser/chrome/resolve.ts";
 import {
   AGENT_BROWSER_VERSION,
   agentBrowserReleaseUrl,
@@ -404,6 +404,13 @@ export function browserPartPending(env: NodeJS.ProcessEnv = process.env): boolea
 
 function completePackage(bundle: NonNullable<ReturnType<typeof packagedBrowser>>, exists: (p: string) => boolean) {
   return [bundle.manifest, bundle.engine, bundle.chrome, bundle.licenses].every(exists);
+}
+
+export function browserForOwnPages(dataDir: string): string | null {
+  const bundle = packagedBrowser({});
+  if (bundle && completePackage(bundle, existsSync)) return bundle.chrome;
+  const host = chromeHost({ dataDir }), plan = resolveChromePlan(host, { managed: true });
+  return plan.kind === "chrome" ? plan.chrome.path : anyChrome(host);
 }
 
 export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): string | null {

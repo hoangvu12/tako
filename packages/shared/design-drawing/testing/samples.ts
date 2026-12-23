@@ -22,8 +22,9 @@ export function withFonts(design: Design): Design {
 
 export function designOf(...screens: SampleNode[]): Design {
   const nodes: Record<string, DesignNode> = {};
+  let made = 0;
   const add = ({ children, ...node }: SampleNode): string => {
-    const id = `n${Object.keys(nodes).length + 1}`;
+    const id = `n${++made}`;
     nodes[id] = { id, type: typeOf(node), ...node } as DesignNode;
     if (children) nodes[id]!.children = children.map(add);
     return id;
@@ -219,7 +220,8 @@ export const SAMPLES: Record<string, Design> = {
   ...Object.fromEntries(Object.entries(MEDIA_SAMPLES).map(([name, screen]) => [name, designOf(screen)])),
 };
 
-export const ALLOWED_DIFFERENCES: Record<"betweenDrawings" | "fromAWebPage", Record<string, number>> = {
+export const ALLOWED_DIFFERENCES: Record<"betweenDrawings" | "fromAWebPage" | "fromAnSvg", Record<string, number>> = {
   betweenDrawings: { borders: 0.003, dashes: 0.004 },
   fromAWebPage: { lettering: 0.001, spans: 0.001, placedMedia: 0.001, italics: 0.0002 },
+  fromAnSvg: { texts: 0.0015, letters: 0.001, lettering: 0.001, lines: 0.0015, asWideAsWords: 0.002, canvas: 0.001 },
 };

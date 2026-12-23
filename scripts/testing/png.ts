@@ -85,3 +85,18 @@ export function zoomedCrop(file: Buffer, crop: { x: number; y: number; width: nu
   const picture = decodePng(file);
   return encodePng(crop.width * zoom, crop.height * zoom, (x, y) => picture.pixel(crop.x + Math.floor(x / zoom), crop.y + Math.floor(y / zoom)));
 }
+
+const COLOUR_SLACK = 32;
+
+export function shareOfMisplacedPixels(one: DecodedPng, other: DecodedPng): number {
+  if (Math.abs(other.width - one.width) > 1 || Math.abs(other.height - one.height) > 1) return 1;
+  const width = Math.min(one.width, other.width), height = Math.min(one.height, other.height);
+  const colours = Array.from({ length: width * height }, (_, at) => other.pixel(at % width, Math.floor(at / width)));
+  let count = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const around = [y - 1, y, y + 1].flatMap((v) => [x - 1, x, x + 1].filter((u) => u >= 0 && u < width && v >= 0 && v < height).map((u) => colours[v * width + u]!));
+    const fits = one.pixel(x, y).every((colour, part) => colour >= Math.min(...around.map((near) => near[part]!)) - COLOUR_SLACK && colour <= Math.max(...around.map((near) => near[part]!)) + COLOUR_SLACK);
+    if (!fits) count += 1;
+  }
+  return count / (width * height);
+}

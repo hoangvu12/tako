@@ -23,9 +23,19 @@ writeFileSync(join(root, "apps/server/designs/font-names.json"), `${JSON.stringi
 const LAST = 0x1ffff;
 const CK = await createRequire(import.meta.url)(installed("canvaskit-wasm/bin/canvaskit.js"))({ locateFile: () => installed("canvaskit-wasm/bin/canvaskit.wasm") });
 
+const SLICE = /^(@fontsource-variable\/(geist(?:-mono)?))\/files\/\2-(.+)-wght-\w+\.woff2$/;
+
+function lettersFor(file) {
+  const [, from, , slice] = SLICE.exec(file) ?? [];
+  if (!from) return () => true;
+  const ranges = JSON.parse(readFileSync(installed(`${from}/unicode.json`), "utf8"))[slice].split(",").map((range) => range.slice(2).split("-").map((hex) => parseInt(hex, 16)));
+  return (code) => ranges.some(([first, last = first]) => code >= first && code <= last);
+}
+
 function coverageOf(file) {
+  const isForThisFile = lettersFor(file);
   const typeface = CK.Typeface.MakeFreeTypeFaceFromData(Uint8Array.from(readFileSync(installed(file))).buffer);
-  const has = (code) => (code < 0xd800 || code > 0xdfff) && typeface.getGlyphIDs(String.fromCodePoint(code))[0] !== 0;
+  const has = (code) => isForThisFile(code) && (code < 0xd800 || code > 0xdfff) && typeface.getGlyphIDs(String.fromCodePoint(code))[0] !== 0;
   const ranges = [];
   for (let code = 0x20; code <= LAST; code++) {
     if (!has(code)) continue;

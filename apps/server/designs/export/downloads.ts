@@ -6,6 +6,7 @@ import type { DesignExport } from "../../../../packages/shared/design/export.ts"
 import type { Exporter, ExportOrder } from "./exporter.ts";
 import { fileName } from "./names.ts";
 import { saveIn } from "./saving.ts";
+import { picturesNote } from "./svg-note.ts";
 import type { ZipEntry } from "./zip-stream.ts";
 
 const KEPT_AFTER_THE_END_MS = 15 * 60_000;
@@ -36,10 +37,10 @@ export function createDownloads(exporter: Exporter, dir: string) {
     const forgetLater = () => void setTimeout(() => (download.beingSent ? forgetLater() : forget()), KEPT_AFTER_THE_END_MS).unref();
     try {
       await leftoversGone;
-      const isAllThere = await saveIn(folder, exporter(design, order), () => !download.cancelled, (done) => { download.shown = { ...download.shown, done }; });
-      if (!isAllThere) return forget();
+      const saved = await saveIn(folder, exporter(design, order), () => !download.cancelled, (done) => { download.shown = { ...download.shown, done }; });
+      if (!saved) return forget();
       download.files = await allFilesIn(folder);
-      download.shown = { id, done: of, of, state: "ready", file: download.files.length === 1 ? download.files[0]!.name : `${fileName(design.name, "design")}.zip` };
+      download.shown = { id, done: of, of, state: "ready", file: download.files.length === 1 ? download.files[0]!.name : `${fileName(design.name, "design")}.zip`, picturesNote: picturesNote(saved) };
     } catch (error) {
       download.shown = { ...download.shown, state: "failed", error: (error as Error).message };
     }

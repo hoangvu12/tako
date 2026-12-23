@@ -9,7 +9,7 @@ const PNG_WIDTH_AT = 16;
 interface PageImage { bytes?: Buffer | string; extension: string; pixelsAcross?: number }
 
 /** Scales like a bitmap: a browser fits the drawing of a bare SVG into its box, and gives one without a size its own. */
-const sized = (svg: string, { w, h }: { w: number; h: number }) =>
+export const sized = (svg: string, { w, h }: { w: number; h: number }) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">\n${svg.slice(svg.search(/<svg[\s>]/i))}\n</svg>\n`;
 
 export async function pageImage(kept: string, file: string): Promise<PageImage> {

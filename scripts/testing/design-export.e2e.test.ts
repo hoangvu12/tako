@@ -26,6 +26,9 @@ function withAScreenTooWideForWebp(design: Design): Design {
   return { ...design, screens: ["today"], nodes: { ...design.nodes, today: { ...design.nodes.today!, width: 17_000 } } };
 }
 
+const onAConicGradient = (design: Design): Design =>
+  ({ ...design, screens: ["today"], nodes: { ...design.nodes, today: { ...design.nodes.today!, background: "conic-gradient(#f7f5f0, #f3a712, #f7f5f0)" } } });
+
 describe.skipIf(!enabled)("exporting from the Canvas", () => {
   let app: DesignsApp;
   let downloads: string;
@@ -59,16 +62,19 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
     await app.click("[data-pressed-next]");
     await app.settled();
   };
+  const choose = async (row: string, option: string) => {
+    await app.click(`${MENU} [role=combobox][aria-label="${row}"]`);
+    await app.until(`document.querySelector("[role=option]")`, row);
+    await app.settled();
+    await press("[role=option]", option);
+  };
   const says = (words: string) => app.until(`document.querySelector('${MENU}')?.innerText.includes(${JSON.stringify(words)})`, words);
   const progress = async () => Number(/Exporting (\d+) of/.exec(await app.evaluate(`document.querySelector('${MENU}').innerText`))?.[1]);
   const isOpen = (selector: string) => app.evaluate(`Boolean(document.querySelector('${selector}:not([aria-hidden=true])'))`) as Promise<boolean>;
 
   it("saves the chosen Screen in the chosen format and size, and Escape closes the menu before the Canvas", async () => {
     await openMenuOf((design) => design);
-    await app.click(`${MENU} [role=combobox]`);
-    await app.until(`document.querySelector("[role=option]")`, "the Screens");
-    await app.settled();
-    await press("[role=option]", "Trip");
+    await choose("Screens", "Trip");
     await press(`${MENU} [role=radio]`, "2×");
     await app.click(ACTION);
     await says("Exported");
@@ -104,14 +110,22 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
     expect(existsSync(join(downloads, "Weekend trips.zip"))).toBe(false);
   }, 180_000);
 
+  it("says in the menu what in an SVG is a picture", async () => {
+    await openMenuOf(onAConicGradient);
+    await choose("Format", "SVG");
+    await app.click(ACTION);
+    await says("Conic gradients are pictures inside today.svg, not shapes.");
+    await expect.poll(() => readdirSync(downloads)).toContain("today.svg");
+  });
+
   it("says in the menu why an export failed, and can try again with another choice", async () => {
     await openMenuOf(withAScreenTooWideForWebp);
-    await press(`${MENU} [role=radio]`, "WebP");
+    await choose("Format", "WebP");
     await app.click(ACTION);
     await says("too large");
     await press(`${MENU} button`, "Try again");
     await says("too large");
-    await press(`${MENU} [role=radio]`, "JPEG");
+    await choose("Format", "JPEG");
     await press(`${MENU} button`, "Export");
     await says("Exported");
     await expect.poll(() => readdirSync(downloads)).toContain("today.jpg");

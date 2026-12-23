@@ -65,6 +65,8 @@ const PAGE = new Set([
   "Page.setInterceptFileChooserDialog",
   "Page.handleJavaScriptDialog",
   "Page.captureScreenshot",
+  "Page.printToPDF",
+  "IO.read",
   "Page.getLayoutMetrics",
   "Page.startScreencast",
   "Page.stopScreencast",

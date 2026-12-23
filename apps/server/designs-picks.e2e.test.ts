@@ -51,7 +51,7 @@ async function turn(bot: Bot, steps: Step[], text = "Draw it.", more: Record<str
 }
 
 async function whileWorking(bot: Bot, meanwhile: () => Promise<void>, steps: Step[] = []): Promise<void> {
-  const [readyFile, gateFile] = ["ready", "gate"].map((end) => join(server.dataDir, `${bot.id}.${end}`)) as [string, string];
+  const [readyFile, gateFile] = ["ready", "gate"].map((end) => join(server.dataDir, `${randomUUID()}.${end}`)) as [string, string];
   const before = turnsOf(bot).length;
   plan(bot, steps, { readyFile, gateFile });
   await say(bot, "Keep going.");
