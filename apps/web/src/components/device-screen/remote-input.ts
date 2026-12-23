@@ -54,9 +54,7 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
     if (move) send({ move });
   }, { signal });
   picture.addEventListener("pointerdown", (event) => {
-    const point = at(event);
-    if (!point) return;
-    event.preventDefault();
+    if (!at(event)) return;
     typingField.focus({ preventScroll: true });
     picture.setPointerCapture(event.pointerId);
   }, { signal });

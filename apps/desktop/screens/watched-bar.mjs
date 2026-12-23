@@ -20,6 +20,7 @@ export async function showWatchedBar({ displayId, onStop }) {
   win.setAlwaysOnTop(true, "screen-saver");
   win.webContents.ipc.on("stop", onStop);
   win.webContents.ipc.on("size", (_event, next) => {
+    if (win.isDestroyed()) return;
     width = next;
     place();
     win.showInactive();
