@@ -369,7 +369,7 @@ const appConfigSchema = z.object({
    * account's name and avatar last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText, accountFace: accountFaceSchema.nullable().optional() }).optional(),
   /** UI language override (BCP-47, lowercase), absent follows the system; what a paired phone calls this computer, "" for the default. */
-  language: optionalText, computerName: z.string().trim().max(63).optional(), talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
+  language: optionalText, talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
   mcp: mcpConfigSchema.optional(),
   context: z.object(replaySettings).optional(),
   memory: z.object({
@@ -426,7 +426,7 @@ export interface AppConfig extends HelperConfig {
     phone?: "ios" | "android";
   };
   mcpServers?: Record<string, unknown>;
-  language?: string; computerName?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** What a voice call says while a bot works; absent is human. */ spokenProgress?: SpokenProgress; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
+  language?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** What a voice call says while a bot works; absent is human. */ spokenProgress?: SpokenProgress; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
   xai?: { key?: string; url?: string };
   mistral?: { key?: string };
   cerebras?: { key?: string }; treg?: { key?: string };
@@ -867,7 +867,7 @@ export function saveConfig(
     disk[key] = merged;
   }
   if (checkedPatch.vps !== undefined) disk.vps = { ...mergeVpsConfig(normalizeVpsConfig(disk.vps), checkedPatch.vps) };
-  for (const key of ["language", "computerName", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
+  for (const key of ["language", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
   if (checkedPatch.customDomain !== undefined) disk.customDomain = checkedPatch.customDomain;
   // Replace the section so clearing a backup cannot revive the old selection.
   if (checkedPatch.automaticRecovery !== undefined) disk.automaticRecovery = checkedPatch.automaticRecovery;

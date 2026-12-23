@@ -398,7 +398,7 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "computerName" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -476,7 +476,6 @@ export interface AppState {
   notifications: NotificationLogEntry[];
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
-  appSettingsPhonePairing: number;
   /** Counts requests to open Settings: Settings moves between its panes locally and still follows the next request. */
   appSettingsRequest: number;
   shortcutsOpen: boolean;
@@ -677,7 +676,7 @@ export type Action =
   | { type: "focusMessageConsumed"; nonce: number }
   | { type: "unreadDividerDone"; threadId: string }
   | { type: "chatBackInFront"; threadId: string; away: boolean }
-  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; phonePairing?: boolean }
+  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection }
   | { type: "toggleShortcuts"; open?: boolean }
   | { type: "toggleWelcome"; open?: boolean }
   | {
@@ -1341,7 +1340,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         // Settings is a modal over the window: whatever side panel was open stays open under it, as in Grok Bot.
         appSettingsOpen: open,
         appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
-        appSettingsPhonePairing: action.phonePairing && open ? state.appSettingsPhonePairing + 1 : 0,
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
         pluginsOpen: open ? false : state.pluginsOpen,
       };
@@ -1625,7 +1623,6 @@ export const initialState: AppState = {
   notifications: [],
   appSettingsOpen: false,
   appSettingsSection: "general",
-  appSettingsPhonePairing: 0,
   appSettingsRequest: 0,
   shortcutsOpen: false,
   welcomeOpen: false,

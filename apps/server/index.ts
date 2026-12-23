@@ -8837,7 +8837,7 @@ const computerEgress = createComputerEgress({ enabled: () => cfg.vps?.routeThrou
   docker: () => (isThisServerVps(vpsSshAlias(cfg)) ? (args, timeoutMs) => vps.defaultRunner(args, { timeoutMs }) : null) });
 ROUTES.push(createComputerEgressRoutes({ egress: computerEgress, setEnabled: (enabled) => { saveConfig({ vps: { routeThroughComputer: enabled } }); Object.assign(cfg, loadConfig()); },
   setBlockedSites: (enabled) => { saveConfig({ vps: { routeBlockedSites: enabled } }); Object.assign(cfg, loadConfig()); } }));
-const mobileLink = createMobileLink({ dataDir: DATA_DIR, sessions, workspace: () => ({ name: cfg.computerName || environmentDescriptor({ environmentId: ENVIRONMENT_ID, desktopManaged: DESKTOP_MANAGED }).label, environmentId: ENVIRONMENT_ID, kind: DESKTOP_MANAGED ? "mac" : "server" }), publicOrigin: () => (publicUrl()?.startsWith("https://") ? publicUrl() : null), companion: desktopPort && DESKTOP_MANAGED ? () => companionEndpoints.request() : undefined, isRead: (id) => recentNotificationLog(200).some((entry) => entry.id === id && entry.read), unreadCount: () => recentNotificationLog(200).filter((entry) => !entry.read && !entry.forPerson).length, pushLog: phonePushLog }); ROUTES.push(async (ctx) => ((await mobileLink.route(ctx)) ? undefined : PASS))
+const mobileLink = createMobileLink({ dataDir: DATA_DIR, sessions, workspace: () => ({ name: deviceLink.name, environmentId: ENVIRONMENT_ID, kind: DESKTOP_MANAGED ? "mac" : "server" }), publicOrigin: () => (publicUrl()?.startsWith("https://") ? publicUrl() : null), companion: desktopPort && DESKTOP_MANAGED ? () => companionEndpoints.request() : undefined, isRead: (id) => recentNotificationLog(200).some((entry) => entry.id === id && entry.read), unreadCount: () => recentNotificationLog(200).filter((entry) => !entry.read && !entry.forPerson).length, pushLog: phonePushLog }); ROUTES.push(async (ctx) => ((await mobileLink.route(ctx)) ? undefined : PASS))
 let webhookIngress: WebhookIngress | null = null;
 let webhookIngressError: string | null = null;
 try {
@@ -9568,7 +9568,7 @@ function configStatus() {
       ...(cfg.profile?.accountName ? { accountName: cfg.profile.accountName } : {}), ...(cfg.profile?.accountFace ? { accountFace: cfg.profile.accountFace } : {}) },
     offersThisComputer: thisComputerHere(),
     ...(winuseRunsThisComputer({ driverGranted: desktopComputer.driverWorkingOrStarting() }) ? { thisComputerWinuse: { installed: Boolean(winuseExe()) } } : {}),
-    language: appLanguage() ?? "", computerName: cfg.computerName ?? "", talkingStyle: talkingStyleOf(cfg.talkingStyle), spokenProgress: spokenProgressOf(cfg.spokenProgress), voiceInput: cfg.voiceInput ?? null,
+    language: appLanguage() ?? "", computerName: deviceLink.name, talkingStyle: talkingStyleOf(cfg.talkingStyle), spokenProgress: spokenProgressOf(cfg.spokenProgress), voiceInput: cfg.voiceInput ?? null,
     mcp: { callTimeoutMinutes: mcpCallTimeoutMinutes(cfg) },
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },
     cacheKeepWarm: cacheKeepWarmSettings(cfg),
@@ -10386,7 +10386,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           createdAt: paired.session.createdAt,
           lastSeenAt: paired.session.lastSeenAt,
         },
-        serverName: cfg.computerName || environmentDescriptor({ environmentId: ENVIRONMENT_ID, desktopManaged: DESKTOP_MANAGED }).label,
+        serverName: deviceLink.name,
       });
     }
     if (answerMobilePreflight(req, res, url) || await mobileLink.publicRoute(req, res, path, method, json, readBody)) return; const ticketAuth = answerAs.redeemTicket(req); const gate = ticketAuth ? { auth: ticketAuth, status: 401 as const, error: "" } : resolveHttpRequestAuth(req, res, {
@@ -10481,7 +10481,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       const base = publicUrl() ?? (auth.kind === "session" && origin ? origin : null);
       const code = formatPairingCode(opened.code);
       // `inviteUrl` is the custom scheme the native companion scanners accept; they cannot take a typed code.
-      const serverName = cfg.computerName || environmentDescriptor({ environmentId: ENVIRONMENT_ID, desktopManaged: DESKTOP_MANAGED }).label;
+      const serverName = deviceLink.name;
       const invite = base ? phonePairingLink({ address: base, token: opened.credential, name: serverName }) : null;
       return json(res, 200, {
         id: opened.id,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { t } from "@/lib/i18n";
 import {
   PhoneSetupFlowView,
@@ -6,22 +6,16 @@ import {
   type CompanionState,
   usePhoneSetupController,
 } from "./PhoneSetupFlow";
-import { revealPhonePairing } from "../lib/phone-pairing";
 import { ConnectionDetail } from "./ConnectionDetail";
-import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
+import { MobilePairingCard } from "./MobilePairingCard";
+import { SettingRow, SettingsRows, Switch } from "./SettingsPrimitives";
 import { NavRow, NoteRow, useSubPage } from "./ListRows";
 import { PHONE_ADVANCED_PAGE } from "./settings-page-ids";
 import { SlidersHorizontal } from "../icons";
 
-export interface CompanionPanelStatus {
-  label: string;
-  good: boolean;
-}
-
 export interface TailscalePairingStatus {
   kind: "unchecked" | "unavailable" | "magicdns" | "ready" | "error";
   title: string;
-  detail: string;
 }
 
 export function deriveTailscalePairingStatus(
@@ -32,28 +26,24 @@ export function deriveTailscalePairingStatus(
     return {
       kind: "error",
       title: t("remote.status.attention"),
-      detail: state.error,
     };
   }
   if (routeAvailable && state.tailnetName) {
     return {
       kind: "ready",
       title: t("remote.tailscale.ready", { name: state.tailnetName }),
-      detail: t("remote.tailscale.readyDetail"),
     };
   }
   if (state.tailscale) {
     return {
       kind: "magicdns",
       title: t("remote.tailscale.magicDns"),
-      detail: t("remote.tailscale.magicDnsDetail"),
     };
   }
   if (state.enabled) {
     return {
       kind: "unavailable",
       title: t("remote.tailscale.notConnected"),
-      detail: t("remote.tailscale.notConnectedDetail"),
     };
   }
   return {
@@ -63,51 +53,21 @@ export function deriveTailscalePairingStatus(
   };
 }
 
-export function deriveCompanionPanelStatus(
-  state: Pick<CompanionState, "enabled" | "devices" | "error">,
-): CompanionPanelStatus | null {
-  if (state.error) return { label: t("remote.status.attention"), good: false };
-  if (!state.enabled) return { label: t("remote.status.off"), good: false };
-  const pairedCount = state.devices.length;
-  if (!pairedCount) return null;
-  return {
-    label: `${pairedCount} ${pairedCount === 1 ? "device" : "devices"} paired`,
-    good: true,
-  };
-}
-
-export const relative = (at: number) => {
-  const seconds = Math.round((Date.now() - at) / 1000);
-  if (seconds < 90) return t("remote.time.justNow");
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return t("remote.time.minutes", { count: minutes });
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return t("remote.time.hours", { count: hours });
-  return t("remote.time.days", { count: Math.round(hours / 24) });
-};
-
-export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }) {
+export function CompanionSection() {
   const c = usePhoneSetupController();
   const state = c.state;
   const pairingFlow = useRef<HTMLDivElement>(null);
-  const revealed = useRef(0);
-  const loaded = Boolean(state);
   const sub = useSubPage();
   const advancedPage = sub.at === PHONE_ADVANCED_PAGE;
-  useEffect(() => {
-    if (!focusRequest) revealed.current = 0;
-    else if (revealed.current !== focusRequest && revealPhonePairing(pairingFlow.current)) revealed.current = focusRequest;
-  }, [focusRequest, loaded]);
-
-  if (!companionBridge()) return null;
-
+  const phones = (
+    <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard remote={false} thisComputer={c} /></div>
+  );
   const advancedRow = (
     <SettingsRows>
       <NavRow data-panel-page={PHONE_ADVANCED_PAGE} icon={SlidersHorizontal} title={t("settings.w6.phone.advanced")} onClick={() => sub.open(PHONE_ADVANCED_PAGE, t("settings.w6.phone.advanced"))} />
     </SettingsRows>
   );
-  // while the computer's own link loads, the page is already the one it settles into: no row comes and goes above Advanced
-  if (!state) return advancedPage ? null : advancedRow;
+  if (!state) return <>{phones}{!advancedPage && advancedRow}</>;
 
   const tailscaleStatus = deriveTailscalePairingStatus(state, c.tailscaleAvailable);
   const localRoutes = [
@@ -128,7 +88,8 @@ export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }
   // the connection's own page: Pair over Tailscale or Wi-Fi draws the pairing flow here, above the rows, and goes to it
   if (advancedPage) {
     return (
-      <div className="flex flex-col gap-5">
+      <>
+        {phones}
         {(c.localFallback || c.tailscaleFallback) && (
           <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
             <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
@@ -176,56 +137,21 @@ export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }
           {localRoutes.map((route) => <ConnectionDetail key={`${route.label}:${route.value}`} {...route} />)}
           {problem && <NoteRow tone="danger">{problem}</NoteRow>}
         </SettingsRows>
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <>
+      {phones}
       {c.phase !== "intro" && (
         <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
           <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
         </div>
       )}
 
-      {state.devices.length > 0 && (
-        <SettingsGroup label={t("remote.devices.title")} block="paired-devices">
-          {state.devices.map((device) => (
-            <SettingsRows key={device.id}>
-              <SettingRow icon="device-mobile" title={device.name} subtitle={t("remote.devices.lastSeen", { when: relative(device.lastSeenAt) })}>
-                <button
-                  type="button"
-                  disabled={c.busy}
-                  onClick={() => void c.act((companion) => companion.revoke(device.id))}
-                  aria-label={t("remote.devices.remove", { name: device.name })}
-                  className="ui-button"
-                >
-                  {t("settings.w6.phone.remove")}
-                </button>
-              </SettingRow>
-              <SettingRow icon="laptop" title={t("settings.w6.phone.computerView")}>
-                <Switch
-                  checked={device.cloudDesktopAccess}
-                  aria-label={t("remote.devices.viewAria", { name: device.name })}
-                  disabled={c.busy}
-                  onClick={() => void c.act((companion) => companion.cloudDesktop(device.id, !device.cloudDesktopAccess))}
-                />
-              </SettingRow>
-              <SettingRow icon="globe" title={t("settings.w6.phone.browserControl")}>
-                <Switch
-                  checked={device.browserControlAccess === true}
-                  aria-label={t("remote.devices.browserAria", { name: device.name })}
-                  disabled={c.busy}
-                  onClick={() => void c.act((companion) => companion.browserControl(device.id, !device.browserControlAccess))}
-                />
-              </SettingRow>
-            </SettingsRows>
-          ))}
-        </SettingsGroup>
-      )}
-
-
+      {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{c.error}</p>}
       {advancedRow}
-    </div>
+    </>
   );
 }

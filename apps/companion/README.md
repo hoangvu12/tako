@@ -122,12 +122,10 @@ it is switched on, so the opt-in is never implicit.
 | `DUSK_CONTROL_PORT` | `8811` | the pairing page, loopback only, behind a per-launch token |
 | `DUSK_CONTROL_TOKEN` | random | that token (43 base64url characters), for a script that starts the sidecar; the desktop app ignores it |
 | `DUSK_COMPANION_DIR` | `~/.duskbot-companion` | paired devices live here |
-| `DUSK_COMPANION_NAME` | your name, from the harness | what the phone calls this computer |
+| `DUSK_COMPANION_NAME` | the computer's name, from the harness | what the phone calls this computer |
 
 `DUSK_COMPANION_NAME` overrides a name the sidecar otherwise asks the harness
-for: the computer name set in Settings → Remote access, else the profile from
-onboarding, as *"Ada's computer"*. It falls back to `dusk bot` when neither
-is set. The sidecar asks again every 30 seconds; a changed name withdraws the
+for: the computer's name in Settings → Computer → Devices. The sidecar asks again every 30 seconds; a changed name withdraws the
 old Bonjour record (a goodbye) before advertising the new one, so the phone
 does not see two computers.
 

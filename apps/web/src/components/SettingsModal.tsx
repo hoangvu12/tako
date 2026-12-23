@@ -9,11 +9,11 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { REDUCED, SHEET_EXIT, sheetLeave, WIPE } from "@/lib/motion-presets";
 import { MotionDiv, useMotionReduced } from "./ui/SheetMotion";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { currentPhonePairingTarget } from "@/lib/phone-pairing";
 import { phoneAppEnabled } from "@/lib/feature-flags";
 import { AdminOnly } from "./AdminOnly";
 import { KeysPage } from "./keys/KeysPage";
 import { useKeyFocus } from "./keys/key-focus";
+import { companionBridge } from "@/lib/companion-bridge";
 import { CompanionSection } from "./CompanionSection";
 import { ServerPairingCard } from "./ServerPairingCard";
 import { MobilePairingCard } from "./MobilePairingCard";
@@ -237,15 +237,11 @@ export function SettingsModal() {
     };
   }, [dispatch]);
 
-  const phoneFocus = state.appSettingsPhonePairing;
-  const computerPairs = currentPhonePairingTarget() === "computer";
   const remoteAccess: RemoteAccessCards = {
     client: remoteActive ? <RemoteComputerSection /> : null,
     // Security: the server decides who may pair (an owner or admin session), not this gate.
-    pairing: <MobilePairingCard remote={remoteActive}>{(phone) => <ServerPairingCard phone={phone} focusRequest={computerPairs ? 0 : phoneFocus} simple />}</MobilePairingCard>,
-    desktopPairing: phoneAppEnabled() || state.config?.team ? null : <ServerPairingCard phone={null} simple />,
-    elsewhere: <ServerPairingCard phone={null} elsewhere={{ connect: <RemoteComputerSection hideWhenUnavailable simple /> }} />,
-    companion: remoteActive ? null : <CompanionSection focusRequest={computerPairs ? phoneFocus : 0} />,
+    phones: companionBridge() && !remoteActive ? <CompanionSection /> : <MobilePairingCard remote={remoteActive} />,
+    elsewhere: <ServerPairingCard connect={<RemoteComputerSection hideWhenUnavailable simple />} />,
   };
 
   const renderBody = (at: AdvancedPage | undefined) => {

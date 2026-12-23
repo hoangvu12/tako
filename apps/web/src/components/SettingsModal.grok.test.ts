@@ -26,7 +26,6 @@ const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:$
 vi.mock("./EnginesSettings", () => ({ EnginesSettings: marker("engines") }));
 vi.mock("./keys/KeysPage", () => ({ KeysPage: marker("apiKeys") }));
 vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("remoteClient") }));
-vi.mock("./CompanionSection", () => ({ CompanionSection: marker("companion") }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
@@ -150,7 +149,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(panes(open("companion"))).not.toContain("texting");
     expect(current(open("companion"))).toBe("general");
     expect(current(open("texting"))).toBe("general");
-    expect(markers(open("companion"))).not.toContain("pairing");
     // a build that offers the phone app keeps Phone
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
     expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "usage", "storage", "updates", "advanced"]);
@@ -160,17 +158,15 @@ describe("Settings, drawn as Grok Bot's", () => {
   });
 
   it("draws Computer's connect from elsewhere as its one simple page, without the phones", () => {
-    const remoteAccess = { pairing: "PAIRING_BLOCK", companion: "PHONES", client: "CLIENT", desktopPairing: "DESKTOP_PAIRING", elsewhere: "ELSEWHERE" };
+    const remoteAccess = { phones: "PHONES", client: "CLIENT", elsewhere: "ELSEWHERE" };
     const elsewhere = renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: "elsewhere", open: () => {}, back: () => {} } },
       createElement(ComputerPane, { has: () => true, remoteAccess })));
     expect(elsewhere).toContain("ELSEWHERE");
-    expect(elsewhere).not.toContain("DESKTOP_PAIRING");
     expect(elsewhere).not.toContain("PHONES");
   });
 
   it("puts the phone on Phone, the bots' computer and servers on Computer, and logins in the Vault", () => {
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
-    expect(markers(open("companion"))).toEqual(["pairing", "companion"]);
     expect(current(open("companion"))).toBe("texting");
     expect(open("computer")).toContain('data-panel-page="elsewhere"');
     expect(markers(open("desktopWorkspaces"))).toEqual(["pairing"]);
@@ -178,12 +174,12 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(open("logins"))).toBe("vault");
   });
 
-  it("draws the pairing block and the phones on the pane itself, and nothing when there is no phone to pair", () => {
-    const remoteAccess = { pairing: "PAIRING_BLOCK", companion: "PHONES", client: null };
+  it("draws the phones on the pane itself, and nothing when there is no phone to pair", () => {
+    const remoteAccess = { phones: "PHONES", client: null, elsewhere: "ELSEWHERE" };
     const without = renderToStaticMarkup(createElement(TextingPane, { has: (id) => id !== "companion", remoteAccess }));
     expect(without).toBe("");
     const paired = renderToStaticMarkup(createElement(TextingPane, { has: () => true, remoteAccess }));
-    expect(paired.indexOf("PAIRING_BLOCK")).toBeLessThan(paired.indexOf("PHONES"));
+    expect(paired).toContain("PHONES");
     expect(paired).not.toContain("data-panel-page");
   });
 

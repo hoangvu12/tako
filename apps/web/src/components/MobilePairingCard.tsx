@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, CircleAlert, Clock, Link, Smartphone } from "../icons";
+import { ChevronLeft, CircleAlert, Clock, Globe, Laptop, Link, Smartphone } from "../icons";
 import { PairingQr } from "./PairingQr";
 
 import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../../../packages/shared/mobile-link";
@@ -12,7 +12,10 @@ import { requireUserPresence } from "@/lib/user-presence";
 import { api, ApiError } from "@/state/store";
 import { lastSeen, minutesLeft } from "../lib/pairing-time";
 import { haptic } from "../mobile/haptics";
-import { Card as RowsCard, ItemRow, NoteRow, WIPE_MS } from "./ListRows";
+import { joinPhones, type LinkedPhone } from "../lib/linked-phones";
+import { Card as RowsCard, ItemRow, LabelAction, NoteRow, SwitchRow, WIPE_MS } from "./ListRows";
+import type { PhoneSetupController } from "./PhoneSetupFlow";
+import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { PRIMARY, QUIET } from "./onboarding/FunnelSteps";
 import { friendlyError } from "@/lib/plain-error";
 import { ANDROID_APP_URL } from "../mobile/connection/phone-update";
@@ -30,17 +33,6 @@ export function newDeviceSince(before: readonly string[], after: readonly Mobile
 
 const pill = "rounded-full bg-ink/5 px-2 py-0.5 text-[12px] leading-4 text-ink-secondary";
 const quietButton = cn(QUIET, "font-medium hover:bg-ink/5 disabled:opacity-50");
-
-/** The phone page's pieces, for a caller that lays them out around its own pairing code. */
-export interface PhoneParts {
-  /** the link screen, or the short header over the linked phones once one is in */
-  top: ReactNode;
-  /** the link screen is up: the caller keeps its own extras out of the way */
-  stepping: boolean;
-  phones: ReactNode;
-  version?: number;
-  onSessionChanged?: () => void;
-}
 
 type Flow = "loading" | "home" | "link";
 
@@ -63,18 +55,16 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const retryable = (cause: unknown) => !(cause instanceof ApiError && cause.status >= 400 && cause.status < 500);
 
-export function MobilePairingCard({ remote, direct, children }: {
+export function MobilePairingCard({ remote, direct, thisComputer }: {
   remote: boolean;
-  /** lays the pieces out; null when this workspace may not link phones */
-  children?: (phone: PhoneParts | null) => ReactNode;
+  thisComputer?: Pick<PhoneSetupController, "state" | "busy" | "act">;
   direct?: { onDone(): void };
 }) {
   const [devices, setDevices] = useState<MobileDevice[] | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
+  const [removing, setRemoving] = useState(false);
   const [flow, setFlow] = useState<Flow>("loading");
   const linking = useRef(false);
   linking.current = flow === "link";
@@ -127,7 +117,7 @@ export function MobilePairingCard({ remote, direct, children }: {
     setOffer(null);
     setHidden(false);
     setBusy(false);
-    setRemoving(null);
+    setRemoving(false);
     setPairedName(null);
     setFlow("loading");
     setError(null);
@@ -233,35 +223,27 @@ export function MobilePairingCard({ remote, direct, children }: {
     setFlow(to);
   }
 
-  const onSessionChanged = useCallback(() => void loadDevices(generation.current), [loadDevices]);
-
-  async function remove(id: string) {
+  async function remove(phone: LinkedPhone) {
     const epoch = generation.current;
-    setRemoving(id);
+    setRemoving(true);
     setError(null);
-    let gone = false;
     try {
-      await api(`/api/mobile/devices/${encodeURIComponent(id)}`, { method: "DELETE" });
-      gone = true;
+      if (phone.pairedHere) await thisComputer?.act((companion) => companion.revoke(phone.pairedHere!.id));
+      if (phone.linked) await api(`/api/mobile/devices/${encodeURIComponent(phone.linked.id)}`, { method: "DELETE" });
     } catch (cause) {
-      if (cause instanceof ApiError && cause.status === 404) {
-        gone = true;
-      } else if (generation.current === epoch) {
+      if (generation.current === epoch && !(cause instanceof ApiError && cause.status === 404)) {
         setError(friendlyError(cause, t("settings.mobile.error")));
         haptic("error");
       }
     } finally {
       if (generation.current === epoch) {
-        if (gone) {
-          await loadDevices(epoch);
-          setVersion((n) => n + 1);
-        }
-        setRemoving(null);
+        await loadDevices(epoch);
+        setRemoving(false);
       }
     }
   }
 
-  if (hidden) return children ? <>{children(null)}</> : null;
+  if (hidden) return direct ? null : <RowsCard><NoteRow>{t("remote.serverPairing.chatOnly")}</NoteRow></RowsCard>;
   const expired = offer !== null && offer.expiresAt <= now;
   const linked = pairedName !== null;
   const hasPhones = (devices?.length ?? 0) > 0;
@@ -415,18 +397,17 @@ export function MobilePairingCard({ remote, direct, children }: {
     </section>
   );
 
-  const phones = view === "home" ? (
-    <RowsCard label={t("settings.phone.linkedTitle")} action={<LinkAnother onClick={() => go("link")} />}>
-      {(devices ?? []).length === 0 ? (
-        <NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow>
-      ) : (devices ?? []).map((device) => (
-        <ItemRow key={device.id} icon={Smartphone} title={device.name} hint={t("settings.mobile.seen", { when: lastSeen(device.lastSeenAt, now) })}>
-          <span className={pill}>{t(platformLabelKey(device.platform))}</span>
-          <button type="button" onClick={() => void remove(device.id)} disabled={removing !== null} aria-label={t("mobile.desktop.removePhone", { name: device.name })} className="ui-button mobile-press min-h-11 min-w-11 rounded-full">{t("settings.mobile.remove")}</button>
-        </ItemRow>
+  const linkedPhones = joinPhones(devices ?? [], thisComputer?.state?.devices ?? []);
+  const listed = view === "home" || (!hasPhones && linkedPhones.length > 0);
+  const phones = listed ? (
+    <SettingsGroup label={t("settings.phone.linkedTitle")} block="linked-phones"
+      actions={view === "home" && <LabelAction data-phone-link-another="" onClick={() => { haptic("pick"); go("link"); }}>{t("mobile.desktop.linkAnother")}</LabelAction>}>
+      {linkedPhones.length === 0 && <SettingsRows><NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow></SettingsRows>}
+      {linkedPhones.map((phone) => (
+        <PhoneCard key={phone.linked?.id ?? phone.pairedHere?.id} phone={phone} thisComputer={thisComputer} removing={removing} onRemove={() => void remove(phone)} />
       ))}
-      {error && <p role="alert" className="m-0 px-2.5 py-2 text-[13px] leading-[18px] text-danger">{error}</p>}
-    </RowsCard>
+      {view === "home" && error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
+    </SettingsGroup>
   ) : null;
 
   const styles = (
@@ -456,12 +437,12 @@ export function MobilePairingCard({ remote, direct, children }: {
     );
   };
 
-  const parts: PhoneParts = { top, stepping: view !== "home", phones, version, onSessionChanged };
   if (direct) return <>{styles}{directView()}</>;
   return (
     <>
       {styles}
-      {children ? children(parts) : <div className="flex flex-col gap-5">{parts.top}{parts.phones}</div>}
+      {top}
+      {phones}
     </>
   );
 }
@@ -494,23 +475,26 @@ function PhoneWipe({ at, layer, onSwap }: { at: string; layer: (at: string, live
   );
 }
 
-function LinkAnother({ onClick }: { onClick: () => void }) {
+function PhoneCard({ phone, thisComputer, removing, onRemove }: {
+  phone: LinkedPhone;
+  thisComputer?: Pick<PhoneSetupController, "busy" | "act">;
+  removing: boolean;
+  onRemove: () => void;
+}) {
+  const { name, linked, pairedHere } = phone;
+  const busy = removing || thisComputer?.busy === true;
   return (
-    <button type="button" data-phone-link-another="" onClick={() => { haptic("pick"); onClick(); }} className="ui-button ui-button-pill mobile-press min-h-11">
-      {t("mobile.desktop.linkAnother")}
-    </button>
-  );
-}
-
-/** One way to pair: its own tile with a small glyph, a lowercase name, and what it does. */
-export function PairingTile({ id, icon, title, children, ...rest }: { id: string; icon: ReactNode; title: string; children: ReactNode; "data-pairing-tile"?: string }) {
-  return (
-    <section {...rest} aria-labelledby={id} className="flex min-w-0 flex-col gap-3 rounded-[12px] border-[0.5px] border-transparent bg-composer p-4">
-      <div className="flex items-center gap-2.5">
-        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink/5 text-ink">{icon}</span>
-        <h4 id={id} className="m-0 min-w-0 truncate text-[14px] font-medium leading-5 text-ink">{title}</h4>
-      </div>
-      {children}
-    </section>
+    <SettingsRows>
+      <ItemRow icon={Smartphone} title={name} hint={t("settings.mobile.seen", { when: lastSeen(phone.lastSeenAt, Date.now()) })}>
+        {linked && <span className={pill}>{t(platformLabelKey(linked.platform))}</span>}
+        <button type="button" onClick={onRemove} disabled={busy} aria-label={t("mobile.desktop.removePhone", { name })} className="ui-button">{t("settings.mobile.remove")}</button>
+      </ItemRow>
+      {pairedHere && thisComputer && <>
+        <SwitchRow icon={Laptop} title={t("settings.w6.phone.computerView")} label={t("remote.devices.viewAria", { name })} checked={pairedHere.cloudDesktopAccess} disabled={busy}
+          onChange={() => void thisComputer.act((companion) => companion.cloudDesktop(pairedHere.id, !pairedHere.cloudDesktopAccess))} />
+        <SwitchRow icon={Globe} title={t("settings.w6.phone.browserControl")} label={t("remote.devices.browserAria", { name })} checked={pairedHere.browserControlAccess === true} disabled={busy}
+          onChange={() => void thisComputer.act((companion) => companion.browserControl(pairedHere.id, !pairedHere.browserControlAccess))} />
+      </>}
+    </SettingsRows>
   );
 }

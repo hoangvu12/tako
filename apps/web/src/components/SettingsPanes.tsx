@@ -67,9 +67,7 @@ import {
 } from "./AppSettingsRows";
 
 export type Has = (id: AppSettingsSection) => boolean;
-/** `desktopPairing` is this server's code for another computer, shown under Computer while the phone page (where it
- * otherwise lives, beside the phone's ways) is hidden. */
-export type RemoteAccessCards = Record<"client" | "pairing" | "companion", ReactNode> & { desktopPairing?: ReactNode; elsewhere?: ReactNode };
+export type RemoteAccessCards = Record<"client" | "phones" | "elsewhere", ReactNode>;
 export type Disclose = (id: string) => { id: string; open: boolean; onToggle: () => void };
 
 /** The pages a pane's rows open, by the section a deep link names: a link to one lands on that page. */
@@ -234,9 +232,7 @@ export function TextingPane({ has, remoteAccess }: { has: Has; remoteAccess: Rem
   const { at } = useSubPage();
   const advanced = at === PHONE_ADVANCED_PAGE;
   if (!advanced && !has("companion")) return null;
-  // one tree for the pane and its Advanced page: going there and back keeps the code, the phones and their reads as they
-  // are, so the pane never loads (and moves) again
-  return <PhonePaneBody advanced={advanced}><div hidden={advanced} className={advanced ? undefined : "contents"}>{remoteAccess.pairing}</div>{remoteAccess.companion}</PhonePaneBody>;
+  return <PhonePaneBody advanced={advanced}>{remoteAccess.phones}</PhonePaneBody>;
 }
 
 /** The phone pane's parts (the code, the phones, the computer's own link) each load on their own: the pane shows once

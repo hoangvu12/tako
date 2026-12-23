@@ -1,10 +1,10 @@
 import { request, type ClientRequest, type IncomingMessage, type OutgoingHttpHeaders, type ServerResponse } from "node:http";
 import { pipeline, type Readable } from "node:stream";
-import { hostname } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { isoSecond, lastSeen, type DeviceSettings, type DevicesView, type WireDevice } from "../../../packages/shared/device-link.ts";
+import { environmentLabel } from "../environment.ts";
 import { readSavedStateOrEmpty, writeFileAtomicIfChanged } from "../atomic.ts";
 import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -113,7 +113,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   const listener = tailnetListener("device link", port, (req, res) => void serve(req, res));
   const save = () => writeFileAtomicIfChanged(file, `${JSON.stringify(saved, null, 2)}\n`);
-  const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? hostname(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
+  const selfIdentity = () => ({ id, name: saved.self.name ?? saved.self.tailscaleName ?? environmentLabel(), alwaysOn: saved.self.alwaysOn ?? deps.headless, platform: process.platform });
   const applySelf = (change: DeviceSettings) => {
     Object.assign(saved.self, change);
     save();

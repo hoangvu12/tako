@@ -8,7 +8,6 @@ const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", () => ({ api, ApiError: class ApiError extends Error { status = 0; } }));
 vi.mock("@/lib/user-presence", () => ({ requireUserPresence: vi.fn(async () => true) }));
 vi.mock("@/lib/companion-bridge", () => ({ companionBridge: () => null }));
-vi.mock("../lib/session", async (original) => ({ ...await original<typeof import("../lib/session")>(), readSessionState: async () => ({ kind: "loopback" }) }));
 vi.mock("motion/react", async (original) => {
   const actual = await original<typeof import("motion/react")>();
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, ...rest }: Record<string, unknown>) => rest;
@@ -17,7 +16,6 @@ vi.mock("motion/react", async (original) => {
 });
 
 import { AUTO_RENEWALS, MINT_RETRY_MS, MobilePairingCard, RENEW_BEFORE_MS } from "./MobilePairingCard";
-import { ServerPairingCard } from "./ServerPairingCard";
 import { requireUserPresence } from "@/lib/user-presence";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,8 +30,6 @@ beforeEach(() => {
   minted = 0;
   api.mockReset().mockImplementation(async (path: string) => {
     if (path === "/api/mobile/devices") return { devices: [], current: null };
-    if (path === "/api/auth/sessions") return { sessions: [], current: null };
-    if (path === "/api/config") return { computerName: "Studio" };
     if (path === "/api/mobile/pairing") {
       minted += 1;
       return { payload: {}, link: `duskbot://pair?m=offer${minted}`, expiresAt: Date.now() + 10 * 60_000 };
@@ -146,14 +142,6 @@ it("when no code can be made, says why with one way to try again, and shows no e
   await click("[data-pairing-failed] [data-phone-new-code]");
   await flush();
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-});
-
-it("keeps the browser code folded when Connect your phone opens the page", async () => {
-  const phone = { top: createElement("div", { "data-phone-top": "" }), stepping: false, phones: null };
-  await act(async () => { root = createRoot(host); root.render(createElement(ServerPairingCard, { initialSession: { kind: "loopback" }, simple: true, phone, focusRequest: 3 })); });
-  await flush();
-  expect(host.querySelector("[data-pair-computer]")).not.toBeNull();
-  expect(host.querySelector<HTMLElement>("#server-pairing-code")?.hidden).toBe(true);
 });
 
 describe("no way for a phone to reach this workspace", () => {

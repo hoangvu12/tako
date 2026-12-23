@@ -83,7 +83,7 @@ const conflict = (name: string, port: number): string | null => {
   return owner ? `${name} is set to port ${port}, which is ${owner}` : null;
 };
 
-/** DUSK_COMPANION_NAME wins; otherwise the name set in Settings or the owner's profile name, re-read every 30
+/** DUSK_COMPANION_NAME wins; otherwise the computer's name in Settings, re-read every 30
  * seconds so a rename, or a harness that answered late, reaches the phone. Failures keep the last name. */
 const fixedName = process.env.DUSK_COMPANION_NAME?.trim() || "";
 let cachedName = fixedName;

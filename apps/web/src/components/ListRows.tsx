@@ -207,9 +207,10 @@ export function ItemRow({ title, hint, value, icon, leading, tone, children, ...
 }
 
 /** A plain on/off: the name, and Grok's switch on the right (a bot's own colours when given). */
-export function SwitchRow({ title, hint, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
+export function SwitchRow({ title, hint, icon, checked, onChange, disabled, tone, label, tooltip, extra, ...rest }: {
   title: ReactNode;
   hint?: ReactNode;
+  icon?: GlyphIcon;
   checked: boolean;
   onChange: () => void;
   disabled?: boolean;
@@ -222,6 +223,7 @@ export function SwitchRow({ title, hint, checked, onChange, disabled, tone, labe
 }) {
   return (
     <div {...rest} className={rowCls}>
+      {icon && <RowIcon icon={icon} />}
       <RowText title={title} hint={hint} />
       {extra}
       <Toggle
