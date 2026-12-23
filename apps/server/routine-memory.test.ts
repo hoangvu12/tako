@@ -66,10 +66,11 @@ describe("trigger action=note", () => {
     expect(routineNoteRequest({ action: "pause" }, null, set)).toBeNull();
   });
 
-  it("refuses outside a run, in a webhook run, in a read-and-draft run and past the size", () => {
+  it("refuses outside a run, in a webhook run, in a read-and-draft run, in a test run and past the size", () => {
     expect(routineNoteRequest({ action: "note", note: "x" }, null, set)?.body.error).toBe(ROUTINE_NOTE_MESSAGES.notInRun);
     expect(routineNoteRequest({ action: "note", note: "x" }, run("x", T0, { triggerSource: "webhook" }), set)?.status).toBe(403);
     expect(routineNoteRequest({ action: "note", note: "x" }, run("x", T0, { access: "read-and-draft" }), set)?.body.error).toBe(ROUTINE_NOTE_MESSAGES.confined);
+    expect(routineNoteRequest({ action: "note", note: "x" }, run("x", T0, { dryRun: true }), set)?.body.error).toBe(ROUTINE_NOTE_MESSAGES.test);
     expect(routineNoteRequest({ action: "note", note: "x".repeat(4_001) }, run("x", T0), set)?.status).toBe(400);
   });
 });

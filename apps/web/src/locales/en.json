@@ -2729,18 +2729,12 @@
   "settings.experimental.error": "Could not save the experimental feature setting.",
   "settings.experimental.skillAuthoring": "Bots can write down new skills they learn",
   "settings.experimental.skillAuthoringAria": "Allow bots to draft skills",
-  "settings.experimental.skillReview": "Learn skills automatically",
-  "settings.experimental.skillReviewNeedsAuthoring": "Turn on “bots may write their own skills” first.",
-  "settings.experimental.skillReviewAria": "Let bots learn skills automatically",
-  "settings.experimental.skillReviewSteps": "Review after this many tool steps",
-  "settings.experimental.skillReviewStepsRange": "Enter a whole number from {min} to {max}.",
   "settings.experimental.shareSkills": "Share learned skills with the section",
   "settings.experimental.shareSkillsNeedsAuthoring": "Turn on “bots may write their own skills” first.",
   "settings.experimental.shareSkillsAria": "How learned skills are shared with the section",
   "settings.experimental.shareSkillsOff": "Off",
   "settings.experimental.shareSkillsAsk": "Ask",
   "settings.experimental.shareSkillsAuto": "Automatic",
-  "settings.experimental.skillReviewNoEngine": "Bots on {engines} won't learn skills this way: their AI can't run the background review.",
   "settings.experimental.browser": "Built-in browser",
   "settings.experimental.browserOn": "Enabled for this installation. Each bot also has its own browser switch.",
   "settings.experimental.browserOff": "Off by default. Enable it to let supported bots use a browser tab you can watch and take over.",
@@ -8710,5 +8704,7 @@
   "design.switcher.menu": "Designs",
   "design.pick.screen": "A screen",
   "design.pick.part": "A part of the design",
-  "design.pick.partOfScreen": "{part} in {screen}"
+  "design.pick.partOfScreen": "{part} in {screen}",
+  "chat.suggestedRoutine.title": "Suggested routine",
+  "chat.suggestedRoutine.dismiss": "Dismiss"
 }

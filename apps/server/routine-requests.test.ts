@@ -1075,6 +1075,52 @@ describe("RoutineRequestService", () => {
     expect(store.messagesFor("thread-a")).toHaveLength(0);
   });
 
+  describe("a routine the bot suggests", () => {
+    const suggest = (service: RoutineRequestService, overrides: Partial<RoutineToolDefinitionInput> = {}, threadId = "thread-a") =>
+      service.propose({ botId: "bot-a", threadId, proposal: createProposal(overrides), suggested: true });
+    const hourly = { instructions: "List the new support questions.", schedule: { type: "interval" as const, everyMinutes: 60 } };
+
+    it("sets nothing up until it is added, then makes exactly what its card shows, with Undo", async () => {
+      const { service, routines, store } = harness();
+      const { requestId } = await suggest(service, hourly);
+      expect(routines.listRoutines()).toEqual([]);
+      const operation = store.messagesFor("thread-a")[0]!.card!.routineRequest!.operation;
+      if (operation.action !== "create") throw new Error("not a create");
+      const shown = operation.routine;
+      const answer = { botId: "bot-a", threadId: "thread-a", requestId };
+      expect(service.resolve({ ...answer, behavior: "allow" })).toMatchObject({ state: "applied" });
+      const [added] = routines.listRoutines();
+      expect(added).toMatchObject({ name: shown.name, prompt: shown.instructions, enabled: true, schedule: shown.schedule });
+      expect(shown.schedule).toMatchObject({ window: { start: "07:00", end: "23:00" } });
+      expect(service.undo(answer)).toMatchObject({ state: "undone" });
+      expect(routines.listRoutines()).toEqual([]);
+    });
+
+    it("sets nothing up when dismissed, and is not offered again in that chat", async () => {
+      const { service, routines, store } = harness();
+      const { requestId } = await suggest(service);
+      expect(service.resolve({ botId: "bot-a", threadId: "thread-a", requestId, behavior: "deny" })).toMatchObject({ state: "denied" });
+      await expect(suggest(service)).rejects.toMatchObject({ status: 409 });
+      expect(store.messagesFor("thread-a")).toHaveLength(1);
+      expect(routines.listRoutines()).toEqual([]);
+    });
+
+    it("is not offered for work a routine of the bot already does", async () => {
+      const { service, routines, store } = harness();
+      routines.create({ botId: "bot-a", name: "Morning brief", prompt: "Something else in detail.", schedule: { type: "daily", time: "07:00", weekdays: [1] } });
+      await expect(suggest(service)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Morning brief") });
+      expect(store.messagesFor("thread-a")).toEqual([]);
+    });
+
+    it("has nothing left to add once the person asked for it in words", async () => {
+      const { service, routines } = harness();
+      const { requestId } = await suggest(service);
+      await service.submit({ botId: "bot-a", threadId: "thread-a", proposal: createProposal() });
+      expect(service.resolve({ botId: "bot-a", threadId: "thread-a", requestId, behavior: "allow" })).toMatchObject({ state: "already_settled" });
+      expect(routines.listRoutines()).toHaveLength(1);
+    });
+  });
+
   it("denies without changing the scheduler and claims duplicate answers", async () => {
     const { service, routines, store } = harness();
     const proposal = await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: createProposal() });

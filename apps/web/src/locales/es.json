@@ -2418,18 +2418,12 @@
   "settings.experimental.error": "No se pudo guardar el ajuste de la función experimental.",
   "settings.experimental.skillAuthoring": "Los bots pueden anotar las nuevas habilidades que aprenden",
   "settings.experimental.skillAuthoringAria": "Permitir que los bots redacten habilidades",
-  "settings.experimental.skillReview": "Aprender habilidades automáticamente",
-  "settings.experimental.skillReviewNeedsAuthoring": "Activa primero «Los bots pueden escribir sus propias habilidades».",
-  "settings.experimental.skillReviewAria": "Permitir que los bots aprendan habilidades automáticamente",
-  "settings.experimental.skillReviewSteps": "Revisar después de esta cantidad de pasos con herramientas",
-  "settings.experimental.skillReviewStepsRange": "Escribe un número entero de {min} a {max}.",
   "settings.experimental.shareSkills": "Compartir habilidades aprendidas con la sección",
   "settings.experimental.shareSkillsNeedsAuthoring": "Activa primero «Los bots pueden escribir sus propias habilidades».",
   "settings.experimental.shareSkillsAria": "Cómo se comparten las habilidades aprendidas con la sección",
   "settings.experimental.shareSkillsOff": "Desactivado",
   "settings.experimental.shareSkillsAsk": "Preguntar",
   "settings.experimental.shareSkillsAuto": "Automático",
-  "settings.experimental.skillReviewNoEngine": "Los bots con {engines} no aprenderán habilidades así: su AI no puede ejecutar la revisión en segundo plano.",
   "settings.experimental.browser": "Navegador integrado",
   "settings.experimental.browserOn": "Activado para esta instalación. Cada bot también tiene su propio interruptor de navegador.",
   "settings.experimental.browserOff": "Desactivado por defecto. Actívalo para que los bots compatibles usen una pestaña del navegador que puedes ver y tomar.",
@@ -7566,5 +7560,7 @@
   "mobile.composer.approval": "Responde arriba",
   "mobile.chat.waitingForConnection": "Esperando conexión",
   "chat.error.replyGone": "El mensaje al que respondías ya no está. Quita la cita y vuelve a enviarlo.",
-  "call.voice.micBlockedShort": "Micrófono desactivado"
+  "call.voice.micBlockedShort": "Micrófono desactivado",
+  "chat.suggestedRoutine.title": "Rutina sugerida",
+  "chat.suggestedRoutine.dismiss": "Descartar"
 }
