@@ -319,7 +319,7 @@ export function LoginsSettings() {
               label={t("settings.logins.exactHostFor", { hosts: editingLogin.hosts.join(", "), site: editingLogin.site })} />
             <LoginBotPicker key={editingLogin.id} value={editBots} onChange={setEditBots} bots={bots} />
           </LoginForm>
-          <div className="mt-3 flex justify-start">
+          <div className="mt-3 flex justify-start px-2.5">
             <button type="button" className={cn(mdSecondaryCls, deleting === editingLogin.id && "bg-danger text-danger-ink enabled:hover:bg-danger")} disabled={busy}
               onClick={() => void remove(editingLogin.id)}
               aria-label={deleting === editingLogin.id ? t("settings.logins.deleteConfirm") : t("settings.logins.deleteFor", { site: editingLogin.site })}>
