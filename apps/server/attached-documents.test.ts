@@ -29,21 +29,41 @@ describe("attached documents in the turn", () => {
     expect(existsSync(join(cacheDir, `${basename(path)}.txt`))).toBe(true);
   });
 
-  it("reads Word, Excel and PowerPoint uploads", async () => {
+  it("reads Word and Excel uploads", async () => {
     const docx = upload(".docx", buildZip([{ name: "word/document.xml", data: "<w:p><w:r><w:t>Notice period:</w:t></w:r><w:r><w:tab/><w:t xml:space=\"preserve\">60 days &amp; negotiable</w:t></w:r></w:p>" }]));
     const xlsx = upload(".xlsx", buildZip([
       { name: "xl/workbook.xml", data: '<workbook><sheets><sheet name="Leads" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: "xl/_rels/workbook.xml.rels", data: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>' },
       { name: "xl/sharedStrings.xml", data: "<sst><si><t>Name</t></si><si><t>Kaveri Foods</t></si></sst>" },
       { name: "xl/worksheets/sheet1.xml", data: '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Deal</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="C2"><v>4200</v></c></row></sheetData>' },
     ]));
-    const pptx = upload(".pptx", buildZip([
-      { name: "ppt/slides/slide10.xml", data: "<p:sld><a:p><a:r><a:t>Last slide</a:t></a:r></a:p></p:sld>" },
-      { name: "ppt/slides/slide2.xml", data: "<p:sld><a:p><a:r><a:t>First slide</a:t></a:r></a:p></p:sld>" },
-    ]));
-    const result = await read([tag(docx, "cv.docx"), tag(xlsx, "leads.xlsx"), tag(pptx, "deck.pptx")].join("\n"));
+    const result = await read([tag(docx, "cv.docx"), tag(xlsx, "leads.xlsx")].join("\n"));
     expect(result.text).toContain("Notice period:\t60 days & negotiable");
     expect(result.text).toContain("Sheet: Leads\nName\tDeal\nKaveri Foods\t\t4200");
-    expect(result.text).toMatch(/Slide 1\nFirst slide\n\nSlide 2\nLast slide/);
+  });
+
+  it("puts each sheet under its own tab name when the workbook's files are numbered in another order", async () => {
+    const cell = (value: number) => `<sheetData><row r="1"><c r="A1"><v>${value}</v></c></row></sheetData>`;
+    const path = upload(".xlsx", buildZip([
+      { name: "xl/workbook.xml", data: '<x:workbook><x:sheets><x:sheet name="Income" sheetId="4" r:id="rId7"/><x:sheet name="Chart" sheetId="2" r:id="rId5"/><x:sheet name="Costs" sheetId="1" r:id="rId3"/></x:sheets></x:workbook>' },
+      { name: "xl/_rels/workbook.xml.rels", data: '<Relationships><Relationship Id="rId3" Target="/xl/worksheets/sheet1.xml"/><Relationship Id="rId5" Target="chartsheets/sheet1.xml"/><Relationship Target="worksheets/sheet2.xml" Id="rId7"/></Relationships>' },
+      { name: "xl/worksheets/sheet1.xml", data: cell(300) },
+      { name: "xl/worksheets/sheet2.xml", data: cell(900) },
+      { name: "xl/chartsheets/sheet1.xml", data: "<chartsheet/>" },
+    ]));
+    expect((await read(tag(path, "budget.xlsx"))).text).toContain(">\nSheet: Income\n900\n\nSheet: Chart\n\nSheet: Costs\n300\n<");
+  });
+
+  it("numbers a deck's slides as the deck shows them, without a slide that was taken out", async () => {
+    const slide = (words: string) => `<p:sld><a:p><a:r><a:t>${words}</a:t></a:r></a:p></p:sld>`;
+    const path = upload(".pptx", buildZip([
+      { name: "ppt/presentation.xml", data: '<p:presentation><p:sldIdLst><p:sldId id="260" r:id="rId9"/><p:sldId id="256" r:id="rId2"/></p:sldIdLst></p:presentation>' },
+      { name: "ppt/_rels/presentation.xml.rels", data: '<Relationships><Relationship Id="rId2" Target="slides/slide1.xml"/><Relationship Id="rId9" Target="slides/slide3.xml"/></Relationships>' },
+      { name: "ppt/slides/slide1.xml", data: slide("Thank you") },
+      { name: "ppt/slides/slide2.xml", data: slide("Old draft") },
+      { name: "ppt/slides/slide3.xml", data: slide("Welcome") },
+    ]));
+    expect((await read(tag(path, "talk.pptx"))).text).toContain(">\nSlide 1\nWelcome\n\nSlide 2\nThank you\n<");
   });
 
   it("never opens a file that is not the app's own upload", async () => {
