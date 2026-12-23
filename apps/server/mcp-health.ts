@@ -19,7 +19,8 @@ const EVERY_BOT = "*";
 export interface McpStartCheck { ok: boolean; at: number; error?: string }
 interface ServerHealth { key: string; checks: Record<string, McpStartCheck>; told?: string }
 type Bot = { id: string; name: string };
-type CommandServer = McpServerSpec & { bot?: string };
+/** `background`: from the person's own AI apps, so no turn waits for its first check and nobody is told it fails. */
+type CommandServer = McpServerSpec & { bot?: string; background?: true };
 
 export interface McpHealthDeps {
   file: string;
@@ -55,19 +56,23 @@ export function offNotice(name: string, owner: Bot | null): string {
   return `${owner ? `${owner.name}'s ${toolLabel(name)} tool` : `The ${toolLabel(name)} tool`} doesn't start, so it's off for now. It comes back on its own once it starts.`;
 }
 
+function checkQueue() {
+  const waiting: Array<() => void> = [];
+  let active = 0;
+  return async <T,>(work: () => Promise<T>): Promise<T> => {
+    if (active >= CHECKS_AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
+    active += 1;
+    try { return await work(); } finally { active -= 1; waiting.shift()?.(); }
+  };
+}
+
 export function createMcpHealth(deps: McpHealthDeps) {
   const now = deps.now ?? Date.now;
   let state: Record<string, ServerHealth> = {};
   try { state = JSON.parse(readFileSync(deps.file, "utf8")) as Record<string, ServerHealth>; } catch {}
   const save = () => { try { writeFileAtomic(deps.file, JSON.stringify(state), { mode: 0o600 }); } catch (error) { console.warn("[mcp] could not save server checks:", error); } };
   const running = new Map<string, Promise<void>>();
-  const waiting: Array<() => void> = [];
-  let active = 0;
-  const slot = async <T,>(work: () => Promise<T>): Promise<T> => {
-    if (active >= CHECKS_AT_ONCE) await new Promise<void>((resolve) => waiting.push(resolve));
-    active += 1;
-    try { return await work(); } finally { active -= 1; waiting.shift()?.(); }
-  };
+  const slot = checkQueue(), backgroundSlot = checkQueue();
 
   const standsFor = (server: CommandServer, botId: string) => (server.bot ? botId : EVERY_BOT);
   const checkOf = (name: string, server: CommandServer, botId: string): McpStartCheck | undefined => {
@@ -80,7 +85,7 @@ export function createMcpHealth(deps: McpHealthDeps) {
     const key = startKey(server);
     const health = state[name]?.key === key && state[name]!.checks ? state[name]! : (state[name] = { key, checks: {} });
     health.checks[standsFor(server, botId)] = result.ok ? { ok: true, at: now() } : { ok: false, at: now(), error: result.error };
-    const tell = !result.ok && health.told !== key;
+    const tell = !result.ok && !server.background && health.told !== key;
     if (tell) health.told = key;
     save();
     if (!tell) return;
@@ -92,7 +97,7 @@ export function createMcpHealth(deps: McpHealthDeps) {
     const id = `${name}\u0000${standsFor(server, botId)}`;
     const pending = running.get(id);
     if (pending) return pending;
-    const work = slot(() => deps.start(name, server, botId))
+    const work = (server.background ? backgroundSlot : slot)(() => deps.start(name, server, botId))
       .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
       .then((result) => record(name, server, botId, result))
       .finally(() => running.delete(id));
@@ -118,15 +123,18 @@ export function createMcpHealth(deps: McpHealthDeps) {
         const server = servers[name];
         if (!server) continue;
         const last = checkOf(name, server, botId);
-        if (!last) first.push(check(name, server, botId));
+        if (!last && !server.background) first.push(check(name, server, botId));
         else if (due(last)) void check(name, server, botId);
       }
       await Promise.all(first);
     },
-    /** `mounted` without the command servers that did not start. */
+    /** `mounted` without the command servers that did not start, or in the background have not yet. */
     usable<T extends McpServerSpec>(botId: string, mounted: Record<string, T>): Record<string, T> {
       const servers = deps.servers();
-      return Object.fromEntries(Object.entries(mounted).filter(([name]) => !servers[name] || checkOf(name, servers[name], botId)?.ok !== false));
+      return Object.fromEntries(Object.entries(mounted).filter(([name]) => {
+        const server = servers[name];
+        return !server || (checkOf(name, server, botId)?.ok ?? !server.background);
+      }));
     },
     /** Which of `names` are left out of this bot's turns, with why. */
     off(botId: string, names: readonly string[]): Array<{ name: string; error: string }> {

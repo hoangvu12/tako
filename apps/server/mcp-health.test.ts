@@ -98,4 +98,21 @@ describe("checking that command servers start", () => {
     await health.prepare("paul", ["notes"]);
     expect(starts).toEqual(["notes:paul", "notes:paul"]);
   });
+
+  it("never holds a turn for a server from the person's own AI apps: it joins once it has started, and a failure is not announced", async () => {
+    const release: Record<string, (ok: boolean) => void> = {};
+    const own = { command: "own-mcp", args: [], env: {}, background: true as const };
+    const servers = { hangs: own, slow: { ...own, args: ["2"] }, broken: { ...own, args: ["3"] }, notes };
+    const base = fixture({ servers });
+    const health = createMcpHealth({ ...base.deps, start: (name) => name === "notes" ? Promise.resolve({ ok: true })
+      : new Promise((resolve) => { release[name] = (ok) => resolve(ok ? { ok } : { ok, error: "It stopped." }); }) });
+    await health.prepare("paul", ["hangs", "slow", "broken", "notes"]);
+    expect(Object.keys(health.usable("paul", servers))).toEqual(["notes"]);
+    release.slow!(true);
+    await expect.poll(() => Object.keys(health.usable("paul", servers))).toEqual(["slow", "notes"]);
+    await expect.poll(() => release.broken).toBeDefined();
+    release.broken!(false);
+    await expect.poll(() => health.offFor("broken")).toEqual(["iris", "paul"]);
+    expect(base.told).toEqual([]);
+  });
 });
