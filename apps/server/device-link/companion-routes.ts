@@ -206,11 +206,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
 
   // Opaque ids and aliases only. Account removal is allowed (the handler proves
   // ownership first); the whole-service DELETE stays with the host.
-  { method: "GET", path: /^\/api\/connectors\/catalog$/ },
-  { method: "GET", path: /^\/api\/connectors\/connected$/ },
-  { method: "GET", path: /^\/api\/connectors$/ },
-  { method: "POST", path: /^\/api\/connectors\/[\w-]+\/authorize$/ },
-  { method: "DELETE", path: /^\/api\/connectors\/[\w-]+\/accounts\/[\w-]+$/ },
   { method: "GET", path: /^\/api\/connectors\/apps$/ },
   { method: "GET", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/actions$/ },
   { method: "GET", path: /^\/api\/connectors\/accounts$/ },
