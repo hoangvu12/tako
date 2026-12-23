@@ -126,11 +126,13 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp }:
     return Object.assign(new Error(`the bot's instructions and memory can't be read: ${why}`), { status: 409 });
   };
 
+  const outlivedItsBot = (record: CarriedThread, error: DeviceLinkError) => record.kept && error.status === 404;
+
   function assertOwnerOnline(threadId: string): void {
     const record = hosted(threadId);
     if (!record?.bot || record.plain) return;
     const owner = ownerOf(record.bot), device = onlineDevice(link, owner);
-    if (device instanceof DeviceLinkError) throw unreadable(owner, device);
+    if (device instanceof DeviceLinkError && !outlivedItsBot(record, device)) throw unreadable(owner, device);
   }
 
   async function read(threadId: string): Promise<void> {
@@ -143,7 +145,7 @@ export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp }:
       record.learn({ apps, ...(toolScope === undefined ? {} : { toolScope: toolScope ?? undefined }) });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
-      if (!record.kept || error.status !== 404) throw unreadable(owner, error);
+      if (!outlivedItsBot(record, error)) throw unreadable(owner, error);
       thisTurn.delete(threadId);
       record.learn(UNKNOWN_LIMITS);
     }

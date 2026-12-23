@@ -35,7 +35,7 @@ const actions = [
   action("get_file", "Download File", "READ", { name: text("Name") }, async ({ files, propsValue }) => ({ file: await files.write({ fileName: propsValue.name, data: Buffer.from(`contents of ${propsValue.name}`) }) })),
   action("give_bytes", "Give Bytes", "READ", { size: { type: "NUMBER", displayName: "Size", required: true } }, async ({ propsValue }) => ({ bytes: new Uint8Array(propsValue.size) })),
   action("add_slowly", "Add Note Slowly", "WRITE", { text: text("Text") }, async ({ auth, propsValue }) => { await call(auth, "POST", "/notes", propsValue); await new Promise((resolve) => setTimeout(resolve, 60_000)); }),
-  action("visit", "Visit Address", "READ", { url: text("Address") }, ({ auth, propsValue }) => call(auth, "GET", propsValue.url)),
+  action("visit", "Visit Address", "READ", { url: text("Address") }, ({ auth, propsValue }) => call(auth, "GET", propsValue.url).catch(() => { throw new Error("Could not reach the server. Check its address."); })),
   action("look_around", "Look Around", "READ", { path: text("Path") }, async ({ propsValue }) => {
     const tried = async (run) => { try { return String(await run()); } catch (error) { return `refused: ${error.code ?? error.name}`; } };
     return {

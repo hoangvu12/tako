@@ -116,17 +116,21 @@ describe("one dusk bot, on Home", () => {
     await expect.poll(async () => (await devices(serverA)).find((device) => device.id === home.id)?.online, POLL).toBe(true);
   }, 90_000);
 
-  it("answers there with the engine's own tools only when Home doesn't know the chat's bot", async () => {
+  it("answers there with the engine's own tools only when Home doesn't know the chat's bot, or the bot's device is gone for good", async () => {
     const file = join(serverA.dataDir, "remote-threads.json");
-    const keptUnder = async (from: string, to: string) => {
+    const kept = readFileSync(file, "utf8");
+    const keptAs = async (records: string) => {
       await serverA.stop();
-      writeFileSync(file, readFileSync(file, "utf8").replaceAll(`"botId": "${from}"`, `"botId": "${to}"`));
+      writeFileSync(file, records);
       await serverA.start();
       await expect.poll(async () => (await devices(serverA)).find((device) => device.id === home.id)?.online, POLL).toBe(true);
     };
-    await keptUnder(homeDusk, "unknown-bot");
-    expect(await triedInOldChat("unknown-bot")).toEqual({});
-    await keptUnder("unknown-bot", homeDusk);
+    const unknownBot = kept.replaceAll(`"botId": "${homeDusk}"`, `"botId": "unknown-bot"`);
+    for (const records of [unknownBot, unknownBot.replaceAll(`"ownerDeviceId": "${home.id}"`, `"ownerDeviceId": "gone-device"`)]) {
+      await keptAs(records);
+      expect(await triedInOldChat("unknown-bot")).toEqual({});
+    }
+    await keptAs(kept);
   }, 120_000);
 
   it("leaves a fresh Device joining Home with no dusk bot of its own, also after a restart", async () => {

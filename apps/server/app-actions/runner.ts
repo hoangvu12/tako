@@ -84,7 +84,7 @@ function closeProcess(): void {
   }
 }
 
-const traffic = { tried: false, reached: false, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
+const traffic = { tried: false, reached: false, refused: undefined as Refusal | undefined, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
 
 interface Destination { host?: string; port?: number | string; lookup?: LookupFunction }
 
@@ -104,7 +104,7 @@ function keepOff(offLimits: OffLimits[]): (to: Destination) => void {
     for (const [address, prefixLength] of atNetworks) addresses.addSubnet(address, prefixLength, family(address));
     return { ports: new Set(closedPorts), addresses };
   });
-  const refusal = () => new Refusal("wrong-input", "That address belongs to Tako itself. An app can't open it.");
+  const refusal = () => traffic.refused = new Refusal("wrong-input", "That address belongs to Tako itself. An app can't open it.");
   return (to) => {
     const here = closed.filter(({ ports }) => ports.has(Number(to.port)));
     if (!here.length) return;
@@ -448,7 +448,7 @@ function saidIn(value: unknown, depth = 0): string | undefined {
 function failureOf(thrown: unknown): Extract<RunnerAnswer, { do: "failed" }> {
   const chain: Json[] = [];
   for (let error = thrown; error && typeof error === "object" && chain.length < 5; error = (error as Json).cause) chain.push(error as Json);
-  const refusal = chain.find((error) => error instanceof Refusal) as Refusal | undefined;
+  const refusal = chain.find((error) => error instanceof Refusal) as Refusal | undefined ?? traffic.refused;
   if (refusal) return { do: "failed", why: traffic.reached ? "unknown" : refusal.why, message: refusal.message };
 
   const last = traffic.last && traffic.last.status >= 400 ? traffic.last : null;
