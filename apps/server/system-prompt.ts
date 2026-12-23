@@ -194,7 +194,7 @@ export function computerPrompt(kind: ComputerPromptKind | null): string {
 }
 
 export const APPS_PROMPT =
-  " The person's apps (mail, calendar, chat, hundreds more): find_app_actions, read_app_action, run_app_action; connect_apps when one isn't connected. Check there before calling one connected or out of reach.";
+  " Their apps (mail, calendar and more): find_app_actions before calling one connected or out of reach, then run_app_action or connect_apps.";
 
 export const BROWSER_FALLBACK_PROMPT = " When a connected app has no tool for what is needed, or its tool cannot do it, do that step in your browser on the app's own website with the same account instead of refusing; if the site asks to sign in, ask the person to sign in there once.";
 

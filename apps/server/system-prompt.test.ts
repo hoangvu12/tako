@@ -336,9 +336,9 @@ describe("shared sentences", () => {
 describe("connectedAppsPrompt", () => {
   const all = { tools: "*" as const };
 
-  it("tells a bot with every app about the four tools", () => {
+  it("tells a bot with every app how to find an action, run it and connect an app", () => {
     const prompt = connectedAppsPrompt({});
-    for (const tool of ["find_app_actions", "read_app_action", "run_app_action", "connect_apps"]) expect(prompt).toContain(tool);
+    for (const tool of ["find_app_actions", "run_app_action", "connect_apps"]) expect(prompt).toContain(tool);
     expect(prompt).toMatch(/^ \S/u);
   });
 
