@@ -107,33 +107,18 @@ function writeConfig(configPath, config) {
   fs.renameSync(temporary, configPath);
 }
 
-/** Moves a plaintext Composio key out of config.json into `credentials` (in place) and drops unread legacy fields. */
-export async function secureComposioConfig({ configPath, credentials, save, log }) {
+const RETIRED_CREDENTIALS = ["assemblyAiApiKey", "composioApiKey"];
+
+/** Removes saved keys nothing reads any more; returns the credentials to keep using. */
+export async function dropRetiredCredentials({ credentials, save, log }) {
+  if (!RETIRED_CREDENTIALS.some((name) => Object.hasOwn(credentials, name))) return credentials;
+  const kept = Object.fromEntries(Object.entries(credentials).filter(([name]) => !RETIRED_CREDENTIALS.includes(name)));
   try {
-    const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
-    if (!config?.composio || typeof config.composio !== "object") return;
-    let changed = false;
-    const apiKey = config?.composio?.apiKey;
-    if (typeof apiKey === "string" && apiKey.trim()) {
-      if (!credentials.composioApiKey) {
-        const key = apiKey.trim();
-        await save({ ...credentials, composioApiKey: key });
-        credentials.composioApiKey = key;
-      }
-      config.composio.apiKey = "";
-      changed = true;
-    }
-    // Unread legacy fields, removed so an unused secret is not left in plaintext.
-    for (const field of ["key", "url"]) {
-      if (Object.hasOwn(config.composio, field)) {
-        delete config.composio[field];
-        changed = true;
-      }
-    }
-    if (!changed) return;
-    writeConfig(configPath, config);
+    await save(kept);
+    return kept;
   } catch (error) {
-    if (error?.code !== "ENOENT") log(`credential migration failed: ${error?.message ?? error}`);
+    log(`retired keys not removed: ${error?.message ?? error}`);
+    return credentials;
   }
 }
 
