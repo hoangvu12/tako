@@ -15,7 +15,7 @@ import { askConfirm } from "./ConfirmDialog";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { SavedSecretDialog, useSavedSecrets } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../packages/shared/saved-secrets";
-import { ItemRow, NavRow, NoteRow, rowCls, RowText, SwitchRow } from "./ListRows";
+import { ItemRow, NavRow, NoteRow, OpenRow, SwitchRow } from "./ListRows";
 import { Card, SettingsGroup, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
 import { DialogPane, fieldLabelCls, GrokDialog, mdPrimaryCls, mdSecondaryCls, textFieldCls } from "./ui/GrokDialog";
 import { SearchField } from "./ui/SearchField";
@@ -90,23 +90,6 @@ function CheckRemove({ label, confirming, disabled, onPress }: { label: string; 
 
 /** "needs checking", after a hint, for an item a bot's last use may have found wrong. */
 const checkTag = (marked: number | undefined) => marked === undefined ? null : <span className="text-danger" data-vault-needs-check=""> · {t("settings.vault.needsCheck")}</span>;
-
-function VaultRow({ tile, title, hint, detail, onClick, disabled, label, children, ...rest }: {
-  tile: ReactNode; title: ReactNode; hint: ReactNode; detail?: string; onClick?: () => void; disabled?: boolean; label?: string; children?: ReactNode;
-  "data-login-row"?: string; "data-login-detail"?: string; "data-saved-secret"?: string;
-}) {
-  const body = <><span aria-hidden="true" className="shrink-0">{tile}</span><RowText title={title} hint={hint} /></>;
-  const cls = "flex min-w-0 flex-1 items-center gap-[inherit] text-start";
-  return (
-    <li {...rest} className={cn(rowCls, "relative", onClick && !disabled && "hover:bg-ink/[0.035]")}>
-      {onClick
-        ? <button type="button" title={detail} aria-label={label} disabled={disabled} onClick={onClick} className={cn(cls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>{body}</button>
-        : <div title={detail} className={cls}>{body}</div>}
-      {children}
-      {onClick && <Icon name="chevron-right" size={14} className="-me-0.5 shrink-0 text-ink-tertiary" />}
-    </li>
-  );
-}
 
 function KeyTile() {
   return <span className="flex size-6 items-center justify-center rounded-md border border-transparent bg-app text-ink/[0.68]"><Icon name="key" size={14} /></span>;
@@ -264,11 +247,11 @@ export function LoginsSettings() {
                   const title = <span dir="ltr">{login.site}{login.hasTotp && <span className="font-normal text-ink-secondary"> · {t("settings.logins.twoFactor")}</span>}</span>;
                   const hint = <span dir="auto">{login.username || t("settings.logins.noUsername")}{hosts && <span data-login-hosts> · {hosts}</span>}{checkTag(login.needsCheck)}</span>;
                   return (
-                    <VaultRow key={login.id} data-login-row={login.site} data-login-detail={details} tile={<SiteTile site={login.site} />} title={title} hint={hint} detail={details}
-                      {...(login.source === "1password" ? {} : { onClick: () => startEdit(login), disabled: busy, label: t("settings.logins.changeFor", { site: login.site }) })}>
+                    <OpenRow as="li" key={login.id} data-login-row={login.site} data-login-detail={details} leading={<SiteTile site={login.site} />} title={title} hint={hint} tooltip={details}
+                      {...(login.source === "1password" ? {} : { onOpen: () => startEdit(login), disabled: busy, label: t("settings.logins.changeFor", { site: login.site }) })}>
                       {login.needsCheck !== undefined && login.source !== "1password" &&
                         <CheckRemove label={login.site} confirming={deleting === login.id && !editing} disabled={busy} onPress={() => { setEditing(null); void remove(login.id); }} />}
-                    </VaultRow>
+                    </OpenRow>
                   );
                 })}
               </ul>
@@ -276,9 +259,9 @@ export function LoginsSettings() {
             {!!shownSecrets.length && (
               <ul className="flex flex-col" data-saved-secrets="">
                 {shownSecrets.map((secret) => (
-                  <VaultRow key={secret.id} data-saved-secret={secret.label} tile={<KeyTile />} title={secret.label} hint={<>{secretHint(secret)}{checkTag(secret.needsCheck)}</>} onClick={() => setOpenSecret(secret)} label={secret.label}>
+                  <OpenRow as="li" key={secret.id} data-saved-secret={secret.label} leading={<KeyTile />} title={secret.label} hint={<>{secretHint(secret)}{checkTag(secret.needsCheck)}</>} onOpen={() => setOpenSecret(secret)} label={secret.label}>
                     {secret.needsCheck !== undefined && <CheckRemove label={secret.label} confirming={removingSecret === secret.id} disabled={busy} onPress={() => void removeSecret(secret)} />}
-                  </VaultRow>
+                  </OpenRow>
                 ))}
               </ul>
             )}

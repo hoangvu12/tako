@@ -79,7 +79,7 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
       setBusy(false);
     }
   };
-  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? "m-0 px-3.5" : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
+  if (!window.duskDesktop?.workspaces?.add) return <p data-setup-method="none" className={cn(inline ? "m-0 px-3.5 max-sm:px-4" : BODY, "text-[13px] leading-[18px] text-ink-secondary")}>{t("placeSetup.own.desktopOnly")}</p>;
   const steps = [
     { text: t("placeSetup.own.install"), line: serverInstallCommand(window.duskDesktop.app?.version ?? "") },
     { text: t("placeSetup.own.serve"), line: "tako service install --tailscale" },
@@ -104,7 +104,7 @@ export function OwnServerSetup({ inline, title, onBack, onClose }: { inline?: bo
     </button></div>
   </>;
   if (inline) return <form data-place-setup-way="address" noValidate onSubmit={(event) => void submit(event)} className={INLINE}>
-    <p className="m-0 px-3.5 text-[12px] leading-4 text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>
+    <p className="m-0 px-3.5 max-sm:px-4 text-[12px] leading-4 text-ink-secondary [text-wrap:pretty]">{t("placeSetup.own.sub")}</p>
     <Card>
       {steps.map((step, index) => <CopyRow key={index} title={`${index + 1}. ${step.text}`} text={step.line} multiline copyLabel={t("vpsLink.copyAria")} />)}
       <NoteRow>{`4. ${t("placeSetup.own.paste")}`}</NoteRow>

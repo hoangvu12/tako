@@ -410,6 +410,7 @@
 /* Settings in the voice of dusk.bot's docs index: each group is a small pixel prop over a big lowercase heading, then a
    borderless list. Rows are a bold name and one plain line, the control on the right, and a soft rounded grey on hover,
    drawn at once with no transition. Controls are tonal (a filled chip or a segmented pill), never outlined. */
+:root .settings-dialog .settings-pane { letter-spacing: -0.08px; }
 :root .settings-dialog .settings-pane,
 :root .settings-dialog .settings-pane [data-panel-sections] { gap: 36px; }
 :root .settings-dialog .settings-pane section[data-settings-block],
@@ -470,12 +471,7 @@
 }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) .list-row { transition: none; }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(ol, ul, div):not(.contents, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: 2px; }
-:root .settings-dialog .settings-pane [data-setting-row] > div:first-child { flex-wrap: nowrap; }
-/* a phone's row is too narrow for a wide control beside its words: the control goes under them instead of over them */
-@media (max-width: 639.98px) {
-  :root .settings-dialog .settings-pane [data-setting-row] > div:first-child { flex-wrap: wrap; row-gap: 6px; }
-}
-:root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, [data-select-row], [data-setting-row]) { background-color: transparent; }
+:root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, [data-select-row]) { background-color: transparent; }
 /* the docs' hover: a soft grey rounded fill on rows you click as a whole, instant; rows holding their own control
    and plain information (usage cards, charts, notes) stay still */
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a[href], [role="button"], [role="link"]):not(.contents, [hidden], [data-settings-rows], :disabled, :has([role="combobox"], [role="switch"], [role="radiogroup"], select, input, button)):hover {
@@ -484,7 +480,7 @@
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button[data-panel-page], button[data-settings-open], button[data-settings-advanced], button[data-panel-row], li > button):enabled:active { background-color: color-mix(in srgb, var(--color-ink) 5%, transparent); }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a):not([role="switch"]) { transition-property: scale; }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a):not(.ui-button, [role="radio"], [role="combobox"], [role="switch"]) { transition: none; }
-:root .settings-dialog .settings-pane :is([data-row-title], [data-setting-row] [data-setting-title]) {
+:root .settings-dialog .settings-pane [data-row-title] {
   font-size: 13px;
   font-weight: var(--font-weight-normal, 425);
   line-height: 18px;
@@ -498,13 +494,14 @@
   letter-spacing: -0.08px;
 }
 :root .settings-dialog .settings-pane [data-row-note]:not(.text-danger, .text-warning) { color: color-mix(in srgb, var(--color-ink) 56%, transparent); }
-:root .settings-dialog .settings-pane :is([data-row-hint], [data-setting-row] [data-setting-hint]) {
+:root .settings-dialog .settings-pane [data-row-hint] {
   margin-top: 0;
   font-size: 12px;
   font-weight: var(--font-weight-normal, 425);
   line-height: 16px;
   white-space: normal;
   overflow: visible;
+  overflow-wrap: anywhere;
   text-overflow: clip;
   color: color-mix(in srgb, var(--color-ink) 56%, transparent);
 }
@@ -683,6 +680,7 @@
   /* group headings and footnotes, 16px in */
   :root .settings-dialog .settings-pane [data-settings-group-head] { padding-inline: 16px; }
   :root .settings-dialog .settings-pane [data-settings-heading] { font-size: 14px; font-weight: 600; line-height: 20px; color: color-mix(in srgb, var(--color-ink) 60%, transparent); }
+  :root .settings-dialog .settings-pane [data-settings-group-hint] { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane [data-settings-footnote] { margin-top: 10px; padding-inline: 16px; font-size: 14px; line-height: 20px; }
 
   /* a group's card becomes a stack of segments */
@@ -705,10 +703,11 @@
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
 
   .settings-dialog .settings-pane .text-\[13px\] { font-size: 15px; line-height: 20px; }
+  :root .settings-dialog .settings-pane :is(input, textarea) { font-size: 16px; line-height: 22px; }
   .settings-dialog .settings-pane .text-\[12px\] { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane .ui-button { font-size: 15px; line-height: 20px; }
-  :root .settings-dialog .settings-pane :is([data-row-title], [data-setting-row] [data-setting-title]) { font-size: 16px; font-weight: 500; line-height: 22px; }
-  :root .settings-dialog .settings-pane :is([data-row-hint], [data-row-note], [data-setting-row] [data-setting-hint]) { font-size: 14px; line-height: 20px; }
+  :root .settings-dialog .settings-pane [data-row-title] { font-size: 16px; font-weight: 500; line-height: 22px; }
+  :root .settings-dialog .settings-pane :is([data-row-hint], [data-row-note]) { font-size: 14px; line-height: 20px; }
 }
 
 /* Settings draws the shared select (SelectPill, and SelectRow's) as its filled chip; outside Settings it stays the ghost pill */
