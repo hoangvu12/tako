@@ -132,7 +132,8 @@ function createDeviceScreen(deviceId: string): DeviceScreen {
       const { answer } = await ask<ScreenWatching>("watch", { display, offer: keepUdpCandidatesFrom(pc.localDescription!.sdp, along.viewer) });
       if (connection !== own) return;
       await pc.setRemoteDescription({ type: "answer", sdp: keepUdpCandidatesFrom(answer, along.watched) });
-      watchForOtherPath(pc, { own: along.viewer, peer: along.watched }, () => ended("path"));
+      // Chromium 150 hides the peer's address when its check arrives before this answer, so the watched side checks both.
+      watchForOtherPath(pc, { own: along.viewer }, () => ended("path"));
     } catch (error) {
       console.warn("[screens]", error);
       ended("failed");

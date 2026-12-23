@@ -6,11 +6,11 @@ export function keepUdpCandidatesFrom(sdp, address) {
   }).join("\r\n");
 }
 
-export function watchForOtherPath(pc, { own, peer }, onLeftPath) {
+export function watchForOtherPath(pc, { own, peer = null }, onLeftPath) {
   const ice = pc.sctp.transport.iceTransport;
   const check = () => {
     const pair = ice.getSelectedCandidatePair();
-    if (pair && (pair.local.address !== own || pair.remote.address !== peer)) onLeftPath();
+    if (pair && (pair.local.address !== own || (peer && pair.remote.address !== peer))) onLeftPath();
   };
   ice.addEventListener("selectedcandidatepairchange", check);
   check();

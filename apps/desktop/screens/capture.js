@@ -45,7 +45,10 @@ on("watch", async ({ sourceId, offer, path }) => {
     channel.addEventListener("message", heard);
     channel.addEventListener("close", () => end("viewer"));
   });
-  pc.addEventListener("connectionstatechange", () => { if (pc.connectionState === "failed") end("lost"); });
+  pc.addEventListener("connectionstatechange", () => {
+    if (pc.connectionState === "connected") heardAt = performance.now();
+    if (pc.connectionState === "failed") end("lost");
+  });
   setInterval(() => {
     const silentMs = performance.now() - heardAt;
     if (silentMs > SILENT_MS) end("lost");
