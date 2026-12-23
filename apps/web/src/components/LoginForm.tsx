@@ -102,7 +102,7 @@ export function LoginForm({
       )}
       {error && <p role="alert" className={cn("text-[12px] text-danger", compact && "px-2.5")}>{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        {remove && <div className="me-auto">{remove}</div>}
+        {remove && <div className="me-auto max-sm:order-last max-sm:basis-full">{remove}</div>}
         {onCancel && (
           <button type="button" onClick={onCancel} disabled={pending} className={cn("ui-button", !compact && "ui-button-md")}>{t("logins.cancel")}</button>
         )}
