@@ -131,3 +131,21 @@ it.runIf(process.platform === "linux")("copies the old main bot's whole folder t
   for (const path of ["memory/notes+ideas.md", "memory/log/archive@2025.md", "memory/short.md", `memory/${LONG}.md`]) expect(said).toContain(path);
   expect(said).not.toContain("memory/plants.md");
 }, 180_000);
+
+it("a move that ends leaves the files alone of another bot on its way, whose id starts with the same words", async () => {
+  for (const [id, name] of [["research", "Reed"], ["research-two", "Sedge"]]) await ok(serverA, "POST", "bots", { id, name });
+  let asked = 0;
+  const letFirstGoLive = linked.wires[0]!.hold(({ route }) => route === "bot-move-live" && ++asked === 1);
+  try {
+    await ok(serverA, "POST", "device-moves/research-two", { deviceId: home.id });
+    await expect.poll(() => asked, POLL).toBe(1);
+    await ok(serverA, "POST", "device-moves/research", { deviceId: home.id });
+    await expect.poll(() => moveState(serverA, "research"), POLL).toBe("moved");
+  } finally {
+    letFirstGoLive();
+  }
+  await expect.poll(() => moveState(serverA, "research-two"), POLL).toBe("moved");
+  const arrived = ((await ok(home, "GET", "bots?messages=0")).bots as any[]).find((bot) => bot.id === "research-two");
+  expect(arrived).toMatchObject({ name: "Sedge" });
+  expect(arrived.movedTo).toBeUndefined();
+}, 180_000);

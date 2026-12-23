@@ -135,7 +135,9 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   function cleanUp(bot: string): void {
     closeApi(bot);
-    for (const name of readdirSync(staging).filter((entry) => entry.startsWith(`${bot}-`))) rmSync(join(staging, name), { recursive: true, force: true });
+    const longerIds = [...arrivals.keys()].filter((id) => id.startsWith(`${bot}-`));
+    const isIts = (name: string) => name.startsWith(`${bot}-`) && !longerIds.some((id) => name.startsWith(`${id}-`));
+    for (const name of readdirSync(staging).filter(isIts)) rmSync(join(staging, name), { recursive: true, force: true });
   }
 
   function discardUnfinishedArrivals(): void {
