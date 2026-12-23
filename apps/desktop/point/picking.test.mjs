@@ -6,18 +6,19 @@ import { createPicking } from "./picking.mjs";
 const PROGRAM = fileURLToPath(new URL("../fixtures/point-helper.mjs", import.meta.url));
 const AREA = { x: 10, y: 20, width: 300, height: 90 };
 const BUTTON = { x: 120, y: 110 }, PRIVATE = { x: 220, y: 110 }, PAINTED = { x: 320, y: 110 }, CHANGING = { x: 420, y: 110 }, BROKEN = { x: 520, y: 110 }, SLOW = { x: 620, y: 110 }, SILENT = { x: 720, y: 110 }, EMPTY = { x: 20, y: 110 };
-let helper, picking, missed, told;
+let helper, picking, missed, told, hovered;
 const labels = (picks) => picks.map(({ label }) => label);
 const seen = (read) => vi.waitFor(() => { const value = read(); expect(value).toBeTruthy(); return value; }, 5_000);
 
 const pickingWith = (asked) => createPicking({
   helper: asked, areaLabel: ({ width, height }) => `Area ${width} × ${height}`,
-  onChange() {}, onPick: () => told.push(picking.picks().map(({ app }) => app)), onMiss: (why) => missed.push(why),
+  onChange: () => hovered.push(picking.hover()?.label ?? picking.hover()?.found), onPick: () => told.push(picking.picks().map(({ app }) => app)), onMiss: (why) => missed.push(why),
 });
 
 beforeEach(() => {
   missed = [];
   told = [];
+  hovered = [];
   helper = createHelper({ command: process.execPath, args: [PROGRAM], answerWithinMs: 1_000 });
   helper.open(["1"]);
   picking = pickingWith(helper);
@@ -136,6 +137,15 @@ it("does not bring back what a plain pick replaced when that pick is taken away"
   picking.click(BUTTON, false);
   picking.click(BUTTON, true);
   expect((await picking.handOver()).picks).toEqual([]);
+});
+
+it("takes a pointer that crosses other things to be over the painted window until it knows better", async () => {
+  picking.pointerAt(PAINTED);
+  await seen(() => picking.hover());
+  picking.pointerAt(SLOW);
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover()?.label === "Order");
+  expect(hovered).toEqual(["window", "Order"]);
 });
 
 it("outlines nothing after a dragged box until the pointer moves", async () => {

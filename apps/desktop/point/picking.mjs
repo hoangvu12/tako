@@ -71,7 +71,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
       asked = point;
       askedWhen = Date.now();
       if (found.box && !contains(found.box, at)) {
-        setHover(null);
+        if (hover?.box) setHover(null);
         return look();
       }
       setHover(found.found === "thing" ? { found: "thing", ...seenAs(found) } : found.found === "window" ? { found: "window" } : null);

@@ -93,6 +93,7 @@
 .point-bubble blockquote { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--base) 20%, transparent); }
 .point-bubble a { color: inherit; text-decoration-color: color-mix(in srgb, var(--base) 45%, transparent); text-underline-offset: 2px; }
 .point-working { height: 22px; margin-top: 3.6px; padding-left: 1px; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; }
+.point-working-face { margin-bottom: 4px; }
 .point-doing { position: relative; flex: 1; min-width: 0; height: 18px; }
 .point-doing > span {
   position: absolute; left: 0; top: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: transparent;

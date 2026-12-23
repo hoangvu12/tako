@@ -26,7 +26,7 @@ body[data-away] { cursor: none !important; }
 }
 .tag[data-inside] { left: 4px; top: 4px; bottom: auto; }
 .tag:not(:has(img)) { padding-left: 16px; }
-.tag img { width: 24px; height: 24px; flex: none; margin: 0 3px 2px 0; }
+.tag img { width: 24px; height: 24px; flex: none; margin: 1px 3px 0 0; }
 .tag b { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .tag span { overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--base) 68%, transparent); }
 #name {
