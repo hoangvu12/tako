@@ -58,6 +58,11 @@ describe("peer approval card lifecycle", () => {
     expect(pendingCard(store, from)).toBeUndefined();
   });
 
+  it("names the files that go along on the card's second line", () => {
+    void requestPeerApproval(bus, from, target, "Have a look", "delegate_bot", from.threadId, ["plan.pdf", "costs.csv"]);
+    expect(pendingCard(store, from)!.card!.subtitle).toBe("Have a look · plan.pdf, costs.csv");
+  });
+
   it("settles the card on deny too", async () => {
     const verdict = requestPeerApproval(bus, from, target, "ping", "delegate_bot");
     const card = pendingCard(store, from)!;

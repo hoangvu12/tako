@@ -131,5 +131,5 @@ write(join(android, "drawable/ic_launcher_monochrome.xml"), monochromeLauncher);
 /** google play rounds the listing icon's corners itself */
 const play = join(root, "docs/store/play");
 write(join(play, "icon-512.png"), png(iosIcon, 512));
-write(join(play, "feature-graphic.png"), png(svg(1024, 500, `<rect width="1024" height="500" fill="${PLUM}"/><path fill="${INK}" d="${markPath({ cx: 232, cy: 250, width: 280 })}"/>`
-  + `<text x="424" y="286" font-family="General Sans Semibold" font-size="104" letter-spacing="-2.6" fill="${INK}">Takodachi</text>`), 1024));
+write(join(play, "feature-graphic.png"), png(svg(1024, 500, `<rect width="1024" height="500" fill="${PLUM}"/><path fill="${INK}" d="${markPath({ cx: 373, cy: 250, width: 280 })}"/>`
+  + `<text x="565" y="286" font-family="General Sans Semibold" font-size="104" letter-spacing="-2.6" fill="${INK}">Tako</text>`), 1024));

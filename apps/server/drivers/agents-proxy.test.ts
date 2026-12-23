@@ -443,7 +443,7 @@ afterAll(async () => {
   await new Promise<void>((r) => stub.close(() => r()));
 });
 
-const COORDINATE_FIELDS = ["bot_ids", "message", "title", "job", "files", "reason", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"];
+const COORDINATE_FIELDS = ["bot_ids", "message", "title", "job", "files", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"];
 
 describe("agents-proxy MCP surface", () => {
   it("describes all configuration tools as result-aware without changing credential requirements", async () => {
@@ -2132,7 +2132,7 @@ describe("coordinate_bots arguments", () => {
     });
     expect(res.result.isError).toBe(true);
     const text = res.result.content[0].text;
-    for (const field of ["bot_ids", "message", "title", "job", "reason", "reply", "consult", "in_my_folder", "done_when"]) {
+    for (const field of ["bot_ids", "message", "title", "job", "reply", "consult", "in_my_folder", "done_when"]) {
       expect(text).toContain(field);
     }
     expect(text).toContain("botIds");

@@ -171,6 +171,11 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
     return { members: reorderStable([...local, ...rows.map(fromRow), ...added], view.order) };
   }
 
+  async function everyBot(): Promise<{ members: Member[]; incomplete?: string }> {
+    const { members, ...rest } = await directory(false);
+    return { members: [...members, ...deps.lastKnown().filter((bot) => !members.some((one) => one.id === bot.id))], ...rest };
+  }
+
   function named(from: BotRecord, members: readonly Member[], raw: string): Member | string {
     const sameAudience = (bot: Member) => peerAllowed({ visibility: from.visibility }, bot);
     const byId = members.find((bot) => bot.id === raw);
@@ -198,8 +203,7 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
 
   return {
     async resolver(from: RosterMember, lookedAfterBy: LookedAfterBy) {
-      const listed = (await directory(false)).members, known = deps.lastKnown();
-      const members = [...listed, ...known.filter((bot) => !listed.some((one) => one.id === bot.id))];
+      const { members } = await everyBot(), known = deps.lastKnown();
       return (raw: string): { id: string } | { error: string } => {
         const resolved = resolveTeammate(members, from, raw, lookedAfterBy);
         if ("error" in resolved) return resolved;
@@ -208,7 +212,7 @@ export function createBotDirectory(deps: BotDirectoryDeps) {
         return { error: `${member.name} runs on ${member.device}, but Home can't be reached, so nothing was sent. Tell the person; it can be sent once Home answers.` };
       };
     },
-    members: () => directory(false),
+    members: everyBot,
     internalRoutes(from: BotRecord): RouteHandler {
       return async ({ res, url, path, method, json }) => {
         if (method !== "GET") return PASS;

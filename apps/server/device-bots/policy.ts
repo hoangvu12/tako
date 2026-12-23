@@ -74,6 +74,7 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
 
   ["GET /api/connectors/account-choices", several("account-choices")],
   ["PUT /api/connectors/:slug/account-choice", several("account-choice", body("bot", "botId"))],
+  ["POST /api/mcp/servers", owner(body("bot", "bot"))],
   ["GET /api/browser-sites", owner(query("bot", "bot"))],
   ["POST /api/browser-sites/sign-out", owner(body("bot", "bot"))],
   ["GET /api/device-moves/:botId/plan", owner(path("bot", "botId"))],
