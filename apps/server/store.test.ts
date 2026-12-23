@@ -1848,9 +1848,9 @@ describe("Store change stream", () => {
     store.patchTask(recipient.id, outsideHalf, { outside: true });
     const helper = store.createTask(recipient.id, "Its own helper", false, undefined, { botId: recipient.id, name: "Scout", threadId: own, at: 1_000 })!.threadId;
     store.appendMessage(job, { role: "bot", kind: "text", text: "the export is fine", at: 1_000 });
-    store.switchTask(recipient.id, job);
-    store.patchTask(recipient.id, job, { unread: true });
     store.setTaskAskedAt(recipient.id, own, 2_000);
+    store.patchTask(recipient.id, job, { unread: true });
+    store.switchTask(recipient.id, job);
 
     for (const reloaded of [new Store(selection), new Store(selection)]) {
       const kindOf = (threadId: string) => reloaded.taskByThread(recipient.id, threadId)?.openedBy?.kind;
@@ -1888,6 +1888,7 @@ describe("Store change stream", () => {
     const first = store.bot(single.id)!.threadId, only = opened(single.id), main = opened(chosen.id);
     store.deleteTask(single.id, first);
     store.patchBot(chosen.id, { mainThreadChoice: main });
+    store.patchTask(chosen.id, main, { archivedAt: 3_000 });
 
     const reloaded = new Store(selection);
     expect(reloaded.taskByThread(single.id, only)!.openedBy).not.toHaveProperty("kind");

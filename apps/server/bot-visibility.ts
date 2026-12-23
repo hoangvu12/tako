@@ -324,10 +324,10 @@ export interface FrameContext {
  * server alias: a member learns the default VPS alias only as configured-or-not, and a bot's own alias the same way.
  * On a Team Cloud an admin gets the bot whole but, like a member, only the conversations they may read. */
 export function memberBot<T extends object>(bot: T, visible: VisibleSet): T {
-  if (visible.everything) return visible.member ? withoutOwnerOnly(bot) : bot;
+  if (visible.everything) return visible.member ? withoutAdminOnly(bot) : bot;
   const shown = visible.filtersThreads ? withLevel(shownConversations(bot, visible), visible) : bot;
   if (!visible.member) return shown;
-  const { visibility: _visibility, ...rest } = withoutOwnerOnly(shown) as T & { visibility?: unknown; peers?: unknown };
+  const { visibility: _visibility, ...rest } = withoutAdminOnly(shown) as T & { visibility?: unknown; peers?: unknown };
   const peers = Array.isArray(rest.peers) ? (rest.peers as unknown[]).filter((id): id is string => typeof id === "string" && visible.bot(id)) : undefined;
   return { ...rest, ...(peers ? { peers } : {}) } as T;
 }
@@ -393,9 +393,7 @@ function withoutCommands<T>(task: T): T {
   return rest as T;
 }
 
-/** The SSH alias of the server a bot's VPS computer lives on, an admin's like the default alias in config, and the
- * commands the bot runs, which can hold anything on the owner's computer. */
-function withoutOwnerOnly<T extends object>(bot: T): T {
+function withoutAdminOnly<T extends object>(bot: T): T {
   const { vpsAlias: _vpsAlias, ...rest } = bot as T & { vpsAlias?: unknown; tasks?: unknown };
   const tasks = Array.isArray(rest.tasks) ? rest.tasks as unknown[] : [];
   const shown = tasks.map(withoutCommands);
@@ -407,7 +405,7 @@ function withoutOwnerOnly<T extends object>(bot: T): T {
 export function memberFramePayload(payload: Record<string, unknown>): Record<string, unknown> {
   const bot = payload.kind === "bot" ? payload.bot : undefined;
   if (!bot || typeof bot !== "object") return payload;
-  const shown = withoutOwnerOnly(bot);
+  const shown = withoutAdminOnly(bot);
   return shown === bot ? payload : { ...payload, bot: shown };
 }
 

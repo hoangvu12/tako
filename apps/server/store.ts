@@ -1806,7 +1806,6 @@ export class Store {
     return task;
   }
 
-  /** The bot's half of its conversation with another bot, made the first time. Outside work has a half of its own. */
   pairThread(botId: string, withBot: { botId: string; name: string }, outside: boolean): TaskRecord | null {
     const bot = this.bot(botId);
     if (!bot) return null;
