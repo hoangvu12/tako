@@ -53,6 +53,7 @@ async function dependencyFiles(name, record) {
 }
 
 const KINDS = { LONG_TEXT: "long-text", SECRET_TEXT: "secret", NUMBER: "number", CHECKBOX: "yes-no", STATIC_DROPDOWN: "choice" };
+const KEYS_FOR_ADMINS = new Set(["serviceAccount", "privateKey"]);
 const SECRET_NAME = /secret|password|token|api_?key|private_?key/iu;
 
 function fieldsOf(auth) {
@@ -95,7 +96,7 @@ function waysOf(described, shared) {
     if (Object.keys(signInDefaults).length) found.signInDefaults = signInDefaults;
   }
   const key = described.auth.find((auth) => ["SECRET_TEXT", "CUSTOM_AUTH", "BASIC_AUTH"].includes(auth.type));
-  if (key) {
+  if (key && !(found.signIn && key.fields.some((field) => KEYS_FOR_ADMINS.has(field.name)))) {
     const { fields, defaults } = fieldsOf(key);
     found.ways.push({ kind: "key", fields, ...(key.help ? { help: key.help } : {}) });
     found.keyAuthType = key.type;
