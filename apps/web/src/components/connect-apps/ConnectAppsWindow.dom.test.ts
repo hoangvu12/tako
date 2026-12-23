@@ -42,6 +42,7 @@ const APPS: AppListing[] = [
     { name: "limit", label: "Page size", kind: "number", required: false },
   ] }] }),
   listing("hackernews", "Hacker News", "other", { ways: [{ kind: "none" }] }),
+  listing("jira", "Jira", "productivity", { ways: [{ kind: "key", fields: [{ name: "token", label: "API token", kind: "secret", required: true }] }] }),
 ];
 const ACTIONS: Record<string, AppActionListing[]> = {
   slack: [
@@ -216,6 +217,44 @@ describe("the Connect Apps window", () => {
     expect(dialog().querySelector("[data-token-app]")).toBeNull();
     await open({ kind: "detail", id: "trello" });
     expect(dialog().querySelector("[data-token-app='trello'] [data-guide-step='paste'] input")).not.toBeNull();
+  });
+
+  const withTokenApps = (status: { accounts: unknown[]; native: Record<string, boolean> }) =>
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path === "/api/app-tokens" ? status : serve(path, init));
+
+  it("connects a pasted key where the bots' actions look for it, not to the older token card", async () => {
+    await open({ kind: "detail", id: "jira" });
+    expect(dialog().querySelector("[data-token-app]")).toBeNull();
+    expect(button("Other ways to connect"), "the key is the one way").toBeUndefined();
+    await type(labelled("API token"), "right");
+    await press("Connect Jira");
+    expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/jira/key"]);
+  });
+
+  it("keeps a token connected before to disconnect, with the list's way beside it and no second token", async () => {
+    withTokenApps({ accounts: [{ id: "a1a1a1a1a1a1a1a1", app: "jira", label: "Old board", server: "jira", via: "token", connectedAt: "2026-11-13T00:00:00Z" }], native: {} });
+    await open({ kind: "detail", id: "jira" });
+    expect(button("Disconnect Old board")).toBeDefined();
+    expect(button("Add another account")).toBeUndefined();
+    await press("Other ways to connect");
+    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-way='key'] button")!.click(); });
+    expect(labelled("API token")).not.toBeNull();
+  });
+
+  it("offers an app's own one-click sign-in after the list's way, once this build has it", async () => {
+    withTokenApps({ accounts: [], native: { linear: true } });
+    await open({ kind: "detail", id: "linear" });
+    expect(button("Connect Linear")).toBeDefined();
+    await press("Other ways to connect");
+    expect([...dialog().querySelectorAll("[data-way]")].map((way) => way.getAttribute("data-way"))).toEqual(["own"]);
+  });
+
+  it("leads with the maker's own server, but with the list's way for a person who comes from a bot's card", async () => {
+    await open({ kind: "detail", id: "stripe" });
+    expect(button("Connect Stripe")).toBeUndefined();
+    await open({ kind: "detail", id: "stripe", forBot: true });
+    await press("Connect Stripe");
+    expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/stripe/sign-in"]);
   });
 
   it("shows one category from its chip and goes back to All from it again", async () => {

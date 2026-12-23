@@ -5,7 +5,7 @@ export type ConnectAppsPage =
   | { kind: "home" }
   | { kind: "category"; category: string }
   | { kind: "yours" }
-  | { kind: "detail"; id: string };
+  | { kind: "detail"; id: string; forBot?: boolean };
 
 export interface ConnectAppsState {
   open: boolean;
