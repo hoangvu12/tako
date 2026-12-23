@@ -4,6 +4,8 @@ import { cn } from "@/lib/cn";
 import type { EventLine, LineIcon, LineOpens } from "@/lib/event-of";
 import { openThread, StoreContext, useStore, type Bot } from "@/state/store";
 import { dmOfThread } from "@/state/bot-dm";
+import { openBot } from "@/state/thread-navigation";
+import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { PersonFace } from "./TeamOwner";
@@ -23,6 +25,7 @@ function LineFace({ icon, bots }: { icon: LineIcon; bots: readonly Bot[] }) {
 }
 
 type Leads = Extract<LineOpens, { kind: "dm" | "thread" }>;
+type LeadsToBot = Extract<LineOpens, { kind: "bot" | "settings" }>;
 
 function useLineOpener(botId: string, opens: Leads): () => void {
   const { state, dispatch } = useStore();
@@ -49,6 +52,14 @@ interface RowProps {
 
 function LeadingRow({ opens, ...row }: RowProps & { opens: Leads }) {
   return <Row {...row} leads={useLineOpener(row.botId, opens)} />;
+}
+
+function BotLeadingRow({ opens, ...row }: RowProps & { opens: LeadsToBot }) {
+  const store = useContext(StoreContext);
+  const bot = store?.state.bots.find((one) => one.id === opens.botId);
+  const leads = !store || !bot ? undefined
+    : opens.kind === "settings" ? () => openBotSettingsPage(store.dispatch, bot.id) : () => void openBot(store.dispatch, bot);
+  return <Row {...row} leads={leads} />;
 }
 
 function Row({ line, behind, beside, data, leads }: RowProps & { leads?: () => void }) {
@@ -84,5 +95,6 @@ function Row({ line, behind, beside, data, leads }: RowProps & { leads?: () => v
 export function EventRow({ line, botId, behind, beside, ...data }: Omit<RowProps, "data"> & RowProps["data"]) {
   const opens = line.opens;
   const row = { line, botId, behind, beside, data };
+  if (opens?.kind === "bot" || opens?.kind === "settings") return <BotLeadingRow {...row} opens={opens} />;
   return opens?.kind === "dm" || opens?.kind === "thread" ? <LeadingRow {...row} opens={opens} /> : <Row {...row} />;
 }

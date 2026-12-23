@@ -10,6 +10,7 @@ const design: SideTab = { kind: "design", botId: "ada", designId: "d1", name: "C
 const page: SideTab = { kind: "document", botId: "ada", documentId: "p1", name: "Plan" };
 const helper: SideTab = { kind: "helper", botId: "bo", threadId: "work", name: "Audit" };
 const inbox: SideTab = { kind: "inbox" };
+const tasks: SideTab = { kind: "tasks" };
 const screen: SideTab = { kind: "screen", deviceId: "studio", name: "Studio" };
 
 const start: AppState = { ...initialState, bots: [bot("ada"), bot("bo")], selectedId: "ada", rightSide: emptyRightSide };
@@ -107,6 +108,15 @@ describe("the right side", () => {
   it("keeps a device's screen in front when the person goes to another bot, in one tab however often it is opened", () => {
     const elsewhere = after(start, open(screen), go("bo"));
     for (const state of [elsewhere, after(elsewhere, open({ ...screen, name: "Desk" }))]) expect(side(state)).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true, size: "wide" });
+  });
+
+  it("keeps the list of tasks in front when the person goes to another bot, and after a restart", () => {
+    let kept: string | null = null;
+    vi.stubGlobal("localStorage", { getItem: () => kept, setItem: (_: string, value: string) => { kept = value; } });
+    const elsewhere = after(start, open(tasks), go("bo"));
+    saveRightSide(elsewhere.rightSide!);
+    for (const state of [elsewhere, { ...elsewhere, rightSide: savedRightSide() }]) expect(side(state)).toEqual({ tabs: ["bot", "tasks"], front: "tasks", shown: true, size: "wide" });
+    vi.unstubAllGlobals();
   });
 
   it("shows the place a bot works in: its own computer, its browser, or the setting that says where", () => {

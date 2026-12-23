@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { scrollWithin } from "@/lib/scroll-within";
 import { Loader2 } from "../icons";
 import { botDms } from "@/lib/bot-dms";
 import { cn } from "@/lib/cn";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { isSaid, type DmRow } from "@/lib/dm-rows";
-import { eventOf, settledCardLine, type DmPlace } from "@/lib/event-of";
+import { endedJobLine, eventOf, settledCardLine, type DmPlace, type EventLine } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { peerLine } from "@/lib/peer-message";
 import { isQuestionCard } from "@/lib/question-card";
@@ -71,8 +72,8 @@ function SpeakerName({ speaker }: { speaker: Speaker }) {
 
 function Said({ row, mine }: { row: DmRow; mine: boolean }) {
   const { message, threadId } = row;
-  const written = useMemo(() => (mine ? splitTranscriptAttachments(message.text ?? "") : null), [mine, message.text]);
-  const text = (written ? written.display : peerLine(message)?.body ?? message.text) ?? "";
+  const written = useMemo(() => (message.role === "user" ? splitTranscriptAttachments(peerLine(message)?.body ?? message.text ?? "") : null), [message]);
+  const text = written ? written.display : message.text ?? "";
   const attached = useMemo(() => splitMessageAttachments(message.attachments), [message.attachments]);
   const pictures = [...attached.pictures, ...(written?.images ?? [])];
   const files = useMemo(() => [...attached.files, ...(written ? written.files : collectMessageFiles(text, [...attached.images, ...attached.files.map((file) => file.path)]))], [attached, written, text]);
@@ -97,7 +98,7 @@ function OpenCard({ row, asker }: { row: DmRow; asker: Bot | undefined }) {
   const approval = isQuestionCard(card) ? undefined : pendingApprovals([message])[0];
   const open = approval
     ? <div className={cn("w-full rounded-[24px]", ASK_CARD_RING)}>
-        <PendingApprovalPanel pending={approval} count={1} index={0} botName={asker?.name ?? ""} asker={asker}
+        <PendingApprovalPanel pending={approval} count={1} index={0} botName={asker?.name ?? ""} asker={asker} askerNamedAbove
           actions={<PendingApprovalActions part="primary" tag="dm" pending={approval} threadId={threadId} bot={asker} onCancelTurn={() => {}} />} />
       </div>
     : isQuestionCard(card) ? <div className="w-full"><QuestionCard threadId={threadId} asker={asker} message={message} /></div> : null;
@@ -119,10 +120,22 @@ function Rows({ rows, flashed }: { rows: readonly DmRow[]; flashed: string | und
     if (settled) return { speaker: null, body: <EventRow line={settled} botId={botId} data-line-of={message.id} /> };
     return card.requestId ? { speaker: { kind: "bot", botId, name }, body: <OpenCard row={row} asker={asker} /> } : null;
   };
+  const endedUnder = useMemo(() => {
+    const jobs = new Map(state.bots.flatMap((bot) => bot.messages).flatMap((message) => message.botJob ? [[message.botJob.id, message.botJob] as const] : []));
+    const lastOf = new Map(rows.flatMap((row) => row.message.jobPart ? [[row.message.jobPart.id, row] as const] : []));
+    const under = new Map<string, EventLine>();
+    for (const [jobId, { message, botId }] of lastOf) {
+      const job = jobs.get(jobId), ended = job && endedJobLine(job, { botId, name: state.bots.find((bot) => bot.id === botId)?.name ?? "" });
+      if (ended) under.set(message.id, ended);
+    }
+    return under;
+  }, [rows, state.bots]);
   let above: { message: Message; speaker: Speaker | null } | undefined;
   return rows.map((row) => {
     const { message, botId } = row;
-    if (message.forModel) return null;
+    const ended = endedUnder.get(message.id);
+    const endedRow = ended && <EventRow key={`ended:${message.id}`} line={ended} botId={botId} data-job-ended={message.jobPart?.id} />;
+    if (message.forModel) return endedRow ?? null;
     const line = message.kind === "options" ? null : eventOf(message, { botId, titleOf });
     const said = (): Drawn => {
       const speaker = speakerOf(row, nameOf);
@@ -134,14 +147,15 @@ function Rows({ rows, flashed }: { rows: readonly DmRow[]; flashed: string | und
       : line && (line.opens?.kind !== "message" || message.compacted) ? { speaker: null, body: <EventRow line={line} botId={botId} data-line-of={message.id} /> }
       : isSaid(message) ? said()
       : null;
-    if (!drawn) return null;
+    if (!drawn) return endedRow ?? null;
     const { speaker } = drawn;
     const stamp = needsStamp(above?.message, message);
     const named = Boolean(speaker) && (stamp || !above?.speaker || !sameSpeaker(above.speaker, speaker!));
     const prev = above?.message;
-    above = { message, speaker };
+    above = { message, speaker: endedRow ? null : speaker };
     return (
-      <div key={message.id} data-mid={message.id} data-dm-flash={message.id === flashed ? "" : undefined} className="flex min-w-0 flex-col rounded-[18px] data-[dm-flash]:bg-ink/[0.06] motion-safe:transition-[background-color] motion-safe:duration-700">
+      <Fragment key={message.id}>
+      <div data-mid={message.id} data-dm-flash={message.id === flashed ? "" : undefined} className="flex min-w-0 flex-col rounded-[18px] data-[dm-flash]:bg-ink/[0.06] motion-safe:transition-[background-color] motion-safe:duration-700">
         {stamp && <DaySeparator at={message.at} today={today} prev={prev} next={message} />}
         {speaker ? (
           <div data-dm-said={speaker.kind} className={cn("flex min-w-0 flex-col gap-1", speaker.kind === "person" ? "items-end" : "items-start", named && "pt-2")}>
@@ -150,6 +164,8 @@ function Rows({ rows, flashed }: { rows: readonly DmRow[]; flashed: string | und
           </div>
         ) : drawn.body}
       </div>
+      {endedRow}
+      </Fragment>
     );
   });
 }
@@ -185,7 +201,8 @@ export function BotDm({ botId, withBotId, at, openRequestId = 0, onMessage }: Bo
     if (at && placedId && landed.current !== openRequestId) {
       landed.current = openRequestId;
       setFlashed(placedId);
-      [...box.querySelectorAll<HTMLElement>("[data-mid]")].find((row) => row.dataset.mid === placedId)?.scrollIntoView({ block: "center" });
+      const row = [...box.querySelectorAll<HTMLElement>("[data-mid]")].find((one) => one.dataset.mid === placedId);
+      if (row) scrollWithin(box, row, "center");
     } else if (at && landed.current !== openRequestId) {
       box.scrollTop = box.scrollHeight;
     } else if (kept.current.atBottom) {

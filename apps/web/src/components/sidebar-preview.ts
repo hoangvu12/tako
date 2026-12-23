@@ -2,6 +2,7 @@ import { approvalCardOutcome } from "./ApprovalCard";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 import { peerLine } from "@/lib/peer-message";
+import { isLineOfItsOwn } from "@/lib/activity-runs";
 import { eventOf } from "@/lib/event-of";
 import { isReceipt } from "@/lib/receipts"; import { hiddenChatLine } from "@/lib/hidden-chat-line";
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
@@ -58,7 +59,7 @@ export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo
 
 function plainStep(message: Message): boolean {
   const tool = message.kind === "activity" ? message.tool : undefined;
-  if (!tool || message.dataResult) return false;
+  if (!tool || message.dataResult || isLineOfItsOwn(message)) return false;
   // a partly done turn whose reply says what failed shows no card, so the preview quotes that reply too
   if (tool.partial && tool.owned) return true;
   return failedTurnCause(tool.name) === null && !isStoppedTurnName(tool.name) && !STATUS_MARKER.test(tool.name);
@@ -92,10 +93,14 @@ export function askLine(wait: PersonWait): string {
   return name;
 }
 
+export function jobAsk(visible: readonly Message[]): NonNullable<NonNullable<Message["botJob"]>["at"]> | undefined {
+  return visible.findLast((message) => message.botJob?.side === "received" && message.botJob.at)?.botJob?.at;
+}
+
 /** What a waiting row quotes: the open ask itself (a question, a sign-in, an approval), never a line the bot said after it. */
 export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   const wait = openWait(bot, visible);
-  return (wait && askLine(wait)) || lastLine(bot, visible, instances);
+  return (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, visible, instances);
 }
 
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */
@@ -108,7 +113,7 @@ export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[]
     if (last.helperIntro) return t(bot.chiefOfStaff ? "helperIntro.single" : "helperIntro.hi.helper", { name: bot.name });
     return (last.card.requestId && last.card.tool && !last.card.questionRequest && approvalCardOutcome(last.card)) || last.card.title;
   }
-  if (last.botJob || last.opened || last.event) return eventOf(last, { botId: bot.id })?.words ?? "";
+  if (isLineOfItsOwn(last)) return eventOf(last, { botId: bot.id })?.words ?? "";
   if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances), last.dataResult);
   if (last.kind === "connector" && last.connector) return sidebarConnectorPreview(last.connector, t);
   if (last.kind === "routine.run" && last.routineRun) return automationRunPreview(last.routineRun);

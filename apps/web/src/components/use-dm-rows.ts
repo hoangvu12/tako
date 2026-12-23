@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dmView, rowAt, threadToLoadFor, withFrame, withLoadedPage, type DmLoaded, type DmRow, type DmThread, type DmView } from "@/lib/dm-rows";
 import type { DmPlace } from "@/lib/event-of";
+import { listenLiveFrames } from "@/lib/live-events";
 import { api, visibleMessages, type Message } from "@/state/store";
-import { onThreadFrame } from "@/state/thread-frames";
 
 const PAGE = 40;
 
@@ -42,9 +42,11 @@ export function useDmRows(threads: readonly DmThread[], place: DmPlace | undefin
 
   const shared = useRef(threads);
   useEffect(() => { shared.current = threads; }, [threads]);
-  useEffect(() => onThreadFrame(({ threadId, message }) => {
+  useEffect(() => listenLiveFrames({ onFrame: (frame) => {
+    if (frame.kind !== "message" && frame.kind !== "message.patch") return;
+    const { threadId } = frame, message = frame.message as Message;
     if (shared.current.some((thread) => thread.threadId === threadId)) setLoaded((now) => withFrame(now, threadId, message));
-  }), []);
+  } }), []);
 
   const retry = useCallback(() => {
     setLoaded((now) => {

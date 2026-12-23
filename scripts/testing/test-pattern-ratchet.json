@@ -245,8 +245,6 @@
   "apps/web/src/components/FailedReplyCard.region.test.ts": {"fake": 3},
   "apps/web/src/components/FailedReplyCard.sign-in.test.ts": {"fake": 3},
   "apps/web/src/components/FailedReplyCard.way-out.test.ts": {"fake": 3},
-  "apps/web/src/components/FailedTurnRow.partial.test.ts": {"fake": 4},
-  "apps/web/src/components/FailedTurnRow.place.test.ts": {"fake": 4},
   "apps/web/src/components/GlassScrollFrame.test.ts": {"markup": 8},
   "apps/web/src/components/GrokSignIn.interaction.test.ts": {"fake": 3},
   "apps/web/src/components/HandoffReply.test.ts": {"markup": 1},

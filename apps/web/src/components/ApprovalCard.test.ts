@@ -2,9 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ApprovalCard } from "./ApprovalCard";
+import { appliedLines, ApprovalCard } from "./ApprovalCard";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt, type Pending } from "./PendingApproval";
-import { StoreProvider, type Bot, type Message } from "@/state/store";
+import { StoreProvider, type Bot, type InstanceInfo, type Message, type OptionCardData } from "@/state/store";
 import { skillRequestBehavior } from "../../../../packages/shared/skill-request";
 
 const routineRequest = {
@@ -731,6 +731,20 @@ describe("ApprovalCard for a change that applied on its own", () => {
       },
     }));
     expect(skill).toContain(">Added skill file-expense<");
+  });
+
+  it("names a model the way its AI's list does, and leads to the bot or the settings a line names", () => {
+    const request = { version: 1 as const, botId: "bot-1", threadId: "thread-1", targetBotId: "bot-2", targetName: "Mira", createdAt: 1, reason: "asked" };
+    const card = (more: Partial<OptionCardData>): OptionCardData => ({ title: "", subtitle: "", options: [], ...more });
+    const codex = { models: { options: [{ id: "gpt-fixture", label: "GPT Fixture" }] } } as InstanceInfo;
+    const model = card({ modelRequest: { ...request, requestId: "m", selection: { instanceId: "codex", model: "gpt-fixture" }, before: { instanceId: "claude", model: "sonnet" } } });
+    expect(appliedLines(model, [codex]).map((line) => line.words)).toEqual(["Switched to GPT Fixture for Mira"]);
+    const profile = card({ profileRequest: { ...request, requestId: "p", changes: { title: "Researcher" }, before: { title: "" }, expectedRevision: "r" } });
+    expect(appliedLines(profile).map((line) => [line.arrow, line.opens])).toEqual([[true, { kind: "settings", botId: "bot-2" }]]);
+    const setup = { version: 1 as const, requestId: "t", botId: "bot-1", threadId: "thread-1", reason: "asked", createdAt: 1, requesterRevision: "r", newTeams: [], operations: [], resumed: true };
+    const made = (...names: string[]) => card({ teamSetupRequest: { ...setup, result: { state: "applied", newTeams: [], bots: names.map((name) => ({ id: name.toLowerCase(), name, action: "created" as const })) } } });
+    expect(appliedLines(made("Mira")).map((line) => [line.words, line.arrow, line.opens])).toEqual([["Created Mira", true, { kind: "bot", botId: "mira" }]]);
+    expect(appliedLines(made("Mira", "Ada")).map((line) => [line.words, line.arrow])).toEqual([["Created Mira and Ada", false]]);
   });
 
   it("reads team setup as plain bot and group lines, and team memory as one line, with no Undo", () => {

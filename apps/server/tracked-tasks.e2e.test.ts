@@ -31,7 +31,7 @@ it("tracks a thread's job from launch to review, keeps the thread from writing m
     const turns = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
       ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
     const toolText = (key: string) => turns().find((turn) => turn.planKey === key)?.evidence.filter((entry: any) => entry.step?.tool).map((entry: any) => entry.response.result.content[0].text).join("\n") ?? "";
-    const tracked = async () => (await api(`/api/bots/${planner.id}/tracked-tasks`)).tasks as any[];
+    const tracked = async () => (await api("/api/tracked-tasks")).tasks as any[];
     const byKey = async (key: string) => (await tracked()).find((task) => task.key === key);
     const threads = async () => ((await api("/api/bots?messages=0")).bots as any[]).find((bot) => bot.id === planner.id).tasks as Array<{ threadId: string; title?: string }>;
     const send = (text: string) => cli("send", "--bot", planner.id, "--task", planner.activeTaskId, "--text", text);
@@ -63,6 +63,8 @@ it("tracks a thread's job from launch to review, keeps the thread from writing m
     expect((await tracked()).find((task) => task.title === "Long build")?.status).toBe("canceled");
 
     expect((await api(`/api/bots/${planner.id}/tracked-tasks/PLA-1/finish`, "POST")).task).toMatchObject({ status: "done" });
+    const again = await fetch(`${session.info.url}/api/bots/${planner.id}/tracked-tasks/PLA-1/finish`, { method: "POST" });
+    expect([again.status, await again.json()]).toEqual([409, expect.objectContaining({ notForReview: true })]);
     expect(turns().some((turn) => turn.unplanned)).toBe(false);
   } finally {
     await session.close();

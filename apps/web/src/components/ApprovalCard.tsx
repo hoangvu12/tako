@@ -1,6 +1,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import { Check, ShieldCheck, X } from "../icons";
-import { api, StoreContext, type Bot, type Message, type OptionCardData } from "@/state/store";
+import { api, StoreContext, type Bot, type InstanceInfo, type Message, type OptionCardData } from "@/state/store";
+import { modelName } from "@/lib/model-label";
 import { shareLearnedSkillsMode } from "@/lib/feature-flags";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
@@ -12,7 +13,6 @@ import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
 import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
 import { spellOutHiddenCharacters } from "../../../../packages/shared/hidden-characters";
-import { PROFILE_REQUEST_FIELDS, type ProfileRequestField } from "../../../../packages/shared/profile-request";
 import { routineSetsScript, type RoutineRequestSchedule } from "../../../../packages/shared/routine-request";
 import type { SkillShareRecord } from "../../../../packages/shared/skill-request";
 import { cardAutomation } from "@/lib/automations";
@@ -21,7 +21,7 @@ import { askFirstLine } from "@/lib/ask-first";
 import { TriggerCard } from "./TriggerCard";
 import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { EventRow, LINE_ACTION } from "./EventRow";
-import { listOf, type EventLine, type LineIcon } from "@/lib/event-of";
+import { listOf, type EventLine, type LineIcon, type LineOpens } from "@/lib/event-of";
 import type { IconName } from "./Icon";
 import { CardHint } from "./CardHint";
 import { lowerFirst } from "../lib/lower-first";
@@ -48,44 +48,6 @@ const SKILL_SETTLED_LABEL = {
   create: "approval.status.skillEnabled",
   update: "approval.status.skillUpdated",
 } as const;
-
-/** Schedules and webhooks alike are "automations" to a person. */
-const AUTOMATION_APPLIED_LINE = {
-  create: "approval.applied.automation.create",
-  update: "approval.applied.automation.update",
-  pause: "approval.applied.automation.pause",
-  resume: "approval.applied.automation.resume",
-  run_now: "approval.applied.automation.runNow",
-  delete: "approval.applied.automation.delete",
-} as const;
-const WAIT_APPLIED_LINE = {
-  waiting: "approval.applied.wait",
-  fired: "approval.applied.waitFired",
-  expired: "approval.applied.waitExpired",
-  cancelled: "approval.applied.waitCancelled",
-} as const;
-
-const SKILL_APPLIED_LINE = {
-  create: "approval.applied.skill.create",
-  update: "approval.applied.skill.update",
-} as const;
-
-const PROFILE_FIELD_LABEL: Record<ProfileRequestField, LocaleKey> = {
-  name: "approval.applied.field.name",
-  title: "approval.applied.field.title",
-  description: "approval.applied.field.description",
-  soul: "approval.applied.field.soul",
-  cwd: "approval.applied.field.cwd",
-  notifications: "approval.applied.field.notifications",
-  speakReplies: "approval.applied.field.speakReplies",
-  color: "approval.applied.field.color",
-  look: "approval.applied.field.look",
-  takoBody: "approval.applied.field.takoBody",
-  mascotExpression: "approval.applied.field.mascotExpression",
-  replyStyle: "approval.applied.field.replyStyle",
-  voice: "approval.applied.field.voice",
-  voiceNotes: "approval.applied.field.voiceNotes",
-};
 
 /** A routine card no one answered is from before Triggers v2 applied changes on their own: nothing can confirm it now.
  * A script check is the exception, its card waits on the person. */
@@ -160,68 +122,6 @@ function plainWhen(schedule: RoutineRequestSchedule): string {
   return scheduleLabel(schedule);
 }
 
-export function appliedChange(card: OptionCardData, name: string): { line: string; canUndo: boolean; cancels?: boolean; detail?: string } | undefined {
-  const routine = card.routineRequest;
-  if (routine) {
-    const operation = routine.operation;
-    const undo = routine.undo;
-    const when = undo?.schedule && operation.action !== "pause" && operation.action !== "delete" && operation.action !== "run_now"
-      ? plainWhen(undo.schedule)
-      : "";
-    const title = [
-      undo?.name ?? (operation.action === "create" ? operation.routine.name : ""),
-      operation.forBot ? t("approval.applied.forBot", { target: `@${operation.forBot.name}` }) : "",
-    ].filter(Boolean).join(" · ") + (when ? `, ${when}` : "");
-    const canUndo = operation.action === "create" ? Boolean(routine.resultId)
-      : operation.action === "update" ? Boolean(undo?.before && undo.appliedUpdatedAt !== undefined)
-        : operation.action === "pause" || operation.action === "resume" ? undo?.appliedUpdatedAt !== undefined
-          : operation.action === "delete" ? Boolean(undo?.before)
-            : false;
-    return { line: t(AUTOMATION_APPLIED_LINE[operation.action], { name, title }), canUndo };
-  }
-  const wait = card.waitRequest;
-  if (wait) return { line: t(WAIT_APPLIED_LINE[wait.settled ?? "waiting"], { name, title: wait.label }), canUndo: !wait.settled, cancels: true };
-  const webhook = card.webhookRequest;
-  if (webhook) {
-    const target = webhook.operation.forBot ? ` · ${t("approval.applied.forBot", { target: `@${webhook.operation.forBot.name}` })}` : "";
-    return { line: t(AUTOMATION_APPLIED_LINE[webhook.operation.action], { name, title: `${webhook.undo?.name ?? ""}${target}` }), canUndo: webhook.operation.action !== "run_now" };
-  }
-  const skill = card.skillRequest;
-  if (skill) {
-    return {
-      line: t(SKILL_APPLIED_LINE[skill.action], { name, title: skill.name }),
-      canUndo: skill.action === "create" || Boolean(skill.previous),
-    };
-  }
-  const profile = card.profileRequest;
-  if (profile) {
-    const changed = PROFILE_REQUEST_FIELDS.filter((field) => profile.changes[field] !== undefined)
-      .map((field) => t(PROFILE_FIELD_LABEL[field])).join(", ");
-    // the line only says it happened; what changed waits behind Details
-    return { line: t("approval.applied.profileOwnPlain", { name }), canUndo: Boolean(profile.undo), detail: changed };
-  }
-  const model = card.modelRequest;
-  if (model) {
-    const title = model.selection.model;
-    const line = model.targetBotId === model.botId
-      ? t("approval.applied.modelOwn", { name, title })
-      : t("approval.applied.modelOther", { name, target: `@${model.targetName}`, title });
-    return { line, canUndo: true };
-  }
-  const setup = card.teamSetupRequest;
-  if (setup?.deletion) return { line: t("approval.applied.botDeleted", { name, target: `@${setup.deletion.name}` }), canUndo: false };
-  if (setup?.result) {
-    const names = (action: "created" | "updated") => setup.result!.bots.filter((bot) => bot.action === action).map((bot) => `@${bot.name}`).join(", ");
-    const title = [names("created") && t("approval.applied.teamAdded", { names: names("created") }),
-      names("updated") && t("approval.applied.teamUpdated", { names: names("updated") })].filter(Boolean).join("; ");
-    return { line: t("approval.applied.teamSetup", { name, title }), canUndo: Boolean(setup.undo) };
-  }
-  if (card.teamMemoryRequest) {
-    return { line: t("approval.applied.teamMemory", { name, title: card.subtitle.split(" — ")[0] ?? "" }), canUndo: Boolean(card.teamMemoryRequest.revision) };
-  }
-  return undefined;
-}
-
 const ROUTINE_LINE = {
   create: ["chat.line.routineCreated", "chat.event.routineCreated"],
   update: ["chat.line.routineUpdated", "chat.event.routineUpdated"],
@@ -240,11 +140,12 @@ const WAIT_LINE = {
 const quiet = (icon: LineIcon, words: string, behind?: string, ring = false): EventLine =>
   ({ icon, words, ring, arrow: Boolean(behind) && !ring, tone: "quiet", ...(behind ? { opens: { kind: "text" as const, text: behind } } : {}) });
 const glyph = (name: IconName): LineIcon => ({ kind: "glyph", name });
+const leading = (line: EventLine, opens: LineOpens): EventLine => ({ ...line, opens, arrow: true });
 const forBot = (line: EventLine, bot: { name: string } | undefined): EventLine =>
   bot ? { ...line, words: t("chat.line.forBot", { line: line.words, name: bot.name }) } : line;
 const routineWords = (action: keyof typeof ROUTINE_LINE, name: string) => name ? t(ROUTINE_LINE[action][0], { name }) : t(ROUTINE_LINE[action][1]);
 
-export function appliedLines(card: OptionCardData): EventLine[] {
+export function appliedLines(card: OptionCardData, instances: readonly InstanceInfo[] = []): EventLine[] {
   const routine = card.routineRequest;
   if (routine) {
     const operation = routine.operation;
@@ -264,17 +165,18 @@ export function appliedLines(card: OptionCardData): EventLine[] {
     return [quiet(glyph("skills"), t(key, { name: skill.name }))];
   }
   const profile = card.profileRequest;
-  if (profile) return [forBot(quiet(glyph("settings-gear"), t("chat.event.settingsUpdated")), profile.targetBotId !== profile.botId ? { name: profile.targetName } : undefined)];
+  if (profile) return [forBot(leading(quiet(glyph("settings-gear"), t("chat.event.settingsUpdated")), { kind: "settings", botId: profile.targetBotId }), profile.targetBotId !== profile.botId ? { name: profile.targetName } : undefined)];
   const model = card.modelRequest;
-  if (model) return [forBot(quiet(glyph("chip"), t("chat.line.switchedTo", { name: model.selection.model })), model.targetBotId !== model.botId ? { name: model.targetName } : undefined)];
+  if (model) return [forBot(quiet(glyph("chip"), t("chat.line.switchedTo", { name: modelName(model.selection.model, instances) })), model.targetBotId !== model.botId ? { name: model.targetName } : undefined)];
   const setup = card.teamSetupRequest;
   if (setup?.deletion) return [quiet({ kind: "bot", name: setup.deletion.name }, t("chat.line.botDeleted", { name: setup.deletion.name }))];
   if (setup?.result) {
     const bots = (action: "created" | "updated") => setup.result!.bots.filter((bot) => bot.action === action);
     const named = (key: "chat.line.botCreated" | "chat.line.botUpdated", made: ReturnType<typeof bots>) =>
       made.length ? [quiet({ kind: "bot", botId: made[0]!.id, name: made[0]!.name }, t(key, { name: listOf(made.map((bot) => bot.name)) }))] : [];
+    const created = bots("created");
     return [
-      ...named("chat.line.botCreated", bots("created")),
+      ...named("chat.line.botCreated", created).map((line) => created.length === 1 ? leading(line, { kind: "bot", botId: created[0]!.id }) : line),
       ...named("chat.line.botUpdated", bots("updated")),
       ...setup.result.newTeams.map((name) => quiet(glyph("people"), t("chat.line.sectionCreated", { name }))),
     ];
@@ -315,7 +217,7 @@ function AppliedChangeLine({
       .finally(() => setSharing(false));
   };
   const undoable = skill?.learnedBy === "review" || card.routineRequest?.operation.action === "delete";
-  const canUndo = Boolean(undoable && !undone && threadId && card.requestId && appliedChange(card, "")?.canUndo);
+  const canUndo = Boolean(undoable && !undone && threadId && card.requestId && (skill ? skill.action === "create" || skill.previous : card.routineRequest?.undo?.before));
   const undo = () => {
     if (!threadId || !card.requestId || undoing) return;
     setUndoing(true);
@@ -326,7 +228,7 @@ function AppliedChangeLine({
   };
   const sharedNames = shared?.assigned.filter((bot) => bot.botId !== skill?.botId).map((bot) => bot.name) ?? [];
   const skippedNames = shared?.skipped.map((bot) => bot.name) ?? [];
-  const lines = appliedLines(card);
+  const lines = appliedLines(card, store?.state.instances);
   const last = lines.length - 1;
   const note = "shrink-0 whitespace-nowrap text-ink-tertiary";
   return (
@@ -350,13 +252,11 @@ function AppliedChangeLine({
   );
 }
 
-/** Whether a settled card left a change grok would show as a transcript event. */
 export function showsSettledChange(card: OptionCardData | undefined): card is OptionCardData {
-  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && appliedLines(card).length > 0 && appliedChange(card, ""));
+  return Boolean(card && card.answered === "allow" && !card.held && !card.expired && card.requestId && appliedLines(card).length > 0);
 }
 
-/** A settled change, in a chat that talks in bubbles: one event line. Only a change that applied on its own can be undone here. */
-export function SettledChangeEvent({ message, threadId }: { bot?: Pick<Bot, "name">; message: Message; threadId?: string }) {
+export function SettledChangeEvent({ message, threadId }: { message: Message; threadId?: string }) {
   const card = message.card;
   if (!showsSettledChange(card)) return null;
   return <AppliedChangeLine card={card} threadId={threadId} />;
@@ -517,10 +417,7 @@ export function ApprovalCard({
   if (!card) return null;
   if (showsReviewRecord(card)) return <ReviewRecord card={card} />;
   if (cardAutomation(card)) return <TriggerCard card={card} threadId={threadId} />;
-  const applied = card.autoApplied === true && card.answered === "allow" && !card.held
-    ? appliedChange(card, bot?.name ?? t("approval.someone"))
-    : undefined;
-  if (applied) return <AppliedChangeLine card={card} threadId={threadId} />;
+  if (card.autoApplied === true && card.answered === "allow" && !card.held && appliedLines(card).length > 0) return <AppliedChangeLine card={card} threadId={threadId} />;
   const settled = card.answered;
   const expired = card.expired === true || staleRoutineCard(card);
   const via = card.answeredBy?.via;

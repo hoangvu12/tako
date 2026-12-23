@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { botWork } from "../../../../scripts/testing/fixtures/bot-work";
-import type { AppState, InstanceInfo } from "@/state/store";
+import type { AppState, InstanceInfo, Message } from "@/state/store";
 
 const { ChatView } = await import("./ChatView");
 const { RightSide } = await import("./right-side/RightSide");
@@ -14,17 +14,18 @@ const { emptyRightSide } = await import("@/state/right-side");
 
 const work = botWork(Date.UTC(2026, 11, 23, 12));
 const failing = new Set<string>();
+let transcripts: Record<string, Message[]>;
 const page = (url: string) => {
   const threadId = decodeURIComponent(/\/api\/threads\/([^/]+)\/messages/.exec(url)?.[1] ?? "");
   if (failing.has(threadId)) return new Response(JSON.stringify({ error: "busy" }), { status: 500, headers: { "content-type": "application/json" } });
-  return new Response(JSON.stringify({ messages: work.transcripts[threadId] ?? [], hasMore: false }), { headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify({ messages: transcripts[threadId] ?? [], hasMore: false }), { headers: { "content-type": "application/json" } });
 };
 
 function App({ phone }: { phone: boolean }) {
   const first: AppState = {
     ...initialState, hydrated: true, connected: true, selectedId: "otto", rightSide: phone ? null : emptyRightSide,
-    bots: work.bots.map((bot) => ({ ...bot, messages: work.transcripts[bot.threadId] ?? [] })),
-    instances: [{ instanceId: "fake", driverKind: "codex", displayName: "Fake", snapshot: { state: "available" } } as InstanceInfo],
+    bots: work.bots.map((bot) => ({ ...bot, messages: transcripts[bot.threadId] ?? [] })),
+    instances: [{ instanceId: "fake", driverKind: "codex", displayName: "Fake", snapshot: { state: "available" }, models: { options: [] } } as unknown as InstanceInfo],
     config: { features: {} } as AppState["config"],
   };
   const [state, dispatch] = useReducer(reducer, first);
@@ -40,11 +41,9 @@ function App({ phone }: { phone: boolean }) {
 
 let root: Root;
 let screen: HTMLElement;
-let landedOn: string[];
 beforeEach(() => {
+  transcripts = { ...work.transcripts };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => page(String(input)));
-  landedOn = [];
-  vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) { landedOn.push(this.textContent ?? ""); });
   screen = document.createElement("div");
   document.body.append(screen);
   root = createRoot(screen);
@@ -78,8 +77,8 @@ async function openFromLine(phone: boolean): Promise<HTMLElement> {
 describe.each([["beside the chat", false], ["on a phone", true]])("the conversation of two bots %s", (_where, phone) => {
   it("opens from the line of a request, at that request, with what both bots and the person said", async () => {
     const dm = await openFromLine(phone);
-    await until(() => landedOn.length > 0);
-    expect(landedOn.at(-1)).toContain("Summarize the meeting of this morning");
+    const landedOn = await until(() => dm.querySelector("[data-dm-flash]"));
+    expect(landedOn.textContent).toContain("Summarize the meeting of this morning");
     await until(() => dm.textContent?.includes("Which shops around here sell the blue paint?"));
     expect(dm.textContent).toContain("Only the start page and the prices.");
     const persons = [...dm.querySelectorAll("[data-dm-said='person']")].map((one) => one.textContent);
@@ -100,6 +99,50 @@ describe("in the conversation of two bots", () => {
     const dm = await openFromLine(false);
     const question = await until(() => [...dm.querySelectorAll<HTMLElement>("[data-mid]")].find((row) => row.dataset.mid === "room-question"));
     expect(question.textContent?.startsWith("Juno")).toBe(true);
+  });
+
+  const fromOtto = (id: string, text: string, more: Partial<Message> = {}): Message =>
+    ({ id, role: "user", kind: "text", at: transcripts["juno-dm"]!.at(-1)!.at + 1000, text, peerAsk: { botId: "otto", name: "Otto" }, ...more });
+  const jobIn = (state: string, stoppedBy?: string) => transcripts["otto-chat"]!.flatMap((row) => row.botJob ?? []).find((job) => job.state === state && (!stoppedBy || job.stoppedBy?.kind === stoppedBy))!;
+  const rowOf = (dm: HTMLElement, id: string) => until(() => [...dm.querySelectorAll<HTMLElement>("[data-mid]")].find((row) => row.dataset.mid === id));
+
+  it("shows a file a bot hands over with its request as a file under the words, not as its path", async () => {
+    transcripts["juno-dm"] = [...transcripts["juno-dm"]!, fromOtto("with-file", "Read this and tell me what it says.\n\n<attached-file path=\"/files/attachments/48a3.txt\" name=\"source.txt\" />")];
+    const request = await rowOf(await openFromLine(false), "with-file");
+    expect(request.textContent).toMatch(/^OttoRead this and tell me what it says\.source\.txt/);
+    expect(request.textContent).not.toContain("attachments");
+  });
+
+  it("says under a request that its bot couldn't finish, with the reason behind the arrow", async () => {
+    const failed = jobIn("failed"), withheld = jobIn("withheld");
+    transcripts["juno-dm"] = [...transcripts["juno-dm"]!,
+      fromOtto("to-convert", "Convert the video to MP4.", { jobPart: { id: failed.id, part: "request" } }),
+      fromOtto("to-look-up", "Look up the contract.", { jobPart: { id: withheld.id, part: "request" } })];
+    const dm = await openFromLine(false);
+    const ended = (jobId: string) => until(() => [...dm.querySelectorAll<HTMLElement>("[data-job-ended]")].find((line) => line.dataset.jobEnded === jobId));
+    const line = await ended(failed.id);
+    expect((await rowOf(dm, "to-convert")).nextElementSibling).toBe(line);
+    expect([line.textContent, line.dataset.lineTone]).toEqual(["Juno couldn't finish", "failed"]);
+    flushSync(() => line.querySelector("button")!.click());
+    expect(line.textContent).toBe("Juno couldn't finish" + failed.why);
+    expect((await ended(withheld.id)).textContent).toBe("Juno couldn't share the answer");
+  });
+
+  it("says under a request who stopped it", async () => {
+    const byPerson = jobIn("stopped", "person"), byBot = jobIn("stopped", "bot");
+    transcripts["juno-dm"] = [...transcripts["juno-dm"]!,
+      fromOtto("to-translate", "Translate the welcome page.", { jobPart: { id: byPerson.id, part: "request" } }),
+      fromOtto("to-draw", "Draw the floor plan.", { jobPart: { id: byBot.id, part: "request" } })];
+    const dm = await openFromLine(false);
+    await rowOf(dm, "to-draw");
+    expect([...dm.querySelectorAll<HTMLElement>("[data-job-ended]")].map((line) => [line.textContent, line.dataset.lineTone]))
+      .toEqual([["You stopped this", "quiet"], ["Otto stopped this", "quiet"]]);
+  });
+
+  it("names the bot that asks for an OK once, above its card", async () => {
+    transcripts["juno-dm"] = [...transcripts["juno-dm"]!, { ...transcripts["juno-drafts"]!.at(-1)!, id: "ok-to-delete", at: transcripts["juno-dm"]!.at(-1)!.at + 1000 }];
+    const card = await rowOf(await openFromLine(false), "ok-to-delete");
+    expect(card.textContent).toMatch(/^JunoWants to run a command/);
   });
 
   it("says when some messages couldn't be loaded, and loads them on Retry", async () => {

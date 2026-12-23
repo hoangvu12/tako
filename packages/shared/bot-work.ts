@@ -14,7 +14,7 @@ export interface WireBotJob {
   state: BotJobState;
   stoppedBy?: StoppedBy;
   /** Where the open question or permission is, while the state is needs-answer or needs-ok. */
-  at?: { botId: string; threadId: string; messageId: string };
+  at?: { botId: string; threadId: string; messageId: string; /** What it asks, on the line in the working bot's own chat only. */ label?: string };
   redoOf?: string;
   why?: string;
 }

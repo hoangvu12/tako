@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 
 const fixture = vi.hoisted(() => {
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
-  return { dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[] };
+  const fetched = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => new Promise<Response>(() => {}));
+  vi.stubGlobal("fetch", fetched);
+  return { fetched, dispatch: vi.fn(), bots: [] as Bot[], instances: [] as InstanceInfo[] };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -66,9 +67,11 @@ describe("a failure card always offers a way on", () => {
   });
 
   it("a usage limit with a known reset keeps its continue action", async () => {
-    const buttons = labels(await show(failed("You've hit your usage limit", { limitResetsAt: Date.now() + 3_600_000 })));
+    const buttons = await show(failed("You've hit your usage limit", { limitResetsAt: Date.now() + 3_600_000 }));
     expect(buttons).toHaveLength(1);
-    expect(buttons[0]).not.toBe("Switch AI");
+    expect(buttons[0]!.textContent).not.toBe("Switch AI");
+    await act(async () => buttons[0]!.click());
+    expect(fixture.fetched.mock.calls.map(([url, init]) => [String(url).replace(/^.*\/api\//, "/api/"), init?.body])).toContainEqual(["/api/limit-resets/continue", JSON.stringify({ botId: "echo", threadId: "main" })]);
   });
 
   it("a failure nothing can retry: Switch AI instead of nothing", async () => {
@@ -77,6 +80,19 @@ describe("a failure card always offers a way on", () => {
 
   it("a failure that can be retried keeps Try again alone", async () => {
     expect(labels(await show(failed("API Error: 529 Overloaded"), vi.fn()))).toEqual(["Try again"]);
+  });
+});
+
+describe("a failure with its own fix", () => {
+  it("a Claude Code too old for the model: update it here or by hand, never Try again", async () => {
+    const buttons = labels(await show(failed("API Error: 400 Claude Code 2.1.268 does not support this model; version 2.1.280 or newer is required.", { claudeUpdate: true }), vi.fn()));
+    expect(buttons.map((label) => label?.trim())).toEqual(["Update Claude for me", "I'll do it myself"]);
+  });
+
+  it("a place that couldn't be used: Try again only where the chat can retry", async () => {
+    const place = (state: string, source: string) => failed("The place could not be used.", { place: { state, params: { bot: "Echo" }, source } } as Partial<NonNullable<Message["tool"]>>);
+    expect(labels(await show(place("cc-unavailable", "works-on"), vi.fn()))).toEqual(["Try again"]);
+    expect(labels(await show(place("cc-unavailable", "works-on")))).toEqual([]);
   });
 });
 
