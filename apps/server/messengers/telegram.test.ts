@@ -531,8 +531,9 @@ describe("Telegram groups", () => {
   it("asks for the id when two waiting groups have the same name", async () => {
     const f = await claimed();
     f.fake.added({ from: STRANGER, chat: TEAM });
+    f.fake.added({ from: STRANGER, chat: { ...TEAM, id: -100400, title: "-100300" } });
     f.fake.added({ from: STRANGER, chat: { ...TEAM, id: -100300 } });
-    await until(() => f.status("telegram").waiting.length === 2);
+    await until(() => f.status("telegram").waiting.length === 3);
     const refused = await f.tool({ action: "allow", platform: "telegram", who: "Team" });
     expect(refused).toMatchObject({ status: 409, body: { error: expect.stringMatching(/-100200 or -100300/) } });
     expect(f.status("telegram").groups).toEqual([]);

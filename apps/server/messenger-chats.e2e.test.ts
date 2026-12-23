@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
 import type { MessengerStatus } from "../../packages/shared/messengers.ts";
+import type { BotRecord } from "./store.ts";
 import { startFakeDiscord } from "./testing/fake-discord.ts";
 import { startFakeTelegram, type FakeTelegram } from "./testing/fake-telegram.ts";
 import { connectMcp } from "./testing/mounted-mcp.ts";
@@ -153,7 +154,6 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
 
   const group = (await bots.tasks(bot)).find((task) => task.chatGroup);
   expect(group).toMatchObject({ title: "Book club", chatGroup: { app: "telegram", chatId: String(TEAM.id) } });
-  expect(group).not.toHaveProperty("askedAt");
   writeFileSync(`${bot.server.planPath}.gates.json`, JSON.stringify([{ promptIncludes: "read the whole shelf", gateFile: bots.gate("read") }]));
   mention("read the whole shelf");
   await soon(async () => (await bots.tasks(bot)).find((task) => task.chatGroup)?.busy).toEqual(true);
@@ -161,7 +161,6 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
   await soon(async () => (await bots.messages(bot.server, group!.threadId)).some((row) => row.text?.includes("and the top one"))).toEqual(true);
   bots.open("read");
   await bots.settled(bot);
-  expect((await bots.tasks(bot)).find((task) => task.chatGroup)).not.toHaveProperty("askedAt");
 
   bots.script(bot, { key: "long", match: ["count the chairs"], readyFile: bots.gate("counting"), gateFile: bots.gate("counted"), reply: "Forty." });
   write("count the chairs");
@@ -177,6 +176,11 @@ it("keeps a group away from the owner's things, and strangers out", async () => 
   write("who wants my password?");
   await soon(got).toEqual(["Nobody."]);
   expect(bots.told("search").join("\n")).not.toContain("run ls");
+
+  const lastWritten = () => (JSON.parse(readFileSync(join(bot.server.dataDir, "bots.json"), "utf8")) as BotRecord[]).find((one) => one.id === bot.id)!.tasks!
+    .filter((task) => task.askedAt !== undefined).map((task) => task.threadId);
+  await soon(lastWritten).toContain(bot.threadId);
+  expect(lastWritten()).not.toContain(group!.threadId);
 }, 120_000);
 
 it("brings over a voice note and a closing question, stops on a reply, and leaves the done notice to the chat app", async () => {
@@ -189,13 +193,17 @@ it("brings over a voice note and a closing question, stops on a reply, and leave
   cleanups.push(() => events.close());
   const doneNotices = () => events.frames.filter((frame) => frame.kind === "notify" && frame.notification?.kind === "done").map((frame) => frame.notification.body);
   bots.script(bot,
-    { key: "note", match: ["as a voice note"], steps: [{ tool: "send_voice_note", arguments: { text: "The export finished." } }], reply: "Here you go.\nNEEDS INPUT: Which format next?\nDefault: CSV" },
+    { key: "note", match: ["as a voice note"], steps: [{ tool: "send_voice_note", arguments: { text: "The export finished." } }], reply: "Here you go." },
+    { key: "ask", match: ["export it"], reply: "I looked at it.\nNEEDS INPUT: Which format?\nDefault: CSV" },
     { key: "long", match: ["list the museums"], readyFile: bots.gate("looking"), gateFile: bots.gate("museums"), reply: "Two museums are open." },
     { key: "in-app", match: ["plan a trip"], reply: "Porto it is." });
 
   write("Send the status as a voice note.");
   await soon(() => telegram.calls.some((call) => /^send(Voice|Audio)$/.test(call.method))).toEqual(true);
-  await soon(got).toEqual(["Here you go.", expect.stringContaining("Which format next?")]);
+  expect(got()).toEqual(["Here you go."]);
+  await bots.settled(bot);
+  write("export it");
+  await soon(got).toEqual(["Here you go.", "I looked at it.", expect.stringContaining("Which format?")]);
   expect(got().join()).not.toContain("NEEDS INPUT");
   await bots.settled(bot);
 

@@ -304,9 +304,9 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     const one = link(botId, platform);
     if (!one) throw new MessengerError(409, `This bot has no ${MESSENGER_LABELS[platform]} bot connected.`);
     const knocks = state.knocks(botId, platform), byId = knocks.find((entry) => entry.id === who.trim());
-    const byName = knocks.filter((entry) => plainName(entry.name) === plainName(who));
-    if (!byId && byName.length > 1) throw new MessengerError(409, `${byName.length} groups called "${who}" are waiting, and anybody can name a group. Let one in by its id: ${byName.map((entry) => entry.id).join(" or ")}.`);
-    const waiting = byId ?? byName[0], id = waiting?.id ?? who.trim();
+    const matches = byId ? [byId] : knocks.filter((entry) => plainName(entry.name) === plainName(who));
+    if (matches.length > 1) throw new MessengerError(409, `${matches.length} groups called "${who}" are waiting, and anybody can name a group. Let one in by its id: ${matches.map((entry) => entry.id).join(" or ")}.`);
+    const [waiting] = matches, id = waiting?.id ?? who.trim();
     if (!/^-?\d{1,24}$/.test(id)) throw new MessengerError(400, `No group called "${who}" is waiting. Mention the bot there once, then let the group in by name.`);
     if (!groupsIn(one).some((entry) => entry.id === id)) secrets.patch(botId, platform, { allowed: [...groupsIn(one), { id, kind: "chat", name: waiting?.name ?? id }] });
     state.forgetKnock(botId, platform, id);
