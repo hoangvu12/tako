@@ -18,7 +18,7 @@ import { DeviceLinkError } from "../device-link/route.ts";
 import type { DefaultSelectionContext } from "../default-model-selection.ts";
 import { signInWarning, threadEngine, type DeviceEngine } from "../device-engines.ts";
 import { canReach } from "../peer-roster.ts";
-import { passOn } from "../passed-on.ts";
+import { passOn, type PersonWords } from "../passed-on.ts";
 import { workOrigin, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
@@ -120,7 +120,7 @@ export const endedWithoutReply = (rows: readonly Message[]): { ok: boolean; resu
   rows.some(stopped) ? STOPPED_BEFORE_ANSWER : { ok: false, result: "The thread ended without a reply.", hostError: true };
 
 export function lastOutcome(path: readonly Message[], deliveredThrough?: string): { messageId: string; ok: boolean; result: string; hostError?: boolean } | null {
-  const sent = path.findLastIndex((message) => message.role === "user" && !message.steered);
+  const sent = path.findLastIndex((message) => message.role === "user" && (!message.steered || message.requestPending !== undefined));
   const delivered = deliveredThrough === undefined ? -1 : path.findIndex((message) => message.id === deliveredThrough);
   const after = sent < 0 ? [] : path.slice(Math.max(sent, delivered) + 1);
   const last = after.at(-1);
@@ -374,7 +374,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return { states, lastActivityAt };
   });
 
-  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; startRefusal(): string | null }): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; startRefusal(): string | null; personWords: PersonWords }): Promise<{ status: number; body: Record<string, unknown> }> {
     const wanted = typeof body.device === "string" ? body.device : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -400,7 +400,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       const threadId = worker === from ? fromThreadId : worker.threadId;
       const threadMode = deps.sourceApprovalMode(worker.id, threadId), botMode = approvalModeFor(worker);
       const approvalMode = approvalModeWidens(botMode, threadMode) ? botMode : threadMode;
-      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope ? passOn(origin, store.activePath(fromThreadId), fromThreadId) : [], approvalMode, toolScope: toolScope(threadId) ?? worker.toolScope, computerAllowed: worker.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, botId: worker.id, ownerDeviceId: hosted.get(threadId)?.bot.ownerDeviceId, botName: worker.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: worker.modelSelection.instanceId, model: worker.modelSelection.model } });
+      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode, toolScope: toolScope(threadId) ?? worker.toolScope, computerAllowed: worker.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, botId: worker.id, ownerDeviceId: hosted.get(threadId)?.bot.ownerDeviceId, botName: worker.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: worker.modelSelection.instanceId, model: worker.modelSelection.model } });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       const text = error.status === 504 ? error.message : `${device.name} refused it: ${error.message}`;
@@ -456,7 +456,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const messages = createThreadMessages({ ...deps, families: saved });
   const workers = createWorkerThreads({ ...deps.workers, link, store, families: saved });
   const internalRoutes = (scope: {
-    from: BotRecord; fromThreadId: string; origin: () => WorkOrigin;
+    from: BotRecord; fromThreadId: string; origin: () => WorkOrigin; personWords: PersonWords;
     ownsThread: (botId: string, threadId: string) => boolean; startRefusal: () => string | null;
     ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
     stopHandOffs: () => string[];
@@ -471,7 +471,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
         const body = await readBody(req, 200_000);
         if (working && body.action === "stop" && body.all === true) return json(res, 200, { text: await workers.stopAll(scope.from, scope.fromThreadId, scope.stopHandOffs) });
         const label = messages.label(scope.from.id, scope.fromThreadId);
-        const acted = await workers.act(scope.from, scope.fromThreadId, label, scope.origin(), messaging ? { ...body, action: "message" } : body);
+        const acted = await workers.act(scope.from, scope.fromThreadId, label, scope.origin(), scope.personWords, messaging ? { ...body, action: "message" } : body);
         if (acted.status === 200 && messaging && "label" in acted.body) {
           store.appendMessage(scope.fromThreadId, {
             role: "bot", kind: "activity",
@@ -479,7 +479,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
           });
         }
         if (acted.status !== 403 || !messaging) return json(res, acted.status, acted.body);
-        const sent = await messages.send(scope.from, scope.fromThreadId, scope.origin(), body);
+        const sent = await messages.send(scope.from, scope.fromThreadId, scope.origin(), scope.personWords, body);
         const refused = sent.status === 403 || sent.status === 404;
         return json(res, refused ? 403 : sent.status, refused ? { error: notYoursToMessage(String(body.thread_id).trim()) } : sent.body);
       }

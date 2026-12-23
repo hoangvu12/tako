@@ -24,7 +24,7 @@ export interface QuestionRoutingDeps {
   active(): HandoffView[];
   node(id: string): HandoffView | undefined;
   parkedFor(botId: string): HandoffView[];
-  answerNode(id: string, text: string, by: Answerer): boolean;
+  answerNode(id: string, text: string, by: Answerer, passedOn: PassedOnMessage[]): boolean;
   /** The bot's turn in `threadId` waits on this card's live request. */
   live(threadId: string, requestId: string): boolean;
   /** The bot's work in `threadId` was started by an outside event or runs with no person behind it. */
@@ -130,19 +130,20 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     if (!pick) return refused() ?? await handOn(input, deps.active().find((node) => node.botId === target.id && node.status === "running" && ownWork(node)));
     if (input.answers === undefined) return questionBlocksSend(target, pick.node!);
     const by: Answerer = { kind: "bot", botId: sender.id };
+    const passedOn = newSinceLastHandOver([...store.messagesFor(pick.threadId), { id: pick.threadId, passedOn: pick.node?.passedOn }], input.passedOn ?? []);
     if (pick.card) {
-      if (!(await deps.answerLive(pick.threadId, pick.card.card!.requestId!, `@${sender.name} answered: ${message}`))) return refused();
+      if (!(await deps.answerLive(pick.threadId, pick.card.card!.requestId!, `${passedOnLead(passedOn, message)}@${sender.name} answered: ${message}`))) return refused();
       const card = store.messagesFor(pick.threadId).find((row) => row.id === pick.card!.id)?.card;
-      if (card) store.patchMessage(pick.threadId, pick.card.id, { card: { ...card, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
+      if (card) store.patchMessage(pick.threadId, pick.card.id, { passedOn, card: { ...card, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
     } else {
       const node = pick.node!;
-      if (!deps.answerNode(node.id, message, by)) {
+      if (!deps.answerNode(node.id, message, by, passedOn)) {
         return deps.node(node.id)?.status === "waiting" ? peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "failed",
           detail: `${target.name} already had two answers from bots and asked again, so "${pick.question}" now waits on the person where it was asked. Tell them in one line what is blocked and what they can do` }) : refused();
       }
       if (node.cards?.length) deps.settleSignIns(node);
       const asked = store.messagesFor(node.threadId).find((row) => row.card?.requestId?.startsWith(`needs-input-${node.id}-`) && !row.inbox && !row.card.answered);
-      if (asked?.card) store.patchMessage(node.threadId, asked.id, { card: { ...asked.card, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
+      if (asked?.card) store.patchMessage(node.threadId, asked.id, { passedOn, card: { ...asked.card, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
     }
     store.appendMessage(input.senderThreadId, { role: "bot", kind: "activity", from: { botId: sender.id, name: sender.name, color: sender.color },
       tool: { name: `Answered ${target.name}'s question`, ok: true, output: pick.question.slice(0, 400) },

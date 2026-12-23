@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import { isoSecond } from "../../../packages/shared/device-link.ts";
 import type { DeviceLink } from "../device-link/link.ts";
+import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
-import { newSinceLastHandOver, passedOnLead, passedOnSchema, passOnToFollowUp } from "../passed-on.ts";
+import { newSinceLastHandOver, passedOnFrom, passedOnLead, passedOnSchema, passOnToFollowUp, type PersonWords } from "../passed-on.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { personOnly } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
@@ -46,7 +47,7 @@ export interface WorkerThreadsDeps {
   families: WorkerFamilies;
   state(botId: string, threadId: string): "running" | "queued" | "waiting-on-you" | "idle";
   answerableQuestion(threadId: string): { requestId: string; question: string } | undefined;
-  answer(botId: string, threadId: string, requestId: string, text: string, by: { name: string }): Promise<boolean>;
+  answer(botId: string, threadId: string, requestId: string, text: string, by: { name: string }, passedOn: PassedOnMessage[]): Promise<boolean>;
   steer(threadId: string, prompt: string): Promise<boolean>;
   queue(botId: string, threadId: string, text: string, options: { peerAsk: { botId: string; name: string }; origin?: WorkOrigin; passedOn: Message["passedOn"]; prompt: string }): void;
   stop(botId: string, threadId: string): Promise<void>;
@@ -185,15 +186,15 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
   async function message(bot: BotRecord, input: Request, where: string): Promise<string> {
     const { from } = input;
     const text = input.text!;
+    const passedOn = newSinceLastHandOver(store.activePath(input.threadId), passedOnFrom(input.origin, input.passedOn));
     const asked = deps.answerableQuestion(input.threadId);
     if (asked && !personOnly(asked.question)) {
-      if (await deps.answer(bot.id, input.threadId, asked.requestId, text, from)) return `Answered the question ${where} waited on ("${clip(asked.question, 200)}"). It carries on with your answer.`;
+      if (await deps.answer(bot.id, input.threadId, asked.requestId, text, from, passedOn)) return `Answered the question ${where} waited on ("${clip(asked.question, 200)}"). It carries on with your answer.`;
     }
     const direct = parentOf(input.threadId)?.threadId === from.threadId;
     const line = `From ${direct ? "your parent thread" : "thread"} ${from.label} on ${from.device} [thread id: ${from.threadId}]:\n\n${text}`;
     const prompt = `${line}\n\n(This comes from a thread above yours in the same work, not the person's words. Your result reaches it when your turn ends.)`;
     const peerAsk = { botId: from.botId, name: from.name };
-    const passedOn = newSinceLastHandOver(store.activePath(input.threadId), input.passedOn ?? []);
     const state = deps.state(bot.id, input.threadId);
     const waits = state === "waiting-on-you" ? " It waits on the person to answer a card there first." : "";
     if (state === "running" && await deps.steer(input.threadId, `${passedOnLead(passedOn, prompt)}${prompt}`)) {
@@ -219,7 +220,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
 
   link.handle(workerThread, (input, caller) => route(input, { botId: input.botId, deviceId: caller.id }));
 
-  async function act(from: BotRecord, fromThreadId: string, label: string, origin: WorkOrigin, body: Record<string, unknown>): Promise<{ status: number; body: Done | { error: string } }> {
+  async function act(from: BotRecord, fromThreadId: string, label: string, origin: WorkOrigin, personWords: PersonWords, body: Record<string, unknown>): Promise<{ status: number; body: Done | { error: string } }> {
     const threadId = typeof body.thread_id === "string" ? body.thread_id.trim() : "";
     const action = body.action;
     const text = typeof body.message === "string" ? body.message.trim() : "";
@@ -228,7 +229,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     }
     if (threadId === fromThreadId) return { status: 400, body: { error: "That is the conversation you are in." } };
     const input: Request = {
-      botId: from.id, threadId, action, ...(action === "message" ? { text, passedOn: passOnToFollowUp(origin, store.activePath(fromThreadId), fromThreadId), origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin } : {}),
+      botId: from.id, threadId, action, ...(action === "message" ? { text, passedOn: personWords(passOnToFollowUp), origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin } : {}),
       ...(typeof body.since === "string" && body.since.trim() ? { since: body.since.trim() } : {}),
       ...(Number.isSafeInteger(body.offset) && (body.offset as number) > 0 ? { offset: body.offset as number } : {}),
       from: { botId: from.id, name: from.name, threadId: fromThreadId, label, device: link.name },

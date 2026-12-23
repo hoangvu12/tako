@@ -277,7 +277,7 @@ export function createTeammates(deps: TeammatesDeps) {
     const after = path.slice(from + 1);
     const later = new Set(after.flatMap((message) => (message.role === "user" ? [message.id] : [])));
     const others = new Set([deps.requestOf(record.threadId), ...after.map((message) => message.requestMessageId)].filter((id) => id !== undefined && later.has(id)));
-    const next = after.findIndex((message) => message.role === "user" ? !message.steered && message.requestPending !== undefined : message.requestMessageId !== undefined && others.has(message.requestMessageId));
+    const next = after.findIndex((message) => message.role === "user" ? message.requestPending !== undefined : message.requestMessageId !== undefined && others.has(message.requestMessageId));
     const own = next < 0 ? after : after.slice(0, next);
     return { rows: [path[from]!, ...own.filter((message) => !others.has(message.id))], over: next >= 0 || others.size > 0 };
   };

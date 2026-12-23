@@ -95,6 +95,28 @@ describe("work a bot hands on brings the person's own words", () => {
     expect(text.match(/don't touch the colours/g)).toHaveLength(1);
   }, 180_000);
 
+  it("but only those of the job at hand, from a chat that holds several", async () => {
+    const lead = await newBot(desktopD, "Chief one"), mate = await newBot(desktopD, "Shared mate");
+    const work = (name: string, brief: string) => [
+      { key: `shared-${name}`, match: [brief], steps: [start(name, `Part of ${name}.`)], reply: "Started." },
+      { key: `part-${name}`, match: [`Part of ${name}.`], reply: "Done." }];
+    script(desktopD, mate, { key: "dentist", match: ["Book the dentist"], reply: "Booked." }, ...work("form", "Rework the form."), ...work("trip", "Plan my trip"));
+    script(desktopD, lead, { key: "lead-form", match: ["Keep the colours"], steps: [{ arguments: { bot_ids: [mate.id], message: "Rework the form." } }], reply: "Handed on." });
+
+    await say(mate, "Book the dentist");
+    await say(lead, "Keep the colours");
+    const form = await turnOf(desktopD, "part-form");
+    expect(received(form)).toContain("> Keep the colours");
+    expect(received(form)).not.toContain("dentist");
+    expect((await turnOf(desktopD, "shared-form")).threadId).toBe(mate.threadId);
+    await settle(desktopD, lead);
+
+    await say(mate, "Plan my trip");
+    const trip = received(await turnOf(desktopD, "part-trip"));
+    expect(trip).toMatch(/> Book the dentist\n\n> Plan my trip\n\n/);
+    expect(trip).not.toContain("colours");
+  }, 180_000);
+
   it("and a quoted yes approves nothing in the thread that reads it", async () => {
     const bot = await newBot(desktopD, "Cleaner");
     expect((await api(desktopD, "PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask", applyToAllThreads: true })).status).toBe(200);
