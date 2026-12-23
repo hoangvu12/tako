@@ -403,9 +403,11 @@ export function MobilePairingCard({ remote, direct, thisComputer }: {
     <SettingsGroup label={t("settings.phone.linkedTitle")} block="linked-phones"
       actions={view === "home" && <LabelAction data-phone-link-another="" onClick={() => { haptic("pick"); go("link"); }}>{t("mobile.desktop.linkAnother")}</LabelAction>}>
       {linkedPhones.length === 0 && <SettingsRows><NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow></SettingsRows>}
-      {linkedPhones.map((phone) => (
-        <PhoneCard key={phone.linked?.id ?? phone.pairedHere?.id} phone={phone} thisComputer={thisComputer} removing={removing} onRemove={() => void remove(phone)} />
-      ))}
+      <div className="flex flex-col gap-2 empty:hidden">
+        {linkedPhones.map((phone) => (
+          <PhoneCard key={phone.linked?.id ?? phone.pairedHere?.id} phone={phone} thisComputer={thisComputer} removing={removing} onRemove={() => void remove(phone)} />
+        ))}
+      </div>
       {view === "home" && error && <p role="alert" className="m-0 px-3 text-[13px] leading-[18px] text-danger">{error}</p>}
     </SettingsGroup>
   ) : null;
