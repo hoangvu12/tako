@@ -10,7 +10,7 @@ import type { EmailAccount, EmailServer } from "./store.ts";
 
 export class EmailError extends Error {
   /** `password`: the server refused the sign-in. `network`: no answer, or no valid TLS. `server`: it answered no. */
-  readonly code: "password" | "network" | "server" | "refused" | "not-found" | "too-big";
+  readonly code: "password" | "network" | "server" | "refused" | "not-found" | "too-big" | "maybe-sent";
   constructor(code: EmailError["code"], message: string) {
     super(message);
     this.name = "EmailError";
@@ -255,13 +255,23 @@ export async function composeMail(from: string, input: SendInput) {
   return { composed, envelope: composed.getEnvelope(), raw: await composed.build() };
 }
 
+/** Whether a failed send certainly delivered nothing. nodemailer names the phase CONN for any broken connection, also one
+ * that breaks while the message is on its way, so only an answer from the server or a failure to connect is certain. */
+function refusedForSure(error: unknown): boolean {
+  const { code, command, message, responseCode, syscall } = error as { code?: string; command?: string; message?: string; responseCode?: number; syscall?: string };
+  return Boolean(responseCode && command !== "CONN") || syscall === "connect" || syscall === "getaddrinfo" ||
+    ["EAUTH", "ETLS", "EDNS", "EENVELOPE"].includes(code ?? "") || /^(?:Connection timeout|Greeting never received)/u.test(message ?? "");
+}
+
 /** Sends as the mailbox's own address and files a copy in its Sent folder when it has one. */
 export async function sendMessage(account: EmailAccount, guard: EmailGuard, input: SendInput): Promise<{ messageId: string; accepted: string[]; rejected: string[]; filed: boolean }> {
   if (!account.smtp) throw new EmailError("refused", `No server that sends was found for ${account.address}. Reconnect it under Connected apps and enter its outgoing server.`);
   const { composed, envelope, raw } = await composeMail(account.address, input);
   const transport = await smtpTransport(account, account.smtp, guard);
   let sent: { accepted?: unknown[]; rejected?: unknown[]; messageId?: string };
-  try { sent = await transport.sendMail({ envelope, raw }); } catch (error) { throw failure(error); } finally { transport.close(); }
+  try { sent = await transport.sendMail({ envelope, raw }); } catch (error) {
+    throw refusedForSure(error) ? failure(error) : new EmailError("maybe-sent", "The mail server did not confirm this email, so it may have gone out. Do not send it again. Tell the person, and ask them to look in the Sent folder.");
+  } finally { transport.close(); }
   const text = (list: unknown[] | undefined) => (list ?? []).map((entry) => (typeof entry === "string" ? entry : (entry as Address).address ?? "")).filter(Boolean);
   let filed = false;
   try {

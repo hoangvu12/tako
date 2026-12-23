@@ -435,7 +435,7 @@ import { flushAllProfileHistory, flushProfileHistory, readHistory, recordProfile
 import { describeTool } from "./activity.ts";
 import { OutboundCounts } from "./outbound-counts.ts";
 import { OutboundRequestService } from "./outbound-requests.ts";
-import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS, type OutboundHoldAnswer } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { readGmailDraft } from "./gmail-draft-read.ts";
+import { createOutboundHold, holdOwnEmail, OUTBOUND_HOLD_MS, type OutboundHoldAnswer } from "./outbound-hold.ts"; import { createXAccountCards } from "./host/x-account-cards.ts"; import { createServerXRouter } from "./x-providers/index.ts"; import { computerPurchasePasses } from "./computer-purchase.ts"; import { readGmailDraft } from "./gmail-draft-read.ts"; import { relaySendResult } from "./relay-send-result.ts";
 import { connectorCallsIn, outboundCallsIn } from "../../packages/shared/outbound.ts";
 import { connectorAccessDecision, describeConnectorScopes } from "../../packages/shared/connector-scopes.ts";
 import { bindThreadLogCapProvider } from "./thread-log-rotation.ts";
@@ -2472,7 +2472,7 @@ const botNameClash = createBotNameClash({ store, profileName: () => cfg.profile?
 const refusedHandoffs = createRefusedHandoffs({ bots: () => store.bots, runOf: (threadId) => (routines?.isActiveThread(threadId) ? routines.runForThread(threadId) ?? undefined : undefined), language: conversationLanguage });
 const skillsHost = createSkillsLibraryHost({ store, cfg, bundled: availableSkills, claudeUserSkills: () => homeSettings.lastRead().claudeUserSkills, appendSkillRequestCard, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
 const { listBotSkills, readBotSkillFile } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectorSync: () => connectorSyncRef, settingsSync: () => settingsSyncRef, vaultSecrets: () => savedSecrets.movable() });
-const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, threadId, call, mailbox, active }) => holdOwnEmail(outboundHold, { bot: store.bot(botId), threadId, call, mailbox, active, fullAccess: sourceApprovalMode(botId, threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id) => store.bot(id), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), messages: (threadId) => store.messagesFor(threadId), createThread: (botId, title) => store.createTask(botId, title, false, undefined, undefined, "ask")?.threadId ?? null, threadExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, answerCard: (threadId, requestId, reply) => respondToCard({ auth: LOOPBACK_ADMIN, threadId, requestId, ...reply }), send: async ({ botId, threadId, text, sendId, person, outside }) => { if (outside) outsideLineage.mark(threadId); await acceptDirectSend({ botId, threadId, text, sendId, ...messengerSendAs(outside, person.name) }); }, clear: clearConversation, hookBase: () => null, smsHookBase: () => (WEBHOOK_PUBLIC_URL?.startsWith("https://") ? WEBHOOK_PUBLIC_URL.replace(/\/+$/, "") : null), toolRefusal: (botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
+const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id) => store.bot(id), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), messages: (threadId) => store.messagesFor(threadId), createThread: (botId, title) => store.createTask(botId, title, false, undefined, undefined, "ask")?.threadId ?? null, threadExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, answerCard: (threadId, requestId, reply) => respondToCard({ auth: LOOPBACK_ADMIN, threadId, requestId, ...reply }), send: async ({ botId, threadId, text, sendId, person, outside }) => { if (outside) outsideLineage.mark(threadId); await acceptDirectSend({ botId, threadId, text, sendId, ...messengerSendAs(outside, person.name) }); }, clear: clearConversation, hookBase: () => null, smsHookBase: () => (WEBHOOK_PUBLIC_URL?.startsWith("https://") ? WEBHOOK_PUBLIC_URL.replace(/\/+$/, "") : null), toolRefusal: (botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
 let updateState: UpdateState | null = null;
 const teamComputers = new TeamComputers(join(DATA_DIR, "team-computers.json"), ENVIRONMENT_ID);
 {
@@ -9968,7 +9968,7 @@ ROUTES.push(createBotPatchRoutes({
   maxWorkspaceBots: MAX_WORKSPACE_BOTS,
   broadcast, wireBot, audienceChanged, storedAvatarExists, requestedTaskBot, threadBusy,
   checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads,
-  assertTeamComputerChangeIdle: prepareTeamComputerChange, forgetTemporaryBrowser, levelOf, mainThreadTasks,
+  assertTeamComputerChangeIdle: prepareTeamComputerChange, forgetTemporaryBrowser, levelOf, mainThreadTasks, desktopManaged: DESKTOP_MANAGED,
 }));
 ROUTES.push(createBotLifecycleRoutes({
   store, routines: () => routines, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread, deleteBotWithLifecycle,
@@ -11733,25 +11733,22 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const fullAccess = outboundTool !== null && sendsFreely();
         const held: OutboundHoldAnswer = outboundTool
           ? await outboundHold.hold({
-            bot: currentSender, threadId: internalCapability.threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, readDraft: (draftId) => readGmailDraft((payload) => composio.relayMcp(cfg, payload as never, Array.isArray(req.headers["mcp-session-id"]) ? req.headers["mcp-session-id"][0] : req.headers["mcp-session-id"], requireActiveInternalCapability), draftId),
+            bot: currentSender, threadId: internalCapability.threadId, tool: outboundTool, calls: outboundCalls, nonSendingCalls: connectorCalls.length - outboundCalls.length, opaque, fullAccess, readDraft: (draftId) => readGmailDraft((payload) => composio.relayMcp(cfg, payload as never, Array.isArray(req.headers["mcp-session-id"]) ? req.headers["mcp-session-id"][0] : req.headers["mcp-session-id"], requireActiveInternalCapability), draftId),
             active: () => internalCapabilityIsActive(internalCapability),
           })
           : { ok: true, approved: false };
+        if (outboundTool) requireActiveInternalCapability();
         if (!held.ok) return refuseOutbound(held.text);
         const outboundApproved = held.approved;
-        if (outboundApproved) requireActiveInternalCapability();
-        let dispatchRefusal: string | undefined;
+        let dispatchRefusal: string | undefined, dispatched = false;
         const refuseDispatch: (text: string) => never = (text) => {
           dispatchRefusal = text;
           throw new Error(text);
         };
         let upstream: Awaited<ReturnType<typeof composio.relayMcp>>;
         try { upstream = await composio.relayMcp(
-          cfg,
-          body,
-          Array.isArray(req.headers["mcp-session-id"])
-            ? req.headers["mcp-session-id"][0]
-            : req.headers["mcp-session-id"],
+          cfg, body,
+          Array.isArray(req.headers["mcp-session-id"]) ? req.headers["mcp-session-id"][0] : req.headers["mcp-session-id"],
           () => {
             requireActiveInternalCapability();
             const fresh = store.bot(internalCapability.botId);
@@ -11777,11 +11774,14 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
               }
             }
             for (const key of nextDrafts) reservedDrafts.add(key);
+            dispatched = true;
           }, undefined, true,
         ); } catch (error) {
+          outboundHold.showSendResult(internalCapability.threadId, held.approvedCardId, { state: dispatched ? "unknown" : "failed" });
           if (dispatchRefusal) return refuseOutbound(dispatchRefusal);
           throw error;
         }
+        if (held.approvedCardId) outboundHold.showSendResult(internalCapability.threadId, held.approvedCardId, relaySendResult(upstream));
         const headers: Record<string, string> = {
           "content-type": upstream.contentType,
           "cache-control": "no-store",

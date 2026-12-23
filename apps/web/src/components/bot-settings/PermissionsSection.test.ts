@@ -140,6 +140,18 @@ describe("sending on the person's behalf", () => {
     expect(shown("ask", { ...base, outbound: undefined })).toContain(t("permissions.outbound.ask"));
     expect(shown("full", { ...base, outbound: { policy: "ask", dailyCap: 25 } })).toContain(t("permissions.outbound.ask"));
   });
+
+  it("shows whether email waits for review, and turns it off and on", () => {
+    const review = () => host.querySelector<HTMLButtonElement>('button[aria-label="Review email before sending"]')!;
+    render(base);
+    expect(review().getAttribute("aria-checked")).toBe("true");
+    flushSync(() => review().click());
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "pepper", patch: { emailReview: false } });
+    render({ ...base, outbound: { policy: "allow", dailyCap: 25 } });
+    expect(review().getAttribute("aria-checked"), "an allowance from before the switch").toBe("false");
+    flushSync(() => review().click());
+    expect(dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "pepper", patch: { emailReview: true } });
+  });
 });
 
 describe("who a bot talks to", () => {

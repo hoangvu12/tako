@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
 import type { ApprovalMode } from "../../../../../packages/shared/approval-mode";
-import { effectiveOutboundPolicy, type OutboundPolicy } from "../../../../../packages/shared/outbound";
+import { effectiveOutboundPolicy, reviewsEmail, type OutboundPolicy } from "../../../../../packages/shared/outbound";
 import { ApprovalModeSelector } from "../ApprovalModeSelector";
 import { CommandAllowlistDialog } from "../CommandAllowlistDialog";
 import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
@@ -170,7 +170,7 @@ export function PermissionsSection({
         {...commandAllowlistTarget}
         onClose={() => setCommandAllowlistTarget(null)}
       />}
-      {!draft && shows("outbound") && <OutboundControl key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} />}
+      {!draft && shows("outbound") && <OutboundControl key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />}
       <LocalComputerAutoWarning
         open={localAutoWarning !== null}
         onCancel={() => setLocalAutoWarning(null)}
@@ -195,7 +195,7 @@ function PeersListNote({ peers, bots, onOpen }: { peers: readonly string[]; bots
   );
 }
 
-function OutboundControl({ bot, fullAccess, onChange }: { bot: Bot; fullAccess: boolean; onChange: (policy: OutboundPolicy) => void }) {
+function OutboundControl({ bot, fullAccess, onChange, onReviewEmail }: { bot: Bot; fullAccess: boolean; onChange: (policy: OutboundPolicy) => void; onReviewEmail: (on: boolean) => void }) {
   const policy = effectiveOutboundPolicy(bot.outbound, fullAccess);
   const [today, setToday] = useState<number | null>(null);
   const [capDraft, setCapDraft] = useState(String(policy.dailyCap));
@@ -280,6 +280,19 @@ function OutboundControl({ bot, fullAccess, onChange }: { bot: Bot; fullAccess: 
           </span>
         </div>
       )}
+      <div className="mt-3 flex items-center justify-between gap-4 pt-3">
+        <div>
+          <div className="text-[14px] font-medium text-ink">{t("permissions.emailReview.title")}</div>
+          <div className="mt-0.5 text-[13px] text-ink-secondary">
+            {t(reviewsEmail(bot) ? "permissions.emailReview.on" : "permissions.emailReview.off")}
+          </div>
+        </div>
+        <Switch
+          checked={reviewsEmail(bot)}
+          aria-label={t("permissions.emailReview.title")}
+          onClick={() => onReviewEmail(!reviewsEmail(bot))}
+        />
+      </div>
     </div>
   );
 }
