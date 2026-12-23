@@ -1,4 +1,5 @@
 import type { Bot, Task } from "@/state/store";
+import { betweenBots } from "../../../../packages/shared/wire";
 
 export interface ThreadAddress {
   botId: string;
@@ -18,7 +19,7 @@ export interface ChildThread {
 
 export function childThreads(bots: readonly Bot[], parentThreadId: string): ChildThread[] {
   return bots.flatMap((bot) => (bot.tasks ?? [])
-    .filter((task) => !task.routineRunId && task.archivedAt === undefined && threadParent(task)?.threadId === parentThreadId)
+    .filter((task) => !task.routineRunId && !betweenBots(task) && task.archivedAt === undefined && threadParent(task)?.threadId === parentThreadId)
     .map((task) => ({ bot, task })))
     .sort((a, b) => a.task.createdAt - b.task.createdAt);
 }

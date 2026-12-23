@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Bot, Task } from "@/state/store";
-import { startedJobs, startedWork, teammatesWorkingLabel, waitLabel, withStartedWorkWaits } from "./started-work";
+import { runningCount, teammatesWorkingLabel, waitLabel, withStartedWorkWaits, workTree, type WorkNode } from "./started-work";
 
 const task = (threadId: string, createdAt: number, extra: Partial<Task> = {}): Task => ({ threadId, title: threadId, createdAt, ...extra });
 const bot = (id: string, tasks: Task[], extra: Partial<Bot> = {}): Bot => ({ id, name: id, threadId: tasks[0]!.threadId, tasks, ...extra } as Bot);
 const under = (botId: string, threadId: string) => ({ parent: { botId, threadId } });
-const listed = (rows: Array<{ threadId: string; depth: number; state: string }>) => rows.map((row) => `${"  ".repeat(row.depth)}${row.threadId}: ${row.state}`);
+const listed = (nodes: readonly WorkNode[], depth = 0): string[] =>
+  nodes.flatMap((node) => [`${"  ".repeat(depth)}${node.id}: ${node.state}${node.running ? "" : ", ended"}`, ...listed(node.children, depth + 1)]);
 
-describe("startedWork", () => {
+describe("workTree", () => {
   const scout = bot("scout", [
     task("chat", 1),
     task("old-done", 2, { ...under("scout", "chat"), subagent: { status: "done" } }),
@@ -20,52 +21,37 @@ describe("startedWork", () => {
   ]);
   const helper = bot("helper", [task("helper-chat", 1), task("review", 9, { ...under("scout", "chat") }), task("review-run", 10, { ...under("helper", "review"), busy: true })]);
 
-  it("lists what still runs with the branch that needs the person first, each thread's own work nested under it", () => {
-    const work = startedWork([scout, helper], "chat");
-    expect(listed(work.active)).toEqual(["asks: needs-you", "tests: working", "port: working", "  port-lint: done", "review: waiting", "  review-run: working"]);
-    expect(work.running).toBe(5);
-  });
-
-  it("keeps the branches whose work has all ended apart, the newest first", () => {
-    expect(listed(startedWork([scout, helper], "chat").finished)).toEqual(["new-done: failed", "old-done: done"]);
+  it("lists what a conversation started with each thread's own work under it: the one that needs the person first, the rest oldest first", () => {
+    const tree = workTree([scout, helper], ["chat"]);
+    expect(listed(tree)).toEqual([
+      "asks: needs-you",
+      "old-done: done, ended",
+      "tests: working",
+      "new-done: failed, ended",
+      "port: working",
+      "  port-lint: done, ended",
+      "review: waiting",
+      "  review-run: working",
+    ]);
+    expect(runningCount(tree)).toBe(5);
   });
 
   it("times a working thread from its turn's start and anything else from when it was started", () => {
-    const since = Object.fromEntries(startedWork([scout, helper], "chat").active.map((row) => [row.threadId, row.since]));
+    const since = Object.fromEntries(workTree([scout, helper], ["chat"]).map((node) => [node.id, node.since]));
     expect(since).toMatchObject({ port: 900, tests: 3 });
   });
 
-  it("says where each nested row sits among its siblings, so the lines joining a branch can be drawn", () => {
-    const tree = bot("tree", [
-      task("root", 1),
-      task("a", 2, { ...under("tree", "root"), busy: true }),
-      task("a1", 3, { ...under("tree", "a"), busy: true }),
-      task("a1x", 4, { ...under("tree", "a1"), busy: true }),
-      task("a2", 5, { ...under("tree", "a"), busy: true }),
-      task("b", 6, { ...under("tree", "root"), busy: true }),
-    ]);
-    expect(startedWork([tree], "root").active.map((row) => `${row.threadId} ${row.lastOfParent ? "last" : "more"} [${row.openLevels.join(",")}]`))
-      .toEqual(["a last []", "a1 more []", "a1x last [1]", "a2 last []", "b last []"]);
+  it("joins what several conversations started into one level", () => {
+    expect(workTree([scout, helper], ["port", "review"]).map((node) => node.id)).toEqual(["port-lint", "review-run"]);
+  });
+
+  it("leaves a conversation between two bots out, whichever thread opened it", () => {
+    const asked = bot("asked", [task("asked-chat", 1), task("old-work", 2, { openedBy: { botId: "scout", name: "scout", kind: "work", threadId: "chat", at: 2 }, busy: true })]);
+    expect(workTree([scout, asked], ["chat"]).map((node) => node.id)).not.toContain("old-work");
   });
 
   it("has nothing for a conversation that started nothing", () => {
-    expect(startedWork([scout, helper], "unrelated")).toEqual({ active: [], finished: [], running: 0 });
-  });
-});
-
-describe("startedJobs", () => {
-  it("lists a conversation's running commands oldest first, and the ended ones apart, newest first", () => {
-    const commands = [
-      { id: "j1", label: "install", command: "pnpm install", startedAt: 1, state: "done" as const, canStop: false },
-      { id: "j2", label: "watch", command: "pnpm test --watch", startedAt: 2, state: "running" as const, canStop: true },
-      { id: "j3", label: "build", command: "pnpm build", startedAt: 3, state: "failed" as const, canStop: false },
-      { id: "j4", label: "serve", command: "pnpm dev", startedAt: 4, state: "running" as const, canStop: true },
-    ];
-    const work = startedJobs([bot("scout", [task("chat", 1, { commands }), task("other", 2)])], "chat");
-    expect(work.active.map((job) => job.id)).toEqual(["j2", "j4"]);
-    expect(work.finished.map((job) => job.id)).toEqual(["j3", "j1"]);
-    expect(work.running).toBe(2);
-    expect(startedJobs([bot("scout", [task("chat", 1, { commands }), task("other", 2)])], "other")).toEqual({ active: [], finished: [], running: 0 });
+    expect(workTree([scout, helper], ["unrelated"])).toEqual([]);
   });
 });
 

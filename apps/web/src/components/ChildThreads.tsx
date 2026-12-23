@@ -1,61 +1,64 @@
-import { CircleAlert, CornerDownRight, CornerUpLeft, Eye, Loader2 } from "../icons";
-import { childThreads, threadName, threadParent } from "@/lib/child-threads";
+import { ChevronDown, CircleAlert, CornerUpLeft, Eye, Loader2 } from "../icons";
+import { threadName, threadParent } from "@/lib/child-threads";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { stillRunning, workTree, type WorkNode } from "@/lib/started-work";
 import { localizedTaskTitle } from "@/lib/task-title";
-import { Fragment, useEffect } from "react";
+import { useEffect } from "react";
 import { isEditable } from "@/lib/composer-focus";
 import { openThread, useStore, type Bot, type Task } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
+import { FoldTree, type TreeBranch } from "./FoldTree";
 import { useOpenHelper } from "./right-side/use-open-helper";
-import { attentionRowStatus } from "./SidebarBotActivity";
+import { WORK_STATE } from "./strip-rows";
 
-const LIST_ROW = "gap-1.5 rounded-md px-2 py-1 text-ink-secondary hover:bg-ink/[0.04] hover:text-ink";
-const SWITCHER_ICON = 14;
-const SWITCHER_INDENT = SWITCHER_ICON + 8;
-const SWITCHER_ROW = "min-h-[34px] gap-2 rounded-[10px] text-ink leading-[18px] hover:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11";
+const LIST_NAMES_AT = 8;
+const TREE_ROW = "flex min-h-[30px] min-w-0 items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06] touch:min-h-11";
+const TREE_NAME = "flex min-h-[30px] min-w-0 flex-1 items-center gap-2 rounded-[10px] ps-2 pe-1 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11";
+const TREE_END = "flex size-7 shrink-0 items-center justify-center";
 
 export interface SwitcherMenu {
   bot: Bot;
-  depth?: number;
   onOpened(): void;
 }
 
-export function ChildThreads({ parentThreadId, menu }: { parentThreadId: string; menu?: SwitcherMenu }) {
+function ThreadRow({ node, branch, ownerBotId, menu }: { node: WorkNode; branch: TreeBranch | undefined; ownerBotId: string; menu?: SwitcherMenu }) {
   const { state, dispatch } = useStore();
   const openHelper = useOpenHelper();
-  const children = childThreads(state.bots, parentThreadId);
-  if (!children.length) return null;
+  const title = localizedTaskTitle(node.title);
+  const current = menu?.bot.id === node.botId && menu.bot.threadId === node.id;
+  const shownState = node.state === "working" || node.state === "needs-you" ? WORK_STATE[node.state] : undefined;
+  const mark = shownState && <shownState.Icon size={12} aria-label={shownState.label()} className={cn("shrink-0", shownState.iconClass)} />;
   return (
-    <div role="group" data-child-threads={parentThreadId} aria-label={t("threads.children")}
-      className={cn("flex flex-col", menu ? "gap-0.5" : "ml-4 gap-px border-l-[0.5px] border-edge pl-1.5")}>
-      {children.map(({ bot, task }) => {
-        const status = attentionRowStatus({ ...task, busy: task.busy || task.subagent?.status === "running", queued: Boolean(state.pendingQueued[task.threadId]?.length) });
-        const title = localizedTaskTitle(task.title);
-        const current = menu?.bot.id === bot.id && menu.bot.threadId === task.threadId;
-        return (
-          <Fragment key={task.threadId}>
-            <button type="button" data-child-thread={task.threadId} role={menu ? "menuitem" : undefined} aria-current={current ? "true" : undefined}
-              onClick={() => {
-                if (!menu) return openHelper({ botId: bot.id, threadId: task.threadId, name: title });
-                openThread(dispatch, { botId: bot.id, threadId: task.threadId }, state);
-                menu.onOpened();
-              }}
-              title={t("chat.openThread", { title })}
-              style={menu && { paddingInlineStart: 8 + (menu.depth ?? 0) * SWITCHER_INDENT }}
-              className={cn("flex min-w-0 items-center text-left text-[13px]", menu ? SWITCHER_ROW : LIST_ROW, current && "bg-ink/[0.05] font-medium")}>
-              <CornerDownRight size={menu ? SWITCHER_ICON : 12} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-              <span dir="auto" className="min-w-0 truncate">{title}</span>
-              {menu?.bot.id !== bot.id && <span className="min-w-0 shrink truncate font-normal text-ink-tertiary">{bot.name}</span>}
-              {menu
-                ? <span className="ml-auto flex size-7 shrink-0 items-center justify-center">{status.active && <status.Icon size={12} aria-label={status.label} className={status.colorClass} />}</span>
-                : status.active && <status.Icon size={12} aria-label={status.label} className={cn("ml-auto shrink-0", status.colorClass)} />}
-            </button>
-            <ChildThreads parentThreadId={task.threadId} menu={menu && { ...menu, depth: (menu.depth ?? 0) + 1 }} />
-          </Fragment>
-        );
-      })}
+    <div data-state={node.state} className={cn(TREE_ROW, current && "bg-ink/[0.05]")}>
+      <button type="button" data-child-thread={node.id} role={menu ? "menuitem" : undefined} aria-current={current ? "true" : undefined} title={t("chat.openThread", { title })}
+        onClick={() => {
+          if (!menu) return openHelper({ botId: node.botId, threadId: node.id, name: title });
+          openThread(dispatch, { botId: node.botId, threadId: node.id }, state);
+          menu.onOpened();
+        }}
+        className={cn(TREE_NAME, stillRunning(node.state) ? "text-ink" : "text-ink-tertiary", current && "font-medium")}>
+        <span dir="auto" className="min-w-0 truncate">{title}</span>
+        {node.botId !== ownerBotId && <span className="min-w-0 shrink-[2] truncate font-normal text-ink-tertiary">{node.botName}</span>}
+        {branch && <span className="shrink-0 font-normal text-ink-tertiary">{branch.count}</span>}
+        {branch && mark}
+      </button>
+      {branch
+        ? <button type="button" data-branch-toggle={node.id} aria-label={t("threads.children")} aria-expanded={branch.open} onClick={branch.toggle}
+            className={cn(TREE_END, "rounded-full text-ink-tertiary outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-focus touch:size-11")}>
+            <ChevronDown size={12} aria-hidden="true" className={cn(branch.open && "rotate-180")} />
+          </button>
+        : <span className={TREE_END}>{mark}</span>}
     </div>
+  );
+}
+
+export function ChildThreads({ parents, level, ownerBotId, menu }: { parents: readonly string[]; level: string; ownerBotId: string; menu?: SwitcherMenu }) {
+  const { state } = useStore();
+  return (
+    <FoldTree roots={workTree(state.bots, parents)} level={level} depth={1} namesAt={LIST_NAMES_AT} label={t("threads.children")}>
+      {(node, branch) => <ThreadRow node={node} branch={branch} ownerBotId={ownerBotId} menu={menu} />}
+    </FoldTree>
   );
 }
 

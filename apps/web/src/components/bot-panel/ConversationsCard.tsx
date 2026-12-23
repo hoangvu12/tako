@@ -13,6 +13,7 @@ import { Card, LabelAction } from "./rows";
 const SHOWN = 5;
 
 export interface ConversationsListProps {
+  botId: string;
   /** Named in the search placeholder: the bot's. */
   name: string;
   conversations: readonly BotConversation[];
@@ -25,7 +26,7 @@ export interface ConversationsListProps {
 
 /** A bot's conversations as the panel's card lists them: search, the newest few, then the rest. Absent with
  * one conversation, where the chat itself is the whole list. */
-export function ConversationsList({ name, conversations, onOpen, onSetMain, onRename, onArchive, onDelete }: ConversationsListProps) {
+export function ConversationsList({ botId, name, conversations, onOpen, onSetMain, onRename, onArchive, onDelete }: ConversationsListProps) {
   const { state } = useStore();
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
@@ -71,6 +72,7 @@ export function ConversationsList({ name, conversations, onOpen, onSetMain, onRe
       <div role="list" aria-label={t("botPanel.conversations.title")} className="flex flex-col gap-0.5">
         <ConversationRows
           kind="list"
+          botId={botId}
           conversations={listed}
           onOpen={onOpen}
           onSetMain={onSetMain}
@@ -91,6 +93,7 @@ export function ConversationsCard({ bot }: { bot: Bot }) {
   const readOnly = bot.yourAccess === "view";
   return (
     <ConversationsList
+      botId={bot.id}
       name={bot.name}
       conversations={botConversations(bot)}
       onOpen={(threadId) => {
