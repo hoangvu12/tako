@@ -830,6 +830,7 @@
   "attach.markUp.remove": "Вилучити",
   "attach.markUp.edit": "Правка {number}: {note}",
   "attach.markUp.failed": "Не вдалося надіслати зображення. Ваші позначки збереглися, спробуйте ще раз.",
+  "attach.markUp.notSent": "Ваші позначки залишилися на ньому. Відкрийте зображення, щоб надіслати їх знову.",
   "attach.position": "{index} з {count}",
   "attach.downloadAria": "Завантажити {name}",
   "attach.download": "Завантажити",

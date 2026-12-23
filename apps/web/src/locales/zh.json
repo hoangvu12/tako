@@ -1680,6 +1680,7 @@
   "attach.markUp.remove": "移除",
   "attach.markUp.edit": "修改 {number}：{note}",
   "attach.markUp.failed": "无法发送图片。你的标记还在，请再试一次。",
+  "attach.markUp.notSent": "你的标记还在图片上。打开图片即可重新发送。",
   "task.chip": "对话",
   "task.sharedChat": "共享聊天",
   "task.untitledConversation": "新对话",

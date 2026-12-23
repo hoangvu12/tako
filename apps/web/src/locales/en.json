@@ -2122,6 +2122,7 @@
   "attach.markUp.remove": "Remove",
   "attach.markUp.edit": "Edit {number}: {note}",
   "attach.markUp.failed": "Couldn't send the picture. Your marks are still here, so try again.",
+  "attach.markUp.notSent": "Your marks are still on it. Open the picture to send them again.",
   "attach.retryAria": "Retry loading {name}",
   "attach.imageUnavailable": "Image unavailable",
   "attach.imageOutsideWorkspace": "This picture is outside this chat's working folder, so it can't be shown here",

@@ -709,6 +709,7 @@
   "attach.markUp.remove": "Retirer",
   "attach.markUp.edit": "Modification {number} : {note}",
   "attach.markUp.failed": "Impossible d'envoyer l'image. Vos annotations sont toujours là, réessayez.",
+  "attach.markUp.notSent": "Vos annotations y sont toujours. Ouvrez l'image pour les renvoyer.",
   "attach.position": "{index} sur {count}",
   "attach.downloadAria": "Télécharger {name}",
   "attach.download": "Télécharger",

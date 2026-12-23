@@ -27,7 +27,7 @@ function EditList({ marks }: { marks: PictureMarks }) {
             </span>
           ) : (
             <button type="button" onClick={() => marks.openNote(edit.mark)} className="flex min-h-8 min-w-0 flex-1 items-center gap-[9px] rounded-[10px] px-1.5 text-start focus-visible:outline-none">
-              <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-[12px] font-semibold tabular-nums text-white" style={{ backgroundColor: edit.mark.colour }}><span className={CENTRED_LABEL}>{edit.number}</span></span>
+              <span className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] text-[12px] font-semibold text-white" style={{ backgroundColor: edit.mark.colour }}><span className={CENTRED_LABEL}>{edit.number}</span></span>
               <span dir="auto" className={cn("truncate py-2", CENTRED_LABEL)}>{edit.mark.note}</span>
             </button>
           )}
@@ -65,7 +65,7 @@ export function PictureMarkActions({ marks, ready }: { marks: PictureMarks; read
   return (
     <div ref={group} className="relative">
       <div className="flex h-9 overflow-hidden rounded-full text-[14px] font-medium leading-5">
-        <button type="button" onClick={marks.send} aria-disabled={sending} className={cn(SEND_PART, "gap-1.5 rounded-s-full px-2")}>
+        <button type="button" onClick={marks.send} aria-disabled={sending || !ready} className={cn(SEND_PART, "gap-1.5 rounded-s-full px-2")}>
           {sending
             ? <LoaderCircle size={20} className="animate-spin" />
             : <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-current/[0.24] px-1.5 text-[12px] font-semibold tabular-nums"><span className={CENTRED_LABEL}>{edits.length}</span></span>}

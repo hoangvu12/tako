@@ -24,7 +24,7 @@ interface Placement {
   view: View;
   fit: number;
   picture: CSSProperties;
-  transition: string;
+  zooming: string | null;
   reduced: boolean;
 }
 
@@ -64,7 +64,7 @@ function Shapes({ marks, natural, scale, lineWidth, reduced }: { marks: PictureM
   );
 }
 
-function useDrawing({ setStroke, latestStroke, place }: PictureMarks) {
+function useDrawing({ setStroke, latestStroke, place }: PictureMarks, natural: Size) {
   const start = useRef<{ id: number; at: Point; client: Point } | null>(null);
   const drop = () => {
     start.current = null;
@@ -87,8 +87,8 @@ function useDrawing({ setStroke, latestStroke, place }: PictureMarks) {
         return;
       }
       if (stroke.kind !== "line") return;
-      const passed = event.nativeEvent.getCoalescedEvents();
-      const added = (passed.length ? passed : [event.nativeEvent]).filter((one) => {
+      const passed = event.nativeEvent.getCoalescedEvents?.();
+      const added = (passed?.length ? passed : [event.nativeEvent]).filter((one) => {
         if (Math.hypot(one.clientX - from.client.x, one.clientY - from.client.y) < LINE_STEP) return false;
         from.client = { x: one.clientX, y: one.clientY };
         return true;
@@ -103,10 +103,7 @@ function useDrawing({ setStroke, latestStroke, place }: PictureMarks) {
       if (!drawn) return;
       if (drawn.kind === "line") place({ kind: "line", points: drawn.points });
       else if (!drawn.moved) place({ kind: "pin", ...from.at });
-      else if (drawn.kind === "box") {
-        const shown = event.currentTarget.getBoundingClientRect();
-        if (drawn.w * shown.width >= SMALLEST_BOX && drawn.h * shown.height >= SMALLEST_BOX) place({ kind: "box", x: drawn.x, y: drawn.y, w: drawn.w, h: drawn.h });
-      }
+      else if (drawn.kind === "box" && drawn.w * natural.w >= SMALLEST_BOX && drawn.h * natural.h >= SMALLEST_BOX) place({ kind: "box", x: drawn.x, y: drawn.y, w: drawn.w, h: drawn.h });
     },
     onPointerCancel: drop,
   };
@@ -183,11 +180,12 @@ function NoteBox({ mark, marks, style, reduced }: { mark: NotedMark; marks: Pict
 }
 
 export function PictureMarkLayer({ marks, placement, onContextMenu }: { marks: PictureMarks; placement: Placement; onContextMenu: (event: MouseEvent) => void }) {
-  const { natural, stage, view, fit, transition, reduced } = placement;
-  const pointer = useDrawing(marks);
+  const { natural, stage, view, fit, zooming, reduced } = placement;
+  const pointer = useDrawing(marks, natural);
   const shown = { w: natural.w * view.scale, h: natural.h * view.scale };
   const origin = { x: (stage.w - shown.w) / 2 + view.centreOffset.x, y: (stage.h - shown.h) / 2 + view.centreOffset.y };
   const ink = inkScale({ w: natural.w * fit, h: natural.h * fit });
+  const badgeMotion = [zooming && `translate ${zooming}`, !reduced && "scale 120ms ease-out"].filter(Boolean).join(", ");
   let number = 0;
   return (
     <>
@@ -214,10 +212,10 @@ export function PictureMarkLayer({ marks, placement, onContextMenu }: { marks: P
             aria-label={t("attach.markUp.edit", { number, note: mark.note })}
             disabled={marks.sending}
             onClick={() => marks.openNote(mark)}
-            style={{ transform: `translate(${origin.x + corner.x}px, ${origin.y + corner.y}px)`, transition, backgroundColor: mark.colour }}
-            className="group/badge absolute left-0 top-0 z-[2] flex size-[22px] select-none items-center justify-center rounded-[11px_11px_11px_2px] text-[12px] font-semibold tabular-nums text-white shadow-[0_0_0_2px_#fff,0_1px_2px_rgb(0_0_0/0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+            style={{ translate: `${origin.x + corner.x}px ${origin.y + corner.y}px`, transition: badgeMotion, backgroundColor: mark.colour }}
+            className={cn("absolute left-0 top-0 z-[2] flex size-[22px] select-none items-center justify-center rounded-[11px_11px_11px_2px] text-[12px] font-semibold text-white shadow-[0_0_0_2px_#fff,0_1px_2px_rgb(0_0_0/0.22)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus", !reduced && "active:scale-95")}
           >
-            <span className={cn(CENTRED_LABEL, "group-active/badge:scale-95", !reduced && "transition-[scale] duration-[120ms] ease-out")}>{number}</span>
+            <span className={CENTRED_LABEL}>{number}</span>
           </button>
         );
       })}

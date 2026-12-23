@@ -1943,6 +1943,7 @@
   "attach.markUp.remove": "Entfernen",
   "attach.markUp.edit": "Änderung {number}: {note}",
   "attach.markUp.failed": "Das Bild konnte nicht gesendet werden. Deine Markierungen sind noch da, versuch es noch einmal.",
+  "attach.markUp.notSent": "Deine Markierungen sind noch darauf. Öffne das Bild, um sie noch einmal zu senden.",
   "attach.position": "{index} von {count}",
   "attach.downloadAria": "{name} herunterladen",
   "attach.download": "Herunterladen",

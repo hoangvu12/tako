@@ -88,7 +88,6 @@ interface PreviewDialogProps {
   images?: ViewerImage[];
   initialIndex?: number;
   onShow?: (id: string) => void;
-  onMarkedUpSent?: (image: ViewerImage) => void;
   onClose: () => void;
 }
 
@@ -113,7 +112,7 @@ function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-ink/[0.12]" />;
 }
 
-function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent, onClose }: PreviewDialogProps) {
+function PreviewDialog({ image, images, initialIndex = 0, onShow, onClose }: PreviewDialogProps) {
   const items = useMemo(() => (images?.length ? images : [image]), [images, image]);
   const [picked, setPicked] = useState(items[initialIndex]!);
   const index = Math.max(0, items.indexOf(picked));
@@ -121,6 +120,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
   useEffect(() => { if (current.id) onShow?.(current.id); }, [current.id, onShow]);
   const dialogRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const pictureRef = useRef<HTMLImageElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const reduced = useMotionReduced();
   const [sizes, setSizes] = useState<Record<string, Size>>({});
@@ -211,7 +211,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
   };
 
   const go = (next: number) => {
-    if (next === index) return;
+    if (next === index || marks?.stroke) return;
     stopGlide();
     drag.current = null;
     copyRun.current += 1;
@@ -306,16 +306,20 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
     onScreen.current = current;
     return () => { onScreen.current = null; };
   }, [current]);
-  const marks = usePictureMarks(current, natural, {
-    sent: (sent) => {
-      onMarkedUpSent?.(sent);
-      if (onScreen.current === sent) onClose();
-    },
+  const marks = usePictureMarks(current, {
+    picture: pictureRef,
+    natural,
+    focus: () => dialogRef.current?.focus(),
+    close: onClose,
+    sent: () => { if (onScreen.current === current) onClose(); },
     failed: () => { if (onScreen.current === current) say("attach.markUp.failed", true); },
   });
+  const asking = useRef(false);
+  asking.current = Boolean(marks?.asking);
 
   const onKey = useRef<(event: KeyboardEvent) => void>(() => {});
   onKey.current = (event) => {
+    if (asking.current) return;
     if (menu && event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -378,7 +382,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
     const key = (event: KeyboardEvent) => onKey.current(event);
     const keepFocus = (event: FocusEvent) => {
       const dialog = dialogRef.current;
-      if (dialog && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
+      if (dialog && !asking.current && !(event.target instanceof Node && dialog.contains(event.target))) dialog.focus();
     };
     window.addEventListener("keydown", key, true);
     document.addEventListener("focusin", keepFocus);
@@ -462,14 +466,13 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
     wake();
     setMenu({ left: Math.max(8, Math.min(event.clientX, window.innerWidth - 208)), top: Math.max(8, Math.min(event.clientY, window.innerHeight - 96)) });
   };
-  const zooming = "200ms cubic-bezier(0.23, 1, 0.32, 1)";
-  const transition = smooth && !reduced ? `transform ${zooming}, border-radius ${zooming}` : "none";
+  const zooming = smooth && !reduced ? "200ms cubic-bezier(0.23, 1, 0.32, 1)" : null;
   const placed: React.CSSProperties | undefined = natural && {
     width: natural.w,
     height: natural.h,
     transform: `translate(-50%, -50%) translate(${view.centreOffset.x}px, ${view.centreOffset.y}px) scale(${view.scale})`,
     borderRadius: Math.min(PICTURE_CORNER / view.scale, Math.min(natural.w, natural.h) / 8),
-    transition,
+    transition: zooming ? `transform ${zooming}, border-radius ${zooming}` : "none",
   };
   const percent = `${Math.round(view.scale * 100)}%`;
   const controlsHidden = resting && !menu && !feedback;
@@ -482,7 +485,8 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
       aria-label={t("attach.previewAria", { name: current.name })}
       tabIndex={-1}
       data-media-viewer
-      className="viewer-scrim fixed inset-0 z-[70] outline-none"
+      data-raw-dialog=""
+      className={cn("fixed inset-0 bg-app outline-none", marks?.asking ? "z-[59]" : "z-[70]")}
       onMouseDown={closeFromBackdrop}
       onPointerMove={wake}
     >
@@ -508,6 +512,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
         ) : (
           <img
             key={`${current.src}:${attempt}`}
+            ref={pictureRef}
             src={current.src}
             alt={current.name}
             draggable={false}
@@ -569,7 +574,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
           />
         )}
         {marks && natural && placed && !failed && (
-          <PictureMarkLayer marks={marks} placement={{ natural, stage, view, fit: fitted.scale, picture: placed, transition, reduced }} onContextMenu={openMenu} />
+          <PictureMarkLayer marks={marks} placement={{ natural, stage, view, fit: fitted.scale, picture: placed, zooming, reduced }} onContextMenu={openMenu} />
         )}
       </SheetMotion>
       <div title={current.name}
@@ -593,6 +598,7 @@ function PreviewDialog({ image, images, initialIndex = 0, onShow, onMarkedUpSent
           <Icon name="close" size={16} />
         </button>
       </div>
+      {marks && <div style={aboveFoot((strip ? STRIP_BAND : 0) + 64)} className="absolute left-1/2 z-[2] w-[min(480px,calc(100%-32px))] -translate-x-1/2">{marks.warning}</div>}
       {feedback?.failed && (
         <span aria-hidden="true" style={aboveFoot((strip ? STRIP_BAND : 0) + 64)} className="glass-surface absolute left-1/2 z-[1] -translate-x-1/2 rounded-full px-3.5 py-1.5 text-[13px] leading-5 text-ink">
           {t(feedback.key)}

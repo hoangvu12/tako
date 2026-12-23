@@ -1321,6 +1321,7 @@
   "attach.markUp.remove": "削除",
   "attach.markUp.edit": "変更 {number}: {note}",
   "attach.markUp.failed": "画像を送信できませんでした。書き込みは残っているので、もう一度お試しください。",
+  "attach.markUp.notSent": "書き込みは残っています。もう一度送るには画像を開いてください。",
   "attach.position": "{count} 件中 {index} 件目",
   "attach.downloadAria": "{name} をダウンロード",
   "attach.download": "ダウンロード",

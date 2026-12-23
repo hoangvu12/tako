@@ -709,6 +709,7 @@
   "attach.markUp.remove": "हटाएँ",
   "attach.markUp.edit": "बदलाव {number}: {note}",
   "attach.markUp.failed": "छवि नहीं भेजी जा सकी। आपके निशान अभी भी यहाँ हैं, फिर से कोशिश करें।",
+  "attach.markUp.notSent": "आपके निशान अभी भी उस पर हैं। उन्हें फिर से भेजने के लिए छवि खोलें।",
   "attach.position": "{count} में से {index}",
   "attach.downloadAria": "{name} डाउनलोड करें",
   "attach.download": "डाउनलोड",

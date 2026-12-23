@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { ApiError } from "@/state/api";
-import { keyIn, keyInSend, maskKey, offerToSecretCard, openSecretCard, storeInVault, suggestedName, withoutKey, withVaultRef, type KeyInSend } from "@/lib/composer-secret";
+import { keyIn, keyInSend, maskKey, offerToSecretCard, openSecretCard, storeInVault, suggestedName, withVaultRef, type KeyInSend } from "@/lib/composer-secret";
 import type { Message } from "@/state/store";
 import { vaultRef, vaultSecretName } from "../../../../packages/shared/vault-ref";
 import type { FollowUp } from "../../../../packages/shared/follow-up";
@@ -104,8 +104,8 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, keep,
   messages: readonly Message[] | undefined;
   botName: string;
   bots: readonly string[];
-  /** puts the words, keys taken out, back in the field */
-  keep: (rest: string) => void;
+  /** takes the key out of the words and leaves them in the field */
+  keep: (key: string) => void;
   replaceInDraft: (key: string, replacement: string) => void;
   landPaste: (pasted: string, start: number, end: number) => void;
   /** returns the caret to the field once the warning is gone, unless the key's Secrets card took it */
@@ -149,7 +149,7 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, keep,
           onKeepOut={() => {
             setHeld(null);
             offerToSecretCard(held.cardId!, held.key);
-            keep(withoutKey(text, held.key));
+            keep(held.key);
           }}
           onSendAnyway={() => sendAsIs(send, held.followUp)}
           onDismiss={() => { setHeld(null); focus(); }}
@@ -183,5 +183,5 @@ export function useKeyGate({ text, clearOnChange, messages, botName, bots, keep,
       </AnimatePresence>
     </>;
   };
-  return { holds, holdsPaste, warning };
+  return { holds, holdsPaste, warning, asking: held !== null };
 }

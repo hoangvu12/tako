@@ -1423,6 +1423,7 @@
   "attach.markUp.remove": "제거",
   "attach.markUp.edit": "변경 {number}: {note}",
   "attach.markUp.failed": "이미지를 보내지 못했습니다. 표시는 그대로 있으니 다시 시도해 주세요.",
+  "attach.markUp.notSent": "표시는 그대로 있습니다. 다시 보내려면 이미지를 여세요.",
   "attach.position": "{count}개 중 {index}번째",
   "attach.downloadAria": "{name} 다운로드",
   "attach.download": "다운로드",

@@ -1307,6 +1307,7 @@
   "attach.markUp.remove": "Удалить",
   "attach.markUp.edit": "Правка {number}: {note}",
   "attach.markUp.failed": "Не удалось отправить изображение. Ваши пометки сохранились, попробуйте ещё раз.",
+  "attach.markUp.notSent": "Ваши пометки остались на нём. Откройте изображение, чтобы отправить их снова.",
   "attach.position": "{index} из {count}",
   "attach.downloadAria": "Скачать {name}",
   "attach.download": "Скачать",
