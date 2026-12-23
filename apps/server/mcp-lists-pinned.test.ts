@@ -1,9 +1,9 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeCodePrefixedListsConverted, mcpListsToPin, pinMcpListsOnce } from "./mcp-lists-pinned.ts";
+import { claudeCodeListsConverted, mcpListsToPin, pinMcpListsOnce, retireClaudeCodeSwitch } from "./mcp-lists-pinned.ts";
 import type { OwnMcpServers } from "./own-mcp-servers.ts";
 
 const servers = {
@@ -29,7 +29,7 @@ describe("each bot's MCP servers, written down once at the update", () => {
   });
 });
 
-it("a bot that had some of the person's Claude Code servers keeps those, and its others are off", () => {
+describe("the person's Claude Code servers at the update", () => {
   const spec = { command: "x-mcp", args: [], env: {} };
   const own: OwnMcpServers = {
     servers: { github: { source: "claudeCode", spec }, "my-sentry": { source: "claudeCode", spec }, files: { source: "cursor", spec } },
@@ -40,6 +40,29 @@ it("a bot that had some of the person's Claude Code servers keeps those, and its
       { source: "cursor", theirName: "files", name: "files", runsSameServer: true },
     ],
   };
-  const bots = [{ id: "coder", mcpServers: ["notes", "claude-code:My.Sentry"] }, { id: "picky", mcpServers: ["notes"] }, { id: "new" }];
-  expect(claudeCodePrefixedListsConverted(bots, own)).toEqual([{ botId: "coder", mcpServers: ["notes"], mcpServersOff: ["github"] }]);
+  const bots = [{ id: "coder", mcpServers: ["notes", "claude-code:My.Sentry"] }, { id: "picky", mcpServers: ["notes"] }, { id: "none", mcpServers: [] }, { id: "new" }];
+
+  it("a bot that had some of them keeps those, and its others are off", () => {
+    expect(claudeCodeListsConverted(bots, own, () => false)).toEqual([{ botId: "coder", mcpServers: ["notes"], mcpServersOff: ["github"] }]);
+  });
+
+  it("a bot whose list had none of them while it could have them gets none, and one without a list gets them all", () => {
+    expect(claudeCodeListsConverted(bots, own, (bot) => bot.id !== "picky")).toEqual([
+      { botId: "coder", mcpServers: ["notes"], mcpServersOff: ["github"] },
+      { botId: "none", mcpServers: [], mcpServersOff: ["github", "my-sentry"] },
+    ]);
+  });
+
+  it.each([
+    ["on", { claudeUserMcp: true, claudeUserSkills: false }, [true, false], { claudeUserSkills: false }],
+    ["off", { claudeUserMcp: false, claudeUserSkills: true }, [false, false], { claudeUserSkills: true }],
+  ])("the old switch, left %s, counts at one start only, and the file keeps its other settings", (_state, saved, seen, left) => {
+    const dataDir = mkdtempSync(join(tmpdir(), "dusk-old-switch-"));
+    const file = join(dataDir, "app-settings.json");
+    writeFileSync(file, JSON.stringify(saved));
+    const starts: boolean[] = [];
+    for (let start = 0; start < 2; start++) retireClaudeCodeSwitch(dataDir, (wasOn) => starts.push(wasOn));
+    expect(starts).toEqual(seen);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(left);
+  });
 });
