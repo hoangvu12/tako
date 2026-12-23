@@ -4,7 +4,7 @@ import type { SendTurnInput } from "../contracts.ts";
 import { outboundSendKey } from "../../../packages/shared/declined-sends.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { parseHarnessMcpKind } from "../harness-mcp-request.ts";
-import { APP_TOOLS_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
+import { APP_TOOLS_SESSION_KEY_ENV, harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import { CALL_TOOL, directoryCallTarget } from "../mcp-directory.ts";
 import { appMountFor, gateServer, mcpStdioServer, type AppMount } from "../mcp-gate-config.ts";
 import { AGENTS_ENV_HEADER, OWN_MCP_HTTP_PATH } from "../routes/own-mcp-http-path.ts";
@@ -136,7 +136,7 @@ export function ownMcpOverHttp(server: TurnStdioMcpServer): { url: string; heade
   const token = kind && server.env[harnessMcpTokenEnv(kind)];
   const limit = server.env[TOOL_LIMIT_ENV];
   return kind && token ? { url: `${harness}${OWN_MCP_HTTP_PATH}${kind}`,
-    headers: { authorization: `Bearer ${token}`, ...(limit === undefined ? {} : { [TOOL_LIMIT_HEADER]: limit }), ...(server.env[APP_TOOLS_ENV] ? { "x-dusk-app-tools": server.env[APP_TOOLS_ENV] } : {}) } } : null;
+    headers: { authorization: `Bearer ${token}`, ...(limit === undefined ? {} : { [TOOL_LIMIT_HEADER]: limit }), ...(server.env[APP_TOOLS_SESSION_KEY_ENV] ? { "x-dusk-app-tools": server.env[APP_TOOLS_SESSION_KEY_ENV] } : {}) } } : null;
 }
 
 /** The turn's MCP servers as ACP session/new takes them. stdio is the baseline every ACP agent supports; an agent that

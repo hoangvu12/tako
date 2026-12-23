@@ -12,7 +12,7 @@ import { noteConnectedAccounts } from "@/lib/connected-apps";
 
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
-  services: {} as Record<string, { connected: boolean }>, found: null as unknown, detect: vi.fn(),
+  found: null as unknown, detect: vi.fn(),
   followups: [] as unknown[], saves: true, bots: 0, routines: 0,
 }));
 vi.mock("@/state/store", () => ({
@@ -78,7 +78,6 @@ beforeEach(() => {
   f.detect.mockReset();
   f.local = false;
   f.reduced = false;
-  f.services = {};
   f.found = null;
   f.followups = [];
   f.saves = true;
@@ -120,7 +119,6 @@ describe("what Dusk says first", () => {
 
 describe("in the chat (Simple mode)", () => {
   it("says one message as the chat's own bubble, then the starter card, then chips for only what is missing", async () => {
-    f.services = { gmail: { connected: false } };
     await show();
     expect(lines()).toEqual(["Hi! I'm Dusk. Hand me one real job and I'll get it done."]);
     const first = host.querySelector<HTMLElement>('[data-helper-line="0"]')!;
