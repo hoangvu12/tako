@@ -1,7 +1,7 @@
 export const DESIGN_PICTURE_FORMATS = ["png", "jpeg", "webp"] as const;
 export type DesignPictureFormat = (typeof DESIGN_PICTURE_FORMATS)[number];
 
-export const DESIGN_EXPORT_FORMATS = [...DESIGN_PICTURE_FORMATS, "svg", "html"] as const;
+export const DESIGN_EXPORT_FORMATS = [...DESIGN_PICTURE_FORMATS, "svg", "pdf", "html"] as const;
 export type DesignExportFormat = (typeof DESIGN_EXPORT_FORMATS)[number];
 
 export const isPictureFormat = (format: DesignExportFormat): format is DesignPictureFormat => (DESIGN_PICTURE_FORMATS as readonly DesignExportFormat[]).includes(format);

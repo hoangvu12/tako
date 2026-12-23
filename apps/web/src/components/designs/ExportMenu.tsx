@@ -15,7 +15,7 @@ import { exportDesign, type ShownExport } from "./design-exports";
 export const ALL_SCREENS = "";
 export interface ExportChoice { screen: string; format: DesignExportFormat; scale: DesignExportScale }
 
-const FORMAT_NAMES: Record<DesignExportFormat, string> = { png: "PNG", jpeg: "JPEG", webp: "WebP", svg: "SVG", html: "HTML" };
+const FORMAT_NAMES: Record<DesignExportFormat, string> = { png: "PNG", jpeg: "JPEG", webp: "WebP", svg: "SVG", pdf: "PDF", html: "HTML" };
 const FORMATS = DESIGN_EXPORT_FORMATS.map((value) => ({ value, label: FORMAT_NAMES[value] }));
 const SCALES = DESIGN_EXPORT_SCALES.map((scale) => ({ value: String(scale), label: `${scale}×` }));
 const DIMS = "transition-opacity duration-150 ease-out motion-reduce:transition-none";
