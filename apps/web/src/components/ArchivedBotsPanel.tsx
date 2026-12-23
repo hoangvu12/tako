@@ -254,7 +254,7 @@ export function ArchivedBotsPanel({
           </button>
           <header className="settings-pane-header max-sm:ps-8!">
             <h2 id="archived-bots-title" className="settings-pane-title">{t("sidebar.archived.title")}</h2>
-            <div className={cn("flex items-center gap-1", SIMPLE_BUTTONS)}>
+            <div className={cn("flex min-h-8 items-center gap-1", SIMPLE_BUTTONS)}>
               {bots.length > 1 && (
                 <button type="button" onClick={() => void restoreAll()} disabled={locked} className="ui-button">
                   <SteadyLabel words={[t("sidebar.archived.restoreAll")]}>{restoringAll ? <Loader2 size={12} aria-label={t("sidebar.archived.restoreAll")} className="animate-spin" /> : t("sidebar.archived.restoreAll")}</SteadyLabel>
