@@ -44,6 +44,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const [talks, setTalks] = useState<Readonly<Record<string, Talk>>>({});
   const isChat = Object.keys(talks).length > 0;
   const { size, measure } = useBarSize(isChat ? "" : text, !picks.length, place.bar.right - place.bar.x);
+  const [barHeight, setBarHeight] = useState(0);
   const { height: chatHeight, content } = useHeight();
   const { sent: answered, markSent } = useRowMoments(bots);
   const canSend = Boolean(text.trim() || picks.length);
@@ -62,8 +63,13 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   useLayoutEffect(() => {
     const focus = () => field.current?.focus({ preventScroll: true });
     focus();
+    const focusIfNone = () => { if (document.activeElement === document.body) focus(); };
     window.addEventListener("focus", focus);
-    return () => window.removeEventListener("focus", focus);
+    window.addEventListener("keydown", focusIfNone);
+    return () => {
+      window.removeEventListener("focus", focus);
+      window.removeEventListener("keydown", focusIfNone);
+    };
   }, [isChat]);
 
   const newestPick = picks.at(-1)?.id;
@@ -85,6 +91,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
       const talk = was[bot.id] ?? { after: bot.chat?.at(-1)?.at ?? 0, sent: [] };
       return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
     });
+    if (!isChat) setBarHeight(size.height * ZOOM);
     setText("");
     bridge.send(text);
   };
@@ -112,6 +119,8 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
     </button>
   );
   const width = isClosing ? 280 : isChat ? CHAT_WIDTH : size.width, height = isClosing ? 48 : isChat ? chatHeight : size.height;
+  const { up } = isChat ? place.chat : place.bar;
+  const edge = up === place.bar.up ? place.bar.y : place.bar.y + (up ? barHeight : -barHeight);
 
   return (
     <div
@@ -119,8 +128,8 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
       data-dark={state.isDark || undefined}
       data-chat={isChat || undefined}
       data-closing={isClosing || undefined}
-      data-up={place.up || undefined}
-      style={{ "--bright": bot.ink, left: isChat ? place.chat.x : place.bar.x, top: place.y } as CSSProperties}
+      data-up={up || undefined}
+      style={{ "--bright": bot.ink, left: isChat ? place.chat.x : place.bar.x, top: edge } as CSSProperties}
       onMouseDown={keepsFocus}
     >
       <div ref={measure} className="point-measure" aria-hidden>{`${text}\u200b`}</div>
@@ -181,7 +190,8 @@ function Field({ field, text, message, onText, onKeyDown, width, hints, cycles }
 
 /** Pressing a button leaves the caret in the field; the words of the talk can still be selected. */
 function keepsFocus(event: MouseEvent<HTMLElement>) {
-  if (!(event.target as Element).closest("textarea, input, .point-list")) event.preventDefault();
+  const target = event.target as Element;
+  if (target.closest("button") || !target.closest("textarea, input, .point-list")) event.preventDefault();
 }
 
 function useHeight() {

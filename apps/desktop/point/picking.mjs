@@ -30,12 +30,18 @@ const recordOf = (found) => ({
 export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
   const icons = new Map();
   let at = null, asked = null, askedWhen = 0, isLooking = false, again = null;
-  let hover = null, picks = [], lastId = 0, round = 0;
+  /** `early` are clicks on what no answer has named yet. */
+  let hover = null, picks = [], early = [], lastId = 0, round = 0;
 
-  const seenAs = (found) => {
+  const answered = async (question) => {
+    const found = await question;
     if (found.icon) icons.set(found.program, found.icon);
-    return { box: found.box, app: found.app, icon: icons.get(found.program) ?? null, label: found.found === "area" ? areaLabel(found.box) : cut(found.label, NAME) || cut(found.kind, NAME) };
+    return found;
   };
+  const seenAs = (found) => ({
+    box: found.box, app: found.app, icon: icons.get(found.program) ?? null,
+    label: found.found === "area" ? areaLabel(found.box) : cut(found.label, NAME) || cut(found.kind, NAME),
+  });
 
   function setHover(next) {
     const isSame = hover?.found === next?.found && hover?.label === next?.label && (hover?.box ? isSameBox(hover.box, next.box) : !next?.box);
@@ -51,7 +57,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
     if (!isAtRest) {
       const point = at, during = round;
       isLooking = true;
-      const found = await helper.look(point);
+      const found = await answered(helper.look(point));
       isLooking = false;
       if (during !== round || !at) return;
       asked = point;
@@ -61,30 +67,35 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
         return look();
       }
       setHover(found.found === "thing" ? { found: "thing", ...seenAs(found) } : found.found === "window" ? { found: "window" } : null);
+      for (const picked of early) if (found.box && contains(found.box, picked.at)) put(Object.assign(picked, seenAs(found)));
     }
     again = setTimeout(look, LOOK_AGAIN_MS);
   }
 
-  const drop = (pick) => { picks = picks.filter((each) => each !== pick); };
+  const drop = (pick) => {
+    picks = picks.filter((each) => each !== pick);
+    early = early.filter((each) => each !== pick);
+  };
+  const withPick = (list, picked) => (picked.adds ? [...list, picked].slice(-MOST_PICKS) : [picked]);
+  function put(picked) {
+    drop(picked);
+    picks = withPick(picks, picked);
+    onChange();
+    onPick();
+  }
 
-  async function pick(question, seen, adds) {
-    const during = round, picked = { id: ++lastId, ...seen, record: null, picture: null };
-    const put = () => {
-      picks = adds ? [...picks, picked].slice(-MOST_PICKS) : [picked];
-      onChange();
-      onPick(picked);
-    };
-    if (seen) put();
-    picked.taken = question.then((found) => {
+  function pick(question, seen, { at: point, adds }) {
+    const picked = { id: ++lastId, at: point, adds, ...seen, record: null, picture: null };
+    if (seen) put(picked); else early.push(picked);
+    picked.taken = answered(question).then((found) => {
+      const isEarly = early.includes(picked), isHere = isEarly || picks.includes(picked);
       if (!["thing", "area"].includes(found.found)) {
-        const isStillWanted = during === round && (!seen || picks.includes(picked));
         drop(picked);
-        if (isStillWanted) { onChange(); onMiss(found.found); }
+        if (isHere) { onChange(); onMiss(found.found); }
         return;
       }
       Object.assign(picked, seenAs(found), { record: recordOf(found), picture: Buffer.from(found.picture, "base64") });
-      if (during !== round) return;
-      if (seen) onChange(); else put();
+      if (isEarly) put(picked); else if (isHere) onChange();
     });
   }
 
@@ -105,16 +116,16 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
       if (same) {
         drop(same);
         onChange();
-        onPick(null);
+        onPick();
         return;
       }
-      void pick(helper.take(point), seen, adds);
+      pick(helper.take(point), seen, { at: point, adds });
     },
-    area: (box, adds) => void pick(helper.takeArea(box), { box, app: "", icon: null, label: areaLabel(box) }, adds),
+    area: (box, adds) => pick(helper.takeArea(box), { box, app: "", icon: null, label: areaLabel(box) }, { at: box, adds }),
     /** The picks, all read, and none left here. */
     async hand() {
-      const taken = picks;
-      picks = [];
+      const taken = early.reduce(withPick, picks);
+      picks = early = [];
       onChange();
       await Promise.all(taken.map((each) => each.taken));
       return taken.filter((each) => each.record);
@@ -124,7 +135,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
       clearTimeout(again);
       at = asked = hover = null;
       isLooking = false;
-      picks = [];
+      picks = early = [];
     },
   };
 }

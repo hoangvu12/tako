@@ -10,13 +10,10 @@ export interface PointPick {
 
 /** Where the bar and its chat are drawn in their window (apps/desktop/point/placement.mjs), in screen pixels. */
 export interface PointPlace {
-  /** The edge that stays put while they grow: the bottom when `up`, else the top. */
-  y: number;
-  up: boolean;
-  /** `right` is as far as a bar with a long text reaches. */
-  bar: { x: number; right: number };
-  /** `height` is the chat's tallest. */
-  chat: { x: number; height: number };
+  /** `y` is the edge that stays put while the bar grows: its bottom when `up`, else its top. `right` is as far as a long text reaches. */
+  bar: { x: number; right: number; y: number; up: boolean };
+  /** It grows from the bar's bottom edge when `up`, else from its top. `height` is its tallest. */
+  chat: { x: number; height: number; up: boolean };
 }
 
 export interface PointState {

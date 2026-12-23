@@ -43,7 +43,7 @@ static class WebThings {
   const string PageClass = "Chrome_RenderWidgetHostHWND";
   const uint Client = 0xFFFFFFFC;
   const int Document = 15, Link = 30, Editable = 42, Protected = 0x20000000;
-  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20;
+  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80;
   // menu item, cell, link, list item, tree item, tab, button, check box, radio button, combo box
   static readonly HashSet<int> Whole = new HashSet<int> { 12, 29, 30, 34, 36, 37, 43, 44, 45, 46 };
   // text, picture, and the plain groups and paragraphs around them
@@ -146,8 +146,9 @@ static class WebThings {
       break;
     }
     if (thing.Value == thing.Link) thing.Value = "";
+    if (string.IsNullOrWhiteSpace(thing.Label)) thing.Label = TextIn(node, thing.Bounds, budget, LabelAtMost);
     if (!isPicked) return thing;
-    thing.Text = TextIn(node, thing.Bounds, budget);
+    thing.Text = TextIn(node, thing.Bounds, budget, Words.Longest);
     thing.Passwords = page == IntPtr.Zero ? PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, thing.Bounds, budget) : AppThings.PasswordsIn(page);
     return thing;
   }
@@ -172,10 +173,10 @@ static class WebThings {
     }
   }
 
-  static string TextIn(Node start, Rectangle inside, Budget budget) {
+  static string TextIn(Node start, Rectangle inside, Budget budget, int most) {
     StringBuilder text = new StringBuilder();
     foreach (Node leaf in LeavesOf(start, inside)) {
-      if (budget.Spent || text.Length >= Words.Longest) break;
+      if (budget.Spent || text.Length >= most) break;
       if (!leaf.IsPassword) Words.Add(text, Try(() => leaf.Name));
     }
     return Words.Cut(text.ToString());

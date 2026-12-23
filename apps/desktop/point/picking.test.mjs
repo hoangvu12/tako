@@ -29,6 +29,11 @@ it("outlines what the pointer rests on, and hands over what was picked without t
   expect(picking.picks()).toEqual([]);
 });
 
+it("hands over what was clicked before anything was known about it", async () => {
+  picking.click(BUTTON, false);
+  expect((await picking.hand()).map(({ record }) => record.label)).toEqual(["Order"]);
+});
+
 it("adds things with the key down, takes a picked one away again, and a plain click starts over", async () => {
   picking.pointerAt(BUTTON);
   await seen(() => picking.hover());

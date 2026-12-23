@@ -34,7 +34,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   const scenes = new Map();
   let openings = 0, opening = 0, isPointing = false, isChatting = false, isClosing = false, wasMinimizedHere = false;
   let display = null, place = null, botId = null, lastUsed = null, held = { adds: false, away: false };
-  let nameTimer = null, closeTimer = null, drawnTimer = null, sending = Promise.resolve();
+  let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, sending = Promise.resolve();
 
   const bots = ambient.join((next) => {
     snapshot = next;
@@ -97,12 +97,19 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   const sceneWindows = () => [...scenes.values()].filter(({ win }) => !win.isDestroyed());
   const tellAllScenes = (channel, payload) => { for (const { win } of sceneWindows()) win.webContents.send(channel, payload); };
   const say = (words) => tellAllScenes("say", words);
-  const hush = () => { clearTimeout(nameTimer); tellAllScenes("hush"); };
+  const endName = () => { clearTimeout(nameTimer); nameTimer = null; };
+  const hush = () => { endName(); tellAllScenes("hush"); };
+  function hint() {
+    endName();
+    say(word(isOverPainted ? "pointBox" : "pointHint"));
+  }
 
   function tellScenes() {
     if (!opening) return;
     const picks = picking.picks(), hover = picking.hover();
-    if (hover?.found === "window") say(word("pointBox"));
+    const wasOverPainted = isOverPainted;
+    isOverPainted = hover?.found === "window";
+    if (!nameTimer && isOverPainted !== wasOverPainted) (isOverPainted ? hint : hush)();
     const shown = [...picks, ...(hover?.box ? [{ ...hover, isHover: true }] : [])].map(({ id, box, app, icon, label, isHover }) => {
       const dip = screen.screenToDipRect(null, box), same = isHover ? picks.find((each) => isSameBox(each.box, box)) : null;
       return { id: same?.id ?? id, isHover, isPicked: Boolean(same), app, icon, label, on: screen.getDisplayMatching(dip), dip };
@@ -158,14 +165,14 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     tellScenes();
     for (const { win, display: { bounds } } of sceneWindows()) win.webContents.send("pointer", { x: cursor.x - bounds.x, y: cursor.y - bounds.y });
     say(bot().name);
-    clearTimeout(nameTimer);
-    nameTimer = setTimeout(() => say(word("pointHint")), NAME_STAYS_MS);
+    endName();
+    nameTimer = setTimeout(hint, NAME_STAYS_MS);
   }
 
   function stopPointing() {
     if (!isPointing) return;
-    isPointing = false;
-    clearTimeout(nameTimer);
+    isPointing = isOverPainted = false;
+    endName();
     picking.stop();
     helper.close();
     for (const { win } of sceneWindows()) win.hide();

@@ -41,7 +41,7 @@ function showHover() {
   const at = pointer && !press?.box ? state.hover : null;
   hover.hidden = !at || at.isPicked;
   if (!hover.hidden) show(hover, at);
-  for (const box of picks.children) box.firstElementChild.hidden = box.dataset.id !== String(at ? at.isPicked && at.id : state.newest);
+  for (const box of picks.children) box.firstElementChild.hidden = ![state.newest, at?.isPicked && at.id].map(String).includes(box.dataset.id);
 }
 
 function showPicks() {
