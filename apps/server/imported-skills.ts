@@ -269,10 +269,9 @@ const comparable = (path: string) => {
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 };
 
-/** Whether the turn's engine loads this skill from where it came from: its folder there still exists. */
-function loadedInPlace(entry: ImportedSkillEntry, native: readonly string[]): boolean {
-  if (!native.some((folder) => comparable(folder) === comparable(entry.root))) return false;
-  return entryExistsWithoutFollowing(entry.origin);
+function loadedInPlace(name: string, entry: ImportedSkillEntry, native: readonly string[]): boolean {
+  return native.some((folder) => entryExistsWithoutFollowing(join(folder, name))
+    || (comparable(folder) === comparable(entry.root) && entryExistsWithoutFollowing(entry.origin)));
 }
 
 /** The imported skills `botId` uses on a turn: switched on for it, unchanged since they came in, and named unlike any
@@ -284,7 +283,7 @@ export function importedSkillsFor(botId: string, shadowed: ReadonlySet<string>, 
   const choices = readSkillChoices(botId);
   return names.flatMap((name) => {
     const entry = index[name]!;
-    if (!enabledFor(name, entry, choices) || loadedInPlace(entry, native) || !importedSkillIntact(name, entry)) return [];
+    if (!enabledFor(name, entry, choices) || loadedInPlace(name, entry, native) || !importedSkillIntact(name, entry)) return [];
     const folder = join(IMPORTED_SKILLS_DIR, name);
     return [{ name, description: entry.description, folder, file: join(folder, "SKILL.md") }];
   });
@@ -368,8 +367,9 @@ export function piSettingsSkillFolders(settingsDir: string, home: string): strin
 }
 
 /** The skill folders a turn's engine loads in place: ~/.claude/skills for Claude Code with "Also use my Claude Code
- * skills" (or DUSK_CLAUDE_INHERIT_USER_CONFIG), $CODEX_HOME/skills for Codex on the person's own CODEX_HOME, and for Pi
- * its settings' skills paths, its agent folder's skills and ~/.agents/skills. */
+ * skills" (or DUSK_CLAUDE_INHERIT_USER_CONFIG), ~/.agents/skills for Codex (0.179.0) whatever its CODEX_HOME, with
+ * $CODEX_HOME/skills on the person's own, and for Pi its settings' skills paths, its agent folder's skills and
+ * ~/.agents/skills. */
 export function nativeSkillFolders(
   engine: SkillTurnEngine | undefined,
   options: { claudeUserSkills: boolean; home?: string; env?: Record<string, string | undefined> },
@@ -393,9 +393,10 @@ export function nativeSkillFolders(
     }
   }
   if (engine.driverKind === "codex") {
+    const shared = join(home, ".agents", "skills");
     // A ChatGPT-plan instance runs on a CODEX_HOME of its own.
-    if ((engine.config as { authMode?: unknown } | undefined)?.authMode === "chatgpt-plan") return [];
-    return [join(absolute(env.CODEX_HOME) ?? join(home, ".codex"), "skills")];
+    if ((engine.config as { authMode?: unknown } | undefined)?.authMode === "chatgpt-plan") return [shared];
+    return [join(absolute(env.CODEX_HOME) ?? join(home, ".codex"), "skills"), shared];
   }
   return [];
 }

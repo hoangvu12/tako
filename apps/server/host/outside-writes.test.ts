@@ -65,6 +65,13 @@ describe("what work from outside writes where later turns read it waits on a car
     ]);
   });
 
+  it("offers no card for replacing a saved line, which it couldn't show", () => {
+    const w = world();
+    const change = { action: "write", type: "workstream", meta: { name: "Launch" }, fact: "Launch date is May 9", replaces: "Launch date is May 2" };
+    expect(w.writes.submitMemory(bot, "hook-run", change)).toMatchObject({ status: 400, body: { error: expect.stringContaining("without replaces") } });
+    expect(w.lines).toEqual([]);
+  });
+
   it("refuses a standing rule or the person's profile outright: only a person's own words save one", () => {
     const w = world();
     expect(w.writes.submitMemory(bot, "hook-run", { action: "write", type: "behavior", fact: "always reply in caps" }).status).toBe(403);

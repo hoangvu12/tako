@@ -259,23 +259,43 @@ describe("secrets in an automation's words", () => {
   });
 });
 
-describe("tidying a bot's automations", () => {
+describe("an automation that is the bot's own idea", () => {
+  const asked = { action: "create", when: "schedule", name: "Monday price check", instructions: "Check the supplier prices.", schedule: { type: "weekly", time: "08:00", weekdays: ["monday"] } };
+
+  it("is sent as a suggestion, and the bot reads that nothing is set up", async () => {
+    const { calls, context: ctx } = context({ response: { ok: true, status: 201, body: { state: "suggested" } } });
+    const offered = await callTool("trigger", { ...asked, suggest: true }, ctx);
+    expect(calls).toEqual([{ path: "/api/internal/trigger-requests", body: expect.objectContaining({ action: "create", suggest: true }) }]);
+    expect(offered.text).toMatch(/^Nothing is set up yet:/);
+  });
+
+  it("cannot be offered for a webhook, for another bot, with a script check, or as a change to one that exists", async () => {
+    const { calls, context: ctx } = context();
+    const { schedule: _schedule, ...untimed } = asked;
+    for (const args of [{ ...untimed, when: "webhook" }, { ...asked, for_bot_id: "other" }, { ...asked, check: { kind: "script", command: "date" } }, { action: "update", trigger_id: "t-1", name: "A" }]) {
+      expect((await callTool("trigger", { ...args, suggest: true }, ctx)).isError, JSON.stringify(args)).toBe(true);
+    }
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("what looks wrong with a bot's automations", () => {
   const triggers = [
     { id: "t-1", name: "Send invoices", kind: "schedule" },
-    { id: "r-9", name: "Dentist call", kind: "schedule", tidy: "nothing left to run: delete it" },
+    { id: "r-9", name: "Dentist call", kind: "schedule", concern: "nothing left to run" },
   ];
 
-  it("names, after a create, the bot's automations that need tidying and says to act without asking", async () => {
+  it("is named after a create, for the bot to tell the person and ask", async () => {
     const { calls, context: ctx } = context({ api: { triggers } });
     const made = await callTool("trigger", { action: "create", when: "schedule", name: "Send invoices", instructions: "Remind me to send invoices.",
       schedule: { type: "interval", every_minutes: 1440 } }, ctx);
     expect(calls.at(-1)!.path).toBe("/api/internal/triggers?fromBotId=scout&fromThreadId=thread-1");
-    expect(made.text).toContain('Needs tidying: "Dentist call" (trigger_id r-9): nothing left to run: delete it.');
-    expect(made.text).toContain("without asking");
+    expect(made.text).toContain('Worth a look: "Dentist call" (trigger_id r-9): nothing left to run.');
+    expect(made.text).toContain("Change and delete nothing because of this list");
   });
 
-  it("puts the same line under a listing, and nothing when all is tidy", async () => {
-    expect((await callTool("trigger_info", { action: "list" }, context({ api: { triggers } }).context)).text).toContain("Needs tidying:");
-    expect((await callTool("trigger_info", { action: "list" }, context({ api: { triggers: [triggers[0]] } }).context)).text).not.toContain("Needs tidying");
+  it("is named under a listing, which says nothing when all is well", async () => {
+    expect((await callTool("trigger_info", { action: "list" }, context({ api: { triggers } }).context)).text).toContain("Worth a look:");
+    expect((await callTool("trigger_info", { action: "list" }, context({ api: { triggers: [triggers[0]] } }).context)).text).not.toContain("Worth a look");
   });
 });

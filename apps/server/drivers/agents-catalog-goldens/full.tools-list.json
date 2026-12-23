@@ -2254,7 +2254,7 @@
     },
     {
       "name": "memory_update",
-      "description": "Save or remove one fact in your long-term memory library. write: one self-contained statement, saved at once; the same words already saved are kept once. forget: removes the one saved fact with exactly these words, found with recall_memory; for a change, write the new fact that keeps the old value and when it ended, then forget the old line. type world: a person, place or organization in the person's life, meta.kind and the full meta.name, which the fact names too. user_profile: the person themselves, shared with all their assistants; only your own lines can be forgotten. behavior: their standing rule or correction for how you work. workstream: a named effort with an end, meta.name. Contact details go in the Vault (vault_contact), never here.",
+      "description": "Save or remove one fact in your long-term memory library. write: one self-contained statement, saved at once; the same words already saved are kept once. forget: removes the one saved fact with exactly these words, found with recall_memory; for a change, write the new fact, keeping the old value and when it ended, with replaces: both happen in one step. type world: a person, place or organization in the person's life, meta.kind and the full meta.name, which the fact names too. user_profile: the person themselves, shared with all their assistants; you can forget only your own lines, and replace any line when the person tells you it changed. behavior: their standing rule or correction for how you work. workstream: a named effort with an end, meta.name. Contact details go in the Vault (vault_contact), never here.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2278,6 +2278,10 @@
           "fact": {
             "type": "string",
             "description": "One self-contained statement; for forget, the saved text exactly."
+          },
+          "replaces": {
+            "type": "string",
+            "description": "write: the exact saved text of the line this one takes the place of, in the same type and meta."
           },
           "meta": {
             "type": "object",
@@ -2487,7 +2491,7 @@
     },
     {
       "name": "trigger_info",
-      "description": "Read this bot's triggers. list: its routines (schedules) and webhooks: ids, when they fire, on or paused, next run or last fire, problems, and the computer's authoritative current time and timezone, then its jobs and waits; trigger_id gives one trigger with its last 10 fires, and with include_address a webhook's or routine's private address (a post runs it: beats a frequent schedule), to paste into the setup of the app that sends to it. usage: each automation's 7- and 30-day use. Never answer from earlier messages or your prompt.",
+      "description": "Read this bot's triggers. list: its routines (schedules) and webhooks: ids, when they fire, on or paused, next run or last fire, problems, and the computer's authoritative current time and timezone, then its jobs and waits; trigger_id gives one trigger with its whole instructions and last 10 fires, and with include_address a webhook's or routine's private address (a post runs it: beats a frequent schedule), to paste into the setup of the app that sends to it. usage: each automation's 7- and 30-day use. Never answer from earlier messages or your prompt.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2501,7 +2505,7 @@
           },
           "trigger_id": {
             "type": "string",
-            "description": "list: one trigger's details and recent fires."
+            "description": "list: one trigger's details, whole instructions and recent fires."
           },
           "include_address": {
             "type": "boolean",
@@ -2525,7 +2529,7 @@
     },
     {
       "name": "trigger",
-      "description": "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations; they are for recurring, later or event-based work (\"remind me tomorrow at 9\"). Read the automations skill (read_skill name automations) before creating or changing one. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. update (only the fields to change), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
+      "description": "Create, change or run work that happens on its own: when <something happens>, a bot does <instructions>. The person calls these automations; they are for recurring, later or event-based work (\"remind me tomorrow at 9\"). Read the automations skill (read_skill name automations) before creating or changing one. Not for coming back to this chat later (wait_until kind=time with follow_up), a live source that pushes or checks more often than every 5 minutes (background_job), or something to do once, now. One job is one automation: read trigger_info before a create, and update the one it shows rather than adding another. Set up what the person asks for; an automation that is your own idea is only offered, with suggest. when: schedule runs on a time rule, cron included; webhook gives an address another app calls (paste it into that app's setup yourself, never into chat); limit_reset runs when an AI usage limit resets. update (only the fields to change; new instructions start from the saved ones, which trigger_info gives in full for a trigger_id), pause, resume and run_now act on one trigger by trigger_id; run_now on a webhook runs its real steps once on payload. Changes apply at once, with Edit, Pause and Undo for the person. for_bot_id: another bot's trigger, from list_bots, keeping that bot's engine and permissions. note, fail and again work only inside a run.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2576,7 +2580,7 @@
           },
           "instructions": {
             "type": "string",
-            "description": "Complete steps for each run, which does not see this conversation."
+            "description": "Complete steps for each run, which does not see this conversation. When a skill holds the method, name that skill and give only this job's details: the run opens it."
           },
           "schedule": {
             "type": "object",
@@ -2803,6 +2807,10 @@
             "type": "boolean",
             "description": "Updates: removes read_from, after, hand_to; giving any replaces all three."
           },
+          "suggest": {
+            "type": "boolean",
+            "description": "create, when the person didn't ask for it: shows a Suggested routine card with Add and Dismiss, and nothing runs until they add it."
+          },
           "engine": {
             "type": "string",
             "description": "limit_reset: the engine id whose limit to wait for, e.g. claude or codex. Omit for your own engine."
@@ -2835,7 +2843,7 @@
     },
     {
       "name": "delete_trigger",
-      "description": "Delete a trigger for good: one the person wants gone, or your own finished, broken or duplicate one (never ask; say so). Pause one to stop it for now. Has Undo.",
+      "description": "Delete a trigger for good, only when the person wants it gone. For one that looks finished, broken or doubled, tell them and ask; pause one to stop it for now. Has Undo.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -3262,7 +3270,7 @@
     },
     {
       "name": "skill_manage",
-      "description": "Submit a new or updated reusable SKILL.md for one kind of work. Update a learned skill when the person corrected how that work is done, asked you to revise it, or it misled you; never one the person wrote or imported unless they asked for that named skill. Create one rarely: when the person asks, or for a big multi-step workflow or work that keeps coming back with rules you'd get wrong without it; never for an automation, a one-off, a lookup or a preference, and prefer updating a skill that covers it; omit what any model knows. If the result is pending, a create stays inactive and an update leaves the current version unchanged. Its result says whether the change applied, waits on the person's card (end your turn), or failed. It never raises another bot's execution permissions.",
+      "description": "Save or change a reusable SKILL.md: the general steps of one kind of work. Create one yourself, without asking, when a job with several steps is clearly worth reusing, or when the person asks, and mention it in your reply; ask first only when it isn't clear that it is worth saving. A one-off, a lookup or a preference is no skill. Update the skill that covers the work rather than add another, also when it misled you; never one the person wrote or imported unless they asked for that named skill. Leave out one job's details (which account, who gets it, when), which go in the automation that uses the skill, and what any model knows. If the result is pending, a create stays inactive and an update leaves the current version unchanged. Its result says whether the change applied, waits on the person's card (end your turn), or failed. It never raises another bot's execution permissions.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

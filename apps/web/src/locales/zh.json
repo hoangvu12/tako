@@ -1982,18 +1982,12 @@
   "settings.experimental.error": "无法保存实验功能的设置。",
   "settings.experimental.skillAuthoring": "机器人可以记录新学会的技能",
   "settings.experimental.skillAuthoringAria": "允许机器人草拟技能",
-  "settings.experimental.skillReview": "自动学习技能",
-  "settings.experimental.skillReviewNeedsAuthoring": "请先开启「允许机器人自行编写技能」。",
-  "settings.experimental.skillReviewAria": "允许机器人自动学习技能",
-  "settings.experimental.skillReviewSteps": "经过多少工具步骤后回顾",
-  "settings.experimental.skillReviewStepsRange": "请输入 {min} 到 {max} 之间的整数。",
   "settings.experimental.shareSkills": "与部门共享学到的技能",
   "settings.experimental.shareSkillsNeedsAuthoring": "请先开启「允许机器人自行编写技能」。",
   "settings.experimental.shareSkillsAria": "学到的技能如何与部门共享",
   "settings.experimental.shareSkillsOff": "关闭",
   "settings.experimental.shareSkillsAsk": "询问",
   "settings.experimental.shareSkillsAuto": "自动",
-  "settings.experimental.skillReviewNoEngine": "使用 {engines} 的机器人不会以这种方式学习技能：它们的 AI 无法在后台完成回顾。",
   "settings.experimental.browser": "内置浏览器",
   "settings.experimental.browserOn": "已为此安装启用。每个机器人还有自己的浏览器开关。",
   "settings.experimental.browserOff": "默认关闭。打开后，支持的机器人会使用一个你能看到并随时接管的浏览器标签页。",
@@ -6068,5 +6062,7 @@
   "settings.vault.copyDone": "已将 {count} 复制到 {place}。",
   "settings.vault.copyPartial": "已将 {kept} 复制到 {place}。{failed} 无法复制。",
   "settings.vault.copyNone": "未复制任何内容。",
-  "settings.vault.copyOnePassword": "1Password 连接"
+  "settings.vault.copyOnePassword": "1Password 连接",
+  "chat.suggestedRoutine.title": "建议的例行任务",
+  "chat.suggestedRoutine.dismiss": "忽略"
 }

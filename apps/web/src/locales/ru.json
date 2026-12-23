@@ -1655,11 +1655,6 @@
   "settings.experimental.error": "Не удалось сохранить настройку экспериментальной функции.",
   "settings.experimental.skillAuthoring": "Боты могут записывать новые навыки, которые осваивают",
   "settings.experimental.skillAuthoringAria": "Разрешить ботам создавать навыки",
-  "settings.experimental.skillReview": "Автоматическое изучение навыков",
-  "settings.experimental.skillReviewNeedsAuthoring": "Сначала включите «Боты могут писать собственные навыки».",
-  "settings.experimental.skillReviewAria": "Разрешить ботам автоматически изучать навыки",
-  "settings.experimental.skillReviewSteps": "Анализировать после этого числа шагов с инструментами",
-  "settings.experimental.skillReviewStepsRange": "Введите целое число от {min} до {max}.",
   "settings.experimental.shareSkillsNeedsAuthoring": "Сначала включите «Боты могут писать собственные навыки».",
   "settings.experimental.shareSkillsOff": "Выключено",
   "settings.experimental.shareSkillsAsk": "Спрашивать",
@@ -4870,5 +4865,7 @@
   "server.hermes.modelGoneDefault": "Hermes больше не может запускать {model}, поэтому этот чат использует модель Hermes по умолчанию. Выберите другую модель, чтобы это сообщение больше не появлялось.",
   "settings.simple.language.partial": "Пока переведена только часть приложения.",
   "botPanel.closePanel": "Закрыть панель",
-  "chat.setupCard.close": "Закрыть вопрос"
+  "chat.setupCard.close": "Закрыть вопрос",
+  "chat.suggestedRoutine.title": "Предложенная процедура",
+  "chat.suggestedRoutine.dismiss": "Отклонить"
 }

@@ -637,7 +637,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (member === "memory_update") {
     const { ok, body: r } = await apiResponse("/api/internal/memory", {
       method: "POST",
-      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, ...(jsonRecord(args.meta) ? { meta: args.meta } : {}) }),
+      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, replaces: args.replaces, ...(jsonRecord(args.meta) ? { meta: args.meta } : {}) }),
     });
     if (!ok || r.ok !== true) return { text: String(r.error ?? "Memory update was not confirmed."), isError: true };
     if (r.status === "unconfirmed") return { text: String(r.note) };
@@ -745,7 +745,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const skills = Array.isArray(r.skills) ? r.skills : [];
     const staged = Array.isArray(r.staged) ? r.staged : [];
     if (!skills.length && !staged.length) {
-      return { text: "This bot has no imported skills and nothing staged. Use skill_manage action=\"create\" for a user-requested skill, then follow its applied or pending result." };
+      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result." };
     }
     const live = skills.length
       ? skills.map((skill) => {

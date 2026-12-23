@@ -48,7 +48,7 @@ export function continuityCarry(run: RoutineRun, routines: readonly Pick<Routine
     if (candidate.routineId !== run.routineId) continue;
     // A reassigned routine must not disclose the old bot's report to another bot or destination.
     if (candidate.botId !== run.botId || candidate.target !== run.target || candidate.runOn !== run.runOn) continue;
-    if (candidate.id === run.id) continue;
+    if (candidate.id === run.id || candidate.dryRun) continue;
     if (candidate.status !== "completed") continue;
     if (!candidate.output?.trim() || candidate.report?.state === "quiet") continue;
     if (!Number.isFinite(finishedOrder(candidate))) continue;
