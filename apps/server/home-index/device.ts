@@ -18,6 +18,7 @@ export function indexHome(link: Pick<DeviceLink, "devices">, chosen: string | nu
 export interface HomeIndex {
   lastRead(): IndexView | null;
   gap(): SharedListGap;
+  awaitsRows(): boolean;
   readNow(): Promise<void>;
   writeOwnRowsSoon(): void;
   placeBotsKeepingOthers(botIds: string[]): Promise<void>;
@@ -36,7 +37,7 @@ export function startHomeIndex(deps: {
   let written: { home: string; rows: string } | null = null;
   let writing = false;
   let writeAgain = false;
-  const waitingForRead: Array<() => void> = [];
+  let waitingForRead: Array<() => void> = [];
   let retryNow = () => {};
 
   const take = (view: IndexView | null) => {
@@ -122,15 +123,22 @@ export function startHomeIndex(deps: {
   }
   void watch();
 
+  const awaitsRows = () => link.devices().some((device) => !device.self && device.online && !mirror?.devices.some((one) => one.id === device.id));
+
   return {
     lastRead: () => mirror,
     gap() {
       const home = deps.home();
       return !home || reachedHome === home ? null : "home-unreachable";
     },
+    awaitsRows,
     readNow: () => new Promise<void>((resolve) => {
-      waitingForRead.push(resolve);
-      setTimeout(resolve, READ_TIMEOUT_MS);
+      const goOn = () => { if (reachedHome === deps.home() && awaitsRows()) waitingForRead.push(goOn); else resolve(); };
+      waitingForRead.push(goOn);
+      setTimeout(() => {
+        waitingForRead = waitingForRead.filter((one) => one !== goOn);
+        resolve();
+      }, READ_TIMEOUT_MS);
       retryNow();
     }),
     writeOwnRowsSoon,

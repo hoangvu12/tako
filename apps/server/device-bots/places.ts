@@ -20,6 +20,7 @@ export function createPlaces(deps: {
   devices(): WireDevice[];
   home(): string | null;
   listsUnread(): boolean;
+  listsIncomplete(): boolean;
   readLists(): Promise<void>;
   guestHere(botId: string): boolean;
   madeThere(id: string): string | undefined;
@@ -40,7 +41,7 @@ export function createPlaces(deps: {
   async function held(field: Named, id: string): Promise<Held> {
     const { subject } = field;
     if (subject === "bot" || subject === "thread") {
-      if (deps.listsUnread() && !holderNow(subject, id)) await deps.readLists();
+      if (!holderNow(subject, id) && deps.listsIncomplete()) await deps.readLists();
       return { field, id, device: holderNow(subject, id), notAsked: [] };
     }
     const found = await deps.automations.holderOf(subject, id);

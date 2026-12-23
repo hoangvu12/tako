@@ -260,7 +260,7 @@ export function BotContextMenu({
     : onNewSection ? grokItem("folder-plus", t("sidebar.grok.moveToNewSection"), () => onNewSection(bot.id)) : null;
   const deviceItems = devices.map((device) => grokItem("device-desktop", device.name, () => {
     setMovingId(bot.id);
-    void moveBotToDevice(bot, device, askMove).then(onClose, (error: unknown) => setReadError({ botId: bot.id, message: friendlyError(error) }));
+    void moveBotToDevice(bot, device, askMove).then(onClose, (error: unknown) => dispatch({ type: "error", message: friendlyError(error) }));
   }, { keepOpen: true }));
   const moveToDevice = mayMove && deviceItems.length && !bot.movedTo && !bot.defaultBot ? flyoutButton("device", deviceRef, "device-desktop", t("sidebar.grok.moveToDevice")) : null;
   const rename = onRename && grokItem("pencil-square", t("sidebar.grok.renameBot"), () => onRename(bot.id));

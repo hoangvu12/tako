@@ -8,10 +8,10 @@ const SCOUT_ON_LAPTOP: IndexView = {
   version: 1, devices: [{ id: "self", name: "Self", alwaysOn: true }], bots: [{ id: "scout", owner: "laptop", name: "Scout" }], threads: [], order: [], sections: [],
 };
 
-function indexWith(home: () => string, readFrom: (home: string) => Promise<IndexView>) {
+function indexWith(home: () => string, readFrom: (home: string) => Promise<IndexView>, { online = [], laterFrom = () => new Promise<IndexView>(() => {}) }: { online?: string[]; laterFrom?: () => Promise<IndexView> } = {}) {
   const link = {
-    id: "self", devices: () => [], hasLeft: () => false, onLeftChanged: () => {},
-    call: (from: string, _route: unknown, { after }: { after: number }) => (after ? new Promise(() => {}) : readFrom(from)),
+    id: "self", devices: () => online.map((id) => ({ id, online: true, self: false })), hasLeft: () => false, onLeftChanged: () => {},
+    call: (from: string, _route: unknown, { after }: { after: number }) => (after ? laterFrom() : readFrom(from)),
   } as unknown as DeviceLink;
   return startHomeIndex({ link, home, ownRows: async () => ({ bots: [], threads: [] }), changed: () => {} });
 }
@@ -44,5 +44,24 @@ describe("reading Home's list at once", () => {
     oldAnswers({ ...SCOUT_ON_LAPTOP, bots: [] });
     await read;
     expect(index.lastRead()?.bots).toMatchObject([{ id: "scout", owner: "laptop" }]);
+  });
+
+  it("waits until every online device is in the new Home's list, at most 2.5 seconds", async () => {
+    let laptopWrites = (_view: IndexView) => {};
+    const empty = { ...SCOUT_ON_LAPTOP, bots: [] };
+    const index = indexWith(() => "new", async () => empty, { online: ["laptop"], laterFrom: () => new Promise((resolve) => { laptopWrites = resolve; }) });
+    const read = index.readNow();
+    await vi.advanceTimersByTimeAsync(1_000);
+    laptopWrites({ ...SCOUT_ON_LAPTOP, version: 2, devices: [...empty.devices, { id: "laptop", name: "Laptop", alwaysOn: false }] });
+    await read;
+    expect(index.lastRead()?.bots).toMatchObject([{ id: "scout", owner: "laptop" }]);
+
+    const silent = indexWith(() => "new", async () => empty, { online: ["laptop"] });
+    let done = false;
+    void silent.readNow().then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(2_400);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(done).toBe(true);
   });
 });

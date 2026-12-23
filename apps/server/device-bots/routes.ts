@@ -580,7 +580,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const { bot, ...rest } = JSON.parse(bytes.toString("utf8")) as { bot?: Wire };
       if (bot && !here(bot.id)) bytes = Buffer.from(JSON.stringify({ ...rest, bot: asHostedBot(botId, bot) }));
     }
-    ctx.res.writeHead(answer.status, { "content-type": answer.type });
+    ctx.res.writeHead(answer.status, { "content-type": answer.type, ...(answer.livesOn ? { [LIVES_ON_HEADER]: answer.livesOn } : {}) });
     ctx.res.end(bytes);
   }
 
@@ -607,15 +607,17 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     return holder === link.id ? answerHere(ctx, `${ctx.path}${ctx.url.search}`, body) : forward(holder, ctx);
   }
 
-  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids), livesOn: ids.map(movedAway).find((entry) => entry)?.to }));
+  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids), livesOn: ids.map((id) => (here(id) ? link.id : movedAway(id)?.to)).find(Boolean) }));
   async function askMoved(ids: readonly string[]): Promise<{ refusal?: string; livesOn?: string }> {
-    const said = await Promise.all([...onlineOthers()].map((device) => link.call(device, movingNow, { ids: [...ids] }, { timeoutMs: MOVING_ASK_MS }).catch(() => null)));
-    return { refusal: said.find((answer) => answer?.refusal)?.refusal ?? undefined, livesOn: said.find((answer) => answer?.livesOn)?.livesOn };
+    const others = [...onlineOthers()];
+    const said = await Promise.all(others.map((device) => link.call(device, movingNow, { ids: [...ids] }, { timeoutMs: MOVING_ASK_MS }).catch(() => null)));
+    const hasIt = others.find((device, at) => said[at]?.livesOn === device);
+    return { refusal: said.find((answer) => answer?.refusal)?.refusal ?? undefined, livesOn: hasIt ?? said.find((answer) => answer?.livesOn)?.livesOn };
   }
 
   const places = createPlaces({
     askMoved,
-    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
+    selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, listsIncomplete: () => listGap() !== null || index.awaitsRows(), readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "thread") {
         const bot = store.botByThread(id);
