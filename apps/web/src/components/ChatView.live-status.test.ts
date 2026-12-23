@@ -472,6 +472,17 @@ describe("what the bot is doing right now", () => {
   const toggle = () => host.querySelector<HTMLButtonElement>(".turn-presence button[aria-expanded]");
   const steps = () => [...host.querySelectorAll("[data-now-step]")].map((step) => `${step.getAttribute("data-now-step")}: ${step.querySelector("[dir=auto]")?.textContent}`);
 
+  it("opens the bot's computer only for a bot with one of its own", () => {
+    const opener = () => host.querySelector("button[aria-label=\"Open Pepper's screen\"]");
+    engine({ type: "turn.started" });
+    engine({ type: "turn.progress", activity: "tool", tool: "mcp__computer__click" } as Partial<RuntimeEvent>);
+    render({ ...busyBot([ask]), computer: "vm" });
+    expect(opener()).not.toBeNull();
+    render({ ...busyBot([ask]), computer: "local" });
+    expect(line()).not.toBeNull();
+    expect(opener()).toBeNull();
+  });
+
   it("is one calm line with no steps to unfold, as grok shows none in the chat", () => {
     engine({ type: "turn.started" });
     engine({ type: "item.started", itemType: "tool", itemId: "b1", title: "Bash" } as Partial<RuntimeEvent>);
