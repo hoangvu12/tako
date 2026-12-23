@@ -7,21 +7,21 @@
 <p><b>AI bots you text like friends, and they do the work.</b><br>
 They use the AI plan you already pay for, and run on your own computer or server.</p>
 
-<p><a href="https://github.com/hoangvu12/takodachi/releases"><b>Download</b></a> for Windows, Android and Linux servers</p>
+<p><a href="https://github.com/hoangvu12/takodachi/releases"><b>Download</b></a> for Windows, Mac, Linux and Android</p>
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.webp"><img src="docs/readme/app-light.webp" alt="The app: bots in the sidebar, and one bot's chat with a three-day Lisbon plan in a table" width="100%"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.webp"><img src="docs/readme/app-light.webp" alt="The app: bots in the sidebar, one bot's chat with a three-day Lisbon plan, and the trip's costs open on the right" width="100%"></picture>
 
 ## What it does
 
-Make a bot, tell it its job in plain words, and chat with it. It works on a computer of its own, remembers how you like things, and asks before anything risky. Bots, chats and files stay on your computer or your own server. There is no account to make.
+Make a bot, tell it its job in plain words, and chat with it. It remembers how you like things and asks before anything risky. Bots, chats and files stay on your computer or your own server. There is no account to make.
 
-| Asks before risky steps | Has its own computer |
+| Asks before risky steps | Watch and control your other PCs |
 | --- | --- |
-| ![A bot asks which newsletter subject line to send](docs/readme/shots/chat-quill.webp) | ![A bot's own desktop with a browser open](docs/readme/shots/bot-screen.webp) |
+| ![A bot asks which newsletter subject line to send](docs/readme/shots/chat-quill.webp) | ![A chat with a bot, and another PC's screen live beside it](docs/readme/shots/bot-screen.webp) |
 | **Runs on a schedule** | **Shows its work** |
-| ![A bot's routines: an inbox sweep every two hours](docs/readme/shots/panel-routines.webp) | ![A bot compares prices and hands over the spreadsheet](docs/readme/shots/work.webp) |
+| ![A bot's routines: an inbox sweep every two hours](docs/readme/shots/panel-routines.webp) | ![A bot compares prices and hands over the spreadsheet, open beside the chat](docs/readme/shots/work.webp) |
 
 Bots also:
 
