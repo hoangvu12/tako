@@ -12,7 +12,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, type VerificationServer } from "../control-dusk.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
 import { encodePng } from "./png.ts";
-import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
+import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { tripsPictureRoute } from "./chat-gallery/design-picture-route.ts";
 import { GALLERY_IMAGE, GALLERY_WIDE_IMAGE, SCENARIOS } from "./chat-gallery/fixtures.ts";
 import type { LayoutIssue } from "./chat-gallery/layout-audit.ts";
@@ -82,7 +82,10 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
       const lane = { ...tab, current: "", touch: false };
       // a card that throws falls back to plain text inside MessageBoundary: React's error log is how the run sees it
       tab.on((method, params) => {
-        if (method === "Runtime.exceptionThrown") errors.push(`${lane.current}: ${params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text}`);
+        if (method === "Runtime.exceptionThrown") {
+          const thrown = params.exceptionDetails?.exception?.description?.split("\n")[0] ?? params.exceptionDetails?.text;
+          if (!thrown?.includes(NO_HOT_RELOAD_IN_A_PREVIEW)) errors.push(`${lane.current}: ${thrown}`);
+        }
         if (method === "Runtime.consoleAPICalled" && params.type === "error") {
           const text = params.args?.map((arg: any) => arg.value ?? arg.description ?? "").join(" ") ?? "";
           if (/error occurred in|Maximum update depth|Each child in a list|Encountered two children/.test(text)) errors.push(`${lane.current}: ${text.split("\n")[0]}`);

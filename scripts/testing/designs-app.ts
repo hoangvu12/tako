@@ -10,12 +10,11 @@ import { openGalleryTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { tripsPictureRoute } from "./chat-gallery/design-picture-route.ts";
 import { DESIGN_ID, tripsCard, tripsDesign } from "./chat-gallery/design-samples.ts";
 import { ensureUiBrowser } from "./control-dusk-ui.ts";
-import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
+import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type MountedPreview } from "./preview-fixture.ts";
 
 const BOTS = { Pepper: "orange", Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral", Notes: "green", Ledger: "purple" };
 const WIDTH_WITH_BOT_LIST = 1440;
 const WAIT_MS = 15_000;
-const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const CARD = `[data-design-card="${DESIGN_ID}"]`;
 export const CANVAS = "[data-design-canvas]";
 export const CLOSE = "[data-side-close]";
