@@ -121,7 +121,7 @@ function SkillRow({ skill, hasButton, view }: { skill: AppSkillWire; hasButton: 
       <div data-panel-row={`skill:${skill.name}`} className={cn(rowCls, "relative hover:bg-ink/[0.035] has-[[data-row-open]:focus-visible]:outline-2 has-[[data-row-open]:focus-visible]:-outline-offset-2 has-[[data-row-open]:focus-visible]:outline-focus")}>
         <button type="button" data-row-open="" aria-labelledby={`${id}-name ${id}-bots`} onClick={() => open(`skill:${skill.id}`, skill.name)}
           className="min-w-0 flex-1 cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']">
-          <RowText titleId={`${id}-name`} title={skill.name} hint={<SkillHint of={skill} />} />
+          <RowText titleId={`${id}-name`} title={<span className="[overflow-wrap:anywhere]">{skill.name}</span>} hint={<SkillHint of={skill} />} />
         </button>
         <span id={`${id}-bots`} className="shrink-0 text-[13px] leading-[18px] text-ink-secondary"><UsedBy skill={skill} bots={view.bots} /></span>
         {hasButton && <SkillAction skill={skill} saves={view.saves} />}
