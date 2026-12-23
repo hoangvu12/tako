@@ -171,6 +171,12 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "names the device it is for, and is sent on by its own module",
+    routes: [
+      "POST /api/screens/([\\w-]+)/(open|still|watch|stop|sharing)",
+    ],
+  },
+  {
     because: "mail accounts set up here",
     routes: [
       "GET /api/email", "POST /api/email/accounts", "DELETE /api/email/accounts", "DELETE /api/email/accounts/([^/]{3,960})",

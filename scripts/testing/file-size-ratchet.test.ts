@@ -58,7 +58,6 @@ const LINES: Record<string, number> = {
   "apps/server/drivers/agents-catalog.ts": 1005,
   "apps/server/store.ts": 2363,
   "apps/web/src/components/Sidebar.tsx": 1447,
-  "apps/web/src/components/ComputerPanel.tsx": 1695,
   "apps/web/src/components/ChatView.tsx": 1523,
 };
 

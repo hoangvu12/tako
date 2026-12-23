@@ -25,6 +25,7 @@ files:
   - "!apps/desktop/**/*.test.*"
   - "!apps/desktop/**/*.node-test.mjs"
   - "!apps/desktop/**/*.d.mts"
+  - "!apps/desktop/**/*.cs"
   - "!apps/desktop/fixtures/**"
   # cloud-seal's typescript entry; the app loads deps.bundle.mjs (package:prepare) instead
   - "!apps/desktop/seal/deps.ts"
@@ -176,6 +177,8 @@ win:
     # built-in dictation: Windows PowerShell 5.1 + System.Speech, run by apps/desktop/speech.mjs
     - from: apps/desktop/resources/windows-speech.ps1
       to: windows-speech.ps1
+    - from: dist-native/screen-control/screen-control.exe
+      to: screen-control.exe
     - from: dist-native/cloudflared/win32-x64/cloudflared.exe
       to: cloudflared/cloudflared.exe
     - from: dist-native/duckdb/win32-x64/node_modules

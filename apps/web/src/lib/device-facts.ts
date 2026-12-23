@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { onDevice } from "@/lib/on-device";
 import type { ConfigStatus } from "@/state/config-status";
-import { api, type InstanceInfo } from "@/state/store";
+import { api, type Bot, type InstanceInfo } from "@/state/store";
 
 export interface DeviceFacts {
   instances: InstanceInfo[];
@@ -42,6 +42,10 @@ export function offersModel(instances: readonly InstanceInfo[], instanceId: stri
 export function useDeviceFacts(deviceId: string): DeviceFacts {
   const read = () => known.get(deviceId) ?? UNREAD;
   return useSyncExternalStore(subscribe, read, read);
+}
+
+export function configOf(bot: Pick<Bot, "device">, here: ConfigStatus | null): ConfigStatus | null {
+  return bot.device ? known.get(bot.device.id)?.config ?? null : here;
 }
 
 const OWN_CHOICES = ["profile", "language", "onboarding", "team", "tts", "live", "voiceInput", "spokenProgress"] as const satisfies readonly (keyof ConfigStatus)[];

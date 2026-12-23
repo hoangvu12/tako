@@ -302,6 +302,8 @@ const __APP_VERSION__: string;
       };
       /** Arms one user-initiated display capture request from this frame. */
       beginScreenPreviewIntent(): boolean;
+      /** While held, the reload and menu shortcuts go to the page. */
+      holdKeys?(held: boolean): void;
       /** Absent before the desktop app that ships it; rejects when the running main process predates it. */
       screenLive?: { begin(): Promise<boolean> };
       screenFrame(): Promise<string | null>;

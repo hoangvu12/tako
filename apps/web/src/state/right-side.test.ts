@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { tabId, type SideTab } from "@/components/right-side/tab-kinds";
+import { noteDeviceFacts } from "@/lib/device-facts";
 import { emptyRightSide, frontTab, openTabs, savedRightSide, saveRightSide, sideExpanded, sideShown } from "./right-side";
 import { initialState, reducer, type Action, type AppState, type Bot } from "./store";
 
@@ -9,6 +10,7 @@ const design: SideTab = { kind: "design", botId: "ada", designId: "d1", name: "C
 const page: SideTab = { kind: "document", botId: "ada", documentId: "p1", name: "Plan" };
 const helper: SideTab = { kind: "helper", botId: "bo", threadId: "work", name: "Audit" };
 const inbox: SideTab = { kind: "inbox" };
+const screen: SideTab = { kind: "screen", deviceId: "studio", name: "Studio" };
 
 const start: AppState = { ...initialState, bots: [bot("ada"), bot("bo")], selectedId: "ada", rightSide: emptyRightSide };
 const after = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state);
@@ -100,6 +102,39 @@ describe("the right side", () => {
 
   it("keeps the inbox in front when the person goes to another bot", () => {
     expect(side(after(start, open(inbox), go("bo")))).toMatchObject({ tabs: ["bot", "inbox"], front: "inbox", shown: true });
+  });
+
+  it("keeps a device's screen in front when the person goes to another bot, in one tab however often it is opened", () => {
+    const elsewhere = after(start, open(screen), go("bo"));
+    for (const state of [elsewhere, after(elsewhere, open({ ...screen, name: "Desk" }))]) expect(side(state)).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true, size: "wide" });
+  });
+
+  it("shows the place a bot works in: its own computer, its browser, or the setting that says where", () => {
+    const asks = (change: Partial<Bot>, config: object) => after({ ...start, bots: [{ ...bot("ada"), ...change }, bot("bo")], selectedId: "bo", config: config as AppState["config"] }, { type: "toggleComputer", open: true, botId: "ada" });
+    const cloud = asks({ computer: "cloud", vpsAlias: "desk" }, {});
+    expect([cloud.selectedId, frontTab(cloud.rightSide!, "ada")]).toEqual(["ada", { kind: "computer", botId: "ada", wake: true }]);
+    expect(side(asks({ computer: "local" }, { features: { browser: true } })).front).toBe("browser");
+    expect(asks({ computer: "local" }, { features: { browser: false } })).toMatchObject({ settingsOpen: true, botSettingsSection: "access", selectedId: "ada" });
+  });
+
+  it("opens a bot's own computer only where its device can give it one and the conversation works there", () => {
+    const front = (change: Partial<Bot>, config: object = {}) => {
+      const state = { ...start, bots: [{ ...bot("ada"), ...change }], config: { features: { browser: true }, ...config } as AppState["config"] };
+      const asked = after(state, { type: "toggleComputer", open: true, botId: "ada" });
+      return frontTab(asked.rightSide!, "ada")!.kind;
+    };
+    const fromList = { vps: { configured: false, anyBot: true } };
+    const worksOn = (surface: "cloud" | "browser" | "local", surfaceAuto?: true) => ({ tasks: [{ threadId: "ada-main", surface, surfaceAuto }] as Bot["tasks"] });
+    expect(front({ computer: "cloud" }, fromList)).toBe("computer");
+    expect(front(worksOn("cloud", true), fromList)).toBe("computer");
+    expect(front({ computer: "cloud", ...worksOn("local") }, fromList)).toBe("browser");
+    expect(front({ computer: "cloud", ...worksOn("browser") }, fromList)).toBe("browser");
+    expect(front({ computer: "cloud" })).toBe("browser");
+    expect(front({ computer: "vm" }, fromList)).toBe("browser");
+
+    noteDeviceFacts("studio", { config: { features: { browser: true }, ...fromList } as AppState["config"] });
+    expect(front({ computer: "cloud", device: { id: "studio", name: "Studio" } })).toBe("computer");
+    expect(front({ computer: "cloud", device: { id: "laptop", name: "Laptop" } }, fromList)).toBe("browser");
   });
 
   it("covers the chat for one bot only, and only for a tab that can", () => {

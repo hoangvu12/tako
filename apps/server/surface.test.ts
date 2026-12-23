@@ -245,7 +245,7 @@ describe("surfacePrompt", () => {
     // The browser is only the screen: a coding engine's own shell and file tools still work.
     expect(text).not.toMatch(/file or shell computer/);
     expect(text).toContain("your own shell and file tools still work for ordinary code and file tasks");
-    expect(text).toMatch(/Computer tab of your panel/);
+    expect(text).toMatch(/Browser tab beside this chat/);
     expect(text).toMatch(/say in one short sentence where you are working/);
     expect(text).not.toMatch(/happens on the cloud computer/);
   });
@@ -279,14 +279,14 @@ describe("surfacePrompt", () => {
     expect(text).not.toContain("ask the user to change where this conversation works");
   });
 
-  it("sends the person to the Screen panel, the place control both interface modes show", () => {
+  it("sends the person to the settings that say where the bot works", () => {
     const text = surfacePrompt({ computer: "cloud", browser: false }, { pinned: "cloud" });
-    expect(text).toContain("explain the mismatch and ask the user to change where this conversation works in the Screen panel");
-    expect(text).toContain("changing places requires the user's choice in the Screen panel, not a different tool name");
+    expect(text).toContain("explain the mismatch and ask the user to change where this conversation works in your settings, under where you work");
+    expect(text).toContain("changing places requires the user's choice in your settings, under where you work, not a different tool name");
     expect(text).not.toContain("computer selector");
   });
 
-  it("tells a bot in a thread a bot opened to report back, not to wait for a person at the Screen panel", () => {
+  it("tells a bot in a thread a bot opened to report back, not to wait for a person", () => {
     const mismatch = surfacePrompt({ computer: "vm", browser: false }, { botOpened: true });
     expect(mismatch).toContain("tell the bot that gave you this job which place you need and end your turn");
     expect(mismatch).not.toContain("ask the user to change where this conversation works");
@@ -316,15 +316,15 @@ describe("surface parsing", () => {
   });
 });
 
-it("says the browser is in the Computer tab only where that tab shows it, and never on a server or a cloud", () => {
+it("says the browser is in a Browser tab only where that tab shows it, and never on a server or a cloud", () => {
   const desktop = surfacePrompt({ computer: null, browser: true }, { browserInComputerTab: true });
-  expect(desktop).toContain("the Computer tab of your panel");
+  expect(desktop).toContain("a Browser tab beside this chat");
   expect(desktop).toContain("The iPhone app has no view of your browser");
   const elsewhere = surfacePrompt({ computer: null, browser: true }, { browserInComputerTab: false });
-  expect(elsewhere).not.toContain("Computer tab");
+  expect(elsewhere).not.toContain("Browser tab");
   expect(elsewhere).toContain("cannot watch this browser live");
   expect(elsewhere).toContain("call request_sign_in");
-  expect(surfacePrompt({ computer: "cloud", browser: false }, { browserInComputerTab: true })).not.toContain("Computer tab");
+  expect(surfacePrompt({ computer: "cloud", browser: false }, { browserInComputerTab: true })).not.toContain("Browser tab");
 });
 
 it("does not instruct use of a selected browser when no surface is mounted", () => {
@@ -340,7 +340,7 @@ it("splits reading the web from interactive work in the built-in browser, with i
     expect(text).toContain("keeps this conversation's pages in a tab of its own");
     expect(text).toContain("never close the whole browser");
     expect(text).toContain("every agent_browser_screenshot you take is also posted in the chat");
-    expect(text).toContain("the Computer tab of your panel");
+    expect(text).toContain("a Browser tab beside this chat");
     expect(text).toContain("call request_sign_in");
     expect(text).toContain("never make local files or drafts in place of work the person asked for on a website you can reach");
   }
@@ -395,13 +395,13 @@ describe("placeUnavailable", () => {
     expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. This conversation is back on auto. Send your message again.");
     expect(cause("routine")).toBe("Scout's cloud desktop didn't start. Change where this routine runs.");
     expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: "The private desktop isn't ready." }, source: "works-on" }))
-      .toMatchObject({ name: "PlaceUnavailableError", place: "vm", message: "The private desktop isn't ready. Check it in the Screen panel." });
+      .toMatchObject({ name: "PlaceUnavailableError", place: "vm", message: "The private desktop isn't ready. Check it in its Computer tab." });
   });
 
   it("keeps the whole cause: no row cuts it", () => {
     const long = `${"x".repeat(400)}.`;
     expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
-      .toBe(`${long} Check it in the Screen panel.`);
+      .toBe(`${long} Check it in its Computer tab.`);
   });
 });
 

@@ -1,6 +1,9 @@
 // ⌘R and ⌘⇧R (Ctrl elsewhere) reload the window from the network, caught in before-input-event so nothing after it,
 // the page, the menu or the macOS text system, can turn the press into something else.
 
+const holding = new WeakSet();
+export const holdsKeys = (contents) => holding.has(contents);
+
 /** Whether a before-input-event press is the reload chord on this platform. */
 export function isReloadKey(input, platform = process.platform) {
   if (!input || input.type !== "keyDown" || input.alt || typeof input.key !== "string" || input.key.toLowerCase() !== "r") return false;
@@ -16,9 +19,18 @@ export function reloadFrom(contents, fromContents) {
 
 /** Watch every web contents the app makes; `fromContents` is BrowserWindow.fromWebContents. */
 export function installReloadKeys({ app, fromContents, platform = process.platform }) {
-  app.on("web-contents-created", (_event, contents) => contents.on("before-input-event", (event, input) => {
-    if (!isReloadKey(input, platform)) return;
-    event.preventDefault();
-    if (!input.isAutoRepeat) reloadFrom(contents, fromContents);
-  }));
+  app.on("web-contents-created", (_event, contents) => {
+    const hold = (on) => {
+      if (on) holding.add(contents);
+      else holding.delete(contents);
+      contents.setIgnoreMenuShortcuts(on);
+    };
+    contents.on("ipc-message", (_message, channel, on) => { if (channel === "keys:hold") hold(on); });
+    contents.on("did-navigate", () => { if (holdsKeys(contents)) hold(false); });
+    contents.on("before-input-event", (event, input) => {
+      if (holdsKeys(contents) || !isReloadKey(input, platform)) return;
+      event.preventDefault();
+      if (!input.isAutoRepeat) reloadFrom(contents, fromContents);
+    });
+  });
 }

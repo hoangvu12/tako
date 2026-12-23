@@ -79,6 +79,8 @@ function linkPort(): number {
   return Number.isInteger(port) && port > 0 && port < 65_536 ? port : DEFAULT_LINK_PORT;
 }
 
+const ipv4 = (address: string | undefined) => (address ?? "").replace(/^::ffff:/, "");
+
 const loadSaved = (file: string): z.infer<typeof savedSchema> => readSavedStateOrEmpty(file, savedSchema, savedSchema.parse({}));
 
 const timedOut = (error: unknown) => error instanceof Error && error.name === "AbortError";
@@ -135,7 +137,8 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   ];
 
   async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const address = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+    const address = ipv4(req.socket.remoteAddress);
+    const ownAddress = ipv4(req.socket.localAddress);
     if (!await gate.mayCall(address)) return json(res, 403, { error: "Only the owner's own devices may call this device." });
     const caller = req.headers[CALLER_HEADER];
     res.once("close", gate.incoming(address, typeof caller === "string" ? caller : undefined, () => req.socket.destroy()));
@@ -144,11 +147,11 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     const entry = name && req.method === "POST" ? handlers.get(name) ?? rawHandlers.get(name) : undefined;
     if (!entry) return json(res, 404, { error: "No such device link route." });
     if (typeof caller !== "string" || !caller) return json(res, 400, { error: `Send the calling device's id in ${CALLER_HEADER}.` });
-    if (typeof entry === "function") return entry(req, res, { id: caller, address });
+    if (typeof entry === "function") return entry(req, res, { id: caller, address, ownAddress });
     try {
       const input = entry.input.safeParse(await readBody(req));
       if (!input.success) return json(res, 400, { error: z.prettifyError(input.error) });
-      json(res, 200, await entry.handler(input.data, { id: caller, address }));
+      json(res, 200, await entry.handler(input.data, { id: caller, address, ownAddress }));
     } catch (error) {
       const status = error instanceof DeviceLinkError ? error.status : Number(Reflect.get(Object(error), "status")) || 500;
       json(res, status, { error: error instanceof Error ? error.message : String(error) });

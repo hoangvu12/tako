@@ -54,6 +54,7 @@ function parse(raw) {
     ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
+    ...(typeof record.screensShared === "boolean" ? { screensShared: record.screensShared } : {}),
     ...(typeof record.windowFrame === "boolean" ? { windowFrame: record.windowFrame } : {}),
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
 }
@@ -67,7 +68,7 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
     try { raw = read(); } catch {}
     return (record = parse(raw));
   };
-  const save = next => { record = next; try { write(next); } catch {} };
+  const save = next => { record = next; try { write(next); return true; } catch { return false; } };
   return {
     seen: () => [...current().seen],
     markSeen(id) {
@@ -83,6 +84,8 @@ export function createDesktopPrefs({ read, write, frameByDefault = true }) {
     },
     talkShortcut: () => current().talkShortcut ?? false,
     setTalkShortcut(enabled) { save({ ...current(), talkShortcut: enabled === true }); },
+    screensShared: () => current().screensShared ?? true,
+    setScreensShared(on) { return save({ ...current(), screensShared: on === true }); },
     talkKey: () => current().talkKey ?? DEFAULT_TALK_KEY,
     setTalkKey(id) {
       if (!isTalkKey(id)) return false;

@@ -17,6 +17,7 @@ import { applyMotionSpeed } from "./lib/motion-speed";
 import { applyDesktopMotion } from "./lib/desktop-motion";
 import { applyFont, readFont } from "./lib/fonts";
 import { startSyncedPrefs } from "./lib/synced-prefs";
+import { watchKeysForElsewhere } from "./lib/keys-elsewhere";
 import { watchFocusNav } from "./lib/focus-nav";
 import { watchComposerFocus } from "./lib/composer-focus";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
@@ -33,6 +34,7 @@ import "./styles/overlays.css";
 import "./styles/motion.css";
 import "./styles/desktop-motion.css";
 
+watchKeysForElsewhere();
 watchStaleChunks();
 
 // Before first paint.

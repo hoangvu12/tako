@@ -11,7 +11,7 @@ import { shortPath } from "@/lib/short-path";
 import { api, BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
 import { useManagedSkills } from "./bot-settings/SkillsSection";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
-import { usePlaceChoices } from "./bot-panel/ComputerTab";
+import { usePlaceChoices } from "./bot-panel/use-place-choices";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
 import { useMemoryCount } from "./bot-panel/use-memory-library";

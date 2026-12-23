@@ -49,7 +49,6 @@ import { ComputerTab } from "./ComputerTab";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "cloud" } as never;
-const DERIVED = { patch: vi.fn(), approvalMode: "ask" } as never;
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
@@ -63,7 +62,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const render = () => act(async () => {
-  root.render(createElement(ComputerTab, { bot: BOT, derived: DERIVED }));
+  root.render(createElement(ComputerTab, { bot: BOT }));
 });
 
 describe("ComputerTab browser sign-in takeover on bots with a cloud desktop", () => {

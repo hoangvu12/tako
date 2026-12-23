@@ -96,6 +96,7 @@ beforeEach(() => {
   window.addEventListener("keydown", onWindowKey);
   // Menus close at once instead of animating out.
   document.documentElement.dataset.reducedMotion = "true";
+  delete document.documentElement.dataset.mobileApp;
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
   host = document.createElement("div");
   document.body.append(host);
@@ -133,7 +134,8 @@ describe("named links into the bot panel", () => {
     expect(asked()).toBe("where");
   });
 
-  it("lands on the Computer tab each time the bot's computer is asked for, even when already open", async () => {
+  it("on the phone, lands on the Computer tab each time the bot's computer is asked for, even when already open", async () => {
+    document.documentElement.dataset.mobileApp = "ios";
     render(null);
     await settle();
     expect(tab()).toBe("details");
@@ -204,16 +206,16 @@ describe("named links into the bot panel", () => {
 });
 
 describe("the panel's tabs", () => {
-  it("are Details, Computer, Designs and Advanced, opening on Details, each drawing its own tab", async () => {
+  it("are Details, Designs and Advanced, opening on Details, each drawing its own tab", async () => {
     render(null);
     await settle();
     expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-panel-tab"), element.textContent]))
-      .toEqual([["details", "Details"], ["computer", "Computer"], ["designs", "Designs"], ["advanced", "Advanced"]]);
+      .toEqual([["details", "Details"], ["designs", "Designs"], ["advanced", "Advanced"]]);
     expect(tab()).toBe("details");
     expect(host.querySelector("[data-panel-tabs]")!.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "top-0", "bg-app"]));
     expect(host.querySelector('[role="tablist"]')!.className.split(" ")).toEqual(expect.arrayContaining(["gap-0.5"]));
     expect(host.querySelector('[role="tab"]')!.className.split(" ")).toEqual(expect.arrayContaining(["h-[26px]", "text-[13px]", "bg-ink/[0.06]"]));
-    for (const id of ["computer", "designs", "advanced", "details"]) {
+    for (const id of ["designs", "advanced", "details"]) {
       click(host.querySelector(`[data-panel-tab="${id}"]`));
       expect(tab()).toBe(id);
       expect(host.querySelector(`[data-stub-${id}]`), id).not.toBeNull();
@@ -246,7 +248,7 @@ describe("the panel's top", () => {
   it("opens Bot settings on the Advanced tab, with no page to go back from", async () => {
     render(null);
     await settle();
-    click(host.querySelector('[data-panel-tab="computer"]'));
+    click(host.querySelector('[data-panel-tab="designs"]'));
     expect(host.querySelector("[data-panel-gear]")).toBeNull();
     click(host.querySelector('[data-panel-tab="details"]'));
     click(host.querySelector("[data-panel-gear]"));

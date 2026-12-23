@@ -1,4 +1,7 @@
 import type { Action, AppState } from "./store";
+import { configOf } from "@/lib/device-facts";
+import { builtInBrowserEnabled } from "@/lib/feature-flags";
+import { hasOwnComputer } from "@/lib/place";
 import { BOT_TAB, kindOf, restoredTab, tabId, type SideTab } from "@/components/right-side/tab-kinds";
 
 const isAppTab = (tab: SideTab): boolean => kindOf(tab).belongsTo === "app";
@@ -62,6 +65,13 @@ export function frontId(side: RightSide, chatId: string): string {
   return side.appFront ?? (front === NEW_PAGE || isOpen(side, chatId, front) ? front : lastVisited(side, chatId));
 }
 export const frontTab = (side: RightSide, chatId: string): SideTab | undefined => openTabs(side, chatId).find((tab) => tabId(tab) === frontId(side, chatId));
+
+export function placeTab({ bots, config }: Pick<AppState, "bots" | "config">, botId: string): SideTab | null {
+  const bot = bots.find((one) => one.id === botId);
+  if (!bot) return null;
+  if (hasOwnComputer(bot, configOf(bot, config))) return { kind: "computer", botId, wake: true };
+  return builtInBrowserEnabled(config) && bot.browser !== false ? { kind: "browser", botId } : null;
+}
 
 export function sideExpanded(side: RightSide, chatId: string): boolean {
   const front = frontTab(side, chatId);

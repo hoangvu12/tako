@@ -1,0 +1,17 @@
+import { useEffect } from "react";
+import { useDevices } from "@/lib/devices";
+import { t } from "@/lib/i18n";
+import { useStore } from "@/state/store";
+import { Gone } from "../right-side/Gone";
+import type { TabOf } from "../right-side/tab-kinds";
+import { DeviceScreenView } from "./DeviceScreenView";
+
+export function DeviceScreenTab({ tab: { deviceId, name } }: { tab: TabOf<"screen"> }) {
+  const { dispatch } = useStore();
+  const devices = useDevices()?.devices;
+  const device = devices?.find((one) => one.id === deviceId);
+  const newName = device && device.name !== name ? device.name : null;
+  useEffect(() => { if (newName) dispatch({ type: "openTab", tab: { kind: "screen", deviceId, name: newName } }); }, [newName, deviceId, dispatch]);
+  if (!devices) return null;
+  return device ? <DeviceScreenView device={device} /> : <Gone>{t("side.screen.gone", { name })}</Gone>;
+}

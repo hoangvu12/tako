@@ -8,7 +8,6 @@ import type { AppState, Bot, InstanceInfo } from "@/state/store";
 const captured = vi.hoisted(() => ({ posts: 0 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useCaptionChrome: () => ({ padClass: undefined }),
   useDesktopCapabilities: () => ({
     ready: true,
     capabilities: {
@@ -20,12 +19,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("./CloudScreenPreview", () => ({
-  CloudScreenPreview: ({ src }: { src: string | null }) => createElement("img", { "data-preview": "", src: src ?? "" }),
-}));
-vi.mock("./BrowserPanel", () => ({ BrowserPanel: () => null }));
 vi.mock("./LiveDesktop", () => ({ LiveDesktop: ({ onUnreachable }: { onUnreachable: () => void }) => { useEffect(onUnreachable, []); return null; } }));
-vi.mock("./bot-settings/RoutinesSection", () => ({ RoutinesSection: () => null }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: async (path: string, init?: RequestInit) => {
@@ -68,7 +62,7 @@ const settle = async () => {
     await tick();
   }
 };
-const preview = () => document.querySelector("img[data-preview]")?.getAttribute("src");
+const preview = () => document.querySelector("[data-panel-screen] img")?.getAttribute("src");
 const screen = (fields: { botId?: string; threadId?: string; png: string; mime?: string }) => {
   publishLiveFrame({ kind: "screen", botId: "bot", threadId: "thread", ...fields });
 };

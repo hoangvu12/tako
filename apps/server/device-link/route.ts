@@ -15,6 +15,7 @@ export function linkRoute<In extends z.ZodType, Out extends z.ZodType>(name: str
 export interface LinkCaller {
   id: string;
   address: string;
+  ownAddress: string;
 }
 
 export class DeviceLinkError extends Error {

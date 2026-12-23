@@ -23,8 +23,14 @@ export function personPin(task?: Pick<Task, "surface" | "surfaceAuto"> | null): 
   return task?.surfaceAuto ? undefined : task?.surface;
 }
 
-export function ownsCloudDesktop(bot: Pick<Bot, "computer" | "vpsAlias">, config: { vps?: { configured?: boolean } } | null | undefined): boolean {
-  return bot.computer === "cloud" && (config?.vps?.configured === true || Boolean(bot.vpsAlias));
+export function ownsCloudDesktop(bot: Pick<Bot, "computer" | "vpsAlias">, config: { vps?: { configured?: boolean; anyBot?: boolean } } | null | undefined): boolean {
+  return bot.computer === "cloud" && (config?.vps?.configured === true || config?.vps?.anyBot === true || Boolean(bot.vpsAlias));
+}
+
+export function hasOwnComputer(bot: Pick<Bot, "computer" | "vpsAlias" | "threadId" | "tasks">, config: Parameters<typeof ownsCloudDesktop>[1]): boolean {
+  if (bot.computer === "off") return false;
+  const task = bot.tasks?.find(({ threadId }) => threadId === bot.threadId);
+  return ownsCloudDesktop({ ...bot, computer: personPin(task) ?? bot.computer ?? task?.surface }, config);
 }
 
 export function isComputerPlace(place: EffectivePlace): place is "cloud" | "vm" | "local" {

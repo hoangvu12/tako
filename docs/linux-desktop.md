@@ -163,18 +163,7 @@ The Wayland chooser/select/persistent-stream/cancel/end/retry lifecycle has been
 24.04 GNOME Wayland session. dusk bot detects Wayland before XWayland when both `WAYLAND_DISPLAY` and
 `DISPLAY` exist, so capture cannot accidentally bypass portal-mediated behavior.
 
-Open the Computer panel and use the separate **Preview this computer** card. Capture never starts when the app
-or panel opens.
-
-- **Xorg:** **Start preview** captures the primary monitor directly.
-- **Wayland:** **Choose a screen** opens the GNOME portal chooser once. The selected stream stays open until
-  you press **Stop preview**, close the panel, end sharing from GNOME, or quit the app.
-
-Cancelling or ending Wayland sharing returns to a calm **Try again** state and never reopens the chooser
-automatically. dusk bot does not capture screen audio, remember the selected monitor after restart, or
-offer an **Open Settings** action on Linux.
-
-Local computer control is independent from preview. It is available after explicit opt-in on Xorg and remains
+Local computer control is available after explicit opt-in on Xorg and remains
 fail-closed on Wayland. XWayland's `DISPLAY` never bypasses the Wayland safety gate.
 
 ## Enable local control

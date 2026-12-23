@@ -16,24 +16,18 @@ const fixture = vi.hoisted(() => ({
   beacons: [] as Array<{ url: string; body: Record<string, unknown>; keepalive: boolean }>,
   ready: true,
   connections: 0,
-  inline: false,
   onReport: undefined as undefined | ((report: unknown) => void),
   cloudState: "running" as "running" | "stopped",
   statusReads: 0,
   /** holds the status reply back, as a slow first status does */
   statusGate: null as null | Promise<void>,
   surface: "cloud" as "cloud" | "browser",
-  live: null as null | { target: string; expanded: boolean; onUnreachable: () => void; viewOnly?: boolean; onReadyChange?: (ready: boolean) => void; onTakeControl?: () => void; onOpenPreview?: () => void; originalViewer?: boolean },
+  live: null as null | { target: string; expanded: boolean; onUnreachable: () => void; viewOnly?: boolean; onReadyChange?: (ready: boolean) => void; onTakeControl?: () => void; onOpenPreview?: () => void; onHandBack?: () => void },
 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
-  useCaptionChrome: () => ({ padClass: undefined }),
   useDesktopCapabilities: () => ({
     ready: true,
-  connections: 0,
-  inline: false,
-  cloudState: "running" as "running" | "stopped",
-  statusReads: 0,
     capabilities: {
       host: { platform: "darwin", label: "Host", session: "unknown", packaged: true, homeDir: "/Users/me" },
       windowChrome: "native",
@@ -43,23 +37,16 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("./CloudScreenPreview", () => ({
-  CloudScreenPreview: ({ onOpen, onRetry }: { onOpen: () => void; onRetry: (discard: boolean) => void }) => createElement("div", null,
-    createElement("button", { "data-preview": "", onClick: onOpen }, "preview"),
-    createElement("button", { onClick: () => onRetry(false) }, "retry live screen")),
-}));
 vi.mock("./LiveDesktop", () => ({
-  LiveDesktop: (props: { target: string; expanded: boolean; onUnreachable: () => void; viewOnly?: boolean; onReadyChange?: (ready: boolean) => void; onTakeControl?: () => void; onOpenPreview?: () => void; originalViewer?: boolean; waking?: (expanded: boolean) => ReactNode }) => {
+  LiveDesktop: (props: { target: string; expanded: boolean; onUnreachable: () => void; viewOnly?: boolean; onReadyChange?: (ready: boolean) => void; onTakeControl?: () => void; onOpenPreview?: () => void; onHandBack?: () => void; waking?: (expanded: boolean) => ReactNode }) => {
     // like the real one, it shows the panel's waking view until its first frame
     const [ready, setReady] = useState(fixture.ready);
     const report = (value: boolean) => { setReady(value); props.onReadyChange?.(value); };
     fixture.live = { ...props, onReadyChange: report };
     useEffect(() => { fixture.connections++; report(fixture.ready); }, [props.target]);
-    return createElement("div", { "data-live-desktop": "", "data-target": props.target, "data-expanded": String(props.expanded), "data-view-only": String(props.viewOnly) }, ready ? null : props.waking?.(props.expanded), props.originalViewer && props.expanded && props.viewOnly ? createElement("button", { onClick: props.onTakeControl }, "Take control") : null);
+    return createElement("div", { "data-live-desktop": "", "data-target": props.target, "data-expanded": String(props.expanded), "data-view-only": String(props.viewOnly) }, ready ? null : props.waking?.(props.expanded), props.expanded && props.viewOnly ? createElement("button", { onClick: props.onTakeControl }, "Take control") : null);
   },
 }));
-vi.mock("./BrowserPanel", () => ({ BrowserPanel: () => null }));
-vi.mock("./bot-settings/RoutinesSection", () => ({ RoutinesSection: () => null }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: async (path: string, init?: RequestInit) => {
@@ -133,7 +120,7 @@ const draw = () => flushSync(() => root!.render(createElement(BotEditorStore, {
     refreshInstances: async () => {},
     refreshModels: async () => {},
   },
-  children: createElement(ComputerPanel, { bot: shown, inline: fixture.inline, onReport: fixture.onReport }),
+  children: createElement(ComputerPanel, { bot: shown, onReport: fixture.onReport }),
 })));
 const settle = async () => {
   for (let i = 0; i < 25; i++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -153,6 +140,10 @@ const press = async (label: string) => {
   flushSync(() => target!.click());
   await settle();
 };
+const enlarge = async () => {
+  flushSync(() => fixture.live!.onOpenPreview?.());
+  await settle();
+};
 const liveDesktop = () => document.querySelector<HTMLElement>("[data-live-desktop]");
 const shownLive = () => vi.waitFor(() => expect(liveDesktop(), "the live desktop must replace the picture, here").not.toBeNull());
 /** What the server's broadcast does to every open view. */
@@ -163,13 +154,6 @@ const heldElsewhere = (held: boolean) => {
 const releases = () => fixture.beacons.filter((beacon) => beacon.url === "/api/bots/scout/computer/control" && beacon.body.action === "release");
 
 beforeEach(() => {
-  // The panel remembers each conversation's tab (computer-panel-view.ts), so one test's tab must not open the next test on it.
-  const saved = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => saved.get(key) ?? null,
-    setItem: (key: string, value: string) => void saved.set(key, value),
-    removeItem: (key: string) => void saved.delete(key),
-  });
   fixture.held = false;
   fixture.owned = true;
   fixture.controls = [];
@@ -178,7 +162,6 @@ beforeEach(() => {
   fixture.live = null;
   fixture.ready = true;
   fixture.connections = 0;
-  fixture.inline = false;
   fixture.onReport = undefined;
   fixture.cloudState = "running";
   fixture.statusReads = 0;
@@ -223,43 +206,34 @@ describe("taking control of a Local VM", () => {
     flushSync(() => publishLiveFrame({ kind: "computer-state", botId: "scout", resourceKey: "computer:vps:main:scout", state: "ready" }));
     await settle();
     expect(fixture.connections).toBe(1);
-    expect(button("Take control")?.disabled).toBe(false);
-  });
-
-  it("does not take control before the first decoded frame", async () => {
-    fixture.ready = false;
-    await open(makeBot({ computer: "vm" }));
-    expect(button("Take control")?.disabled).toBe(true);
-    expect(fixture.controls).toEqual([]);
-    flushSync(() => fixture.live!.onReadyChange?.(true));
-    await press("Take control");
-    expect(fixture.controls[0]?.action).toBe("take");
   });
 
   it("turns the panel's own picture into the live desktop at once; no window or tab opens", async () => {
     await open(makeBot({ computer: "vm" }));
+    await enlarge();
     await press("Take control");
     await shownLive();
     expect(liveDesktop()!.dataset.target).toBe(`local/bot-${"a".repeat(64)}`);
     expect(window.duskDesktop!.desktopViewer!.open, "nothing may open in another window").not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
     expect(fixture.controls).toEqual([{ action: "take", controlLeaseId: expect.stringMatching(/^[0-9a-f]{36}$/) }]);
-    expect(document.body.textContent).toContain("You're in control");
-    expect(button("Hand control back")).toBeDefined();
+    expect(liveDesktop()!.dataset.viewOnly).toBe("false");
   });
 
   it("hands back at once and returns to watching", async () => {
     await open(makeBot({ computer: "vm" }));
+    await enlarge();
     await press("Take control");
-    await press("Hand control back");
+    flushSync(() => fixture.live!.onHandBack?.());
+    await settle();
     expect(fixture.controls.at(-1)).toEqual({ action: "release" });
     expect(liveDesktop()?.dataset.viewOnly).toBe("true");
     expect(button("Take control")).toBeDefined();
   });
 
-  it("Full screen expands the watch without taking control", async () => {
+  it("opening the screen expands the watch without taking control", async () => {
     await open(makeBot({ computer: "vm" }));
-    await press("Full screen");
+    await enlarge();
     expect(fixture.controls).toEqual([]);
     await shownLive();
     expect(liveDesktop()!.dataset.expanded).toBe("true");
@@ -267,6 +241,7 @@ describe("taking control of a Local VM", () => {
 
   it("closing the panel, leaving its Screen view or closing the page gives back the hold it took", async () => {
     await open(makeBot({ computer: "vm" }));
+    await enlarge();
     await press("Take control");
     const lease = fixture.controls[0]!.controlLeaseId;
     root!.unmount();
@@ -279,6 +254,7 @@ describe("taking control of a Local VM", () => {
     await open(makeBot({ computer: "vm" }));
 
     fixture.beacons = [];
+    await enlarge();
     await press("Take control");
     window.dispatchEvent(new Event("pagehide"));
     await settle();
@@ -291,7 +267,7 @@ describe("taking control of a Local VM", () => {
     fixture.owned = false;
     heldElsewhere(true);
     await open(makeBot({ computer: "vm" }));
-    await press("Full screen");
+    await enlarge();
     await shownLive();
     root!.unmount();
     root = null;
@@ -300,6 +276,7 @@ describe("taking control of a Local VM", () => {
 
   it("a hand-back from elsewhere ends the live view once it lasts, and a flicker does not", async () => {
     await open(makeBot({ computer: "vm" }));
+    await enlarge();
     await press("Take control");
     await shownLive();
     heldElsewhere(false);
@@ -316,34 +293,20 @@ describe("taking control of a Local VM", () => {
 
   it("a desktop that never comes up gives the computer back and says so", async () => {
     await open(makeBot({ computer: "vm" }));
+    await enlarge();
     await press("Take control");
     await shownLive();
     flushSync(() => fixture.live!.onUnreachable());
     await settle();
     expect(releases()).toHaveLength(1);
     expect(liveDesktop()).toBeNull();
-    expect(document.body.textContent).toContain("Couldn't open the live screen. Try again.");
+    expect(document.body.textContent).toContain("Scout's computer had a problem");
     expect(fixture.posts).toContain("/api/bots/scout/local-computer/screenshot");
   });
 });
 
 describe("taking control of other computers", () => {
-  it("falls back after a failed watch and retries the live connection on request", async () => {
-    await open(makeBot({ computer: "cloud", cloudBackend: "vps" }));
-    await shownLive();
-    flushSync(() => fixture.live!.onUnreachable());
-    await settle();
-    expect(liveDesktop()).toBeNull();
-    expect(fixture.posts).toContain("/api/bots/scout/computer/screenshot");
-    expect(fixture.controls).toEqual([]);
-    await press("retry live screen");
-    await shownLive();
-    expect(liveDesktop()?.dataset.viewOnly).toBe("true");
-    expect(fixture.controls).toEqual([]);
-  });
-
   it("refreshes a desktop that stopped after its ready status when the live watch fails", async () => {
-    fixture.inline = true;
     await open(makeBot({ computer: "cloud" }));
     await shownLive();
     const reads = fixture.statusReads;
@@ -361,7 +324,6 @@ describe("taking control of other computers", () => {
   });
 
   it("shows the bot waking up inline, opens the viewer read-only, then takes explicit control", async () => {
-    fixture.inline = true;
     fixture.ready = false;
     await open(makeBot({ computer: "cloud" }));
     await shownLive();
@@ -388,7 +350,6 @@ describe("taking control of other computers", () => {
   });
 
   it("is a wake button from its first frame and keeps a click made before the status lands", async () => {
-    fixture.inline = true;
     fixture.cloudState = "stopped";
     let release!: () => void;
     fixture.statusGate = new Promise((resolve) => { release = resolve; });
@@ -413,7 +374,6 @@ describe("taking control of other computers", () => {
 
   it("with no computer here, it draws nothing and says so, for the tab to show the browser", async () => {
     const reports: unknown[] = [];
-    fixture.inline = true;
     fixture.surface = "browser";
     fixture.onReport = (report) => reports.push(report);
     await open(makeBot({ busy: false }));
@@ -424,7 +384,6 @@ describe("taking control of other computers", () => {
 
   it("takes a wake clicked while the panel's code was still loading", async () => {
     const { queueComputerWake } = await import("./bot-panel/computer-wake-queue");
-    fixture.inline = true;
     fixture.cloudState = "stopped";
     queueComputerWake("scout");
     await open(makeBot({ busy: false }));
@@ -432,7 +391,6 @@ describe("taking control of other computers", () => {
   });
 
   it("retries the inline live watch after a connection failure without taking control", async () => {
-    fixture.inline = true;
     await open(makeBot({ computer: "cloud" }));
     await shownLive();
     const reads = fixture.statusReads;
@@ -451,11 +409,13 @@ describe("taking control of other computers", () => {
 
   it("a VPS is driven in place and handing back keeps its live watch connected", async () => {
     await open(makeBot({ computer: "cloud", cloudBackend: "vps" }));
+    await enlarge();
     await press("Take control");
     await shownLive();
     expect(liveDesktop()!.dataset.target).toBe("vps/scout");
     expect(window.duskDesktop!.desktopViewer!.open).not.toHaveBeenCalled();
-    await press("Hand control back");
+    flushSync(() => fixture.live!.onHandBack?.());
+    await settle();
     expect(fixture.beacons.some((beacon) => beacon.url.startsWith("/api/bots/scout/computer/viewer-close"))).toBe(false);
     expect(liveDesktop()?.dataset.viewOnly).toBe("true");
   });
@@ -464,8 +424,8 @@ describe("taking control of other computers", () => {
     await open(makeBot({ computer: "cloud", cloudBackend: "box" }));
     expect(fixture.live?.target).toBe("vps/scout");
     expect(fixture.live?.viewOnly).toBe(true);
-    flushSync(() => button("Take control")!.click());
-    await settle();
+    await enlarge();
+    await press("Take control");
     expect(fixture.live?.viewOnly).toBe(false);
     expect(fixture.posts).not.toContain("/api/bots/scout/computer/join");
   });

@@ -32,15 +32,15 @@ describe("named links into a bot's settings", () => {
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("folder");
     // Simple mode has no MCP or tool-selection page: those links land where Access does, on Where it works.
-    expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "computer", page: "where" });
-    expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "computer", page: "where" });
+    expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "where" });
+    expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "where" });
     expect(resolveTarget(linkTarget("access", link({ section: "access" })))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("where");
   });
 
   it("lands a link that names a card on that card, on its section's tab, and on no other section", () => {
     expect(linkTarget("overview", link({ section: "overview", anchor: "conversations" }))).toEqual({ tab: "details", anchor: "conversations" });
-    expect(linkTarget("access", link({ section: "access", anchor: "conversations" }))).toEqual({ tab: "computer", page: "where", anchor: "conversations" });
+    expect(linkTarget("access", link({ section: "access", anchor: "conversations" }))).toEqual({ tab: "advanced", sheet: "where", anchor: "conversations" });
     expect(linkTarget("usage", link({ section: "overview", anchor: "conversations" }))).toEqual(sectionTarget("usage"));
   });
 

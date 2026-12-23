@@ -26,6 +26,8 @@ export interface DesktopPrefs {
   setLanguage(language: unknown): boolean;
   talkShortcut(): boolean;
   setTalkShortcut(enabled: boolean): void;
+  screensShared(): boolean;
+  setScreensShared(on: boolean): void;
   talkKey(): import("./talk-shortcut.mjs").TalkKeyId;
   /** False, and nothing saved, for anything but a key id in talk-keys.mjs. */
   setTalkKey(id: unknown): boolean;

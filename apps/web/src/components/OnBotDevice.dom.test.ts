@@ -9,10 +9,8 @@ import { BotEditorStore, initialState, StoreProvider, useStore, type AppState, t
 import { ModelPicker } from "./ModelPicker";
 import { OnBotDevice } from "./OnBotDevice";
 import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
-import { ComputerLingerHost } from "./bot-panel/computer-linger";
 import { ComputerTab } from "./bot-panel/ComputerTab";
 import { useBotApps } from "./bot-settings/useBotApps";
-import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
@@ -62,11 +60,9 @@ describe("the screens of a bot on another device", () => {
     expect(menu.textContent).not.toContain("desk-model");
   });
 
-  it("judges the bot's computer by its own device and names that device, also in the screen the app keeps connected", async () => {
+  it("names the device a bot works on", async () => {
     const onItsComputer: Bot = { ...juniper, computer: "local", browser: false };
-    function Tab() { return createElement(ComputerTab, { bot: onItsComputer, derived: useBotSettingsDerived(onItsComputer) }); }
-    const host = await show(onItsComputer, createElement(Tab), { bots: [onItsComputer] }, createElement(ComputerLingerHost));
-    await vi.waitFor(async () => { await settle(); expect(host.textContent).toContain("This bot's AI can't use laptop-c."); });
+    const host = await show(onItsComputer, createElement(ComputerTab, { bot: onItsComputer }), { bots: [onItsComputer] });
     expect(host.textContent).toContain("Where Juniper works: laptop-c");
     expect(host.textContent).not.toMatch(/this computer/i);
   });
