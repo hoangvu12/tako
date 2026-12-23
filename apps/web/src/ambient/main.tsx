@@ -1,5 +1,3 @@
-// The page of the notch island and the bot dock (apps/desktop/ambient-main.mjs) and of the bar for pointing
-// (apps/desktop/point/main.mjs): its own small entry, never the app. Anywhere but those windows this address is the app.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";

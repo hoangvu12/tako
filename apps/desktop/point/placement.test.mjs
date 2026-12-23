@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { BAR, contains, MARGIN, placeBar } from "./placement.mjs";
+import { BAR, contains, SHADOW_ROOM, placeBar } from "./placement.mjs";
 
 const WORK = { x: 0, y: 0, width: 1920, height: 1040 };
-const onScreen = ({ window, bar }, height = BAR.height) => ({ x: window.x + bar.x, y: window.y + bar.y - (bar.up ? height : 0) });
+const onScreen = ({ window, bar }, height = BAR.height) => ({ x: window.x + bar.x, y: window.y + bar.fixedEdge - (bar.up ? height : 0) });
 
 describe("where the bar stands", () => {
   it("is centred in the upper part of the screen until something is picked", () => {
@@ -30,10 +30,10 @@ describe("where the bar stands", () => {
         for (const barHeight of [BAR.height, BAR.tallest]) {
           const bar = onScreen(place, barHeight), chatTop = chat.up ? bar.y + barHeight - chat.height : bar.y;
           expect(contains(work, bar) && contains(work, { x: bar.x + BAR.width, y: bar.y + barHeight }), where).toBe(true);
-          expect(Math.min(bar.y, chatTop) - MARGIN, where).toBeGreaterThanOrEqual(window.y);
-          expect(Math.max(bar.y + barHeight, chatTop + chat.height) + MARGIN, where).toBeLessThanOrEqual(window.y + window.height);
+          expect(Math.min(bar.y, chatTop) - SHADOW_ROOM, where).toBeGreaterThanOrEqual(window.y);
+          expect(Math.max(bar.y + barHeight, chatTop + chat.height) + SHADOW_ROOM, where).toBeLessThanOrEqual(window.y + window.height);
         }
-        expect(chat.x).toBeGreaterThanOrEqual(MARGIN);
+        expect(chat.x).toBeGreaterThanOrEqual(SHADOW_ROOM);
         expect(window.x + chat.x + 625).toBeLessThanOrEqual(work.x + work.width);
       }
     }

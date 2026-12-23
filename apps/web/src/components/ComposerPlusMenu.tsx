@@ -128,11 +128,8 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
   );
 }
 
-/** The composer's round +: uploads, and pointing at the screen. On a phone or touch screen the photo library and the camera stand beside Files;
- * with Files the only choice, the + opens the file picker. */
 export function ComposerPlusMenu({ onAttach, attachChoices, onPoint, circle = false }: {
   onAttach: () => void;
-  /** Starts pointing at the screen, where this computer's app can (Windows). */
   onPoint?: () => void;
   /** A phone or touch screen: the photo library and the camera beside Files (ComposerFilePickers). */
   attachChoices?: AttachChoices;

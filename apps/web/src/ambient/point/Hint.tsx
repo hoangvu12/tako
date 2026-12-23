@@ -5,7 +5,6 @@ import { DRAWER } from "./motion";
 const FIRST_AFTER_MS = 4_000, EVERY_MS = 3_500;
 const SWAP = { duration: 0.7, ease: DRAWER } as const;
 
-/** The grey words of an empty field: the first of `lines`, or while `cycles` each in turn. */
 export function Hint({ lines, cycles }: { lines: readonly string[]; cycles: boolean }) {
   const [step, setStep] = useState(0);
   const key = lines.join("\n");

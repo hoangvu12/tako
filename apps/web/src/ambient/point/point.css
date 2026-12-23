@@ -1,10 +1,9 @@
 .point, .point * { box-sizing: border-box; }
 .point {
   --base: #1c1c1c; --elevated: #fff; --chrome: #fcfcfc; --glass: #f6f6f8;
-  /* white words stay readable on the light bot colours */
-  --tint: oklch(from var(--bright) min(l, .62) c h);
-  --fill: color-mix(in srgb, var(--tint) 93%, #000);
-  --bubble: color-mix(in srgb, var(--tint) 86%, #000);
+  --bright-under-white: oklch(from var(--bright) min(l, .62) c h);
+  --fill: color-mix(in srgb, var(--bright-under-white) 93%, #000);
+  --bubble: color-mix(in srgb, var(--bright-under-white) 86%, #000);
   --bubble-bot: color-mix(in srgb, var(--base) 6%, transparent);
   --rim: inset 0 1px .5px #fffc, inset 0 0 0 .5px #fff6;
   --hair: #0000001a;
@@ -17,8 +16,8 @@
 }
 .point[data-dark] {
   --base: #f5f5f5; --elevated: #1f1f1f; --chrome: #121212; --glass: #26262a;
-  --fill: color-mix(in srgb, var(--tint) 85%, #000);
-  --bubble: color-mix(in srgb, var(--tint) 80%, #000);
+  --fill: color-mix(in srgb, var(--bright-under-white) 85%, #000);
+  --bubble: color-mix(in srgb, var(--bright-under-white) 80%, #000);
   --bubble-bot: color-mix(in srgb, var(--base) 4%, transparent);
   --rim: inset 0 1px .5px #ffffff2e, inset 0 0 0 .5px #ffffff1a;
   --hair: #0000008c;
@@ -27,7 +26,7 @@
 .point[data-chat] { transition: left 280ms var(--drawer); }
 
 .point-shell {
-  position: absolute; left: 0; top: 0; transform: scale(1.125); transform-origin: 0 0; overflow: hidden; border-radius: 20px;
+  position: absolute; left: 0; top: 0; transform: scale(var(--zoom)); transform-origin: 0 0; overflow: hidden; border-radius: 20px;
   background: color-mix(in srgb, var(--fill) 3%, var(--glass));
   box-shadow: 0 0 0 .5px var(--hair), 0 12px 32px -8px #00000047, 0 2px 6px #0000000f;
   transition: width 220ms var(--soft), height 220ms var(--soft), border-radius 220ms var(--soft), background-color 120ms linear;

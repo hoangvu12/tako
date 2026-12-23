@@ -5,12 +5,14 @@ const pointWindows = new WeakSet();
 export const isPointWindow = (win) => pointWindows.has(win);
 
 const OVER_EVERYTHING = "pop-up-menu";
+// Chromium 150 on Windows takes a window at full opacity for a solid one, even a see-through one. An app built on it stops
+// drawing its page, and answering what is in it, while such a window covers it.
+const ALMOST_OPAQUE = 254 / 255;
 const SEE_THROUGH = Object.freeze({
   type: "toolbar", show: false, frame: false, transparent: true, backgroundColor: "#00000000", hasShadow: false, roundedCorners: false,
   resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true,
 });
 
-/** A number Windows knows the window by, as the point helper reads it. */
 export const handleOf = (win) => win.getNativeWindowHandle().readBigUInt64LE().toString();
 
 function open(BrowserWindow, options, { preload, args = [], log, load }) {
@@ -30,14 +32,14 @@ function open(BrowserWindow, options, { preload, args = [], log, load }) {
   return win;
 }
 
-/** One display's see-through layer: it takes the pointer, and draws the outlines, the tags and the pointer's words. */
 export function openScene({ BrowserWindow, display, log }) {
-  return open(BrowserWindow, { ...display.bounds, focusable: false, title: "Takodachi pointer" }, {
-    preload: "./scene-preload.cjs", log, load: (win) => win.loadFile(here("./scene.html")),
+  const win = open(BrowserWindow, { ...display.bounds, focusable: false, title: "Takodachi pointer" }, {
+    preload: "./scene-preload.cjs", log, load: (scene) => scene.loadFile(here("./scene.html")),
   });
+  win.setOpacity(ALMOST_OPAQUE);
+  return win;
 }
 
-/** The bar and the small chat it grows into. Clicks beside its shape reach what is below it. */
 export function openBar({ BrowserWindow, url, log }) {
   const win = open(BrowserWindow, { width: 1, height: 1, title: "Takodachi point and chat" }, {
     preload: "./bar-preload.cjs", log, load: (bar) => bar.loadURL(url),

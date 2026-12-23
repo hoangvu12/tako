@@ -4,8 +4,6 @@ import readline from "node:readline";
 export const ANSWER_WITHIN_MS = 4_000;
 const FAILED = Object.freeze({ found: "failed" });
 
-/** The program that says what is at a point of the screen. It answers one question at a time; one that takes longer than
- * `answerWithinMs` is given up on, and the next question starts a new one. */
 export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS, log = () => {} }) {
   let running = null, isOpen = false, overlays = [], lastId = 0, queue = Promise.resolve();
 
@@ -49,19 +47,15 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
   }
 
   return {
-    /** Starts it, so the first answer comes sooner. `through` are the window handles it looks through. */
-    open(through) {
+    open(overlayHandles) {
       isOpen = true;
-      overlays = through;
+      overlays = overlayHandles;
       running ??= start();
     },
-    /** What a pointer at `point` rests on: only what an outline needs. All numbers are physical pixels. */
-    look: ({ x, y }) => ask("look", [x, y]),
-    /** Everything about it, with its picture. */
-    take: ({ x, y }) => ask("take", [x, y]),
-    takeArea: ({ x, y, width, height }) => ask("area", [x, y, width, height]),
-    /** Ends it once what was asked is answered. */
-    close() {
+    look: (physicalPoint) => ask("look", [physicalPoint.x, physicalPoint.y]),
+    take: (physicalPoint) => ask("take", [physicalPoint.x, physicalPoint.y]),
+    takeArea: (physicalBox) => ask("area", [physicalBox.x, physicalBox.y, physicalBox.width, physicalBox.height]),
+    closeWhenAnswered() {
       isOpen = false;
       queue = queue.then(() => {
         if (isOpen) return;

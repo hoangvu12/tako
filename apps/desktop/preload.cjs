@@ -195,7 +195,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("ambient:act", handler);
     },
   },
-  // Point and Chat (point/main.mjs), Windows only. A server's page asks only from the person's click.
   point: process.platform !== "win32" ? undefined : {
     shortcut: () => ipcRenderer.invoke("point:shortcut"),
     setShortcut: (change) => isLocalPage || navigator.userActivation?.isActive === true

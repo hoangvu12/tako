@@ -19,6 +19,11 @@ class Program {
   public string Name, Icon;
 }
 
+class Picture {
+  public string Type;
+  public byte[] Bytes;
+}
+
 static class Desktop {
   [StructLayout(LayoutKind.Sequential)] struct Edges { public int Left, Top, Right, Bottom; }
   [StructLayout(LayoutKind.Sequential)] struct XY { public int X, Y; }
@@ -94,7 +99,6 @@ static class Desktop {
     return process;
   }
 
-  /// <summary>The windows a person can see, the topmost first, without the ones in <paramref name="skipped"/>.</summary>
   public static List<ScreenWindow> Windows(HashSet<IntPtr> skipped) {
     List<ScreenWindow> found = new List<ScreenWindow>();
     EnumWindows(delegate(IntPtr window, IntPtr extra) {
@@ -158,9 +162,9 @@ static class Desktop {
     }
   }
 
-  /// <summary>The area as the given windows show it, the topmost first. Security invariant: a window for which
+  /// <summary>Security invariant: a window for which
   /// <paramref name="hidden"/> is true, and every rectangle in <paramref name="covered"/>, is only a plain block.</summary>
-  public static byte[] Picture(Rectangle area, List<ScreenWindow> windows, Predicate<ScreenWindow> hidden, List<Rectangle> covered) {
+  public static Picture Picture(Rectangle area, List<ScreenWindow> windows, Predicate<ScreenWindow> hidden, List<Rectangle> covered) {
     List<ScreenWindow> shown = new List<ScreenWindow>();
     foreach (ScreenWindow window in windows) {
       if (!window.Frame.IntersectsWith(area)) continue;
@@ -179,7 +183,7 @@ static class Desktop {
         foreach (Rectangle block in covered) canvas.FillRectangle(Brushes.Gray, Moved(block, area));
       }
       byte[] png = Encoded(picture, ImageFormat.Png);
-      return png.Length <= PngAtMost ? png : Encoded(picture, ImageFormat.Jpeg);
+      return png.Length <= PngAtMost ? new Picture { Type = "image/png", Bytes = png } : new Picture { Type = "image/jpeg", Bytes = Encoded(picture, ImageFormat.Jpeg) };
     }
   }
 

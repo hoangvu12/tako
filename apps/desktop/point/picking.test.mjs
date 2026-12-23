@@ -15,23 +15,24 @@ beforeEach(() => {
   helper.open(["1"]);
   picking = createPicking({ helper, areaLabel: ({ width, height }) => `Area ${width} × ${height}`, onChange() {}, onPick() {}, onMiss: (why) => missed.push(why) });
 });
-afterEach(() => { picking.stop(); helper.close(); });
+afterEach(() => { picking.stop(); helper.closeWhenAnswered(); });
 
 it("outlines what the pointer rests on, and hands over what was picked without the parts a bot must not get", async () => {
   picking.pointerAt(BUTTON);
   expect(await seen(() => picking.hover())).toMatchObject({ found: "thing", label: "Order", icon: "aWNvbg==" });
   picking.click(BUTTON, false);
-  handed = await picking.hand();
+  handed = await picking.takeAllRead();
   expect(handed.map(({ record }) => record)).toEqual([{
     source: "screen", app: "Edge", window: "", page: "", url: "https://example.com/menu", kind: "button", label: "Order", value: "", link: "", text: "", selection: "",
   }]);
-  expect(handed[0].picture.toString()).toBe("a picture");
+  expect(handed[0].picture.type).toBe("image/png");
+  expect(handed[0].picture.bytes.toString()).toBe("a picture");
   expect(picking.picks()).toEqual([]);
 });
 
 it("hands over what was clicked before anything was known about it", async () => {
   picking.click(BUTTON, false);
-  expect((await picking.hand()).map(({ record }) => record.label)).toEqual(["Order"]);
+  expect((await picking.takeAllRead()).map(({ record }) => record.label)).toEqual(["Order"]);
 });
 
 it("adds things with the key down, takes a picked one away again, and a plain click starts over", async () => {

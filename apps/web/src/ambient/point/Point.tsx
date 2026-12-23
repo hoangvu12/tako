@@ -9,14 +9,13 @@ import { Hint } from "./Hint";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
 import type { Talk } from "./talk";
 import { TalkList } from "./TalkList";
-import type { PointBarBridge, PointPlace, PointState } from "./types";
+import type { PointBarBridge, PointPlaceDip, PointState } from "./types";
 import { useBarSize } from "./useBarSize";
 
 const CHAT_WIDTH = 625 / ZOOM;
 const HAPPY_MS = 900;
 const seatOf = (element: Element): Seat => element.getBoundingClientRect();
 
-/** The bar under what the person points at, and the small chat it grows into. */
 export function Point({ bridge }: { bridge: PointBarBridge }) {
   const [snapshot, setSnapshot] = useState<AmbientSnapshot | null>(null);
   const [state, setState] = useState<PointState | null>(null);
@@ -27,7 +26,7 @@ export function Point({ bridge }: { bridge: PointBarBridge }) {
   }, [bridge]);
   const place = state?.place;
   useEffect(() => {
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(bridge.drawn); });
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(bridge.placeDrawn); });
     return () => cancelAnimationFrame(frame);
   }, [bridge, place]);
   const bot = snapshot?.bots.find(({ id }) => id === state?.botId);
@@ -35,7 +34,7 @@ export function Point({ bridge }: { bridge: PointBarBridge }) {
   return <Opened key={state.opening} bridge={bridge} snapshot={snapshot} state={state} place={place} bot={bot} />;
 }
 
-function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridge; snapshot: AmbientSnapshot; state: PointState; place: PointPlace; bot: AmbientBot }) {
+function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridge; snapshot: AmbientSnapshot; state: PointState; place: PointPlaceDip; bot: AmbientBot }) {
   const { labels, bots } = snapshot, { picks, isPointing, isClosing } = state;
   const reduced = useReducedMotion() === true;
   const shell = useRef<HTMLDivElement>(null), face = useRef<HTMLSpanElement>(null), field = useRef<HTMLTextAreaElement>(null);
@@ -88,14 +87,14 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
     seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
     const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: [...new Set(picks.flatMap(({ icon }) => icon ?? []))] };
     setTalks((was) => {
-      const talk = was[bot.id] ?? { after: bot.chat?.at(-1)?.at ?? 0, sent: [] };
+      const talk = was[bot.id] ?? { newestAtFirstSend: bot.chat?.at(-1)?.at ?? 0, sent: [] };
       return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
     });
     if (!isChat) setBarHeight(size.height * ZOOM);
     setText("");
     bridge.send(text);
   };
-  const takeSeats = useCallback(() => {
+  const takeFlightStart = useCallback(() => {
     const taken = seats.current;
     seats.current = null;
     return taken;
@@ -120,7 +119,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   );
   const width = isClosing ? 280 : isChat ? CHAT_WIDTH : size.width, height = isClosing ? 48 : isChat ? chatHeight : size.height;
   const { up } = isChat ? place.chat : place.bar;
-  const edge = up === place.bar.up ? place.bar.y : place.bar.y + (up ? barHeight : -barHeight);
+  const edge = up === place.bar.up ? place.bar.fixedEdge : place.bar.fixedEdge + (up ? barHeight : -barHeight);
 
   return (
     <div
@@ -129,7 +128,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
       data-chat={isChat || undefined}
       data-closing={isClosing || undefined}
       data-up={up || undefined}
-      style={{ "--bright": bot.ink, left: isChat ? place.chat.x : place.bar.x, top: edge } as CSSProperties}
+      style={{ "--bright": bot.ink, "--zoom": ZOOM, left: isChat ? place.chat.x : place.bar.x, top: edge } as CSSProperties}
       onMouseDown={keepsFocus}
     >
       <div ref={measure} className="point-measure" aria-hidden>{`${text}\u200b`}</div>
@@ -157,9 +156,9 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
               key={bot.id}
               bot={bot}
               labels={labels}
-              talk={talks[bot.id] ?? { after: Infinity, sent: [] }}
-              takeSeats={takeSeats}
-              isAnswered={answered.has(bot.id)}
+              talk={talks[bot.id] ?? { newestAtFirstSend: Infinity, sent: [] }}
+              takeFlightStart={takeFlightStart}
+              wasJustAnswered={answered.has(bot.id)}
               onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
               onOpen={() => bridge.openChat()}
               onLink={bridge.openLink}
@@ -188,7 +187,6 @@ function Field({ field, text, message, onText, onKeyDown, width, hints, cycles }
   );
 }
 
-/** Pressing a button leaves the caret in the field; the words of the talk can still be selected. */
 function keepsFocus(event: MouseEvent<HTMLElement>) {
   const target = event.target as Element;
   if (target.closest("button") || !target.closest("textarea, input, .point-list")) event.preventDefault();
@@ -207,7 +205,6 @@ function useHeight() {
   return { height, content };
 }
 
-/** True for `ms` after `key` changes. */
 function useMomentAfter(key: number | undefined, ms: number): boolean {
   const [isNow, setIsNow] = useState(false);
   useEffect(() => {

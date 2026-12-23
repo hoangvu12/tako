@@ -1,4 +1,3 @@
-/** One global shortcut the person can turn on or off and choose the keys of. */
 export function createShortcut({ globalShortcut, keys, saved, available, onPress }) {
   const list = Object.entries(keys).map(([id, { label }]) => ({ id, label }));
   let registered = null, taken = false, offered = false;

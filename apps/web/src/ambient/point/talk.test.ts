@@ -7,7 +7,7 @@ const sent = (id: string) => ({ id, text: `asked ${id}`, icons: [`icon ${id}`] }
 
 it("lists only what was said since the bar opened, each sent message once, with its icons", () => {
   const before = [said("old question", "you", 1), said("old answer", "bot", 2)];
-  const talk = { after: 2, sent: [sent("a"), sent("b")] };
+  const talk = { newestAtFirstSend: 2, sent: [sent("a"), sent("b")] };
   expect(talkRows(before, talk).map(({ id }) => id)).toEqual(["a", "b"]);
   const chat = [...before, said("m1", "you", 3), said("m2", "bot", 4, "Soup", "**Soup**")];
   expect(talkRows(chat, talk)).toEqual([

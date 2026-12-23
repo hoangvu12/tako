@@ -23,11 +23,6 @@ const helperFile = (isPackaged) => isPackaged
   : fileURLToPath(new URL("../../../dist-native/point-helper/point-helper.exe", import.meta.url));
 const NOT_HERE = Object.freeze({ available: false, enabled: false, key: DEFAULT_POINT_KEY, keys: [], taken: false });
 
-/**
- * Point at anything on the screen and ask a bot about it. Windows only: elsewhere nothing of it exists.
- * @param {{ ipcMain: any, BrowserWindow: any, ambient: any, page: () => any, origin: () => string | null, window: () => any,
- *   reveal: () => void, openLink: (url: string) => void, isPackaged: boolean, isDark: () => boolean, log: (line: string) => void }} deps
- */
 export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, window: appWindow, reveal, openLink, isPackaged, isDark, log, platform = process.platform }) {
   const isHere = platform === "win32";
   let screen = null, shortcut = null, snapshot = null, bar = null, barUrl = null;
@@ -36,7 +31,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
   let display = null, place = null, botId = null, lastUsed = null, held = { adds: false, away: false };
   let nameTimer = null, isOverPainted = false, closeTimer = null, drawnTimer = null, sending = Promise.resolve();
 
-  const bots = ambient.join((next) => {
+  const bots = ambient.connectPointSurface((next) => {
     snapshot = next;
     shortcut?.refresh();
     if (!isSupported()) hide();
@@ -46,9 +41,9 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     openWindows();
     tellBots();
   });
-  const askForBots = () => bots.want(isHere && (opening !== 0 || !snapshot?.main));
-  // a page of an older server says no main bot and has no bar to show
-  const isSupported = () => isHere && Boolean(screen && snapshot?.main && origin());
+  const askForBots = () => bots.want(isHere && (opening !== 0 || !pageKnowsPointing()));
+  const pageKnowsPointing = () => Boolean(snapshot?.main);
+  const isSupported = () => isHere && pageKnowsPointing() && Boolean(screen && origin());
   const bot = () => snapshot?.bots.find(({ id }) => id === botId);
   const word = (key, values = {}) => Object.entries(values).reduce((text, [name, value]) => text.replace(`{${name}}`, value), snapshot?.labels[key] ?? "");
 
@@ -88,7 +83,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
       const toScreen = ({ x, y }) => ({ x: x + scene.display.bounds.x, y: y + scene.display.bounds.y });
       const { ipc } = scene.win.webContents;
       ipc.on("move", (_event, at) => { if (isPointing) picking.pointerAt(screen.dipToScreenPoint(toScreen(at))); });
-      ipc.on("leave", () => picking.pointerAt(null));
+      ipc.on("leave", picking.pointerLeft);
       ipc.on("click", (_event, { adds, ...at }) => { if (isPointing) picking.click(screen.dipToScreenPoint(toScreen(at)), adds); });
       ipc.on("area", (_event, { adds, width, height, ...at }) => { if (isPointing) picking.area(screen.dipToScreenRect(null, { ...toScreen(at), width, height }), adds); });
     }
@@ -132,7 +127,6 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     });
   }
 
-  /** Puts the bar next to the newest pick, out of sight until its page has drawn itself for that place. */
   function moveBar() {
     const newest = picking.picks().at(-1);
     if (isChatting) return tellBar();
@@ -141,15 +135,18 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     display = pick ? screen.getDisplayMatching(pick) : display;
     place = placeBar(display.workArea, pick);
     if (before && !isDeepStrictEqual(before, place)) {
-      bar.setOpacity(0);
-      clearTimeout(drawnTimer);
-      drawnTimer = setTimeout(showBar, DRAWN_WITHIN_MS);
+      hideUntilDrawn();
     }
     const isElsewhere = screen.getDisplayMatching(bar.getBounds()).id !== display.id;
     bar.setBounds(place.window);
-    // Electron 43 on Windows sizes a window by the scale of the display it leaves.
+    // Chromium 150 (Electron 43) on Windows rescales a window's new size once more when it lands on a display of another scale.
     if (isElsewhere) bar.setBounds(place.window);
     tellBar();
+  }
+  function hideUntilDrawn() {
+    bar.setOpacity(0);
+    clearTimeout(drawnTimer);
+    drawnTimer = setTimeout(showBar, DRAWN_WITHIN_MS);
   }
   function showBar() {
     clearTimeout(drawnTimer);
@@ -174,7 +171,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     isPointing = isOverPainted = false;
     endName();
     picking.stop();
-    helper.close();
+    helper.closeWhenAnswered();
     for (const { win } of sceneWindows()) win.hide();
   }
 
@@ -238,7 +235,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     if (!opening || isClosing || !to || (!text.trim() && !picking.picks().length)) return;
     isChatting = true;
     lastUsed = { botId, at: Date.now() };
-    const handed = picking.hand();
+    const handed = picking.takeAllRead();
     stopPointing();
     bots.receive("ambient:viewing", { botId, limit: MESSAGES_SHOWN, written: true });
     tellBar();
@@ -309,7 +306,7 @@ export function installPoint({ ipcMain, BrowserWindow, ambient, page, origin, wi
     close() {
       shortcut?.close();
       picking.stop();
-      helper.close();
+      helper.closeWhenAnswered();
       for (const { win } of sceneWindows()) win.destroy();
       bar?.destroy();
     },

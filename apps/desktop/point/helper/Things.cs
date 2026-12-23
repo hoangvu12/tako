@@ -9,7 +9,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Text;
 using Accessibility;
 
-/// <summary>What lies under a point, or inside a dragged box.</summary>
 class Thing {
   public string Kind = "", Label = "", Value = "", Link = "", Text = "", Selection = "", Page = "", Address = "";
   public Rectangle Bounds;
@@ -34,7 +33,6 @@ static class Words {
   public static string Cut(string text) { return text == null ? "" : text.Length <= Longest ? text : text.Substring(0, Longest); }
 }
 
-/// <summary>Chromium and Firefox answer "what is at this point" themselves, through the older accessibility interface.</summary>
 static class WebThings {
   [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr window, uint part, ref Guid type, [MarshalAs(UnmanagedType.Interface)] out object found);
   [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible parent, int from, int count, [Out, MarshalAs(UnmanagedType.LPArray, ArraySubType = UnmanagedType.Struct, SizeParamIndex = 2)] object[] children, out int found);
@@ -42,19 +40,20 @@ static class WebThings {
 
   const string PageClass = "Chrome_RenderWidgetHostHWND";
   const uint Client = 0xFFFFFFFC;
-  const int Document = 15, Link = 30, Editable = 42, Protected = 0x20000000;
+  enum Role { MenuItem = 12, Document = 15, Grouping = 20, Cell = 29, Link = 30, ListItem = 34, TreeItem = 36, Tab = 37, Picture = 40, Text = 41, Editable = 42, Button = 43, CheckBox = 44, RadioButton = 45, ComboBox = 46 }
+  const int Protected = 0x20000000;
   const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80;
-  // menu item, cell, link, list item, tree item, tab, button, check box, radio button, combo box
-  static readonly HashSet<int> Whole = new HashSet<int> { 12, 29, 30, 34, 36, 37, 43, 44, 45, 46 };
-  // text, picture, and the plain groups and paragraphs around them
-  static readonly HashSet<int> PartOfOne = new HashSet<int> { 20, 40, 41 };
+  static readonly HashSet<Role> Whole = new HashSet<Role> {
+    Role.MenuItem, Role.Cell, Role.Link, Role.ListItem, Role.TreeItem, Role.Tab, Role.Button, Role.CheckBox, Role.RadioButton, Role.ComboBox,
+  };
+  static readonly HashSet<Role> PartOfOne = new HashSet<Role> { Role.Grouping, Role.Picture, Role.Text, Role.Editable };
 
   struct Node {
     public IAccessible Owner;
     public object Child;
     public string Name { get { return Owner.get_accName(Child); } }
     public string Value { get { return Owner.get_accValue(Child); } }
-    public int Role { get { object role = Owner.get_accRole(Child); return role is int ? (int)role : 0; } }
+    public Role Role { get { object role = Owner.get_accRole(Child); return role is int ? (Role)(int)role : 0; } }
     public bool IsPassword { get { object state = Owner.get_accState(Child); return state is int && ((int)state & Protected) != 0; } }
     public Rectangle Bounds { get { int x, y, width, height; Owner.accLocation(out x, out y, out width, out height, Child); return new Rectangle(x, y, width, height); } }
     public Node? Parent {
@@ -108,18 +107,18 @@ static class WebThings {
   }
 
   static Node WholeOf(Node node) {
-    if (!PartOfOne.Contains(node.Role) && node.Role != Editable) return node;
+    if (!PartOfOne.Contains(node.Role)) return node;
     Node? around = node.Parent;
     for (int step = 0; step < ClimbAtMost && around != null; step++) {
-      int role = around.Value.Role;
+      Role role = around.Value.Role;
       if (Whole.Contains(role)) return around.Value;
-      if (role == Document) break;
+      if (role == Role.Document) break;
       around = around.Value.Parent;
     }
     return node;
   }
 
-  static string RoleName(int role) {
+  static string RoleName(Role role) {
     StringBuilder name = new StringBuilder(100);
     GetRoleText((uint)role, name, (uint)name.Capacity);
     return name.ToString();
@@ -130,17 +129,17 @@ static class WebThings {
     Node? hit = Hit(page == IntPtr.Zero ? Root(window.Handle) : Read(page, budget), at);
     if (hit == null) return new Thing { IsWholeWindow = true };
     Node node = WholeOf(hit.Value);
-    int role = node.Role;
-    if (role == Document) return new Thing { IsWholeWindow = true };
+    Role role = node.Role;
+    if (role == Role.Document) return new Thing { IsWholeWindow = true };
     Thing thing = new Thing { Kind = RoleName(role), Bounds = node.Bounds, IsPassword = node.IsPassword };
     if (thing.IsPassword) return thing;
     thing.Label = Try(() => node.Name);
     thing.Value = Words.Cut(Try(() => node.Value));
     for (Node? around = node; around != null; around = around.Value.Parent) {
       Node here = around.Value;
-      int kind = here.Role;
-      if (kind == Link && thing.Link.Length == 0) thing.Link = Try(() => here.Value);
-      if (kind != Document) continue;
+      Role kind = here.Role;
+      if (kind == Role.Link && thing.Link.Length == 0) thing.Link = Try(() => here.Value);
+      if (kind != Role.Document) continue;
       thing.Page = Try(() => here.Name);
       thing.Address = Try(() => here.Value);
       break;
@@ -199,7 +198,6 @@ static class WebThings {
   }
 }
 
-/// <summary>Every other program, through UI Automation.</summary>
 static class AppThings {
   const int Deepest = 40;
   static readonly HashSet<ControlType> Whole = new HashSet<ControlType> {

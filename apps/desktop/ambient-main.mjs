@@ -46,9 +46,8 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   };
   const pageOrigin = () => { try { return new URL(appPage()?.getURL() ?? "").origin; } catch { return null; } };
 
-  // another window that shows the bots now and then (point/main.mjs)
-  let guest = null, guestWants = false;
-  const views = { island: null, dock: null, guest: null };
+  let pointSurface = null, pointWantsBots = false;
+  const views = { island: null, dock: null, point: null };
   const onMessage = surface => (channel, payload) => {
     if (channel === "ambient:ready") return tellAll();
     if (channel === "ambient:open") {
@@ -112,7 +111,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   function tellAll() {
     const shown = chats.fill(snapshot);
     if (shown) { island.send("ambient:state", shown); dock.send("ambient:state", shown); }
-    guest?.(shown);
+    pointSurface?.(shown);
     const seen = saved().seen;
     island.send("ambient:seen", seen); dock.send("ambient:seen", seen);
   }
@@ -182,7 +181,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     follow.unref?.();
   }
 
-  const wanted = () => started && (saved().island || saved().dock || guestWants);
+  const wanted = () => started && (saved().island || saved().dock || pointWantsBots);
   const view = () => ({ available: platform === "darwin" || placeable, platform, ...saved(), seen: undefined, displays: screen ? screen.getAllDisplays().map(entry => ({ id: entry.id, internal: entry.internal === true, label: String(entry.label ?? "") })) : [] });
 
   // the page that publishes going away (reloading, leaving for another place, closing) takes the surfaces with it until a
@@ -244,17 +243,15 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   };
   return {
     setPrefs,
-    /** Another window that shows the bots. `onBots` hears every summary, null once the page that made them is gone;
-     * `want` asks for them, `receive` takes its page's messages as the dock's are taken. */
-    join(onBots) {
-      guest = onBots;
+    connectPointSurface(onSnapshotOrNull) {
+      pointSurface = onSnapshotOrNull;
       return {
         want(on) {
-          if (guestWants === on) return;
-          guestWants = on;
+          if (pointWantsBots === on) return;
+          pointWantsBots = on;
           tellWanted();
         },
-        receive: onMessage("guest"),
+        receive: onMessage("point"),
         sendToApp,
       };
     },

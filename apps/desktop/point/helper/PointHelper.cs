@@ -43,7 +43,9 @@ static class PointHelper {
 
   static void AddPicture(Dictionary<string, object> answer, Rectangle area, List<ScreenWindow> windows, List<Rectangle> covered) {
     answer["box"] = Box(area);
-    answer["picture"] = Convert.ToBase64String(Desktop.Picture(area, windows, IsRefused, covered));
+    Picture picture = Desktop.Picture(area, windows, IsRefused, covered);
+    answer["picture"] = Convert.ToBase64String(picture.Bytes);
+    answer["pictureType"] = picture.Type;
   }
 
   static Dictionary<string, object> At(Point at, bool isPicked) {

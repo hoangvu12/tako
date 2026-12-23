@@ -15,10 +15,8 @@ export interface TalkListProps {
   bot: AmbientBot;
   labels: AmbientLabels;
   talk: Talk;
-  /** Where the words just sent and the bot's face stood, for their flight. */
-  takeSeats: () => { words: Seat; face: Seat | null } | null;
-  /** The ask was answered from here a moment ago. */
-  isAnswered: boolean;
+  takeFlightStart: () => { words: Seat; face: Seat | null } | null;
+  wasJustAnswered: boolean;
   onAct: (act: AmbientAct) => void;
   onOpen: () => void;
   onLink: (url: string) => void;
@@ -26,7 +24,6 @@ export interface TalkListProps {
 
 type Turn = "sent" | "running" | "over";
 
-/** From a sent message until its turn has ended, or no turn ever began. */
 function useTurn(sentId: string | undefined, busy: boolean): Turn {
   const [turn, setTurn] = useState<Turn>("over");
   useEffect(() => {
@@ -41,14 +38,14 @@ function useTurn(sentId: string | undefined, busy: boolean): Turn {
 
 const HEADER = 76;
 
-export function TalkList({ bot, labels, talk, takeSeats, isAnswered, onAct, onOpen, onLink }: TalkListProps) {
+export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, onAct, onOpen, onLink }: TalkListProps) {
   const reduced = useReducedMotion() === true;
   const list = useRef<HTMLDivElement>(null);
   const [field, setField] = useState<"reply" | "answer" | null>(null);
   const rows = talkRows(bot.chat ?? [], talk);
   const busy = isBusy(bot.status), last = rows.at(-1), sentId = talk.sent.at(-1)?.id;
   const turn = useTurn(sentId, busy);
-  const isAsking = bot.status === "needs-you" && !isAnswered;
+  const isAsking = bot.status === "needs-you" && !wasJustAnswered;
   const isWorking = busy || (turn === "sent" && last?.from === "you" && !isAsking);
   const failure = turn === "over" && bot.status === "error" ? rowLine(bot, labels).text : "";
   const tray = isAsking ? trayFor(bot, labels, field, setField, onAct, onOpen, () => {}) : null;
@@ -62,12 +59,12 @@ export function TalkList({ bot, labels, talk, takeSeats, isAnswered, onAct, onOp
     if (isWorking || isAsking || failure) list.current!.scrollTop = list.current!.scrollHeight;
   }, [isWorking, isAsking, failure]);
   useLayoutEffect(() => {
-    const seats = takeSeats();
+    const seats = takeFlightStart();
     if (!sentId || !seats || reduced) return;
     const row = list.current!.querySelector("[data-newest]"), face = list.current!.querySelector(".point-working-face");
     flyWords(seats.words, row!.querySelector<HTMLElement>(".point-bubble")!, row!.querySelector<HTMLElement>(".point-icons"), Boolean(seats.face));
     if (seats.face && face) flyFace(seats.face, face);
-  }, [sentId, reduced, takeSeats]);
+  }, [sentId, reduced, takeFlightStart]);
 
   return (
     <div ref={list} className="point-list" role="log" aria-label={bot.name} aria-busy={isWorking || undefined}>

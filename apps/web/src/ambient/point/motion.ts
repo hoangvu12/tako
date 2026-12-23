@@ -1,4 +1,3 @@
-/** Everything of the bar and its chat is drawn this much larger than its own pixels. */
 export const ZOOM = 1.125;
 export const CLOSE_MS = 200;
 export const DRAWER = [0.32, 0.72, 0, 1] as const;
@@ -26,7 +25,6 @@ const from = (seat: Seat, element: Element, inset = { x: 0, y: 0 }) => {
   return `${(seat.left - left) / ZOOM - inset.x}px ${(seat.top - top) / ZOOM - inset.y}px`;
 };
 
-/** The typed words fly from their field into the bubble, which takes its colour on the way. */
 export function flyWords(seat: Seat, bubble: HTMLElement, icons: HTMLElement | null, isFirst: boolean): void {
   const { backgroundColor, color, paddingLeft, paddingTop } = getComputedStyle(bubble);
   const ink = getComputedStyle(bubble.parentElement!).color;

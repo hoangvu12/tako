@@ -90,13 +90,12 @@ export type AmbientAct =
   | { kind: "stop"; botId: string; threadId: string }
   | { kind: "new-bot" };
 
-/** A message with what the person pointed at on their screen, each with its picture (PNG). */
 export interface PointAct {
   kind: "point";
   botId: string;
   threadId: string;
   text: string;
-  picks: Array<{ record: Omit<ScreenPick, "picture" | "number">; picture: Uint8Array<ArrayBuffer> }>;
+  picks: Array<{ record: Omit<ScreenPick, "picture" | "number">; picture: { type: "image/png" | "image/jpeg"; bytes: Uint8Array<ArrayBuffer> } }>;
 }
 
 export interface IslandLayout {

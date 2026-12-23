@@ -34,7 +34,6 @@ export interface DesktopPrefs {
   pointShortcut(): boolean;
   setPointShortcut(enabled: boolean): void;
   pointKey(): import("./point/point-shortcut.mjs").PointKeyId;
-  /** Nothing saved for anything but a key id in point/point-keys.mjs. */
   setPointKey(id: unknown): void;
   /** The Quick asks chat made on this server (keyed by its data folder), null until one is saved. */
   quickAsksChat(server: string): { botId: string; threadId: string } | null;

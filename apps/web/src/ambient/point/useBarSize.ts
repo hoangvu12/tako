@@ -8,11 +8,9 @@ const ONE_ROW = 48, STACKED = 67, LINE = 22, MOST_LINES = 6;
 export interface BarSize {
   width: number;
   height: number;
-  /** The words have rows of their own, above the buttons. */
   isStacked: boolean;
 }
 
-/** The bar's size for the words in it, read off `measure`, an unseen element in the field's own type. */
 export function useBarSize(text: string, isHome: boolean, room: number) {
   const measure = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<BarSize>({ width: isHome ? HOME_WIDTH : LEAST, height: ONE_ROW, isStacked: false });

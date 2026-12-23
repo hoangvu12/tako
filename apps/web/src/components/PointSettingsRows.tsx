@@ -4,7 +4,6 @@ import { t } from "@/lib/i18n";
 import { SettingsSelect } from "./SettingsSelect";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 
-/** Point and Chat's switch and its shortcut; only the Windows app has it. */
 export function PointSettingsRows() {
   const bridge = window.duskDesktop?.point;
   const [state, setState] = useState<PointShortcutState | null>(null);
@@ -23,7 +22,7 @@ export function PointSettingsRows() {
   const key = state.keys.find(({ id }) => id === state.key)?.label ?? "";
   return (
     <>
-      <SettingRow title={t("settings.point.title")} subtitle={t("settings.point.subtitle", { key })}
+      <SettingRow icon="window-pointer-arrow" title={t("settings.point.title")} subtitle={t("settings.point.subtitle", { key })}
         message={failed ? <div role="alert" className="text-danger">{t("settings.talk.failed")}</div> : null}>
         <Switch checked={state.enabled} disabled={busy} aria-label={t("settings.point.title")} onClick={() => change({ enabled: !state.enabled })} />
       </SettingRow>
@@ -33,8 +32,7 @@ export function PointSettingsRows() {
           value={state.key}
           disabled={busy || !state.enabled}
           aria-label={t("settings.point.keyAria")}
-          // SAFETY: the options are rendered from state.keys, so the value is always a member.
-          onChange={(event) => change({ key: event.target.value as PointKeyId })}
+          onChange={(event) => change({ key: state.keys.find(({ id }) => id === event.target.value)?.id })}
         >
           {state.keys.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </SettingsSelect>

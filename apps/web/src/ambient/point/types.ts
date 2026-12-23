@@ -8,10 +8,9 @@ export interface PointPick {
   label: string;
 }
 
-/** Where the bar and its chat are drawn in their window (apps/desktop/point/placement.mjs), in screen pixels. */
-export interface PointPlace {
-  /** `y` is the edge that stays put while the bar grows: its bottom when `up`, else its top. `right` is as far as a long text reaches. */
-  bar: { x: number; right: number; y: number; up: boolean };
+export interface PointPlaceDip {
+  /** `fixedEdge` is the bar's bottom when `up`, else its top. `right` is as far as a long text reaches. */
+  bar: { x: number; right: number; fixedEdge: number; up: boolean };
   /** It grows from the bar's bottom edge when `up`, else from its top. `height` is its tallest. */
   chat: { x: number; height: number; up: boolean };
 }
@@ -24,17 +23,16 @@ export interface PointState {
   isClosing: boolean;
   isDark: boolean;
   botId: string;
-  place: PointPlace | null;
+  place: PointPlaceDip | null;
   picks: PointPick[];
 }
 
 export interface PointBarBridge {
   onBots(cb: (snapshot: AmbientSnapshot) => void): () => void;
   onState(cb: (state: PointState) => void): () => void;
-  /** A click picked nothing. */
   onShake(cb: () => void): () => void;
   ready(): void;
-  drawn(): void;
+  placeDrawn(): void;
   pointer(isOnShape: boolean): void;
   bot(botId: string): void;
   held(keys: { adds: boolean; away: boolean }): void;
