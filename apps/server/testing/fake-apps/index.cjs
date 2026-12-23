@@ -9,7 +9,7 @@ const propsOf = (fields) => Object.fromEntries(fields.map((field) => {
 }));
 
 async function ask(auth, method, path, body) {
-  const response = await fetch(auth.props.address + path, { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
+  const response = await fetch(auth.props.address + path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${auth.props.address}` }, body: body && JSON.stringify(body) });
   const said = await response.json();
   if (!response.ok) throw Object.assign(new Error(said.error), { response: { status: response.status, body: said } });
   return said;

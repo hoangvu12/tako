@@ -57,6 +57,16 @@ export type DoorAnswer =
   | { ok: true; call: AppCall; output: unknown; files: AppFile[] }
   | { ok: false; text: string; waits?: true; app?: AppListing; reconnect?: { account?: ConnectedAccount } };
 
+export interface AppRead {
+  botId: string;
+  app: string;
+  account: string;
+  action: string;
+  input?: unknown;
+  get?: string;
+  signal?: AbortSignal;
+}
+
 export type AppMailOutcome =
   | { outcome: "sent"; messageId?: string; refused?: string[] }
   | { outcome: "failed"; reason: string }
@@ -68,9 +78,11 @@ class Changed extends Error {}
 
 export class AppReadError extends Error {
   readonly why: "refused" | "home-offline" | "signed-out" | "failed";
-  constructor(why: AppReadError["why"], message: string) {
+  readonly status?: number;
+  constructor(why: AppReadError["why"], message: string, status?: number) {
     super(message);
     this.why = why;
+    this.status = status;
     this.name = "AppReadError";
   }
 }
@@ -122,9 +134,9 @@ export function createAppDoor(deps: AppDoorDeps) {
     return limitOn(bot, call, app) ?? { bot, app };
   }
 
-  async function start({ botId, threadId }: { botId: string; threadId?: string }, call: AppCall, files: AppFile[], recheck?: () => void): Promise<AppRunResult & { reconnect?: true }> {
+  async function start({ botId, threadId }: { botId: string; threadId?: string }, call: AppCall, files: AppFile[], recheck?: () => void, { get, signal }: Pick<AppRead, "get" | "signal"> = {}): Promise<AppRunResult & { reconnect?: true }> {
     const { id: app, action, account, connectedAt, version } = call.app;
-    const input = (call.arguments ?? {}) as Record<string, unknown>;
+    const work = get === undefined ? { action, input: (call.arguments ?? {}) as Record<string, unknown> } : getting(app, get);
     const attempt = async (refused?: AppAccess) => {
       const { access, connectedAt: since } = await accounts.access(app, account, refused ? { refused } : undefined);
       if (since !== connectedAt) throw new Changed("another sign-in took this account's place");
@@ -141,7 +153,7 @@ export function createAppDoor(deps: AppDoorDeps) {
           throw stopped;
         }
       };
-      const result = await actions.run({ app, action, access, input, files, beforeStart })
+      const result = await actions.run({ app, ...work, access, files, signal, beforeStart })
         .catch((error: unknown): AppRunResult => ({ ok: false, why: begun ? "unknown" : "not-started", message: (error as Error).message }));
       if (stopped) throw stopped;
       return { access, result };
@@ -279,21 +291,27 @@ export function createAppDoor(deps: AppDoorDeps) {
     }
   }
 
+  function getting(app: string, path: string): { action: string; input: Record<string, unknown> } {
+    const raw = actions.actions(app).find((action) => action.raw);
+    if (!raw) throw new Refused("This app can't be read by path.");
+    return { action: raw.name, input: { method: "GET", path } };
+  }
+
   async function withAccountNow({ app: target, arguments: input }: ConnectorCall): Promise<AppCall | null> {
     const app = target && listingOf(target.id), action = target && actionOf(target.id, target.action);
     const account = (await accounts.list()).find((one) => one.id === target?.account && one.app === app?.id);
     return app && action && account ? callOf(app, action, isRecord(input) ? input : {}, account) : null;
   }
 
-  async function runRead({ botId, app: appId, account: accountId, action: name, input }: { botId: string; app: string; account: string; action: string; input: unknown }): Promise<unknown> {
+  async function runRead({ botId, app: appId, account: accountId, action: name, input, get, signal }: AppRead): Promise<unknown> {
     const app = listingOf(appId), action = actionOf(appId, name);
     if (!app || !action || action.effect !== "read" || action.raw) throw new AppReadError("refused", "Only an app's own reading actions run here.");
     try {
       const account = (await accounts.list()).find((one) => one.id === accountId && one.app === appId);
       if (!account || account.needsReconnect) throw new AppAccountError(account ? "needs-reconnect" : "gone");
-      const result = await start({ botId }, callOf(app, action, isRecord(input) ? input : {}, account), []);
+      const result = await start({ botId }, callOf(app, action, isRecord(input) ? input : {}, account), [], undefined, { get, signal });
       if (result.ok) return result.output;
-      throw new AppReadError(result.why === "signed-out" ? "signed-out" : "failed", result.message);
+      throw new AppReadError(result.why === "signed-out" ? "signed-out" : "failed", result.message, result.status);
     } catch (error) {
       if (error instanceof AppReadError) throw error;
       const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : error instanceof Refused || error instanceof Changed ? "refused" : "failed";
@@ -323,7 +341,12 @@ export function createAppDoor(deps: AppDoorDeps) {
     };
   }
 
-  return { run, runAppMail, runRead, withAccountNow, choices, open, listingOf, actionOf };
+  function mayRead(botId: string, appId: string, actionName: string): boolean {
+    const bot = deps.bot(botId), app = listingOf(appId), action = actionOf(appId, actionName);
+    return Boolean(bot && app && action?.effect === "read" && open(bot, app)(action));
+  }
+
+  return { run, runAppMail, runRead, mayRead, withAccountNow, choices, open, listingOf, actionOf };
 }
 
 export type AppDoor = ReturnType<typeof createAppDoor>;

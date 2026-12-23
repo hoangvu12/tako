@@ -4,13 +4,11 @@ import { z } from "zod";
 
 import type { NeedsYouItem } from "../../../packages/shared/today.ts";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
-import { connectorAccessDecision } from "../../../packages/shared/connector-scopes.ts";
 import type { Notification } from "../../../packages/shared/notification.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { AppConfig } from "../config.ts";
-import { createConnectedReads, READ_APPS, type ReadApp } from "../connected-reads.ts";
-import { evaluateConnectorTools } from "../connector-verdict.ts";
+import type { ConnectedReads, ReadSession } from "../connected-reads.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import type { ProviderAdapter } from "../contracts.ts";
 import { createReadAndDraft } from "../read-and-draft.ts";
@@ -34,7 +32,6 @@ export { WATCH_INSTRUCTIONS, WATCH_NAME } from "./default-watch.ts";
 export const WATCH_FILE = "watch.json";
 /** The engines whose every tool use outside a run's allowlist reaches dusk bot's answerer and is refused there. */
 const FENCED_ENGINES = new Set(["claudeAgent"]);
-const READ_SLUG: Record<ReadApp, string> = { gmail: "GMAIL_FETCH_EMAILS", googlecalendar: "GOOGLECALENDAR_EVENTS_LIST" };
 const ACTIVE = new Set(["queued", "running", "waiting"]);
 const MAX_HANDED = 50;
 const watchSchema = z.object({
@@ -58,11 +55,7 @@ type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
 export interface ProactiveDeps {
   store: Store;
   cfg: AppConfig;
-  composio: {
-    configured(cfg: AppConfig): boolean;
-    connectedServices(cfg: AppConfig): Promise<Record<string, { connected: boolean }>>;
-    relayMcp(cfg: AppConfig, payload: never, transportSessionId?: string, beforeSend?: () => void, signal?: AbortSignal): Promise<{ status: number; bytes: Uint8Array; transportSessionId?: string }>;
-  };
+  reads: ConnectedReads;
   registry: { get(instanceId: string): { driverKind: string; adapter: ProviderAdapter } | null | undefined };
   dataDir: string;
   /** This computer's bots moved to My Cloud: nothing here is changed. */
@@ -86,29 +79,14 @@ export interface ProactiveDeps {
 }
 
 export function createProactive(deps: ProactiveDeps) {
-  const { store, cfg, composio } = deps;
-  const reads = createConnectedReads({
-    connected: async () => {
-      if (!composio.configured(cfg)) return null;
-      const services = await composio.connectedServices(cfg);
-      return Object.fromEntries(READ_APPS.map((app) => [app, services[app]?.connected === true])) as Record<ReadApp, boolean>;
-    },
-    relay: (payload, session, signal) => composio.relayMcp(cfg, payload as never, session, undefined, signal),
-  });
-
-  /** Connected apps are on for this bot, and its own app switches and tool grants let it read this app. */
-  function mayRead(botId: string, app: ReadApp): boolean {
-    const bot = store.bot(botId);
-    if (!bot || bot.composio === false || !composio.configured(cfg)) return false;
-    const slug = READ_SLUG[app];
-    return connectorAccessDecision(bot.connectorScopes, [{ slug }], [...READ_APPS]).ok && evaluateConnectorTools([slug], bot.connectorTools, [...READ_APPS]).allowed;
-  }
+  const { store, cfg, reads } = deps;
   const fenced = (botId: string): boolean => {
     const bot = store.bot(botId);
     return Boolean(bot && FENCED_ENGINES.has(deps.registry.get(bot.modelSelection.instanceId)?.driverKind ?? ""));
   };
   const runs = (): RoutineRun[] => [...(deps.routines()?.listRuns() ?? [])].reverse();
   const owner = () => proactiveOwner(store);
+  const ownerReads = async (): Promise<ReadSession | null> => { const bot = owner(); return bot ? reads.open(bot.id) : null; };
   const prefs = createProactivePrefs({
     owner: () => { const bot = owner(); return bot && bot.memoryEnabled !== false ? bot : null; },
     read: (botId) => readMemoryTopic(botId, PROACTIVE_TOPIC),
@@ -137,8 +115,7 @@ export function createProactive(deps: ProactiveDeps) {
     needsYou: deps.needsYou, engineName: deps.engineName, hostTimeZone: deps.hostTimeZone, language: () => cfg.language,
     notify: (bot, threadId, detail) => deps.notify(briefNotification(bot, threadId, detail)),
     quietNow: () => isQuiet(prefs.get().quiet, localMinute(Date.now(), brief.timeZone())),
-    session: () => (composio.configured(cfg) ? reads.session() : null),
-    address: () => checks.address(),
+    session: ownerReads,
     failRun: (runId, why) => deps.routines()?.rejectResult(runId, why),
     keep: (key) => checks.commit(key),
     items: (key) => checks.items(key),
@@ -151,7 +128,7 @@ export function createProactive(deps: ProactiveDeps) {
     settled: () => deciderEnabled(cfg) || cfg.decider?.enabled === false || cfg.decider?.provider === "off",
   });
   const checks = createRoutineChecks({
-    dataDir: deps.dataDir, reads, mayRead, fenced, runs, timeZone: brief.timeZone, dismissedFrom: brief.dismissedFrom,
+    dataDir: deps.dataDir, reads, fenced, runs, timeZone: brief.timeZone, dismissedFrom: brief.dismissedFrom,
     report: async (found) => {
       await brief.report(found);
       if (found.gmail) suggestion.consider({ gmailConnected: found.gmail.connected, ...(found.gmail.address ? { inbox: found.gmail.address } : {}) });
@@ -234,31 +211,39 @@ export function createProactive(deps: ProactiveDeps) {
     return routine;
   }
 
-  /** The proactive bot's "Keep an eye on my day", on by default once connected apps are there to read: made once, and
-   * never again after the person pauses or deletes it. Not now on the card that asked before it was on by default is
-   * kept: no watch. A card still unanswered is marked on. Asked at start and every minute, since a Cloud's access arrives
-   * later, and a Dusk can arrive after the routine was made. Returns the routine made now. */
-  function ensureWatch(): string | null {
-    const manager = deps.routines();
-    const bot = owner();
-    if (deps.frozen?.() || !manager || !bot) return null;
-    try {
-      handOver(manager, bot);
-    } catch (error) {
-      console.warn(`watch: not handed over yet: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
-    for (const routine of manager.listRoutines()) {
-      const prompt = isWatch(routine) && routine.name === WATCH_NAME ? upgradedWatchPrompt(routine.prompt) : null;
-      if (prompt) manager.update(routine.id, { prompt });
-    }
+  async function ensureWatch(): Promise<string | null> {
+    if (!handedOver() || watchMadeOrDeclined() || !(await reads.anyConnected().catch(() => false))) return null;
+    const manager = deps.routines(), bot = owner();
+    if (deps.frozen?.() || !manager || !bot || watchMadeOrDeclined()) return null;
     const kept = watchRecord();
-    if (!composio.configured(cfg) || kept.createdAt || kept.notNowAt) return null;
     const made = manager.listRoutines().some((routine) => routine.botId === bot.id && isWatch(routine));
     const routine = makeWatch(manager, bot, kept);
     const card = kept.offered && store.messagesFor(kept.offered.threadId).find((one) => one.id === kept.offered!.messageId);
     if (card && card.setupSuggestion?.kind === "watch" && !card.setupSuggestion.answer) store.patchMessage(kept.offered!.threadId, card.id, { setupSuggestion: { kind: "watch", answer: "on" } });
     return made ? null : routine.id;
+  }
+
+  const watchMadeOrDeclined = (): boolean => Boolean(watchRecord().createdAt || watchRecord().notNowAt);
+
+  function handedOver(): boolean {
+    const manager = deps.routines();
+    const bot = owner();
+    if (deps.frozen?.() || !manager || !bot) return false;
+    try {
+      handOver(manager, bot);
+    } catch (error) {
+      console.warn(`watch: not handed over yet: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+    upgradePrompts(manager);
+    return true;
+  }
+
+  function upgradePrompts(manager: RoutineManager): void {
+    for (const routine of manager.listRoutines()) {
+      const prompt = isWatch(routine) && routine.name === WATCH_NAME ? upgradedWatchPrompt(routine.prompt) : null;
+      if (prompt) manager.update(routine.id, { prompt });
+    }
   }
 
   /** Turn it on or Not now on a suggestion card posted before the watch was on by default: only the owner or an admin,
@@ -286,7 +271,7 @@ export function createProactive(deps: ProactiveDeps) {
 
   let timer: ReturnType<typeof setInterval> | null = null;
   return {
-    checks: routineChecks, fence, brief, prefs, commitments,
+    checks: routineChecks, fence, brief, prefs, commitments, ownerReads,
     /** Only the owner dreams, and only while its brief is on: at most one model call a night, with no switch of its own. */
     dreamer: (): string | undefined => (watching() ? owner()?.id : undefined),
     /** Not now on the add-a-key suggestion; the inbox connected now is remembered with it. */
@@ -302,7 +287,7 @@ export function createProactive(deps: ProactiveDeps) {
       if (timer) return;
       timer = setInterval(() => {
         brief.tick();
-        try { ensureWatch(); } catch (error) { console.warn("watch: not made yet", error); }
+        ensureWatch().catch((error: unknown) => console.warn("watch: not made yet", error));
       }, 60_000);
       timer.unref?.();
     },

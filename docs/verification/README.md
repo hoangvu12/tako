@@ -135,10 +135,6 @@ The [X card fixture](x-connector.md) checks the Apps page's X card: the
 person's own treg key saved, tested and removed, against a loopback stand-in
 for treg.
 
-The [Connected Apps OAuth fixture](connected-apps-oauth.md) checks blocked-popup
-recovery, safe authorization links and abandoned-account retries through real
-renderer components and isolated HTTP routes.
-
 The [desktop server connection smoke](desktop-server-connection.md) mounts the
 real Settings connection component in disposable Electron windows.
 

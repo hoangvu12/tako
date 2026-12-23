@@ -10,7 +10,7 @@ import type { NeedsYouItem } from "../../../packages/shared/today.ts";
 import type { WidgetAction } from "../../../packages/shared/widget.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { createAgentCard } from "../chat-widgets.ts";
-import type { CalendarEvent, EmailHeader, ReadSession } from "../connected-reads.ts";
+import { READ_APP_NAMES, type CalendarEvent, type EmailHeader, type ReadSession } from "../connected-reads.ts";
 import { recordsBlock, clean } from "../records-block.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { RoutineRun } from "../routines.ts";
@@ -21,7 +21,7 @@ import { clockTime, DISMISS_ACTION, DRAFT_ACTION, prepCard, reminderCard, type B
 import { briefMessage, type BriefEmail, type BriefFacts, type BriefRow, type BuiltMessage, type NeedRow } from "./brief-message.ts";
 import { briefWords, type BriefWords } from "./brief-words.ts";
 import { proactiveOwner } from "./proactive-owner.ts";
-import type { CheckReport } from "./routine-checks.ts";
+import type { AppTrouble, CheckReport } from "./routine-checks.ts";
 import { clip, oneLine } from "./text-clip.ts";
 
 const MINUTE = 60_000;
@@ -75,9 +75,7 @@ export interface BriefDeps {
   /** The server's configured language, for a brief no app has opened with a language yet. */
   language(): string | undefined;
   /** Reads for the brief's own follow-ups: an email's sender and subject after a restart, a reply already sent. */
-  session(): ReadSession | null;
-  /** The person's own Gmail address, once a check has read it. */
-  address(): string | undefined;
+  session(): Promise<ReadSession | null>;
   /** The run's answer was unreadable: it fails like any run, and its items go back. */
   failRun(runId: string, why: string): void;
   /** The run's answer was read: its items are settled. */
@@ -212,6 +210,13 @@ export function createBrief(deps: BriefDeps) {
     });
   }
 
+  function troubleRow({ app, why }: AppTrouble, w: BriefWords): NeedRow {
+    const name = READ_APP_NAMES[app];
+    if (why === "home-offline") return { key: "trouble:home", text: w.homeOffline, note: w.homeOfflineNote };
+    const note = { "signed-out": w.reconnect(name), "pick-account": w.pickAccount(name), failed: w.tryAgainSoon }[why];
+    return { key: `trouble:${app}`, text: w.couldNotRead(name), note };
+  }
+
   function facts(chiefBot: BotRecord): BriefFacts {
     const at = now(), zone = timeZone(), day = today(), language = state.language ?? deps.language(), w = briefWords(language);
     const { needs: failed, done } = routineRows(dayStart(), w);
@@ -220,10 +225,7 @@ export function createBrief(deps: BriefDeps) {
       text: w.overlap(oneLine(first.title, 52), oneLine(second.title, 52)),
       note: w.both(clockTime(first.start, zone, language), clockTime(second.start, zone, language)),
     }));
-    const troubleRows: NeedRow[] = (trouble ?? []).map((one) => {
-      const app = one.app === "gmail" ? "Gmail" : "Google Calendar";
-      return { key: `trouble:${one.app}`, text: w.couldNotRead(app), note: one.signedOut ? w.reconnect(app) : w.tryAgainSoon };
-    });
+    const troubleRows = [...new Map((trouble ?? []).map((one) => troubleRow(one, w)).map((row) => [row.key, row])).values()];
     const unfencedRows: NeedRow[] = !unfenced ? []
       : helpersSort
         ? [{ key: "unfenced:meetings", text: w.unpreparedMeetings, note: w.unpreparedNote(chiefBot.name) }]
@@ -251,11 +253,16 @@ export function createBrief(deps: BriefDeps) {
     ...built.emails.map((email) => `email:${email.messageId}`),
   ];
 
+  async function readableMail(): Promise<ReadSession | null> {
+    const session = await deps.session();
+    return session?.apps.gmail === "ready" ? session : null;
+  }
+
   /** Headers of the rows this process has not seen, read back from Gmail by id. */
   async function rereadHeaders(): Promise<void> {
     const missing = liveImportant(now()).filter((row) => !headers.has(row.messageId));
     if (!missing.length) return;
-    const session = deps.session();
+    const session = await readableMail();
     if (!session) return;
     for (const row of missing.slice(0, 12)) {
       try {
@@ -365,22 +372,24 @@ export function createBrief(deps: BriefDeps) {
     const picked = found.picked ?? [];
     for (const pick of picked) keepImportant(pick.email, pick.why, pick.needsReply, found.at);
     if (picked.length) save();
-    await followUpReplies(found.session);
+    await followUpReplies();
     if (picked.length) await render({ create: true, notify: true });
     else if (state.lastActiveAt !== undefined) await render({ create: false, notify: true });
   }
 
   /** An email waiting on a reply leaves the brief once the person has replied in its thread. */
-  async function followUpReplies(session: ReadSession | undefined): Promise<void> {
-    const address = deps.address();
+  async function followUpReplies(): Promise<void> {
     const open = liveImportant(now()).filter((row) => row.needsReply);
-    if (!session || !address || !open.length) return;
-    for (const row of open.slice(0, 10)) {
-      try {
-        if (answered({ at: row.at }, await session.thread(row.threadId), address)) state.important = state.important.filter((one) => one.messageId !== row.messageId);
-      } catch {
-        return;
+    const session = open.length ? await readableMail() : null;
+    if (!session) return;
+    try {
+      const address = await session.address();
+      for (const row of open.slice(0, 10)) {
+        const thread = await session.thread(row.threadId);
+        if (thread && answered({ at: row.at }, thread, address)) state.important = state.important.filter((one) => one.messageId !== row.messageId);
       }
+    } catch (error) {
+      console.warn(`brief: could not look for replies: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
