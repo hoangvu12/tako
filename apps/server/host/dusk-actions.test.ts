@@ -34,7 +34,6 @@ describe("tako_action after the bot read a page", () => {
     ["bot.create-on-device", { onDevice: "d2", name: "Writer", soul: "Be brief." }],
     ["skill.import", { id: "b2", source: "owner/repo" }],
     ["skill.add-text", { id: "b2", text: SKILL }],
-    ["skill.set-enabled", { id: "b2", name: "blog-writer", enabled: true }],
     ["library.import", { text: SKILL }],
     ["library.set", { name: "blog-writer", enabled: true }],
     ["library.set", { name: "blog-writer", everyBot: true }],
@@ -53,7 +52,6 @@ describe("tako_action after the bot read a page", () => {
 
   it.each([
     ["bot.create", { name: "Writer" }],
-    ["skill.set-enabled", { id: "b2", name: "blog-writer", enabled: false }],
     ["library.set", { name: "blog-writer", enabled: false }],
     ["bot.set-color", { id: "b2", color: "teal" }],
     ["config.set-new-bot-defaults", { defaultModelSelection: { instanceId: "claude", model: "m1" } }],
