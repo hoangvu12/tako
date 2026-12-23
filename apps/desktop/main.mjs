@@ -2625,6 +2625,7 @@ app.on("before-quit", (e) => {
   ]);
   const cleanup = Promise.all([
     ownedHelperCleanup,
+    app.isReady() && session.defaultSession.cookies.flushStore().catch((error) => slog(`sign-ins not saved before quitting: ${error?.message ?? error}`)),
     stoppingServer.then((stopped) => {
       if (!stopped) slog("server child did not stop before desktop exit; retaining the data-directory lease");
     }),
