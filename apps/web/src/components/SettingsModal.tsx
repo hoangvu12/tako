@@ -30,7 +30,7 @@ import type { LocaleKey } from "@/locales";
 import { VaultNewItem } from "./LoginsSettings";
 import { VoiceInputSettings } from "./VoiceInputSettings";
 import { StoragePane } from "./storage/StoragePane";
-import { BotsPane, chooseBotsScope, scopeOf, targetPage } from "./SettingsBots";
+import { BotsPane, targetPage } from "./SettingsBots";
 import { BOT_SHARING_ENABLED } from "../../../../packages/shared/bot-sharing";
 import { hasSharedPeople } from "./bot-access/access";
 import { prefetchProviders } from "@/lib/model-providers";
@@ -130,7 +130,11 @@ export function SettingsModal() {
   // on every click. The next request from outside (a link, a menu) wins again.
   const [localNav, setLocalNav] = useState<{ request: number; section: AppSettingsSection } | null>(null);
   const requested = localNav && localNav.request === state.appSettingsRequest ? localNav.section : state.appSettingsSection;
-  const at = settingsLocation(has(requested) ? requested : remoteActive && requested === "remote" ? "companion" : "general");
+  const botTarget = useBotTarget();
+  const [botId, setBotId] = useState(botTarget?.id);
+  const bot = state.bots.find((entry) => entry.id === (botTarget?.id ?? botId));
+  const shows = (id: AppSettingsSection) => has(id) && (id !== "bots" || bot !== undefined);
+  const at = settingsLocation(shows(requested) ? requested : remoteActive && requested === "remote" ? "companion" : "general");
   const pane = panes.some((entry) => entry.id === at.pane) ? at.pane : "general";
   // the Bots pane has no rail row of its own, but a bot's page opened from its panel shows it, selected, so the rail
   // still says where the sheet is
@@ -149,12 +153,7 @@ export function SettingsModal() {
 
   // a pane's own pages (and Advanced features' pages) slide in over its list with Grok's wipe; another pane swaps at once
   const paneKey = `${pane}:${page ?? ""}`;
-  const botTarget = useBotTarget();
-  const botPages = (): SubPage[] => {
-    const bot = botTarget ? state.bots.find((entry) => entry.id === botTarget.id) : undefined;
-    const top = targetPage(botTarget, bot);
-    return top ? [top] : [];
-  };
+  const botPages = (): SubPage[] => botTarget && bot ? [targetPage(botTarget, bot)] : [];
   const linkedPage = (section: AppSettingsSection): SubPage[] => {
     if (section === "bots") return botPages();
     const target = SECTION_PAGES[section];
@@ -175,11 +174,10 @@ export function SettingsModal() {
     setSub({ key: paneKey, stack: linkedPage(requested) });
     setPhoneList(false);
   }
-  // a bot asked for from its panel: the Bots pane on it, at its row's page
   const [seenBot, setSeenBot] = useState(0);
   if (botTarget && botTarget.nonce !== seenBot) {
     setSeenBot(botTarget.nonce);
-    chooseBotsScope(scopeOf(botTarget));
+    setBotId(botTarget.id);
     if (pane === "bots") setSub({ key: paneKey, stack: botPages() });
   }
   useEffect(() => {
@@ -263,7 +261,7 @@ export function SettingsModal() {
       case "permissions": return <PermissionsPane has={has} />;
       case "vault": return <VaultPane />;
       case "models": return <ModelsPane has={has} disclose={disclose} connections={<AdminOnly><KeysPage /></AdminOnly>} />;
-      case "bots": return <BotsPane />;
+      case "bots": return bot && <BotsPane bot={bot} onDone={close} />;
       case "usage": return <UsagePane has={has} />;
       case "storage": return <StoragePane />;
       case "updates": return <UpdatesPane />;
@@ -284,7 +282,6 @@ export function SettingsModal() {
       open: (id: string, title: string) => setSub({ key: paneKey, stack: [...pages, { id, title }] }),
       back: () => setSub({ key: paneKey, stack: pages.slice(0, -1) }),
     };
-    // a bot's page opened from its panel goes back to the panel, not to a second list of the bot's settings
     const onBack = top && pane === "bots" && pages.length === 1 ? close : top ? nav.back : at ? () => go("advanced") : phone ? () => setPhoneList(true) : undefined;
     return (
       <>

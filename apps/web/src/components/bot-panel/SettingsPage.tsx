@@ -4,7 +4,6 @@ import { automaticBackupList } from "@/lib/automatic-backups";
 import { t } from "@/lib/i18n";
 import { shortPath } from "@/lib/short-path";
 import { useStore, type Bot } from "@/state/store";
-import { useTeamName } from "../bot-access/ShareBotButton";
 import { BotApiCard } from "../bot-settings/BotApiCard";
 import { useManagedSkills } from "../bot-settings/SkillsSection";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
@@ -43,14 +42,12 @@ export function SettingsPage({ bot, onOpen, more }: {
   const memoryLine = useMemoryLine(bot);
   const { currentLabel } = usePlaceChoices(bot);
   const clearThreads = useDeleteAllThreads(true);
-  const team = useTeamName();
   const open = (page: SheetPage) => () => onOpen?.(page);
 
   const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
   const backupChain = bot.fallback ?? automaticBackupList(bot, state.instances, MAX_BACKUPS);
   const backups = backupChain.length === 0 ? t("botPanel.none")
     : bot.fallback ? t("botPanel.backups.count", { count: backupChain.length }) : t("botPanel.backupModel.automatic");
-  const engineCoordinates = state.instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId)?.capabilities?.agentsMcp;
   const editable = bot.yourAccess !== "view";
 
   return (
@@ -73,16 +70,6 @@ export function SettingsPage({ bot, onOpen, more }: {
 
         {editable && (
           <Card label={t("botPanel.section.actions")} anchor="actions">
-            {!team && (
-              <NavRow
-                data-panel-row="chief"
-                drill={false}
-                title={bot.chiefOfStaff ? t("botPanel.ui.sidebarBotRemoveChief") : t("botPanel.ui.sidebarBotMakeChief")}
-                disabled={!bot.chiefOfStaff && engineCoordinates !== true}
-                tooltip={!bot.chiefOfStaff && engineCoordinates !== true ? t("botPanel.ui.sidebarBotChiefNeedsEngine") : undefined}
-                onClick={() => dispatch({ type: "updateBot", botId: bot.id, patch: { chiefOfStaff: !bot.chiefOfStaff } })}
-              />
-            )}
             <NavRow data-panel-row="duplicate" drill={false} title={t("botPanel.actions.duplicate")} onClick={() => dispatch({ type: "duplicateBot", botId: bot.id })} />
             <NavRow data-panel-row="delete-all" drill={false} danger title={t("botPanel.ui.taskDeleteAllConversations")} onClick={() => clearThreads.ask(bot.id)} />
           </Card>

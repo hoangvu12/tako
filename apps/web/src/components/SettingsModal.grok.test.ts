@@ -163,9 +163,11 @@ describe("Settings, drawn as Grok Bot's", () => {
 
   it("keeps how sending works on General, and who you are only on the account row", () => {
     expect(open("general")).toContain("Sending while a bot works");
-    const bots = open("bots");
-    expect(bots).not.toContain("Sending while a bot works");
-    expect(bots).not.toContain('data-settings-block="profile"');
+    expect(open("general")).not.toContain('data-settings-block="profile"');
+  });
+
+  it("lands on General when it is asked for a bot's settings with no bot", () => {
+    expect(current(open("bots"))).toBe("general");
   });
 
   it("hides Phone only in a build that hides the phone app, and a link to the phone then lands on General", () => {

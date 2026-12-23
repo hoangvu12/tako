@@ -1264,7 +1264,6 @@
   "model.simple.apiKey": "Khóa API",
   "model.simple.noModels": "Chưa có mô hình nào để hiển thị.",
   "model.simple.signInForOwn": "Đăng nhập để dùng các mô hình riêng của {name}",
-  "model.simple.reasoning": "Suy luận",
   "model.setupRequired": "Cần thiết lập",
   "model.signInRequired": "Cần đăng nhập",
   "model.ready": "Sẵn sàng",

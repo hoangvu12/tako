@@ -1264,7 +1264,6 @@
   "model.simple.apiKey": "API anahtarı",
   "model.simple.noModels": "Burada gösterilecek henüz bir model yok.",
   "model.simple.signInForOwn": "{name} sağlayıcısının kendi modelleri için oturum açın",
-  "model.simple.reasoning": "Akıl yürütme",
   "model.setupRequired": "Kurulum gerekiyor",
   "model.signInRequired": "Oturum açma gerekiyor",
   "model.ready": "Hazır",
