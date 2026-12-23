@@ -8,6 +8,6 @@ export function useOpenDm(): (dm: { botId: string; withBotId: string; at?: { job
   const openHelper = useOpenHelper();
   return useCallback(({ botId, withBotId }) => {
     const dm = botDms(state.bots, botId).find(({ withBot }) => withBot.botId === withBotId);
-    if (dm) openHelper({ ...dm.halves[0]!, name: dm.withBot.name });
+    if (dm) openHelper({ botId: dm.threads[0]!.botId, threadId: dm.threads[0]!.threadId, name: dm.withBot.name });
   }, [state.bots, openHelper]);
 }

@@ -158,7 +158,7 @@ it("carries a bot with something in every field of its record, its chats and its
   await ok(laptopC, "POST", "skills-library", { text: "---\nname: digging\ndescription: How to dig.\n---\n\n# Digging\n\nDig.\n" });
   await ok(laptopC, "PATCH", "skills-library/digging", { enabled: true });
   await laptopC.stop();
-  writeFileSync(join(laptopC.dataDir, "bots.json"), JSON.stringify(botsOnDisk(laptopC).map((one) => one.id === bot.id ? { ...one, ...record, threadId: "chat-everything", tasks: [chats[0]!, ...one.tasks!.map((task) => ({ ...task, title: "First chat" })), chats[1]!, chats[2]!] } : one)));
+  writeFileSync(join(laptopC.dataDir, "bots.json"), JSON.stringify(botsOnDisk(laptopC).map((one) => one.id === bot.id ? { ...one, ...record, tasks: [chats[0]!, ...one.tasks!.map((task) => ({ ...task, title: "First chat" })), chats[1]!, chats[2]!] } : one)));
   const db = new DatabaseSync(join(laptopC.dataDir, "messages.db"));
   for (const row of messagesWithEverything(picture, file, friend.id))
     db.prepare("INSERT INTO messages (thread_id, id, at, role, kind, text, json) VALUES (?, ?, ?, ?, ?, ?, ?)").run("chat-everything", row.id, row.at, row.role, row.kind, row.text ?? null, JSON.stringify(row));
