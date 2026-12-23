@@ -25,5 +25,4 @@ export function useDevices(askEveryMs = 3_000): DevicesView | null {
 
 export const showsItsScreen = (device: WireDevice): boolean => !device.self && device.platform === "win32";
 
-/** The video goes to the device this app's own server runs on, so only that device's window can play it. */
 export const canWatchScreens = (): boolean => Boolean(window.duskDesktop) && !window.duskDesktop?.remoteClient?.active;

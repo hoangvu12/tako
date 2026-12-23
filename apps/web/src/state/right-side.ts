@@ -65,12 +65,11 @@ export function frontId(side: RightSide, chatId: string): string {
 }
 export const frontTab = (side: RightSide, chatId: string): SideTab | undefined => openTabs(side, chatId).find((tab) => tabId(tab) === frontId(side, chatId));
 
-/** The tab that shows the place a bot works in: a computer of its own, or else its browser. */
 export function placeTab({ bots, config }: Pick<AppState, "bots" | "config">, botId: string): SideTab | null {
   const bot = bots.find((one) => one.id === botId);
   if (!bot) return null;
   if (hasOwnComputer(bot, config)) return { kind: "computer", botId, wake: true };
-  return builtInBrowserEnabled(config) && bot.browser !== false ? { kind: "browser", botId, threadId: bot.threadId } : null;
+  return builtInBrowserEnabled(config) && bot.browser !== false ? { kind: "browser", botId } : null;
 }
 
 export function sideExpanded(side: RightSide, chatId: string): boolean {

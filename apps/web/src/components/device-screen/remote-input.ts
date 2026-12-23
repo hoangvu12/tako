@@ -1,4 +1,4 @@
-import { takeKeys } from "@/lib/keys-elsewhere";
+import { captureKeys } from "@/lib/keys-elsewhere";
 import type { ScreenInput } from "../../../../../packages/shared/screens";
 
 type Position = [x: number, y: number];
@@ -128,7 +128,7 @@ export function sendInput({ picture, typingField, send }: { picture: HTMLVideoEl
     }
     press(keyCode(event), false);
   };
-  signal.addEventListener("abort", takeKeys(typingField, (event) => (event.type === "keydown" ? keyDown : keyUp)(event)));
+  signal.addEventListener("abort", captureKeys(typingField, (event) => (event.type === "keydown" ? keyDown : keyUp)(event)));
 
   typingField.focus({ preventScroll: true });
   return () => {

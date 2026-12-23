@@ -27,7 +27,6 @@ export function ownsCloudDesktop(bot: Pick<Bot, "computer" | "vpsAlias">, config
   return bot.computer === "cloud" && (config?.vps?.configured === true || Boolean(bot.vpsAlias));
 }
 
-/** A cloud or virtual machine that is this bot's, chosen for it or used in the conversation it shows now. */
 export function hasOwnComputer(bot: Pick<Bot, "computer" | "vpsAlias" | "threadId" | "tasks">, config: Parameters<typeof ownsCloudDesktop>[1]): boolean {
   const usedNow = bot.tasks?.find((task) => task.threadId === bot.threadId)?.surface;
   return [bot.computer, usedNow].some((place) => place === "vm" || (place === "cloud" && ownsCloudDesktop({ ...bot, computer: place }, config)));

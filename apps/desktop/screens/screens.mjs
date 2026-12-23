@@ -23,7 +23,7 @@ function createScreens({ prefs, log }) {
   let encodersListed = null;
   let current = null;
   let revoked = new AbortController();
-  let lettingGo = Promise.resolve();
+  let previousReleased = Promise.resolve();
   const stoppedBeforeTheyCame = new Set();
 
   // Electron 43 on Windows blocks the whole app here, for 3.4 s on one computer, so the answer is kept until the displays change.
@@ -64,7 +64,7 @@ function createScreens({ prefs, log }) {
     function stopControl() {
       controlWanted = false;
       if (!control) return;
-      lettingGo = control.letGo;
+      previousReleased = control.everythingReleased;
       control.stop();
       control = null;
       controlled = false;
@@ -72,7 +72,7 @@ function createScreens({ prefs, log }) {
     }
     async function takeControl() {
       controlWanted = true;
-      await lettingGo;
+      await previousReleased;
       if (!controlWanted || control || watch.ended) return;
       const own = control = startControl({
         page: page.webContents,

@@ -228,7 +228,7 @@ export function FolderPage({ bot }: PageContext) {
 
 export function BrowserPage({ bot, derived }: PageContext) {
   const { state, dispatch } = useStore();
-  return <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => dispatch(state.rightSide ? { type: "openTab", tab: { kind: "browser", botId: bot.id, threadId: bot.threadId } } : { type: "toggleComputer", open: true })} />;
+  return <BrowserLogins bot={bot} browserEnabled={derived.browserEnabled} onOpenBrowser={() => dispatch(state.rightSide ? { type: "openTab", tab: { kind: "browser", botId: bot.id } } : { type: "toggleComputer", open: true })} />;
 }
 
 export function PageBody({ page, onOpen, editingInstructions: _editing, onEditInstructions: _onEdit, ...context }: PageContext & {

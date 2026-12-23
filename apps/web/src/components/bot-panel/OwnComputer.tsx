@@ -14,10 +14,7 @@ import "./computer-tab.css";
 
 const ComputerPanel = lazy(() => import("../ComputerPanel").then((module) => ({ default: module.ComputerPanel })));
 
-/** Whether the element is in view; the live screen pauses while the panel is scrolled away or covered by layout. `leaveMs`:
- * how long it must stay out of view before it counts as gone, so a sheet's spring or a tab's slide that carries it past
- * the edge for a moment never drops and reconnects the stream. */
-export function useOnScreen(element: HTMLElement | null, leaveMs = 0) {
+export function useOnScreen(element: HTMLElement | null, goneAfterMs = 0) {
   const [onScreen, setOnScreen] = useState(true);
   const last = useRef(true);
   useEffect(() => {
@@ -27,18 +24,17 @@ export function useOnScreen(element: HTMLElement | null, leaveMs = 0) {
       const next = Boolean(entry?.isIntersecting);
       clearTimeout(leaving);
       if (next === last.current) return;
-      if (next || leaveMs === 0) setOnScreen((last.current = next));
-      else leaving = setTimeout(() => setOnScreen((last.current = false)), leaveMs);
+      if (next || goneAfterMs === 0) setOnScreen((last.current = next));
+      else leaving = setTimeout(() => setOnScreen((last.current = false)), goneAfterMs);
     });
     observer.observe(element);
     return () => { clearTimeout(leaving); observer.disconnect(); };
-  }, [element, leaveMs]);
+  }, [element, goneAfterMs]);
   return onScreen;
 }
 const PHONE_LEAVE_MS = 1_000;
 
-/** The screen while the panel's code loads: already the wake button, and a click is kept for the panel to act on. */
-export function AsleepScreen({ bot, off, waking = false }: { bot: Bot; off: boolean; waking?: boolean }) {
+export function ComputerPanelLoading({ bot, off, waking = false }: { bot: Bot; off: boolean; waking?: boolean }) {
   const [queued, setQueued] = useState(waking);
   const label = t(off ? "botPanel.ui.placeViewOffShort" : "botPanel.screen.resting");
   return (
@@ -54,9 +50,7 @@ export function AsleepScreen({ bot, off, waking = false }: { bot: Bot; off: bool
   );
 }
 
-/** The screen of the bot's own computer. `wakes`: it wakes as this opens; one still lingering from a moment ago is awake
- * already. `quiet`: with no computer here it draws nothing, though it stays, so one the bot gets later shows. */
-export function OwnComputer({ bot, wakes, quiet = false, onHasComputer }: { bot: Bot; wakes: boolean; quiet?: boolean; onHasComputer?: (has: boolean) => void }) {
+export function OwnComputer({ bot, wakeOnOpen, quiet = false, onHasComputer }: { bot: Bot; wakeOnOpen: boolean; quiet?: boolean; onHasComputer?: (has: boolean) => void }) {
   const { state } = useStore();
   const [screenBox, setScreenBox] = useState<HTMLElement | null>(null);
   const onScreen = useOnScreen(screenBox, phoneApp() ? PHONE_LEAVE_MS : 0);
@@ -64,7 +58,7 @@ export function OwnComputer({ bot, wakes, quiet = false, onHasComputer }: { bot:
   const noComputer = report?.noComputer === true;
   useEffect(() => { onHasComputer?.(!noComputer); }, [noComputer, onHasComputer]);
   const wakeAsked = useRef(false);
-  if (wakes && !wakeAsked.current) {
+  if (wakeOnOpen && !wakeAsked.current) {
     wakeAsked.current = true;
     if (!computerLingering(bot.id)) queueComputerWake(bot.id);
   }
@@ -73,7 +67,7 @@ export function OwnComputer({ bot, wakes, quiet = false, onHasComputer }: { bot:
       <div ref={setScreenBox}>
         <LingeringScreen botId={bot.id} releaseNow={state.computerControl[bot.id]?.held === true}>
           <TabBoundary name={bot.name}>
-            <Suspense fallback={<AsleepScreen bot={bot} off={bot.computer === "off"} waking={wakes} />}>
+            <Suspense fallback={<ComputerPanelLoading bot={bot} off={bot.computer === "off"} waking={wakeOnOpen} />}>
               <OnBotDevice of={bot}><ComputerPanel bot={bot} visible={onScreen} onReport={setReport} /></OnBotDevice>
             </Suspense>
           </TabBoundary>
