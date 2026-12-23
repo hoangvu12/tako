@@ -81,7 +81,7 @@ export function createDuskActions(deps: DuskActionsDeps) {
       if (body.device !== undefined && !device) return ctx.json(ctx.res, 404, { error: `No device "${body.device}": list them with the device.list Action.` });
       const acting = deps.actingAs(ctx.threadId, ctx.generation);
       if ("refused" in acting) return ctx.json(ctx.res, 403, { error: acting.refused });
-      const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.id === "bot.set-soul", acting.person);
+      const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.writesInstructions(input.data), acting.person);
       if (refused) return ctx.json(ctx.res, 403, { error: refused });
       const writes = action.method !== "GET";
       const kinds = kindsByParam(action.path);

@@ -236,7 +236,8 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
         if (!parsed.ok) return json(res, 400, { error: parsed.error });
         importVisibility = parsed.visibility;
       }
-      const body = await readBody(req, MAX_TEAM_BACKUP_BYTES);
+      const library = url.searchParams.get("library");
+      const body = library ? await fetchLibraryTeam(library) : await readBody(req, MAX_TEAM_BACKUP_BYTES);
       if (withCurrentFormat(body)?.format === "dusk.backup") {
         if (importMode !== "add") return json(res, 400, { error: "Import backups alongside your existing bots; project mode is only for templates" });
         try {
