@@ -79,16 +79,26 @@ async function resultFor(requestId: string): Promise<NonNullable<Row["tool"]>> {
   return found!.tool!;
 }
 
-async function busyThread(name: string, tag: string): Promise<{ filer: Bot; threadId: string }> {
+const queue = async (threadId: string) => (((await api(serverB, "GET", "/api/bots?messages=0")).botQueuedMessages ?? {}) as Record<string, Array<{ queueId: string }>>)[threadId] ?? [];
+const queued = async (threadId: string) => (await queue(threadId)).length;
+const queuedOnB = (threadId: string) => vi.waitFor(async () => { if (!await queued(threadId)) throw new Error("server-b has not queued the work"); }, POLL);
+const started = (threadId: string, text: string) => vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "user" && row.text?.includes(text))) throw new Error(`"${text}" has not started on server-b`); }, POLL);
+const botSaid = (threadId: string, text: string) => vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "bot" && row.text === text)) throw new Error(`server-b has not said "${text}"`); }, POLL);
+async function personQueues(bot: Bot, threadId: string, text: string): Promise<void> {
+  expect((await api(serverB, "POST", `/api/bots/${bot.id}/messages`, { threadId, text, followUp: "queue" })).status).toBeLessThan(300);
+  await queuedOnB(threadId);
+}
+
+async function busyThread(name: string, tag: string, reply = `Holding ${tag}.`): Promise<{ filer: Bot; threadId: string }> {
   const filer = await teammate(name);
   script(serverB, filer, { key: `sort-${tag}`, match: [`Sort the files ${tag}.`], reply: `Files sorted ${tag}.` });
   const [first] = await handOver(`hand-sort-${tag}`, { to: filer, message: `Sort the files ${tag}.` });
   await resultFor(first!.requestId);
   await plannerWokenFor(first!.requestId);
   await settled(serverB, filer, first!.threadId);
-  script(serverB, filer, { key: `hold-${tag}`, match: [`Hold on ${tag}.`], gateFile: gate(`hold-${tag}`), reply: `Holding ${tag}.` });
+  script(serverB, filer, { key: `hold-${tag}`, match: [`Hold on ${tag}.`], gateFile: gate(`hold-${tag}`), reply });
   await runControlDusk(["send", "--bot", filer.id, "--task", first!.threadId, "--text", `Hold on ${tag}.`, "--url", serverB.url]);
-  await vi.waitFor(async () => { if (!(await rows(serverB, first!.threadId)).some((row) => row.role === "user" && row.text === `Hold on ${tag}.`)) throw new Error("the person's message has not started on server-b"); }, POLL);
+  await started(first!.threadId, `Hold on ${tag}.`);
   return { filer, threadId: first!.threadId };
 }
 
@@ -125,24 +135,85 @@ describe("a teammate on another Device", () => {
     await plannerWokenFor(...receipts.map(({ requestId }) => requestId));
   }, 240_000);
 
-  it("busy with other work in the thread it is sent to refuses the ask at once, says why, and never runs it", async () => {
+  it("busy with the person's message runs a change sent to that thread after it, says it waits, and hands back its own answer", async () => {
     const { filer, threadId } = await busyThread("Filer", "2e2e");
-    script(serverB, filer, { key: "rename", match: ["Rename the files 2e2f."], reply: "Files renamed 2e2f." });
-    const [retry] = await handOver("hand-rename", { to: filer, message: "Rename the files 2e2f.", thread: threadId });
-    expect(retry!.detail).toContain("Filer's thread there has work going: if it is still busy when this arrives, this does not start and you hear back why");
-    expect(retry!.detail).not.toContain("after the work still going");
-    expect(await resultFor(retry!.requestId)).toMatchObject({ ok: false });
-    await plannerWokenFor(retry!.requestId);
-    const [status] = said(await plannerSays("rename-status", [{ tool: "assignment_status", arguments: { id: retry!.requestId } }]));
-    expect(status).toMatch(new RegExp(`^Assignment ${retry!.requestId} → @Filer: failed \\(host_error\\)`));
-    expect(status).toContain("Not started: Filer is busy with earlier work in that thread. Send it again once that work has ended.");
+    script(serverB, filer,
+      { key: "rename", match: ["Rename the files 2e2f."], gateFile: gate("rename"), reply: "Files renamed 2e2f." },
+      { key: "personal", match: ["Something personal 2e2g."], gateFile: gate("personal"), reply: "Unrelated personal answer 2e2g." });
+    const [change] = await handOver("hand-rename", { to: filer, message: "Rename the files 2e2f.", thread: threadId });
+    expect(change!.detail).toContain("it runs there as Filer after the work still going in that thread");
+    await queuedOnB(threadId);
+    const [status] = said(await plannerSays("rename-status", [{ tool: "assignment_status", arguments: { id: change!.requestId } }]));
+    expect(status).toMatch(new RegExp(`^Assignment ${change!.requestId} → @Filer: queued, not started yet: waits for the work still going in its thread there`));
 
     writeFileSync(gate("hold-2e2e"), "");
-    await vi.waitFor(async () => { if (!(await rows(serverB, threadId)).some((row) => row.role === "bot" && row.text === "Holding 2e2e.")) throw new Error("the running turn has not finished"); }, POLL);
+    await started(threadId, "Rename the files 2e2f.");
+    await personQueues(filer, threadId, "Something personal 2e2g.");
+    writeFileSync(gate("rename"), "");
+    await started(threadId, "Something personal 2e2g.");
+
+    expect(await resultFor(change!.requestId)).toMatchObject({ ok: true, output: "Files renamed 2e2f." });
+    writeFileSync(gate("personal"), "");
     await settled(serverB, filer, threadId);
-    await sleep(2_000);
-    expect(turn(serverB, "rename")).toBeUndefined();
+    expect(turns(serverB).filter((one) => one.planKey === "rename")).toHaveLength(1);
   }, 180_000);
+
+  it("busy when the asker stops the change waiting there drops only that change", async () => {
+    const { filer, threadId } = await busyThread("Stacker", "6k6k");
+    script(serverB, filer, { key: "restack", match: ["Restack the files 6k6l."], reply: "Files restacked 6k6l." });
+    await handOver("hand-restack", { to: filer, message: "Restack the files 6k6l.", thread: threadId });
+    await queuedOnB(threadId);
+
+    await plannerSays("stop-restack", [{ tool: "stop_thread", arguments: { all: true } }]);
+    await vi.waitFor(async () => { if (await queued(threadId)) throw new Error("the change still waits on server-b"); }, POLL);
+    writeFileSync(gate("hold-6k6k"), "");
+    await botSaid(threadId, "Holding 6k6k.");
+    await settled(serverB, filer, threadId);
+    expect(turn(serverB, "restack")).toBeUndefined();
+  }, 180_000);
+
+  it("whose person removed the waiting change keeps their running turn when the asker then stops it", async () => {
+    const { filer, threadId } = await busyThread("Sorter", "7m7m");
+    await handOver("hand-resort", { to: filer, message: "Sort them again 7m7n.", thread: threadId });
+    await queuedOnB(threadId);
+    const [{ queueId }] = await queue(threadId) as [{ queueId: string }];
+
+    expect((await api(serverB, "DELETE", `/api/bots/${filer.id}/queue/${queueId}`, { threadId })).status).toBe(200);
+    await plannerSays("stop-resort", [{ tool: "stop_thread", arguments: { all: true } }]);
+    writeFileSync(gate("hold-7m7m"), "");
+    await botSaid(threadId, "Holding 7m7m.");
+  }, 180_000);
+
+  it("busy with a turn that kept its reply private still sends the person that reply before the waiting change runs", async () => {
+    const { filer, threadId } = await busyThread("Teller", "9t9t", PLAIN);
+    script(serverB, filer,
+      { key: "tell", match: [RECOVERY], reply: "What you asked for 9t9t." },
+      { key: "retell", match: ["Tell it again 9t9u."], reply: "Told again 9t9u." });
+    const [change] = await handOver("hand-retell", { to: filer, message: "Tell it again 9t9u.", thread: threadId });
+    await queuedOnB(threadId);
+    writeFileSync(gate("hold-9t9t"), "");
+
+    expect(await resultFor(change!.requestId)).toMatchObject({ ok: true, output: "Told again 9t9u." });
+    const said = (await rows(serverB, threadId)).filter((row) => row.role === "bot" && row.kind === "text").map((row) => row.text);
+    expect(said.slice(-2)).toEqual(["What you asked for 9t9t.", "Told again 9t9u."]);
+  }, 180_000);
+
+  it.each(["server-a", "server-b"])("runs a change that waits there once when %s restarts meanwhile", async (host) => {
+    const tag = `8r8r-${host}`;
+    const { filer, threadId } = await busyThread(`Keeper ${host}`, tag);
+    script(serverB, filer, { key: `relabel-${host}`, match: [`Relabel the files ${tag}.`], reply: `Files relabelled ${tag}.` });
+    const [change] = await handOver(`hand-relabel-${host}`, { to: filer, message: `Relabel the files ${tag}.`, thread: threadId });
+    await queuedOnB(threadId);
+
+    const restarted = host === "server-a" ? serverA : serverB;
+    expect((await api(serverA, "PUT", "/api/home", { home: restarted.id })).status).toBe(200);
+    await restarted.stop();
+    await restarted.start();
+    writeFileSync(gate(`hold-${tag}`), "");
+
+    expect(await resultFor(change!.requestId)).toMatchObject({ ok: true, output: `Files relabelled ${tag}.` });
+    expect((await rows(serverB, threadId)).filter((row) => row.role === "user" && row.text?.includes(`Relabel the files ${tag}.`))).toHaveLength(1);
+  }, 240_000);
 
   it("that ends without a reply reads to the asker as a host error, not a provider error", async () => {
     const meter = await teammate("Meter");

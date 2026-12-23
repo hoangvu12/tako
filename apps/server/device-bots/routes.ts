@@ -62,7 +62,7 @@ export interface HostedHere {
 export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payload: Record<string, unknown>, options?: { adminOnly?: boolean }) => void; here: (botId: string) => boolean;
   store: Pick<Store, "bots" | "botByThread" | "reorderBots" | "onChange">; own: Loopback; home(): string | null; chosenHome(): string | null;
   hostedHere: HostedHere; localBot(id: string): object | null; movedOut: Pick<MovedOutEntries, "get" | "all">; movingRefusal(ids: readonly string[]): string | null; automations: AutomationsHere; person(auth: RequestAuth): boolean }):
-  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
+  { routes: RouteHandler; index: HomeIndex; botsElsewhere(): BotRow[]; listUnavailable(): boolean; hasBot(botId: string): boolean; shapeFrame(payload: Record<string, unknown>): Record<string, unknown> | null } {
   const { link, broadcast, here, store, hostedHere } = deps;
   const onlineOthers = () => new Set(link.devices().filter((device) => !device.self && device.online).map((device) => device.id));
   const isOnline = (deviceId: string) => onlineOthers().has(deviceId);
@@ -734,5 +734,5 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (ctx.method === "POST" && path.endsWith("/messages")) await withAttachmentsHere(req);
     return livesElsewhere(ctx);
   };
-  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
+  return { routes, index, shapeFrame, hasBot: (id) => places.holderNow("bot", id) !== undefined, listUnavailable: () => listGap() !== null, botsElsewhere: () => (listGap() ? [] : remoteBots(index.lastRead())) };
 }

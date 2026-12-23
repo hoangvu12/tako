@@ -14,7 +14,7 @@ export function startedOrWaiting(receipt: PeerDeliveryReceipt, node: HandoffView
 
 export function awayStart(name: string, thread: RemoteThread | undefined): string {
   if (thread === "idle") return `${name} starts it there now`;
-  if (thread === "busy") return `${name}'s thread there has work going: if it is still busy when this arrives, this does not start and you hear back why`;
+  if (thread === "busy") return `it runs there as ${name} after the work still going in that thread`;
   if (thread === "full") return `it runs there as ${name} once ${name} is free of its other work there`;
   return `it runs there as ${name}`;
 }

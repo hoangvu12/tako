@@ -218,7 +218,7 @@ import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
 
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
-import { openCardRows, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, optionCardsForTools, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { searchOwnMessages } from "./own-message-search.ts";
+import { openCardRows, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, isChatFollowupPending, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, optionCardsForTools, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { searchOwnMessages } from "./own-message-search.ts";
 import { parseSince, parseUntil } from "./recent-work.ts";
 import { createFailureNotices } from "./host/failure-notices.ts";
 import { createHandoffTicks } from "./handoff-ticks.ts"; import { IDLE_HTTP_SERVER } from "./due-timer.ts";
@@ -3282,6 +3282,7 @@ const assignmentControl = createAssignmentControl({ node: (id) => coordinator.no
   steer: async (sender, senderThreadId, node, message) => { const target = store.bot(node.botId); return Boolean(target && await questionRouting.handOn({ sender, senderThreadId, target, message }, node)); }, restart: (id, note) => coordinator.restartAssignment(id, note),
   cancel: (id, reason, byItsRequester) => coordinator.cancelAssignment(id, reason, byItsRequester), told: (node, sender, reason) => void store.appendMessage(node.threadId, { role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(node.threadId), "server.teammates.cancelledBy", { bot: `@${sender.name}` }), ok: false, ...(reason ? { output: reason.slice(0, 400) } : {}) } }) });
 const teammateAway = (botId: string): Teammate | undefined => teammates.row(botId);
+const teammateUnknownYet = (botId: string) => !store.bot(botId) && !teammateAway(botId) && deviceBots.listUnavailable();
 const teammateWho = (botId: string) => store.bot(botId) ?? teammateAway(botId);
 const handedAway = (botId: string) => coordinator.all().flatMap((node) => { const away = node.parentId && coordinator.node(node.parentId)?.botId === botId ? teammateAway(node.botId) : undefined; return away ? [{ node, away }] : []; });
 function teammateAwayProblem(away: Teammate, parent?: HandoffView): string | undefined {
@@ -3313,11 +3314,12 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
     botOfThread: threadId => store.botByThread(threadId)?.id,
   },
   host: { holdReason: (node) => queuedStatus(node), statusReply: (requester, prompt, signal) => sideJobs.text("status-reply", requester)?.generateText(prompt, { signal, timeoutMs: STATUS_REPLY_TIMEOUT_MS }) ?? Promise.resolve(undefined),
-    validate: (node, parent) => node.mode === "notify" && node.status !== "queued" ? undefined
+    validate: (node, parent) => (node.mode === "notify" && node.status !== "queued") || teammateUnknownYet(node.botId) ? undefined
       : teammateAway(node.botId) ? teammateAwayProblem(teammateAway(node.botId)!, parent)
       : localHandoffProblem(node, parent) ??
       (parent && peerReviewNeeded(store.bot(parent.botId) ?? {}) && !node.approvalGranted ? "Sender now requires peer approval; submit a new approved request" : undefined),
     busy: n => {
+      if (teammateUnknownYet(n.botId)) return true;
       if (teammateAway(n.botId)) return coordinator.active().some((other) => other.id !== n.id && other.threadId === n.threadId && other.status === "running");
       const seat = parkedSeats.get(n.id);
       if (seat && !turnResources.free(seat)) return true;
@@ -3358,6 +3360,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
         return;
       }
       if (!store.taskByThread(parent.botId, parent.threadId)) return;
+      if (teammateUnknownYet(child.botId)) throw new Error("the bots on other Devices are not listed yet");
       const bot = teammateWho(child.botId), away = teammateAway(child.botId);
       if (store.messagesFor(parent.threadId).some(m => m.roomRequest?.id === child.id && m.roomRequest.phase === "result")) return;
       const problem = handoffProblem(child, parent);
@@ -6056,7 +6059,7 @@ bus.subscribe((event: RuntimeEvent) => {
           .map((message) => message.text ?? "").join("\n"));
       }
       const reply = lastReply.get(event.threadId) ?? "";
-      if (event.ok && !stopped && personFacing && streamedReplies.speaksBySend(event) && turnSends.endedNeedingResume(event.threadId, event.provider) && bot) { const owedBot = bot.id, owedThread = event.threadId; turnSends.resumeOnce(owedThread, { busy: () => threadBusy(owedBot, owedThread) || hasQueuedSteeredMessages(owedBot, owedThread), start: (note) => startTurn(owedBot, note, { threadId: owedThread, unattended: true, cardContinuation: true }) }); }
+      if (event.ok && !stopped && personFacing && streamedReplies.speaksBySend(event) && turnSends.endedNeedingResume(event.threadId, event.provider) && bot) { const owedBot = bot.id, owedThread = event.threadId; turnSends.resumeOnce(owedThread, { busy: () => threadBusy(owedBot, owedThread), start: (note) => startTurn(owedBot, note, { threadId: owedThread, unattended: true, cardContinuation: true }).catch((error) => { setTimeout(drainQueuedSends); throw error; }) }); }
       if (!internal) turnActivityToPhones(event.threadId, endedTurnActivity({ ok: event.ok, stopped }), { reply });
       if (personStops.stopped(event.threadId, completedTurnId)) pushStoppedTurn(completedTurnId);
       personStops.turnEnded(event.threadId, completedTurnId);
@@ -6518,7 +6521,7 @@ function drainQueuedSendsNow() {
     new Promise<void>((resolve, reject) => {
       for (const id of excludeIds) quickReplies.read(id);
       void startTurn(botId, prompt, {
-        threadId, userMessage, excludeMessageIds: excludeIds, unattended, onTurnSettled: resolve,
+        threadId, userMessage, excludeMessageIds: excludeIds, unattended, onTurnSettled: resolve, peerAsk: head.peerAsk,
         trigger: queuedTurnTrigger(head), ...(head.origin ? { origin: head.origin } : {}), ...(head.mentions ? { mentions: head.mentions } : {}),
       }).catch((err) => {
         const why = err instanceof Error ? err.message : String(err);
@@ -6533,7 +6536,7 @@ function drainQueuedSendsNow() {
     }),
     // Provider completion can precede its dispatch promise: keep the queue until that exact handshake releases its claim.
     (botId, threadId, head) => threadBusy(botId, threadId) || botAtThreadCapacity(botId, head.peerAsk && !remoteThreads.slotOwner(threadId) ? undefined : threadId)
-      || directRootQueued(threadId) || (!head.peerAsk?.incident && parksBehindCoordination(botId, threadId)),
+      || (head.peerAsk && turnSends.owesResume(threadId)) || directRootQueued(threadId) || (!head.peerAsk?.incident && parksBehindCoordination(botId, threadId)),
   );
 }
 
@@ -6781,10 +6784,11 @@ async function startOrQueueOpenedThread(
   threadId: string,
   text: string,
   unattended: boolean,
-  origin: WorkOrigin, queued?: (queuedId: string) => void, asker = { botId, name: store.bot(botId)!.name },
+  origin: WorkOrigin, queued?: (queuedId: string) => void, asker = { botId, name: store.bot(botId)!.name }, runsAlone?: true,
 ): Promise<{ state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string }> {
   const peerAsk = { ...asker, unattended: unattended || undefined };
-  const decision = admit("opened-thread", {}, {
+  const decision = admit("bot-opened-thread", {}, {
+    threadBusy: threadBusy(botId, threadId) || turnSends.owesResume(threadId),
     atCapacity: botAtThreadCapacity(botId, threadId) || movingBots.holds(botId),
   });
   if (decision.action === "queue") {
@@ -6792,6 +6796,7 @@ async function startOrQueueOpenedThread(
       reason: decision.reason,
       unattended,
       peerAsk,
+      runsAlone,
       origin,
     }).id);
     return { state: "queued", position: queuedThreadPosition(botId, threadId) ?? 1 };
@@ -9947,7 +9952,8 @@ const threadResults = createThreadResults({ store, busy: (botId, threadId) => th
 } });
 const teammates = createTeammates({ dataDir: DATA_DIR, link: deviceLink, rows: deviceBots.botsElsewhere, store,
   answered: (nodeId, answer, deviceId) => { const node = coordinator.node(nodeId); return node?.status === "waiting" && teammateAway(node.botId)?.owner === deviceId && coordinator.answerNode(nodeId, answer); },
-  start: (botId, threadId, text, origin, asker) => startOrQueueOpenedThread(botId, threadId, text, false, origin, () => {}, asker), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
+  start: (botId, threadId, text, origin, asker, queued) => startOrQueueOpenedThread(botId, threadId, text, false, origin, queued, asker, true), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
+  waitsInLine: isChatFollowupPending, unqueue: (botId, threadId, queueId) => cancelSteeredMessage(botId, queueId, threadId), requestOf: (threadId) => directRequestOwners.get(threadId)?.messageId,
   canStart: canAdmitDirectTurn, busy: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId), threadState: workerThreadHost.workers.state, unsettled: (botId, threadId) => threadBusy(botId, threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) || coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId) || coordinator.outstandingFor(threadId).length > 0 });
 setInterval(() => retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, moveTo: deviceMoves.moveDuskTo, approval: () => home!.approval(), holdsForHome: () => home?.holdsForHome() ?? true }), 2_000).unref();
 // `routines` is assigned at boot, so it is read per request.

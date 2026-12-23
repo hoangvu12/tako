@@ -198,6 +198,7 @@ export interface FollowupPayload {
   reason?: SteerQueueReason;
   unattended?: boolean;
   peerAsk?: Message["peerAsk"];
+  runsAlone?: true;
   mode?: "chat" | "goal";
   via?: "api" | "call";
   callId?: string;
@@ -354,6 +355,10 @@ export function chatFollowups(kind?: ChatFollowup["kind"]): ChatFollowup[] {
     const payload = readableJson<FollowupPayload>(row.payload, `queued row ${row.id.slice(0, 8)}`);
     return payload ? [{ id: row.id, kind: row.kind, ownerId: row.owner_id, threadId: row.thread_id, status: row.status, payload }] : [];
   });
+}
+
+export function isChatFollowupPending(id: string): boolean {
+  return Boolean(db().prepare("SELECT 1 FROM chat_followups WHERE id = ? AND status = 'pending'").get(id));
 }
 
 export function cancelledChatFollowup(kind: ChatFollowup["kind"], ownerId: string, threadId: string, sendId: string): boolean {
