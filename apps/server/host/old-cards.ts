@@ -1,7 +1,7 @@
 import { CUSTOM_SECRET_TARGET, isCredentialTargetId } from "../../../packages/shared/credential-request.ts";
 import type { Message, Store } from "../store.ts";
 
-export interface OldCardsDeps {
+interface OldCardsDeps {
   store: Pick<Store, "messagesFor" | "patchMessage">;
   cards: ReadonlyArray<{ threadId: string; id: string }>;
   hasApp(app: string): boolean;
