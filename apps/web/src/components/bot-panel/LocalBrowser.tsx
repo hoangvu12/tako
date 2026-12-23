@@ -309,8 +309,8 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
 
   return (
     <section ref={sectionRef} data-local-browser="live" data-wide={wide || undefined} aria-label={t("localBrowser.label", { name: bot.name })} className="flex flex-col gap-1.5">
-      <BrowserHeader bot={bot} headline={headline} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={wide ? undefined : openTab} onClose={closeBrowser}
-        onKeyboard={phone ? () => surfaceRef.current?.focusPage() : undefined} />
+      {!wide && <BrowserHeader bot={bot} headline={headline} closing={closing} failed={Boolean(error) && !closing} ready={ready} onExpand={openTab} onClose={closeBrowser}
+        onKeyboard={phone ? () => surfaceRef.current?.focusPage() : undefined} />}
       <div ref={frameRef} data-local-browser-frame="" className={cn("relative flex w-full flex-col overflow-hidden rounded-[16px] p-1", FRAME_TONE)}>
         <div ref={insideRef} className="flex min-w-0 flex-col">
           {interactive && <TabStrip bot={bot} tabs={strip} selected={selected} wide={wide} ready={ready} onSelect={select} onClose={closeTab} onNew={() => send({ type: "tabNew", url: START_PAGE })} />}
