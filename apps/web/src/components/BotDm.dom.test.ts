@@ -83,7 +83,7 @@ describe.each([["beside the chat", false], ["on a phone", true]])("the conversat
     await until(() => dm.textContent?.includes("Which shops around here sell the blue paint?"));
     expect(dm.textContent).toContain("Only the start page and the prices.");
     const persons = [...dm.querySelectorAll("[data-dm-said='person']")].map((one) => one.textContent);
-    expect(persons).toEqual(["YouOnly the one by the station, please. The other one is closed on Mondays."]);
+    expect(persons).toEqual([expect.stringMatching(/^YouOnly the one by the station, please\. The other one is closed on Mondays\.opening-hours/)]);
   });
 
   it("has no message box, and a button to each bot's own chat instead", async () => {

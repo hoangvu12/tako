@@ -162,7 +162,7 @@ export function botWork(now = Date.now()): { bots: Bot[]; transcripts: Record<st
     "juno-before": transcript("juno-before", 3 * DAY_IN_MINUTES, [
       asked(OTTO, "Which shops around here sell the blue paint?"),
       said("bot", "Two have it: one by the station, one on the market square."),
-      said("user", "Only the one by the station, please. The other one is closed on Mondays."),
+      said("user", "Only the one by the station, please. The other one is closed on Mondays.\n\n<attached-file path=\"/files/opening-hours.txt\" name=\"opening-hours.txt\" />"),
       said("bot", "Then it's the one by the station. They're open until six."),
     ]),
     "otto-dm": transcript("otto-dm", 21, [

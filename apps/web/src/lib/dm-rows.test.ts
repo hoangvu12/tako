@@ -44,6 +44,8 @@ describe("several threads shown as one conversation by time", () => {
     expect(threadToLoadFor(whole, { jobId: "job-1" }, threads, all)).toBeNull();
     expect(rowAt(whole, { jobId: "job-1" })?.message.id).toBe("o30");
     expect(rowAt(whole, { time: 10 })?.message.id).toBe("d12");
+    expect(rowAt(whole, { time: 13 })?.message.id).toBe("d12");
+    expect(rowAt(dmView([OLD], withFrame(all, "old", row("line", 13, { kind: "activity" }))), { time: 13 })?.message.id).toBe("d12");
     expect(rowAt(whole, { threadId: "new", messageId: "n60" })?.threadId).toBe("new");
   });
 

@@ -13,7 +13,14 @@ export interface PeerLine {
 
 /** The one note, `[From @X (bot) · message | assignment · …]`, and the openings rows stored before it carry. */
 const PROVENANCE_NOTE =
-  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment) · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this dusk bot workspace)[^\]]*\]\s*/i;
+  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment|consultation)(?: [^·\]]*)? · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this dusk bot workspace)[^\]]*\]\s*/i;
+
+const OLD_REQUEST_HEADING = /(?:^|\n\n)Brief from @[^\n]*:\n/;
+
+function requestIn(text: string): string {
+  const heading = OLD_REQUEST_HEADING.exec(text);
+  return heading ? text.slice(heading.index + heading[0].length) : text;
+}
 
 const DELIVERY: Record<string, PeerDelivery> = {
   message: "ask_bot",
@@ -33,7 +40,7 @@ export function peerLine(message: Pick<Message, "role" | "text" | "peerAsk">): P
     botId: message.peerAsk?.botId,
     name,
     delivery: (note && DELIVERY[note[2] ?? note[3] ?? ""]) || "ask_bot",
-    body: note ? text.slice(note[0].length) : text,
+    body: note ? requestIn(text.slice(note[0].length)) : text,
     ...(message.peerAsk?.unattended ? { unattended: true } : {}),
   };
 }
