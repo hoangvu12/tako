@@ -72,6 +72,8 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   askedAt?: number;
   /** The person picked this conversation's AI: the app's own moves (off the free backup) leave it. */
   modelChosen?: true;
+  /** Folders of conversations that were merged into this one: the files linked there still open. */
+  fileRoots?: string[];
 }
 
 export type TaskWireDerivedKeys = "surfaceAuto" | "followsBotModel" | "backup";
@@ -80,7 +82,7 @@ type AssertSameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [ke
 export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask {
   const { resumeCursors: _resumeCursors, lastInstanceId: _lastInstanceId, handedMessages: _handedMessages,
     appliedCompactionId: _appliedCompactionId, contextFloor: _contextFloor, lastContextModel: _lastContextModel,
-    surfaceSource, askedAt: _askedAt, modelChosen: _modelChosen, ...stored } = task;
+    surfaceSource, askedAt: _askedAt, modelChosen: _modelChosen, fileRoots: _fileRoots, ...stored } = task;
   const wire: WireTask = { ...stored, modelSelection: structuredClone(task.modelSelection ?? botModel), followsBotModel: task.modelSelection === undefined };
   return surfaceSource === "auto" && wire.surface !== undefined ? { ...wire, surfaceAuto: true } : wire;
 }
@@ -90,7 +92,7 @@ const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow:
 const TASK_PATCH_FIELDS = [
   "title", "projectId", "modelSelection", "fallback", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
-  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "outside", "compactIdle", "cacheExpiresAt",
+  "routineRunId", "background", "side", "parent", "subagent", "surface", "surfaceSource", "snoozedUntil", "modelChosen", "link", "linkAuto", "appliedCompactionId", "setupRequest", "botApi", "outside", "compactIdle", "cacheExpiresAt", "fileRoots",
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 
