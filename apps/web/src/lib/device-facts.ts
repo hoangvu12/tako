@@ -44,7 +44,6 @@ export function useDeviceFacts(deviceId: string): DeviceFacts {
   return useSyncExternalStore(subscribe, read, read);
 }
 
-/** The settings of the Device a bot runs on; `here` are this Device's. */
 export function configOf(bot: Pick<Bot, "device">, here: ConfigStatus | null): ConfigStatus | null {
   return bot.device ? known.get(bot.device.id)?.config ?? null : here;
 }

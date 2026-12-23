@@ -2,7 +2,6 @@
 // the page, the menu or the macOS text system, can turn the press into something else.
 
 const holding = new WeakSet();
-/** Whether this page takes every key for another device, as it asked with `keys:hold`. */
 export const holdsKeys = (contents) => holding.has(contents);
 
 /** Whether a before-input-event press is the reload chord on this platform. */
