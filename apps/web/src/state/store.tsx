@@ -1342,7 +1342,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         ...state,
         // Settings is a modal over the window: whatever side panel was open stays open under it, as in Grok Bot.
         appSettingsOpen: open,
-        appSettingsSection: action.section ?? state.appSettingsSection,
+        appSettingsSection: action.section ?? (open && state.appSettingsSection === "bots" ? "general" : state.appSettingsSection),
         appSettingsPhonePairing: action.phonePairing && open ? state.appSettingsPhonePairing + 1 : 0,
         appSettingsRequest: open ? state.appSettingsRequest + 1 : state.appSettingsRequest,
         pluginsOpen: open ? false : state.pluginsOpen,
