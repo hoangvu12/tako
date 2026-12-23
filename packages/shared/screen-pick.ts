@@ -55,10 +55,10 @@ function withoutSecretValues(text: string, inside: number): string {
 }
 
 function withoutSecretParts(address: string, inside: number): string {
-  return withoutSecretValues(address.replace(/#.*=.*$/s, "").replace(ACCOUNT, "$1"), inside);
+  return redactSecretsInText(withoutSecretValues(address.replace(/#.*=.*$/s, "").replace(ACCOUNT, "$1"), inside));
 }
 
-const cleanAddress = (address: string) => redactSecretsInText(withoutSecretParts(address, ADDRESSES_INSIDE));
+const cleanAddress = (address: string) => withoutSecretParts(address, ADDRESSES_INSIDE);
 const cleanIfAddress = (text: string) => (ADDRESS_START.test(text) && !/\s/.test(text) ? cleanAddress(text) : text);
 const cleanAddressesIn = (title: string) => title.replace(/\S+/g, cleanIfAddress);
 const webAddress = (address: string) => (/^https?:\/\//i.test(address) ? cleanAddress(address) : "");

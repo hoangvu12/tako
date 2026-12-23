@@ -24,6 +24,7 @@ it.each([
   ["https://a.example/?next=localhost%3A3000%2Fin%23token%3Dabc", "https://a.example/?next=localhost%3A3000%2Fin"],
   [`https://a.example/?next=${encodeURIComponent(`https://b.example/?next=${encodeURIComponent("https://ann:hunter2@c.example/?token=abc&q=soup#state=1")}`)}`,
     `https://a.example/?next=${encodeURIComponent(`https://b.example/?next=${encodeURIComponent("https://c.example/?token=&q=soup")}`)}`],
+  [`https://a.example/?next=https%3A%2F%2Fb.example%2Fhook%2Fghp%5F${"a1".repeat(12)}%2Frun&q=soup`, `https://a.example/?next=${encodeURIComponent("https://b.example/hook/«redacted 28 chars»/run")}&q=soup`],
   ["https://a.example/watch?next=https%3A%2F%2Fb.example%2Fwatch%3Fv%3Dx1%23part-2", "https://a.example/watch?next=https%3A%2F%2Fb.example%2Fwatch%3Fv%3Dx1%23part-2"],
   ["javascript:alert(1)", ""],
   ["file:///C:/secret.txt", ""],
