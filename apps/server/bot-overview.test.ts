@@ -24,7 +24,7 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
     webhooks: [],
     skills: [],
     engine: null,
-    connectedApps: { configured: false, authoritative: true, services: [] },
+    connectedApps: { available: false, authoritative: true, services: [] },
     sectionPeers: 0,
     timeZone: "UTC",
     recent: [],
@@ -167,8 +167,8 @@ describe("buildBotOverview", () => {
   it("shows two connected services in reaches", () => {
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: true, computer: "local" },
-      engine: { composioMcp: true },
-      connectedApps: { configured: true, authoritative: true, services: ["gmail", "linear"] },
+      engine: { appsMcp: true },
+      connectedApps: { available: true, authoritative: true, services: ["gmail", "linear"] },
     });
     const overview = buildBotOverview(facts);
     expect(overview.reaches).toContain("Can use 2 connected apps: gmail, linear.");
@@ -178,8 +178,8 @@ describe("buildBotOverview", () => {
   it("reports connected apps could not be checked when unauthoritative, without also claiming none connected", () => {
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: true, computer: "local" },
-      engine: { composioMcp: true },
-      connectedApps: { configured: true, authoritative: false, services: [] },
+      engine: { appsMcp: true },
+      connectedApps: { available: true, authoritative: false, services: [] },
     });
     const overview = buildBotOverview(facts);
     expect(overview.reaches).toContain("Connected apps could not be checked.");
@@ -192,8 +192,8 @@ describe("buildBotOverview", () => {
     // "could not be checked" here would imply the bot might have apps.
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: false, computer: "local" },
-      engine: { composioMcp: true },
-      connectedApps: { configured: true, authoritative: false, services: [] },
+      engine: { appsMcp: true },
+      connectedApps: { available: true, authoritative: false, services: [] },
     });
     const overview = buildBotOverview(facts);
     expect(overview.wont).toContain("Has no connected apps.");
@@ -203,8 +203,8 @@ describe("buildBotOverview", () => {
   it("stays silent about apps in reaches when the engine cannot mount them", () => {
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: true, computer: "local" },
-      engine: { composioMcp: false },
-      connectedApps: { configured: true, authoritative: false, services: ["gmail"] },
+      engine: { appsMcp: false },
+      connectedApps: { available: true, authoritative: false, services: ["gmail"] },
     });
     const overview = buildBotOverview(facts);
     expect(overview.wont).toContain("Has no connected apps.");
@@ -214,8 +214,8 @@ describe("buildBotOverview", () => {
   it("uses the singular for one connected app", () => {
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: true, computer: "local" },
-      engine: { composioMcp: true },
-      connectedApps: { configured: true, authoritative: true, services: ["gmail"] },
+      engine: { appsMcp: true },
+      connectedApps: { available: true, authoritative: true, services: ["gmail"] },
     });
     expect(buildBotOverview(facts).reaches).toContain("Can use 1 connected app: gmail.");
   });
@@ -276,30 +276,10 @@ describe("soulLead", () => {
 });
 
 describe("connectedAppsFacts", () => {
-  it("lists the connected slugs when the inventory reads cleanly", async () => {
-    const facts = await connectedAppsFacts(true, "configured", async () => ({
-      gmail: { connected: true },
-      linear: { connected: false },
-    }));
-    expect(facts).toEqual({ configured: true, authoritative: true, services: ["gmail"] });
-  });
-
-  it("marks the inventory unverified instead of throwing when the read fails", async () => {
-    const facts = await connectedAppsFacts(true, "configured", async () => {
-      throw new Error("Connected apps: HTTP 502");
-    });
-    expect(facts).toEqual({ configured: true, authoritative: false, services: [] });
-  });
-
-  it("never reads when the connector is unconfigured or the store was unreadable", async () => {
-    let reads = 0;
-    const read = async () => {
-      reads += 1;
-      return {};
-    };
-    expect(await connectedAppsFacts(false, "unconfigured", read)).toEqual({ configured: false, authoritative: true, services: [] });
-    expect(await connectedAppsFacts(false, "unreadable", read)).toEqual({ configured: false, authoritative: false, services: [] });
-    expect(reads).toBe(0);
+  it("lists the connected apps, and says when they could not be read", async () => {
+    expect(await connectedAppsFacts(true, async () => ["gmail"])).toEqual({ available: true, authoritative: true, services: ["gmail"] });
+    expect(await connectedAppsFacts(true, async () => { throw new Error("The home device is offline"); })).toEqual({ available: true, authoritative: false, services: [] });
+    expect(await connectedAppsFacts(false, async () => ["gmail"])).toEqual({ available: false, authoritative: true, services: [] });
   });
 });
 
@@ -346,8 +326,8 @@ describe("setupSteps", () => {
   it("marks steps done from the same facts the sentences use", () => {
     const facts = baseFacts({
       bot: { ...baseFacts().bot, name: "Kiwi", title: "Tracker", soul: "Be brief.", cwd: "/work", composio: true },
-      engine: { composioMcp: true },
-      connectedApps: { configured: true, authoritative: true, services: ["gmail"] },
+      engine: { appsMcp: true },
+      connectedApps: { available: true, authoritative: true, services: ["gmail"] },
       routines: [{ id: "r1", name: "Digest", enabled: true, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, nextRunAt: null }],
     });
     expect(setupSteps(facts).every((step) => step.done)).toBe(true);
@@ -358,8 +338,8 @@ describe("setupSteps", () => {
   it("does not count an unverified app inventory or a paused routine as done", () => {
     const facts = baseFacts({
       bot: { ...baseFacts().bot, composio: true },
-      engine: { composioMcp: true },
-      connectedApps: { configured: true, authoritative: false, services: ["gmail"] },
+      engine: { appsMcp: true },
+      connectedApps: { available: true, authoritative: false, services: ["gmail"] },
       routines: [{ id: "r1", name: "Digest", enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] }, nextRunAt: null }],
     });
     const byId = Object.fromEntries(setupSteps(facts).map((step) => [step.id, step.done]));

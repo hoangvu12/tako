@@ -159,10 +159,8 @@ export interface SendTurnInput {
   preloadComputerTools?: boolean;
   /** Per-bot integrations the driver may hand to the agent as tools. */
   integrations?: {
-    /** A harness-owned stdio bridge to Composio, so connection requests become trusted chat cards. */
-    composio?: { command: string; args: string[]; env: Record<string, string> };
-    /** The same bridge to a Team Cloud member's own apps, only in that member's own turns. */
-    composioOwn?: { command: string; args: string[]; env: Record<string, string> };
+    /** Takodachi's own tools for the person's connected apps; each call is checked and asked about on the server. */
+    apps?: { command: string; args: string[]; env: Record<string, string> };
     /** Stdio bridge to the selected host desktop, Local VM or sandboxed VPS computer. Provider credentials stay in the harness.
      * `scope` is set only for the host desktop, so host-only approval rules never apply elsewhere. */
     localComputer?: {
@@ -258,8 +256,8 @@ export interface ProviderAdapter {
     agentsMcp?: boolean;
     /** The driver mounts isolated computer MCP descriptors. */
     computerMcp?: boolean;
-    /** The driver mounts integrations.composio. */
-    composioMcp?: boolean;
+    /** The driver mounts integrations.apps. */
+    appsMcp?: boolean;
     /** The engine's tool search finds an MCP tool by the name its server gives it, dots and all (Claude Code's
      * `select:`), so the connected-app tools are offered as gmail.search_emails rather than gmail_search_emails. */
     mcpToolsFoundByName?: boolean;

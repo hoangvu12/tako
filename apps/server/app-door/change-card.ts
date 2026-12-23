@@ -31,7 +31,7 @@ function appAction(call: AppCall, app: AppListing) {
   const shown = { id: app.id, label: app.label, domain: app.website && URL.canParse(app.website) ? new URL(app.website).hostname : null };
   return call.app.raw
     ? appActionCard("api_request", shown, undefined, toolCallFacts({ method: input.method, path: url }))
-    : appActionCard(call.app.action, shown, { title: call.app.label }, toolCallFacts(input));
+    : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: false, destructive: call.app.effect === "delete" }, toolCallFacts(input));
 }
 
 /** The "Approval needed" card for a change in an app. Answers what to tell the bot when the change may not run, else null. */

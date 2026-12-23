@@ -462,9 +462,9 @@ describe("Chat MCP session", () => {
     const ready = fixture(), apps = fixture();
     const failed = fixture(`if(message.method === "tools/list") { reply(message,{tools:"invalid"}); continue; }`);
     const exited = { command: process.execPath, args: ["-e", "process.exit(1)"], env: {} };
-    const session = await mountChatTools({ agents: failed.server, email: exited, composio: apps.server, custom: { ready: ready.server } }, ready.controller.signal);
+    const session = await mountChatTools({ agents: failed.server, email: exited, apps: apps.server, custom: { ready: ready.server } }, ready.controller.signal);
     sessions.push(session);
-    expect(session.definitions.map((definition) => definition.function.name).sort()).toEqual(["composio_write", "ready_write"]);
+    expect(session.definitions.map((definition) => definition.function.name).sort()).toEqual(["apps_write", "ready_write"]);
     expect(session.skipped).toEqual([
       { server: "agents", reason: expect.stringContaining("invalid result"), builtIn: true },
       { server: "email", reason: expect.stringMatching(/MCP/), builtIn: true },
@@ -763,7 +763,7 @@ describe("Chat MCP tool limit", () => {
     localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" as const },
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
-    composio: catalog(syntheticToolNames("router", 7)),
+    apps: catalog(syntheticToolNames("router", 7)),
     data: catalog(syntheticToolNames("table", 5)),
     ...more,
   });
@@ -790,7 +790,7 @@ describe("Chat MCP tool limit", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const { session, names } = await mount(windowsTurn(51, {
-        composio: catalog(syntheticToolNames("router", 14)),
+        apps: catalog(syntheticToolNames("router", 14)),
         email: catalog(syntheticToolNames("mail", 20)),
       }));
       expect(names).toHaveLength(127);

@@ -1,12 +1,13 @@
 import { appMailOf } from "./app-mail.ts";
 import type { AppCallTarget } from "./connected-apps.ts";
 import { isOutboundTool, type ConnectorCall } from "./outbound.ts";
+import { usedActionName } from "./own-apps.ts";
 import { isPurchaseTool } from "./purchase.ts";
 
 /** One action of a connected app, with what the list of apps says about it. */
 export type AppCall = ConnectorCall & { app: AppCallTarget };
 
-export const appSlug = (app: string, action: string): string => `${app}/${action}`;
+export const appSlug = (app: string, action: string): string => usedActionName({ app, action });
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const inputOf = (call: ConnectorCall): Record<string, unknown> => isRecord(call.arguments) ? call.arguments : {};

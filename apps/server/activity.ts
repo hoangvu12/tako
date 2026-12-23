@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../../packages/shared/agents-tool-names.ts";
+import { appActionWords, isConnectedAppsServer, usedActionNamed, usedAppAction } from "../../packages/shared/own-apps.ts";
 import { bridgedCallName } from "./agents-bridge-names.ts";
 import { readDecisions, type DecisionKind, type DecisionRow } from "./decision-log.ts";
 import { statusCallText } from "./harness/status-calls.ts";
@@ -10,7 +11,7 @@ import type { ActivityOutcome, ActivityRow } from "../../packages/shared/activit
 
 export type { ActivityOutcome, ActivityRow };
 
-/** Composio toolkit slugs whose display name is not just a capitalised word. */
+/** App ids whose display name is not just a capitalised word. */
 const TOOLKIT_NAMES: Record<string, string> = {
   GMAIL: "Gmail",
   GITHUB: "GitHub",
@@ -60,8 +61,8 @@ export function toolkitName(slug: string): string {
   return TOOLKIT_NAMES[slug] ?? slug[0] + slug.slice(1).toLowerCase();
 }
 
-/** Composio names its tools TOOLKIT_ACTION_WORDS, all upper case. */
-const COMPOSIO_TOOL = /^([A-Z][A-Z0-9]+)_([A-Z0-9_]+)$/;
+/** A saved chat may name an app's action APP_ACTION_WORDS, all upper case. */
+const APP_ACTION = /^([A-Z][A-Z0-9]+)_([A-Z0-9_]+)$/;
 
 /** The agents server's X and research tools read as their own app. */
 const RESEARCH_TOOL_LABELS: Record<string, { app: string; label: string }> = {
@@ -110,10 +111,13 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
   const builtin = BUILTIN_LABELS[name];
   if (builtin) return { app: null, label: builtin };
 
+  const used = usedAppAction(name, input) ?? usedActionNamed(name);
+  if (used) return { app: toolkitName(used.app.toUpperCase()), label: humanize(appActionWords(used).join("_")) };
+
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");
     const action = rest.join("__");
-    if (server === "composio") return describeTool(action);
+    if (isConnectedAppsServer(server)) return describeTool(action, input);
     if (server === "computer") return { app: "Computer", label: humanize(action) };
     if (server === "agents") {
       if (action === "research_call") {
@@ -131,8 +135,8 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
     return { app: humanize(server), label: humanize(action) };
   }
 
-  const composio = COMPOSIO_TOOL.exec(name);
-  if (composio) return { app: toolkitName(composio[1]), label: humanize(composio[2]) };
+  const older = APP_ACTION.exec(name);
+  if (older) return { app: toolkitName(older[1]), label: humanize(older[2]) };
 
   return { app: null, label: humanize(name) };
 }

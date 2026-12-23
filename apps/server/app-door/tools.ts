@@ -9,14 +9,12 @@ import { filePaths, type AppDoor, type AppRequest, type DoorBot, type DoorTurn }
 import { plainToolEntries, plainToolRequest, type PlainNames } from "./plain-tools.ts";
 import { appRefusal } from "./rules.ts";
 
-export const APP_TOOL_NAMES = ["find_app_actions", "read_app_action", "run_app_action", "connect_apps"] as const;
-
 export interface AppToolsDeps {
   door: AppDoor;
   actions: Pick<AppActions, "apps" | "actions" | "find" | "describe">;
   accounts: Pick<AppAccounts, "list">;
   cards: Pick<ConnectCards, "show">;
-  bot(id: string): DoorBot | null | undefined;
+  bot(id: string, threadId?: string): DoorBot | null | undefined;
   unattended: { confines(threadId: string): boolean; refusesConnecting(bot: DoorBot, threadId: string): boolean };
   decide(row: Omit<DecisionRow, "at">): void;
   /** Keeps files an app gave back where the bot can open them; answers with their paths, in order. */
@@ -39,7 +37,7 @@ const INPUT = { type: "object", description: "The action's own fields.", additio
 const entry = (name: string, description: string, properties: Args, required: string[], readOnlyHint: boolean) =>
   ({ name, description, inputSchema: { type: "object", properties, required, additionalProperties: false }, annotations: { readOnlyHint } });
 
-const TOOLS = [
+export const APP_TOOLS = [
   entry("find_app_actions", "Find what you can do in the person's apps (mail, calendars, chat, documents, CRMs and hundreds more), connected or not. Answers with each action's app, name, what it does and whether it reads, writes or deletes.",
     { query: { type: "string", description: "What you want to do, with the app's name if you know it." }, app: APP }, ["query"], true),
   entry("read_app_action", "Read the input an action takes, before you run it. With field, list what that field can be set to in the person's account.",
@@ -59,13 +57,15 @@ export function createAppTools(deps: AppToolsDeps) {
     return known;
   };
 
-  async function list(bot: DoorBot, names: PlainNames) {
+  async function plain(bot: DoorBot, names: PlainNames) {
     const apps = new Set((await connected()).map((account) => account.app));
-    return [...TOOLS, ...plainToolEntries(names, (id, name) => {
+    return plainToolEntries(names, (id, name) => {
       const app = apps.has(id) ? door.listingOf(id) : undefined, action = app && door.actionOf(id, name);
       return Boolean(app && action && door.open(bot, app)(action));
-    })];
+    });
   }
+
+  const list = async (bot: DoorBot, names: PlainNames) => [...APP_TOOLS, ...await plain(bot, names)];
 
   async function find(bot: DoorBot, args: Args): Promise<AppToolResult> {
     const query = word(args.query), only = word(args.app);
@@ -144,9 +144,10 @@ export function createAppTools(deps: AppToolsDeps) {
   }
 
   return {
+    plain,
     list,
     async call(turn: DoorTurn, name: string, given: unknown): Promise<AppToolResult> {
-      const bot = deps.bot(turn.botId);
+      const bot = deps.bot(turn.botId, turn.threadId);
       if (!bot || bot.composio === false) return refused("Connected apps are off for this bot.");
       const args = isRecord(given) ? given : {};
       const plain = plainToolRequest(name, args);
@@ -155,7 +156,7 @@ export function createAppTools(deps: AppToolsDeps) {
       if (name === "read_app_action") return read(turn, bot, args);
       if (name === "run_app_action") return run(turn, requestOf(args));
       if (name === "connect_apps") return connect(turn, bot, args);
-      return refused(`There is no tool "${name}". Use ${APP_TOOL_NAMES.join(", ")}.`);
+      return refused(`There is no tool "${name}". Use ${APP_TOOLS.map((tool) => tool.name).join(", ")}.`);
     },
   };
 }

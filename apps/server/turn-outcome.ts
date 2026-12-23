@@ -1,5 +1,6 @@
 import { errorTranscript } from "../../packages/shared/client-cancel.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import { appActionWords, usedActionName, usedAppAction } from "../../packages/shared/own-apps.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { buildTurnDigest, digestTools } from "./digest.ts";
 import { stopCause } from "./drivers/engine-errors.ts";
@@ -91,7 +92,7 @@ export function stoppedTurnOutcome(input: {
   return said ? `${parts.join(" ")}\nIts last message, quoted: ${JSON.stringify(said)}` : parts.join(" ");
 }
 
-const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal|COMPOSIO_REMOTE_BASH_TOOL)$/i;
+const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal)$/i;
 const GIT_OUTWARD = /\bgit\s+(commit|push)\b/g;
 const MONEY_OUTWARD = /\b(pay|payment|charge|refund|transfer)\b/gi;
 const ERROR_CHARS = 200;
@@ -107,6 +108,8 @@ export function outwardActions(rows: readonly Message[]): string[] {
   for (const row of toolRows(rows)) {
     const tool = row.tool!;
     if (tool.ok === false) continue;
+    const used = usedAppAction(tool.name, tool.input);
+    if (used) { if (isOutboundTool(appActionWords(used).join("_"))) add(usedActionName(used)); continue; }
     if (isOutboundTool(tool.name)) { add(tool.name); continue; }
     if (!SHELL_TOOL.test(tool.name)) continue;
     const command = [tool.input, tool.summary].filter((text): text is string => typeof text === "string").join("\n");

@@ -6,13 +6,15 @@ import { join } from "node:path";
 
 import { EMAIL_MCP_SERVER, EMAIL_SLUG, type EmailToolName } from "../../../packages/shared/email.ts";
 import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
+import type { SendResult } from "../../../packages/shared/outbound.ts";
 import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
 import { connectorRefusalText, connectorScopeRefusalText, evaluateConnectorTools } from "../connector-verdict.ts";
 import { appendDecision } from "../decision-log.ts";
 import { boxUploadsDir } from "../bot-box/plan.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
+import type { OwnEmailAnswer } from "../outbound-hold.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
-import { emailAttachments } from "./attachments.ts";
+import { emailAttachments, type Attachment } from "./attachments.ts";
 import { EmailError, LIST_MAX, listMailboxes, listMessages, readMessage, searchMessages, sendMessage } from "./client.ts";
 import { EMAIL_INSTRUCTIONS, EMAIL_NOT_CONNECTED_TEXT, EMAIL_PROMPT } from "./instructions.ts";
 import type { EmailService } from "./service.ts";
@@ -39,9 +41,8 @@ export interface EmailHostDeps {
   attachableRoots?(botId: string, threadId: string): string[];
   /** Mail is outside text: the conversation that read some is outside work from then on (apps/server/host/outside-lineage.ts). */
   markOutside(threadId: string): void;
-  /** Shows the person the email on its "Send this email?" card and waits; edits they make are written into `call.arguments`.
-   * The refusal text, or null to send. */
-  reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mailbox: string; active: () => boolean }): Promise<string | null>;
+  /** Shows the person the email on its "Send this email?" card and waits; edits they make are written into `call.arguments`. */
+  reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mailbox: string; files: Array<{ name: string; size: number }>; active: () => boolean }): Promise<OwnEmailAnswer>;
   /** An organisation's policy can keep this app off. */
   appAllowed?(): boolean;
   /** Calls back on what the store changes. */
@@ -63,11 +64,11 @@ const action = (name: string) => { const words = name.replace(/^EMAIL_/u, "").re
 type Verdict = { ok: true; rule: string } | { ok: false; text: string; rule: string };
 
 export function emailAccess(bot: EmailBot, name: string): Verdict {
-  if (!emailAllowedFor(bot)) return { ok: false, rule: `scope:${EMAIL_SLUG}:app`, text: connectorScopeRefusalText({ kind: "tools", invoked: name, names: [name] }, "app", bot.name, "Email", action(name)) };
+  if (!emailAllowedFor(bot)) return { ok: false, rule: `scope:${EMAIL_SLUG}:app`, text: connectorScopeRefusalText("app", bot.name, "Email", action(name)) };
   const verdict = evaluateConnectorTools([name], bot.connectorTools, [EMAIL_SLUG]);
   if (!verdict.allowed) return { ok: false, rule: `connectorTools.${EMAIL_SLUG}`, text: connectorRefusalText(verdict.denials) };
   const access = connectorAccessDecision(bot.connectorScopes, [{ slug: name }], [EMAIL_SLUG]);
-  if (!access.ok) return { ok: false, rule: `scope:${EMAIL_SLUG}:${access.reason}`, text: connectorScopeRefusalText({ kind: "tools", invoked: name, names: [name] }, access.reason, bot.name, "Email", action(name)) };
+  if (!access.ok) return { ok: false, rule: `scope:${EMAIL_SLUG}:${access.reason}`, text: connectorScopeRefusalText(access.reason, bot.name, "Email", action(name)) };
   return { ok: true, rule: verdict.legacy ? `scope:${EMAIL_SLUG}` : verdict.rule };
 }
 
@@ -97,7 +98,7 @@ export function createEmailHost(deps: EmailHostDeps) {
     return accounts[0]!;
   }
 
-  async function call(name: EmailToolName, args: Record<string, any>, mailbox: EmailAccount, capability: { botId: string; threadId: string }): Promise<EmailToolResult> {
+  async function call(name: EmailToolName, args: Record<string, any>, mailbox: EmailAccount, files: Attachment[], capability: { botId: string; threadId: string }, showSendResult: (result: SendResult) => void): Promise<EmailToolResult> {
     const { guard } = service;
     const box = typeof args.mailbox === "string" && args.mailbox ? args.mailbox : "INBOX";
     const limit = Math.min(args.limit ?? 20, LIST_MAX);
@@ -113,9 +114,9 @@ export function createEmailHost(deps: EmailHostDeps) {
           const original = await run.readMessage(mailbox, guard, { mailbox: box, uid: args.reply_to_uid });
           if (original.messageId) threading = { inReplyTo: original.messageId };
         }
-        const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), boxUploadsDir(deps.dataDir, capability.botId, capability.threadId)]);
-        if (!attached.ok) return emailError(attached.error);
-        return emailText({ account: from, ...await run.sendMessage(mailbox, guard, { to: args.to, subject: args.subject, text: args.text, ...pick(args, ["cc", "bcc"]), ...threading, ...(attached.files.length ? { attachments: attached.files } : {}) }), ...(attached.files.length ? { attached: attached.files.map((file) => file.filename) } : {}) });
+        const sent = await run.sendMessage(mailbox, guard, { to: args.to, subject: args.subject, text: args.text, ...pick(args, ["cc", "bcc"]), ...threading, ...(files.length ? { attachments: files } : {}) });
+        showSendResult({ state: "sent", ...(sent.rejected.length ? { refused: sent.rejected } : {}) });
+        return emailText({ account: from, ...sent, ...(files.length ? { attached: files.map((file) => file.filename) } : {}) });
       }
     }
   }
@@ -158,18 +159,23 @@ export function createEmailHost(deps: EmailHostDeps) {
       const mailbox = account(args.account);
       if ("content" in mailbox) return mailbox;
       // Before anything comes back: a failure halfway must not leave mail in a conversation not marked as outside work.
+      let files: Attachment[] = [], showSendResult: (result: SendResult) => void = () => {};
       if (isEmailRead(name)) deps.markOutside(capability.threadId);
       else {
+        const attached = emailAttachments(args.attachments, [...(deps.attachableRoots?.(capability.botId, capability.threadId) ?? []), boxUploadsDir(deps.dataDir, capability.botId, capability.threadId)]);
+        if (!attached.ok) return emailError(attached.error);
+        files = attached.files;
         const active = () => { try { assertActive(); return true; } catch { return false; } };
-        const refused = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mailbox: mailbox.address, active });
-        if (refused) return emailError(refused);
-        assertActive();
+        const review = await deps.reviewSend({ botId: capability.botId, threadId: capability.threadId, call: { slug: name, arguments: args }, mailbox: mailbox.address, files: files.map((file) => ({ name: file.filename, size: file.size })), active });
+        if (!review.ok) return emailError(review.text);
+        showSendResult = review.showSendResult;
       }
       let result: EmailToolResult;
       try {
-        result = await call(name, args, mailbox, capability);
+        result = await call(name, args, mailbox, files, capability, showSendResult);
       } catch (error) {
         const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server did not finish this call.");
+        showSendResult({ state: failed.code === "maybe-sent" ? "unknown" : "failed" });
         if (failed.code === "password") service.store.markProblem(mailbox.address, mailbox.password, "The mail server stopped accepting this password. Connect it again.");
         return emailError(failed.code === "password"
           ? `The mail server stopped accepting the password for ${mailbox.address}. Ask the person to connect it again with request_credential, credential_id email, then end this turn.`

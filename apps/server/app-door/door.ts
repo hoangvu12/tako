@@ -1,8 +1,8 @@
-import { appSlug, buysWithApp, changesApp, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { appSlug, changesApp, sendsWithApp, type AppCall } from "../../../packages/shared/app-calls.ts";
 import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../../packages/shared/failed-turn.ts";
-import type { ConnectorCall } from "../../../packages/shared/outbound.ts";
+import type { ConnectorCall, SendResult } from "../../../packages/shared/outbound.ts";
 import type { AppAccounts } from "../app-accounts/contract.ts";
 import { AppAccountError } from "../app-accounts/errors.ts";
 import type { AppAccess, AppActions, AppFile, AppRunResult } from "../app-actions/contract.ts";
@@ -39,12 +39,12 @@ export interface AppRequest {
 export interface AppDoorDeps {
   actions: AppActions;
   accounts: AppAccounts;
-  bot(id: string): DoorBot | null | undefined;
+  bot(id: string, threadId?: string): DoorBot | null | undefined;
   choices(): AccountChoices;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
   unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
-  hold: Pick<OutboundHold, "hold" | "reserve">;
+  hold: Pick<OutboundHold, "hold" | "reserve" | "showSendResult">;
   askForChange: AskForChange;
   decide(row: Omit<DecisionRow, "at">): void;
   files: {
@@ -84,6 +84,14 @@ export function filePaths(value: unknown): string[] {
   return typeof value.$file === "string" ? [value.$file] : Object.values(value).flatMap(filePaths);
 }
 
+/** What became of a send whose app answered with an error. */
+function unsent(call: AppCall, { why, status }: Extract<AppRunResult, { ok: false }>): "failed" | "unknown" {
+  if (why === "not-started") return "failed";
+  const mail = appMailOf(call);
+  const turnedDown = status !== undefined && status >= 400 && status < 500 && status !== 408;
+  return turnedDown && (!mail || mail.certain) ? "failed" : "unknown";
+}
+
 export function createAppDoor(deps: AppDoorDeps) {
   const { actions, accounts } = deps;
   const listingOf = (id: string): AppListing | undefined => actions.apps().find((app) => app.id === id);
@@ -100,8 +108,8 @@ export function createAppDoor(deps: AppDoorDeps) {
   }
 
   /** What stops the call right now, by the bot's limits and the list of apps as they are at this moment. */
-  function standing(botId: string, call: AppCall): { bot: DoorBot; app: AppListing } | AppRefusal {
-    const bot = deps.bot(botId);
+  function standing(botId: string, threadId: string | undefined, call: AppCall): { bot: DoorBot; app: AppListing } | AppRefusal {
+    const bot = deps.bot(botId, threadId);
     if (!bot) return { rule: "no-bot", text: "This bot no longer exists." };
     const app = listingOf(call.app.id);
     const action = actionOf(call.app.id, call.app.action);
@@ -111,7 +119,7 @@ export function createAppDoor(deps: AppDoorDeps) {
   }
 
   /** Runs one checked call. `recheck` is asked right before the action starts and stops it by throwing. */
-  async function start(botId: string, call: AppCall, files: AppFile[], recheck?: () => void): Promise<AppRunResult & { reconnect?: true }> {
+  async function start({ botId, threadId }: { botId: string; threadId?: string }, call: AppCall, files: AppFile[], recheck?: () => void): Promise<AppRunResult & { reconnect?: true }> {
     const { id: app, action, account, connectedAt, version } = call.app;
     const input = (call.arguments ?? {}) as Record<string, unknown>;
     const attempt = async (refused?: AppAccess) => {
@@ -120,7 +128,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       let stopped: Error | undefined, begun = false;
       const beforeStart = () => {
         try {
-          const now = standing(botId, call);
+          const now = standing(botId, threadId, call);
           if ("rule" in now) throw new Refused(now.text);
           if (actions.version(app) !== version) throw new Changed(`${now.app.label} was updated since this was asked`);
           recheck?.();
@@ -158,11 +166,11 @@ export function createAppDoor(deps: AppDoorDeps) {
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
   /** What a person has to say yes to first, by the bot's level and what the call does. */
-  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall): Promise<{ held?: { approved: boolean; full: boolean }; text?: string }> {
+  async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string }> {
     const full = deps.fullAccess(turn.botId, turn.threadId);
     if (sendsWithApp(call)) {
       const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active });
-      return answer.ok ? { held: { approved: answer.approved, full } } : { text: answer.text };
+      return answer.ok ? { held: { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) } } : { text: answer.text };
     }
     if (!changesApp(call) || (full && !call.app.raw)) return {};
     const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
@@ -171,7 +179,7 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   /** One call from a bot's turn, from what it asked for to the app's answer. */
   async function run(turn: DoorTurn, request: AppRequest): Promise<DoorAnswer> {
-    const bot = deps.bot(turn.botId);
+    const bot = deps.bot(turn.botId, turn.threadId);
     if (!bot) return { ok: false, text: "This bot no longer exists." };
     const app = listingOf(request.app), action = actionOf(request.app, request.action);
     const slug = appSlug(request.app, request.action);
@@ -189,7 +197,8 @@ export function createAppDoor(deps: AppDoorDeps) {
     if (deps.unattended.refusesAppCall(bot, turn.threadId, asked)) return { ok: false, text: READ_AND_DRAFT_REFUSAL };
     if (changesApp(asked) && deps.testRun(turn.threadId)) return refuse("test-run", DRY_RUN_REFUSAL);
     if (sendsWithApp(asked) && sendsErrorDump([asked])) return refuse("error-dump", ERROR_DUMP_REFUSAL);
-    let account: ConnectedAccount | undefined;
+    let account: ConnectedAccount | undefined, card: string | undefined;
+    const showOnCard = (result: SendResult) => deps.hold.showSendResult(turn.threadId, card, result);
     try {
       const found = await accountFor(bot, app, request.account);
       if ("ok" in found) return found;
@@ -200,18 +209,21 @@ export function createAppDoor(deps: AppDoorDeps) {
       log("auto-approved", bot.connectorTools ? `connectorTools.${app.id}` : bot.connectorScopes ? `scope:${app.id}` : "apps");
       const { held, text } = await approval(turn, bot, app, call);
       if (text) return { ok: false, text };
-      const result = await start(bot.id, call, files, () => {
+      card = held?.card;
+      const result = await start(turn, call, files, () => {
         if (!turn.active()) throw new Error("the turn that asked for this has ended.");
         const repeated = reserveGmailDraft(call, turn.drafts);
         if (repeated) throw new Error(repeated);
         if (held) {
-          deps.hold.reserve({ bot: deps.bot(bot.id)!, threadId: turn.threadId, tool: slug, calls: [call], opaque: action.raw === true, approved: held.approved,
+          deps.hold.reserve({ bot: deps.bot(turn.botId, turn.threadId)!, threadId: turn.threadId, tool: slug, calls: [call], opaque: action.raw === true, approved: held.approved,
             fullAccess: held.full && deps.fullAccess(turn.botId, turn.threadId) });
         }
       });
+      showOnCard({ state: result.ok ? "sent" : unsent(call, result) });
       if (result.ok) return { ok: true, call, output: result.output, files: result.files };
       return result.reconnect ? signedOut(app, account) : failed(app, call, result);
     } catch (error) {
+      showOnCard({ state: "failed" });
       if (error instanceof AppAccountError) return signedOut(app, account);
       if (error instanceof Changed) return { ok: false, text: `Not done: ${error.message}. Make the call again.` };
       if (error instanceof HomeOffline || error instanceof Refused) return { ok: false, text: `Not done: ${error.message}` };
@@ -242,14 +254,13 @@ export function createAppDoor(deps: AppDoorDeps) {
     try {
       const refs = filePaths(call.arguments);
       if (refs.length !== files.length) return { outcome: "failed", reason: "The attachments aren't the ones this email was written with." };
-      const result = await start(botId, mailCall, files.map((file, index) => ({ ref: refs[index]!, ...file })), () => { started = true; });
+      const result = await start({ botId, threadId }, mailCall, files.map((file, index) => ({ ref: refs[index]!, ...file })), () => { started = true; });
       if (result.ok) {
         const sent = isRecord(result.output) && isRecord(result.output.data) ? result.output.data : result.output;
         const id = isRecord(sent) ? sent.id ?? sent.messageId : undefined;
         return { outcome: "sent", ...(typeof id === "string" ? { messageId: id } : {}) };
       }
-      const turnedDown = result.status !== undefined && result.status >= 400 && result.status < 500 && mail.certain === true;
-      return { outcome: result.why === "not-started" || turnedDown ? "failed" : "unknown", reason: result.message };
+      return { outcome: unsent(mailCall, result), reason: result.message };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       if (error instanceof Changed) return { outcome: "changed", what: reason };
@@ -265,7 +276,7 @@ export function createAppDoor(deps: AppDoorDeps) {
     try {
       const account = (await accounts.list()).find((one) => one.id === accountId && one.app === appId);
       if (!account || account.needsReconnect) throw new AppAccountError(account ? "needs-reconnect" : "gone");
-      const result = await start(botId, callOf(app, action, isRecord(input) ? input : {}, account), []);
+      const result = await start({ botId }, callOf(app, action, isRecord(input) ? input : {}, account), []);
       if (result.ok) return result.output;
       throw new AppReadError(result.why === "signed-out" ? "signed-out" : "failed", result.message);
     } catch (error) {
@@ -277,7 +288,7 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   /** What a field of an action can be set to, read from the bot's account. */
   async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
-    const bot = deps.bot(turn.botId), app = listingOf(request.app), action = actionOf(request.app, request.action);
+    const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
     if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId)) return "This bot may not look that up.";
     try {
       const account = await accountFor(bot, app, request.account);

@@ -7,7 +7,7 @@ import { isClientCancellation } from "../../packages/shared/client-cancel.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import type { PlaceRow, PlaceState } from "../../packages/shared/place-view.ts";
 import type { RoutineRunReport, RoutineRunStatus, RoutineRunTrigger } from "../../packages/shared/routines.ts";
-import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApps, type OutcomeCategory, type OutcomeCounts } from "../../packages/shared/today-outcomes.ts";
+import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApp, type OutcomeCategory, type OutcomeCounts } from "../../packages/shared/today-outcomes.ts";
 import { NEEDS_YOU_WINDOW_MS, TODAY_MAX_LINES, TODAY_MAX_WINDOW_MS, type NeedsYouItem, type TodayLine, type TodayReport, type TodayStarter } from "../../packages/shared/today.ts";
 import { toolkitName } from "./activity.ts";
 import { classifyError } from "./drivers/retry.ts";
@@ -272,7 +272,7 @@ function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string
     if (!botId) continue;
     const cause = failedTurnCause(row.name);
     if (cause === null) {
-      const app = toolApps(row.name, row.input ?? undefined)[0];
+      const app = toolApp(row.name, row.input ?? undefined);
       if (app && row.output && BROKEN_CONNECTION.test(row.output)) {
         keep(`connection:${app}`, { kind: "connection", id: row.id, at: row.at, app: toolkitName(app), botIds: [botId], threadId: row.threadId, text: plainTitle(row.output) });
         connectionApps.set(`connection:${app}`, app);
@@ -294,7 +294,7 @@ function needsYou(sources: TodaySources, viewer: TodayViewer, owners: Map<string
   for (const [key, app] of connectionApps) {
     const item = items.get(key);
     const worked = item && successfulCallsMentioning(item.at, app.slice(0, APP_WORD_CHARS))
-      .some((call) => toolApps(call.name, call.input ?? undefined).includes(app));
+      .some((call) => toolApp(call.name, call.input ?? undefined) === app);
     if (worked) items.delete(key);
   }
 

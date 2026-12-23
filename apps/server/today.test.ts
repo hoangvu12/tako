@@ -52,7 +52,7 @@ const ADMIN: TodayViewer = { admin: true, thread: () => true, routine: () => tru
 function seededDay() {
   const w = world();
   const briefing = w.store.createTask(w.atlas.id, "Morning briefing · Oct 17", false)!;
-  w.tool(briefing.threadId, at(9, 0, 10), "mcp__composio__GMAIL_FETCH_EMAILS", true, { turnId: "t1" });
+  w.tool(briefing.threadId, at(9, 0, 10), "mcp__apps__gmail_search_emails", true, { turnId: "t1" });
   w.tool(briefing.threadId, at(9, 0, 40), "mcp__composio__GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", true, { turnId: "t1" });
   w.tool(briefing.threadId, at(9, 1), "mcp__composio__GMAIL_CREATE_EMAIL_DRAFT", true, { turnId: "t1" });
   w.digest(briefing.threadId, w.atlas.id, at(9, 2), "t1", "Here is your morning briefing for Oct 17.", true);
@@ -67,8 +67,8 @@ function seededDay() {
 
   const sweep = w.store.createTask(w.pepper.id, "Lead list", false)!;
   const peer = w.say(sweep.threadId, { role: "user", kind: "text", text: "Post the lead list", at: at(11), peerAsk: { botId: w.atlas.id, name: "Atlas" } });
-  w.tool(sweep.threadId, at(11, 2), "COMPOSIO_MULTI_EXECUTE_TOOL", true, { turnId: "t3",
-    input: JSON.stringify({ tools: [{ tool_slug: "SLACK_SEND_MESSAGE", arguments: {} }, { tool_slug: "HUBSPOT_CREATE_CONTACT", arguments: {} }] }) });
+  w.tool(sweep.threadId, at(11, 2), "mcp__apps__run_app_action", true, { turnId: "t3", input: JSON.stringify({ app: "slack", action: "send_channel_message", input: {} }) });
+  w.tool(sweep.threadId, at(11, 3), "run_app_action", true, { turnId: "t3", input: JSON.stringify({ app: "hubspot", action: "create-contact", input: {} }) });
   w.digest(sweep.threadId, w.pepper.id, at(11, 5), "t3", "Posted the lead list to #sales.", true, peer.id);
 
   const api = w.say(w.pepper.threadId, { role: "user", kind: "text", text: "Refresh the orders sheet", at: at(12), via: "api" });

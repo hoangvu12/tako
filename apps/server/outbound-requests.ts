@@ -95,7 +95,7 @@ export class OutboundRequestService {
 export function outboundCard(outboundCalls: ConnectorCall[]): { app: string | null; calls: { app: string | null; label: string }[]; summary: string } {
   const calls = outboundCalls.map((call) => {
     const { app, label } = describeTool(call.slug);
-    return { app, label };
+    return { app, label: call.app?.label ?? label };
   });
   const summary = outboundCalls.map((call, index) => {
     const described = calls[index];

@@ -72,10 +72,10 @@ import { parseProtocolAskQuestions, questionChoices } from "../../../packages/sh
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
 import { codexReleaseUpdate, codexUpdateCommand } from "./codex-update.ts";
 export { codexUpdateCommand };
-import { effectiveApprovalPolicy, effectiveApprovalsReviewer } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
+import { effectiveApprovalPolicy, effectiveApprovalsReviewer } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
-import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts"; import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
+import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
 import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, directoryCallTarget } from "../mcp-directory.ts"; import { codexCommandOutput, codexPatchProgress } from "./tool-progress.ts";
 
 export { decodeCodexSelection, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
@@ -559,8 +559,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             appServerArgs.push(...codexParallelMcpArgs(name, mountName, cliVersionSeen));
           }
         };
-        if (turn.integrations?.composio) mountSelected("composio", "duskbot_connectors", turn.integrations.composio);
-        if (turn.integrations?.composioOwn) mountSelected(OWN_APPS_SERVER, `duskbot_${OWN_APPS_SERVER}`, turn.integrations.composioOwn);
+        if (turn.integrations?.apps) {
+          mountSelected("apps", "duskbot_apps", turn.integrations.apps, "approve"); if (selectedMcp.has("duskbot_apps")) appServerArgs.push("-c", `mcp_servers.duskbot_apps.tool_timeout_sec=${APPS_TOOL_TIMEOUT_SECONDS}`);
+        }
         if (turn.integrations?.agents) {
           // dusk bot's own coordination tools never ask: "auto" quiets only read-only tools.
           mountSelected("agents", "agents", turn.integrations.agents, "approve"); if (selectedMcp.has("agents")) appServerArgs.push("-c", `mcp_servers.agents.tool_timeout_sec=${AGENTS_TOOL_TIMEOUT_SECONDS}`);
@@ -1749,7 +1750,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         takoCli: true,
         computerMcp: true,
         localComputerMcp: true,
-        composioMcp: true,
+        appsMcp: true,
         agentsMcp: true,
       customMcp: true,
         browserMcp: true,

@@ -15,10 +15,9 @@ import {
   computerPrompt,
   resolveComputerPromptKind,
   mentionPrompt,
-  COMPOSIO_PROMPT,
+  APPS_PROMPT,
   BROWSER_FALLBACK_PROMPT,
-  composioConnectSystemPrompt,
-  composioSystemPrompt,
+  connectedAppsPrompt,
   customMcpPrompt,
   CREDENTIAL_PROMPT,
   LEARN_PROMPT,
@@ -298,7 +297,7 @@ describe("computerPrompt", () => {
 
 describe("shared sentences", () => {
   it("each begins with one space so it runs on from the line before, or opens its own headed paragraph", () => {
-    for (const sentence of [COMPOSIO_PROMPT, ROUTINE_EXECUTION_PROMPT, AUTOMATION_REPLY_PROMPT, AUTOMATION_IN_CHAT_PROMPT, WEBHOOK_PROMPT, SIGN_IN_PROMPT]) {
+    for (const sentence of [APPS_PROMPT, ROUTINE_EXECUTION_PROMPT, AUTOMATION_REPLY_PROMPT, AUTOMATION_IN_CHAT_PROMPT, WEBHOOK_PROMPT, SIGN_IN_PROMPT]) {
       expect(sentence.startsWith(" ")).toBe(true);
       expect(sentence.startsWith("  ")).toBe(false);
     }
@@ -335,55 +334,35 @@ describe("shared sentences", () => {
   });
 });
 
-describe("composioSystemPrompt", () => {
-  it("keeps the generic all-tools sentence for legacy bots, with the app tools every engine offers by name", () => {
-    expect(composioSystemPrompt(undefined)).toBe(`${COMPOSIO_PROMPT} Gmail and Google Calendar, when connected, have tools of their own: call gmail.search_emails, gmail.read_email, gmail.read_email_thread, gmail.create_draft, gmail.list_drafts, gmail.read_draft and gmail.update_draft, and googlecalendar.list_events and googlecalendar.list_calendars directly (your engine may show them behind its own prefix, with _ for the dot), and use the composio tools for everything else. Draft requests never authorize sending. Revisions update the existing draft ID; creation always makes another draft. If an action fails or accidentally sends, report that fact accurately; a later draft does not undo a send`);
+describe("connectedAppsPrompt", () => {
+  const all = { tools: "*" as const };
+
+  it("tells a bot with every app about the four tools, and the ones of Gmail and Google Calendar", () => {
+    const prompt = connectedAppsPrompt({});
+    for (const tool of ["find_app_actions", "read_app_action", "run_app_action", "connect_apps", "gmail.send_email", "googlecalendar.list_events"]) expect(prompt).toContain(tool);
+    expect(prompt).toContain("Being asked for a draft never allows sending.");
+    expect(prompt).toMatch(/^ \S/u);
   });
 
-  it("names the app tools of only the apps a bot was granted", () => {
-    expect(composioSystemPrompt({ gmail: { tools: "*" } })).toContain("Gmail, when connected, has tools of its own: call gmail.search_emails, gmail.read_email, gmail.read_email_thread, gmail.create_draft");
-    expect(composioSystemPrompt({ github: { tools: "*" } })).not.toContain("gmail.");
-    expect(composioSystemPrompt({})).not.toContain("gmail.");
+  it("names only the apps a bot was given, by either kind of limit", () => {
+    const granted = connectedAppsPrompt({ connectorTools: { gmail: { tools: ["gmail_send_email"] }, notion: all } });
+    expect(granted).toContain("only Gmail, Notion;");
+    expect(granted).toContain("gmail.search_emails");
+    expect(granted).not.toContain("googlecalendar.");
+    expect(connectedAppsPrompt({ connectorScopes: { apps: { googlecalendar: "read" } } })).not.toContain("gmail.");
   });
 
-  it("sends the bot to its browser when a connected app cannot do a step, only when it has one", () => {
-    expect(composioSystemPrompt({ gmail: { tools: "*" } }, true).endsWith(`.${BROWSER_FALLBACK_PROMPT}`)).toBe(true);
-    expect(composioSystemPrompt(undefined, true)).toContain(`send.${BROWSER_FALLBACK_PROMPT}`);
-    expect(composioSystemPrompt({ gmail: { tools: "*" } })).not.toContain(BROWSER_FALLBACK_PROMPT);
+  it("tells a bot that was given none to ask, and names no tool", () => {
+    for (const limits of [{ connectorTools: {} }, { connectorScopes: { apps: {} } }]) {
+      const prompt = connectedAppsPrompt(limits, true);
+      expect(prompt).toContain("ask them to allow it in your Access settings");
+      expect(prompt).not.toContain("run_app_action");
+    }
   });
 
-  it("offers only a connection card when no tools are granted", () => {
-    const prompt = composioSystemPrompt({});
-    expect(prompt).toContain("No connected apps are assigned to this bot");
-    expect(prompt).toContain("COMPOSIO_MANAGE_CONNECTIONS");
-    expect(prompt).not.toContain("COMPOSIO_MULTI_EXECUTE_TOOL");
-    expect(prompt.startsWith(" ")).toBe(true);
-  });
-
-  it("names exactly the granted services for a partial grant", () => {
-    const prompt = composioSystemPrompt({
-      gmail: { tools: ["GMAIL_SEND_EMAIL"] },
-      google_calendar: { tools: "*" },
-    });
-    expect(prompt).toContain("(Gmail, Google Calendar)");
-    expect(prompt).toContain("COMPOSIO_SEARCH_TOOLS");
-    expect(prompt).toContain("COMPOSIO_MULTI_EXECUTE_TOOL");
-    expect(prompt).toContain("Only the tools this bot was granted will run");
-    expect(prompt).not.toContain("Slack");
-    expect(prompt).not.toContain("Notion");
-  });
-
-  it("starts with exactly one space like every shared sentence", () => {
-    const prompt = composioSystemPrompt({ gmail: { tools: "*" } });
-    expect(prompt.startsWith(" ")).toBe(true);
-    expect(prompt.startsWith("  ")).toBe(false);
-  });
-
-  it("gives Composio Connect bots the Composio tool workflow without legacy dotted app-tool names", () => {
-    const prompt = composioConnectSystemPrompt(false);
-    expect(prompt).toBe(COMPOSIO_PROMPT);
-    expect(prompt).not.toContain("gmail.search_emails");
-    expect(composioConnectSystemPrompt(true).endsWith(`.${BROWSER_FALLBACK_PROMPT}`)).toBe(true);
+  it("sends the bot to its browser when an app cannot do a step, only when it has one", () => {
+    expect(connectedAppsPrompt({}, true)).toContain(BROWSER_FALLBACK_PROMPT);
+    expect(connectedAppsPrompt({})).not.toContain(BROWSER_FALLBACK_PROMPT);
   });
 });
 

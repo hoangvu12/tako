@@ -1,10 +1,11 @@
+import type { PlainAppTool } from "../../../packages/shared/own-apps.ts";
 import type { AppRequest } from "./door.ts";
 
 type Input = Record<string, unknown>;
 
 interface PlainTool {
   /** `<app>.<what it does>`: Claude Code finds an MCP tool by its own name, and some providers refuse a dot in one. */
-  name: `${string}.${string}`;
+  name: PlainAppTool;
   action: string;
   reads: boolean;
   description: string;
@@ -89,7 +90,7 @@ export type PlainNames = "dotted" | "plain";
 const undotted = (name: string): string => name.replace(".", "_");
 const appOf = (tool: PlainTool): string => tool.name.slice(0, tool.name.indexOf("."));
 
-export function plainToolEntries(names: PlainNames, mayUse: (app: string, action: string) => boolean): Record<string, unknown>[] {
+export function plainToolEntries(names: PlainNames, mayUse: (app: string, action: string) => boolean): { name: string; description: string; inputSchema: Record<string, unknown>; annotations: { readOnlyHint: boolean } }[] {
   return PLAIN_TOOLS.filter((tool) => mayUse(appOf(tool), tool.action)).map((tool) => ({
     name: names === "dotted" ? tool.name : undotted(tool.name),
     description: tool.description,

@@ -30,7 +30,6 @@ import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import type { Json } from "./agents-client.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../../packages/shared/tool-scope.ts";
-import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
 import { thrownCode } from "../../../packages/shared/usage-signals.ts";
 import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../../packages/shared/tool-budget.ts";
 
@@ -400,7 +399,7 @@ export function trimmedToolsNotice(trimmed: readonly TrimmedChatMcpServer[]): st
 }
 
 const BUILT_IN_NAMES: Readonly<Record<string, string>> = {
-  browser: "its browser", composio: "your connected apps", [OWN_APPS_SERVER]: "your own apps", [HOST_SHELL_SERVER]: "this computer's command line",
+  browser: "its browser", apps: "your connected apps", [HOST_SHELL_SERVER]: "this computer's command line",
   data: "Data", email: "Email", computer: "its computer",
 };
 
@@ -509,8 +508,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   // Security: a selection matches the name in the call, so with one the agents server is never bridged.
   const agentsServer = integrations?.agents && scope !== undefined ? unbridgedServer(integrations.agents) : integrations?.agents;
   if (agentsServer && eligible("agents")) servers.push(["agents", agentsServer]);
-  if (integrations?.composio && eligible("composio")) servers.push(["composio", integrations.composio]);
-  if (integrations?.composioOwn && eligible(OWN_APPS_SERVER)) servers.push([OWN_APPS_SERVER, integrations.composioOwn]);
+  if (integrations?.apps && eligible("apps")) servers.push(["apps", integrations.apps]);
   if (integrations?.shell && eligible(HOST_SHELL_SERVER)) servers.push([HOST_SHELL_SERVER, integrations.shell]);
   if (integrations?.data && eligible("data")) servers.push(["data", integrations.data]);
   if (integrations?.email && eligible("email")) servers.push(["email", integrations.email]);

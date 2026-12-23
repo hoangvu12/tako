@@ -1,12 +1,11 @@
 import type { ConnectedAccount } from "../../../packages/shared/connected-apps.ts";
-import type { AccountChoices } from "../connector-account-choice.ts";
+import { isDirectLink, type AccountChoices } from "../connector-account-choice.ts";
 
 export type AccountPick =
   | { ok: true; account: ConnectedAccount }
   | { ok: false; why: "none" | "ask"; text: string };
 
 const nameOf = (account: ConnectedAccount): string => account.identity && account.identity !== account.label ? `${account.label} (${account.identity})` : account.label;
-const isDirectLink = (choice: string | undefined): boolean => choice?.startsWith("mcp-") === true;
 
 /** The account a call uses: the one it names, else the bot's own, else the app's default, else the only one. */
 export function pickAccount({ app, wanted, botId, accounts, choices }: {

@@ -1,4 +1,5 @@
 import { agentsCallIdentities } from "./agents-tool-names.ts";
+import { APPS_SERVER, PLAIN_APP_TOOLS } from "./own-apps.ts";
 
 export type ToolScope = {
   allow?: string[];
@@ -40,6 +41,25 @@ function selectorIdentity(selector: string): ToolIdentity | undefined {
   }
 }
 
+/** The tools of connected apps by the names saved limits were written with. */
+const EARLIER_APP_TOOLS: Record<string, readonly string[]> = {
+  "*": ["*"],
+  COMPOSIO_SEARCH_TOOLS: ["find_app_actions"],
+  COMPOSIO_GET_TOOL_SCHEMAS: ["read_app_action"],
+  COMPOSIO_MULTI_EXECUTE_TOOL: ["run_app_action"],
+  COMPOSIO_MANAGE_CONNECTIONS: ["connect_apps"],
+  COMPOSIO_WAIT_FOR_CONNECTIONS: ["connect_apps"],
+};
+
+/** A saved selector in today's names. Where the old name has no exact match, a deny takes in more and an allow less. */
+function currentSelectors(list: "allow" | "deny", selector: string): string[] {
+  const own = selector.replace(/^mcp:(?:ogb|omb):/, "mcp:dusk:");
+  const [, server, name] = /^mcp:(composio|own_apps):(.*)$/s.exec(own) ?? [];
+  if (!server || !name || (server === "own_apps" && list === "allow")) return [own];
+  const names = list === "deny" && name === "COMPOSIO_MULTI_EXECUTE_TOOL" ? ["run_app_action", ...PLAIN_APP_TOOLS] : EARLIER_APP_TOOLS[name] ?? [name];
+  return names.map((one) => `mcp:${APPS_SERVER}:${one}`);
+}
+
 /** Undefined inherits the existing catalog. A present invalid value never does. */
 export function parseToolScope(value: unknown): ParsedToolScope {
   if (value === undefined) return { ok: true, scope: undefined };
@@ -56,8 +76,7 @@ export function parseToolScope(value: unknown): ParsedToolScope {
     if (!Array.isArray(list) || list.length > MAX_SELECTORS) return invalid;
     // Array.from exposes holes as undefined instead of silently skipping them.
     if (!Array.from(list).every((entry: unknown) => typeof entry === "string" && selectorIdentity(entry))) return invalid;
-    // a selector saved for the built-in server before the rename (ogb, once omb) names it as dusk now
-    scope[key] = [...new Set((list as string[]).map((entry) => entry.replace(/^mcp:(?:ogb|omb):/, "mcp:dusk:")))];
+    scope[key] = [...new Set((list as string[]).flatMap((entry) => currentSelectors(key, entry)))];
   }
   return { ok: true, scope };
 }
@@ -74,11 +93,17 @@ function permitsNamed(scope: ToolScope | undefined, tool: ToolIdentity, names: r
     && !scope?.deny?.some((selector) => matches(selector, tool, names));
 }
 
+/** An agents call is named by what it does, so a selector with one action's own tool name decides that action. Some engines
+ * refuse a dot in a tool's name, so a plain app tool goes by either spelling. */
+function namesOf(tool: ToolIdentity, args: unknown): readonly (readonly string[])[] {
+  if (tool.kind === "mcp" && tool.server === "agents") return agentsCallIdentities(tool.name, args);
+  if (tool.kind === "mcp" && tool.server === APPS_SERVER) return [[tool.name, tool.name.replace(".", "_"), tool.name.replace("_", ".")]];
+  return [[tool.name]];
+}
+
 function permits(scope: ToolScope | undefined, tool: ToolIdentity, args?: unknown): boolean {
   if (!validName(tool.name) || (tool.kind === "mcp" && !SERVER_NAME.test(tool.server))) return false;
-  // An agents call is named by what it does: a selector naming one action's own tool name allows or refuses that action.
-  const named = tool.kind === "mcp" && tool.server === "agents" ? agentsCallIdentities(tool.name, args) : [[tool.name]];
-  return named.some((names) => permitsNamed(scope, tool, names));
+  return namesOf(tool, args).some((names) => permitsNamed(scope, tool, names));
 }
 
 /** Whether the selection lets this tool run: with the call's arguments, this call; without them, any call it makes. */
