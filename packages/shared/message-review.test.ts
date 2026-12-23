@@ -35,6 +35,15 @@ describe("messageReviewOf", () => {
     expect(messageReviewOf([{ slug: "SLACK_SEND_MESSAGE", arguments: { channel: "a", markdown_text: "1" } }, { slug: "SLACK_SEND_MESSAGE", arguments: { channel: "b", markdown_text: "2" } }])).toBeNull();
   });
 
+  it("reads the messages of app actions", () => {
+    expect(one("slack/slack_post_message", { channel: "launch", text: "Shipping at 5", threadTs: "1.2" })).toEqual({ app: "Slack", to: "#launch", text: "Shipping at 5", reply: true });
+    expect(one("telegram/telegram_send_message", { chat_id: "mychannel", message: "<b>Hi</b>", format: "HTML" })).toEqual({ app: "Telegram", to: "@mychannel", text: "Hi", fixed: true });
+    expect(one("twitter/create-tweet", { text: "Launch day", image_1: { $file: "a.png" } })).toEqual({ app: "X", to: "", text: "Launch day", post: true, attachments: 1 });
+    expect(one("reddit/reddit_send_message", { to: "spez", subject: "Hi", text: "Hello" })).toMatchObject({ to: "u/spez", text: "Hello" });
+    expect(one("linkedin/create_member_post", { text: "Read this", link: "https://example.com" })).toBeNull();
+    expect(editedMessageArguments({ slug: "telegram/telegram_send_message", arguments: { chat_id: 1, message: "a" } }, { text: "b" })).toEqual({ chat_id: 1, message: "b" });
+  });
+
   it("covers only tools the hold treats as sends", () => {
     for (const slug of MESSAGE_REVIEW_SLUGS) expect(isOutboundTool(slug), slug).toBe(true);
   });
