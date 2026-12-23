@@ -22,6 +22,8 @@ import { useOffReason } from "./OfflineDevice";
 
 /** The card a row sits in sets its measures (`--row-*`); the values here are the docked panel's. */
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
+/** A row that holds fields: they start 10px before the row's text, so the words in them stand under the rows' names. */
+export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
 const hintCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
