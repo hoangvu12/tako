@@ -197,7 +197,7 @@ describe("in the chat (Simple mode)", () => {
 
   it("offers to bring in what this computer has, looking only from its own window", async () => {
     f.local = true;
-    f.found = { tools: [{ name: "github", source: "claudeCode" }] };
+    f.found = { memory: [{ source: "claudeCode", files: 1, notes: 2 }] };
     await show();
     expect(chips()).toEqual(["apps", "import", "phone"]);
     expect(chipAction("import")).toEqual({ type: "toggleAppSettings", open: true, section: "import" });

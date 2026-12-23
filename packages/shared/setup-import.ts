@@ -18,7 +18,6 @@ export type ActivitySource = SetupSource | "openclaw" | "hermes" | "openmausbot"
 
 /** Names only, never a file's contents or an env or header value. Everything listed is new here. */
 export interface SetupDetection {
-  tools: Array<{ name: string; source: SetupSource }>;
   /** Instruction files new or changed since they were last brought in, by the file's own name. */
   instructions?: Array<{ name: string; source: InstructionsSource }>;
   /** Notes not brought in yet from each tool's own memory and standing-instructions files, counted, never shown. */
@@ -31,7 +30,6 @@ export interface SetupDetection {
 }
 
 export interface SetupImportRequest {
-  tools?: boolean;
   instructions?: boolean;
   /** The tools' memory and instructions, as unverified imported notes in this bot's memory. */
   memory?: boolean;
@@ -40,11 +38,7 @@ export interface SetupImportRequest {
   sources?: SetupSource[];
 }
 
-/** "conflict": a different server already has that name here; "failed": it could not be saved. */
-export type ToolSkip = "limit" | "busy" | "conflict" | "failed";
-
 export interface SetupImportResult {
-  tools?: { added: string[]; present: string[]; skipped: Array<{ name: string; reason: ToolSkip }> };
   /** The files' text, credentials redacted, for the first bot's memory; recorded as brought in once read. */
   instructions?: Array<{ name: string; source: InstructionsSource; text: string }>;
   /** Notes added to the bot's memory, and the tools they came from. */
@@ -52,5 +46,5 @@ export interface SetupImportResult {
 }
 
 export function detectionCount(detection: SetupDetection | null | undefined): number {
-  return detection ? detection.tools.length + (detection.instructions?.length ?? 0) + (detection.memory?.length ?? 0) : 0;
+  return detection ? (detection.instructions?.length ?? 0) + (detection.memory?.length ?? 0) : 0;
 }

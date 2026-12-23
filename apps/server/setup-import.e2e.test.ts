@@ -13,7 +13,7 @@ it("is refused on a server that is not the desktop app's own, where any local pr
   try {
     mkdirSync(join(headless.info.dataDir, ".claude", "skills", "notes"), { recursive: true });
     writeFileSync(join(headless.info.dataDir, ".claude", "skills", "notes", "SKILL.md"), "---\nname: notes\ndescription: Takes notes.\n---\n\nWrite it down.\n");
-    for (const [method, body] of [["GET", undefined], ["POST", JSON.stringify({ tools: true })]] as const) {
+    for (const [method, body] of [["GET", undefined], ["POST", JSON.stringify({ instructions: true })]] as const) {
       const response = await fetch(`${headless.info.url}/api/setup-import`, {
         method, headers: { "content-type": "application/json", origin: headless.info.url }, ...(body ? { body } : {}),
       });
@@ -71,7 +71,7 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     await fixture?.close();
   });
 
-  it("finds skills and an MCP server, has one copy of each skill on for the bots it is given to only, and doesn't offer the server, which every bot already has", async () => {
+  it("finds skills and an MCP server, has one copy of each skill on for the bots it is given to only, and doesn't offer the server, which is in every bot's list", async () => {
     put(".claude/skills/release-notes/SKILL.md", "---\nname: release-notes\ndescription: Writes release notes from merged changes.\n---\n\nRun scripts/collect.sh first.\n");
     put(".claude/skills/release-notes/scripts/collect.sh", "git log --oneline\n");
     put(".codex/skills/review-pr/SKILL.md", "---\nname: review-pr\ndescription: Reviews a pull request.\n---\n\nRead the diff.\n");
@@ -85,10 +85,7 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
 
     const found = await api("GET", "/api/setup-import");
     expect(found.status).toBe(200);
-    expect(JSON.parse(found.text)).toMatchObject({ tools: [] });
-    const brought = await api("POST", "/api/setup-import", { tools: true });
-    expect(brought.status).toBe(200);
-    expect(JSON.parse(brought.text)).toEqual({ tools: { added: [], present: ["github"], skipped: [] } });
+    expect(found.text).not.toContain("github");
 
     // The starter bot the welcome flow names, and a bot made afterwards the way the New bot dialog makes one.
     const starter = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string; threadId: string }> }).bots[0]!;
@@ -123,7 +120,7 @@ describe("bringing in another AI tool's setup through the desktop app's own serv
     const mcp = await api("GET", "/api/mcp/servers");
     expect(JSON.parse(mcp.text)).toMatchObject({ servers: [], own: [{ name: "github", source: "claudeCode" }] });
 
-    for (const said of [found.text, brought.text, imported.text, mcp.text]) {
+    for (const said of [found.text, imported.text, mcp.text]) {
       expect(said).not.toContain(SENTINEL);
       expect(said).not.toContain("ghp_e2e_secret");
     }

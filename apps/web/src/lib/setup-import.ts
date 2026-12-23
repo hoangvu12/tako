@@ -19,8 +19,7 @@ export function localSetupImport(): boolean {
 export const DETECT_TIME_BOX_MS = 2_000;
 
 function isDetection(value: unknown): value is SetupDetection {
-  const record = value as Partial<SetupDetection> | null;
-  return Boolean(record) && Array.isArray(record!.tools);
+  return typeof value === "object" && value !== null;
 }
 
 interface SetupLook {
