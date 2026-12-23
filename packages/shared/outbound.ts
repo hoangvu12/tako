@@ -126,12 +126,20 @@ export function effectiveOutboundPolicy(rule: OutboundPolicy | undefined, fullAc
   return rule ?? (fullAccess ? { policy: "allow", dailyCap: OUTBOUND_DEFAULT_CAP } : DEFAULT_OUTBOUND_POLICY);
 }
 
+export function reviewsEmail(bot: { emailReview?: boolean; outbound?: OutboundPolicy }): boolean {
+  return bot.emailReview ?? bot.outbound?.policy !== "allow";
+}
+
 /** One app tool a connector request would run, with its arguments when the
  * request carries them. */
 export interface ConnectorCall {
   slug: string;
   arguments?: unknown;
+  app?: { id: string; action: string; label: string; effect: "read" | "write" | "delete"; account: string; version: string; address?: string };
 }
+
+/** What became of a send the person approved. `unknown`: it may have gone out, and only the app or mailbox can tell. */
+export type SendResult = { state: "sending" | "failed" | "unknown" } | { state: "sent"; refused?: string[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);

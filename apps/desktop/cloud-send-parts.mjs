@@ -8,7 +8,7 @@ export const BOT_PARTS = Object.freeze({
   model: ["modelSelection"],
   access: ["approvalMode", "alwaysAllow"],
   voice: ["speakReplies", "replyStyle", "voice", "voiceNotes"],
-  tools: ["browser", "composio", "connectorTools", "connectorScopes", "outbound", "xResearch", "mcpServers", "toolScope"],
+  tools: ["browser", "composio", "connectorTools", "connectorScopes", "outbound", "emailReview", "xResearch", "mcpServers", "toolScope"],
   memory: ["memoryEnabled", "memoryUpkeep"],
   team: ["section", "approvePeerComms", "peers"],
   habits: ["notifications", "parkDirectMessages", "helperModel", "cacheKeepWarm", "recordBrowserSteps"],
