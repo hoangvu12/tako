@@ -52,7 +52,7 @@ describe("lineNote: what a person-role line carries", () => {
 
   it("tells the bot which chat app its person wrote from and how to write there, and changes none of their words", () => {
     const note = lineNote({ role: "user", via: "telegram" }, { ...PRIVATE_CHAT, name: () => "Ada" })!;
-    expect(note).toMatch(/^\[From Ada \(on Telegram\) · message · their own request: write short/);
+    expect(note).toBe("[From Ada (on Telegram) · message · their own request: write short, no tables or headers, no passwords or keys: your person finds those in Takodachi]");
     expect(note).toMatch(NOTE);
     expect(labelledLine({ role: "user", via: "telegram" }, "yes, send it", PRIVATE_CHAT).endsWith("]\nyes, send it")).toBe(true);
     expect(lineNote({ role: "user", via: "call" }, PRIVATE_CHAT)).toBeUndefined();
