@@ -42,11 +42,11 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
   const groups = shortcutGroupsFor(sendKey);
   return (
     <GrokDialog data-panel-modal="shortcuts" title={t("settings.advanced.about.shortcuts")} width={900} onClose={onClose}>
-      <div data-art-hover="" className="mb-5 flex items-center gap-4">
+      <div data-art-hover="" className="mb-5 flex items-center gap-4 px-2.5">
         <Art name="button" />
         <p className="m-0 max-w-[420px] text-[13px] font-medium leading-[18px] text-ink-secondary">{t("settings.docs.shortcuts.hint")}</p>
       </div>
-      <div className="grid grid-cols-1 gap-x-16 gap-y-5 pb-2 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-5 px-2.5 pb-2 md:grid-cols-2">
         {groups.map((group) => (
           <section key={group.category} aria-label={group.category} className="min-w-0">
             <h3 className="m-0 pb-1.5 text-[15px] font-semibold leading-5 tracking-[-0.015em] text-ink">{group.category}</h3>

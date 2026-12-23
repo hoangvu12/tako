@@ -23,11 +23,13 @@ import { cn } from "@/lib/cn";
 import { voiceKeyDraftValue, type VoiceKeyDraft } from "@/lib/voice-key-draft";
 import { VoicePicker, type PickerVoice } from "./VoicePicker";
 import { SettingRow, SettingsGroup, SettingsRows, SIMPLE_BUTTONS, Switch } from "./SettingsPrimitives";
+import { textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { SettingsSelect } from "./SettingsSelect";
 import { KeysLink } from "./keys/KeysLink";
 import { friendlyError } from "@/lib/plain-error";
 
-const FIELD = "h-[30px] w-[150px] min-w-0 rounded-lg border-0 bg-ink/[0.06] px-2.5 text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary hover:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const FIELD = cn(textFieldCls, "w-[150px]");
 const SAMPLE = "Morning. Overnight the tests went green, and I left two notes for you in the thread.";
 const FISH_MODELS = [
   { value: "s2.1-pro", label: "voice.fish.modelPro" },
@@ -288,7 +290,7 @@ export function VoiceSettings({
     ...PROVIDERS.map((option) => ({ value: option.value, label: option.label() })),
   ];
   const voiceHint = selectedDescription && !searchable ? selectedDescription : t("voice.description");
-  const saveLabel = (busy: boolean) => (busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save"));
+  const saveLabel = (busy: boolean) => <SteadyLabel words={[t("common.save")]}>{busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save")}</SteadyLabel>;
 
   return (
     <div data-settings-look="simple" className={cn("flex flex-col gap-7", SIMPLE_BUTTONS)}>
@@ -338,7 +340,7 @@ export function VoiceSettings({
                   {other && <span className="block">{t("voice.keyKeptHere", { device: other.name })}</span>}
                 </>}
               >
-                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
+                <form className="flex items-center gap-2 [&_.ui-button]:h-8!" onSubmit={(e) => { e.preventDefault(); if (key.trim()) void saveKey(); }}>
                   <input
                     type="password"
                     value={key}
@@ -382,7 +384,7 @@ export function VoiceSettings({
           {!workspaceConfigurationLocked && provider === "chatterbox" && (
             <>
               <SettingRow title={t("voice.chatterboxServer")} subtitle={configured ? t("common.saved") : undefined}>
-                <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void saveServer(); }}>
+                <form className="flex items-center gap-2 [&_.ui-button]:h-8!" onSubmit={(e) => { e.preventDefault(); void saveServer(); }}>
                   <input
                     type="url"
                     value={serverUrl}

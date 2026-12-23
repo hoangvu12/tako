@@ -82,8 +82,8 @@ function Imported() {
 /** Anything else this computer holds (Settings only): its mark, what it holds, and its own quiet Bring in. */
 function FindRow({ find, state, busy, onImport }: { find: LocalFind; state: RowState; busy: boolean; onImport: () => void }) {
   return (
-    <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start">
-      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-app"><FindMark find={find} size={16} /></span>
+    <li data-bring-find={find.id} data-bring-state={state} className="flex min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start in-data-[import-section=bring]:gap-4 in-data-[import-section=bring]:px-3.5">
+      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-app in-data-[import-section=bring]:size-6 in-data-[import-section=bring]:rounded-md"><FindMark find={find} size={16} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[14px] font-medium leading-5 text-ink">{find.app}</span>
         <span className="truncate text-[12px] leading-4 text-ink-tertiary">{lineFor(find)}</span>
@@ -199,12 +199,12 @@ export function BringPrompt({ grokWaiting, folded = false, titled = false }: { g
       {folded ? (
         <h2 className="m-0">
           <button type="button" id={`${promptId}-label`} data-bring-online="" aria-expanded={unfolded} aria-controls={`${promptId}-steps`} onClick={() => setUnfolded((was) => !was)}
-            className="flex min-h-9 w-full items-center gap-1 rounded-full px-1 text-start text-[12px] font-normal leading-4 text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+            className="flex min-h-9 w-full items-center gap-1 rounded-full px-1 in-data-[import-section=bring]:px-3.5 text-start text-[12px] font-normal leading-4 text-ink-tertiary transition-colors duration-150 ease-[ease] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
             <span className="min-w-0">{t("bring.onlineLabel")}</span>
             <ChevronDown size={14} aria-hidden="true" className={cn("shrink-0 transition-transform duration-200 ease-[var(--dusk-ease-out)] motion-reduce:transition-none", unfolded && "rotate-180")} />
           </button>
         </h2>
-      ) : <h2 id={`${promptId}-label`} className={titled ? "m-0 mb-2 px-1 text-[12px] font-normal leading-4 text-ink-tertiary" : "sr-only"}>{t("bring.onlineLabel")}</h2>}
+      ) : <h2 id={`${promptId}-label`} className={titled ? "m-0 mb-2 px-1 in-data-[import-section=bring]:px-3.5 text-[12px] font-normal leading-4 text-ink-tertiary" : "sr-only"}>{t("bring.onlineLabel")}</h2>}
       <div id={`${promptId}-steps`} inert={!shown} className={cn("grid transition-[grid-template-rows,opacity] duration-[240ms] ease-[var(--dusk-ease-out)] motion-reduce:transition-none", shown ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
         <div className={cn("min-h-0 overflow-hidden", folded && "pt-1")}>{steps}</div>
       </div>
@@ -304,7 +304,7 @@ export function BringIn({ finds, choice, grokWaiting, run, onImport, step = fals
       )}
       {others.length > 0 && (
         <section aria-labelledby="bring-others" className="mt-5 w-full text-start">
-          <h2 id="bring-others" className="m-0 mb-1 px-1 text-[12px] font-normal leading-4 text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
+          <h2 id="bring-others" className="m-0 mb-1 px-1 in-data-[import-section=bring]:px-3.5 text-[12px] font-normal leading-4 text-ink-tertiary">{source ? t("bring.alsoHere") : t("bring.onThis")}</h2>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {front.map((find) => <FindRow key={find.id} find={find} state={rowState(find)} busy={busy} onImport={() => { setSourceLast(false); onImport?.(find); }} />)}
           </ul>

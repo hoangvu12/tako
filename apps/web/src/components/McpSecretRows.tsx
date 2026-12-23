@@ -1,16 +1,18 @@
 import type { ClipboardEvent } from "react";
 import { Plus, X } from "../icons";
 
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { PastedGap } from "@/lib/mcp-paste";
 
+import { textFieldCls } from "./ui/GrokDialog";
 import { secretRow, type SecretRow } from "./mcp-draft";
 
 export function gapHint(gap: PastedGap): string {
   return t(gap.kind === "variable" ? "mcp.paste.variable" : "mcp.paste.placeholder", { name: gap.names.join(", ") });
 }
 
-const INPUT = "w-full min-w-0 rounded-lg border border-transparent bg-raised px-3 py-2.5 font-mono text-[12px] text-ink outline-none focus:border-accent";
+const INPUT = cn(textFieldCls, "font-mono text-[12px]");
 
 /** Name and value rows. Values are typed like passwords and never shown back. `valuesOf` shows only values, under their
  * names: the ones a paste couldn't give, or every named one. */
@@ -41,7 +43,7 @@ export function McpSecretRows({ kind, rows, onChange, valuesOf, placeholder }: {
         <div key={row.id}>
           {valuesOf ? (
             <label className="block">
-              <span className="mb-1.5 block font-mono text-[12px] font-medium text-ink-secondary">{row.name}</span>
+              <span className="mb-1 block px-2.5 font-mono text-[12px] leading-4 text-ink-secondary">{row.name}</span>
               {valueInput(row)}
             </label>
           ) : (
@@ -49,20 +51,20 @@ export function McpSecretRows({ kind, rows, onChange, valuesOf, placeholder }: {
               <input aria-label={t(kind === "header" ? "mcp.row.headerName" : "mcp.row.envName")} value={row.name} spellCheck={false} autoComplete="off"
                 placeholder={kind === "header" ? "Authorization" : "API_KEY"} onChange={(event) => update(row.id, { name: event.target.value })}
                 onPaste={(event) => pasteName(row, event)}
-                className={`${INPUT} max-w-[42%]`} />
+                className={cn(INPUT, "max-w-[42%]")} />
               {valueInput(row)}
               <button type="button" aria-label={t("mcp.row.remove", { name: row.name.trim() || t("mcp.row.value") })}
                 onClick={() => onChange(rows.length > 1 ? rows.filter((other) => other.id !== row.id) : [secretRow()])}
-                className="shrink-0 rounded-lg p-2 text-ink-secondary hover:bg-raised hover:text-ink">
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink">
                 <X size={14} />
               </button>
             </div>
           )}
-          {row.gap && !row.value.trim() && <p className="mt-1 text-[11px] leading-relaxed text-warning">{gapHint(row.gap)}</p>}
+          {row.gap && !row.value.trim() && <p className="m-0 mt-1 px-2.5 text-[12px] leading-4 text-warning">{gapHint(row.gap)}</p>}
         </div>
       ))}
       {!valuesOf && (
-        <button type="button" onClick={() => onChange([...rows, secretRow()])} className="inline-flex items-center gap-1 rounded-lg px-1 py-1 text-[12px] font-medium text-accent hover:underline">
+        <button type="button" onClick={() => onChange([...rows, secretRow()])} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-medium text-accent hover:underline">
           <Plus size={13} /> {t("mcp.row.add")}
         </button>
       )}

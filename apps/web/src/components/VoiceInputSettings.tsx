@@ -20,7 +20,10 @@ import { isHearModel } from "@/lib/voice-input/local-hearing";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
-import { SwitchRow } from "./ListRows";
+import { cn } from "@/lib/cn";
+import { fieldRowCls, SwitchRow } from "./ListRows";
+import { textFieldCls } from "./ui/GrokDialog";
+import { SteadyLabel } from "./ui/SteadyLabel";
 import { OpenSystemSettings } from "./OpenSystemSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
@@ -124,16 +127,15 @@ function useMicPermission(): { state: MicState | null; refresh: () => void } {
   return { state, refresh: () => setTick((value) => value + 1) };
 }
 
-const FIELD_ROW = "flex flex-col gap-1.5 rounded-lg px-2 py-1.5";
-const TITLE = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
-const HINT = "text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary";
-/** Settings draws its fields borderless; the faint fill shows where to type where Settings' own styles do not reach. */
-const INPUT = "h-[30px] w-full min-w-0 flex-1 rounded-lg border border-transparent bg-ink/[0.07] px-2.5 hover:bg-ink/[0.09] text-[13px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-const LINK = "inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
+const FIELD_ROW = cn(fieldRowCls, "gap-1.5");
+const TITLE = "px-2.5 text-[13px] leading-[18px] tracking-[0.015em] text-ink";
+const HINT = "m-0 px-2.5 text-[12px] leading-4 text-ink-secondary";
+const INPUT = cn(textFieldCls, "flex-1");
+const LINK = "ms-2.5 inline-flex cursor-pointer items-center gap-1 self-start rounded text-[12px] leading-4 font-medium text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 function Problem({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex gap-1.5 text-[12px] leading-4 text-danger">
+    <p role="alert" className="m-0 flex gap-1.5 px-2.5 text-[12px] leading-4 text-danger">
       <CircleAlert size={13} aria-hidden="true" className="mt-px shrink-0" />
       <span>{children}</span>
     </p>
@@ -238,7 +240,7 @@ export function VoiceKeyField({ provider, saved, optional = false, onDone }: {
           ? <label id={`${id}-title`} htmlFor={`${id}-input`} className={`${TITLE} min-w-0 flex-1`}>{title}</label>
           : <span id={`${id}-title`} className={`${TITLE} min-w-0 flex-1`}>{title}</span>}
         {saved && (
-          <span className="flex shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary">
+          <span className="flex shrink-0 items-center gap-1 pe-2.5 text-[12px] leading-5 text-ink-secondary">
             <Check size={13} aria-hidden="true" className="text-success" />
             {t("settings.voice.keySaved")}
           </span>
@@ -333,7 +335,7 @@ function ServiceFields({ provider, prefs, keys, changingKey, onKeyDone }: {
           value={prefs.whisperCpp.binary}
           mono
           onCommit={(binary) => setVoicePrefs((current) => ({ whisperCpp: { ...current.whisperCpp, binary } }))}
-          action={find && <button type="button" data-voice-find="" className="ui-button shrink-0" disabled={finding} onClick={() => void runFind()}>{finding ? t("settings.voice.finding") : t("settings.voice.find")}</button>}
+          action={find && <button type="button" data-voice-find="" className="ui-button shrink-0" disabled={finding} onClick={() => void runFind()}><SteadyLabel words={[t("settings.voice.finding"), t("settings.voice.find")]}>{finding ? t("settings.voice.finding") : t("settings.voice.find")}</SteadyLabel></button>}
         />
         <TextField
           title={t("settings.voice.whisperModel")}
@@ -341,7 +343,7 @@ function ServiceFields({ provider, prefs, keys, changingKey, onKeyDone }: {
           mono
           onCommit={(model) => setVoicePrefs((current) => ({ whisperCpp: { ...current.whisperCpp, model } }))}
         />
-        {findProblem && <div className="px-2 pb-1.5"><Problem>{findProblem}</Problem></div>}
+        {findProblem && <div className={FIELD_ROW}><Problem>{findProblem}</Problem></div>}
       </>
     );
   }
