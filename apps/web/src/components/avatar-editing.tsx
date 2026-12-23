@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+import { useRef, useState } from "react";
 
 import { useStore, type Bot } from "@/state/store";
 import { imageAttachmentFromFile } from "@/lib/composer-attachments";
@@ -6,6 +6,7 @@ import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, botAvatarUrlFrom
 import { BotAvatar } from "./Avatar";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 import { friendlyError } from "@/lib/plain-error";
+import { usePictureDrag } from "./picture-drag";
 
 export type AvatarPatch = Partial<
   Pick<Bot, "avatarCrop" | "avatarUrl" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "color" | "mascotExpression" | "look" | "takoBody" | "mascotFaceColor">
@@ -28,39 +29,18 @@ export function AvatarFraming({
   const focusX = clampAvatarFocus(bot.avatarFocusX ?? AVATAR_FOCUS_CENTER);
   const focusY = clampAvatarFocus(bot.avatarFocusY ?? AVATAR_FOCUS_CENTER);
   const framed = zoom !== AVATAR_ZOOM_MIN || focusX !== AVATAR_FOCUS_CENTER || focusY !== AVATAR_FOCUS_CENTER;
-  const drag = useRef<{ x: number; y: number; focusX: number; focusY: number; pointer: number } | null>(null);
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (disabled || event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, focusX, focusY, pointer: event.pointerId };
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const start = drag.current;
-    if (!start || event.pointerId !== start.pointer) return;
-    onPatch({
-      avatarFocusX: clampAvatarFocus(start.focusX - (event.clientX - start.x) / FRAME_SIZE / zoom),
-      avatarFocusY: clampAvatarFocus(start.focusY - (event.clientY - start.y) / FRAME_SIZE / zoom),
-    });
-  };
-  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (drag.current?.pointer === event.pointerId) drag.current = null;
-  };
-  const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
-    if (disabled || event.deltaY === 0) return;
-    event.preventDefault();
-    onPatch({ avatarZoom: clampAvatarZoom(zoom + (event.deltaY < 0 ? 0.08 : -0.08)) });
-  };
+  const drag = usePictureDrag({
+    focus: { x: focusX, y: focusY },
+    disabled,
+    onMove: (from, dragged) => onPatch({ avatarFocusX: clampAvatarFocus(from.x - dragged.x / zoom), avatarFocusY: clampAvatarFocus(from.y - dragged.y / zoom) }),
+    onZoomBy: (step) => onPatch({ avatarZoom: clampAvatarZoom(zoom + step) }),
+  });
 
   return (
     <div className="py-3">
       <div
         className="mx-auto w-fit cursor-grab touch-none active:cursor-grabbing"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        onWheel={onWheel}
+        {...drag}
       >
         <BotAvatar bot={bot} size={FRAME_SIZE} animated={false} label={`${bot.name} avatar preview`} />
       </div>

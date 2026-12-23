@@ -42,19 +42,26 @@ afterEach(() => {
   host.remove();
 });
 
+const openSettings = async () => {
+  const onClose = vi.fn();
+  await act(async () => {
+    root.render(createElement(PlatformContext, { value: { ...webPlatform(), native: false, kind: "web" } },
+      createElement("div", { className: "dusk-mobile" },
+        createElement(SettingsSheet, { sheet: { kind: "settings" }, open: true, onClose, onOpenSheet: vi.fn(), onOpenChat: vi.fn() }))));
+  });
+  await settle();
+  return onClose;
+};
+const press = async (label: string) => {
+  const button = [...document.querySelectorAll("button")].find((candidate) => candidate.textContent?.includes(label));
+  await act(async () => { button!.click(); });
+  await settle();
+};
+
 describe("Android's back in Settings", () => {
   it("steps back from a page to the list, and only then closes Settings", async () => {
-    const onClose = vi.fn();
-    await act(async () => {
-      root.render(createElement(PlatformContext, { value: { ...webPlatform(), native: false, kind: "web" } },
-        createElement("div", { className: "dusk-mobile" },
-          createElement(SettingsSheet, { sheet: { kind: "settings" }, open: true, onClose, onOpenSheet: vi.fn(), onOpenChat: vi.fn() }))));
-    });
-    await settle();
-
-    const row = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes(t("mobile.settings.language")));
-    await act(async () => { row!.click(); });
-    await settle();
+    const onClose = await openSettings();
+    await press(t("mobile.settings.language"));
     expect(pageTitled(t("mobile.settings.language"))).not.toBeNull();
 
     await act(async () => { expect(closeTopSheet()).toBe(true); });
@@ -63,5 +70,25 @@ describe("Android's back in Settings", () => {
 
     await act(async () => { expect(closeTopSheet()).toBe(true); });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("asks before it drops what was typed in About you", async () => {
+    const onClose = await openSettings();
+    await press("Karol");
+    const name = pageTitled("About you")!.querySelector<HTMLInputElement>('input[autocomplete="name"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Karol W");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await act(async () => { closeTopSheet(); });
+    await press("Keep editing");
+    expect(name.value).toBe("Karol W");
+    expect(pageTitled("About you")).not.toBeNull();
+
+    await act(async () => { closeTopSheet(); });
+    await press("Discard");
+    expect(pageTitled("About you")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

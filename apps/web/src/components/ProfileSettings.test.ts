@@ -1,29 +1,19 @@
 // @vitest-environment happy-dom
-import { act, createElement } from "react";
+import { act, createElement, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ConfigStatus } from "@/state/store";
-
-const fixture = vi.hoisted(() => ({ config: {} as Partial<ConfigStatus>, dispatch: vi.fn(), api: vi.fn() }));
-vi.mock("@/state/store", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/state/store")>()),
-  api: fixture.api,
-  useStore: () => ({ state: { config: fixture.config }, dispatch: fixture.dispatch }),
-}));
-vi.mock("./AboutMeSettings", () => ({ AboutMeSettings: () => null }));
-
-const { ProfileFields, profilePhotoFileProblem, profilePhotoSizeProblem } = await import("./ProfileSettings");
-const { InitialsAvatar } = await import("./Avatar");
+import { initialState, reducer, StoreContext, type Action, type ConfigStatus } from "@/state/store";
+import { InitialsAvatar } from "./Avatar";
+import { framingOnPicture, keptSquare, profilePhotoFileProblem, profilePhotoSizeProblem } from "./profile-photo";
+import { ProfileDialog } from "./ProfileSettings";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const photo = "/api/attachments/5f0c2b1e-8a43-4c1d-9e7a-2b6f1d3c4e5a.webp";
 let host: HTMLDivElement;
 let root: Root;
-const photo = "/api/attachments/5f0c2b1e-8a43-4c1d-9e7a-2b6f1d3c4e5a.webp";
 
 beforeEach(() => {
-  fixture.dispatch.mockReset();
-  fixture.api.mockReset();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -33,8 +23,8 @@ afterEach(() => {
   host.remove();
 });
 
-describe("the profile photo", () => {
-  it("takes only a PNG, JPEG, GIF or WebP of at most 10 MB", () => {
+describe("a picture chosen as the photo", () => {
+  it("is a PNG, JPEG, GIF or WebP of at most 10 MB", () => {
     expect(profilePhotoFileProblem({ type: "image/jpeg", size: 2_000_000 })).toBeNull();
     expect(profilePhotoFileProblem({ type: "image/webp; charset=binary", size: 10 * 1024 * 1024 })).toBeNull();
     expect(profilePhotoFileProblem({ type: "image/svg+xml", size: 900 })).toBe("settings.profile.avatar.invalidType");
@@ -42,111 +32,135 @@ describe("the profile photo", () => {
     expect(profilePhotoFileProblem({ type: "image/png", size: 10 * 1024 * 1024 + 1 })).toBe("settings.profile.avatar.tooLarge");
   });
 
-  it("refuses a picture too small to crop or too large to decode", () => {
+  it("is neither too small to crop nor too large to decode", () => {
     expect(profilePhotoSizeProblem(64, 64)).toBeNull();
     expect(profilePhotoSizeProblem(8192, 300)).toBeNull();
     expect(profilePhotoSizeProblem(63, 400)).toBe("settings.profile.avatar.tooSmall");
     expect(profilePhotoSizeProblem(400, 8193)).toBe("settings.profile.avatar.tooLargeDimensions");
   });
 
-  it("shows the saved photo and removes it with an empty address", async () => {
-    fixture.config = { profile: { name: "Ada", email: "", avatarUrl: photo } };
-    fixture.api.mockResolvedValue({ profile: { name: "Ada", email: "" } });
-    await act(async () => root.render(createElement(ProfileFields)));
-    expect(host.querySelector(`img[src="${photo}"]`)).not.toBeNull();
-    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent === "Remove photo")!;
-    await act(async () => remove.click());
-    expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ profile: { avatarUrl: "" } }) });
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "profileSaved", profile: { avatarUrl: undefined } });
-  });
-
-  it("never sends the photo with a name or email save, so a stale copy cannot overwrite a newer one", async () => {
-    fixture.config = { profile: { name: "Ada", email: "", avatarUrl: photo } };
-    const sent: unknown[] = [];
-    vi.stubGlobal("fetch", (_path: string, init: RequestInit) => {
-      sent.push(JSON.parse(String(init.body)));
-      return Promise.resolve(new Response(JSON.stringify({ profile: { name: "Ada", email: "" } })));
-    });
-    try {
-      await act(async () => root.render(createElement(ProfileFields)));
-      const name = host.querySelector<HTMLInputElement>('input[aria-label="Your name"]')!;
-      await act(async () => name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-      expect(sent).toEqual([{ profile: { name: "Ada", email: "" } }]);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("saves only the signed-in person's own profile on a team, never the server's, and keeps their sign-in address", async () => {
-    fixture.config = { team: { id: "team-acme-1", name: "Acme" }, profile: { name: "Bob", email: "bob@acme.test", avatarUrl: photo } };
-    fixture.api.mockResolvedValue({ name: "Bob Builder", email: "bob@acme.test", aboutMe: "" });
-    const fetched = vi.fn();
-    vi.stubGlobal("fetch", fetched);
-    try {
-      await act(async () => root.render(createElement(ProfileFields)));
-      const email = host.querySelector<HTMLInputElement>('input[inputmode="email"]')!;
-      expect(email.readOnly).toBe(true);
-      expect(email.value).toBe("bob@acme.test");
-      const name = host.querySelector<HTMLInputElement>('input[aria-label="Your name"]')!;
-      await act(async () => name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-      expect(fixture.api).toHaveBeenCalledWith("/api/me", { method: "PUT", body: JSON.stringify({ name: "Bob" }), timeoutMs: 10_000 });
-      expect(fixture.dispatch).toHaveBeenCalledWith({ type: "profileSaved", profile: { name: "Bob Builder", email: "bob@acme.test" } });
-      const remove = [...host.querySelectorAll("button")].find((button) => button.textContent === "Remove photo")!;
-      await act(async () => remove.click());
-      expect(fixture.api).toHaveBeenLastCalledWith("/api/me", { method: "PUT", body: JSON.stringify({ avatarUrl: "" }), timeoutMs: 10_000 });
-      expect(fetched).not.toHaveBeenCalled();
-      expect(fixture.api.mock.calls.map(([path]) => path)).not.toContain("/api/config");
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("falls back to the initials in the sidebar when the stored picture is gone", async () => {
-    await act(async () => root.render(createElement(InitialsAvatar, { initials: "AL", avatarUrl: photo })));
-    const image = host.querySelector("img")!;
-    expect(image.getAttribute("src")).toBe(photo);
-    await act(async () => image.dispatchEvent(new Event("error")));
-    expect(host.querySelector("img")).toBeNull();
-    expect(host.textContent).toBe("AL");
+  it("fills the round window however far it is dragged or zoomed", () => {
+    const wide = { naturalWidth: 1200, naturalHeight: 800 };
+    expect(keptSquare(wide, framingOnPicture(wide, { x: 9, y: 9, zoom: 1 }))).toEqual({ left: 400, top: 0, side: 800 });
+    expect(keptSquare(wide, framingOnPicture(wide, { x: -9, y: -9, zoom: 2 }))).toEqual({ left: 0, top: 0, side: 400 });
+    expect(framingOnPicture(wide, { x: 0.5, y: 0.5, zoom: 0.2 }).zoom).toBe(1);
   });
 });
 
-describe("name and email", () => {
-  const put = vi.fn();
-  const input = (label: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
-  const type = (field: HTMLInputElement, value: string) => act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
+it("a stored photo that is gone falls back to the initials", async () => {
+  await act(async () => root.render(createElement(InitialsAvatar, { initials: "AL", avatarUrl: photo })));
+  const image = host.querySelector("img")!;
+  expect(image.getAttribute("src")).toBe(photo);
+  await act(async () => image.dispatchEvent(new Event("error")));
+  expect(host.querySelector("img")).toBeNull();
+  expect(host.textContent).toBe("AL");
+});
+
+describe("About you", () => {
+  const ada = { name: "Ada", email: "ada@example.com", aboutMe: "I bake." };
+  const onClose = vi.fn();
+  let sent: unknown[];
+  let dispatch: (action: Action) => void;
+  let answer: () => Response;
+
+  function Shown({ profile }: { profile: ConfigStatus["profile"] }) {
+    const [state, send] = useReducer(reducer, { ...initialState, config: { profile } as ConfigStatus });
+    dispatch = send;
+    const store = { state, dispatch: send, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+    return createElement(StoreContext.Provider, { value: store }, createElement(ProfileDialog, { onClose }));
+  }
+  const open = (profile: ConfigStatus["profile"] = ada) => act(async () => root.render(createElement(Shown, { profile })));
+  const button = (label: string) => [...document.querySelectorAll("button")].find((candidate) => candidate.textContent === label);
+  const press = (label: string) => act(async () => button(label)!.click());
+  const field = (label: string) => [...document.querySelectorAll("label")].find((candidate) => candidate.textContent === label)!
+    .querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
+  const type = (label: string, value: string) => act(async () => {
+    const target = field(label);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target), "value")!.set!.call(target, value);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const blur = (field: HTMLInputElement) => act(async () => { field.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+  const alerts = () => [...document.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent);
 
   beforeEach(() => {
-    put.mockReset();
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
-      put(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify({ profile: { name: "Ada", email: "" } }), { status: 200 });
-    }));
-    fixture.config = { profile: { name: "Ada", email: "" } };
+    onClose.mockReset();
+    sent = [];
+    answer = () => new Response(JSON.stringify({ profile: ada }));
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path !== "/api/config") return new Response("{}");
+      sent.push(JSON.parse(String(init!.body)));
+      return answer();
+    });
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("keeps an address that is not an email from being saved and says so in the app's words", async () => {
-    await act(async () => root.render(createElement(ProfileFields)));
-    const email = input("Email");
-    expect(email.type, "no browser bubble in the browser's own language").toBe("text");
-    type(email, "not-an-email");
-    await blur(email);
-    expect(put).toHaveBeenCalledWith({ profile: { name: "Ada" } });
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Use an email address like you@example.com. It wasn't saved.");
-    expect(email.getAttribute("aria-invalid")).toBe("true");
-    type(email, "ada@example.com");
-    expect(host.querySelector('[role="alert"]')).toBeNull();
-    await blur(email);
-    expect(put).toHaveBeenLastCalledWith({ profile: { name: "Ada", email: "ada@example.com" } });
+  it("saves everything that changed at once, and nothing else, then closes", async () => {
+    await open({ ...ada, avatarUrl: photo });
+    expect(button("Save")!.disabled).toBe(true);
+    await type("Name", " Ada L ");
+    await type("What your bots should know about you", "I bake bread.");
+    await press("Save");
+    expect(sent).toEqual([{ profile: { name: "Ada L", aboutMe: "I bake bread." } }]);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("caps the name at a bot name's length", async () => {
-    await act(async () => root.render(createElement(ProfileFields)));
-    expect(input("Your name").maxLength).toBe(80);
+  it("removes the photo only with Save", async () => {
+    await open({ ...ada, avatarUrl: photo });
+    await press("Remove photo");
+    expect(document.querySelector(`img[src="${photo}"]`)).toBeNull();
+    expect(button("Remove photo")).toBeUndefined();
+    expect(sent).toEqual([]);
+    await press("Save");
+    expect(sent).toEqual([{ profile: { avatarUrl: "" } }]);
+  });
+
+  it("stays open with what was typed when the save fails", async () => {
+    answer = () => new Response(JSON.stringify({ error: "disk full" }), { status: 500 });
+    await open();
+    await type("Name", "Ada L");
+    await press("Save");
+    expect(alerts()).toEqual(["Could not save. Your changes are still here."]);
+    expect(field("Name").value).toBe("Ada L");
+    expect(onClose).not.toHaveBeenCalled();
+    answer = () => new Response(JSON.stringify({ profile: ada }));
+    await press("Save");
+    expect(sent).toHaveLength(2);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("can't be saved with an address that isn't one, and can with none", async () => {
+    await open();
+    await type("Email", "not-an-email");
+    expect(button("Save")!.disabled).toBe(true);
+    await act(async () => { field("Email").dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+    expect(alerts()).toEqual(["Use an email address like you@example.com."]);
+    await type("Email", "");
+    expect(alerts()).toEqual([]);
+    await press("Save");
+    expect(sent).toEqual([{ profile: { email: "" } }]);
+  });
+
+  it("follows a change made elsewhere until the person types in that box", async () => {
+    await open();
+    await type("Name", "Ada L");
+    await act(async () => dispatch({ type: "profileSaved", profile: { name: "Elsewhere", aboutMe: "I bake. I also run." } }));
+    expect(field("Name").value).toBe("Ada L");
+    expect(field("What your bots should know about you").value).toBe("I bake. I also run.");
+    await press("Save");
+    expect(sent).toEqual([{ profile: { name: "Ada L" } }]);
+  });
+
+  it("asks before throwing changes away, and closes at once without any", async () => {
+    await open();
+    await press("Cancel");
+    expect(onClose).toHaveBeenCalledOnce();
+    onClose.mockReset();
+    await type("Name", "Ada L");
+    await press("Cancel");
+    await press("Keep editing");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(field("Name").value).toBe("Ada L");
+    await press("Cancel");
+    await press("Discard");
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
