@@ -45,8 +45,7 @@ it("recovers from a failed install, installs, signs in and becomes ready on focu
   try {
     await act(async () => root.render(createElement(StoreProvider, null, createElement(Preview))));
     await act(async () => controls.refreshInstances({ reportErrors: true }));
-    const card = host.querySelector("details")!;
-    card.open = true;
+    const card = host.querySelector("[data-engine-card]")!;
     expect(host.textContent).toContain("Set up Kimi");
     expect(host.textContent).not.toContain("fixture-install");
     offline = true;
@@ -56,14 +55,11 @@ it("recovers from a failed install, installs, signs in and becomes ready on focu
     offline = false;
     await press("Try again");
     expect(host.textContent).toContain("Sign in to Kimi");
-    expect(host.textContent).toContain("Sign-in required");
-    expect(host.querySelector("details")).toBe(card);
-    expect(card.open).toBe(true);
+    expect(host.querySelector("[data-engine-card]")).toBe(card);
     snapshot = { state: "available", authenticated: true, version: "1.0.0" };
     await act(async () => { window.dispatchEvent(new Event("focus")); });
     expect(host.textContent).toContain("Ready to use");
-    expect(host.querySelector("details")).toBe(card);
-    expect(card.open).toBe(true);
+    expect(host.querySelector("[data-engine-card]")).toBe(card);
   } finally {
     act(() => root.unmount()); host.remove();
   }

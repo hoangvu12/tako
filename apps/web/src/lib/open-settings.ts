@@ -58,10 +58,9 @@ export function modelsPageHere(): boolean {
   return !phoneApp() && globalThis.window?.duskDesktop?.remoteClient?.active !== true;
 }
 
-/** A row of a bot's settings on the Bots pane, each opening its page there. */
 export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
 
-export type SettingsBotTarget = { id: string; row?: BotSettingsRow; nonce: number };
+export type SettingsBotTarget = { id: string; row: BotSettingsRow; nonce: number };
 
 let botTarget: SettingsBotTarget | null = null;
 let nonce = 0;
@@ -69,8 +68,7 @@ const watchers = new Set<() => void>();
 const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
 
-/** Open Settings on the Bots pane with this bot picked, at one of its rows' pages when given. */
-export function openBotSettings(target: { id: string; row?: BotSettingsRow }): Action {
+export function openBotSettings(target: { id: string; row: BotSettingsRow }): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();
   return { type: "toggleAppSettings", open: true, section: "bots" };

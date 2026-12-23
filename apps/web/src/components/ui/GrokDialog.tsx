@@ -27,12 +27,10 @@ const dangerTone = "bg-danger text-danger-ink shadow-none enabled:hover:bg-[colo
 /** A kit dialog's secondary (a confirm's Cancel): the same ink/6 fill on a firmer 0.5px ink/15 inset. */
 const kitSecondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
-/** 32px: at the foot of a window, or beside a field. */
 export const mdPrimaryCls = cn(buttonBase, sizeMd, primaryTone);
 export const mdSecondaryCls = cn(buttonBase, sizeMd, secondaryTone);
 export const mdDangerCls = cn(buttonBase, sizeMd, dangerTone);
 export const confirmCancelCls = cn(buttonBase, sizeMd, kitSecondaryTone);
-/** 28px: in a row. */
 export const rowButtonCls = cn(buttonBase, sizeRow, secondaryTone);
 export const rowPrimaryCls = cn(buttonBase, sizeRow, primaryTone);
 

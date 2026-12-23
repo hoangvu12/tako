@@ -9,7 +9,7 @@ import { KeyCheckNote } from "./keys/KeyCheckNote";
 import { keyCheckView, type KeyCheckView } from "./keys/key-check-view";
 import { checkKey } from "./keys/key-save";
 import { askConfirm } from "./ConfirmDialog";
-import { fieldRowCls, rowCls, RowText } from "./ListRows";
+import { fieldRowCls, ItemRow, rowCls } from "./ListRows";
 import { Select } from "./Select";
 import { fieldLabelCls, RowIconButton } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
@@ -155,8 +155,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
         {servers.length === 0 && <p data-row-hint="" className="m-0 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.empty")}</p>}
       </div>
       {servers.map((server) => (
-        <div key={server.instanceId} className={cn(rowCls, "gap-2")}>
-          <RowText title={<span className="block truncate">{server.displayName}</span>} hint={server.url} />
+        <ItemRow key={server.instanceId} title={server.displayName} hint={server.url}>
           <ReplyWaitSelect
             server={server}
             disabled={busy !== null}
@@ -165,7 +164,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
           <RowIconButton icon="refresh" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
             onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}/refresh-models`, { method: "POST" }))} />
           <RowIconButton icon="trash" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} />
-        </div>
+        </ItemRow>
       ))}
       <div className={fieldRowCls}>
         <button

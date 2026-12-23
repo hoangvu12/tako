@@ -9,14 +9,11 @@ import { useToolSelection } from "../../bot-settings/ToolSelectionCard";
 import { useBotApps } from "../../bot-settings/useBotApps";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { openKeySettings } from "../../keys/key-focus";
-import { Card, NavRow, NoteRow, pillCls, rowCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
-import { RowIconButton } from "../../ui/GrokDialog";
+import { Card, NavRow, NoteRow, pillCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
 import { FieldCard, sheetAreaCls } from "./sheet-kit";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-/** The bot's apps and tools as rows; app limits, MCP servers, a custom selection and always-allowed tools each open their
- * own page. */
 export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const sub = useSubPage();
   // the page on top: in Settings a sheet's pages stack under Settings' own, so the first of them is not always the one shown
@@ -30,7 +27,6 @@ export function ToolsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
     case "grants": return <ConnectorGrantRows bot={bot} patch={derived.patch} slugs={grantSlugs} />;
     case "servers": return <ServersPage bot={bot} patch={derived.patch} />;
     case "selection": return <SelectionPage bot={bot} selection={selection} grok={derived.engine?.driverKind === "grokAgent"} />;
-    case "always": return <AlwaysPage bot={bot} patch={derived.patch} />;
   }
   return (
     <>
@@ -138,7 +134,6 @@ function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; se
   const { servers: all, claudeCode, error } = useMcpServers();
   const servers = all ? mcpServersOfBot(all, bot.id, claudeCodeFor(claudeCode, state.instances, bot)) : null;
   const mounted = servers ? mcpServersForBot(servers, bot.mcpServers, bot.id).length : 0;
-  const always = bot.alwaysAllow?.length ?? 0;
   const busy = Boolean(bot.busy);
   const serversValue = error ? t("botPanel.sheet.serversError") : servers === null ? t("botPanel.ui.mcpLoading")
     : servers.length === 0 ? t("botPanel.ui.sheetRowsNoServers") : t("sheet.rows.serversOn", { on: mounted, count: servers.length });
@@ -154,12 +149,6 @@ function ToolsCard({ bot, derived, selection }: { bot: Bot; derived: Derived; se
         onClick={() => open("selection", t("botPanel.sheet.toolsRow"))}
       />
       <ResearchRow bot={bot} patch={derived.patch} />
-      <NavRow
-        data-sheet-row="always"
-        title={t("botPanel.ui.botAccessAlwaysTitle")}
-        value={always ? String(always) : t("botPanel.sheet.nothingYet")}
-        onClick={() => open("always", t("botPanel.ui.botAccessAlwaysTitle"))}
-      />
     </Card>
   );
 }
@@ -293,20 +282,5 @@ function ResearchRow({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
       />
       {!hasKey && !phoneApp() && <NavRow data-sheet-row="research-key" title={t("botPanel.sheet.addKey")} onClick={() => dispatch(openKeySettings("treg"))} />}
     </>
-  );
-}
-
-function AlwaysPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
-  const entries = bot.alwaysAllow ?? [];
-  return (
-    <Card footnote={t("botAccess.always.description")} data-sheet-group="always">
-      {entries.length === 0 && <NoteRow>{t("botAccess.always.empty")}</NoteRow>}
-      {entries.map((entry) => (
-        <div key={entry} className={cn(rowCls, "group/row py-0.5 pr-0.5")}>
-          <span className="min-w-0 flex-1 truncate font-mono text-[12px] leading-4 text-ink">{entry}</span>
-          <RowIconButton reveal icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
-        </div>
-      ))}
-    </Card>
   );
 }

@@ -1,32 +1,17 @@
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
 import type { MobilePlatform } from "../platform";
+import { askPlace } from "./ask-place";
 import { createConnectionStore } from "./connections";
 import { rememberOpenChat } from "../open-chat-restore";
 
 export type Landing = "first-screen" | "workspace";
 
-const REVOKE_MS = 5_000;
-
 type Store = ReturnType<typeof createConnectionStore>;
 
-function httpOrigins(record: MobileConnectionRecord): string[] {
-  const origins = [record.origin, ...(record.via ?? []).map((route) => (route.kind === "https" || route.kind === "companion" ? route.url : undefined))];
-  return [...new Set(origins.filter((origin): origin is string => Boolean(origin)))];
-}
-
 async function revokeDevice(platform: MobilePlatform, record: MobileConnectionRecord, request: typeof fetch): Promise<void> {
-  const token = await platform.secrets.get(record.sessionRef).catch(() => null);
-  if (!token || !record.deviceId) return;
-  for (const origin of httpOrigins(record)) {
-    if (!origin.startsWith("https:")) continue;
-    try {
-      const response = await request(`${origin}/api/mobile/devices/${encodeURIComponent(record.deviceId)}`, {
-        method: "DELETE", headers: { Authorization: `Bearer ${token}` }, credentials: "omit", redirect: "error", signal: AbortSignal.timeout(REVOKE_MS),
-      });
-      await response.body?.cancel().catch(() => {});
-      if (response.ok || response.status === 401 || response.status === 404) return;
-    } catch {}
-  }
+  if (!record.deviceId) return;
+  const answer = await askPlace(platform, record, `/api/mobile/devices/${encodeURIComponent(record.deviceId)}`, { method: "DELETE" }, request);
+  await answer?.body?.cancel().catch(() => {});
 }
 
 async function landAfterRemoval(store: Store): Promise<Landing> {

@@ -15,7 +15,7 @@ export type ServerUpdatePhase = "idle" | "checking" | "up-to-date" | "available"
  */
 export function serverCheckPhase(check: ServerUpdateCheck, bundle = appVersion(), appBuild = desktopAppBuild()): ServerUpdatePhase {
   if (check.available) return "available";
-  if (check.install === "desktop" || check.install === "managed") return "up-to-date";
+  if (check.install === "desktop") return "up-to-date";
   // the desktop app shows its own build for every server: a reload brings back the same build, only the app's update helps
   if (appBuild && appBuild === bundle) return "up-to-date";
   return bundle !== "dev" && compareVersions(check.current, bundle) > 0 ? "reload" : "up-to-date";
@@ -69,7 +69,6 @@ export function serverUpdateRow(
     if (phase !== "available" || !check.latest || !check.releaseUrl) return { label: t("sidebar.update.howDesktop") };
     return { label: t("sidebar.update.availableServer", { version: check.latest }), subtitle: t("sidebar.update.howDownload", { site: check.releaseUrl.replace(/^https:\/\//, "") }) };
   }
-  if (check?.install === "managed") return { label: t("sidebar.update.managed") };
   if (phase === "available" && check?.latest) {
     const how = otherServer
       ? (check.restart ? "sidebar.update.howOtherRestart" : "sidebar.update.howOther")

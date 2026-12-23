@@ -3,7 +3,6 @@ import type { GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
 import { Card, rowCls, RowIcon } from "./ListRows";
 
-/** An AI's setup: a card of its own on Settings' page for it, a plain box where another screen shows it. */
 export function SetupFrame({ rows, unframed, className, children, ...rest }: {
   rows: boolean;
   unframed: boolean;

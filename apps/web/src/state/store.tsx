@@ -1,7 +1,6 @@
 import { pullSyncedPrefs } from "@/lib/synced-prefs";
 import { refreshInbox } from "./inbox";
 import { refreshNeedsYou } from "./team-people";
-import { aiSendAllowed } from "@/lib/ai-consent-gate";
 import { trailAction } from "@/lib/trail-actions";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
 import { cloudWakingLoad, WAKING_LOAD_MS } from "./waking-load"; import { onDeviceBack } from "./device-back";
@@ -398,7 +397,7 @@ export type { BrowserEngineSummary, BrowserProfile, ConfigStatus };
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "decider" | "helpers" | "imageGen" | "live" | "savedKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "team" | "workspaceBanner"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -2008,7 +2007,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const showError = showErrorIn("threadId" in action ? action.threadId : undefined);
       // a saved setting re-renders the whole app: as a transition, so the switch that saved it and the next click never wait
       if (action.type === "configStatus") { startTransition(() => rawDispatch(action)); return; }
-      if ((action.type === "send" || action.type === "editMessage") && !aiSendAllowed(() => wrapped(action))) return;
       if (["select", "newTask", "switchTask", "showChat"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots);

@@ -16,7 +16,7 @@
     line-height: 20px;
     color: color-mix(in srgb, var(--color-ink) 60%, transparent);
   }
-  .side-panel [data-panel-card] > div:has(> [data-settings-heading]) { padding-inline: 16px; margin-bottom: 8px; }
+  .side-panel [data-panel-card] [data-settings-group-head] { padding-inline: 16px; margin-bottom: 8px; }
   .side-panel [data-panel-card] [data-settings-footnote] { padding-inline: 16px; font-size: 14px; line-height: 20px; }
 
   .side-panel [data-panel-card-surface] {
@@ -48,8 +48,6 @@
   .side-panel [data-panel-card-surface] [data-row-title] { font-size: 16px; font-weight: 500; line-height: 22px; }
   .side-panel [data-panel-card-surface] :is([data-row-hint], [data-row-note]) { font-size: 14px; line-height: 20px; }
   .side-panel [data-panel-card-surface] [data-row-hint] { overflow: visible; white-space: normal; }
-  /* a routine's row already sits in its segment's 16px: its own inset would put it 8px in from every other row */
-  .side-panel [data-panel-routine] > div:first-child { padding-inline: 0; }
 }
 
 @media (max-width: 767.98px) {

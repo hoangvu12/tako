@@ -1,21 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { systemMenu } from "@/lib/system-menu";
-import { SheetPush } from "@/mobile/SheetPush";
-import { useStore, type Bot } from "@/state/store";
-import { BotAvatar } from "../Avatar";
+import type { Bot } from "@/state/store";
 import { useChatMoreItems } from "../ChatMoreMenu";
 import { Icon, type IconName } from "../Icon";
 import { useMenuMotion } from "../MenuMotion";
-import { hasSharedPeople, saveAccess } from "../bot-access/access";
-import { UndoToast, useTeamName } from "../bot-access/ShareBotButton";
-import { ShareBotDialog, type AccessChange } from "../bot-access/ShareBotDialog";
 import { roundButtonCls } from "./rows";
-import { BOT_SHARING_ENABLED } from "../../../../../packages/shared/bot-sharing";
 
 const GAP = 4;
 
@@ -31,14 +25,10 @@ interface Entry {
 }
 
 const SHARE_KEYS = ["copy", "download"];
-const MORE_ICON: Record<string, IconName> = { usage: "gauge", activity: "list-checks" };
 const SHARE_SYMBOL: Record<string, string> = {
-  people: "person.2",
-  duplicate: "doc.on.doc",
   copy: "doc.on.clipboard",
   download: "arrow.down.circle",
   usage: "gauge.with.needle",
-  activity: "checklist",
 };
 
 /** Grok's icon tile: a 36px elevated circle in a 40px slot. */
@@ -52,22 +42,14 @@ function IconTile({ name }: { name: IconName }) {
   );
 }
 
-/** Grok's Share on the panel, one menu of rich items under the button's right edge: share the bot (a copy, or on a team
- * who can use it) and this chat (copy, download), then the chat's usage and Activity. */
 export function PanelShareMenu({ bot }: { bot: Bot }) {
   // a "Copied" note never follows the panel into another conversation
   return <ShareMenu key={bot.threadId} bot={bot} />;
 }
 
 function ShareMenu({ bot }: { bot: Bot }) {
-  const { dispatch } = useStore();
-  const team = useTeamName();
-  const peopleOffered = BOT_SHARING_ENABLED || hasSharedPeople([bot]);
   const { items } = useChatMoreItems(bot);
   const [open, setOpen] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [change, setChange] = useState<AccessChange | null>(null);
-  const settled = useCallback(() => setChange(null), []);
   const motion = useMenuMotion(open);
   const [place, setPlace] = useState<{ top: number; right: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -86,50 +68,25 @@ function ShareMenu({ bot }: { bot: Bot }) {
     const trailing = items.find((item) => item.key === key)?.trailing;
     return trailing ? <span className="contents">{trailing}</span> : null;
   };
-  const shareRows: Array<Entry | null> = [
-    team
-      ? peopleOffered ? { key: "people", title: t("botPanel.share.people"), hint: t("botPanel.share.peopleHint", { name: bot.name }), detail: t("botPanel.share.peopleHint", { name: bot.name }), tile: <IconTile name="people" />, onSelect: () => setSharing(true) } : null
-      : {
-          key: "duplicate",
-          title: t("botPanel.share.copy"),
-          hint: t("botPanel.share.copyHint"),
-          detail: t("botPanel.share.copyHint"),
-          // grok draws the bot and its copy: the copy up and to the right, paler
-          tile: (
-            <span aria-hidden="true" className="relative size-10 shrink-0">
-              <span className="absolute right-0.5 top-0.5 flex opacity-55"><BotAvatar bot={bot} size={20} animated={false} trackPointer={false} /></span>
-              <span className="absolute bottom-0.5 left-0.5 flex"><BotAvatar bot={bot} size={20} animated={false} trackPointer={false} /></span>
-            </span>
-          ),
-          disabled: bot.deviceOffline,
-          onSelect: () => dispatch({ type: "duplicateBot", botId: bot.id }),
-        },
-    ...items.filter((item) => SHARE_KEYS.includes(item.key)).map((item): Entry => ({
-      key: item.key,
-      title: t(item.key === "copy" ? "botPanel.share.copyChat" : "botPanel.share.download"),
-      hint: (item.key === "copy" && status("copy")) || t(item.key === "copy" ? "botPanel.share.copyChatHint" : "botPanel.share.downloadHint"),
-      detail: (item.key === "copy" && trailingText("copy")) || t(item.key === "copy" ? "botPanel.share.copyChatHint" : "botPanel.share.downloadHint"),
-      tile: <IconTile name={item.key === "copy" ? "copy" : "arrow-bracket-to-down"} />,
-      disabled: item.disabled,
-      keepOpen: item.keepOpen,
-      onSelect: item.onSelect,
-    })),
-  ];
-  const share = shareRows.filter((entry): entry is Entry => entry !== null);
-  const more: Entry[] = items.filter((item) => item.key in MORE_ICON && !(item.key === "usage" && phoneApp())).map((item) => {
-    const usageText = item.key === "usage" ? trailingText("usage") : undefined;
-    return {
-      key: item.key,
-      title: item.label,
-      hint: item.key === "usage" ? <>{status("usage")}{" · "}{t("botPanel.share.usageHint")}</>
-        : t("botPanel.share.activityHint", { name: bot.name }),
-      detail: item.key === "usage"
-        ? (usageText ? `${usageText} · ${t("botPanel.share.usageHint")}` : t("botPanel.share.usageHint"))
-        : t("botPanel.share.activityHint", { name: bot.name }),
-      tile: <IconTile name={MORE_ICON[item.key]!} />,
-      onSelect: item.onSelect,
-    };
-  });
+  const share = items.filter((item) => SHARE_KEYS.includes(item.key)).map((item): Entry => ({
+    key: item.key,
+    title: t(item.key === "copy" ? "botPanel.share.copyChat" : "botPanel.share.download"),
+    hint: (item.key === "copy" && status("copy")) || t(item.key === "copy" ? "botPanel.share.copyChatHint" : "botPanel.share.downloadHint"),
+    detail: (item.key === "copy" && trailingText("copy")) || t(item.key === "copy" ? "botPanel.share.copyChatHint" : "botPanel.share.downloadHint"),
+    tile: <IconTile name={item.key === "copy" ? "copy" : "arrow-bracket-to-down"} />,
+    disabled: item.disabled,
+    keepOpen: item.keepOpen,
+    onSelect: item.onSelect,
+  }));
+  const usageHint = trailingText("usage") ? `${trailingText("usage")} · ${t("botPanel.share.usageHint")}` : t("botPanel.share.usageHint");
+  const more = phoneApp() ? [] : items.filter((item) => item.key === "usage").map((item): Entry => ({
+    key: item.key,
+    title: item.label,
+    hint: <>{status("usage")}{" · "}{t("botPanel.share.usageHint")}</>,
+    detail: usageHint,
+    tile: <IconTile name="gauge" />,
+    onSelect: item.onSelect,
+  }));
 
   const openShare = () => {
     const native = systemMenu();
@@ -264,23 +221,6 @@ function ShareMenu({ bot }: { bot: Bot }) {
         ),
         document.body,
       )}
-      {phoneApp() ? (
-        team && peopleOffered && (
-          <SheetPush
-            open={sharing}
-            onClose={() => setSharing(false)}
-            title={t("botAccess.title", { bot: bot.name })}
-            pageId="share-bot"
-            childrenHandleOffline
-          >
-            <ShareBotDialog embedded bot={bot} teamName={team} onClose={() => setSharing(false)} onChanged={setChange} />
-          </SheetPush>
-        )
-      ) : (
-        sharing && team && peopleOffered && <ShareBotDialog bot={bot} teamName={team} onClose={() => setSharing(false)} onChanged={setChange} />
-      )}
-      {change && <UndoToast key={`${change.text}:${JSON.stringify(change.after)}`} text={change.text}
-        onUndo={() => saveAccess(bot.id, change.before)} onDone={settled} />}
     </>
   );
 }

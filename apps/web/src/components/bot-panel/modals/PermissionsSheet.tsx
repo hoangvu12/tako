@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "motion/react";
 
-import { approvalModeOptionsFor, approvalModeSelectionRequiresLocalDesktop, shownApprovalMode } from "@/lib/approval-mode-options";
+import { approvalModeOptionsFor, approvalModeSelectionRequiresLocalDesktop, shownApprovalMode, simpleApprovalName } from "@/lib/approval-mode-options";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore, type Bot } from "@/state/store";
@@ -11,16 +12,16 @@ import { effectiveOutboundPolicy, reviewsEmail, type OutboundPolicy } from "../.
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { CommandAllowlistDialog } from "../../CommandAllowlistDialog";
 import { LocalComputerAutoWarning } from "../../LocalComputerAutoWarning";
-import { Card, FormDialog, FormField, NavRow, SelectRow, SwitchRow } from "../../ListRows";
-import { textFieldCls } from "../../ui/GrokDialog";
+import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
+import { RowIconButton, textFieldCls } from "../../ui/GrokDialog";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-/** Chief of Staff, contact with other bots, the approval level and sending, as rows. */
 export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived }) {
   const { patch, engine, canCoordinate, approvalMode, trustedModesAvailable, currentChief } = derived;
   const { state, dispatch } = useStore();
   const team = useTeamPeople();
+  const sub = useSubPage();
   const ownerOrAdmin = useOwnerOrAdmin();
   const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
   const [allowlistOpen, setAllowlistOpen] = useState(false);
@@ -37,6 +38,8 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
   };
   const peerNames = Array.isArray(bot.peers) ? bot.peers.flatMap((id) => state.bots.find((other) => other.id === id && !other.hidden)?.name ?? []) : null;
   const otherChief = currentChief && currentChief.id !== bot.id ? currentChief : null;
+  const alwaysAllowed = bot.alwaysAllow?.length ?? 0;
+  if ((sub.stack?.at(-1)?.id ?? sub.at) === "always") return <AlwaysPage bot={bot} patch={patch} />;
 
   return (
     <>
@@ -89,13 +92,19 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
           label={t("botPanel.ui.permissionsApprovalTitle")}
           disabled={Boolean(bot.busy) || approvalModeSelectionRequiresLocalDesktop(approvalMode, trustedModesAvailable)}
           value={shownApproval}
-          options={approvalOptions.map((option) => ({ value: option.mode, label: option.label, title: option.description }))}
+          options={approvalOptions.map((option) => ({ value: option.mode, label: simpleApprovalName(option.mode, driverKind), title: option.description }))}
           onChange={setApprovalMode}
         />
         {approvalMode === "full" && (
           <NavRow drill={false} data-sheet-row="full-everywhere" title={t("botPanel.sheet.fullEverywhere")} value={t("botPanel.sheet.apply")} onClick={applyFullEverywhere} />
         )}
         {ownerOrAdmin === true && <NavRow data-sheet-row="allowlist" title={t("botPanel.sheet.allowlist")} onClick={() => setAllowlistOpen(true)} />}
+        <NavRow
+          data-sheet-row="always"
+          title={t("botPanel.ui.botAccessAlwaysTitle")}
+          value={alwaysAllowed ? String(alwaysAllowed) : t("botPanel.sheet.nothingYet")}
+          onClick={() => sub.open("always", t("botPanel.ui.botAccessAlwaysTitle"))}
+        />
       </Card>
 
       <Sending key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />
@@ -111,6 +120,21 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
         }}
       />
     </>
+  );
+}
+
+function AlwaysPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
+  const entries = bot.alwaysAllow ?? [];
+  return (
+    <Card footnote={t("botAccess.always.description")} data-sheet-group="always">
+      {entries.length === 0 && <NoteRow>{t("botAccess.always.empty")}</NoteRow>}
+      {entries.map((entry) => (
+        <div key={entry} className={cn(rowCls, "group/row py-0.5 pr-0.5")}>
+          <span className="min-w-0 flex-1 truncate font-mono text-[12px] leading-4 text-ink">{entry}</span>
+          <RowIconButton reveal icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
+        </div>
+      ))}
+    </Card>
   );
 }
 
@@ -177,7 +201,7 @@ function DailyCapDialog({ cap, onSave, onClose }: { cap: number; onSave: (cap: n
       nativeForm={{
         fields: [{
           id: "cap",
-          label: t("botPanel.ui.permissionsOutboundDailyLimit"),
+          label: t("botPanel.sheet.perDay"),
           value: String(cap),
           kind: "number",
           integer: true,
@@ -192,14 +216,14 @@ function DailyCapDialog({ cap, onSave, onClose }: { cap: number; onSave: (cap: n
         },
       }}
     >
-      <FormField label={t("botPanel.ui.permissionsOutboundDailyLimit")}>
+      <FormField label={t("botPanel.sheet.perDay")}>
         <input
           data-autofocus
           type="number"
           min={1}
           max={1000}
           value={value}
-          aria-label={t("botPanel.ui.permissionsOutboundDailyLimit")}
+          aria-label={t("botPanel.sheet.perDay")}
           onChange={(event) => setValue(event.target.value)}
           className={`${textFieldCls} tabular-nums`}
         />

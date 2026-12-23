@@ -223,7 +223,7 @@ describe("the panel's tabs", () => {
 });
 
 describe("the panel's top", () => {
-  it("has a round Share button holding Create a copy, this chat's Copy and Download, and Close", async () => {
+  it("has a round Share button holding this chat's Copy and Download, and Close", async () => {
     render(null);
     await settle();
     const top = [...host.querySelectorAll("button")].slice(0, 2);
@@ -232,13 +232,11 @@ describe("the panel's top", () => {
     for (const button of [moreButton()!, top[1]!]) expect(button.querySelector("span, svg, i")).not.toBeNull();
     click(moreButton());
     const rows = () => [...menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-    expect(rows().map((row) => row.getAttribute("data-panel-share-item"))).toEqual(["duplicate", "copy", "download"]);
+    expect(rows().map((row) => row.getAttribute("data-panel-share-item"))).toEqual(["copy", "download"]);
     // an empty chat has nothing to copy or download yet
     expect(rows().filter((row) => row.disabled).map((row) => row.getAttribute("data-panel-share-item"))).toEqual(["copy", "download"]);
     expect(menu()!.querySelectorAll('[role="separator"]')).toHaveLength(0);
-    expect(menu()!.textContent).toContain("Create a copy");
-    click(rows()[0]!);
-    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "duplicateBot", botId: "scout" });
+    click(moreButton());
     expect(shareOpen()).toBe(false);
     click(top[1]!);
     expect(onClose).toHaveBeenCalledOnce();

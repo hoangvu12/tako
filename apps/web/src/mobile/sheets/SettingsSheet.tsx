@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
-import { Bell, CalendarClock, Check, ChevronRight, FileText, Globe, KeyRound, Lock, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
+import { Bell, CalendarClock, Check, ChevronRight, Globe, KeyRound, Mic, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
@@ -18,8 +18,6 @@ import { usePlaces, type Place, type PlacesState, type PlaceStatus } from "../co
 import { haptic, setHapticsEnabled, useHapticsEnabled } from "../haptics";
 import { readTextSize, setTextSize, subscribeTextSize, TEXT_SIZES } from "../text-scale";
 import { dur, ease, spring } from "../motion";
-import { LEGAL_LINKS } from "../legal";
-import { useAiConsent } from "../consent/AiConsent";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
@@ -36,7 +34,6 @@ import { RoutinesSheet } from "./RoutinesSheet";
 import { ConnectorsSheet } from "./ConnectorsSheet";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmPage } from "./ConfirmPage";
-import { removePlace } from "../connection/remove-place";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
 import { AdvancedPage } from "./AdvancedPage";
@@ -70,7 +67,7 @@ export function settingsIdentity(input: { name?: string | null; identity: PhoneI
 }
 
 type SettingsPage =
-  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "connectors" | "vault" | "removeComputer" | "updates" | "whatsNew" | "advanced"
+  | "aboutYou" | "language" | "textSize" | "voice" | "notifications" | "routines" | "connectors" | "vault" | "updates" | "whatsNew" | "advanced"
   | { kind: "renamePlace"; place: Place }
   | { kind: "removePlace"; place: Place };
 
@@ -79,9 +76,6 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
   return { heading: t("mobile.settings.removeComputerTitle", { name }), body: t("mobile.settings.removeComputerBody", { name }) };
 }
 
-export function shownComputer(connections: readonly MobileConnectionRecord[], activeId: string | null): MobileConnectionRecord | null {
-  return connections.find((connection) => connection.id === activeId) ?? null;
-}
 const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "voice", "notifications", "routines", "connectors", "vault", "updates", "whatsNew", "advanced"];
 
 /** Settings is a stack inside one sheet, as iOS Settings: the grouped list, and each page pushed over it with the
@@ -89,11 +83,7 @@ const SETTINGS_PAGES: readonly string[] = ["aboutYou", "language", "textSize", "
  * app opens as sheets, drawn here as pages, so nothing in Settings leaves it. */
 export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet, open, onClose, onOpenSheet, onOpenChat }) => {
   const { state } = useStore();
-  const platform = usePlatform();
-  const { connections, activeId } = useConnections();
   const placesState = usePlaces(state.connected === true);
-  const computer = shownComputer(connections, activeId);
-  const computerName = readableWorkspace(computer?.label) ?? t("mobile.connection.yourComputer");
   const [page, setPage] = useState<SettingsPage | null>(SETTINGS_PAGES.includes(sheet.page ?? "") ? sheet.page as SettingsPage : null);
   const wasOpen = useRef(open);
   useEffect(() => {
@@ -122,9 +112,6 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
     : shownPage === "vault" ? <VaultSheet sheet={{ kind: "vault" }} {...pageProps} />
     : shownPage === "language" ? <LanguagePage />
     : shownPage === "textSize" ? <TextSizePage />
-    : shownPage === "removeComputer" && computer ? <ConfirmPage title={t("mobile.settings.removeComputer")} heading={t("mobile.settings.removeComputerTitle", { name: computerName })}
-      body={t("mobile.settings.removeComputerBody", { name: computerName })} action={t("mobile.settings.removeComputerAction")}
-      onConfirm={async () => { await removePlace(platform, computer.id); window.location.reload(); }} onCancel={pop} />
     : shownPage && typeof shownPage === "object" && shownPage.kind === "renamePlace" ? <RenamePlacePage key={shownPage.place.key} place={shownPage.place}
       onSave={async (name) => { const ok = await placesState.rename(shownPage.place, name); if (ok) pop(); return ok; }} onCancel={pop} />
     : removeTarget && removeCopy ? <ConfirmPage key={removeTarget.key} title={t("mobile.settings.removePlace")} heading={removeCopy.heading}
@@ -188,10 +175,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     selected: Math.max(0, APPEARANCES.indexOf(skin as typeof APPEARANCES[number])),
     label: t("mobile.settings.appearance"),
   }, (index) => { if (typeof index === "number" && APPEARANCES[index]) { haptic("segment"); applySkinChoice(APPEARANCES[index]); } });
-  const computer = shownComputer(connections, activeId);
   const face = you?.face ?? null;
   const identity = settingsIdentity({ name: state.config?.profile?.name, identity: phoneIdentity(connections, activeId) });
-  const consent = useAiConsent();
   const unread = state.notifications.filter((entry) => !entry.read).length;
 
   const choosePlace = async (place: Place) => {
@@ -261,24 +246,6 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
     });
   };
 
-  const confirmRemoveComputer = () => {
-    haptic("tap");
-    const dialogs = systemDialogs();
-    if (!dialogs || !computer) { push("removeComputer"); return; }
-    const name = readableWorkspace(computer.label) ?? t("mobile.connection.yourComputer");
-    void dialogs.alert({
-      title: t("mobile.settings.removeComputerTitle", { name }),
-      message: t("mobile.settings.removeComputerBody", { name }),
-      confirmLabel: t("mobile.settings.removeComputerAction"),
-      cancelLabel: t("mobile.settings.cancel"),
-      tone: "danger",
-    }).then(async (choice) => {
-      if (choice !== "confirm") return;
-      await removePlace(platform, computer.id);
-      window.location.reload();
-    });
-  };
-
   return (
     <div className="pb-6">
       <SettingsSection card>
@@ -308,8 +275,8 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         <SettingsRow icon={<Plus />} label={t("mobile.settings.addPlace")} onClick={() => { haptic("pick"); onClose(); window.dispatchEvent(new Event("dusk:add-place")); }} />
       </SettingsSection>
 
-      <SettingsSection card>
-        <SettingsRow icon={<Bell />} label={t("mobile.settings.notifications")} value={unread || undefined} onClick={() => push("notifications")} />
+      <SettingsSection card title={t("mobile.settings.notifications")}>
+        <SettingsRow icon={<Bell />} label={t("mobile.notifications.title")} value={unread || undefined} onClick={() => push("notifications")} />
         <NotificationSettings />
       </SettingsSection>
 
@@ -338,23 +305,10 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
         <SettingsRow icon={<SlidersHorizontal />} label={t("settings.pane.advanced")} onClick={() => push("advanced")} />
       </SettingsSection>
 
-      {consent && (
-        <SettingsSection card title={t("mobile.settings.privacyTitle")}>
-          <SettingsRow icon={<ShieldCheck />} label={t("mobile.settings.aiSharing")} value={t(consent.covered ? "mobile.settings.aiSharingOn" : "mobile.settings.aiSharingOff")} onClick={() => { onClose(); consent.open(); }} />
-        </SettingsSection>
-      )}
-
       <SettingsSection card title={t("mobile.settings.about")}>
-        <SettingsRow icon={<RefreshCw />} label={t("settings.updates.check")} onClick={() => push("updates")} />
+        <SettingsRow icon={<RefreshCw />} label={t("settings.simple.page.updates")} onClick={() => push("updates")} />
         <SettingsRow icon={<Sparkles />} label={t("whatsNew.title")} onClick={() => push("whatsNew")} />
-        <SettingsRow icon={<Lock />} label={t("mobile.settings.privacy")} onClick={() => void platform.openExternal(LEGAL_LINKS.privacy)} />
-        <SettingsRow icon={<FileText />} label={t("mobile.settings.terms")} onClick={() => void platform.openExternal(LEGAL_LINKS.terms)} />
       </SettingsSection>
-      {computer && (
-        <SettingsSection card>
-          <SettingsRow icon={<MonitorX />} label={t("mobile.settings.removeComputer")} chevron={false} onClick={confirmRemoveComputer} />
-        </SettingsSection>
-      )}
       <p className="mx-auto mt-6 px-4 py-3 text-center text-[13px] text-ink-tertiary">
         {t("mobile.settings.version", { version: platform.appVersion })}
       </p>

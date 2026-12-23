@@ -20,9 +20,7 @@ import { useOffReason } from "./OfflineDevice";
    30px rows inside it with the name on the left in ink, the value on the right in secondary ink, a small chevron, and a
    soft rounded pill on hover. Nothing else sits in a row; anything bigger opens a menu, a page or a small form. */
 
-/** The card a row sits in sets its measures (`--row-*`); the values here are the docked panel's. */
 export const rowCls = "list-row flex min-h-[var(--row-min,30px)] items-center gap-x-[var(--row-gap,8px)] gap-y-2 rounded-[var(--row-radius,8px)] px-[var(--row-x,8px)] py-[var(--row-y,6px)]";
-/** A row that holds fields: they start 10px before the row's text, so the words in them stand under the rows' names. */
 export const fieldRowCls = cn(rowCls, "flex-col items-stretch gap-2 px-[calc(var(--row-x,10px)-10px)] [&_.ui-button]:h-8!");
 const focusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const titleCls = "text-[13px] leading-[18px] tracking-[0.015em] text-ink";
@@ -109,14 +107,15 @@ export function PanelEmpty({ children, art, title, ...rest }: { children: ReactN
 
 export function RowText({ title, hint, tone, titleId, hintId }: { title: ReactNode; hint?: ReactNode; tone?: "danger" | "warn"; titleId?: string; hintId?: string }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 max-sm:basis-36">
       <div id={titleId} data-row-title="" className={cn(titleCls, tone === "danger" && "text-danger", tone === "warn" && "text-warning")}>{title}</div>
-      {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate")}>{hint}</div>}
+      {hint && <div id={hintId} data-row-hint="" className={cn(hintCls, "truncate in-data-[settings-look=simple]:overflow-visible in-data-[settings-look=simple]:whitespace-normal")}>{hint}</div>}
     </div>
   );
 }
 
-/** What stands in front of a row's name, in the box every icon has, so the names line up. */
+export const rowEndCls = "ms-auto flex min-w-0 max-w-full items-center justify-end gap-x-[var(--row-gap,8px)] gap-y-2 empty:hidden max-sm:flex-wrap";
+
 export function RowMark({ children }: { children: ReactNode }) {
   return <span className="flex size-6 shrink-0 items-center justify-center" aria-hidden="true">{children}</span>;
 }
@@ -196,13 +195,52 @@ export function ItemRow({ title, hint, value, icon, leading, tone, children, ...
   "data-sheet-row"?: string;
 }) {
   return (
-    <div {...rest} className={rowCls}>
+    <div {...rest} className={cn(rowCls, "max-sm:flex-wrap")}>
       {icon && <RowIcon icon={icon} />}
       {leading && <RowMark>{leading}</RowMark>}
       <RowText title={title} hint={hint} tone={tone} />
       <RowValue value={value} />
-      {children}
+      <div className={rowEndCls}>{children}</div>
     </div>
+  );
+}
+
+export function OpenRow({ as: Row = "div", title, hint, value, leading, label, tooltip, onOpen, disabled, children, ...rest }: {
+  as?: "div" | "li";
+  title: ReactNode;
+  hint?: ReactNode;
+  value?: ReactNode;
+  leading?: ReactNode;
+  label?: string;
+  tooltip?: string;
+  onOpen?: () => void;
+  disabled?: boolean;
+  children?: ReactNode;
+  "data-login-row"?: string;
+  "data-login-detail"?: string;
+  "data-saved-secret"?: string;
+}) {
+  const id = useId();
+  const words = (
+    <>
+      {leading && <RowMark>{leading}</RowMark>}
+      <RowText title={title} hint={hint} titleId={`${id}-title`} hintId={`${id}-hint`} />
+    </>
+  );
+  const wordsCls = "flex min-w-0 flex-1 items-center gap-[inherit] text-start";
+  return (
+    <Row {...rest} className={cn(rowCls, "relative", onOpen && !disabled && "hover:bg-ink/[0.035]")}>
+      {onOpen ? (
+        <button type="button" title={tooltip} aria-label={label} aria-labelledby={label ? undefined : `${id}-title`} aria-describedby={hint ? `${id}-hint` : undefined}
+          disabled={disabled} onClick={onOpen}
+          className={cn(wordsCls, "cursor-pointer outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default")}>
+          {words}
+        </button>
+      ) : <div title={tooltip} className={wordsCls}>{words}</div>}
+      <RowValue value={value} />
+      <div className={cn(rowEndCls, "relative shrink-0")}>{children}</div>
+      {onOpen && <ChevronRight size={14} className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" aria-hidden="true" />}
+    </Row>
   );
 }
 

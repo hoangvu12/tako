@@ -16,10 +16,6 @@ vi.mock("@/state/store", async (original) => ({
   }),
 }));
 
-vi.mock("../consent/AiConsent", () => ({
-  useAiConsent: () => null,
-}));
-
 import { SettingsSheet } from "./SettingsSheet";
 
 let host: HTMLDivElement;

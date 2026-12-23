@@ -25,6 +25,7 @@ const REMOVED_BOT_INK = "color-mix(in srgb, var(--color-ink) 35%, transparent)";
 const rowButtonFocusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
 const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
+const arrowSlotCls = cn(actionSlotCls, "max-sm:min-w-3");
 const trailingCls = "flex shrink-0 items-center gap-2";
 const nestedRowCls = cn(rowCls, "ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]");
 
@@ -230,7 +231,7 @@ function BotFilesPage() {
               return (
                 <li key={filesKey(files)} data-storage-bot={files.botId}>
                   <button type="button" ref={expanded ? openedRow : undefined} aria-expanded={expanded} onClick={() => setOpen(expanded ? null : filesKey(files))}
-                    className={cn(rowCls, rowButtonFocusCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
+                    className={cn(rowCls, rowButtonFocusCls, "grid w-full cursor-pointer grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto] gap-3 max-sm:grid-cols-[minmax(0,1fr)_auto] text-start text-[13px] leading-[18px] hover:bg-ink/[0.035]")}>
                     <span className="flex min-w-0 items-center gap-[var(--row-gap,8px)] text-ink">
                       {bot ? <BotAvatar bot={bot} state="idle" size={24} animated={false} /> : <span aria-hidden="true" className="size-6 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
@@ -238,12 +239,12 @@ function BotFilesPage() {
                         {files.device && <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{t("storage.onDevice", { device: files.device.name })}</span>}
                       </span>
                     </span>
-                    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:invisible">
+                    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:hidden">
                       <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (botBytes(files) / biggest) * 100)}%`, background: inkOf(files), opacity: 0.85 }} />
                     </span>
                     <span className={trailingCls}>
                       <Size bytes={files.chats.every((chat) => chat.contents) && (!files.ownFolder || files.ownFolder.bytes !== undefined) ? botBytes(files) : undefined} />
-                      <span className={actionSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
+                      <span className={arrowSlotCls}><Chevron size={14} aria-hidden="true" className="-me-0.5 text-ink-tertiary rtl:-scale-x-100" /></span>
                     </span>
                   </button>
                   {expanded && (
@@ -263,7 +264,7 @@ function BotFilesPage() {
           <RowText title={t("storage.scratch.title")} hint={t("storage.scratch.hint")} />
           <span className={trailingCls}>
             <Size bytes={report.scratchBytes} />
-            <span className={actionSlotCls} />
+            <span className={arrowSlotCls} />
           </span>
         </div>
       </RowsCard>

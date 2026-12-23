@@ -44,7 +44,6 @@ export function serverRow(row: ServerRow): { label: string; detail?: string; val
   if (row.state === "updating") return { label: t("mobile.updates.serverTitle"), detail: t("settings.updates.updatingServer") };
   const { check } = row;
   const label = t("mobile.updates.serverVersion", { version: check.current });
-  if (check.install === "managed") return { label, detail: t("sidebar.update.managed") };
   if (check.install === "desktop") {
     const how = t("mobile.updates.withDesktop", { app: productName() });
     return { label, detail: check.available && check.latest ? `${t("mobile.updates.serverOut", { version: check.latest })} ${how}` : how };
@@ -96,7 +95,7 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
     }
   } : undefined;
   return (
-    <Sheet open onClose={onClose} title={t("settings.updates.check")}>
+    <Sheet open onClose={onClose} title={t("settings.simple.page.updates")}>
       <div data-updates-page="" className="pb-6">
         {platform.kind !== "web" && (
           <SettingsSection card title={t("mobile.updates.thisPhone")}>

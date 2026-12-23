@@ -167,7 +167,7 @@ export function KeysPage() {
     <div ref={pageRef} data-keys-page className="flex flex-col gap-2">
       <SearchField data-keys-search value={query} onChange={setQuery} label={t("keys.search.aria")} placeholder={t("keys.search.placeholder")} />
       {sections.length === 0 ? (
-        <p data-keys-empty className="px-3.5 text-[13px] leading-[18px] text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
+        <p data-keys-empty className="px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-ink-secondary">{t("keys.search.none", { query: query.trim() })}</p>
       ) : <div data-settings-rows="" className={cn(SIMPLE_CARD, "gap-0.5")}>{sections.map(({ id, rows: sectionRows }) => (
         <KeySection
           key={id}

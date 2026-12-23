@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { AppEntry } from "@/components/connect-apps/catalog";
 import { appIsAdded } from "./ConnectorsSheet";
 import { botOpensTo } from "@/state/thread-navigation";
-import { phoneIdentity, shownComputer } from "./SettingsSheet";
+import { phoneIdentity } from "./SettingsSheet";
 import { swipeOffset, swipeRestingPosition } from "./SwipeRow";
 
 describe("swipe row release", () => {
@@ -53,11 +53,6 @@ const place = (id: string, origin: string) => ({ id, origin, environmentId: id, 
 const records = [place("attic", "https://attic.example.org"), place("box", "https://box.example.org")];
 
 describe("settings places", () => {
-  it("offers Remove this computer only for the computer on screen", () => {
-    expect(shownComputer(records, "box")?.id).toBe("box");
-    expect(shownComputer(records, null)).toBeNull();
-  });
-
   it("names the place on screen, else nothing", () => {
     expect(phoneIdentity(records, "box")).toEqual({ kind: "computer", name: "box" });
     expect(phoneIdentity([], null)).toEqual({ kind: "none" });

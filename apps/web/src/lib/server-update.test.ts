@@ -55,14 +55,12 @@ describe("self-hosted update row", () => {
     expect(serverCheckPhase(check({ current: "0.1.114" }), "dev")).toBe("up-to-date");
     expect(serverCheckPhase(check({ current: "0.1.114", available: true, latest: "0.1.115" }), "0.1.113")).toBe("available");
     expect(serverCheckPhase(check({ current: "0.1.114", install: "desktop" }), "0.1.113")).toBe("up-to-date");
-    expect(serverCheckPhase(check({ current: "0.1.114", install: "managed" }), "0.1.113")).toBe("up-to-date");
   });
 
   it("explains servers that are updated elsewhere", () => {
     expect(serverUpdateRow("up-to-date", check({ install: "desktop" })).label).toBe(
       "Updates come from the Takodachi app on the computer these bots run on",
     );
-    expect(serverUpdateRow("up-to-date", check({ install: "managed" })).label).toBe("Kept up to date for you");
   });
 
   it("points a desktop app with a newer signed release at the download page", () => {
@@ -94,11 +92,10 @@ describe("the update row for another server the app shows", () => {
     });
   });
 
-  it("keeps the rows of servers updated for their owner, and the row of this computer", () => {
+  it("keeps the row of a server the desktop app updates, and the row of this computer", () => {
     expect(serverUpdateRow("up-to-date", check({ install: "desktop" }), "0.1.116", "Office Mac").label).toBe(
       "Updates come from the Takodachi app on the computer these bots run on",
     );
-    expect(serverUpdateRow("up-to-date", check({ install: "managed" }), "0.1.116", "Office Mac").label).toBe("Kept up to date for you");
     expect(serverUpdateRow("available", npm, "0.1.116", null).label).toBe("Version 0.1.127 available (release notes)");
   });
 

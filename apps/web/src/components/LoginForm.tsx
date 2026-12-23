@@ -34,7 +34,6 @@ export function LoginForm({
   onCancel?: () => void;
   children?: ReactNode;
   autoFocus?: boolean;
-  /** In a window: the shared fields and labels, no hints under them. */
   compact?: boolean;
 }) {
   const id = useId();

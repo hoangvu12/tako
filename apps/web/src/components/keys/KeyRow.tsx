@@ -83,7 +83,6 @@ export function RowHeading({ entry, status, titleId, purpose = true, hint }: { e
   );
 }
 
-/** What a key row's button does, as wide in every row. */
 export function KeyActionLabel({ children }: { children: ReactNode }) {
   return <SteadyLabel words={[t("keys.row.add"), t("keys.row.setUp"), t("keys.row.change"), t("keys.row.open")]}>{children}</SteadyLabel>;
 }

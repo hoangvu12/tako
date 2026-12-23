@@ -48,9 +48,8 @@ describe("the server's row", () => {
     expect(serverRow({ state: "done", check: docker }).act).toBe("release");
   });
 
-  it("says up to date, kept up to date, and can check again after a failure", () => {
+  it("says up to date, and can check again after a failure", () => {
     expect(serverRow({ state: "done", check: { current: "0.2.31", install: "docker", available: false, latest: "0.2.31" } }).detail).toBe("You're up to date");
-    expect(serverRow({ state: "done", check: { current: "0.2.31", install: "managed", available: false } }).detail).toBe("Kept up to date for you");
     expect(serverRow({ state: "failed" }).act).toBe("check");
   });
 });

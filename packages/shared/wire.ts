@@ -405,8 +405,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   /** Memory upkeep: the harness captures facts from finished chats into MEMORY.md and topic files, adds facts about
    * the person to About me and tidies nightly. On unless explicitly false. */
   memoryUpkeep?: boolean;
-  /** Prompt-cache keep-warm for this bot's Claude threads: true or false
-   * overrides the workspace setting; absent follows it. */
+  /** Prompt-cache keep-warm for this bot's Claude threads. Off unless true. */
   cacheKeepWarm?: boolean;
   /** false: the workspace's helper model never writes this bot's background texts. Absent or true: allowed. */
   helperModel?: boolean;
