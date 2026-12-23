@@ -3,6 +3,7 @@ import { Loader2 } from "../icons";
 
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
+import { upperFirst } from "@/lib/lower-first";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { api, type Message } from "@/state/store";
 import { AskCard, AskDetail, CARD_BUTTON_MD, cardPrimary, cardSecondary } from "./AskCard";
@@ -43,7 +44,7 @@ export function SuggestedRoutineCard({ threadId, botName, message }: { threadId:
       source={{ icon: <Icon name="clock" size={14} />, label: t("chat.suggestedRoutine.title") }}
       ariaLabel={`${t("chat.suggestedRoutine.title")}: ${name}`}
       title={name}
-      explanation={plainWhen(schedule)}
+      explanation={upperFirst(plainWhen(schedule))}
       footer={!card.expired && (
         <>
           <button type="button" onClick={() => void answer("deny")} disabled={sending !== null} className={cardSecondary(CARD_BUTTON_MD)}>
