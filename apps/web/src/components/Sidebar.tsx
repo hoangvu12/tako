@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
 import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
-import { awayFromMainThread, openBotRow } from "@/state/thread-navigation";
+import { awayFromMainThread, openBotRow, openJobAsk } from "@/state/thread-navigation";
 import { apartThread } from "../../../../packages/shared/wire";
 import { useMainThreadLine } from "./main-thread-line";
 import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
@@ -20,7 +20,7 @@ import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
-import { botPreview, lastLine, lastPreviewable, openWait, sidebarPreviewMessages, waitingLine, withNewerPreview } from "./sidebar-preview";
+import { botPreview, jobAsk, lastLine, lastPreviewable, openWait, sidebarPreviewMessages, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
 import { localizedRelativeTime } from "@/lib/relative-time";
 import type { LocaleKey } from "@/locales";
@@ -385,9 +385,9 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
     openBotContextMenu(onMenu, bot.id, event);
   };
   const openRow = () => {
-    const opened = openBotRow(dispatch, bot, selected);
-    const ask = waiting && opened === bot.threadId ? openWait(bot, visible) : undefined;
-    if (ask && ask.messageId !== lastPreviewable(visible)?.id) dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: ask.messageId });
+    const ask = waiting ? openWait(bot, visible) : undefined;
+    if (waiting && !ask && openJobAsk(dispatch, bot, jobAsk(visible))) return;
+    if (openBotRow(dispatch, bot, selected) === bot.threadId && ask && ask.messageId !== lastPreviewable(visible)?.id) dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: ask.messageId });
   };
   const onSelect = (event: React.MouseEvent) => {
     if (renaming) return;

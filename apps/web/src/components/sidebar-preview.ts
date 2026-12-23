@@ -92,10 +92,14 @@ export function askLine(wait: PersonWait): string {
   return name;
 }
 
+export function jobAsk(visible: readonly Message[]): NonNullable<NonNullable<Message["botJob"]>["at"]> | undefined {
+  return visible.findLast((message) => message.botJob?.side === "received" && message.botJob.at)?.botJob?.at;
+}
+
 /** What a waiting row quotes: the open ask itself (a question, a sign-in, an approval), never a line the bot said after it. */
 export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   const wait = openWait(bot, visible);
-  return (wait && askLine(wait)) || lastLine(bot, visible, instances);
+  return (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, visible, instances);
 }
 
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */

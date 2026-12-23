@@ -40,6 +40,15 @@ describe("sidebar previews", () => {
     expect(waitingLine(bot, [closing], [])).toBe("Setup's done. Want me to plan another trip?");
   });
 
+  it("quotes what a job from another bot asks the person, after the bot's own open question", () => {
+    const job = (side: "asked" | "received", label?: string) => message({ text: "Banner", botJob: { id: "j1", side, state: "needs-answer", title: "Banner", peer: { botId: "otto", name: "Otto" }, at: { botId: "ada", threadId: "with-otto", messageId: "q9", ...(label ? { label } : {}) } } } as unknown as Partial<Message>);
+    const closing = message({ text: "I'll carry on once I know." });
+    const question = message({ kind: "options", card: { title: "Your bot has a question", subtitle: "Which folder for trip files?", options: [], requestId: "q1", requestType: "question" } } as unknown as Partial<Message>);
+    expect(waitingLine(bot, [job("received", "How long should the banner be?"), closing], [])).toBe("How long should the banner be?");
+    expect(waitingLine(bot, [job("received", "How long should the banner be?"), question, closing], [])).toBe("Which folder for trip files?");
+    expect(waitingLine(bot, [job("asked"), closing], [])).toBe("I'll carry on once I know.");
+  });
+
   it("names a pending sign-in, password or app card over every newer bot reply until it is answered or written past", () => {
     const signIn = message({ kind: "signin", signIn: { site: "X", url: "https://x.com/login" } } as unknown as Partial<Message>);
     const later = [message({ text: "Checked the feed." }), message({ text: "Nothing left for today." })];
