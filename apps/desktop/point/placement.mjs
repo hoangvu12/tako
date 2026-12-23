@@ -22,7 +22,8 @@ export function placeBar(work, pick) {
   const x = Math.round(between(pick ? pick.x - 1.5 : work.x + (work.width - width) / 2, left, right - width));
   const y = Math.round(pick ? besidePick(pick, top, bottom) : work.y + work.height * HOME_TOP + MARGIN);
   const roomBelow = bottom - y, roomAbove = y + BAR.height - top;
-  const up = roomBelow < CHAT.height && roomAbove > roomBelow;
+  const isAbovePick = Boolean(pick) && y < pick.y;
+  const up = isAbovePick && roomAbove >= CHAT.height || roomBelow < CHAT.height && roomAbove > roomBelow;
   const chatHeight = Math.min(CHAT.height, Math.floor(up ? roomAbove : roomBelow));
   const chatX = Math.round(between(x, left, right - CHAT.width));
   const window = {

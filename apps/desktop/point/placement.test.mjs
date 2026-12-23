@@ -7,7 +7,7 @@ const onScreen = ({ window, y, up, bar }) => ({ x: window.x + bar.x, y: window.y
 describe("where the bar stands", () => {
   it("is centred in the upper part of the screen until something is picked", () => {
     const place = placeBar(WORK, null);
-    expect(onScreen(place)).toEqual({ x: (WORK.width - BAR.homeWidth) / 2, y: 270 });
+    expect(onScreen(place)).toEqual({ x: 648, y: 270 });
     expect(place.up).toBe(false);
   });
 
