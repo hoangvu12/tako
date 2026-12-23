@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { apiOf } from "@/lib/device-api";
 import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
+import { usePhoneLayout } from "@/lib/use-media-query";
 import { useStore, type api, type Bot } from "@/state/store";
 import { projectSwitchedOn, switchIsOn, type AppSkillList, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
 import { Card, NavRow, NoteRow, OpenRow, pillCls, RowValue, SwitchRow, useSubPage } from "../ListRows";
@@ -20,7 +21,7 @@ import { ReadSkill, SkillPage } from "./SkillPage";
 import { skillAppName, switchesLocked, switchKey, switchLocked, useKeptPlaces, useSkillSaves, useSkillsRead, type Place, type SkillSaves } from "./use-skills";
 
 const ALL = "all";
-const FACES_MAX = 4;
+const FACES = { computer: { most: 4, whenMore: 4 }, phone: { most: 3, whenMore: 2 } };
 
 interface ProjectSkill { name: string; description: string; project?: true }
 
@@ -127,14 +128,16 @@ function SkillRow({ skill, hasButton, view }: { skill: AppSkillWire; hasButton: 
 }
 
 function UsedBy({ skill, bots }: { skill: AppSkillWire; bots: readonly Bot[] }): ReactNode {
+  const { most, whenMore } = FACES[usePhoneLayout() ? "phone" : "computer"];
   if (skill.everyBot) return t("appSkills.everyBot");
   const users = bots.filter((bot) => switchIsOn(bot, skill));
   if (!users.length) return t("appSkills.off");
   const names = listOf(users.map((bot) => bot.name));
+  const shown = users.length > most ? whenMore : users.length;
   return (
     <span role="img" aria-label={names} title={names} className="relative flex items-center gap-1 py-1">
-      {users.slice(0, FACES_MAX).map((bot) => <BotFace key={bot.id} bot={bot} size={20} />)}
-      {users.length > FACES_MAX && <span className="ms-0.5 tabular-nums">+{users.length - FACES_MAX}</span>}
+      {users.slice(0, shown).map((bot) => <BotFace key={bot.id} bot={bot} size={20} />)}
+      {users.length > shown && <span className="ms-0.5 tabular-nums">+{users.length - shown}</span>}
     </span>
   );
 }
