@@ -61,6 +61,23 @@ afterEach(() => {
 });
 
 describe("a stream that is stopped while it starts", () => {
+  it("asks the other device for nothing when it was stopped before this computer listed its encoders", async () => {
+    let listed!: () => void;
+    vi.stubGlobal("VideoEncoder", { isConfigSupported: () => new Promise<void>((resolve) => { listed = resolve; }) });
+    screen.watch();
+    await passes();
+    expect(screen.read()).toMatchObject({ watching: true, stream: null });
+    screen.stop();
+    listed();
+    await passes();
+    expect(screen.read()).toMatchObject({ watching: false, ended: null });
+    expect(actions()).not.toContain("watch");
+
+    screen.watch();
+    await passes();
+    expect(actions()).toContain("watch");
+  });
+
   it("ends that very stream on the other device, and its late failure leaves the next one alone", async () => {
     let fails!: (error: Error) => void;
     answer.watch = () => new Promise((_, reject) => { fails = reject; });
