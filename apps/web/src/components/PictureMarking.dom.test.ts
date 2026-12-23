@@ -90,7 +90,8 @@ beforeEach(() => {
   vi.stubGlobal("Path2D", class { roundRect() {} });
   Object.defineProperty(document, "fonts", { configurable: true, value: { load: async () => [] } });
   Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, value: true });
-  const pen = new Proxy({}, { get: (_, name) => name === "measureText" ? () => ({ actualBoundingBoxAscent: 9 }) : () => {}, set: () => true });
+  const strokes = Object.fromEntries(["drawImage", "save", "restore", "stroke", "fill", "setLineDash", "fillText"].map((name) => [name, () => {}]));
+  const pen = { ...strokes, measureText: () => ({ actualBoundingBoxAscent: 9 }) };
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["png"], { type: "image/png" })));
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 300));
