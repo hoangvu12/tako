@@ -150,6 +150,10 @@ export interface CoordinatorHost {
   outward?(node: HandoffView): string[];
   /** What the cut turn already did, as short lines, so its rerun carries on instead of starting over. */
   progress?(node: HandoffView): string[];
+  /** What an assignment reads in place of the result of a thread that will send none; undefined while it may. */
+  helperLost?(thread: { threadId: string; title: string }): string | undefined;
+  /** `node` ended before these threads it opened did. */
+  stopHelpers?(node: HandoffView, threadIds: readonly string[]): void;
   /** Whether `joiner`'s requester may read the answer `first` gives its own (the same people see both conversations),
    * so the same request from two teammates is answered once. Absent: never. */
   shareAnswer?(first: HandoffView, joiner: HandoffView): boolean;
@@ -204,6 +208,12 @@ export interface Coordinator {
   outstandingDirect(threadId: string): HandoffView[];
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
+  /** The running turn of `id` opens this thread, or writes to it: `id` stays open until the thread's result was given to
+   * a turn of it. False once that turn is over. */
+  helperOpened(id: string, thread: { threadId: string; title: string }): boolean;
+  helperNotStarted(id: string, threadId: string): void;
+  /** Whether an open assignment took the thread's result. */
+  helperResult(threadId: string, result: { id: string; text: string }): boolean;
   liveEdges(): LiveHandoffEdge[];
   /** The conversation stopped: its work and everything that work handed out end, and nothing resumes it. */
   stopAwaitingDirect(threadId: string, reason?: string): void;

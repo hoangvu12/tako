@@ -1416,3 +1416,79 @@ describe("Runtime: at Full access a question is its requester's to answer, and o
     invariants(w);
   });
 });
+
+describe("Runtime: a job and the threads its turns opened", () => {
+  const result = (id: string, text: string) => ({ id, text });
+
+  it("a result that comes while the job waits for the person is in the turn that carries their answer", async () => {
+    const w = world((_a, input) => input.turn === "first" ? "hold" : undefined);
+    const root = w.runtime.begin(beginReq());
+    const job = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.tick();
+    w.runtime.helperOpened(job.id, { threadId: "part", title: "Part" });
+    await w.runner.release(job.id, { kind: "needs_input", question: "Which colour?" });
+    expect(w.runtime.helperResult("part", result("m1", "#Part finished: 4 files"))).toBe(true);
+    w.runtime.tick();
+    expect(w.store.get(job.id)?.status).toBe("needs_input");
+
+    w.runtime.answer(job.id, "Blue");
+    w.runtime.tick();
+    expect(w.runner.runs.at(-1)!.input).toMatchObject({ turn: "answered", answer: "Blue", helpers: { results: ["#Part finished: 4 files"], open: [] } });
+    await flush();
+    expect(w.store.get(job.id)?.status).toBe("completed");
+    invariants(w);
+  });
+
+  it("stopping a job ends the threads still working for it, and the other job in its conversation goes on", async () => {
+    const stopped: Array<[string, readonly string[]]> = [];
+    const w = world((_a, input) => input.turn === "first" ? "hold" : undefined);
+    w.runner.stopHelpers = (a, threadIds) => { stopped.push([a.id, threadIds]); };
+    const root = w.runtime.begin(beginReq());
+    const [first, second] = ["Page", "Card"].map((brief) => ok(w.runtime.enqueue(toBot("builder", root.id, brief))));
+    for (const job of [first!, second!]) {
+      w.runtime.tick();
+      w.runtime.helperOpened(job.id, { threadId: `${job.brief}-done`, title: "Done" });
+      w.runtime.helperOpened(job.id, { threadId: `${job.brief}-works`, title: "Works" });
+      await w.runner.release(job.id, { kind: "completed", text: "Started two." });
+      expect(w.store.get(job.id)?.status).toBe("waiting");
+    }
+    for (const job of [first!, second!]) w.runtime.helperResult(`${job.brief}-done`, result("m1", "#Done finished"));
+    w.runtime.tick(); await flush();
+    w.runtime.tick(); await flush();
+    expect([first!, second!].map((job) => w.store.get(job.id)?.status)).toEqual(["waiting", "waiting"]);
+
+    w.runtime.cancel(first!.id);
+    expect(stopped).toEqual([[first!.id, ["Page-works"]]]);
+    expect(w.runtime.helperResult("Page-works", result("m2", "stopped half-way"))).toBe(false);
+    w.runtime.helperResult("Card-works", result("m2", "#Works finished"));
+    w.runtime.tick();
+    await flush();
+    expect(w.store.get(second!.id)).toMatchObject({ status: "completed", result: "builder done" });
+    expect(w.store.get(first!.id)).toMatchObject({ status: "cancelled" });
+    invariants(w);
+  });
+
+  it("a result given to a turn that a restart cut is given again, once", async () => {
+    const store = openRuntimeStore(":memory:");
+    const w = world(() => "hold", {}, store);
+    const root = w.runtime.begin(beginReq());
+    const job = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    w.runtime.tick();
+    w.runtime.helperOpened(job.id, { threadId: "part", title: "Part" });
+    w.runtime.helperResult("part", result("m1", "#Part finished"));
+    w.runtime.helperResult("part", result("m1", "#Part finished"));
+    await w.runner.release(job.id, { kind: "completed", text: "Started one." });
+    w.runtime.tick();
+    expect(w.runner.runs.at(-1)!.input.helpers).toEqual({ results: ["#Part finished"], open: [] });
+    w.runtime.close();
+
+    const after = world(undefined, {}, store);
+    after.runtime.tick();
+    const again = after.runner.runs.find((run) => run.a.id === job.id)!;
+    expect(again.input).toMatchObject({ turn: "resume", helpers: { results: ["#Part finished"] } });
+    expect(again.input.restartNote).toContain("this turn continues it");
+    await flush();
+    expect(store.get(job.id)).toMatchObject({ status: "completed", executions: 3 });
+    invariants(after);
+  });
+});

@@ -461,7 +461,7 @@ describe("composeResume", () => {
     composeEnded(assignment({ id: "as_other", status: "failed", outcome: "stalled", result: "Timed out.", createdAt: at(40), startedAt: at(42), finishedAt: at(50) }), { requester: "Scout", assignee: "Tester" }),
     composeEnded(assignment({ id: "as_gone", status: "cancelled", outcome: "stopped", createdAt: at(45), finishedAt: at(46) }), { requester: "Scout", assignee: "Quill" })];
   const open = composeOpen(assignment({ id: "as_open", status: "running", createdAt: at(44), startedAt: at(48) }), { requester: "Scout", assignee: "Patch" });
-  const NOTHING_OPEN = "Still open: nothing else you handed on.";
+  const NOTHING_OPEN = "Still open: nothing else you handed on. Your reply now is the whole answer @Chief gets: nothing you wrote here before has reached them.";
   const question = composeQuestion(assignment({ status: "needs_input", question: "Which branch?" }), names);
 
   it("wakes with one pointer per ended teammate, its status and times, never its result, then what is still open", () => {
@@ -473,7 +473,7 @@ describe("composeResume", () => {
       NOTHING_OPEN,
     ]);
     expect(composeResume(base, names, ended.slice(0, 1), [], [open]).split("\n").at(-1))
-      .toBe("Still open: @Patch assignment as_open (running, sent 2026-12-18T10:44:00Z, started 2026-12-18T10:48:00Z). Each wakes you when it ends.");
+      .toBe("Still open: @Patch assignment as_open (running, sent 2026-12-18T10:44:00Z, started 2026-12-18T10:48:00Z). Each wakes you when it ends. @Chief gets your answer after the last one.");
     expect(composeResume(base, names, ended)).not.toContain("Pushed the branch.");
     expect(composeResume(base, names, ended)).not.toContain("Timed out.");
   });

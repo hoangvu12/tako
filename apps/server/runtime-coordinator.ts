@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
 import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
-import { composeEnded, composeEnvelope, composeOpen, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
+import { composeEnded, composeEnvelope, composeHelperResults, composeOpen, composeOpenHelper, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
 import { importLegacyDelegations, importLegacyHandoffs, type LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import { checkOutput } from "./runtime/output-check.ts";
@@ -11,7 +11,7 @@ import { NOT_ASKED_FOR_OUTPUT, OUTPUT_CORRECTIONS, OWED_OUTPUT_NOTE } from "./ru
 import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
 import { personOnly, requesterDecides } from "./runtime/questions.ts";
 import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./runtime/status-reply.ts";
-import { awaited, childrenSince, isTerminal, path } from "./runtime/tree.ts";
+import { awaited, childrenSince, helping, isTerminal, path, unreadHelperResults } from "./runtime/tree.ts";
 import type { Answerer, Assignment, EndResult, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
 import { sameRequest } from "./same-request.ts";
 
@@ -547,6 +547,8 @@ export class RuntimeCoordinator implements Coordinator {
       names: (a, parent) => host.names(view(a), parent && view(parent)),
       outward: a => host.outward ? host.outward(view(a)) : [],
       progress: a => host.progress ? host.progress(view(a)) : [],
+      helperLost: helper => host.helperLost?.(helper),
+      stopHelpers: (a, threadIds) => host.stopHelpers?.(view(a), threadIds),
     };
   }
 
@@ -571,33 +573,57 @@ export class RuntimeCoordinator implements Coordinator {
     const settled = input.settled ?? [];
     const asked = input.asked ?? [];
     const root = a.parentId === undefined;
+    const names = this.host.names(node, parent && view(parent));
+    const fromHelpers = composeHelperResults(a, names, input.helpers?.results ?? []);
     const body = resumed
-      ? composeResume(a, this.host.names(node, parent && view(parent)),
-        settled.map(child => composeEnded(child, this.host.names(view(child), node))),
+      ? composeResume(a, names,
+        [...(fromHelpers ? [fromHelpers] : []), ...settled.map(child => composeEnded(child, this.host.names(view(child), node)))],
         asked.map(child => composeQuestion(this.readable(child, node), this.host.names(view(child), node))),
-        awaited(this.store.children(a.id)).filter(child => !isTerminal(child) && !asked.some(one => one.id === child.id))
-          .map(child => composeOpen(child, this.host.names(view(child), node))))
+        [...awaited(this.store.children(a.id)).filter(child => !isTerminal(child) && !asked.some(one => one.id === child.id))
+          .map(child => composeOpen(child, this.host.names(view(child), node))), ...(input.helpers?.open ?? []).map(composeOpenHelper)])
       : root
         ? composeRootTurn(a, { turn: input.turn === "resume" ? "first" : input.turn, restartNote: "", ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.continuation ? { continuation: input.continuation } : {}) })
         : input.continuation ? `${continuationLine(input.continuation)}\n${input.envelope}` : input.envelope;
+    const alongside = !resumed && fromHelpers ? `\n\n${fromHelpers}` : "";
     const note = resumed || root ? body : envelopeNote(body);
     const evidence = (result: HostTurnResult) => result.evidence ? { evidence: result.evidence } : {};
     const result = await this.host.run(node, resumed, signal,
-      { text: `${input.restartNote}${body}`, note: `${input.restartNote}${note}`, restartNote: input.restartNote, turn: input.turn });
+      { text: `${input.restartNote}${body}${alongside}`, note: `${input.restartNote}${note}${alongside}`, restartNote: input.restartNote, turn: input.turn });
     if (signal.aborted) return { kind: "failed", outcome: "stopped", text: result.text };
     if (result.cap) return { kind: "continue", text: result.text, note: result.cap.note, ...(result.cap.handoffPath ? { handoffPath: result.cap.handoffPath } : {}), ...evidence(result) };
     if (result.cards) return { kind: "needs_input", question: result.cards.question, cards: result.cards.ids, ...evidence(result) };
     if (!result.ok) return { kind: "failed", outcome: result.stalled ? "stalled" : result.hostError ? "host_error" : "provider_error", text: result.text, ...evidence(result) };
     const question = root ? undefined : needsInputQuestion(result.text);
-    if (question === undefined && this.owesOutput(a.id)) {
+    const goesOn = question === undefined && this.awaitsHelpers(a.id);
+    if (question === undefined && !goesOn && this.owesOutput(a.id)) {
       return this.outputCorrections(a.id) < OUTPUT_CORRECTIONS
         ? { kind: "continue", text: result.text, note: OWED_OUTPUT_NOTE, ...evidence(result) }
         : { kind: "failed", outcome: "no_output", text: result.text, ...evidence(result) };
     }
-    if (question === undefined) return { kind: "completed", text: result.text, ...(await this.statusOnly(a, parent, input.turn, result, signal) ? { statusOnly: true } : {}), ...evidence(result) };
+    if (question === undefined) return { kind: "completed", text: result.text, ...(!goesOn && await this.statusOnly(a, parent, input.turn, result, signal) ? { statusOnly: true } : {}), ...evidence(result) };
     const decide = requesterDecides(a) && !personOnly(question);
     return { kind: "needs_input", question, ...(decide ? { decide: true as const } : {}), ...evidence(result) };
+  }
+
+  private awaitsHelpers(id: string): boolean {
+    const a = this.store.get(id);
+    return a !== undefined && (helping(a).length > 0 || unreadHelperResults(a).length > 0);
+  }
+
+  helperOpened(id: string, thread: { threadId: string; title: string }): boolean {
+    this.ready();
+    return this.runtime.helperOpened(id, thread);
+  }
+
+  helperNotStarted(id: string, threadId: string): void {
+    this.ready();
+    this.runtime.helperNotStarted(id, threadId);
+  }
+
+  helperResult(threadId: string, result: { id: string; text: string }): boolean {
+    this.ready();
+    return this.runtime.helperResult(threadId, result);
   }
 
   private live(): Assignment[] {

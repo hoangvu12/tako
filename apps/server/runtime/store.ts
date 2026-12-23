@@ -72,6 +72,10 @@ const assignmentSchema = z.object({
   cards: z.array(z.string()).optional(),
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
   carrying: z.array(z.string()).optional(),
+  helpers: z.array(z.object({
+    threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(),
+    results: z.array(z.object({ id: z.string(), text: z.string(), given: z.literal(true).optional() })),
+  })).optional(),
   approved: z.boolean().optional(),
   version: z.literal(1),
 });

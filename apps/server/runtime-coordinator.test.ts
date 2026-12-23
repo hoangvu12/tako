@@ -13,7 +13,7 @@ import { PARENT_NOT_ACTIVE } from "./runtime/runtime.ts";
 import type { Assignment, Level, Limits } from "./runtime/types.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
-const woke = (who: string, id: string) => new RegExp(`^@${who} finished assignment ${id}\\. Read it with assignment_status "${id}"\\. sent \\S+, started \\S+, ended \\S+\\.\n\nStill open: nothing else you handed on\\.$`);
+const woke = (who: string, id: string) => new RegExp(`^@${who} finished assignment ${id}\\. Read it with assignment_status "${id}"\\. sent \\S+, started \\S+, ended \\S+\\.\n\nStill open: nothing else you handed on\\.`);
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
@@ -314,6 +314,7 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     const resume = w.host.runs.at(-1)!;
     expect(resume.node.id).toBe(builderNode.id);
     expect(resume.text).toMatch(woke("tester", testerNode.id));
+    expect(resume.text).toContain("Your reply now is the whole answer @chief gets");
   });
 
   it("a result read before its wake is delivered: the requester is not woken for it", async () => {
@@ -841,7 +842,7 @@ describe("RuntimeCoordinator: restarts", () => {
       after.coordinator.tick();
       const resume = after.host.runs[1]!;
       expect(resume.node.id).toBe("gen-1");
-      expect(resume.text).toMatch(/^Takodachi restarted before your previous turn here finished, after it sent work to teammates\..*A restart cut these teammates' turns: builder \(resumed once in place and told to check what it had already done\)\. Check their results as usual\.\n@builder finished assignment /);
+      expect(resume.text).toMatch(/^Takodachi restarted before your previous turn here finished, after it handed out work\..*A restart cut these teammates' turns: builder \(resumed once in place and told to check what it had already done\)\. Check their results as usual\.\n@builder finished assignment /);
       await flush();
       expect(after.coordinator.node("gen-1")?.status).toBe("completed");
       after.coordinator.close();

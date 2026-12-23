@@ -287,5 +287,32 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     return lines.length ? lines.join("\n") : "Nothing this chat started was running: no threads or teammate hand-offs.";
   }
 
-  return { act, stopAll };
+  async function stopThreads(from: BotRecord, threadIds: readonly string[]): Promise<void> {
+    await Promise.all(threadIds.map(async (threadId) => {
+      const top = parentOf(threadId)?.threadId ?? families.started.find((record) => record.threadId === threadId)?.parent.threadId;
+      if (!top) return;
+      try {
+        await route({ botId: from.id, threadId, action: "stop", tree: true, from: { botId: from.id, name: from.name, threadId: top, label: "", device: link.name } }, { botId: from.id });
+      } catch (error) {
+        if (!(error instanceof DeviceLinkError)) throw error;
+        console.error(`worker-threads: could not stop ${threadId}: ${error.message}`);
+      }
+    }));
+  }
+
+  /** The thread directly under `topThreadId` that `threadId` is, or belongs to. */
+  function threadUnder(topThreadId: string, threadId: string): { threadId: string; title: string } | undefined {
+    const seen = new Set<string>();
+    for (let at = threadId; !seen.has(at); ) {
+      seen.add(at);
+      const started = families.started.find((record) => record.threadId === at);
+      const up = started?.parent.threadId ?? parentOf(at)?.threadId;
+      if (up === undefined) return undefined;
+      if (up === topThreadId) return { threadId: at, title: started?.title ?? owned(at)!.task.title };
+      at = up;
+    }
+    return undefined;
+  }
+
+  return { act, stopAll, stopThreads, threadUnder };
 }

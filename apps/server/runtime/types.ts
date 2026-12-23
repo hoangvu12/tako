@@ -81,6 +81,20 @@ export type Outcome =
 export type Level = ApprovalMode;
 export type LevelSource = "own" | "chief" | "engine_cap" | "asker";
 
+/** A thread this assignment's own turn opened for part of the work. */
+export interface Helper {
+  threadId: string;
+  title: string;
+  /** The turn (`executions`) that opened it or last wrote to it. */
+  openedIn: number;
+  /** Its result is still to come. */
+  owed: boolean;
+  /** Its results no finished turn has had; `given` marks those the running turn has. */
+  results: HelperResult[];
+}
+
+export interface HelperResult { id: string; text: string; given?: true }
+
 export interface Assignment {
   id: string;
   rootId: string;
@@ -143,6 +157,7 @@ export interface Assignment {
   /** While a turn runs: the awaited children whose open questions its input carries. A restart that cuts the turn
    * reruns it with them once more; no other turn carries them again. */
   carrying?: string[];
+  helpers?: Helper[];
   /** A peer-review card allowed this before it was sent. */
   approved?: boolean;
   version: 1;
@@ -231,6 +246,8 @@ export interface RunInput {
   /** The awaited children parked on a question this turn passes on: a question not yet delivered, or, in the rerun
    * of a turn a restart cut, the questions that turn carried. */
   asked?: Assignment[];
+  /** Results of the threads it opened that no turn of it has had, and the threads still at work. */
+  helpers?: { results: string[]; open: Helper[] };
   /** For a continued turn: why it continues and, after a step cap, where
    * the steps so far are listed. */
   continuation?: { note: string; handoffPath?: string };
@@ -308,6 +325,10 @@ export interface TurnRunner {
   outward?(a: Assignment): string[];
   /** What the cut turn of this node already did, as short lines, for the turn that reruns it. */
   progress?(a: Assignment): string[];
+  /** What to read in place of a result of this thread that will not come; undefined while it may. */
+  helperLost?(helper: Helper): string | undefined;
+  /** The assignment ended before these threads did. */
+  stopHelpers?(a: Assignment, threadIds: readonly string[]): void;
 }
 
 export interface Clock {

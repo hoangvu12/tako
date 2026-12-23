@@ -111,7 +111,7 @@ function fixture(threadIds = ["first"]) {
     directRequestOwners, stopAwaiting, patched,
     context,
     interrupt: (threadId: string) => context.interruptDirectThread(threadId, threadId) as Promise<void>,
-    park: (threadId: string) => context.interruptParkedTurn(threadId, threadId) as Promise<void>,
+    park: (threadId: string) => context.interruptTurnOnly(threadId, threadId) as Promise<void>,
     started: (threadId: string) => started.get(threadId)!.promise,
     finish: (threadId: string) => interrupted.get(threadId)!.resolve(),
     replace: (threadId: string) => {
@@ -142,7 +142,7 @@ it("interruptDirectThread cannot close a replacement generation's approval after
   expectPersonalResources(f, "first");
 });
 
-it("interruptParkedTurn ends the engine's turn without stopping the request or its teammates", async () => {
+it("interruptTurnOnly ends the engine's turn without stopping the request or its teammates", async () => {
   const f = fixture();
   f.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["old-first"]) });
   const parked = f.park("first");
@@ -164,7 +164,7 @@ it("interruptParkedTurn ends the engine's turn without stopping the request or i
   expect(g.patched).toEqual([["first", "m1", { requestCancelled: true }]]);
 });
 
-it("interruptParkedTurn cannot close a replacement generation's approval after awaiting its adapter", async () => {
+it("interruptTurnOnly cannot close a replacement generation's approval after awaiting its adapter", async () => {
   const f = fixture(), parked = f.park("first");
   await f.started("first"); f.replace("first"); f.finish("first"); await parked;
   expectPersonalResources(f, "first");

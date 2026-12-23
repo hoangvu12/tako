@@ -20,17 +20,17 @@ beforeEach(() => {
 
 function watch(store: Store, busy = { now: false }) {
   const delivered: Array<[string, string]> = [];
-  const watcher = createThreadResults({ store, busy: () => busy.now, awaitsAnswerOrHandOff: () => false, workUnder: () => false,
+  const watcher = createThreadResults({ store, busy: () => busy.now, awaitsAnswerOrHandOff: () => false, workUnder: () => false, wentQuiet: () => {},
     deliver: (_bot, _task, parentThreadId, outcome, accepted) => { delivered.push([parentThreadId, outcome.result]); accepted(); } });
   return { watcher, delivered, busy };
 }
 
-function openedThread() {
+async function openedThread() {
   const store = new Store(() => sonnet);
   const bot = store.createBot({ name: "Fixer" });
   const task = store.createTask(bot.id, "Switch fix", false, undefined, { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() })!;
   const watching = watch(store);
-  watching.watcher.opened(bot.id, task.threadId, { kind: "outside" });
+  await watching.watcher.open(bot.id, task.threadId, bot.threadId, { kind: "outside" }, async () => ({ state: "running" }));
   const exchange = async (asked: string, replied: string, stillBusy = false) => {
     watching.busy.now = true;
     store.appendMessage(task.threadId, { role: "user", kind: "text", text: asked });
@@ -53,7 +53,7 @@ async function restoreFromBackup() {
 }
 
 it("hands a thread's first result to its parent after a restart that landed while it was still busy", async () => {
-  const { bot, exchange, delivered } = openedThread();
+  const { bot, exchange, delivered } = await openedThread();
   await exchange("Fix the switch.", "Done, the switch is updated.", true);
   expect(delivered).toEqual([]);
 
@@ -62,7 +62,7 @@ it("hands a thread's first result to its parent after a restart that landed whil
 });
 
 it("hands no result from before a backup to the parent after a restore, and hands over the restored thread's new work once", async () => {
-  const { bot, task, exchange, delivered } = openedThread();
+  const { bot, task, exchange, delivered } = await openedThread();
   await exchange("Fix the switch.", "Done, the switch is updated.", true);
   expect(delivered).toEqual([]);
 

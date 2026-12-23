@@ -6,9 +6,10 @@ import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { askerCap, assignmentLevel } from "./level.ts";
 import type { RuntimeStore } from "./store.ts";
-import { asking, awaited, childrenSince, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote, wakeOwner } from "./tree.ts";
+import { asking, awaited, childrenSince, helping, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
+  takeBackHelperResults, unreadHelperResults, wakeOwner } from "./tree.ts";
 import { DEFAULT_LIMITS, type Answerer, type Assignment, type Assignee, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
-  type EventKind, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
+  type EventKind, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
   type Reply, type Requester, type RunInput, type RunResult, type StatusView, type TurnRunner } from "./types.ts";
 
 export interface RuntimeOptions {
@@ -94,7 +95,8 @@ export class Runtime {
           continue;
         }
         if (n.status !== "running") continue;
-        const handedOut = childrenSince(this.store, n).length > 0;
+        takeBackHelperResults(n);
+        const handedOut = childrenSince(this.store, n).length > 0 || (n.helpers ?? []).some(h => h.openedIn === n.executions);
         const outward = handedOut ? [] : this.outwardOf(n);
         if (handedOut) {
           n.status = "waiting"; n.restart = "cut"; n.lastActivityAt = now;
@@ -108,7 +110,7 @@ export class Runtime {
           this.settle(n, "failed", "interrupted", CUT_TWICE);
         } else {
           n.restart = "rerun"; n.restarts += 1; n.lastActivityAt = now;
-          n.status = this.store.children(n.id).length ? "resume" : "queued";
+          n.status = n.helpers || this.store.children(n.id).length ? "resume" : "queued";
           this.store.update(n, { kind: "restart_reconciled", at: now, detail: `${n.status}: rerun ${n.restarts}` });
           this.touch(n);
         }
@@ -264,6 +266,7 @@ export class Runtime {
       if (snapshot.status !== "waiting") continue;
       const n = this.store.get(snapshot.id);
       if (!n || n.status !== "waiting") continue;
+      this.noteLostHelpers(n);
       const due = this.resumeReason(n);
       if (!due) continue;
       if (due === "done") {
@@ -325,7 +328,8 @@ export class Runtime {
       const fresh = new Set(inbox.filter(i => i.kind === "needs_input").map(i => i.assignmentId));
       const again = new Set(n.restart === "rerun" ? n.carrying : undefined);
       const asked = awaited(children).filter(c => asking(c) && (fresh.has(c.id) || again.has(c.id)));
-      purpose = resumed && n.restart !== "rerun" && asked.length > 0 ? "answers_question" : "work";
+      const news = unreadHelperResults(n);
+      purpose = resumed && n.restart !== "rerun" && asked.length > 0 && news.length === 0 ? "answers_question" : "work";
       const names = this.names(n, parent);
       const turn: RunInput["turn"] = resumed ? "resume" : n.restart === "rerun" ? "rerun" : n.answer !== undefined ? "answered"
         : n.continuation ? "continued" : "first";
@@ -338,10 +342,12 @@ export class Runtime {
         ...(n.continuation ? { continuation: { note: n.continuation.note, ...(n.continuation.handoffPath ? { handoffPath: n.continuation.handoffPath } : {}) } } : {}),
         ...(settled.length ? { settled } : {}),
         ...(asked.length ? { asked } : {}),
+        ...(n.helpers ? { helpers: { results: news.map(r => r.text), open: helping(n) } } : {}),
         level: n.level, mode: n.mode,
       };
       delivered = inbox.map(i => i.id);
       carrying = asked.map(c => c.id);
+      for (const result of news) result.given = true;
     } catch (error) {
       this.log(`dispatch(${n.id}) could not compose the turn: ${String(error)}`);
       return false;
@@ -403,6 +409,7 @@ export class Runtime {
     const now = this.clock.now();
     if (live?.purpose !== "answers_question") delete n.restart;
     delete n.answer; delete n.answeredBy; delete n.carrying;
+    for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.given);
     // Access is rechecked as the turn ends: a reply that lands after the route closed is never retained.
     const parentRow = n.parentId ? this.store.get(n.parentId) : undefined;
     const problem = this.safe("validate", () => this.runner.validate(n, parentRow));
@@ -435,7 +442,8 @@ export class Runtime {
     if (result.kind === "completed" && result.statusOnly) n.statusOnly = true;
     const children = this.store.children(n.id);
     const unread = new Set(this.unread(n, children).map(i => i.assignmentId));
-    if (owed(children).some(c => !isTerminal(c) || c.reportedAt === undefined || unread.has(c.id))) {
+    if (helping(n).length || unreadHelperResults(n).length
+      || owed(children).some(c => !isTerminal(c) || c.reportedAt === undefined || unread.has(c.id))) {
       n.status = "waiting"; n.lastActivityAt = now;
       if (root) root.lastActivityAt = now;
       this.store.transaction(() => {
@@ -514,10 +522,61 @@ export class Runtime {
     const now = this.clock.now();
     n.status = "queued"; n.lastActivityAt = now;
     delete n.carrying;
+    takeBackHelperResults(n);
     n.continuation = { note, count: continuations(this.store, n.id) + 1 };
     this.store.update(n, { kind: "continued", at: now, detail: "queued: restarted by its requester" });
     this.touch(n);
     return true;
+  }
+
+  /** The running turn of `id` opens this thread, or writes to it: the assignment waits for its result. False once that turn is over. */
+  helperOpened(id: string, thread: { threadId: string; title: string }): boolean {
+    const n = this.store.get(id);
+    if (!n || n.status !== "running") return false;
+    const known = n.helpers?.find(h => h.threadId === thread.threadId);
+    if (known) Object.assign(known, { owed: true, openedIn: n.executions });
+    else n.helpers = [...n.helpers ?? [], { ...thread, openedIn: n.executions, owed: true, results: [] }];
+    this.store.update(n, { kind: "progress", at: this.clock.now(), detail: `waits for thread ${thread.threadId}` });
+    this.touch(n);
+    return true;
+  }
+
+  /** The thread never started: its opener was told so in the same turn. */
+  helperNotStarted(id: string, threadId: string): void {
+    const n = this.store.get(id);
+    if (!n || isTerminal(n) || !n.helpers) return;
+    n.helpers = n.helpers.filter(h => h.threadId !== threadId);
+    this.store.update(n);
+    this.touch(n);
+  }
+
+  /** Keeps the result with the open assignments that wait for this thread, or else the last one that used it. False when none did. */
+  helperResult(threadId: string, result: HelperResult): boolean {
+    const using = this.store.all({ nonTerminal: true }).filter(a => a.helpers?.some(h => h.threadId === threadId));
+    const waiting = using.filter(a => helping(a).some(h => h.threadId === threadId));
+    const takers = waiting.length ? waiting : using.slice(-1);
+    this.store.transaction(() => {
+      for (const n of takers) {
+        const helper = n.helpers!.find(h => h.threadId === threadId)!;
+        helper.owed = false;
+        if (!helper.results.some(r => r.id === result.id)) helper.results.push(result);
+        this.store.update(n, { kind: "progress", at: this.clock.now(), detail: `result of thread ${threadId}` });
+      }
+    });
+    this.touch(...takers);
+    return takers.length > 0;
+  }
+
+  private noteLostHelpers(n: Assignment): void {
+    let lost = false;
+    for (const helper of helping(n)) {
+      const text = this.safe("helperLost", () => this.runner.helperLost?.(helper));
+      if (!text) continue;
+      lost = true;
+      helper.owed = false;
+      helper.results.push({ id: randomUUID(), text });
+    }
+    if (lost) this.store.update(n, { kind: "progress", at: this.clock.now(), detail: "a thread it waited for ended without a result" });
   }
 
   /** The person stopped the requester's conversation, and stop means stop: everything it handed out ends with it, work
@@ -648,6 +707,8 @@ export class Runtime {
     if (status !== "completed" && detail !== undefined && n.result === "") n.result = clip(detail, RESULT_MAX);
     if (outcome === "refused" && detail !== undefined) { n.result = clip(detail, RESULT_MAX); }
     delete n.question; delete n.decide; delete n.answer; delete n.answeredBy; delete n.restart; delete n.carrying;
+    const unfinished = helping(n).map(h => h.threadId);
+    delete n.helpers;
     const kind: EventKind = status === "cancelled" ? "cancelled" : outcome === "refused" ? "refused" : "settled";
     const root = n.parentId ? this.store.get(n.rootId) : n;
     this.store.transaction(() => {
@@ -658,6 +719,7 @@ export class Runtime {
     this.turns.delete(n.id);
     this.heldFor.delete(n.id);
     this.touch(n, ...root && root.id !== n.id ? [root] : []);
+    if (unfinished.length) this.safe("stopHelpers", () => this.runner.stopHelpers?.(n, unfinished));
     this.report(n, ownTurn);
   }
 
@@ -711,9 +773,10 @@ export class Runtime {
   }
 
   private resumeReason(n: Assignment): "settled" | "asked" | "done" | undefined {
+    if (unreadHelperResults(n).length) return "settled";
     const kids = owed(this.store.children(n.id));
-    if (kids.length === 0) return undefined;
-    const allIn = kids.every(c => isTerminal(c) && c.reportedAt !== undefined);
+    if (kids.length === 0 && !n.helpers) return undefined;
+    const allIn = helping(n).length === 0 && kids.every(c => isTerminal(c) && c.reportedAt !== undefined);
     if (!n.parentId && n.reply === "poll") return allIn ? "done" : undefined;
     const items = this.unread(n, kids);
     if (items.some(i => i.kind !== "needs_input")) return "settled";

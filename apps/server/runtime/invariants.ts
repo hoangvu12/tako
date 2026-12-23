@@ -51,7 +51,7 @@ export function checkInvariants(store: RuntimeStore, live: { running: Set<string
     if (!isTerminal(a)) {
       if (a.status === "running" && a.parentId && !live.running.has(a.id)) problems.push(`I1 ${label}: running without a live turn`);
       if (a.status === "needs_input" && !live.parked.has(a.id)) problems.push(`I1 ${label}: needs_input without a parked question`);
-      if (a.status === "waiting" && !(childrenOf.get(a.id) ?? []).some(c => c.reply !== "none")) problems.push(`I1 ${label}: waiting on no child`);
+      if (a.status === "waiting" && !a.helpers?.length && !(childrenOf.get(a.id) ?? []).some(c => c.reply !== "none")) problems.push(`I1 ${label}: waiting on no child or thread`);
     }
     const reports = events.filter(e => e.kind === "reported").length;
     const wakes = events.filter(e => e.kind === "woken" && e.detail !== "needs_input").length;

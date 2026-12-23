@@ -1,6 +1,6 @@
 // "Since this turn began" is read from event ids (one global order), never timestamps: a clock can step back.
 import type { RuntimeStore } from "./store.ts";
-import { terminal, type Assignment, type Owner } from "./types.ts";
+import { terminal, type Assignment, type Helper, type HelperResult, type Owner } from "./types.ts";
 
 export const CUT_TWICE = "Interrupted by another Takodachi restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
@@ -45,6 +45,15 @@ export const owed = (children: readonly Assignment[]): Assignment[] => awaited(c
 /** Parked on something its requester hears of at once: a question answered in words, or, at Full access, a card too, so
  * the rest of the work moves on while the person acts on it. Another card park waits on its card. */
 export const asking = (a: Assignment): boolean => a.status === "needs_input" && (!(a.cards && a.cards.length > 0) || a.level === "full");
+
+const helperResults = (n: Assignment): HelperResult[] => (n.helpers ?? []).flatMap(h => h.results);
+export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResults(n).filter(r => !r.given);
+export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h => h.owed);
+
+/** The turn that had these results was cut before it could use them. */
+export function takeBackHelperResults(n: Assignment): void {
+  for (const result of helperResults(n)) delete result.given;
+}
 
 export function path(store: RuntimeStore, n: Assignment): Assignment[] {
   const out: Assignment[] = [];
@@ -109,7 +118,7 @@ export function restartNote(n: Assignment, children: readonly Assignment[], name
     ? `Takodachi restarted while your previous turn here was running and cut it off; this turn continues it. That turn had already done this: ${progress.map((line, index) => `${index + 1}. ${line}`).join("; ")}. Carry on from where it stopped instead of starting over. Never repeat a step that changed something (sent, posted, saved, created, booked, paid); if one was cut off, check its state first. Looking something up again is fine when you need its result. Then finish and report as usual. A restart alone is not a blocker.`
     : n.restart === "rerun"
     ? "Takodachi restarted while your previous turn here was running and cut it off; this turn continues it. First check what that turn already did (files, commits, messages, anything sent or started) and verify anything uncertain, so nothing is done twice; then finish and report as usual. A restart alone is not a blocker."
-    : n.restart === "cut" ? "Takodachi restarted before your previous turn here finished, after it sent work to teammates. Check what that turn already did before repeating any of it." : "";
+    : n.restart === "cut" ? "Takodachi restarted before your previous turn here finished, after it handed out work. Check what that turn already did before repeating any of it." : "";
   const cut = children.filter(child => child.restarts > 0 || outwardInterrupted(child)).map(child => `${nameOf(child)} (${
     outwardInterrupted(child) ? "cut after an outward action, not resumed: see its result"
       : child.outcome === "interrupted" ? "cut again while resuming, so not resumed a second time: it may be partly done"
