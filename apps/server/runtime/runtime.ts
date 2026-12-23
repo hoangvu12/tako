@@ -10,7 +10,7 @@ import type { RuntimeStore } from "./store.ts";
 import { asking, asRead, awaited, childrenSince, endedBefore, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
   takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
 import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
-  type EventKind, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
+  type EventKind, type Helper, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
   type Reply, type Requester, type RunInput, type RunResult, type StatusView, terminal, type TerminalStatus, type TurnRunner } from "./types.ts";
 
 export interface RuntimeOptions {
@@ -628,7 +628,7 @@ export class Runtime {
     this.touch(n);
   }
 
-  helperResult(threadId: string, result: HelperResult): boolean {
+  helperResult(threadId: string, { files, ...result }: HelperResult & Pick<Helper, "files">): boolean {
     const opened = this.store.all({ nonTerminal: true }).filter(a => a.helpers?.some(h => h.threadId === threadId));
     const waiting = opened.filter(a => helping(a).some(h => h.threadId === threadId));
     const takers = waiting.length ? waiting : opened.slice(-1);
@@ -637,6 +637,7 @@ export class Runtime {
         const helper = n.helpers!.find(h => h.threadId === threadId)!;
         helper.owed = false;
         if (!helper.results.some(r => r.id === result.id)) helper.results.push(result);
+        if (files) helper.files = [...helper.files ?? [], ...files];
         this.store.update(n, { kind: "progress", at: this.clock.now(), detail: `result of thread ${threadId}` });
       }
     });
@@ -789,7 +790,7 @@ export class Runtime {
     delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying;
     const unfinished = helping(n).map(h => h.threadId);
     if (status === "completed" && isJob(n) && !runsAway(n)) {
-      const along = this.safe("answered", () => this.runner.answered?.(n, (n.helpers ?? []).map(h => h.threadId)));
+      const along = this.safe("answered", () => this.runner.answered?.(n, n.helpers ?? []));
       if (along?.files.length) n.answerFiles = along.files;
       if (along?.note) n.result = `${n.result}\n\n${along.note}`.trim();
     }

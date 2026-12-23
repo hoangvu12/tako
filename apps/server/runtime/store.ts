@@ -85,7 +85,7 @@ const assignmentSchema = z.object({
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
   carrying: z.array(z.string()).optional(),
   helpers: z.array(z.object({
-    threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(),
+    threadId: z.string().min(1), title: z.string(), openedIn: z.number().int(), owed: z.boolean(), files: jobFilesSchema.optional(),
     results: z.array(z.object({ id: z.string(), text: z.string(), inTurn: z.literal(true).optional() })),
   })).optional(),
   changes: z.array(z.object({ id: z.string().min(1), text: z.string(), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), asked: z.string().optional(), inTurn: z.literal(true).optional(), read: z.literal(true).optional() })).optional(),

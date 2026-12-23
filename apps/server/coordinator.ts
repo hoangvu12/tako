@@ -4,7 +4,7 @@ import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import type { OutputSchema } from "./runtime/output.ts";
-import type { Assignment, AwayState, Change, EnvelopeNames, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
+import type { Assignment, AwayState, Change, EnvelopeNames, Helper, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
 
 export type { LegacyThreadResolver };
 
@@ -145,7 +145,7 @@ export interface CoordinatorHost {
   /** What the cut turn already did, as short lines, so its rerun carries on instead of starting over. */
   progress?(node: HandoffView): string[];
   lostHelperText?(thread: { threadId: string; title: string }): string | undefined;
-  answered?(node: HandoffView, helpers: readonly string[]): { files: JobFile[]; note?: string };
+  answered?(node: HandoffView, helpers: readonly Helper[]): { files: JobFile[]; note?: string };
   stopHelpers?(node: HandoffView, threadIds: readonly string[]): void;
   /** Whether `joiner`'s requester may read the answer `first` gives its own (the same people see both conversations),
    * so the same request from two teammates is answered once. Absent: never. */
@@ -204,7 +204,7 @@ export interface Coordinator {
   awaitingTeammateThreads(): Set<string>;
   waitForHelper(id: string, thread: { threadId: string; title: string }): boolean;
   helperNotStarted(id: string, threadId: string): void;
-  helperResult(threadId: string, result: { id: string; text: string }): boolean;
+  helperResult(threadId: string, result: { id: string; text: string; files?: JobFile[] }): boolean;
   liveEdges(): LiveHandoffEdge[];
   /** The conversation stopped: its work and everything that work handed out end, and nothing resumes it. */
   stopAwaitingDirect(threadId: string, reason?: string): void;

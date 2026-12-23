@@ -135,7 +135,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     if (!deps.mayReach(turn.threadId, job.threadId)) return refuse(403, OUTSIDE_STAYS_HERE);
     const asker = nameOf(job.requester.botId!);
     if (ended(job)) return refuse(409, `Job ${job.id} has ended already, so ${asker} gets nothing more from it. If there is something new, send ${asker} a request of your own.`);
-    lines.answeredFrom(job, text, attached);
+    lines.postAnswer(job, text, attached);
     coordinator.answerFromOtherChat(job.id, text);
     return one(peerDeliveryReceipt({ botId: job.requester.botId!, botName: asker, outcome: "injected", requestId: job.id, detail: `Your answer to job ${job.id}, "${jobTitle(job)}", went to ${asker}. The job is done.` }), false);
   }

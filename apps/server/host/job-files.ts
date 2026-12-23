@@ -6,7 +6,8 @@ import type { BotAttachment } from "../bot-attachment.ts";
 import { safeFileName } from "../browser/cdp/downloads.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
-import type { JobFile } from "../runtime/types.ts";
+import { mimeFor } from "../message-file.ts";
+import type { Helper, JobFile } from "../runtime/types.ts";
 import type { Message, Store } from "../store.ts";
 import { jobTitle, type JobLines } from "./job-lines.ts";
 
@@ -27,6 +28,9 @@ export const nameOfFile = (file: BotAttachment): string => ("name" in file && fi
 export const jobFile = (file: BotAttachment): JobFile => ({ stored: basename(file.path), name: nameOfFile(file), ...(file.kind === "image" ? { image: true } : {}) });
 
 const shownFiles = (row: Message): ShownFile[] => (row.attachments ?? []).filter((file) => file.kind !== "audio");
+
+const newestOfEachName = (files: readonly ShownFile[]): ShownFile[] => [...new Map(files.map((file) => [nameOfFile(file), file])).values()];
+export const filesIn = (rows: readonly Message[]): JobFile[] => newestOfEachName(rows.flatMap(shownFiles)).map(jobFile);
 
 export const withNote = (text: string, note: string | undefined): string => (note ? `${text}\n\n${note}`.trim() : text);
 
@@ -55,6 +59,8 @@ export function createJobFiles(deps: JobFilesDeps) {
     return ["Files that came with it, your own copies:", ...paths.map((path) => `- ${path}`)].join("\n");
   }
 
+  const attachment = ({ stored, name, image }: JobFile): ShownFile => ({ kind: image ? "image" : "file", path: join(deps.attachments, stored), name, mime: mimeFor(name) });
+
   return {
     copyToBot,
 
@@ -70,15 +76,15 @@ export function createJobFiles(deps: JobFilesDeps) {
     shown: (text: string, files: readonly JobFile[] = []): string =>
       [text, ...files.map(({ stored, name, image }) => `<attached-${image ? "image" : "file"} path="${escapeAttribute(join(deps.attachments, stored))}" name="${escapeAttribute(name)}" />`)].join("\n\n"),
 
-    handOverAnswer(job: HandoffView, subagents: readonly string[]): { files: JobFile[]; note?: string } {
+    handOverAnswer(job: HandoffView, subagents: readonly Pick<Helper, "threadId" | "files">[]): { files: JobFile[]; note?: string } {
       const reply = deps.lines.markAnswer(job);
       if (!reply) return { files: [] };
-      const inChat = store.messagesFor(job.threadId).filter((row) => row.jobPart?.id === job.id).flatMap(shownFiles);
-      const inSubagents = subagents.flatMap((threadId) => store.messagesFor(threadId)).filter((row) => row.at >= job.createdAt).sort((a, b) => a.at - b.at).flatMap(shownFiles);
-      const newest = [...new Map([...inSubagents, ...inChat].map((file) => [nameOfFile(file), file])).values()];
-      const unseen = newest.filter((file) => !inChat.some((one) => nameOfFile(one) === nameOfFile(file)));
-      if (unseen.length) store.patchMessage(job.threadId, reply.id, { attachments: [...(reply.attachments ?? []), ...unseen] });
-      const files = newest.map(jobFile);
+      const own = newestOfEachName(store.messagesFor(job.threadId).filter((row) => row.jobPart?.id === job.id).flatMap(shownFiles));
+      const ownNames = new Set(own.map(nameOfFile));
+      const fromSubagents = subagents.flatMap(({ threadId, files = [] }) => newestOfEachName([...store.messagesFor(threadId).filter((row) => row.at >= job.createdAt).flatMap(shownFiles), ...files.map(attachment)]))
+        .filter((file) => !ownNames.has(nameOfFile(file)));
+      if (fromSubagents.length) store.patchMessage(job.threadId, reply.id, { attachments: [...(reply.attachments ?? []), ...fromSubagents] });
+      const files = [...fromSubagents, ...own].map(jobFile);
       const goes = !job.requester.device && job.mode !== "notify" && !deps.withheld(job);
       return { files, ...(goes ? { note: copyToBot(job.requester.botId!, jobTitle(job), files) } : {}) };
     },

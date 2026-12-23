@@ -7,6 +7,7 @@ import { DEVICE_THREAD_CARD } from "../../packages/shared/ask-first.ts";
 import { OUTSIDE_STAYS_HERE } from "./host/outside-lineage.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
+import { openSse } from "./testing/sse.ts";
 
 let bots: ScriptedBots;
 let here: LinkedServer;
@@ -123,6 +124,28 @@ it.concurrent("takes changes, words in the working bot's own chat and a stop whi
   expect([(await bots.half(press, desk)).length, bots.ran("tale-read"), bots.ran("tale-page")]).toEqual([1, 1, 1]);
   expect(await bots.jobLines(press)).toHaveLength(2);
   expect((await bots.api(there, "GET", `bots/${press.id}/tracked-tasks`)).body.tasks).toEqual([]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("brings back the files of two subagents, one of them on another device, also when both made one of the same name and the last reply repeats an earlier one, and only the asking bot tells the person", async () => {
+  const desk = await bots.bot(here, "Twin Desk"), press = await bots.bot(here, "Twin Press");
+  const drafts = [press, { ...press, server: there }].map((bot) => bots.file(bot, "draft.txt", `Drawn on ${bot.server.host}.`));
+  const events = await Promise.all([here, there].map((server) => openSse(`${server.url}/api/events`)));
+  bots.script(desk, { key: "twin-go", match: ["TWIN-GO"], steps: [ask(press, "Map", "TWIN-MAP: draw it twice")], reply: "Asked." }, { key: "twin-read", ...ended, reply: "Two maps are here." });
+  bots.script(press,
+    { key: "twin-map", match: ["TWIN-MAP"], steps: [start("North", "TWIN-NORTH: draw it"), start("South", "TWIN-SOUTH: draw it", there.host)], reply: "Both are attached." },
+    ...["NORTH", "SOUTH"].map((half, index) => ({ key: `twin-${half}`, match: [`TWIN-${half}`], steps: [{ tool: "attach_file", arguments: { path: drafts[index] } }], reply: `${half} is drawn.` })),
+    { key: "twin-done", match: [" finished"], repeat: true, reply: "Both are attached." });
+  await bots.say(desk, "TWIN-GO");
+
+  await soon(() => bots.answers(desk).length).toEqual(1);
+  expect(Object.values(bots.copies(bots.answers(desk)[0]!)).sort()).toEqual(["Drawn on desktop-d.", "Drawn on server-a."]);
+  const [half] = await bots.half(press, desk);
+  expect((await bots.messages(here, half!.threadId)).find((row) => row.jobPart?.part === "answer" && !row.forModel)!.attachments).toHaveLength(2);
+  const noticesOf = ({ id }: ScriptedBot) => events.flatMap(({ frames }) => frames).filter((frame) => frame.kind === "notify" && frame.notification.botId === id).map((frame) => frame.notification.body);
+  await soon(() => noticesOf(desk).includes("Two maps are here.")).toEqual(true);
+  expect(noticesOf(press)).toEqual([]);
+  events.forEach((one) => one.close());
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

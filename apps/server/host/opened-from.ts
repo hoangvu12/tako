@@ -1,3 +1,4 @@
+import { betweenBots } from "../../../packages/shared/wire.ts";
 import type { Store, TaskRecord } from "../store.ts";
 
 type Threads = Pick<Store, "botByThread" | "taskByThread">;
@@ -12,3 +13,6 @@ export function* openedFrom(store: Threads, threadId: string): Generator<TaskRec
     at = task.openedBy?.threadId ?? task.parent?.threadId;
   }
 }
+
+export const worksInBotChat = (store: Threads, threadId: string): boolean =>
+  [...openedFrom(store, threadId)].some((task) => betweenBots(task) || task.parent?.worksInBotChat === true);

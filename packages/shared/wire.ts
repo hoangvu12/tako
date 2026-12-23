@@ -80,6 +80,8 @@ export type MausExpression = string;
  * never counts as busy. */
 export type BotActivity = "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
 
+export interface RemoteOrEngineParent { botId: string; threadId: string; worksInBotChat?: true }
+
 /** The bot that opened a thread on itself or a teammate. */
 export interface TaskOpenedBy {
   botId: string;
@@ -143,7 +145,7 @@ export interface WireTask extends InboxTask, TaskCompactionFields {
   /** Detached routine execution, reachable through its visible results card. */ routineRunId?: string; /** The bot works here apart from the person's chats and no list shows it: what it ends with, and a card it waits on, lands in its starred chat (apps/server/background-threads.ts). Only the person makes a visible chat. */ background?: true;
   /** Work from outside (a webhook, an app's event) reached this conversation: what it starts or runs stays confined, for good. */ outside?: true;
   /** An outside caller opened this thread through the bot's API, so only it may continue it; such a thread is outside too. */ botApi?: true;
-  /** Set when a bot, not a person, opened this thread. */ openedBy?: TaskOpenedBy; /** The thread that started this one: on another Device, or as its engine's subagent. */ parent?: { botId: string; threadId: string };
+  openedBy?: TaskOpenedBy; parent?: RemoteOrEngineParent;
   /** The view of a subagent the bot's engine ran in `parent` (Claude's Task/Agent, Codex's spawn_agent): read-only, nobody
    * writes here, and its own words never reach the engine. `status`: running until the subagent reports back. */
   subagent?: { status: "running" | "done" | "failed" }; /** Started by the person beside another open conversation (/new): writing here never makes it main. */ side?: true;

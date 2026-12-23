@@ -123,6 +123,9 @@ export function createJobLines(deps: JobLinesDeps) {
     });
   });
 
+  const postAnswer = (job: HandoffView, text: string, attachments: NonNullable<Message["attachments"]> = []): Message =>
+    store.appendMessage(job.threadId, { role: "bot", kind: "text", text, turnTerminal: true, jobPart: { id: job.id, part: "answer" }, ...(attachments.length ? { attachments } : {}) });
+
   return {
     sync,
     needs,
@@ -134,14 +137,13 @@ export function createJobLines(deps: JobLinesDeps) {
         ...(message.passedOn?.length ? { passedOn: message.passedOn } : {}), ...(message.steered ? { steered: true } : {}) });
     },
 
-    answeredFrom(job: HandoffView, text: string, attachments: NonNullable<Message["attachments"]>): void {
-      store.appendMessage(job.threadId, { role: "bot", kind: "text", text, turnTerminal: true, jobPart: { id: job.id, part: "answer" }, ...(attachments.length ? { attachments } : {}) });
-    },
+    postAnswer,
 
     markAnswer(job: HandoffView): Message | undefined {
       const since = job.startedAt ?? job.createdAt;
       const reply = store.activePath(job.threadId).findLast((row) => row.role === "bot" && row.kind === "text" && row.turnTerminal && row.at >= since);
-      return reply && !reply.jobPart ? store.patchMessage(job.threadId, reply.id, { jobPart: { id: job.id, part: "answer" } }) ?? undefined : reply;
+      if (!reply) return job.result ? postAnswer(job, job.result) : undefined;
+      return reply.jobPart ? reply : store.patchMessage(job.threadId, reply.id, { jobPart: { id: job.id, part: "answer" } }) ?? undefined;
     },
 
     stopped(job: HandoffView): void {
