@@ -2140,7 +2140,7 @@ ipcMain.handle("start-fresh:retry", startFreshPage("start-fresh:retry", () => st
 ipcMain.handle("start-fresh:finish", startFreshPage("start-fresh:finish", () => startFresh.finish()));
 const rail = installCloudRail({ ipcMain,
   guard: handler => (event, ...args) => (chromeRail.owns(event) ? handler(event, ...args) : workspaceOnly(handler)(event, ...args)),
-  lists: event => chromeRail.owns(event), trusted: event => chromeRail.owns(event) || senderIsLocal(event),
+  trusted: event => chromeRail.owns(event) || senderIsLocal(event),
   targets: () => [mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null, { send: channel => chromeRail.send(channel), isDestroyed: () => false }],
   places: railList, open: id => workspaceMenuAction(() => (id === LOCAL_ID && ownHome?.origin() ? workspaceSwitch.around(() => homeWindow.openHere()) : switchEnvironment(id))), makeHome: id => ownHome.start(id), forget: id => forgetEnvironment(id, false, true),
   add: { choices: () => ({ link: !desktopRemoteAccess, address: !desktopRemoteAccess }),

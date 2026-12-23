@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Apple, ChevronLeft, CircleAlert, Clock, Link, Smartphone } from "../icons";
+import { ChevronLeft, CircleAlert, Clock, Link, Smartphone } from "../icons";
 import { PairingQr } from "./PairingQr";
 
 import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../../../packages/shared/mobile-link";
@@ -12,11 +12,10 @@ import { requireUserPresence } from "@/lib/user-presence";
 import { api, ApiError } from "@/state/store";
 import { lastSeen, minutesLeft } from "../lib/pairing-time";
 import { haptic } from "../mobile/haptics";
-import { Card as RowsCard, ItemRow, NoteRow, reducedMotion, WIPE_MS } from "./ListRows";
-import { StoreMark } from "./ui/StoreMarks";
-import { PRIMARY, QUIET, TILE } from "./onboarding/FunnelSteps";
+import { Card as RowsCard, ItemRow, NoteRow, WIPE_MS } from "./ListRows";
+import { PRIMARY, QUIET } from "./onboarding/FunnelSteps";
 import { friendlyError } from "@/lib/plain-error";
-import { ANDROID_APP_URL, storeUrl } from "../mobile/connection/phone-update";
+import { ANDROID_APP_URL } from "../mobile/connection/phone-update";
 
 const PHONE_ACCESS_COMMAND = "tako setup";
 
@@ -43,9 +42,7 @@ export interface PhoneParts {
   onSessionChanged?: () => void;
 }
 
-type Flow = "loading" | "home" | "platform" | "link";
-export type PhoneKind = "ios" | "android";
-
+type Flow = "loading" | "home" | "link";
 
 /** a live code is swapped for a new one this long before it ends, so the screen never shows a dead code */
 export const RENEW_BEFORE_MS = 60_000;
@@ -70,7 +67,6 @@ export function MobilePairingCard({ remote, direct, children }: {
   remote: boolean;
   /** lays the pieces out; null when this workspace may not link phones */
   children?: (phone: PhoneParts | null) => ReactNode;
-  /** the code at once, for either phone, with no linked phones or phone picker around it; Done after a link calls onDone */
   direct?: { onDone(): void };
 }) {
   const [devices, setDevices] = useState<MobileDevice[] | null>(null);
@@ -80,7 +76,6 @@ export function MobilePairingCard({ remote, direct, children }: {
   const [removing, setRemoving] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [flow, setFlow] = useState<Flow>("loading");
-  const [kind, setKind] = useState<PhoneKind>("ios");
   const linking = useRef(false);
   linking.current = flow === "link";
   const [pairedName, setPairedName] = useState<string | null>(null);
@@ -95,15 +90,12 @@ export function MobilePairingCard({ remote, direct, children }: {
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
 
-  // every link starts at the phone picker, whatever was picked before
-  const start = (): Flow => direct ? "link" : "platform";
-
   const loadDevices = useCallback(async (epoch: number) => {
     try {
       const body = await api<{ devices: MobileDevice[]; current: string | null }>("/api/mobile/devices");
       if (generation.current !== epoch) return;
       setDevices(body.devices);
-      setFlow((at) => at === "loading" ? (body.devices.length && !direct ? "home" : start()) : at);
+      setFlow((at) => at === "loading" ? (body.devices.length && !direct ? "home" : "link") : at);
       if (baseline.current) {
         const added = newDeviceSince(baseline.current, body.devices);
         if (added) {
@@ -121,7 +113,7 @@ export function MobilePairingCard({ remote, direct, children }: {
         setHidden(true);
       } else {
         setError(friendlyError(cause, t("settings.mobile.error")));
-        setFlow((at) => at === "loading" ? start() : at);
+        setFlow((at) => at === "loading" ? "link" : at);
         haptic("error");
       }
     }
@@ -232,12 +224,6 @@ export function MobilePairingCard({ remote, direct, children }: {
     return { qr: pairingQrLink(body.link), expiresAt: body.expiresAt };
   }
 
-  function pick(next: PhoneKind) {
-    haptic("pick");
-    setKind(next);
-    go("link");
-  }
-
   function go(to: Flow) {
     moved.current = true;
     setError(null);
@@ -298,28 +284,18 @@ export function MobilePairingCard({ remote, direct, children }: {
     </div>
   );
 
-  const ios = kind === "ios";
-  // apple's badge, cut down to the step's row and drawn in the page's ink: dark on a light skin, light on a dark one. its
-  // hit area reaches 44px past the drawn 32
-  const appStoreBadge = (
-    <a data-phone-app-store="" href={storeUrl("ios")} target="_blank" rel="noreferrer" aria-label={t("settings.phone.appStoreLabel")}
-      className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-ink ps-2.5 pe-3 text-[13px] font-semibold leading-4 tracking-[-0.01em] text-app transition-opacity duration-150 ease-[ease] before:absolute before:-inset-y-1.5 before:inset-x-0 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-      <Apple size={15} aria-hidden="true" className="-mt-px" />{t("settings.phone.appStore")}
-    </a>
-  );
-
-  const apkBadge = (text = t("settings.phone.apk")) => (
+  const apkBadge = (
     <a data-phone-apk="" href={ANDROID_APP_URL} target="_blank" rel="noreferrer" aria-label={t("settings.phone.apkLabel")}
       className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-ink ps-3 pe-3 text-[13px] font-semibold leading-4 tracking-[-0.01em] text-app transition-opacity duration-150 ease-[ease] before:absolute before:-inset-y-1.5 before:inset-x-0 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-      {text}
+      {t("settings.phone.apk")}
     </a>
   );
 
-  const backBar = (to: Flow | null) => to && (
+  const backBar = (
     <div className="-ms-1.5 flex h-11 items-center">
-      <button type="button" data-pairing-back="" onClick={() => go(to)}
+      <button type="button" data-pairing-back="" onClick={() => go("home")}
         className="inline-flex min-h-11 items-center gap-0.5 rounded-full py-1 pe-3 ps-1.5 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-        <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" className="rtl:-scale-x-100" />{t(to === "platform" ? "settings.phone.otherPhone" : "common.back")}
+        <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" className="rtl:-scale-x-100" />{t("common.back")}
       </button>
     </div>
   );
@@ -327,29 +303,6 @@ export function MobilePairingCard({ remote, direct, children }: {
   const countdown = offer && !expired && (renewals.current < AUTO_RENEWALS
     ? t("settings.mobile.renews", { minutes: minutesLeft(offer.expiresAt - RENEW_BEFORE_MS, now) })
     : t("settings.mobile.expires", { minutes: minutesLeft(offer.expiresAt, now) }));
-
-  const phoneCard = (option: PhoneKind) => {
-    const apple = option === "ios";
-    return (
-      <button type="button" data-phone-platform={option} onClick={() => pick(option)}
-        className={cn(TILE, "flex min-h-[176px] min-w-0 flex-col items-start justify-between gap-6 p-5 text-start")}>
-        <span className="flex w-full items-start justify-between gap-2">
-          <span className="flex size-14 items-center justify-center"><StoreMark name={apple ? "apple" : "android"} scale={2} /></span>
-        </span>
-        <span className="flex flex-col gap-0.5">
-          <span className="text-[16px] font-medium leading-6 text-ink">{t(apple ? "settings.phone.iphone" : "settings.phone.android")}</span>
-          <span className="text-[13px] leading-[18px] text-ink-secondary">{t(apple ? "settings.phone.iphoneSub" : "settings.phone.androidSub")}</span>
-        </span>
-      </button>
-    );
-  };
-
-  const platformStep = (live: boolean) => (
-    <div data-phone-choose="" className="flex flex-col items-center gap-6">
-      {heading(live, t("settings.phone.whichTitle"), t("settings.phone.whichSub"))}
-      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">{phoneCard("ios")}{phoneCard("android")}</div>
-    </div>
-  );
 
   // one numbered step on one line, the same weight as the other
   const step = (n: number, title: ReactNode, end?: ReactNode) => (
@@ -360,10 +313,10 @@ export function MobilePairingCard({ remote, direct, children }: {
     </li>
   );
 
-  const steps = (second: ReactNode) => (failed && unreachable) ? null : (
-    <ol data-phone-steps={kind} className="m-0 flex w-full list-none flex-col p-0 px-2">
-      {ios ? step(1, t("settings.phone.getIos"), appStoreBadge) : step(1, t("settings.phone.getAndroid"), apkBadge())}
-      {step(2, second)}
+  const steps = (failed && unreachable) ? null : (
+    <ol data-phone-steps="" className="m-0 flex w-full list-none flex-col p-0 px-2">
+      {step(1, t("settings.phone.getAndroid"), apkBadge)}
+      {step(2, t("settings.phone.open"))}
     </ol>
   );
 
@@ -417,17 +370,17 @@ export function MobilePairingCard({ remote, direct, children }: {
   const expiredBlock = notice(<Clock size={24} className="text-ink-secondary" />, t("settings.mobile.expired"), t("settings.mobile.newCode"), { "data-phone-expired": "" }, "status");
 
   // one centred column: what this is, the card, then the two steps
-  const column = (live: boolean, attrs: Record<string, string>, title: string, sub: ReactNode, body: ReactNode, second: ReactNode) => (
+  const column = (live: boolean, attrs: Record<string, string>, title: string, sub: ReactNode, body: ReactNode) => (
     <div {...attrs} className="mx-auto flex w-full max-w-[400px] flex-col items-center gap-6">
       {heading(live, title, sub)}
       {body}
-      {steps(second)}
+      {steps}
     </div>
   );
 
   const linkCard = () => card(qrTile(offer?.qr ?? null, t("settings.mobile.qr")), newCode, status(t("mobile.desktop.waiting"), countdown));
-  const localLink = (live: boolean) => column(live, { "data-phone-link": "" }, t(ios ? "settings.phone.linkIos" : "settings.phone.linkAndroid"), t("settings.phone.whichSub"),
-    linkCard(), t(ios ? "settings.phone.openIos" : "settings.phone.openAndroid"));
+  const localLink = (live: boolean) => column(live, { "data-phone-link": "" }, t("settings.phone.linkAndroid"), t("settings.phone.whichSub"),
+    linkCard());
 
   const doneStep = (live: boolean) => (
     <div role={live ? "status" : undefined} data-phone-linked="" className="flex flex-col items-center gap-6">
@@ -442,9 +395,9 @@ export function MobilePairingCard({ remote, direct, children }: {
   const page = (at: string, live: boolean) => (
     // the way back sits at the pane's left edge; the step itself keeps its centered column
     <div className="flex w-full flex-col gap-2 pb-2">
-      {at === "link" ? backBar("platform") : at === "platform" ? backBar(hasPhones ? "home" : null) : null}
+      {at === "link" && hasPhones && backBar}
       <div className={cn("mx-auto w-full", at === "link" ? "max-w-[400px]" : "max-w-[560px]")}>
-        {at === "link" ? localLink(live) : at === "platform" ? platformStep(live) : at === "done" ? doneStep(live) : loadingStep}
+        {at === "link" ? localLink(live) : at === "done" ? doneStep(live) : loadingStep}
       </div>
     </div>
   );
@@ -457,7 +410,7 @@ export function MobilePairingCard({ remote, direct, children }: {
   );
 
   const phones = view === "home" ? (
-    <RowsCard label={t("settings.phone.linkedTitle")} action={<LinkAnother onClick={() => go(start())} />}>
+    <RowsCard label={t("settings.phone.linkedTitle")} action={<LinkAnother onClick={() => go("link")} />}>
       {(devices ?? []).length === 0 ? (
         <NoteRow>{t("remote.serverPairing.noDevices")}</NoteRow>
       ) : (devices ?? []).map((device) => (
@@ -480,20 +433,10 @@ export function MobilePairingCard({ remote, direct, children }: {
     .phone-wipe[data-wiping] { overflow: clip; }
     .phone-wipe-layer { position: relative; z-index: 0; grid-area: 1 / 1; min-width: 0; background-color: var(--color-app); animation-duration: ${WIPE_MS}ms; animation-timing-function: var(--dusk-ease-out); }
     .phone-wipe-layer[data-wipe-out] { pointer-events: none; animation-fill-mode: forwards; }
-    .phone-wipe-layer[data-wipe="push"]:not([data-wipe-out]) { z-index: 1; animation-name: dusk-wipe-push-in; }
-    .phone-wipe-layer[data-wipe="push"][data-wipe-out] { animation-name: dusk-wipe-push-out; }
-    .phone-wipe-layer[data-wipe="pop"]:not([data-wipe-out]) { animation-name: dusk-wipe-pop-in; }
-    .phone-wipe-layer[data-wipe="pop"][data-wipe-out] { z-index: 1; animation-name: dusk-wipe-pop-out; }
-    .phone-wipe-layer[data-wipe="fade"] { animation-duration: 150ms; }
-    .phone-wipe-layer[data-wipe="fade"]:not([data-wipe-out]) { z-index: 1; background-color: transparent; animation-name: dusk-fade-in; }
-    .phone-wipe-layer[data-wipe="fade"][data-wipe-out] { animation-name: dusk-fade-out; }
+    .phone-wipe-layer[data-wipe] { animation-duration: 150ms; }
+    .phone-wipe-layer[data-wipe]:not([data-wipe-out]) { z-index: 1; background-color: transparent; animation-name: dusk-fade-in; }
+    .phone-wipe-layer[data-wipe-out] { animation-name: dusk-fade-out; }
   `}</style>
-  );
-  const directSteps = (failed && unreachable) ? null : (
-    <ol data-phone-steps="any" className="m-0 mt-4 flex w-full list-none flex-col p-0 px-2">
-      {step(1, t("settings.phone.getIos"), <span className="flex shrink-0 items-center gap-2">{appStoreBadge}{apkBadge(t("settings.phone.android"))}</span>)}
-      {step(2, t("settings.phone.openIos"))}
-    </ol>
   );
   const directView = () => {
     if (view === "done") return doneStep(true);
@@ -502,7 +445,7 @@ export function MobilePairingCard({ remote, direct, children }: {
       <div data-phone-link="" data-phone-direct="" className="flex w-full flex-col">
         <p className="m-0 mb-3 text-pretty text-[13px] leading-[18px] tracking-[-0.08px] text-ink/68">{t("settings.phone.whichSub")}</p>
         {linkCard()}
-        {directSteps}
+        {steps && <div className="mt-4">{steps}</div>}
       </div>
     );
   };
@@ -517,19 +460,12 @@ export function MobilePairingCard({ remote, direct, children }: {
   );
 }
 
-const PHONE_DEPTH: Partial<Record<string, number>> = { platform: 1, link: 2 };
-
-/** The settings sub-page push (ListRows' WipeStack: 200ms, the app "out" curve) between the picker and a phone's link
- * page; any other change, or reduced motion, crossfades. Both pages share one grid cell while it runs, so the box keeps
- * the taller one's height and nothing below jumps. */
 function PhoneWipe({ at, layer, onSwap }: { at: string; layer: (at: string, live: boolean) => ReactNode; onSwap: () => void }) {
   const [shown, setShown] = useState(at);
-  const [wipe, setWipe] = useState<{ direction: "push" | "pop" | "fade"; from: string; id: number } | null>(null);
+  const [wipe, setWipe] = useState<{ from: string; id: number } | null>(null);
   if (at !== shown) {
     setShown(at);
-    const from = PHONE_DEPTH[shown], to = PHONE_DEPTH[at];
-    const slide = from !== undefined && to !== undefined && !reducedMotion();
-    setWipe({ direction: slide ? (to > from ? "push" : "pop") : "fade", from: shown, id: (wipe?.id ?? 0) + 1 });
+    setWipe({ from: shown, id: (wipe?.id ?? 0) + 1 });
   }
   const swapped = useRef(onSwap);
   swapped.current = onSwap;
@@ -541,9 +477,9 @@ function PhoneWipe({ at, layer, onSwap }: { at: string; layer: (at: string, live
   }, [wipe]);
   return (
     <div className="phone-wipe" data-wiping={wipe ? "" : undefined}>
-      <div className="phone-wipe-layer" data-wipe={wipe?.direction}>{layer(at, true)}</div>
+      <div className="phone-wipe-layer" data-wipe={wipe ? "" : undefined}>{layer(at, true)}</div>
       {wipe && (
-        <div key={`out:${wipe.id}`} aria-hidden="true" inert className="phone-wipe-layer" data-wipe={wipe.direction} data-wipe-out=""
+        <div key={`out:${wipe.id}`} aria-hidden="true" inert className="phone-wipe-layer" data-wipe="" data-wipe-out=""
           onAnimationEnd={(event) => { if (event.target === event.currentTarget) setWipe((current) => (current?.id === wipe.id ? null : current)); }}>
           {layer(wipe.from, false)}
         </div>

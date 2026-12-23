@@ -21,18 +21,13 @@ export function railPlaces({ saved, home = null, offers = () => false }) {
 const plain = value => (typeof value === "string" ? value : "");
 const CHOICES = Object.freeze(["link", "address"]);
 
-export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, targets, makeHome, forget }) {
+export function installCloudRail({ ipcMain, guard, trusted, places, open, add, targets, makeHome, forget }) {
   let sent = "";
-  const allowed = (channel, handler) => guard((event, ...args) => {
+  const handle = (channel, handler) => ipcMain.handle(channel, guard((event, ...args) => {
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
     return handler(event, ...args);
-  });
-  const handle = (channel, handler) => ipcMain.handle(channel, allowed(channel, handler));
-  const listed = (channel, handler) => ipcMain.handle(channel, guard((event, ...args) => {
-    if (!lists(event)) throw new Error(`${channel} is only available in this app's window`);
-    return handler(event, ...args);
   }));
-  ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places(), add: add.choices() }
+  ipcMain.handle("workspaces:places", guard((event) => (trusted(event) ? { places: places(), add: add.choices() }
     : { places: [], add: { link: false, address: false } })));
   const openPlace = id => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
@@ -41,7 +36,7 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     return open(place.id);
   };
   ipcMain.handle("workspaces:open", guard((event, id) => {
-    if (plain(id) !== environments.LOCAL_ID && !lists(event)) throw new Error("workspaces:open is only available in this app's window");
+    if (plain(id) !== environments.LOCAL_ID && !trusted(event)) throw new Error("workspaces:open is only available in this app's window");
     return openPlace(id);
   }));
   const removePlace = async id => {
@@ -49,9 +44,9 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     if (!place) throw new Error("That place isn't here any more.");
     return { outcome: (await forget(place.id)) === false ? "failed" : "removed" };
   };
-  listed("workspaces:remove", (_event, id) => removePlace(id));
+  handle("workspaces:remove", (_event, id) => removePlace(id));
   // Make … my home, from a circle's menu: only a server main listed with it, by main's own word for it.
-  listed("workspaces:make-home", (_event, id) => {
+  handle("workspaces:make-home", (_event, id) => {
     const place = places().find(entry => entry.id === plain(id) && entry.makeHome);
     if (!place) throw new Error("That server can't be your bots' home now.");
     return makeHome(place.id);
