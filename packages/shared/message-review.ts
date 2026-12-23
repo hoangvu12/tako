@@ -37,17 +37,23 @@ interface Fields {
   reply?: readonly string[];
   attachments?: readonly string[];
   post?: true;
-  /** An argument that, when set, holds a layout the card cannot show. */
-  layout?: string;
+  /** Arguments that, when set, hold something the card cannot show. */
+  layout?: readonly string[];
   html?: string;
 }
 
 const slackChannel = (value: string) => /^[CGD][A-Z0-9]{6,}$/u.test(value) || value.startsWith("#") || value.startsWith("@") ? value : `#${value}`;
 const handle = (value: string) => /^[A-Za-z][\w.]*$/u.test(value) && !/^\d+$/u.test(value) ? `@${value}` : value;
 
-const SLACK: Fields = { app: "Slack", to: ["channel", "channel_id"], where: slackChannel, text: ["markdown_text", "text"], reply: ["thread_ts"], layout: "blocks" };
+const redditUser = (value: string) => value.startsWith("u/") ? value : `u/${value}`;
+
+const SLACK: Fields = { app: "Slack", to: ["channel", "channel_id"], where: slackChannel, text: ["markdown_text", "text"], reply: ["thread_ts"], layout: ["blocks"] };
 const TEAMS_CHANNEL: Fields = { app: "Microsoft Teams", to: ["channel_id"], text: ["content"], attachments: ["attachments"], html: "content_type" };
 const TWILIO: Fields = { app: "SMS", to: ["to", "To", "to_number"], text: ["body", "Body", "message"] };
+
+const SLACK_APP: Fields = { app: "Slack", to: ["channel"], where: slackChannel, text: ["text"], reply: ["threadTs"], layout: ["blocks"] };
+const TELEGRAM_APP: Fields = { app: "Telegram", to: ["chat_id"], where: handle, text: ["message"], reply: ["reply_to_message_id"], layout: ["reply_markup"], html: "format" };
+const TEAMS_APP: Fields = { app: "Microsoft Teams", to: ["channelId"], text: ["content"], html: "contentType", layout: ["mentions", "subject"] };
 
 const SLUGS: Readonly<Record<string, Fields>> = {
   SLACK_SEND_MESSAGE: SLACK,
@@ -56,21 +62,53 @@ const SLUGS: Readonly<Record<string, Fields>> = {
   SLACK_SENDS_A_MESSAGE_TO_A_SLACK_CHANNEL: SLACK,
   TELEGRAM_SEND_MESSAGE: { app: "Telegram", to: ["chat_id"], where: handle, text: ["text"], reply: ["reply_to_message_id"] },
   WHATSAPP_SEND_MESSAGE: { app: "WhatsApp", to: ["to_number", "to"], text: ["text", "body"], reply: ["message_id", "reply_to_message_id"] },
-  DISCORDBOT_CREATE_MESSAGE: { app: "Discord", to: ["channel_id"], text: ["content"], reply: ["message_reference"], attachments: ["attachments"], layout: "embeds" },
-  DISCORDBOT_SEND_MESSAGE: { app: "Discord", to: ["channel_id"], text: ["content"], reply: ["message_reference"], attachments: ["attachments"], layout: "embeds" },
+  DISCORDBOT_CREATE_MESSAGE: { app: "Discord", to: ["channel_id"], text: ["content"], reply: ["message_reference"], attachments: ["attachments"], layout: ["embeds"] },
+  DISCORDBOT_SEND_MESSAGE: { app: "Discord", to: ["channel_id"], text: ["content"], reply: ["message_reference"], attachments: ["attachments"], layout: ["embeds"] },
   MICROSOFT_TEAMS_TEAMS_POST_CHAT_MESSAGE: { ...TEAMS_CHANNEL, to: ["chat_id"] },
   MICROSOFT_TEAMS_TEAMS_POST_CHANNEL_MESSAGE: TEAMS_CHANNEL,
   MICROSOFT_TEAMS_TEAMS_POST_MESSAGE_REPLY: { ...TEAMS_CHANNEL, reply: ["message_id"] },
   MICROSOFT_TEAMS_POST_MESSAGE_REPLY: { ...TEAMS_CHANNEL, reply: ["message_id"] },
-  TWITTER_CREATION_OF_A_POST: { app: "X", text: ["text"], reply: ["reply_in_reply_to_tweet_id"], attachments: ["media_media_ids"], post: true, layout: "poll_options" },
+  TWITTER_CREATION_OF_A_POST: { app: "X", text: ["text"], reply: ["reply_in_reply_to_tweet_id"], attachments: ["media_media_ids"], post: true, layout: ["poll_options"] },
   TWITTER_SEND_A_NEW_MESSAGE_TO_A_USER: { app: "X", to: ["participant_id"], text: ["text"], attachments: ["attachments"] },
   TWITTER_SEND_DM_TO_CONVERSATION: { app: "X", to: ["dm_conversation_id"], text: ["text"], attachments: ["attachments"] },
   LINKEDIN_CREATE_LINKED_IN_POST: { app: "LinkedIn", text: ["commentary"], attachments: ["images"], post: true },
   REDDIT_POST_REDDIT_COMMENT: { app: "Reddit", text: ["text"], reply: ["thing_id"] },
-  REDDIT_SEND_PRIVATE_MESSAGE: { app: "Reddit", to: ["recipient"], where: (value) => value.startsWith("u/") ? value : `u/${value}`, text: ["text"] },
+  REDDIT_SEND_PRIVATE_MESSAGE: { app: "Reddit", to: ["recipient"], where: redditUser, text: ["text"] },
   TWILIO_SEND_SMS: TWILIO,
   TWILIO_SEND_MESSAGE: TWILIO,
   TWILIO_CREATE_MESSAGE: TWILIO,
+
+  "slack/slack_post_message": SLACK_APP,
+  "slack/slack_send_direct_message": { ...SLACK_APP, to: ["userId"], where: undefined },
+  "slack/slack_send_ephemeral_message": { ...SLACK_APP, to: ["user"], where: undefined },
+  "telegram/telegram_send_message": TELEGRAM_APP,
+  "telegram/telegram_send_photo_or_video": { ...TELEGRAM_APP, attachments: ["media"] },
+  "whatsapp/sendMessage": { app: "WhatsApp", to: ["to"], text: ["text"] },
+  "whatsapp/sendMedia": { app: "WhatsApp", to: ["to"], text: ["caption"], attachments: ["media"] },
+  "kapso/send_text_message": { app: "WhatsApp", to: ["to"], text: ["body"] },
+  "whatsable/sendMessage": { app: "WhatsApp", to: ["to"], text: ["text"] },
+  "whatsscale/whatsscale_send_text_manual": { app: "WhatsApp", to: ["recipient"], text: ["text"] },
+  "discord/discord_send_message": { app: "Discord", to: ["channel_id"], text: ["content"], attachments: ["files"] },
+  "microsoft_teams/microsoft_teams_post_chat_message": { ...TEAMS_APP, to: ["chatId"] },
+  "microsoft_teams/microsoft_teams_post_channel_message": TEAMS_APP,
+  "microsoft_teams/microsoft_teams_post_channel_message_reply": { ...TEAMS_APP, reply: ["messageId"] },
+  "microsoft-teams-bot/microsoft_teams_send_channel_message_as_bot": TEAMS_APP,
+  "mattermost/mattermost_create_post": { app: "Mattermost", to: ["channelId"], text: ["message"], reply: ["rootId"], attachments: ["fileIds"] },
+  "matrix/send_text_message": { app: "Matrix", to: ["room"], text: ["text"], reply: ["replyToEventId"] },
+  "webex/createMessage": { app: "Webex", to: ["destination"], text: ["text"], reply: ["parentId"], attachments: ["files"], layout: ["markdown"] },
+  "twitter/create-tweet": { app: "X", text: ["text"], attachments: ["image_1", "image_2", "image_3"], post: true },
+  "twitter/create-reply": { app: "X", text: ["text"], reply: ["tweet_id"], attachments: ["image_1", "image_2", "image_3"], post: true },
+  "linkedin/create_member_post": { app: "LinkedIn", text: ["text"], attachments: ["image", "image_urn"], post: true, layout: ["link"] },
+  "bluesky/bluesky_create_post": { app: "Bluesky", text: ["text"], reply: ["replyTo"], attachments: ["imageUrls"], post: true, layout: ["quote", "linkUrl"] },
+  "facebook-pages/create_page_post": { app: "Facebook", text: ["message"], post: true, layout: ["link", "scheduledPublishTime"] },
+  "facebook-pages/create_page_photo_post": { app: "Facebook", text: ["caption"], attachments: ["photoUrl"], post: true },
+  "reddit/reddit_create_comment": { app: "Reddit", text: ["text"], reply: ["parent_id"] },
+  "reddit/reddit_send_message": { app: "Reddit", to: ["to"], where: redditUser, text: ["text"] },
+  "twilio/send_sms": { app: "SMS", to: ["to"], text: ["body"] },
+  "telnyx/send_sms": { app: "SMS", to: ["to"], text: ["text"] },
+  "smsmode/sendMessage": { app: "SMS", to: ["to"], text: ["text"] },
+  "messagebird/send-sms": { app: "SMS", to: ["recipient"], text: ["message"], layout: ["scheduledFor"] },
+  "kudosity/sendSms": { app: "SMS", to: ["recipient"], text: ["message"] },
 };
 
 const MAX_TEXT = 40_000;
@@ -95,7 +133,7 @@ export function messageReviewOf(calls: readonly ConnectorCall[]): MessageReview 
   if (calls.length !== 1) return null;
   const fields = SLUGS[slugOf(calls[0]!.slug)];
   const args = calls[0]!.arguments;
-  if (!fields || !isRecord(args) || (fields.layout && present(args[fields.layout]))) return null;
+  if (!fields || !isRecord(args) || fields.layout?.some((name) => present(args[name]))) return null;
   const key = textKey(fields, args);
   if (!key) return null;
   const html = fields.html !== undefined && (String(args[fields.html] ?? "").toLowerCase() === "html" || /<\/?[a-z][^>]*>/iu.test(String(args[key])));
