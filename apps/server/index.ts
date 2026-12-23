@@ -18,7 +18,7 @@ import { aboutYouPrompt } from "./about-you.ts";
 import { authorizeExternalRuntime, externalRuntimeIsActive, type ExternalRuntimeGrant } from "./external-runtime.ts";
 import { z } from "zod";
 import { latestCompaction, selectReplay, replayToolCalls } from "./context-rebuild.ts";
-import { draftSummary, foldPoint, nativeCompactionAnchors, openWork } from "./compaction-summary.ts"; import { ContextOverflow } from "./context-overflow.ts"; import { archiveFoldedTools } from "./compaction-archive.ts";
+import { draftSummary, foldPoint, nativeCompactionAnchors, openWork, personLinesAndBriefs } from "./compaction-summary.ts"; import { ContextOverflow } from "./context-overflow.ts"; import { archiveFoldedTools } from "./compaction-archive.ts";
 import { moveCodexModels } from "./codex-model-moves.ts";
 import { sinceCleared } from "../../packages/shared/chat-commands.ts";
 import { createOwnHome } from "./own-home.ts"; import { createConnectionsHost } from "./host/connections-host.ts";
@@ -264,7 +264,7 @@ import { awayStart, sentRow, startedOrWaiting, teammateResultRow } from "./host/
 import { createSubagentViews } from "./host/subagent-views.ts";
 import { createDelegatedLevel } from "./host/delegated-level.ts";
 import { createLiveApprovalMode } from "./host/live-approval.ts";
-import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, peerProvenanceNote, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { PROVENANCE_PROMPT } from "./provenance-label.ts"; import { createLineLabels } from "./host/line-labels.ts";
+import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, peerProvenanceNote, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { passedOnIn, passedOnLead, passOn, passOnToFollowUp } from "./passed-on.ts"; import { PROVENANCE_PROMPT } from "./provenance-label.ts"; import { createLineLabels } from "./host/line-labels.ts";
 import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
 import { createPersonBehind } from "./host/person-behind.ts";  import { createQueuedReason } from "./host/queued-reason.ts";
 import { ReplayBuffer } from "./host/sse-replay.ts";
@@ -3406,7 +3406,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
         store.appendMessage(node.threadId, { role: "bot", kind: "text",
           roomRequest: { id: node.id, phase: "request" },
           from: sender ? { botId: sender.id, name: sender.name, color: sender.color } : undefined,
-          text: `@${bot.name} ${node.text}`,
+          text: `@${bot.name} ${node.text}`, ...(node.passedOn ? { passedOn: node.passedOn } : {}),
         });
       }
       markInternalTurn(node.threadId, !node.parentId);
@@ -6305,7 +6305,7 @@ function directContext(bot: BotRecord, threadId: string, messages: Message[]): C
     text: m.kind === "compaction" ? ""
       : m.roomRequest?.phase === "result" ? teammateReportContext(m.roomRequest.id, bot.id)
         : m.kind === "digest" && m.digest ? digestPromptLine(m.digest, m.from?.name ?? bot.name)
-          : m.peerAsk ? peerLineText(m.peerAsk.name, m.text ?? "", "delivered")
+          : m.peerAsk ? passedOnLead(m.passedOn, m.text ?? "") + peerLineText(m.peerAsk.name, m.text ?? "", "delivered")
             : m.role !== "user" && m.from ? peerReplayText(m, m.from.name, transcriptText(m, messagesById, userName))
               : m.automation ? automationContextText(m.automation, m.at, transcriptText(m, messagesById, userName))
                 : labelledLine(m, transcriptText(m, messagesById, userName), labels),
@@ -6316,7 +6316,8 @@ function directContext(bot: BotRecord, threadId: string, messages: Message[]): C
 
 function peerReplayText(m: Message, name: string, text: string): string {
   if (m.roomRequest?.phase !== "request") return peerLineText(name, text, "report");
-  return `${coordinator.note(m.roomRequest.id) ?? peerProvenanceNote({ botName: name, delivery: "coordinate_bots" })}\n${oneLineJson(escapeNotes(text))}`;
+  const note = coordinator.note(m.roomRequest.id) ?? peerProvenanceNote({ botName: name, delivery: "coordinate_bots" });
+  return `${passedOnLead(m.passedOn, note)}${note}\n${oneLineJson(escapeNotes(text))}`;
 }
 const { lineLabels, personPrompt, routineRunNote } = createLineLabels({ userName: userNameFor, routineName: (threadId) => { const run = routines?.runForThread(threadId); return routines?.listRoutines().find((one) => one.id === run?.routineId)?.name; } }); const routineChatGate: RoutineChatGate = { onePerson: onePersonHere, botChat: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)) };
 
@@ -6337,7 +6338,7 @@ async function writeOverflowCheckpoint(input: {
   if (!fold || !foldedThroughId) return false;
   const prefix = JSON.stringify(messages);
   const previous = record && !record.fresh && !record.cleared && fold.folded[0]?.id === record.id ? { id: record.id, summary: record.summary } : undefined;
-  const summary = await draftSummary(fold.folded, { signal: input.signal ?? new AbortController().signal, focus: input.focus, generateText, previous, openWork: openWork(messages), today: memoryDate(), archive: supportsWorkspaceFiles(instance.driverKind) ? archiveFoldedTools({ botId: bot.id, threadId, messages, afterId: previous && record?.foldedThroughId, throughId: foldedThroughId, cwd: task.cwd !== undefined ? task.cwd : bot.cwd, boxed: botBox.enabled() }) : undefined });
+  const summary = await draftSummary(fold.folded, { signal: input.signal ?? new AbortController().signal, focus: input.focus, generateText, previous, openWork: openWork(messages), ...personLinesAndBriefs(messages, fold.folded), today: memoryDate(), archive: supportsWorkspaceFiles(instance.driverKind) ? archiveFoldedTools({ botId: bot.id, threadId, messages, afterId: previous && record?.foldedThroughId, throughId: foldedThroughId, cwd: task.cwd !== undefined ? task.cwd : bot.cwd, boxed: botBox.enabled() }) : undefined });
   if (!summary || !input.current() || prefix !== JSON.stringify(store.activePath(threadId).slice(0, messages.length))) return false;
   store.appendMessage(threadId, {
     role: "bot", kind: "compaction",
@@ -6785,7 +6786,7 @@ async function startOrQueueOpenedThread(
   threadId: string,
   text: string,
   unattended: boolean,
-  origin: WorkOrigin, queued?: (queuedId: string) => void, asker = { botId, name: store.bot(botId)!.name }, runsAlone?: true,
+  origin: WorkOrigin, passedOn: Message["passedOn"], queued?: (queuedId: string) => void, asker = { botId, name: store.bot(botId)!.name }, runsAlone?: true,
 ): Promise<{ state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string }> {
   const peerAsk = { ...asker, unattended: unattended || undefined };
   const decision = admit("bot-opened-thread", {}, {
@@ -6798,12 +6799,13 @@ async function startOrQueueOpenedThread(
       unattended,
       peerAsk,
       runsAlone,
+      passedOn,
       origin,
     }).id);
     return { state: "queued", position: queuedThreadPosition(botId, threadId) ?? 1 };
   }
   try {
-    await startTurn(botId, text, { threadId, unattended, peerAsk, origin });
+    await startTurn(botId, text, { threadId, unattended, peerAsk, passedOn, origin });
     return { state: "running" };
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
@@ -7074,6 +7076,7 @@ async function beginTurn(
     automationSource?: RoutineRunTrigger;
     unattended?: boolean;
     peerAsk?: Message["peerAsk"];
+    passedOn?: Message["passedOn"];
     /** The prompt is control-plane context, never a message authored by the user. */
     cardContinuation?: boolean;
     /** Harness-only provenance: never a client option, never inferred from the latest user line. */
@@ -7222,6 +7225,7 @@ async function beginTurn(
           sendId: opts?.sendId,
           ...(opts?.dataContext ? { dataContext: opts.dataContext } : {}), ...(opts?.app?.fromApp ? { fromApp: opts.app.fromApp } : {}), ...(opts?.app?.pointed ? { pointed: opts.app.pointed } : {}), ...(opts?.refs?.length ? { refs: opts.refs } : {}),
           peerAsk: opts?.peerAsk,
+          ...(opts?.passedOn ? { passedOn: opts.passedOn } : {}),
           sender: opts?.sender,
           ...spokenLineFields(opts?.via, opts?.callId),
           ...(opts?.relayed ? { relayed: true } : {}),
@@ -7375,7 +7379,7 @@ async function beginTurn(
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind) || agentsMounted
         ? skillsHost.expandSkillCommand(bot, threadId, documents.text, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""))
         : documents.text; const setupText = agentsMounted ? expandSetupTurnText(skillCommandText) : skillCommandText;
-      const { text: userTurnText, images: quotedImages } = withQuotedImages(refBlock + designs.picks.note(bot.id, store.messagesFor(threadId).filter((line) => line.id === userMessage.id || turnLineIds.has(line.id))) + (opts?.app?.context ?? "") + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + (personLine && routines ? routineChatNote(threadId, bot.id, botMainThread(bot.id), routines.listRoutines(), routines.runForThread(threadId), (routine, chat) => readableRoutineChat(routineChatGate, routine, chat)) : "") + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
+      const { text: userTurnText, images: quotedImages } = withQuotedImages(passedOnLead(passedOnIn([userMessage, ...store.messagesFor(threadId).filter((line) => opts?.excludeMessageIds?.includes(line.id))]), providerText) + refBlock + designs.picks.note(bot.id, store.messagesFor(threadId).filter((line) => line.id === userMessage.id || turnLineIds.has(line.id))) + (opts?.app?.context ?? "") + (opts?.cardContinuation ? "" : routineRunNote(threadId, opts?.automationSource)) + (personLine && routines ? routineChatNote(threadId, bot.id, botMainThread(bot.id), routines.listRoutines(), routines.runForThread(threadId), (routine, chat) => readableRoutineChat(routineChatGate, routine, chat)) : "") + labelledLine(personLine && !opts?.excludeMessageIds ? userMessage : {}, withReactionNotes(promptWithReply(
         skillAuthoring ? expandLearnTurnText(setupText) : setupText,
         opts?.replyTo,
         userNameFor(),
@@ -9945,7 +9949,7 @@ const trackedTasks = createTrackedTaskLifecycle({ workerLive: (botId, threadId) 
 function openedThread(threadId: string): boolean { const owner = store.botByThread(threadId); const task = owner && store.taskByThread(owner.id, threadId); return Boolean(owner && task && openedOnItself(owner, task)) || remoteThreads.hostedDepth(threadId) !== undefined; }
 let home: ReturnType<typeof startHome> | undefined; const deviceLink = startDeviceLink({ dataDir: DATA_DIR, id: ENVIRONMENT_ID, headless: !DESKTOP_MANAGED, home: () => (home ? home.home() : savedHome(DATA_DIR)), onTailnetAddress: (address) => webhookIngress?.tailnet.follow(address) }); const waitGoesTo = (wait: WaitRecord, deviceId: string) => waitTravels(wait, (botId) => deviceBots.botsElsewhere().find((bot) => bot.id === botId)?.owner === deviceId); const enginesReady = async (deviceId: string) => new Set((await enginesOn(deviceLink, deviceId)).filter((engine) => engine.connected).map((engine) => engine.id)); const leftBehind = (bot: BotRecord, deviceId: string, joinsMainBot?: boolean) => staysBehind({ dataDir: DATA_DIR, waits: () => botWaits.all(), waitTravels: waitGoesTo, webhooks: (id) => webhooks.list().filter((hook) => hook.botId === id), goalRoutines: (id) => routines!.listRoutines().filter((routine) => routine.botId === id && routine.target === "room-goal"), jobs: (id) => jobs.supervisor.list(id).filter((job) => job.state === "running").map((job) => job.label), messengers: (id) => messengerHost.connected(id), botApi: (id) => botApi.manager.enabled(id), toolServers: () => cfg.mcpServers ?? {}, commands: (id) => commandAllowlist.list(id).map((rule) => rule.command), enginesReady, heldTurns: limitHold.waitingOf, laterRuns: (id) => routines!.queuedRuns(id).startLater, browserSession: (one) => currentBrowserSession(one.id, one.browserProfile), skills: (one) => [...new Set([...listSkills(one.id).map((skill) => skill.name), ...(one.assignedSkills ?? []), ...(one.playbooks ?? []).map((playbook) => playbook.name)])], hasTasks: (id) => exportBotLedger(id) !== null, spendingCap: (id) => spend.caps().bots[id] ?? null }, bot, deviceId, joinsMainBot); const deviceMoves = createDeviceMoves({ link: deviceLink, store, closeFiles: closeBotFiles, stopUsing: stopUsingBot, joined: (botId, main) => leaveToHomesMainBot({ store, waits: botWaits, waitTravels: waitGoesTo, keepUnder: remoteThreads.keepUnder, handOver: async (from, to) => { designs.handOverCards(from, to); await vault.handOverBot(from, to); } }, botId, main), tell: (botId, text) => tellInChat(botId, undefined, text), notify: (bot, text) => notify(buildNoticeNotification(bot, bot.threadId, text)), movedOut, routines: () => routines, webhooks: () => webhooks, parcels: createParcels({ dataDir: DATA_DIR, skillReview, skillCurator, deviceId: ENVIRONMENT_ID, store, routines: () => routines, waits: () => botWaits, waitTravels: waitGoesTo, heldTurns: limitHold, enginesReady, spend, routineGuard, threadComputers: () => computers.threadComputers }), staysBehind: leftBehind, busy: (id) => botHasActiveTurn(id) || Boolean(routines?.activeRunForBot(id)) || Boolean(routines?.queuedRuns(id).startSoon) || jobs.tellsWaiting(id) || movingBots.changing(id) || memoryUpkeep.writing(id) || skillReview.writing(id) || setupSuggestions.writing(id) || oneOnOneGoals.runs(id) || store.tasks(id).some(({ threadId }) => hasQueuedSteeredMessages(id, threadId) || resultWakes.waiting(threadId) || cutOffContinue.carryOnPending(threadId) || turnSends.owesResume(threadId) || coordinator.awaitingTeammateThreads().has(threadId)), sessions, loopbackUrl: `http://127.0.0.1:${PORT}`, dataDir: DATA_DIR, autoChoice: (id) => computers.autoChoice(id), keepAutoChoice: (id, choice) => computers.keepAutoChoice(id, choice) }); leavingBots = deviceMoves.leaving; const homePlan = createHomePlan({ link: deviceLink, bots: () => store.bots, staysBehind: leftBehind, approvedFor: (id) => (home?.home() === id ? home.approval().lists : {}), index: () => deviceBots.index }); ROUTES.push(deviceLink.routes, deviceMoves.routes, homePlan.routes); const runsHere = botRunsHere(store, deviceLink.id); const botsHere = () => store.bots.filter((bot) => runsHere(bot.id)); const deviceBots = startDeviceBots({ movingRefusal: movingBots.refusalFor, link: deviceLink, port: PORT, ownerToken: () => desktopMutationToken, personToken: linkPersonToken, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED), broadcast, here: runsHere, store, chosenHome: () => home?.home() ?? null,
   hostedHere: { botOf: (threadId) => remoteThreads.hostedFor(threadId), hosts: (botId) => remoteThreads.hosts(botId), threads: () => remoteThreads.hostedBots().flatMap((bot) => (wireBot(bot).tasks ?? []).filter((task) => remoteThreads.hostedFor(task.threadId)).map((task) => ({ botId: bot.id, task }))) }, localBot: (id) => { const bot = store.bot(id); return bot ? wireBot(bot) : null; }, movedOut,
-  automations: { queues: publicBotQueuedMessages, ids: (kind) => (kind === "routine" ? routines?.listRoutines() ?? [] : kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, mcp: (bot) => signedInMcp(connections.engineMcp(bot), mcpOAuth), sourceApprovalMode, openThread: (botId, threadId, text, origin, asker) => startOrQueueOpenedThread(botId, threadId, text, true, origin, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: threadWorkUnder, awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, openedOn: (botId, threadId) => handedAway(botId).find(({ node }) => node.threadId === threadId)?.away.owner, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
+  automations: { queues: publicBotQueuedMessages, ids: (kind) => (kind === "routine" ? routines?.listRoutines() ?? [] : kind === "run" ? routines?.listRuns() ?? [] : kind === "wait" ? botWaits.all().filter((wait) => !wait.ending) : webhooks.list()).map((one) => one.id) } }); ROUTES.unshift(deviceBots.routes); shapeFrame = deviceBots.shapeFrame; const remoteThreads = createRemoteThreads({ dataDir: DATA_DIR, link: deviceLink, store, movedOut, indexedTitle: (threadId) => deviceBots.index.lastRead()?.threads.find((row) => row.id === threadId)?.title, skills: skillsHost, mcp: (bot) => signedInMcp(connections.engineMcp(bot), mcpOAuth), sourceApprovalMode, openThread: (botId, threadId, text, origin, asker, passedOn) => startOrQueueOpenedThread(botId, threadId, text, true, origin, passedOn, () => {}, asker), checkModel: (raw) => checkedModelSelection(raw, undefined, true), threadDepth: (threadId) => threadDepthHere(threadId), engines: deviceEngines, engineContext: selectionContext, threadBusy: hasTurnToFinish, workUnder: threadWorkUnder, awaitingAnswer: (threadId) => coordinator.awaitingAnswer(threadId), drainQueue: drainQueuedSends, workers: { ...workerThreadHost.workers, openedOn: (botId, threadId) => handedAway(botId).find(({ node }) => node.threadId === threadId)?.away.owner, messaged: (threadId) => trackedTasks.messaged(threadId), stopped: (threadId) => trackedTasks.stopped(threadId), stopJobs: (botId, threadIds) => stopThreadJobs(botId, threadIds) }, results: resultWakes }); designs.serveOtherDevices(); ROUTES.push(remoteThreads.routes, deviceEngineRoutes({ engines: deviceEngines, context: selectionContext }));
 ROUTES.push(startScreens({ link: deviceLink, app: desktopApp, person: (auth) => madeByPerson(auth, DESKTOP_MANAGED) }));
 const threadDepthHere = (threadId: string) => threadDepth(threadId, (id) => { const owner = store.botByThread(id); const task = owner && store.taskByThread(owner.id, id); return task?.parent?.threadId ?? task?.openedBy?.threadId; }, remoteThreads.hostedDepth);
 const threadResults = createThreadResults({ store, busy: hasTurnToFinish, workUnder: threadWorkUnder, awaitsAnswerOrHandOff: (threadId) => coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId), deliver: (bot, task, parentThreadId, { ok, result }, accepted, origin) => {
@@ -9955,7 +9959,7 @@ const threadResults = createThreadResults({ store, busy: hasTurnToFinish, workUn
 } });
 const teammates = createTeammates({ dataDir: DATA_DIR, link: deviceLink, rows: deviceBots.botsElsewhere, store,
   answered: (nodeId, answer, deviceId) => { const node = coordinator.node(nodeId); return node?.status === "waiting" && teammateAway(node.botId)?.owner === deviceId && coordinator.answerNode(nodeId, answer); },
-  start: (botId, threadId, text, origin, asker, queued) => startOrQueueOpenedThread(botId, threadId, text, false, origin, queued, asker, true), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
+  start: (botId, threadId, text, origin, asker, queued, passedOn) => startOrQueueOpenedThread(botId, threadId, text, false, origin, passedOn, queued, asker, true), stop: (botId, threadId) => stopThreadForPerson(botId, threadId),
   waitsInLine: isChatFollowupPending, unqueue: (botId, threadId, queueId) => cancelSteeredMessage(botId, queueId, threadId), requestOf: (threadId) => directRequestOwners.get(threadId)?.messageId,
   canStart: canAdmitDirectTurn, busy: (botId, threadId) => threadBusy(botId, threadId) || turnSends.owesResume(threadId), threadState: workerThreadHost.workers.state, unsettled: (botId, threadId) => hasTurnToFinish(botId, threadId) || turnSends.owesResume(threadId) || queuedThreadPosition(botId, threadId) !== null || hasQueuedSteeredMessages(botId, threadId) || coordinator.awaitingAnswer(threadId) || coordinator.awaitingTeammateThreads().has(threadId) || coordinator.outstandingFor(threadId).length > 0 });
 setInterval(() => retireDuskBotOffHome({ store, self: deviceLink.id, chosenHome: () => home?.home() ?? null, index: deviceBots.index, moveTo: deviceMoves.moveDuskTo, approval: () => home!.approval(), holdsForHome: () => home?.holdsForHome() ?? true }), 2_000).unref();
@@ -11417,6 +11421,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const mode: NonNullable<HandoffOptions["mode"]> = call.consult ? "consult" : call.reply === "none" ? "notify" : "work";
         const reply: NonNullable<HandoffOptions["reply"]> = call.reply === "none" ? "none" : EXTERNAL ? "poll" : "resume";
         const returns = reply === "none" ? "nothing comes back from it" : reply === "poll" ? "read its result with assignment_status" : "its end wakes you";
+        const passedOn = mode === "consult" ? undefined : passOn(turnOrigin(internalCapability), store.activePath(address.threadId), address.threadId);
         const receipts: PeerDeliveryReceipt[] = [], waitingThreads = new Set<string>(), startable: number[] = [];
         for (let hop = coordinator.node(internalCapability.handoffId ?? generation); hop; hop = hop.parentId ? coordinator.node(hop.parentId) : undefined) waitingThreads.add(hop.threadId);
         const refused: string[] = [];
@@ -11427,13 +11432,13 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
             const away = teammateAway(target.botId);
             if (away) {
               const relayed = EXTERNAL || (!call.answers && (fresh || mode === "consult")) ? undefined : await questionRouting.relay({ sender: internalSender, senderThreadId: address.threadId,
-                senderNode: coordinator.node(internalCapability.handoffId ?? generation), target: away, message: call.message, ...(call.answers ? { answers: call.answers } : {}),
+                senderNode: coordinator.node(internalCapability.handoffId ?? generation), target: away, message: call.message, passedOn: passOnToFollowUp(turnOrigin(internalCapability), store.activePath(address.threadId), address.threadId), ...(call.answers ? { answers: call.answers } : {}),
                 ...(call.thread !== "standing" ? { threadId: call.thread } : {}), ...(internalCapability.delegatedThisTurn ? { sentThisTurn: internalCapability.delegatedThisTurn } : {}) });
               if (relayed) { if (relayed.outcome === "failed") refused.push(relayed.detail); receipts.push(relayed); continue; }
               const opened = await teammates.open(away, internalSender, address.threadId, call.thread, call.title, mode === "notify");
               requireActiveInternalCapability();
               const node = coordinator.enqueue(address, generation, internalCapability.handoffId, { botId: away.id, threadId: opened.threadId }, call.message, {
-                mode, reply, thread: fresh ? "new" : "standing", approvalGranted, rework: call.rework, ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}), ...(call.expecting ? { expecting: true } : {}),
+                mode, reply, thread: fresh ? "new" : "standing", approvalGranted, rework: call.rework, passedOn, ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}), ...(call.expecting ? { expecting: true } : {}),
               });
               receipts.push(peerDeliveryReceipt({ botId: away.id, botName: away.name, outcome: opened.thread === "idle" ? "started" : "queued", requestId: node.id, threadId: node.threadId,
                 detail: `sent to "${opened.title}" on ${away.device}; ${awayStart(away.name, opened.thread)}, and ${returns}` }));
@@ -11454,7 +11459,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
             const continued = home ?? (fresh || isolatedFrom ? undefined : workThreadFor(store, { botId: target.botId, botName: recipient.name, fromBotId: internalSender.id, fromThreadId: address.threadId, thread: call.thread, notice: mode === "notify",
               answering: coordinator.answersTo(internalCapability.handoffId ?? generation), also: () => true, reach: (task) => outsideLineage.mayReach(address.threadId, task.threadId) }));
             const relayed = EXTERNAL || (!call.answers && (fresh || mode === "consult")) ? undefined : await questionRouting.relay({ sender: internalSender, senderThreadId: address.threadId,
-              senderNode: coordinator.node(internalCapability.handoffId ?? generation), target: recipient, message: call.message, ...(call.answers ? { answers: call.answers } : {}), ...(continued ? { threadId: continued.threadId } : {}),
+              senderNode: coordinator.node(internalCapability.handoffId ?? generation), target: recipient, message: call.message, passedOn: passOnToFollowUp(turnOrigin(internalCapability), store.activePath(address.threadId), address.threadId), ...(call.answers ? { answers: call.answers } : {}), ...(continued ? { threadId: continued.threadId } : {}),
               ...(internalCapability.delegatedThisTurn ? { sentThisTurn: internalCapability.delegatedThisTurn } : {}) });
             if (relayed) { if (relayed.outcome === "failed") refused.push(relayed.detail); receipts.push(relayed); continue; }
             const opened = { botId: internalSender.id, name: internalSender.name, threadId: address.threadId, at: Date.now() };
@@ -11468,7 +11473,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
             if (!home) delegatedLevel.apply(internalSender, internalCapability.threadId, internalCapability.handoffId ?? generation, recipient, target.threadId);
             outsideLineage.carry(address.threadId, target.threadId);
             const node = coordinator.enqueue(address, generation, internalCapability.handoffId, target, call.message, {
-              mode, reply, thread: fresh && !home ? "new" : "standing", approvalGranted, rework: call.rework,
+              mode, reply, thread: fresh && !home ? "new" : "standing", approvalGranted, rework: call.rework, passedOn,
               ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}), ...(call.expecting ? { expecting: true } : {}), ...(call.outputSchema ? { outputSchema: call.outputSchema } : {}),
             });
             usageTrace.link(node.id, node.parentId, { threadId: internalCapability.threadId, turnId: liveTurnByThread.get(internalCapability.threadId) ?? "" }); actingPeople.handOn(internalCapability, node);
@@ -11682,7 +11687,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
           // Mark the bot's own words, so a later turn never mistakes the request for the person's.
           const opening = `[Thread you opened yourself${sourceTitle ? ` from #${sourceTitle}` : ""}. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\n${message}`;
           const origin = withPerson(turnOrigin(internalCapability), actingPeople.requester(internalCapability.threadId, internalCapability.generation));
-          const worker = { kind: "thread" as const, botId: from.id, threadId: task.threadId }; const outcome = await startOrQueueOpenedThread(from.id, task.threadId, opening, isUnattended(from.id, fromThreadId), origin, (queuedId) => { Object.assign(worker, { queuedId }); });
+          const worker = { kind: "thread" as const, botId: from.id, threadId: task.threadId }; const outcome = await startOrQueueOpenedThread(from.id, task.threadId, opening, isUnattended(from.id, fromThreadId), origin, passOn(origin, store.activePath(fromThreadId), fromThreadId), (queuedId) => { Object.assign(worker, { queuedId }); });
           const taskId = !tracks ? undefined : tracked?.key ?? (() => { const created = createTrackedTasks(trackedTaskContext(from, fromThreadId), [{ title: task.title }]); return created.ok ? created.tasks[0]!.key : undefined; })();
           if (outcome.state !== "failed") { turnWorkers.started(fromThreadId, internalCapability.generation, worker); threadResults.opened(from.id, task.threadId, origin); if (taskId) trackedTasks.launched(from.id, taskId, task.threadId); }
           return json(res, 201, {

@@ -32,6 +32,7 @@ interface QueueEntry {
     unattended?: boolean;
     peerAsk?: Message["peerAsk"];
     runsAlone?: true;
+    passedOn?: Message["passedOn"];
     origin?: WorkOrigin;
     sender?: ResolvedSender;
     trigger?: UsageTrigger;
@@ -120,7 +121,7 @@ export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: "call"; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relay?: Message["relay"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
+  options: { prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; runsAlone?: true; passedOn?: Message["passedOn"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: "call"; reaction?: string; fromApp?: Message["fromApp"]; pointed?: Message["pointed"]; refs?: Message["refs"]; relay?: Message["relay"]; relayed?: boolean; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[] } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
@@ -136,6 +137,7 @@ export function queueSteeredMessage(
     unattended: options.unattended,
     peerAsk: options.peerAsk,
     ...(options.runsAlone ? { runsAlone: true as const } : {}),
+    ...(options.passedOn ? { passedOn: options.passedOn } : {}),
     ...(options.origin ? { origin: options.origin } : {}),
     sender: options.sender,
     trigger: options.trigger,
@@ -235,6 +237,7 @@ export function drainSteeredMessages(
           ...(item.dataContext ? { dataContext: item.dataContext } : {}),
           queueId: item.messageId,
           peerAsk: item.peerAsk,
+          ...(item.passedOn ? { passedOn: item.passedOn } : {}),
           sender: item.sender,
           ...spokenLineFields(item.via, item.callId),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),

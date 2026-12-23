@@ -1,5 +1,6 @@
 // The job runtime's public types: one record for every hand-off between bots, one lifecycle, one wake lane.
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
+import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
 import type { OutputSchema } from "./output.ts";
 
 /** Where the work ultimately started. Immutable down the whole tree. */
@@ -93,6 +94,7 @@ export interface Assignment {
   reply: Reply;
   /** The request, harness-stored (at most 12 000 characters). */
   brief: string;
+  passedOn?: PassedOnMessage[];
   /** The requester's own completion criterion, if it gave one. */
   doneWhen?: string;
   expecting?: boolean;
@@ -196,6 +198,7 @@ export interface EnqueueRequest {
   mode?: Mode;
   reply?: Reply;
   brief: string;
+  passedOn?: PassedOnMessage[];
   doneWhen?: string;
   expecting?: boolean;
   outputSchema?: OutputSchema;

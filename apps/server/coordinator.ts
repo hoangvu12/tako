@@ -1,4 +1,5 @@
 import { RuntimeCoordinator } from "./runtime-coordinator.ts";
+import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import type { OutputSchema } from "./runtime/output.ts";
@@ -47,6 +48,7 @@ export interface HandoffView {
   lastProgressAt?: number;
   approvalGranted: boolean;
   origin?: WorkOrigin;
+  passedOn?: PassedOnMessage[];
   restarts: number;
   restart?: "rerun" | "cut" | "teammates";
   /** work: do it; consult: answer, act on nothing; notify: one-way. */
@@ -103,6 +105,7 @@ export interface HandoffOptions {
   thread?: "standing" | "new";
   approvalGranted?: boolean;
   rework?: boolean;
+  passedOn?: PassedOnMessage[];
   doneWhen?: string;
   expecting?: boolean;
   outputSchema?: OutputSchema;

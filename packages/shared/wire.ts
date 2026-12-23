@@ -623,6 +623,9 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
   doneWhen?: string;
+  /** Set on every line that hands work to this conversation: what the person wrote, word for word, in the chat the work
+   * comes from. Empty when no person asked for it. `text` holds only the bot's brief. Never an approval. */
+  passedOn?: PassedOnMessage[];
   /** Set on the user-role line another bot delivered into this bot's own
    * conversation (coordinate_bots, start_thread). `incident`: kept on older
    * lines, a failure notice an earlier version gave a Chief about the thread
@@ -656,6 +659,12 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   queued?: boolean;
   /** steer-queue entry this drained user line came from. */
   queueId?: string;
+}
+
+export interface PassedOnMessage {
+  id: string;
+  at: number;
+  text: string;
 }
 
 export const movesThreadToTop = (message: Pick<WireMessage, "role" | "kind" | "peerAsk" | "turnId" | "turnTerminal">): boolean =>

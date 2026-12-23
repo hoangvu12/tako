@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { newSinceLastHandOver, passedOnSchema, passOnToFollowUp } from "../passed-on.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { queueSteeredMessage } from "../steer-queue.ts";
@@ -21,6 +22,7 @@ export const threadMessage = linkRoute("thread-message",
     siblingOf: z.string().min(1).optional(),
     text: z.string().trim().min(1).max(100_000),
     origin: workOriginSchema,
+    passedOn: passedOnSchema.optional(),
   }),
   z.object({ label: z.string(), device: z.string(), running: z.boolean() }));
 
@@ -34,7 +36,7 @@ const notFamily = (threadId: string) =>
 
 export interface ThreadMessagesDeps {
   link: DeviceLink;
-  store: Pick<Store, "bot" | "taskByThread" | "appendMessage">;
+  store: Pick<Store, "bot" | "taskByThread" | "activePath" | "appendMessage">;
   families: ThreadFamilies;
   threadBusy(botId: string, threadId: string): boolean;
   drainQueue(): void;
@@ -55,6 +57,7 @@ export function createThreadMessages({ link, store, families, threadBusy, drainQ
     queueSteeredMessage(botId, threadId, text, {
       peerAsk: { botId: from.botId, name: from.botName },
       origin: input.origin,
+      ...(relation !== "child" && input.passedOn ? { passedOn: newSinceLastHandOver(store.activePath(threadId), input.passedOn) } : {}),
       prompt: `${text}\n\n(This comes from another thread of the same work, not the person's words. To answer it, call message_thread with thread id ${from.threadId}.)`,
     });
     drainQueue();
@@ -83,7 +86,7 @@ export function createThreadMessages({ link, store, families, threadBusy, drainQ
     try {
       sent = await link.call(deviceId, threadMessage, {
         from: { botId: from.id, botName: from.name, threadId: fromThreadId, label: label(from.id, fromThreadId), device: link.name },
-        toThreadId, text, origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin,
+        toThreadId, text, passedOn: passOnToFollowUp(origin, store.activePath(fromThreadId), fromThreadId), origin: origin.kind === "user" ? { kind: "user", request: origin.request } : origin,
       });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;

@@ -7,6 +7,7 @@ import { rollbackKeeping } from "../sqlite-rollback.ts";
 import { ensureRoom } from "../disk-room.ts";
 
 import { APPROVAL_MODES } from "../../../packages/shared/approval-mode.ts";
+import { passedOnSchema } from "../passed-on.ts";
 import { TERMINAL, type Assignment, type AssignmentEvent, type EventKind, type InboxItem, type Owner } from "./types.ts";
 
 const assignmentSchema = z.object({
@@ -38,6 +39,7 @@ const assignmentSchema = z.object({
   mode: z.enum(["work", "consult", "notify"]),
   reply: z.enum(["resume", "poll", "none"]),
   brief: z.string(),
+  passedOn: passedOnSchema.optional(),
   doneWhen: z.string().optional(),
   expecting: z.boolean().optional(),
   outputSchema: z.record(z.string(), z.unknown()).optional(),

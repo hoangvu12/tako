@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { APPROVAL_MODES } from "../../../packages/shared/approval-mode.ts";
+import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema } from "../peer-provenance.ts";
 import { linkRoute } from "../device-link/route.ts";
 
@@ -21,6 +22,7 @@ export const startRemoteThread = linkRoute("remote-thread-start",
     modelSelection,
     engineNamed: z.boolean().default(true),
     origin: workOriginSchema,
+    passedOn: passedOnSchema.optional(),
     botId: z.string().min(1),
     ownerDeviceId: z.string().min(1).optional(),
     botName: z.string(),

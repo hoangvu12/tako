@@ -197,7 +197,7 @@ export class Runtime {
     const node: Assignment = {
       id: randomUUID(), rootId: parent ? parent.rootId : "", ...(parent ? { parentId: parent.id } : {}), depth: parent ? parent.depth + 1 : 0,
       origin: root ? root.origin : req.origin, requester: req.requester, assignee: target, mode,
-      reply: req.reply ?? (mode === "notify" ? "none" : "resume"), brief, ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
+      reply: req.reply ?? (mode === "notify" ? "none" : "resume"), brief, ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
       status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
       rework: Boolean(req.rework), ...(req.approved !== undefined ? { approved: req.approved } : {}),

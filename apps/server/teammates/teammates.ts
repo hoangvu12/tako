@@ -13,6 +13,7 @@ import type { BotRow } from "../home-index/rows.ts";
 import { openQuestion } from "../host/ask-cards.ts";
 import { workThreadFor } from "../host/work-thread.ts";
 import { reachRefusal, type RosterMember } from "../peer-roster.ts";
+import { passedOnSchema } from "../passed-on.ts";
 import { workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { lastOutcome } from "../remote-threads/remote-threads.ts";
 import { queuedThreadPosition } from "../steer-queue.ts";
@@ -36,7 +37,7 @@ export const teammateOpen = linkRoute("teammate-open",
   z.object({ botId: z.string().min(1), from: asker, thread: z.string().min(1), title: z.string().optional(), notice: z.boolean() }),
   z.object({ threadId: z.string(), title: z.string(), level: z.enum(APPROVAL_MODES), thread: z.enum(REMOTE_THREAD).optional() }));
 export const teammateRun = linkRoute("teammate-run",
-  z.object({ nodeId: z.string().min(1), botId: z.string().min(1), threadId: z.string().min(1), from: asker, text: z.string().min(1), answer: z.string().optional(), origin: workOriginSchema, carried: carried.optional() }),
+  z.object({ nodeId: z.string().min(1), botId: z.string().min(1), threadId: z.string().min(1), from: asker, text: z.string().min(1), answer: z.string().optional(), origin: workOriginSchema, passedOn: passedOnSchema.optional(), carried: carried.optional() }),
   z.object({}));
 const step = z.object({ step: z.string(), at: z.number() });
 export const teammateState = linkRoute("teammate-state",
@@ -80,7 +81,7 @@ export interface TeammatesDeps {
   link: DeviceLink;
   rows(): BotRow[];
   store: Pick<Store, "bots" | "ownBot" | "tasks" | "taskByThread" | "createTask" | "workThread" | "activePath" | "messagesFor" | "patchMessage" | "onChange" | "setTaskClosedBy">;
-  start(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }, queued: (queueId: string) => void): Promise<Opened>;
+  start(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }, queued: (queueId: string) => void, passedOn: Message["passedOn"]): Promise<Opened>;
   waitsInLine(queueId: string): boolean;
   unqueue(botId: string, threadId: string, queueId: string): boolean;
   requestOf(threadId: string): string | undefined;
@@ -143,9 +144,9 @@ export function createTeammates(deps: TeammatesDeps) {
     return `${at ? `${lastSeen(isoSecond(at), Date.now(), "last heard")}; ` : ""}${why}`;
   };
 
-  async function run(to: Teammate, node: { id: string; threadId: string; answer?: string }, from: BotRecord, fromThreadId: string, brief: string, origin: WorkOrigin, signal: AbortSignal): Promise<{ ok: boolean; text: string; hostError?: boolean }> {
+  async function run(to: Teammate, node: Pick<HandoffView, "id" | "threadId" | "answer" | "passedOn">, from: BotRecord, fromThreadId: string, brief: string, origin: WorkOrigin, signal: AbortSignal): Promise<{ ok: boolean; text: string; hostError?: boolean }> {
     try {
-      await link.call(to.owner, teammateRun, { nodeId: node.id, botId: to.id, threadId: node.threadId, from: askerOf(from, fromThreadId), text: brief, ...(node.answer !== undefined ? { answer: node.answer } : {}), origin, carried: NOTHING_CARRIED });
+      await link.call(to.owner, teammateRun, { nodeId: node.id, botId: to.id, threadId: node.threadId, from: askerOf(from, fromThreadId), text: brief, ...(node.answer !== undefined ? { answer: node.answer } : {}), origin, passedOn: node.passedOn, carried: NOTHING_CARRIED });
       answered(node.id);
     } catch (error) {
       return { ok: false, text: failure(to, error).message, hostError: true };
@@ -245,7 +246,7 @@ export function createTeammates(deps: TeammatesDeps) {
     runs.set(record.nodeId, record);
     const asked = input.answer === undefined ? undefined : openQuestion(store.messagesFor(input.threadId));
     if (asked?.card) store.patchMessage(input.threadId, asked.id, { card: { ...asked.card, answered: "answer", answeredText: input.answer, answeredBy: { kind: "bot", name: input.from.name } } });
-    const started = await deps.start(target.id, input.threadId, input.text, input.origin, { botId: input.from.botId, name: input.from.name }, (queueId) => { record.queued = queueId; });
+    const started = await deps.start(target.id, input.threadId, input.text, input.origin, { botId: input.from.botId, name: input.from.name }, (queueId) => { record.queued = queueId; }, input.passedOn);
     if (started.state === "failed") record.done = { ok: false, result: started.error, hostError: true };
     save();
     return {};

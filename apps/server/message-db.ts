@@ -199,6 +199,7 @@ export interface FollowupPayload {
   unattended?: boolean;
   peerAsk?: Message["peerAsk"];
   runsAlone?: true;
+  passedOn?: Message["passedOn"];
   mode?: "chat" | "goal";
   via?: "api" | "call";
   callId?: string;

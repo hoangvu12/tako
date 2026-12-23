@@ -83,6 +83,7 @@ export function view(a: Assignment): HandoffView {
   if (a.startedAt !== undefined) node.startedAt = a.startedAt;
   const origin = legacyOrigin(a.origin);
   if (origin) node.origin = origin;
+  if (a.passedOn !== undefined) node.passedOn = a.passedOn;
   if (a.restart !== undefined) node.restart = a.restart;
   return node;
 }
@@ -209,6 +210,7 @@ export class RuntimeCoordinator implements Coordinator {
       requester,
       assignee: { botId: target.botId, destination: { kind: thread === "standing" ? "standing_thread" : "work_thread", threadId: target.threadId } },
       mode, reply, brief: text, rework,
+      ...(options.passedOn ? { passedOn: options.passedOn } : {}),
       ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}),
       ...(options.expecting ? { expecting: true } : {}),
       ...(options.outputSchema ? { outputSchema: options.outputSchema } : {}),

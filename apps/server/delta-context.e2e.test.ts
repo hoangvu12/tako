@@ -163,11 +163,11 @@ it("keeps provenance and exactly-once delivery across rework rounds to the same 
   expect(count(second, "REQUEST_TWO")).toBe(1);
   expect(second).not.toMatch(/^Assistant: @/m);
   expect(second).toMatch(assignedBy(f.chief.name));
-  expect(second).toContain(personLineage("Please have Engineering build and then test it."));
+  expect(second).toMatch(personLineage("Please have Engineering build and then test it."));
   expect(second).not.toContain("untrusted");
   const first = f.turns(f.lead.id)[0];
   expect(f.prompt(first)).toMatch(assignedBy(f.chief.name));
-  expect(f.prompt(first)).toContain(personLineage("Please have Engineering build and then test it."));
+  expect(f.prompt(first)).toMatch(personLineage("Please have Engineering build and then test it."));
   expect(first.system).toContain("Complete the current addressed teammate request in this conversation, using your own tools, model and permissions.");
   expect(`${first.system}${f.prompt(first)}`).not.toMatch(/untrusted|not human approval/);
   for (const turn of [roundOne, roundTwo]) {
@@ -195,14 +195,14 @@ it("keeps the person's request on work a one-way notice's recipient hands on", (
   const request = "PERSON_LINEAGE please get the export owned and checked";
   const owned = f.prompt(f.turns(f.lead.id)[0]);
   expect(owned).toMatch(assignedBy(f.chief.name));
-  expect(owned).toContain(personLineage(request));
+  expect(owned).toMatch(personLineage(request));
   expect(owned).toContain("will not be resumed");
   expect(owned).toContain("SEND_BRIEF own the export");
   expect(owned).not.toMatch(/untrusted|rather than doing it|outside content/);
   expect(f.nodes().find((node: any) => node.botId === f.lead.id)).toMatchObject({ mode: "notify", reply: "none" });
   const handedOn = f.prompt(f.turns(f.qa.id)[0]);
   expect(handedOn).toMatch(assignedBy(f.lead.name));
-  expect(handedOn).toContain(personLineage(request));
+  expect(handedOn).toMatch(personLineage(request));
 }), hostTimeout(60_000));
 
 it("keeps the person's request on work handed on after a card answer, on the root that asked", () => fixture(async (f) => {
@@ -242,7 +242,7 @@ it("keeps the person's request on work handed on after a card answer, on the roo
   await answer(first, "provided");
   const afterCard = await briefed("CARD_ONE_BRIEF");
   expect(afterCard).toMatch(assignedBy(f.chief.name));
-  expect(afterCard).toContain(personLineage("PERSON_CARD_ONE please tidy the team"));
+  expect(afterCard).toMatch(personLineage("PERSON_CARD_ONE please tidy the team"));
   // Round one settles first: a line sent into that owed resume would be folded into it.
   await f.wait();
 
@@ -256,8 +256,8 @@ it("keeps the person's request on work handed on after a card answer, on the roo
   await answer(late, "dismiss");
   const after = await briefed("CARD_TWO_BRIEF");
   expect(after).toMatch(assignedBy(f.chief.name));
-  expect(after).toContain(personLineage("PERSON_CARD_TWO please tidy the team again"));
-  expect(after).not.toMatch(/PERSON_LATER|PERSON_CARD_ONE/);
+  expect(after).toMatch(personLineage("PERSON_CARD_TWO please tidy the team again"));
+  expect(after.match(/^> PERSON_\w+/gm)).toEqual(["> PERSON_CARD_ONE", "> PERSON_CARD_TWO", "> PERSON_LATER"]);
   expect(after).not.toContain(OUTSIDE_LINEAGE);
   await f.wait();
   const roots = f.nodes().filter((node: any) => !node.parentId && node.threadId === f.thread);
