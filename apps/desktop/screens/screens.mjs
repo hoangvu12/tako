@@ -51,10 +51,7 @@ function createScreens({ prefs, log }) {
 
     const tell = (message) => page?.webContents.send("tell", message);
     const area = () => displays().find((display) => display.id === displayId);
-    const sayWho = () => {
-      bar?.say(controlled ? `${viewer} is controlling this screen` : `${viewer} is watching this screen`);
-      bar?.letClicksThrough(controlled);
-    };
+    const sayWho = () => bar?.say(`${viewer} is ${controlled ? "controlling" : "watching"} this screen`, { clicksGoThrough: controlled });
 
     function stopControl() {
       control?.stop();
