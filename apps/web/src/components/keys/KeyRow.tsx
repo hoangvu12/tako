@@ -34,7 +34,7 @@ export function KeyMarkIcon({ entry }: { entry: KeyEntry }) {
 export function KeyInput(input: ComponentProps<"input">) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="relative min-w-[min(100%,12rem)] flex-1">
+    <div className="relative min-w-[min(100%,10rem)] flex-1">
       <input data-key-input type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} {...input} className={cn(KEY_FIELD, "pr-9")} />
       <button
         type="button"
@@ -51,9 +51,9 @@ export function KeyInput(input: ComponentProps<"input">) {
 
 export type KeyStatus = { tone: "busy" | "ok" | "bad"; text: string } | null;
 
-export function KeyStatusChip({ status }: { status: KeyStatus }) {
+export function KeyStatusChip({ status, className }: { status: KeyStatus; className?: string }) {
   return (
-    <span aria-live="polite" className="flex min-h-5 shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary">
+    <span aria-live="polite" className={cn("flex min-h-5 shrink-0 items-center gap-1 text-[12px] leading-5 text-ink-secondary", className)}>
       {status?.tone === "busy" && <Loader2 size={12} aria-hidden="true" className="animate-spin" />}
       {status?.tone === "ok" && <Check size={13} aria-hidden="true" className="text-success" />}
       {status?.tone === "bad" && <CircleAlert size={13} aria-hidden="true" className="text-danger" />}
@@ -64,7 +64,7 @@ export function KeyStatusChip({ status }: { status: KeyStatus }) {
 
 export function MaskedKey({ saved, label }: { saved: SavedState; label: string }) {
   return (
-    <span data-key-masked className={cn(KEY_TEXT, "min-w-[min(100%,12rem)] select-none text-ink-secondary")}>
+    <span data-key-masked className={cn(KEY_TEXT, "min-w-[min(100%,10rem)] select-none text-ink-secondary")}>
       <span aria-hidden="true">{MASK}{saved.last4 ?? ""}</span>
       <span className="sr-only">{saved.last4 ? t("keys.row.endsIn", { label, last4: saved.last4 }) : t("keys.row.savedKey", { label })}</span>
     </span>
@@ -418,7 +418,7 @@ export function KeyRow({
         data-autofocus={compact ? "" : undefined}
         id={compact ? `${titleId}-field` : undefined}
       />
-      {!compact && <span className="flex shrink-0 items-center gap-2">
+      {!compact && <span className="ms-auto flex shrink-0 items-center gap-2">
         <button type="button" data-key-save className="ui-button ui-button-primary" disabled={!draft.trim() || busy !== null} onClick={() => void save(draft)}>
           {t("common.save")}
         </button>
@@ -430,7 +430,7 @@ export function KeyRow({
   const masked = (
     <div className="flex flex-wrap items-center gap-2">
       <MaskedKey saved={saved} label={label} />
-      <span className="flex shrink-0 items-center gap-2">
+      <span className="ms-auto flex shrink-0 items-center gap-2">
         <button ref={replaceRef} type="button" data-key-replace className="ui-button" disabled={busy !== null} onClick={startReplace}>{t("keys.row.replace")}</button>
         {!pointer && <button type="button" data-key-remove className="ui-button" disabled={busy !== null} onClick={() => void remove()}>{t("keys.row.remove")}</button>}
       </span>
@@ -624,7 +624,7 @@ export function KeyRow({
 
   return (
     <div {...attributes} className={cn(KEY_ROW, className)}>
-      {bare ? status && <KeyStatusChip status={status} /> : <RowHeading entry={row} status={status} titleId={titleId} purpose={!quiet} />}
+      {bare ? status && <KeyStatusChip status={status} className="gap-1.5 px-2.5" /> : <RowHeading entry={row} status={status} titleId={titleId} purpose={!quiet} />}
       <div className={cn("flex flex-col gap-1.5", !bare && "ps-[30px]")}>
         {fieldOrSaved}
         {messages}

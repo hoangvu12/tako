@@ -63,7 +63,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
 
   return (
     <div data-connection-key={instance.addedConnection?.key} role="group" aria-label={label} className={cn("flex flex-col gap-1.5", className)}>
-      {works && <KeyStatusChip status={{ tone: "ok", text: t("keys.connected") }} />}
+      {works && <KeyStatusChip status={{ tone: "ok", text: t("keys.connected") }} className="gap-1.5 px-2.5" />}
       {works && !replacing ? (
         <div className="flex flex-wrap items-center gap-2">
           <MaskedKey saved={{ configured: true }} label={label} />
@@ -96,7 +96,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
             placeholder={t("keys.row.newKey")}
             aria-label={label}
           />
-          <span className="flex shrink-0 items-center gap-2">
+          <span className="ms-auto flex shrink-0 items-center gap-2">
             <button type="button" data-key-save className="ui-button ui-button-primary" disabled={!draft.trim() || busy} onClick={() => void save(draft)}>
               <SteadyLabel words={[t("common.checking"), t("common.save")]}>{busy ? t("common.checking") : t("common.save")}</SteadyLabel>
             </button>

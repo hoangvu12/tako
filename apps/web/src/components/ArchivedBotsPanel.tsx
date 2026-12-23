@@ -147,7 +147,7 @@ export function ArchivedBotsPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [restoringAll, setRestoringAll] = useState(false);
   const [restoredIds, setRestoredIds] = useState<ReadonlySet<string>>(new Set());
-  const rows = useSteadyRows(bots, (bot) => bot.id, restoredIds);
+  const rows = useSteadyRows(bots, (bot) => bot.id, busyId ? new Set([...restoredIds, busyId]) : restoredIds);
   const [pendingDelete, setPendingDelete] = useState<Bot | "all" | null>(null);
   const [error, setError] = useState("");
   const deleting = bots.some((bot) => Boolean(state.deletingBots[bot.id]));
@@ -155,8 +155,8 @@ export function ArchivedBotsPanel({
   const locked = restoringAll || Boolean(busyId) || deleting || confirming;
 
   useEffect(() => {
-    if (bots.length === 0) onClose();
-  }, [bots.length, onClose]);
+    if (rows.length === 0) onClose();
+  }, [rows.length, onClose]);
 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -185,7 +185,6 @@ export function ArchivedBotsPanel({
       dispatch({ type: "botPatched", bot: response.bot });
       openBot(dispatch, response.bot);
       onDone(t("sidebar.archived.restored", { name: bot.name }));
-      if (bots.length === 1) onClose();
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {
@@ -255,7 +254,7 @@ export function ArchivedBotsPanel({
           </button>
           <header className="settings-pane-header max-sm:ps-8!">
             <h2 id="archived-bots-title" className="settings-pane-title">{t("sidebar.archived.title")}</h2>
-            <div className={cn("flex items-center gap-1", SIMPLE_BUTTONS)}>
+            <div className={cn("flex min-h-8 items-center gap-1", SIMPLE_BUTTONS)}>
               {bots.length > 1 && (
                 <button type="button" onClick={() => void restoreAll()} disabled={locked} className="ui-button">
                   <SteadyLabel words={[t("sidebar.archived.restoreAll")]}>{restoringAll ? <Loader2 size={12} aria-label={t("sidebar.archived.restoreAll")} className="animate-spin" /> : t("sidebar.archived.restoreAll")}</SteadyLabel>

@@ -7802,7 +7802,7 @@
   "mobile.settings.push.undeliverable.title": "The server can't send notifications",
   "mobile.settings.push.undeliverable.body": "This phone is linked, but its server has no way to send notifications yet. On the server, tako push says why.",
   "mobile.settings.push.test.sending": "Sending…",
-  "mobile.settings.push.test.sent": "Sent. It should show in a few seconds.",
+  "mobile.settings.push.test.sent": "Sent",
   "mobile.settings.push.test.not-registered": "The server doesn't have this phone's notification token yet. Close and reopen Takodachi, then try again.",
   "mobile.settings.push.test.not-paired": "This phone isn't fully linked, so it can't get notifications.",
   "mobile.settings.push.test.undeliverable": "The server has no way to send to this phone yet. Its owner can check with tako push.",

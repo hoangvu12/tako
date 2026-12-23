@@ -584,7 +584,7 @@ function GrokKeyInstead({ className, unframed, rows }: { className?: string; unf
   return (
     <SetupFrame data-engine-setup-key-instead="" rows={rows} unframed={unframed} className={className}>
       <SetupHead rows={rows} icon={KeyRound} description={t("engineSetup.grok.notInstalled")} />
-      {!remote && <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-mx-2.5")} />}
+      {!remote && <KeyRow id="xai" bare className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
     </SetupFrame>
   );
 }
@@ -608,9 +608,9 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
       {!inline && isApiKeyEngine(instance) && needsSignIn(instance) && (
         <p role="alert" className="mt-2 text-[12px] leading-relaxed text-danger">{t("engineSetup.apiKey.rejected")}</p>
       )}
-      {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-mx-2.5")}><OpenAiCompatUrl /></div>}
-      {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-mx-2.5")} />}
-      {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-mx-2.5")} />}
+      {inline === "openaiCompat" && <div className={cn("mt-3", rows && "-ms-2.5")}><OpenAiCompatUrl /></div>}
+      {inline && <KeyRow id={inline} bare rejected={isApiKeyEngine(instance) && needsSignIn(instance)} className={cn("mt-2 px-0 pb-0", rows && "-ms-2.5")} />}
+      {added && <ConnectionKey key={instance.instanceId} instance={instance} className={cn("mt-2", rows && "-ms-2.5")} />}
       {!inline && !added && !configured && !remote && (
         <button
           type="button"

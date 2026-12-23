@@ -252,6 +252,7 @@
   transform: translateX(-50%);
 }
 [dir="rtl"] .ui-toast { transform: translateX(50%); }
+[data-mobile-app]:where([data-skin="grok-dark"]) .ui-toast { background: color-mix(in srgb, var(--color-ink) 16%, var(--color-menu)); }
 /* its close: 18px at 5px corners, 70% ink, full on hover over a currentColor/16 fill; a thumb gets 34px of it */
 .ui-toast-close {
   position: relative;

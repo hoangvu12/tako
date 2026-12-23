@@ -4448,7 +4448,7 @@
   "mobile.settings.push.undeliverable.title": "伺服器無法傳送通知",
   "mobile.settings.push.undeliverable.body": "這支手機已連結，但其伺服器暫時無法傳送通知。在伺服器上執行 tako push 可查看原因。",
   "mobile.settings.push.test.sending": "正在傳送…",
-  "mobile.settings.push.test.sent": "已傳送，幾秒內應會顯示。",
+  "mobile.settings.push.test.sent": "已傳送",
   "mobile.settings.push.test.not-registered": "伺服器還沒有這支手機的通知權杖。請關閉並重新開啟 Takodachi，然後重試。",
   "mobile.settings.push.test.not-paired": "這支手機尚未完全連結，因此無法收到通知。",
   "mobile.settings.push.test.undeliverable": "伺服器暫時無法傳送通知到這支手機。伺服器擁有者可以用 tako push 檢查。",
