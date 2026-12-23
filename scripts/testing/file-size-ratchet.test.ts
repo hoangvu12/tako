@@ -33,7 +33,7 @@ const LINES: Record<string, number> = {
   // Raised again on 2026-11-16 to get the main gate green for release 0.2.13 while agents are still editing these
   // files: the numbers in this block are the sizes then plus a small margin, and the four files below joined the list
   // (browser-live, the viewers core, message-db and setup-import arrived over 1,000 lines). Same rules: never grow.
-  "apps/server/index.ts": 12748,
+  "apps/server/index.ts": 12747,
   "apps/desktop/main.mjs": 2653,
   "apps/web/src/state/store.tsx": 3028,
   "apps/server/drivers/codex.ts": 1805,
