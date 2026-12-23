@@ -34,7 +34,6 @@ const CLOSED = {
 
 function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean): string {
   if (!pictureShows) return t("deviceScreen.starting");
-  if (state.refused) return t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name });
   if (state.control === "yes") return t("deviceScreen.controlling", { name });
   if (state.controlLost === "person") return t("deviceScreen.personThere", { name });
   if (state.controlLost === "failed") return t("deviceScreen.controlFailed");
@@ -125,6 +124,11 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
             onLoadedData={() => setPlaying(state.stream)}
             onPointerDown={() => { if (state.control === "no" && pictureShows) screen.control(true); }}
             className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
+        )}
+        {pictureShows && state.refused && (
+          <p role="status" className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">
+            {t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name: device.name })}
+          </p>
         )}
         {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
         {!live && <AtRest state={state} device={device} onWatch={screen.watch} onImage={Boolean(still)} />}
