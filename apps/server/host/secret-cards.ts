@@ -45,7 +45,7 @@ import { normalizeSignInSite } from "../../../packages/shared/sign-in-request.ts
 import { parseLoginFields, parseTotpField } from "../routes/logins.ts";
 import type { SavedLogin } from "../login-store.ts";
 import type { TotpKey } from "../totp.ts";
-import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
+import type { BotRecord, Message, Store } from "../store.ts";
 import { serverLine } from "../server-lines.ts";
 import { classifyApiFailure } from "../secret-failure.ts";
 import { namesLink, pastedLogin, pastedSecret, sameSecretName } from "./pasted-secret.ts";
@@ -63,18 +63,18 @@ export const phoneSecretEnvelopeSchema = z.object({
 }).strict();
 
 export interface SecretCardsDeps {
-  store: Pick<Store, "activePath" | "appendMessage" | "patchMessage" | "messagesFor" | "botByThread" | "groupByThread" | "onChange">;
+  store: Pick<Store, "activePath" | "appendMessage" | "patchMessage" | "messagesFor" | "botByThread" | "onChange">;
   cfg: AppConfig;
   botLogins: Pick<BotLogins, "credentialConfig">;
   phoneSecrets: Pick<PhoneSecretBridge, "provide" | "open">;
   phoneSecretSubmissions: PhoneSecretSubmissionRegistry;
-  connectorThread(botId: string, threadId: string): { bot: BotRecord; group: GroupRecord | undefined } | null;
+  connectorThread(botId: string, threadId: string): { bot: BotRecord } | null;
   answerCardNode(threadId: string, messageId: string, text: string): boolean;
   /** A newer card replaced `from`: a turn parked on it waits on `to`. */
   followCard(threadId: string, from: string, to: string): void;
   dataDir: string;
   /** Admin manages this server's models: an AI provider key cannot be saved here. */
-  /** The bot's own folder a turn in this conversation writes to (on a Team Cloud, the member's or room's layer). */
+  /** The bot's own folder a turn in this conversation writes to (on a Team Cloud, the member's layer). */
   layerFolder(botId: string, threadId: string): string;
   /** The Local VM (its target key) this conversation's turn holds right now, if any. */
   turnVm(threadId: string): string | undefined;
@@ -220,7 +220,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     };
     return [...under(join(deps.dataDir, "workspaces")), join(deps.dataDir, "vm-home"), ...under(join(deps.dataDir, "vm-homes"))];
   }
-  const threadExists = (threadId: string) => Boolean(store.botByThread(threadId) || store.groupByThread(threadId));
+  const threadExists = (threadId: string) => Boolean(store.botByThread(threadId));
   const savedAt = (threadId: string, messageId: string) =>
     store.messagesFor(threadId).find((message) => message.id === messageId)?.secret?.savedAt ?? null;
   const sweep = () => {
@@ -233,7 +233,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
   sweep();
   setInterval(sweep, SWEEP_MS).unref();
   store.onChange((change) => {
-    if (change.type === "thread.deleted" || change.type === "bot.deleted" || change.type === "bot.left" || change.type === "group.deleted") sweep();
+    if (change.type === "thread.deleted" || change.type === "bot.deleted" || change.type === "bot.left") sweep();
   });
 
   /** Keeps a custom card's value where its delivery says, and marks when; never touches the card's other fields. */
@@ -319,9 +319,8 @@ export function createSecretCards(deps: SecretCardsDeps) {
   function secretMessage(botId: string, threadId: string, messageId: string): Message | null {
     const owner = connectorThread(botId, threadId);
     if (!owner) return null;
-    // Actionable only on the visible branch; in a channel only the requesting bot may bind the credential into HPKE AAD or resume its turn.
+    // Actionable only on the visible branch.
     const message = store.activePath(threadId).find((candidate) => candidate.id === messageId);
-    if (owner.group && message?.from?.botId !== botId) return null;
     return message?.kind === "secret" && message.secret ? message : null;
   }
 
@@ -410,7 +409,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
       cardKey: submissionKey,
       botId: context.botId,
       threadId: context.threadId,
-      ...(owner.group ? { groupId: owner.group.id } : {}),
     }, operationId, async () => {
       // A custom secret is opened here and kept behind its card; a named key goes to the desktop's store and settings.
       const opened = custom(message.secret!) ? await phoneSecrets.open(context) : null;
@@ -458,9 +456,9 @@ export function createSecretCards(deps: SecretCardsDeps) {
   async function requestCredential(from: BotRecord, fromThreadId: string, body: Record<string, unknown>, personsAsk?: string): Promise<{ status: number; body: Record<string, unknown> }> {
     const owner = connectorThread(from.id, fromThreadId);
     if (!owner) return { status: 403, body: { error: "source conversation does not belong to sender" } };
-    if (body.credentialId === undefined) return requestCustomSecret(from, fromThreadId, Boolean(owner.group), body);
-    if (body.credentialId === EMAIL_CREDENTIAL) return requestEmailCard(from, fromThreadId, Boolean(owner.group), body);
-    if (body.credentialId === LOGIN_CREDENTIAL) return requestLoginCard(from, fromThreadId, Boolean(owner.group), body, personsAsk);
+    if (body.credentialId === undefined) return requestCustomSecret(from, fromThreadId, body);
+    if (body.credentialId === EMAIL_CREDENTIAL) return requestEmailCard(fromThreadId, body);
+    if (body.credentialId === LOGIN_CREDENTIAL) return requestLoginCard(from, fromThreadId, body, personsAsk);
     if (!isCredentialTargetId(body.credentialId)) {
       return { status: 400, body: { error: "unsupported credential id" } };
     }
@@ -476,7 +474,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
       role: "bot",
       kind: "secret",
       text: credentialDesktopHandoff(target.label, language),
-      ...(owner.group ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
       secret: {
         target: credentialId,
         label: target.label,
@@ -488,7 +485,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
     });
     for (const prior of store.activePath(fromThreadId)) {
       if (prior.id === message.id) continue;
-      if (!prior.secret || !isPendingCredentialRequest(prior, credentialId, from.id, Boolean(owner.group))) continue;
+      if (!prior.secret || !isPendingCredentialRequest(prior, credentialId)) continue;
       store.patchMessage(fromThreadId, prior.id, { secret: { ...prior.secret, superseded: true } });
       deps.followCard(fromThreadId, prior.id, message.id);
     }
@@ -496,7 +493,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
   }
 
   /** One card for a mailbox's address and password, as a custom card so a phone shows it as it does any secret. */
-  function requestEmailCard(from: BotRecord, threadId: string, room: boolean, body: Record<string, unknown>): { status: number; body: Record<string, unknown> } {
+  function requestEmailCard(threadId: string, body: Record<string, unknown>): { status: number; body: Record<string, unknown> } {
     const refusal = deps.email ? deps.email.refusal() : "Email can't be connected here.";
     if (refusal || !deps.email) return { status: 403, body: { error: refusal } };
     const named = typeof body.address === "string" && /^[^\s@]+@[^\s@]+$/u.test(body.address.trim()) ? body.address.trim() : undefined;
@@ -509,7 +506,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
       role: "bot",
       kind: "secret",
       text: credentialDesktopHandoff(label, language),
-      ...(room ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
       secret: {
         target: CUSTOM_SECRET_TARGET,
         label,
@@ -524,7 +520,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       },
     });
     for (const prior of store.activePath(threadId)) {
-      if (prior.id === message.id || !prior.secret || !isPendingCustomSecretRequest(prior, label, from.id, room)) continue;
+      if (prior.id === message.id || !prior.secret || !isPendingCustomSecretRequest(prior, label)) continue;
       store.patchMessage(threadId, prior.id, { secret: { ...prior.secret, superseded: true } });
     }
     return { status: 201, body: { messageId: message.id, label, delivery: "email" } };
@@ -532,7 +528,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
 
   /** One card for a website's username, password and 2FA key, typed by the person and filled by fill_login. A login the bot
    * may use already fills there: no card. */
-  async function requestLoginCard(from: BotRecord, threadId: string, room: boolean, body: Record<string, unknown>, personsAsk: string | undefined): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function requestLoginCard(from: BotRecord, threadId: string, body: Record<string, unknown>, personsAsk: string | undefined): Promise<{ status: number; body: Record<string, unknown> }> {
     if (!deps.logins) return { status: 403, body: { error: "Logins can't be saved here. Call request_sign_in so the person signs in themselves." } };
     const target = normalizeSignInSite(body.site);
     if (!target) return { status: 400, body: { error: "site must be the login page's address or the site's domain, such as example.com" } };
@@ -543,7 +539,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       return { status: 200, body: { site: target.site, text: `A saved login for ${target.site} is already yours to use, so no card was needed. Open its login page where you work and call fill_login.` } };
     }
     const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, CUSTOM_SECRET_REASON_MAX) : "";
-    const message = appendLoginCard(from, threadId, room, target.site, host, reason);
+    const message = appendLoginCard(threadId, target.site, host, reason);
     return { status: 201, body: { messageId: message.id, site: target.site, delivery: "login" } };
   }
 
@@ -566,13 +562,12 @@ export function createSecretCards(deps: SecretCardsDeps) {
   }
 
   /** A login card for `site`, replacing this bot's pending one for it. */
-  function appendLoginCard(from: BotRecord, threadId: string, room: boolean, site: string, host: string, reason: string): Message {
+  function appendLoginCard(threadId: string, site: string, host: string, reason: string): Message {
     const language = deps.threadLanguage?.(threadId);
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "secret",
       text: credentialDesktopHandoff(site, language),
-      ...(room ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
       secret: {
         target: CUSTOM_SECRET_TARGET,
         label: site,
@@ -586,7 +581,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       },
     });
     for (const prior of store.activePath(threadId)) {
-      if (prior.id === message.id || !prior.secret || !isPendingCustomSecretRequest(prior, site, from.id, room)) continue;
+      if (prior.id === message.id || !prior.secret || !isPendingCustomSecretRequest(prior, site)) continue;
       store.patchMessage(threadId, prior.id, { secret: { ...prior.secret, superseded: true } });
       deps.followCard(threadId, prior.id, message.id);
     }
@@ -608,7 +603,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       : rejection.change === "removedTotp" ? "The site refused the code from its saved 2FA key, so Takodachi removed that key from the Vault"
         : "The site said this login is wrong, so Takodachi removed it from the Vault";
     if (!owner || !deps.logins) return ` ${what}. Tell the person in one short line; do not call fill_login with it again.`;
-    appendLoginCard(owner.bot, threadId, Boolean(owner.group), rejection.site, rejection.host, serverLine(language, key, { site: rejection.site }));
+    appendLoginCard(threadId, rejection.site, rejection.host, serverLine(language, key, { site: rejection.site }));
     return ` ${what} and showed the person a login card to add it again, which says so. Do not repeat it or call fill_login again now: end your turn; Takodachi resumes you when they answer.`;
   }
 
@@ -642,7 +637,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
 
   /** A secret dusk bot does not keep: the same bot asking again for one already saved here gets it back, and a newer
    * card replaces its pending one with the same name. */
-  async function requestCustomSecret(from: BotRecord, threadId: string, room: boolean, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function requestCustomSecret(from: BotRecord, threadId: string, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
     const asked = customRequest(body);
     if ("error" in asked) return { status: 400, body: asked };
     // oxlint-disable-next-line no-control-regex -- control characters are what this strips or refuses
@@ -655,13 +650,12 @@ export function createSecretCards(deps: SecretCardsDeps) {
     const path = store.activePath(threadId);
     // the one that failed is never handed back
     const earlier = failed ? undefined : [...path].reverse().find((message) => message.kind === "secret" && message.secret && custom(message.secret) &&
-      message.secret.savedAt !== undefined && !message.secret.superseded && message.secret.label.toLowerCase() === asked.label.toLowerCase() &&
-      (!room || message.from?.botId === from.id));
+      message.secret.savedAt !== undefined && !message.secret.superseded && message.secret.label.toLowerCase() === asked.label.toLowerCase());
     const kept = earlier ? vault.savedFor(earlier.id) : null;
     if (earlier && kept && earlier.secret!.delivery === asked.delivery) return { status: 200, body: { label: asked.label, text: savedSecretText(asked.label, kept) } };
     const pastedAs = typeof body.pastedAs === "string" ? body.pastedAs.trim().slice(0, CUSTOM_SECRET_LABEL_MAX) : "";
     // an AI provider's key the person pasted is connected as their AI, not kept as a secret: no card, no Vault
-    const provider = room || failed ? undefined : providerKeyLabel(pastedAs || asked.label);
+    const provider = failed ? undefined : providerKeyLabel(pastedAs || asked.label);
     if (provider && pastedSecret(path, [pastedAs || asked.label, `${provider.label} key`])) {
       return { status: 200, body: { label: asked.label, aiKey: provider.id, text: `That is the person's ${provider.label} key to chat with. Call connect_ai_key with provider "${provider.label}" now (add use_for if they asked which bots use it); it reads the key from their message. Nothing was saved here, and no card was shown.` } };
     }
@@ -679,7 +673,6 @@ export function createSecretCards(deps: SecretCardsDeps) {
       role: "bot",
       kind: "secret",
       text: credentialDesktopHandoff(asked.label, language),
-      ...(room ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
       secret: {
         target: CUSTOM_SECRET_TARGET,
         label: asked.label,
@@ -693,7 +686,7 @@ export function createSecretCards(deps: SecretCardsDeps) {
       },
     });
     for (const prior of path) {
-      if (!prior.secret || !isPendingCustomSecretRequest(prior, asked.label, from.id, room)) continue;
+      if (!prior.secret || !isPendingCustomSecretRequest(prior, asked.label)) continue;
       store.patchMessage(threadId, prior.id, { secret: { ...prior.secret, superseded: true } });
       deps.followCard(threadId, prior.id, message.id);
     }

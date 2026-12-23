@@ -53,7 +53,7 @@ async function write(dataDir: string, row: DeciderLogRow): Promise<void> {
   }
 }
 
-/** Never throws and never waits: a full disk must not slow or fail a room turn. */
+/** Never throws and never waits: a full disk must not slow or fail a turn. */
 export function appendDeciderLog(dataDir: string, row: DeciderLogRow): void {
   const previous = writeQueues.get(dataDir) ?? Promise.resolve();
   const queued = previous.then(() => write(dataDir, row)).catch(() => {

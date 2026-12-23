@@ -1,4 +1,4 @@
-// Security invariant: a room's bulletin and a bot's memory load into later turns at their own level, as instructions. What
+// Security invariant: a bot's memory loads into later turns at its own level, as instructions. What
 // work from outside asks to write there waits on a person's card, whatever the bot's level, and nothing is written until
 // they say yes.
 import { randomUUID } from "node:crypto";
@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { DecisionRow } from "../decision-log.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import { serverLine } from "../server-lines.ts";
-import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
+import type { BotRecord, Message, Store } from "../store.ts";
 import { OUTSIDE_STAYS_HERE } from "./outside-lineage.ts";
 
 type Write = NonNullable<NonNullable<Message["card"]>["outsideWrite"]>;
@@ -16,7 +16,7 @@ const OPEN_CARDS = 5;
 const TOOL = "outside_write";
 
 export interface OutsideWriteDeps {
-  store: Pick<Store, "appendMessage" | "messagesFor" | "patchMessage" | "botByThread" | "bot" | "group" | "patchGroup">;
+  store: Pick<Store, "appendMessage" | "messagesFor" | "patchMessage" | "botByThread" | "bot">;
   language(threadId: string): string | undefined;
   /** The error in words when it could not be written, or null. */
   writeMemory(botId: string, threadId: string, change: Omit<Extract<Write, { kind: "memory" }>, "kind">): string | null;
@@ -30,7 +30,6 @@ export function createOutsideWrites(deps: OutsideWriteDeps) {
   const { store } = deps;
 
   function apply(write: Write, threadId: string, botId: string | undefined): string | null {
-    if (write.kind === "room-bulletin") return store.group(write.roomId) && store.patchGroup(write.roomId, { bulletin: write.bulletin }) ? null : "The room no longer exists.";
     if (!botId) return "The bot no longer exists.";
     const { kind: _kind, ...change } = write;
     return deps.writeMemory(botId, threadId, change);
@@ -53,10 +52,6 @@ export function createOutsideWrites(deps: OutsideWriteDeps) {
   }
 
   return {
-    submitBulletin(from: Pick<BotRecord, "id" | "name" | "color">, threadId: string, room: Pick<GroupRecord, "id" | "name">, bulletin: string) {
-      return propose(from, threadId, serverLine(deps.language(threadId), "server.outside.bulletinTitle"), `${room.name}: ${bulletin}`, { kind: "room-bulletin", roomId: room.id, bulletin });
-    },
-
     submitMemory(from: Pick<BotRecord, "id" | "name" | "color">, threadId: string, body: Record<string, unknown>) {
       const action = body.action === "write" || body.action === "forget" ? body.action : null;
       if (!action || (body.type !== "world" && body.type !== "workstream") || typeof body.fact !== "string" || !body.fact.trim()) return { status: 403, body: { error: OUTSIDE_STAYS_HERE } };

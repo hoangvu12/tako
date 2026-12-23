@@ -281,19 +281,4 @@ describe.skipIf(!enabled)("the Designs tab", () => {
     const [canvas, pill] = [await app.box(CANVAS), await app.box(NAME)];
     expect(pill.x + pill.width).toBeLessThanOrEqual(canvas.x + canvas.width);
   }, 120_000);
-
-  it("isn't in a room's panel", async () => {
-    await app.load();
-    const { group } = await app.evaluate(`(async () => {
-      const { bots } = await (await fetch("/api/bots")).json();
-      const memberIds = bots.slice(0, 2).map(({ id }) => id);
-      return (await fetch("/api/groups", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Launch", memberIds, setup: { bulletin: "" } }) })).json();
-    })()`);
-    await app.until(`document.querySelector('[data-sidebar-group-row="${group.id}"]')`, "the room");
-    await app.evaluate(`document.querySelector('[data-sidebar-group-row="${group.id}"]').click()`);
-    await app.until(`document.querySelector("${PILL}")?.textContent.includes("Launch")`, "the room's chat");
-    await app.click(PILL);
-    await app.until(`document.querySelector("[data-panel-tab=details]")`, "the room's panel");
-    expect(await app.evaluate(`[...document.querySelectorAll("[data-panel-tab]")].map((one) => one.dataset.panelTab)`)).toEqual(["details", "computer", "advanced"]);
-  }, 120_000);
 });

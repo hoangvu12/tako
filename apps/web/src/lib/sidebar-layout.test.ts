@@ -4,20 +4,17 @@ import {
   botActivityAt,
   byRecentActivity,
   activeBotsFirst,
-  BOT_CHATS_SECTION_ID,
   BOTS_SECTION_ID,
-  CHANNELS_SECTION_ID,
   PINNED_SECTION_ID,
   mergeSectionOrder,
   moveSection,
   orderedSidebarSections,
   partitionSidebarBots,
-  partitionSidebarGroups,
   pinnedCircleThreadListVisible,
   placeSection,
   sidebarConnectorPreview,
   sidebarLayoutInteractive,
-  sidebarGoalRunPreview,
+  
   sidebarSectionCollapsed,
   sidebarSectionLabel,
   simpleOrderedSections,
@@ -29,14 +26,14 @@ import {
 
 describe("sidebar virtual sections", () => {
   it("keeps reserved labels separate from identically named user sections", () => {
-    for (const name of ["Pinned", "pinned", "channels", "bots", "bot-chats", "Bot Chats"]) {
+    for (const name of ["Pinned", "pinned", "bots", "Bots"]) {
       const id = userSectionId(name);
-      expect([PINNED_SECTION_ID, CHANNELS_SECTION_ID, BOT_CHATS_SECTION_ID, BOTS_SECTION_ID]).not.toContain(id);
+      expect([PINNED_SECTION_ID, BOTS_SECTION_ID]).not.toContain(id);
       expect(userSectionName(id)).toBe(name);
       expect(sidebarSectionLabel(id)).toBe(name);
     }
-    expect(sidebarSectionLabel(CHANNELS_SECTION_ID)).toBe("Group chats");
-    expect(sidebarSectionLabel(BOT_CHATS_SECTION_ID)).toBe("Bot threads");
+    expect(sidebarSectionLabel(PINNED_SECTION_ID)).toBe("Pinned");
+    expect(sidebarSectionLabel(BOTS_SECTION_ID)).toBe("Bots");
   });
 
   it("round-trips every valid section name without URI encoding", () => {
@@ -79,22 +76,6 @@ describe("sidebar virtual sections", () => {
     expect(parts.pinnedBots.map((bot) => bot.id)).toEqual(["zed", "amy"]);
     expect(parts.sectionedBots.map((bot) => bot.id)).toEqual(["yak", "bob"]);
     expect(parts.unsectionedBots.map((bot) => bot.id)).toEqual(["xon", "cat"]);
-  });
-
-  it("shows DMs in Bot Chats without rewriting their comms context", () => {
-    const dm = { id: "dm", dm: true, section: "Work" };
-    const namedBotChats = { id: "named", section: "Bot Chats" };
-    const parts = partitionSidebarGroups([
-      dm,
-      { id: "project", section: "Work" },
-      namedBotChats,
-      { id: "general" },
-    ]);
-    expect(parts.botChats).toEqual([dm]);
-    expect(parts.sectionedRooms.map((room) => room.id)).toEqual(["project", "named"]);
-    expect(parts.unsectionedRooms.map((room) => room.id)).toEqual(["general"]);
-    expect(dm.section).toBe("Work");
-    expect(namedBotChats.section).toBe("Bot Chats");
   });
 
   it("keeps unpinned section Chiefs in their actual section", () => {
@@ -154,21 +135,6 @@ describe("sidebar virtual sections", () => {
     expect(sidebarSectionCollapsed(PINNED_SECTION_ID, [PINNED_SECTION_ID], "icons", "")).toBe(false);
   });
 
-  it("keeps a terminal channel goal meaningful in the sidebar", () => {
-    expect(sidebarGoalRunPreview({
-      runId: "run-1",
-      goal: "Ship the launch post",
-      status: "completed",
-      coordinatorBotId: "lead",
-      coordinatorName: "Lead",
-      turnCount: 3,
-      maxTurns: 13,
-      detail: "Drafted and verified.",
-      startedAt: 1,
-      finishedAt: 2,
-    })).toBe("Completed: Drafted and verified.");
-  });
-
   it("previews a connection card by its app and state, not the phone fallback line", () => {
     const say = (key: string) => ({
       "connectors.card.connected": "Connected",
@@ -185,10 +151,12 @@ describe("sidebar virtual sections", () => {
 });
 
 describe("sidebar section ordering", () => {
+  const team = userSectionId("Team");
+  const ops = userSectionId("Ops");
   const natural = [
     PINNED_SECTION_ID,
-    CHANNELS_SECTION_ID,
-    BOT_CHATS_SECTION_ID,
+    team,
+    ops,
     BOTS_SECTION_ID,
     userSectionId("Work"),
   ];
@@ -198,23 +166,23 @@ describe("sidebar section ordering", () => {
   });
 
   it("preserves a user move and inserts a newly visible bucket naturally", () => {
-    const withoutBotChats = natural.filter((id) => id !== BOT_CHATS_SECTION_ID);
-    const saved = [userSectionId("Work"), PINNED_SECTION_ID, CHANNELS_SECTION_ID, BOTS_SECTION_ID];
-    expect(orderedSidebarSections(withoutBotChats, saved)).toEqual(saved);
+    const withoutOps = natural.filter((id) => id !== ops);
+    const saved = [userSectionId("Work"), PINNED_SECTION_ID, team, BOTS_SECTION_ID];
+    expect(orderedSidebarSections(withoutOps, saved)).toEqual(saved);
     expect(orderedSidebarSections(natural, saved)).toEqual([
       userSectionId("Work"),
       PINNED_SECTION_ID,
-      CHANNELS_SECTION_ID,
-      BOT_CHATS_SECTION_ID,
+      team,
+      ops,
       BOTS_SECTION_ID,
     ]);
   });
 
   it("moves and drops sections without wrapping", () => {
-    expect(moveSection(natural, CHANNELS_SECTION_ID, -1)).toEqual([
-      CHANNELS_SECTION_ID,
+    expect(moveSection(natural, team, -1)).toEqual([
+      team,
       PINNED_SECTION_ID,
-      BOT_CHATS_SECTION_ID,
+      ops,
       BOTS_SECTION_ID,
       userSectionId("Work"),
     ]);
@@ -222,31 +190,31 @@ describe("sidebar section ordering", () => {
     expect(placeSection(natural, BOTS_SECTION_ID, PINNED_SECTION_ID, "before")).toEqual([
       BOTS_SECTION_ID,
       PINNED_SECTION_ID,
-      CHANNELS_SECTION_ID,
-      BOT_CHATS_SECTION_ID,
+      team,
+      ops,
       userSectionId("Work"),
     ]);
   });
 
   it("retains empty sections in their saved slot", () => {
-    const visible = natural.filter((id) => id !== CHANNELS_SECTION_ID);
+    const visible = natural.filter((id) => id !== team);
     expect(mergeSectionOrder(natural, visible)).toEqual(natural);
   });
 
   it("retains leading empty sections before their next visible successor", () => {
     const work = userSectionId("Work");
     const personal = userSectionId("Personal");
-    const saved = [work, personal, PINNED_SECTION_ID, CHANNELS_SECTION_ID];
+    const saved = [work, personal, PINNED_SECTION_ID, team];
 
-    expect(mergeSectionOrder(saved, [PINNED_SECTION_ID, CHANNELS_SECTION_ID])).toEqual(saved);
+    expect(mergeSectionOrder(saved, [PINNED_SECTION_ID, team])).toEqual(saved);
   });
 
   it("preserves a leading empty section when visible sections were reordered", () => {
     const work = userSectionId("Work");
-    const saved = [work, PINNED_SECTION_ID, CHANNELS_SECTION_ID];
+    const saved = [work, PINNED_SECTION_ID, team];
 
-    expect(mergeSectionOrder(saved, [CHANNELS_SECTION_ID, PINNED_SECTION_ID])).toEqual([
-      CHANNELS_SECTION_ID,
+    expect(mergeSectionOrder(saved, [team, PINNED_SECTION_ID])).toEqual([
+      team,
       work,
       PINNED_SECTION_ID,
     ]);
@@ -257,31 +225,28 @@ describe("Simple-mode section order", () => {
   const work = userSectionId("Work");
   const home = userSectionId("Home");
 
-  it("puts Pinned first, the departments in their saved order, then the unassigned bots, group chats and bot threads", () => {
-    const natural = [PINNED_SECTION_ID, CHANNELS_SECTION_ID, BOT_CHATS_SECTION_ID, BOTS_SECTION_ID, work];
-    expect(simpleSidebarSections(natural)).toEqual([PINNED_SECTION_ID, work, BOTS_SECTION_ID, CHANNELS_SECTION_ID, BOT_CHATS_SECTION_ID]);
-    expect(simpleSidebarSections([work, CHANNELS_SECTION_ID, BOTS_SECTION_ID])).toEqual([work, BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
-    const saved = orderedSidebarSections([CHANNELS_SECTION_ID, BOTS_SECTION_ID, work, home], [home, CHANNELS_SECTION_ID, BOTS_SECTION_ID, work]);
-    expect(simpleSidebarSections(saved)).toEqual([home, work, BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
+  it("puts Pinned first, the departments in their saved order, then the unassigned bots", () => {
+    expect(simpleSidebarSections([BOTS_SECTION_ID, PINNED_SECTION_ID, work])).toEqual([PINNED_SECTION_ID, work, BOTS_SECTION_ID]);
+    const saved = orderedSidebarSections([BOTS_SECTION_ID, work, home], [home, BOTS_SECTION_ID, work]);
+    expect(simpleSidebarSections(saved)).toEqual([home, work, BOTS_SECTION_ID]);
   });
 
   it("keeps that default until a section is moved in Simple, then follows Simple's own saved order", () => {
-    const ordered = [PINNED_SECTION_ID, CHANNELS_SECTION_ID, BOTS_SECTION_ID, work, home];
-    expect(simpleOrderedSections(ordered, [])).toEqual([PINNED_SECTION_ID, work, home, BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
-    const moved = [CHANNELS_SECTION_ID, home, PINNED_SECTION_ID, BOTS_SECTION_ID, work];
+    const ordered = [PINNED_SECTION_ID, BOTS_SECTION_ID, work, home];
+    expect(simpleOrderedSections(ordered, [])).toEqual([PINNED_SECTION_ID, work, home, BOTS_SECTION_ID]);
+    const moved = [home, PINNED_SECTION_ID, BOTS_SECTION_ID, work];
     expect(simpleOrderedSections(ordered, moved)).toEqual(moved);
   });
 
-  it("can move any section, the bots and group chats included, above the others", () => {
-    const shown = simpleOrderedSections([CHANNELS_SECTION_ID, BOTS_SECTION_ID, work], []);
-    expect(shown).toEqual([work, BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
-    expect(moveSection(shown, BOTS_SECTION_ID, -1)).toEqual([BOTS_SECTION_ID, work, CHANNELS_SECTION_ID]);
-    expect(placeSection(shown, CHANNELS_SECTION_ID, work, "before")).toEqual([CHANNELS_SECTION_ID, work, BOTS_SECTION_ID]);
+  it("can move any section, the bots included, above the others", () => {
+    const shown = simpleOrderedSections([BOTS_SECTION_ID, home, work], []);
+    expect(shown).toEqual([home, work, BOTS_SECTION_ID]);
+    expect(moveSection(shown, BOTS_SECTION_ID, -1)).toEqual([home, BOTS_SECTION_ID, work]);
+    expect(placeSection(shown, BOTS_SECTION_ID, home, "before")).toEqual([BOTS_SECTION_ID, home, work]);
   });
 
   it("slots a department added after a Simple move in beside its neighbours from the default", () => {
-    const saved = [work, CHANNELS_SECTION_ID, BOTS_SECTION_ID];
-    expect(simpleOrderedSections([CHANNELS_SECTION_ID, BOTS_SECTION_ID, work, home], saved)).toEqual([work, home, CHANNELS_SECTION_ID, BOTS_SECTION_ID]);
+    expect(simpleOrderedSections([BOTS_SECTION_ID, work, home], [work, BOTS_SECTION_ID])).toEqual([work, home, BOTS_SECTION_ID]);
   });
 });
 

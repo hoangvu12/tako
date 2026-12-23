@@ -11,7 +11,6 @@ import { policyFor, type Named, type Subject } from "./policy.ts";
 
 const NAMED_BODY_BYTES = 8 * 1024 * 1024;
 const CHANGES_BOTS_IT_DOES_NOT_NAME = /^\/api\/(?:sidebar-sections|skills-library\/|connectors\/[^/]+\/accounts\/|workspace-backup\/restore)/;
-const SEATS_BOTS_IN_A_ROOM = /^\/api\/groups\/[^/]+$/;
 const MOVES_A_BOT = /^\/api\/device-moves\//;
 
 type Write = Pick<RouteContext, "req" | "url" | "method" | "path" | "auth">;
@@ -23,7 +22,7 @@ export function createMovingBots(deps: {
   bots(): readonly BotRecord[];
   leaving(): readonly MovingBot[];
   botOfThread(threadId: string): string | undefined;
-  botOfAutomation(subject: Exclude<Subject, "bot" | "room" | "thread">, id: string): string | undefined;
+  botOfAutomation(subject: Exclude<Subject, "bot" | "thread">, id: string): string | undefined;
 }) {
   const underWay = new Map<string, number>();
   const all = (): MovingBot[] => {
@@ -52,13 +51,12 @@ export function createMovingBots(deps: {
 
   function ownerOf({ subject }: Named, id: string): string | undefined {
     if (subject === "bot") return id;
-    if (subject === "room") return undefined;
     return (subject === "thread" ? deps.botOfThread(id) : deps.botOfAutomation(subject, id)) ?? moving(id)?.id;
   }
 
   async function namedByPolicy({ req, url, method, path }: Write): Promise<string[] | null> {
     const found = policyFor(method, path);
-    if (!found || found.policy.to === "home-for-bots-elsewhere" || SEATS_BOTS_IN_A_ROOM.test(path)) return null;
+    if (!found || found.policy.to === "home-for-bots-elsewhere") return null;
     const { policy, params } = found;
     const fields = policy.to === "owner" ? [...policy.by, ...policy.mustShareHolderWith ?? []] : policy.names ?? [];
     const body = fields.some((field) => field.in === "body") ? await bodyOf(req, NAMED_BODY_BYTES) : {};

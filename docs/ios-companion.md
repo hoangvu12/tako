@@ -40,7 +40,7 @@ The first version includes:
 - Secure per-device trust, device listing, and revocation.
 - Multiple saved computers with a one-tap switcher. Each pairing has its own
   Keychain credential, and only the selected computer is connected at a time.
-- Bot and room lists, paged transcripts, sending, interruption, and unread
+- Bot lists, paged transcripts, sending, interruption, and unread
   state.
 - Approvals and questions, including narrow “always allow” grants.
 - Resumable SSE, streamed reply text, reconnect hydration, and an opt-in live
@@ -68,7 +68,7 @@ transport.
 
 ## Markdown
 
-Bot and room replies are rendered. Messages the person typed stay literal.
+Bot replies are rendered. Messages the person typed stay literal.
 
 Rendered blocks are paragraphs, headings, lists, task lists, quotes, thematic
 rules, fenced code, and top-level tables indented by at most three spaces. A
@@ -315,7 +315,7 @@ harness route remains unreachable until it is deliberately added.
 
 Allowed in the first release:
 
-- Read the fleet, rooms, instances, configuration status, and transcripts.
+- Read the fleet, instances, configuration status, and transcripts.
 - Fetch settled screen images and opt into live screen frames.
 - Request a fresh interactive cloud-desktop viewer only when the computer
   owner has enabled that capability for this specific paired phone.
@@ -359,7 +359,7 @@ Allowed in the first release:
   transcript, and SQLite store see ciphertext or status only.
 
 The write surface uses purpose-built `read` and `always-allow` endpoints. The
-general bot and room `PATCH` endpoints are not reachable through the sidecar.
+general bot `PATCH` endpoint is not reachable through the sidecar.
 An always-allow request succeeds only when its server-issued key is still on a
 pending approval for that bot, so possession of a device token is not enough
 to invent a broad execution grant.

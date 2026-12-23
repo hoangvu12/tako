@@ -14,8 +14,6 @@ export interface FirstReplyRescue {
   /** The AI the turn waits on, as its instance id and the name a person knows it by. */
   instanceId: string;
   ai: string;
-  /** A room turn: the room it is running in. */
-  groupId?: string;
   /** The AI has started answering: the row no longer asks anything of the person. */
   settled?: true;
   /** Its turn ended (or gave way to the next) without an answer: the row is history, with no live buttons. */

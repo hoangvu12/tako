@@ -12,11 +12,10 @@ export function useMayMoveBots(): boolean {
 }
 
 /** Every department in use, in the order the workspace lists them. */
-export function departmentNames(state: Pick<AppState, "sections" | "bots" | "groups">): string[] {
+export function departmentNames(state: Pick<AppState, "sections" | "bots">): string[] {
   return [...new Set([
     ...(state.sections ?? []),
     ...state.bots.filter((bot) => !bot.hidden && bot.section).map((bot) => bot.section!),
-    ...state.groups.filter((group) => group.section).map((group) => group.section!),
   ])];
 }
 

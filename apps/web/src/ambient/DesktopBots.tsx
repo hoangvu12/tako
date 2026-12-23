@@ -3,7 +3,7 @@
 // also tells main which bots wait on the person, so an ask's banner closes once it is answered anywhere.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useStore, type AppState, type Bot, type Group } from "@/state/store";
+import { useStore, type AppState, type Bot } from "@/state/store";
 import { workingThreadId } from "@/components/SidebarWorkingStep";
 import { activeLocale, t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
@@ -26,24 +26,18 @@ export function quitHintText(names: readonly string[], mac: boolean, locale = ac
   return t("ambient.quitHint.some", { names: list, key });
 }
 
-type StopAction = { type: "interrupt"; botId: string; threadId: string } | { type: "interruptGroup"; groupId: string; threadId: string };
+type StopAction = { type: "interrupt"; botId: string; threadId: string };
 
-const groupWorking = (group: Pick<Group, "working" | "busyBotId">) => Boolean(group.working || group.busyBotId);
 const busyThreads = (bot: Bot) => {
   const tasks = (bot.tasks ?? []).filter((task) => task.busy).map((task) => task.threadId);
   return tasks.length ? tasks : bot.busy ? [workingThreadId(bot)] : [];
 };
 
 /** ⌘. stops the open chat's turn, ⌥⌘. every turn running here: nothing for a chat with none. */
-export function stopActions(state: Pick<AppState, "bots" | "groups" | "selectedId">, all: boolean): StopAction[] {
+export function stopActions(state: Pick<AppState, "bots" | "selectedId">, all: boolean): StopAction[] {
   if (all) {
-    return [
-      ...state.bots.flatMap((bot) => busyThreads(bot).map((threadId): StopAction => ({ type: "interrupt", botId: bot.id, threadId }))),
-      ...state.groups.filter(groupWorking).map((group): StopAction => ({ type: "interruptGroup", groupId: group.id, threadId: group.threadId })),
-    ];
+    return state.bots.flatMap((bot) => busyThreads(bot).map((threadId): StopAction => ({ type: "interrupt", botId: bot.id, threadId })));
   }
-  const group = state.groups.find((entry) => entry.id === state.selectedId);
-  if (group) return groupWorking(group) ? [{ type: "interruptGroup", groupId: group.id, threadId: group.threadId }] : [];
   const bot = state.bots.find((entry) => entry.id === state.selectedId);
   return bot?.busy ? [{ type: "interrupt", botId: bot.id, threadId: workingThreadId(bot) }] : [];
 }

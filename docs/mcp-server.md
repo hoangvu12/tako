@@ -5,10 +5,10 @@ dusk bot team while the desktop app and its harness are running.
 
 ## What it can do
 
-- list bots and channels, including their active task and current activity;
+- list bots, including their active task and current activity;
 - read bounded transcript pages and search local transcripts without returning screenshot pixels;
-- create and safely edit bot profiles, channels, and separate task conversations;
-- send work to a bot or channel, wait for either conversation to settle or need help, and interrupt its active turn;
+- create and safely edit bot profiles and separate task conversations;
+- send work to a bot, wait for the conversation to settle or need help, and interrupt its active turn;
 - list configured model instances and switch an idle bot to an exact available model.
 
 The v1 server intentionally cannot approve requests, remember permission grants, delete data, import teams,

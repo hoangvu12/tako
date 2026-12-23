@@ -11,7 +11,6 @@ import { launchVerificationServer, runControlDusk, type VerificationServer } fro
 import { handleToolCall, request } from "../../scripts/mcp-server.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
-import { asTeamBot } from "./testing/team-bot.ts";
 
 describe("independent bot tasks through the isolated control surface", () => {
   let session: VerificationServer;
@@ -313,37 +312,6 @@ describe("independent bot tasks through the isolated control surface", () => {
     await expect.poll(woken, { timeout: 20_000 }).toContain(`@Delegated Peer ${ending === "finish" ? "finished" : "failed"} assignment ${requestId}. Read it with assignment_status`);
   }, 60_000);
 
-  it("tells a room's coordinator that a member's approval went unanswered, so the step did not run", async () => {
-    const chief = (await tool("create_bot", { name: "Room Chief", instance_id: "claude", model: models[0] })).bot;
-    const peer = (await tool("create_bot", { name: "Room Peer", instance_id: "claude", model: models[1] })).bot;
-    expect((await api("PATCH", `/api/bots/${peer.id}`, { approvalMode: "ask" })).status).toBe(200);
-    const peerSeat = (await asTeamBot(api, peer)).id;
-    const created = await api("POST", "/api/groups", {
-      name: "Release room", memberIds: [chief.id],
-      setup: { bulletin: "" },
-    });
-    expect(created.status).toBe(201);
-    const room = created.body.group;
-    expect((await api("POST", `/api/groups/${room.id}/messages`, { threadId: room.threadId, text: "Have the reviewer run the release checks." })).status).toBe(202);
-    const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
-    const sent = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peerSeat], message: "RELEASE_CHECKS: run the release checks." });
-    expect(sent.status).toBe(200);
-    const requestId = sent.body.receipts[0].requestId;
-    const handoff = () => readHandoffs(session.info.dataDir).find((node) => node.id === requestId);
-    expect(handoff()).toMatchObject({ botId: peerSeat, threadId: expect.any(String) });
-    writeFileSync(modelFile(models[0], "gate"), "finish");
-    const unanswered = await permission(models[1], "unanswered-room", { command: "npm run release-check" });
-    await expect.poll(async () => (await api("GET", `/api/threads/${handoff()!.threadId}/messages?limit=100`)).body.messages
-      .some((message: any) => message.card?.requestId === "unanswered-room"), { timeout: 15_000 }).toBe(true);
-    const expiry = join(session.info.dataDir, "expire-approvals");
-    writeFileSync(expiry, "expire");
-    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-room")).toMatchObject({ behavior: "deny", message: expect.stringContaining("nobody answered this permission request in time") });
-    rmSync(expiry, { force: true });
-    writeFileSync(modelFile(models[1], "gate"), "finish");
-    await expect.poll(() => handoff()?.status, { timeout: 20_000 }).toBe("completed");
-    expect(handoff()!.result.startsWith("[Takodachi: nobody answered the approval for “Bash: npm run release-check” in time, so it did not run.")).toBe(true);
-  }, 60_000);
-
   it("ends a one-way notice whose recipient thread was deleted before it started, without restarting the sender", async () => {
     const sender = (await tool("create_bot", { name: "Independent sender", instance_id: "claude", model: models[0] })).bot;
     const recipient = (await tool("create_bot", { name: "Independent recipient", instance_id: "claude", model: models[1] })).bot;
@@ -450,14 +418,14 @@ describe("independent bot tasks through the isolated control surface", () => {
     await control(["send", "--bot", botId, "--task", threadA, "--text", "Hold thread A for approval"]);
     const answersA = await permission(models[0], "phone-approval-a");
 
-    const second = await tool("create_task", { target_type: "bot", target_id: botId, title: "Phone background B" });
+    const second = await tool("create_task", { bot_id: botId, title: "Phone background B" });
     const threadB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", threadB, "--instance", "claude", "--model", models[1]]);
     await api("PATCH", `/api/bots/${botId}/tasks/${threadB}`, { approvalMode: "ask" });
     await control(["send", "--bot", botId, "--task", threadB, "--text", "Hold thread B for approval"]);
     const answersB = await permission(models[1], "phone-approval-b");
     await expect.poll(async () => (await botState(botId)).tasks.filter((task: any) => task.activity === "waiting-on-you").length).toBe(2);
-    await tool("switch_task", { target_type: "bot", target_id: botId, task_id: threadA });
+    await tool("switch_task", { bot_id: botId, task_id: threadA });
 
     const invitation = await api("POST", "/api/auth/pairing", { label: "Isolated iOS approval fixture", scopes: ["client", "admin"] });
     expect(invitation.status).toBe(200);
@@ -501,7 +469,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     await control(["send", "--bot", botId, "--task", taskA, "--text", "ONLY_A"]);
     const launchedA = await dump(models[0]);
 
-    const second = await tool("create_task", { target_type: "bot", target_id: botId, title: "Independent B" });
+    const second = await tool("create_task", { bot_id: botId, title: "Independent B" });
     const taskB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
     // This settings action models the trusted app's same-origin request.
@@ -526,8 +494,8 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect((await internal(tokenA, "POST", "/api/internal/memory", { botId, threadId: taskB, action: "write", type: "workstream", fact: "Apollo wrong conversation", meta: { name: "Apollo" } })).status).toBe(403);
     expect((await api("GET", `/api/bots/${foreign.bot.id}/library`)).body.facts).toEqual([]);
 
-    await tool("switch_task", { target_type: "bot", target_id: botId, task_id: taskA });
-    await tool("switch_task", { target_type: "bot", target_id: botId, task_id: taskB });
+    await tool("switch_task", { bot_id: botId, task_id: taskA });
+    await tool("switch_task", { bot_id: botId, task_id: taskB });
     expect((await botState(botId)).tasks.filter((task: any) => task.busy)).toHaveLength(2);
     expect((await control(["wait", "--bot", botId, "--task", taskA, "--timeout", "1"])).status).toBe("timed-out");
     const changeBusy = await api("PATCH", `/api/bots/${botId}/tasks/${taskA}`, { modelSelection: { instanceId: "claude", model: models[1] } });
@@ -557,7 +525,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect((await api("POST", `/api/bots/${botId}/messages/${userA.id}/edit`, { threadId: taskB, text: "wrong task" })).status).toBe(404);
     expect((await api("POST", `/api/bots/${botId}/active-branch`, { threadId: taskB, messageId: userA.id })).status).toBe(404);
 
-    await tool("switch_task", { target_type: "bot", target_id: botId, task_id: taskA });
+    await tool("switch_task", { bot_id: botId, task_id: taskA });
     const legacyModel = models.at(-1)!;
     expect((await api("PATCH", `/api/bots/${botId}`, { modelSelection: { instanceId: "claude", model: legacyModel } })).status).toBe(200);
     const final = await botState(botId);
@@ -591,30 +559,6 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(final.tasks.find((task: any) => task.taskId === run.threadId)?.modelSelection.instanceId).toBe("offline-fixture");
     expect(final.tasks.find((task: any) => task.taskId === selectedThread)?.modelSelection.instanceId).toBe("offline-fixture");
     evidence.push({ routineCancelledOnOriginalProvider: true, runId: run.id, taskId: run.threadId });
-  }, 30_000);
-
-  it("keeps a Group's profile model fixed while allowing independent idle task settings", async () => {
-    const created = await tool("create_bot", { name: "Group model fixture", instance_id: "claude", model: models[0] });
-    const { id: botId, threadId } = await asTeamBot(api, created.bot);
-    const group = (await api("POST", "/api/groups", { name: "Captured Group provider", memberIds: [botId] })).body.group;
-    expect((await api("PATCH", `/api/groups/${group.id}/setup`, {
-      action: "complete", cwd: null, bulletin: "",
-    })).status).toBe(200);
-    expect((await api("POST", `/api/groups/${group.id}/messages`, { text: "GROUP_MODEL_OWNER" })).status).toBe(202);
-    await dump(models[0]);
-    const selection = { instanceId: "claude", model: models[1] };
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { modelSelection: selection })).status).toBe(200);
-    expect((await api("PATCH", `/api/bots/${botId}/model`, selection)).status).toBe(409);
-    expect((await api("PATCH", `/api/bots/${botId}`, { modelSelection: selection })).status).toBe(409);
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { modelSelection: selection, updateBotDefault: true })).status).toBe(409);
-    expect((await botState(botId)).tasks.find((task: any) => task.taskId === threadId)?.modelSelection).toEqual(selection);
-    const profile = (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === botId);
-    expect(profile.modelSelection.model).toBe(models[0]);
-    expect((await api("POST", `/api/groups/${group.id}/interrupt`, {})).status).toBe(200);
-    await expect.poll(async () => (await botState(botId)).busy, { timeout: 10_000 }).toBe(false);
-    expect((await api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { modelSelection: selection, updateBotDefault: true })).status).toBe(200);
-    expect((await botState(botId)).modelSelection).toEqual(selection);
-    evidence.push({ groupDefaultPreservedUntilStop: true, groupId: group.id, selectedTaskId: threadId });
   }, 30_000);
 
   it("lets a chat-only session change its thread's model, never the bot's default", async () => {
@@ -651,7 +595,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect((await api("PATCH", `/api/bots/${botId}`, { cwd })).status).toBe(200);
     await control(["send", "--bot", botId, "--task", taskA, "--text", "PROJECT_A"]);
     expect((await dump(models[0])).env.DUSK_FIXTURE_CWD).toBe(realpathSync(cwd));
-    const second = await tool("create_task", { target_type: "bot", target_id: botId, title: "Project sibling" });
+    const second = await tool("create_task", { bot_id: botId, title: "Project sibling" });
     const taskB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
     await control(["send", "--bot", botId, "--task", taskB, "--text", "PROJECT_B_PARALLEL"]);
@@ -678,7 +622,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect((await api("PATCH", `/api/bots/${botId}`, { computer: "local" })).status).toBe(200);
     await control(["send", "--bot", botId, "--task", taskA, "--text", "COMPUTER_A"]);
     const launchedA = await dump(models[0]);
-    const second = await tool("create_task", { target_type: "bot", target_id: botId, title: "Computer sibling" });
+    const second = await tool("create_task", { bot_id: botId, title: "Computer sibling" });
     const taskB = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", taskB, "--instance", "claude", "--model", models[1]]);
     await control(["send", "--bot", botId, "--task", taskB, "--text", "COMPUTER_B"]);
@@ -722,7 +666,7 @@ describe("independent bot tasks through the isolated control surface", () => {
       return Boolean(unattendedTask);
     }, { timeout: 15_000 }).toBe(true);
     const unattendedLaunch = await dump(models[0]);
-    const second = await tool("create_task", { target_type: "bot", target_id: botId, title: "Attended sibling" });
+    const second = await tool("create_task", { bot_id: botId, title: "Attended sibling" });
     const attendedTask = second.task.taskId;
     await control(["set-model", "--bot", botId, "--task", attendedTask, "--instance", "claude", "--model", models[1]]);
     await control(["send", "--bot", botId, "--task", attendedTask, "--text", "ATTENDED_ONLY"]);

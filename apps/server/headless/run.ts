@@ -27,7 +27,7 @@ export async function stopTeammates(client: HeadlessClient, threadId: string, no
     }
     if (!STOPPABLE.has(node.status)) continue;
     done.add(node.threadId);
-    const route = node.groupId ? `/api/groups/${enc(node.groupId)}/interrupt` : `/api/bots/${enc(node.botId)}/interrupt`;
+    const route = `/api/bots/${enc(node.botId)}/interrupt`;
     try {
       await client.json(route, { method: "POST", body: JSON.stringify({ threadId: node.threadId }) });
       stopped.push(record);
@@ -43,10 +43,10 @@ export async function stopConversation(client: HeadlessClient, target: Target, t
   let threadId = target.taskId;
   if (tree && !threadId) {
     const fleet = await client.json<Rec>("/api/bots?messages=0");
-    threadId = (target.type === "bot" ? fleet.bots : fleet.groups)?.find((record: Rec) => record.id === target.id)?.threadId;
+    threadId = fleet.bots?.find((record: Rec) => record.id === target.id)?.threadId;
   }
   const before = tree && threadId ? await readJob(client, threadId) : undefined;
-  const result = await client.tool("interrupt_conversation", { target_type: target.type, target_id: target.id, ...(threadId ? { task_id: threadId } : {}) });
+  const result = await client.tool("interrupt_conversation", { bot_id: target.id, ...(threadId ? { task_id: threadId } : {}) });
   if (!before) return { result, stopped: [] };
   const working = new Set<string>((before.nodes ?? []).filter((node: Rec) => STOPPABLE.has(node.status)).map((node: Rec) => node.id));
   const after = await readJob(client, result.taskId, { since: String(before.since) });
@@ -95,7 +95,7 @@ async function waitOnJob(ctx: VerbContext, client: HeadlessClient, target: Targe
     const { threadId, since } = watching;
     try {
       result = await client.tool("wait_for_conversation", {
-        target_type: target.type, target_id: target.id, ...(threadId ? { task_id: threadId } : {}), timeout_seconds: seconds, scope: options.scope,
+        bot_id: target.id, ...(threadId ? { task_id: threadId } : {}), timeout_seconds: seconds, scope: options.scope,
         ...(since !== undefined ? { since_ms: since } : {}), ...(after !== undefined ? { after_version: after } : {}),
       }, {
         onProgress: (job) => {
@@ -162,7 +162,7 @@ const interrupted = (watching: Watching): HeadlessError =>
     watching.threadId ? `wait again: ${waitAgain(watching)}` : "tako wait TARGET picks it up again");
 
 export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
-  const named = Boolean(flag(ctx.flags, "bot") ?? flag(ctx.flags, "channel") ?? flag(ctx.flags, "thread"));
+  const named = Boolean(flag(ctx.flags, "bot") ?? flag(ctx.flags, "thread"));
   const [first, second] = ctx.positionals;
   const text = await readMessage(ctx, named ? first : second);
   const mode = oneOf(flag(ctx.flags, "wait"), "--wait", ["job", "turn", "none"] as const, "job");
@@ -176,28 +176,27 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
   if (target.taskId) threadId = target.taskId;
   else if (task === "new") {
     const title = (flag(ctx.flags, "title") ?? text.split("\n")[0]!).trim().slice(0, 80) || "Headless run";
-    threadId = (await client.tool("create_task", { target_type: target.type, target_id: target.id, title })).task.taskId;
+    threadId = (await client.tool("create_task", { bot_id: target.id, title })).task.taskId;
   } else if (task === "current") {
     const fleet = await client.json<Rec>("/api/bots?messages=0");
-    const owner = (target.type === "bot" ? fleet.bots : fleet.groups)?.find((record: Rec) => record.id === target.id);
-    if (!owner) throw usageError(`no ${target.type === "bot" ? "bot" : "room"} with id ${target.id}`);
+    const owner = fleet.bots?.find((record: Rec) => record.id === target.id);
+    if (!owner) throw usageError(`no bot with id ${target.id}`);
     threadId = owner.threadId;
   } else threadId = task!;
   const since = Number((await readJob(client, threadId)).now);
   const sendId = flag(ctx.flags, "send-id") ?? newSendId();
-  const tool = target.type === "bot" ? "send_bot_message" : "send_channel_message";
-  const args = { [`${target.type}_id`]: target.id, task_id: threadId, text, send_id: sendId };
+  const args = { bot_id: target.id, task_id: threadId, text, send_id: sendId };
   let sent: Rec | undefined;
   for (let attempt = 1; !sent; attempt++) {
     try {
-      sent = await client.tool(tool, args);
+      sent = await client.tool("send_bot_message", args);
     } catch (error) {
       // The same send id makes a retry land on the first send, never beside it.
       if (!passing(error) || attempt >= 3) throw error;
       await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
     }
   }
-  ctx.output.progress({ event: "started", threadId, target: { type: target.type, id: target.id, ...(target.name ? { name: target.name } : {}) },
+  ctx.output.progress({ event: "started", threadId, target: { id: target.id, ...(target.name ? { name: target.name } : {}) },
     sendId, ...(sent.messageId ? { messageId: sent.messageId } : {}), ...(sent.queued ? { queued: true } : {}), since });
   if (mode === "none") {
     return {
@@ -215,7 +214,7 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
     throw error;
   }
   if (waited.result.state === "idle") {
-    waited = { ...waited, exitCode: EXIT.failed, reason: "no turn ran for the message: nobody took it up (a room set to answer mentions answers only the bots a message names)" };
+    waited = { ...waited, exitCode: EXIT.failed, reason: "no turn ran for the message: nobody took it up" };
   }
   let exported: Rec | undefined;
   if (out) {

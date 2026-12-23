@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AudioLines, Check, ChevronDown, Loader2, Phone, PhoneOff } from "../icons";
 
-import { openBot, useStore, visibleMessages, type Bot } from "@/state/store";
+import { useStore, visibleMessages, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
 import { currentCall, deferCallCleanup, endCall, startCall, takeCallAsk, useCallAsk, useOnCall } from "@/lib/call";
@@ -42,65 +42,21 @@ type Phase = "listening" | "sending" | "working" | "speaking";
 const CALL_ENDPOINT_MS = 1_200;
 
 /** `panel`: the small round button beside the bot in its panel, with no chevron. */
-export type CallButtonPlacement = "header" | "composer" | "panel";
+export type CallButtonPlacement = "composer" | "panel";
 
 /** `fill` (Simple composer): a round button in that colour with its glyph in `ink`, and no chevron; the bot's Voice chat
  * settings pick the call mode. */
 /** `inverse` (phone composer): one of the pill's own 32 px controls, a plain glyph in the quiet ink, like its mic. */
 /** `live`: offer a Live call beside the built-in voice. */
-export function CallButton({ bot, placement = "header", fill, ink, inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
-  return (
-    <CallTargetButton
-      placement={placement}
-      fill={fill}
-      ink={ink}
-      inverse={inverse}
-      targetId={bot.id}
-      targetName={bot.name}
-      threadId={bot.threadId}
-      voices={[bot.voice]}
-      setupBotId={bot.id}
-      requireExplicitVoices={false}
-      liveCapable={live}
-    />
-  );
-}
-
-export function CallTargetButton({
-  targetId,
-  targetName,
-  threadId,
-  voices,
-  setupBotId,
-  requireExplicitVoices,
-  liveCapable = false,
-  placement = "header",
-  fill,
-  ink = "#ffffff",
-  inverse,
-}: {
-  placement?: CallButtonPlacement;
-  fill?: string;
-  ink?: string;
-  inverse?: boolean;
-  targetId: string;
-  targetName: string;
-  threadId?: string;
-  voices: Array<string | undefined>;
-  setupBotId?: string;
-  requireExplicitVoices: boolean;
-  liveCapable?: boolean;
-}) {
+export function CallButton({ bot, placement = "composer", fill, ink = "#ffffff", inverse, live = true }: { bot: Bot; placement?: CallButtonPlacement; fill?: string; ink?: string; inverse?: boolean; live?: boolean }) {
   const { state, dispatch } = useStore();
   const { capabilities, ready: capabilitiesReady } = useDesktopCapabilities();
   const media = useLiveMedia();
-  const liveThreadId = liveCapable ? threadId : undefined;
-  const canLive = liveThreadId !== undefined;
   // Check Live first: startCall also marks the target as on a call.
   const liveRunning = isLiveCallRunning(media.phase);
-  const onLiveCall = canLive && liveRunning && media.botId === targetId;
-  const liveElsewhere = liveRunning && media.botId !== targetId;
-  const onCall = useOnCall() === targetId;
+  const onLiveCall = live && liveRunning && media.botId === bot.id;
+  const liveElsewhere = liveRunning && media.botId !== bot.id;
+  const onCall = useOnCall() === bot.id;
   const active = onCall || onLiveCall;
   const remoteClient = globalThis.window?.duskDesktop?.remoteClient?.active === true;
   const capabilityHelp = phoneListener() || browserListener() ? null : capabilitiesReady
@@ -108,30 +64,25 @@ export function CallTargetButton({
     : null;
   const builtInVoice = useLocalVoiceCall() === true;
   const supported = builtInVoice || (capabilitiesReady && !capabilityHelp);
-  const everyTargetHasVoice = voices.length > 0 && voices.every((voice) => Boolean(voice));
   useDeviceVoiceAvailable();
   // a provider picked without its key, or a server with no voice (a dusk cloud, a Windows PC): this device's voice speaks
-  const localVoice = builtInVoice || state.config?.tts?.standIn === "system" || localSystemVoiceActive(state.config?.tts, everyTargetHasVoice ? voices[0] : undefined);
+  const localVoice = builtInVoice || state.config?.tts?.standIn === "system" || localSystemVoiceActive(state.config?.tts, bot.voice);
   const configured = localVoice || Boolean(state.config?.tts?.configured);
   const voiceReady =
     localVoice ||
-    (configured && (requireExplicitVoices ? everyTargetHasVoice : Boolean(state.config?.tts?.ready || everyTargetHasVoice)));
+    (configured && Boolean(state.config?.tts?.ready || bot.voice));
   const turnsHere = builtInVoice || !capabilitiesReady || listensHere(capabilities, state.config);
-  const mode = effectiveCallMode(useCallMode(), { turnsHere, canLive });
-  const liveMode = canLive && mode === "live";
+  const mode = effectiveCallMode(useCallMode(), { turnsHere, canLive: live });
+  const liveMode = live && mode === "live";
   const turnsReady = builtInVoice || (capabilitiesReady && supported && voiceReady);
   const unavailable = !active && !liveElsewhere && !liveMode && !turnsReady;
   const lineHeldElsewhere = liveMode && !onCall && liveLineHeldElsewhere(media, state.liveCall);
   const voiceSetupRequired = capabilitiesReady && supported && !voiceReady;
   const [helpOpen, setHelpOpen] = useState(false);
   const [voiceSetupOpen, setVoiceSetupOpen] = useState(false);
-  const [voiceSetupBotId, setVoiceSetupBotId] = useState(setupBotId);
-  if (voiceSetupRequired && setupBotId !== voiceSetupBotId) setVoiceSetupBotId(setupBotId);
-  const shownSetupBotId = voiceSetupRequired ? setupBotId : voiceSetupBotId;
-  const setupBot = shownSetupBotId ? state.bots.find((candidate) => candidate.id === shownSetupBotId) : undefined;
   const helpMotion = useMenuMotion(Boolean(unavailable && helpOpen));
   const [menuOpen, setMenuOpen] = useState(false);
-  const startPrompt = canLive && !active && media.needsKey && media.botId === targetId;
+  const startPrompt = live && !active && media.needsKey && media.botId === bot.id;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chevronRef = useRef<HTMLButtonElement>(null);
@@ -143,13 +94,13 @@ export function CallTargetButton({
   const composer = placement === "composer";
   const round = Boolean(fill) || Boolean(inverse) || placement === "panel";
   const label = active
-    ? t("call.hangUpOn", { name: targetName })
+    ? t("call.hangUpOn", { name: bot.name })
     : liveElsewhere
       ? elsewhereName ? t("call.live.pill", { name: elsewhereName }) : t("call.live.badge")
       : liveMode
-      ? t("call.live.callWith", { name: targetName })
+      ? t("call.live.callWith", { name: bot.name })
       : builtInVoice
-      ? t("call.callWith", { name: targetName })
+      ? t("call.callWith", { name: bot.name })
       : !capabilitiesReady
       ? t("call.checking")
       : !supported
@@ -158,7 +109,7 @@ export function CallTargetButton({
           ? t("call.setupVoice")
           : !voiceReady
             ? t("call.pickVoice")
-            : t("call.callWith", { name: targetName });
+            : t("call.callWith", { name: bot.name });
 
   const reason = builtInVoice
     ? ""
@@ -175,16 +126,16 @@ export function CallTargetButton({
   const closePopovers = useCallback(() => {
     setHelpOpen(false);
     setMenuOpen(false);
-    dismissStartPrompt(targetId);
-  }, [targetId]);
+    dismissStartPrompt(bot.id);
+  }, [bot.id]);
 
-  useEffect(() => () => dismissStartPrompt(targetId), [targetId]);
+  useEffect(() => () => dismissStartPrompt(bot.id), [bot.id]);
 
   const start = (next: CallMode) => {
     setHelpOpen(false);
     setMenuOpen(false);
-    if (next === "live" && liveThreadId !== undefined) {
-      void startLiveCall({ botId: targetId, threadId: liveThreadId });
+    if (next === "live" && live) {
+      void startLiveCall({ botId: bot.id, threadId: bot.threadId });
       return;
     }
     if (!turnsReady) {
@@ -192,17 +143,17 @@ export function CallTargetButton({
       return;
     }
     if (localVoice) primeDeviceVoice();
-    startCall(targetId);
+    startCall(bot.id);
   };
 
-  const callAsked = useCallAsk() === targetId;
+  const callAsked = useCallAsk() === bot.id;
   const startRef = useRef(start);
   startRef.current = start;
   useEffect(() => {
-    if (!callAsked || !capabilitiesReady || active || liveElsewhere || !takeCallAsk(targetId)) return;
+    if (!callAsked || !capabilitiesReady || active || liveElsewhere || !takeCallAsk(bot.id)) return;
     if (unavailable) setHelpOpen(true);
     else startRef.current(liveMode ? "live" : "turns");
-  }, [callAsked, capabilitiesReady, active, liveElsewhere, unavailable, liveMode, targetId]);
+  }, [callAsked, capabilitiesReady, active, liveElsewhere, unavailable, liveMode, bot.id]);
 
   const popoverOpen = helpOpen || menuOpen || startPrompt;
   useEffect(() => {
@@ -241,7 +192,7 @@ export function CallTargetButton({
             void hangUpLiveCall();
             return;
           }
-          if (onCall) return endCall(targetId);
+          if (onCall) return endCall(bot.id);
           if (startPrompt) {
             closePopovers();
             return;
@@ -263,29 +214,23 @@ export function CallTargetButton({
         className={cn(
           "relative flex shrink-0 items-center justify-center disabled:opacity-60",
           round ? "rounded-full transition-[color,background,filter]" : "rounded-l-3xl rounded-r-lg active:rounded-3xl transition-[color,background,border-radius]",
-          composer && fill ? "size-7" : composer || placement === "panel" ? "size-8" : "size-9",
+          composer && fill ? "size-7" : "size-8",
           active
             ? "bg-danger text-white hover:brightness-110"
             : inverse
               ? "size-8 text-ink-tertiary hover:text-ink"
             : fill
               ? composer ? "composer-press hover:brightness-[0.88]" : "hover:brightness-110"
-            : placement === "panel"
-              ? unavailable ? "bg-ink/[0.06] text-ink-tertiary hover:text-ink-secondary" : "bg-ink/[0.06] text-ink hover:bg-ink/[0.11]"
             : composer
-              ? unavailable
-                ? "bg-control text-ink-tertiary hover:text-ink-secondary"
-                : "bg-control text-ink hover:bg-raised-hover"
-              : unavailable
-                ? "text-ink-tertiary hover:bg-raised-hover hover:text-ink-secondary"
-                : "text-ink-secondary hover:bg-raised-hover hover:text-ink",
+              ? unavailable ? "bg-control text-ink-tertiary hover:text-ink-secondary" : "bg-control text-ink hover:bg-raised-hover"
+              : unavailable ? "bg-ink/[0.06] text-ink-tertiary hover:text-ink-secondary" : "bg-ink/[0.06] text-ink hover:bg-ink/[0.11]",
         )}
       >
         {active
-          ? <PhoneOff size={composer || round ? 15 : 17} />
-          : composer ? fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={round ? 15 : 17} />}
+          ? <PhoneOff size={15} />
+          : composer ? fill ? <Icon name="waveform" variant="filled" size={16} className="composer-glyph" /> : <AudioLines size={16} aria-hidden="true" /> : <Phone size={15} />}
       </button>
-      {canLive && !round && (
+      {live && !round && (
         <button
           ref={chevronRef}
           type="button"
@@ -301,10 +246,9 @@ export function CallTargetButton({
           aria-label={t("call.mode.menu")}
           title={t("call.mode.menu")}
           className={cn(
-              "grid place-content-center",
+              "grid h-8 place-content-center",
               "bg-control w-8 hover:bg-raised-hover text-ink-secondary hover:text-ink disabled:opacity-40 transition-colors",
               "rounded-l-lg rounded-r-3xl active:rounded-3xl transition-[color,background,border-radius]",
-              composer ? "h-8" : "h-9"
             )}
         >
           <ChevronDown size={13} className={cn("transition-transform", menuOpen && "rotate-180")} />
@@ -316,7 +260,6 @@ export function CallTargetButton({
           id={menuId}
           mode={mode}
           turnsUnavailable={turnsHere ? null : capabilityHelp}
-          placement={placement}
           onClose={closePopovers}
           onChoose={(next) => {
             setCallMode(next);
@@ -346,7 +289,7 @@ export function CallTargetButton({
         >
           <div className="text-[13px] font-medium text-ink">{t("call.unavailable")}</div>
           <div className="mt-1 text-[12px] leading-[1.45] text-ink-secondary">{reason}</div>
-          {canLive && (
+          {live && (
             <button
               type="button"
               onClick={() => {
@@ -359,7 +302,7 @@ export function CallTargetButton({
               {t("call.live.startInstead")}
             </button>
           )}
-          {voiceSetupRequired && setupBot && (
+          {voiceSetupRequired && (
             <button
               type="button"
               aria-haspopup={remoteClient ? undefined : "dialog"}
@@ -367,7 +310,6 @@ export function CallTargetButton({
               onClick={() => {
                 setHelpOpen(false);
                 if (remoteClient) {
-                  if (setupBot.id !== targetId) openBot(dispatch, setupBot);
                   openBotSettings(dispatch, "voice");
                   return;
                 }
@@ -381,10 +323,10 @@ export function CallTargetButton({
         </div>
       )}
 
-      {voiceSetupOpen && setupBot && (
+      {voiceSetupOpen && (
         <VoiceSetupDialog
-          bot={setupBot}
-          callName={targetName}
+          bot={bot}
+          callName={bot.name}
           ready={supported && voiceReady}
           returnFocusRef={buttonRef}
           onClose={() => setVoiceSetupOpen(false)}
@@ -398,11 +340,10 @@ export function CallTargetButton({
   );
 }
 
-export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header", turnsUnavailable = null }: {
+export function CallModeMenu({ id, mode, onChoose, onClose, turnsUnavailable = null }: {
   id: string;
   mode: CallMode;
   turnsUnavailable?: CallCapabilityHelp | null;
-  placement?: CallButtonPlacement;
   onChoose: (mode: CallMode) => void;
   onClose: () => void;
 }) {
@@ -420,7 +361,7 @@ export function CallModeMenu({ id, mode, onChoose, onClose, placement = "header"
         if (event.key === "Tab") onClose();
         else navigateThreadMenu(event);
       }}
-      className={cn("animate-pop-in absolute right-0 z-30 w-[280px] text-left", MENU_SHEET, placement === "composer" ? "bottom-full mb-1.5" : "top-full mt-1.5")}
+      className={cn("animate-pop-in absolute right-0 z-30 w-[280px] text-left", MENU_SHEET, "bottom-full mb-1.5")}
     >
       {CALL_MODES.map((entry) => {
         const unavailable = entry.id === "turns" ? turnsUnavailable : null;

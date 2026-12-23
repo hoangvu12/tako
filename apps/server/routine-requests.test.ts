@@ -152,7 +152,7 @@ describe("RoutineRequestService", () => {
     });
 
     it.each<Partial<RoutineInput>>([
-      { enabled: false }, { botId: "bot-b" }, { target: "room-goal", groupId: "room-a" },
+      { enabled: false }, { botId: "bot-b" }, { target: "room-goal" },
       { runOn: "cloud" }, { continuity: true }, { timeoutMinutes: 10 }, { durationMinutes: 60 }, { overlap: "queue" },
       { runOnStartup: true },
       { schedule: { type: "daily", time: "10:00", weekdays: [1, 3] } },

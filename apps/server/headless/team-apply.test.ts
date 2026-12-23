@@ -15,10 +15,9 @@ import { loadTeamFile, type DesiredBot, type TeamFile } from "./team-file.ts";
 
 type Rec = Record<string, any>;
 
-function workspace(seed: { bots?: Rec[]; groups?: Rec[]; sections?: string[]; config?: Rec; defaults?: Rec } = {}) {
+function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defaults?: Rec } = {}) {
   const state = {
     bots: (seed.bots ?? []).map((bot) => ({ busy: false, title: "", description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, ...bot })) as Rec[],
-    groups: seed.groups ?? [],
     sections: seed.sections ?? [],
     briefs: {} as Record<string, string>,
     skills: {} as Record<string, Record<string, { text: string; enabled: boolean }>>,
@@ -48,7 +47,7 @@ function workspace(seed: { bots?: Rec[]; groups?: Rec[]; sections?: string[]; co
       if (method === "PUT") state.briefs[section] = body.text;
       return { text: state.briefs[section] ?? "" };
     }
-    if (url.pathname === "/api/bots" && method === "GET") return { bots: state.bots, groups: state.groups };
+    if (url.pathname === "/api/bots" && method === "GET") return { bots: state.bots };
     if (url.pathname === "/api/bots" && method === "POST") {
       const bot = { ...body.settings, id: `bot-${++ids}`, busy: false, name: body.name, title: body.title ?? "", description: body.description ?? "",
         ...(body.section ? { section: body.section } : {}), modelSelection: body.modelSelection ?? { instanceId: "claude", model: "claude-sonnet-5" } };
@@ -73,17 +72,12 @@ function workspace(seed: { bots?: Rec[]; groups?: Rec[]; sections?: string[]; co
       return { text: skills[m[4]!]?.text };
     }
     if (m[1] === "bots" && m[3] === "skill-template") { (state.skills[bot!.id] ??= {})[body.name] = { text: body.text, enabled: body.enabled }; return {}; }
-    if (m[1] === "groups" && method === "DELETE") { state.groups = state.groups.filter((group) => group.id !== m[2]); return { ok: true }; }
     throw new Error(`no route for ${method} ${path}`);
   };
   const client: HeadlessClient = {
     baseUrl: "http://omb", explicit: true, json, raw: async () => { throw new Error("no raw reads here"); },
-    tool: async (name, args: Rec) => {
+    tool: async (name) => {
       writes.push(`tool ${name}`);
-      if (name === "create_channel") state.groups.push({ id: `room-${++ids}`, name: args.name, memberIds: args.member_ids, section: args.section,
-        bulletin: args.bulletin ?? "" });
-      if (name === "update_channel") Object.assign(state.groups.find((group) => group.id === args.channel_id)!, { ...(args.member_ids ? { memberIds: args.member_ids } : {}),
-        ...(args.bulletin !== undefined ? { bulletin: args.bulletin } : {}), ...(args.section ? { section: args.section } : {}) });
       return {};
     },
   };
@@ -100,7 +94,7 @@ const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], tit
 const file = (patch: Partial<TeamFile> = {}): TeamFile => ({
   path: "/files/launch-room.yaml", engines: [], warnings: [],
   teams: [{ name: "Launch Room", brief: "We rehearse a launch.", prune: true }],
-  bots: [lead, priya], rooms: [{ name: "Rehearsal", team: "Launch Room", members: ["Room Lead", "Priya"], brief: "The room." }],
+  bots: [lead, priya],
   ...patch,
 });
 const options = (patch: Partial<ApplyOptions> = {}): ApplyOptions => ({ apply: true, prune: false, rotateSecrets: false, waitIdleMs: 0, env: {}, ...patch });
@@ -113,9 +107,8 @@ describe("team apply", () => {
       'team "Launch Room": create',
       'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5 · Full access · computer off)',
       'bot "Priya": create (team Launch Room · Full access · computer browser)',
-      'room "Rehearsal": create (2 members, team Launch Room)',
     ]);
-    expect(plan).toMatchObject({ created: 4, changed: 0, deleted: 0, writes: 0 });
+    expect(plan).toMatchObject({ created: 3, changed: 0, deleted: 0, writes: 0 });
     expect(writes).toEqual([]);
 
     const applied = await reconcile(client, file(), options());
@@ -123,7 +116,7 @@ describe("team apply", () => {
     expect(writes).toEqual([
       "POST /api/sidebar-sections",
       "POST /api/bots", "PATCH /api/bots/bot-1", "POST /api/bots", "PATCH /api/bots/bot-2",
-      "POST /api/bots/bot-1/skill-template", "PATCH /api/bots/bot-1", "tool create_channel",
+      "POST /api/bots/bot-1/skill-template", "PATCH /api/bots/bot-1",
     ]);
     expect(state.bots.find((bot) => bot.name === "Priya")).toMatchObject({ section: "Launch Room", computer: "browser",
       browserProfile: "guest", toolScope: { deny: ["mcp:mail:*"] } });
@@ -155,7 +148,7 @@ describe("team apply", () => {
     expect(writes).toEqual(["PATCH /api/bots/bot-1", "PATCH /api/bots/bot-2"]);
   });
 
-  it("keeps bots and rooms the file leaves out, and deletes them only with --prune in a team marked prune", async () => {
+  it("keeps bots the file leaves out, and deletes them only with --prune in a team marked prune", async () => {
     const { client, writes, state } = workspace();
     await reconcile(client, file(), options());
     state.bots.push({ id: "old", name: "Old visitor", section: "Launch Room", busy: false });
@@ -235,13 +228,6 @@ describe("team apply", () => {
     expect(writes).toEqual([]);
   });
 
-  it("names a room member that is neither in the workspace nor in the file before anything is written", async () => {
-    const { client, writes } = workspace();
-    const stray = file({ rooms: [{ name: "Rehearsal", members: ["Room Lead", "Nobody"] }] });
-    await expect(reconcile(client, stray, options({ apply: false }))).rejects.toThrow('room "Rehearsal": no bot named "Nobody"');
-    expect(writes).toEqual([]);
-  });
-
   it("waits for a busy bot, then reports it unchanged", async () => {
     const { client, state } = workspace();
     await reconcile(client, file(), options());
@@ -258,7 +244,7 @@ describe("team apply", () => {
         .rejects.toThrow('bot "Priya": claudeAgent: native tool selection is not supported by this engine');
     }
     expect(writes).toEqual([]);
-    expect((await reconcile(client, file(), options({ apply: false }))).created).toBe(4);
+    expect((await reconcile(client, file(), options({ apply: false }))).created).toBe(3);
   });
 
   it("refuses an engine or model the server does not have", async () => {

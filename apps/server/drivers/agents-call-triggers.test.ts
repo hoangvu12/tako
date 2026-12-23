@@ -132,7 +132,7 @@ describe("what runs on its own, in one list", () => {
   });
 
   it("leaves out a part this turn may not read instead of calling it empty, and asks nothing more for one trigger", async () => {
-    const refused = routed({ "/api/internal/jobs": { ok: false, status: 403, body: { error: "not in a room" } } });
+    const refused = routed({ "/api/internal/jobs": { ok: false, status: 403, body: { error: "not in this chat" } } });
     const text = (await callTool("trigger_info", { action: "list" }, refused.ctx)).text;
     expect(text).not.toContain("Background jobs");
     expect(text).not.toContain("Waits");
@@ -218,16 +218,16 @@ describe("a schedule's plain check in the trigger tool", () => {
   it("passes a script check's save_to and the chain links, and gives a routine that only runs after others a daily check", async () => {
     const { calls, context: ctx } = context();
     await callTool("trigger", { action: "create", when: "schedule", name: "Digest", instructions: "Summarise what the scraper found.",
-      after: ["r-1"], read_from: "r-2", hand_to: { room_id: "g-1" } }, ctx);
+      after: ["r-1"], read_from: "r-2", hand_to: { bot_id: "b-1" } }, ctx);
     const routine = (calls[0]!.body as { routine: Record<string, unknown> }).routine;
-    expect(routine.chain).toEqual({ readFrom: ["r-2"], after: ["r-1"], handTo: { groupId: "g-1" } });
+    expect(routine.chain).toEqual({ readFrom: ["r-2"], after: ["r-1"], handTo: { botId: "b-1" } });
     expect(routine.schedule).toMatchObject({ type: "interval", everyMinutes: 1440 });
     await callTool("trigger", { action: "create", when: "schedule", name: "Prices", instructions: "Save the prices.",
       schedule: { type: "interval", every_minutes: 60 }, check: { kind: "script", command: "./prices.sh", save_to: "reports/p.md", save_mode: "append" } }, ctx);
     expect((calls.filter((call) => call.body)[1]!.body as { routine: unknown }).routine).toMatchObject({ probe: { saveTo: "reports/p.md", saveMode: "append" } });
     await callTool("trigger", { action: "update", trigger_id: "r-3", clear_chain: true }, ctx);
     expect((calls.filter((call) => call.body)[2]!.body as { changes: unknown }).changes).toEqual({ chain: null });
-    expect((await callTool("trigger", { action: "update", trigger_id: "r-3", hand_to: { bot_id: "a", room_id: "b" } }, ctx)).text).toContain("one bot_id");
+    expect((await callTool("trigger", { action: "update", trigger_id: "r-3", hand_to: {} }, ctx)).text).toContain('hand_to must be {"bot_id"');
     expect((await callTool("trigger", { action: "update", trigger_id: "r-3", after: ["a"], clear_chain: true }, ctx)).text).toContain("not both");
     expect((await callTool("trigger", { action: "create", when: "webhook", name: "A", instructions: "B", after: ["r-1"] }, ctx)).text).toContain("takes no after");
   });

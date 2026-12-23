@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { NEW_DIVIDER_AWAY_MS, forgetChatsInFront, noteChatInFront } from "./chat-in-front";
 import { firstUnreadMessageId, threadOpensUnread, unreadMessageIds } from "./unread-divider";
-import { initialState, reducer, type AppState, type Bot, type Group, type Message } from "@/state/store";
+import { initialState, reducer, type AppState, type Bot, type Message } from "@/state/store";
 
 const line = (id: string, role: Message["role"], fields: Partial<Message> = {}): Message =>
   ({ id, role, kind: "text", text: id, at: Number(id.replace(/\D/g, "")) || 1, ...fields });
@@ -73,19 +73,16 @@ describe("the divider in the store", () => {
   });
   const unreadTasks = (id: string, threadId: string, extra: object = {}) =>
     [{ threadId: `${id}-a`, title: "A", createdAt: 1 }, { threadId, title: "B", createdAt: 1, unread: true, ...extra }];
-  const room: Group = { id: "room", threadId: "room-t", name: "Room", memberIds: [], defaultResponder: { kind: "everyone" }, bulletin: "", unread: true, createdAt: 1, messages: transcript };
   const base: AppState = {
     ...initialState,
     selectedId: "other",
     bots: [bot("other"), bot("pepper", { unread: true, tasks: [{ threadId: "pepper-a", title: "A", createdAt: 1, unread: true }] })],
-    groups: [room],
   };
 
   it("is taken when an unread conversation opens, and the flag still clears", () => {
     const opened = reducer(base, { type: "select", id: "pepper" });
     expect(opened.unreadDivider).toEqual({ threadId: "pepper-a", messageId: "b2" });
     expect(opened.bots.find((b) => b.id === "pepper")!.tasks![0]!.unread).toBe(false);
-    expect(reducer(base, { type: "select", id: "room" }).unreadDivider).toEqual({ threadId: "room-t", messageId: "b2" });
   });
 
   it("holds while the conversation stays open, and goes with another one", () => {
@@ -115,10 +112,8 @@ describe("the divider in the store", () => {
   });
 
   it("goes after the read cursor of the conversation that opens", () => {
-    const read = { ...base, bots: [bot("other"), bot("pepper", { unread: true, tasks: [{ threadId: "pepper-a", title: "A", createdAt: 1, unread: true, lastReadMessageId: "b2" }] })],
-      groups: [{ ...room, lastReadMessageId: "b2" }] };
+    const read = { ...base, bots: [bot("other"), bot("pepper", { unread: true, tasks: [{ threadId: "pepper-a", title: "A", createdAt: 1, unread: true, lastReadMessageId: "b2" }] })] };
     expect(reducer(read, { type: "select", id: "pepper" }).unreadDivider).toEqual({ threadId: "pepper-a", messageId: "b3" });
-    expect(reducer(read, { type: "select", id: "room" }).unreadDivider).toEqual({ threadId: "room-t", messageId: "b3" });
   });
 
   it("is dropped once done, only for its own conversation", () => {
@@ -177,12 +172,6 @@ describe("the divider in the store", () => {
         const back = returnAfter(NEW_DIVIDER_AWAY_MS - 1000);
         expect(back.unreadDivider).toBeNull();
         expect(back.bots.find((b) => b.id === "pepper")!.tasks![0]!.unread).toBe(false);
-      });
-
-      it("does the same for a room", () => {
-        const room = reducer({ ...base, selectedId: "room", activeView: "chat" }, { type: "chatBackInFront", threadId: "room-t", away: true });
-        expect(room.unreadDivider).toEqual({ threadId: "room-t", messageId: "b2" });
-        expect(room.groups[0]!.unread).toBe(false);
       });
 
       it("leaves a chat that is not on screen alone", () => {

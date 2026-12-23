@@ -31,7 +31,7 @@ describe("createCoordinator", () => {
       const chief = { botId: "chief", threadId: "chief-chat" };
       coordinator.beginTurn({ id: "gen-1", address: chief, brief: "Ship it", level: "ask", origin: { kind: "user", request: "Ship it" } });
       const node = coordinator.enqueue(chief, "gen-1", undefined, { botId: "builder", threadId: "builder-work" }, "Build it");
-      expect(node).toMatchObject({ status: "queued", botId: "builder", parentId: "gen-1", kind: "work" });
+      expect(node).toMatchObject({ status: "queued", botId: "builder", parentId: "gen-1" });
       const asked = coordinator.enqueue(chief, "gen-1", undefined, { botId: "tester", threadId: "tester-work" },
         "Is staging up?", { mode: "consult", doneWhen: "a yes or a no" });
       const told = coordinator.enqueue(chief, "gen-1", undefined, { botId: "ops", threadId: "ops-work" }, "FYI", { mode: "notify" });

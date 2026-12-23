@@ -2,7 +2,7 @@ import { UPLOAD_THREAD_PARAM } from "../../../packages/shared/device-link.ts";
 import type { AnswerName } from "./answers.ts";
 import { EXPORTS_CHOSEN_BOTS, KEEPS_DESIGNS } from "./serve.ts";
 
-export type Subject = "bot" | "room" | "thread" | "routine" | "run" | "wait" | "webhook";
+export type Subject = "bot" | "thread" | "routine" | "run" | "wait" | "webhook";
 export interface Named { subject: Subject; in: "path" | "query" | "body"; field: string; onlyWhenBody?: { field: string; is: string } }
 
 export type MergedAnswer = AnswerName | RoutesAnswer;
@@ -22,7 +22,6 @@ const several = (answer: MergedAnswer, ...names: Named[]): RoutePolicy => ({ to:
 const owner = (...by: Named[]): RoutePolicy => ({ to: "owner", by });
 const routine = path("routine", "id");
 const webhook = path("webhook", "id");
-const TARGET = [body("room", "groupId"), body("bot", "botId")];
 const designs: RoutePolicy = { to: "owner", by: [path("bot", "id")], whenNotFound: { feature: KEEPS_DESIGNS, olderOnes: "has no Designs. Update it there, then open them again." } };
 
 export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, policy: RoutePolicy]> = [
@@ -32,8 +31,6 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["* /api/bots/:id/designs", designs],
   ["* /api/bots/:id/designs/*", designs],
   ["* /api/bots/:id/*", owner(path("bot", "id"))],
-  ["* /api/groups/:id", owner(path("room", "id"))],
-  ["* /api/groups/:id/*", owner(path("room", "id"))],
   ["* /api/threads/:id/*", owner(path("thread", "id"))],
   ["GET /api/transcripts", several("transcripts")],
   ["GET /api/search", { to: "owner", by: [query("thread", "threadId")], otherwise: "search" }],
@@ -52,8 +49,8 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["POST /api/presence/active", several("presence")],
 
   ["GET /api/routines", several("automations")],
-  ["POST /api/routines", owner(...TARGET)],
-  ["PATCH /api/routines/:id", { to: "owner", by: [routine], mustShareHolderWith: TARGET }],
+  ["POST /api/routines", owner(body("bot", "botId"))],
+  ["PATCH /api/routines/:id", { to: "owner", by: [routine], mustShareHolderWith: [body("bot", "botId")] }],
   ["DELETE /api/routines/:id", owner(routine)],
   ["POST /api/routines/:id/run", owner(routine)],
   ["GET /api/routines/:id/forecast", owner(routine)],
@@ -63,8 +60,8 @@ export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, polic
   ["GET /api/waits", several("automations")],
   ["* /api/waits/:id/cancel", owner(path("wait", "id"))],
   ["GET /api/webhooks", several("automations")],
-  ["POST /api/webhooks", owner(body("routine", "routineId"), ...TARGET)],
-  ["PATCH /api/webhooks/:id", { to: "owner", by: [webhook], mustShareHolderWith: TARGET }],
+  ["POST /api/webhooks", owner(body("routine", "routineId"), body("bot", "botId"))],
+  ["PATCH /api/webhooks/:id", { to: "owner", by: [webhook], mustShareHolderWith: [body("bot", "botId")] }],
   ["* /api/webhooks/:id", owner(webhook)],
   ["* /api/webhooks/:id/*", owner(webhook)],
   ["POST /api/limit-resets/continue", owner(body("thread", "threadId"), body("bot", "botId"))],

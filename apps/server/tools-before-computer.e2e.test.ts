@@ -66,7 +66,7 @@ beforeAll(async () => {
   }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/group-local-vm-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
+  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
       DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: engineFreePath(home), DUSK_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),

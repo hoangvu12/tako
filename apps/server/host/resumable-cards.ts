@@ -14,11 +14,10 @@ export function closedByStop(card: OptionCardData | undefined): OptionCardData |
   return { ...card, answered: "unavailable", dismissed: true };
 }
 
-/** The cards since `since` that a parked turn waits on, and what each waits for. In a room (`memberId`) only this
- * member's cards: one member's park never swallows another's. */
-export function resumableCards(store: Pick<Store, "activePath">, threadId: string, since: number, memberId?: string): Array<{ id: string; waits: string }> {
+/** The cards since `since` that a parked turn waits on, and what each waits for. */
+export function resumableCards(store: Pick<Store, "activePath">, threadId: string, since: number): Array<{ id: string; waits: string }> {
   const open: Array<{ id: string; waits: string }> = [];
-  const path = store.activePath(threadId).filter((message) => message.at >= since && (memberId === undefined || message.from?.botId === memberId));
+  const path = store.activePath(threadId).filter((message) => message.at >= since);
   for (const message of path) {
     const card = message.card;
     const waited = decision(card);

@@ -41,7 +41,6 @@ function refusalLine(error: unknown, botName: string | undefined): string {
   const code = error instanceof ApiError ? (error.body?.code as BotFilesRefusal | undefined) : undefined;
   if (code === "working") return botName ? t("storage.clean.working", { bot: botName }) : t("storage.clean.workingNoBot");
   if (code === "linked") return t("storage.clean.linked");
-  if (code === "room") return t("storage.chat.room");
   if (code === "failed") return t("storage.clean.failed");
   return friendlyError(error);
 }
@@ -103,12 +102,12 @@ function ChatRow({ chat, cleaning, error, onClean }: { chat: BotFilesChat; clean
   return (
     <li data-storage-chat={chat.chatId}>
       <div className={nestedRowCls}>
-        <RowText title={title} hint={chat.room ? t("storage.chat.room") : chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when })} />
+        <RowText title={title} hint={chat.title ? t("storage.chat.lastUsed", { when }) : t("storage.chat.lastChanged", { when })} />
         <span className={trailingCls}>
           <Size bytes={chat.contents?.bytes} />
           <span className={actionSlotCls}>
             {cleaning ? <span className="text-[13px] leading-[18px] text-ink-secondary">{t("storage.clean.running")}</span>
-              : chat.contents && !chat.room && (
+              : chat.contents && (
                 <button type="button" className="ui-button" onClick={onClean} aria-label={t("storage.clean.label", { chat: title })}>{t("storage.clean")}</button>
               )}
           </span>
@@ -234,7 +233,7 @@ function BotFilesPage() {
                       {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : <span aria-hidden="true" className="size-5 shrink-0 rounded-full bg-ink/[0.08]" />}
                       <span className="min-w-0">
                         <span className="block truncate">{files.name ?? t("storage.bot.removed")}</span>
-                        {files.device && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("room.members.onDevice", { device: files.device.name })}</span>}
+                        {files.device && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("storage.onDevice", { device: files.device.name })}</span>}
                       </span>
                     </span>
                     <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] max-sm:invisible">

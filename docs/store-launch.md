@@ -212,8 +212,8 @@ Expect 13+ to 18+ from the web access and AI answers. That is honest; do not low
 
 ### Screenshots
 
-`docs/store/ios/6.9` (1320 x 2868) is the one required set; `docs/store/ios/6.5` (1284 x 2778) is optional. Six shots:
-your team, text them, they do the work, say yes from anywhere, routines (dark), group chats. They are the app's real
+`docs/store/ios/6.9` (1320 x 2868) is the one required set; `docs/store/ios/6.5` (1284 x 2778) is optional. Five shots:
+your team, text them, they do the work, say yes from anywhere, routines (dark). They are the app's real
 screens against an isolated fixture (no real people, businesses or accounts), framed with headlines.
 
 Left out of the iOS set on purpose: dusk cloud (a paid service sold on the web, 3.1.1), connected apps (other
@@ -258,7 +258,7 @@ your site, run your routines. This app is how you stay in touch with them when y
 
 WHAT YOU CAN DO
 - Text any bot like a teammate and read its reply the moment it lands
-- Put a few bots in one room and let them split the work
+- Let your bots ask each other for help and split the work
 - Say yes or no when a bot asks before it does something that matters
 - Get a notification when a bot finishes or needs you
 - See your routines and switch them on or off

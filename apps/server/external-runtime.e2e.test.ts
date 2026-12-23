@@ -155,8 +155,6 @@ describe("a bot's external runtime", () => {
       for (const [method, path, body] of [
         ["POST", "/api/internal/threads", { fromBotId: runtime.id, fromThreadId: runtime.threadId, title: "Side quest", message: "go" }],
         ["POST", "/api/internal/create-bot", { fromBotId: runtime.id, name: "Minion" }],
-        ["POST", "/api/internal/create-room", { fromBotId: runtime.id, name: "War room" }],
-        ["POST", "/api/internal/post-to-room", { groupId: "none", message: "all hands" }],
         ["POST", "/api/internal/skills/stage", { name: "x" }],
         ["GET", "/api/internal/memory", undefined],
       ] as const) {

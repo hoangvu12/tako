@@ -29,9 +29,9 @@ afterEach(async () => {
 async function serve(store: Store, viewer: { kind: "all" | "member"; email?: string }): Promise<string> {
   const pages = messagePages(store);
   const deps = {
-    store, viewerFor: () => viewer, visibleTo: () => new VisibleSet(store.bots, store.groups, viewer),
-    groupUsageReader: { refresh() {} }, defaultPage: DEFAULT_PAGE, pageSize, ...pages,
-    publicBotQueuedMessages: () => ({}), publicGroupState: (group: object) => ({ ...group }), wireBot: (bot: BotRecord) => ({ ...bot }),
+    store, viewerFor: () => viewer, visibleTo: () => new VisibleSet(store.bots, viewer),
+    defaultPage: DEFAULT_PAGE, pageSize, ...pages,
+    publicBotQueuedMessages: () => ({}), wireBot: (bot: BotRecord) => ({ ...bot }),
     botComputerControlSnapshot: () => ({ held: false, helpReason: null }),
     desktopMutationToken: () => undefined, companionMutationToken: () => undefined, cliOwnerToken: () => undefined,
   } as unknown as ThreadRouteDeps;
@@ -60,7 +60,7 @@ async function countQueries<T>(run: () => Promise<T>): Promise<{ result: T; quer
 function oldPreview(store: Store, threadId: string, limit: number) {
   const page = messagePages(store).messagePage(threadId, Math.min(limit, 1));
   store.messagesTail(threadId, 1);
-  const previewMessages = store.withMediaSizes(threadId, mdb.readThreadPreview(store.roomThreadOf(threadId), limit)).map(pageMessage);
+  const previewMessages = store.withMediaSizes(threadId, mdb.readThreadPreview(threadId, limit)).map(pageMessage);
   return { ...page, messages: previewMessages.length ? [previewMessages.at(-1)!] : [], previewMessages };
 }
 
@@ -79,8 +79,6 @@ describe("GET /api/bots with a selected conversation", () => {
     chat(seed, loaded.threadId, 5);
     chat(seed, hidden.threadId, 4);
     chat(seed, member.threadId, 4);
-    const room = seed.createGroup("Room", [long.id, member.id]);
-    chat(seed, room.threadId, 8);
     flushDeferredSaves();
 
     // A restart: appended conversations stay loaded in the store that wrote them, and the snapshot is meant for ones that are not.
@@ -92,7 +90,7 @@ describe("GET /api/bots with a selected conversation", () => {
     };
     const store = restart();
     const viewer = { kind: "member", email: "pat@example.com" } as const;
-    expect(new VisibleSet(store.bots, store.groups, viewer).bot(hidden.id)).toBe(false);
+    expect(new VisibleSet(store.bots, viewer).bot(hidden.id)).toBe(false);
     const base = await serve(store, viewer);
 
     const actual = await countQueries(async () => (await fetch(`${base}/api/bots?messages=${DEFAULT_PAGE}&selected=${selected.id}`)).text());
@@ -101,12 +99,12 @@ describe("GET /api/bots with a selected conversation", () => {
     const reference = await countQueries(async () => {
       messagePages(before).messagePage(selected.threadId, DEFAULT_PAGE);
       const others = [long, empty, one, loaded, member].map((bot) => [bot.id, oldPreview(before, bot.threadId, DEFAULT_PAGE)] as const);
-      return { others: new Map(others), room: oldPreview(before, room.threadId, DEFAULT_PAGE) };
+      return new Map(others);
     });
-    const body = JSON.parse(actual.result) as { bots: Array<Record<string, unknown> & { id: string }>; groups: Array<Record<string, unknown>>; loadedThreads: string[] };
+    const body = JSON.parse(actual.result) as { bots: Array<Record<string, unknown> & { id: string }>; loadedThreads: string[] };
     expect(body.bots.map((bot) => bot.id)).not.toContain(hidden.id);
     expect(body.loadedThreads).toEqual([selected.threadId]);
-    for (const [id, expected] of reference.result.others) {
+    for (const [id, expected] of reference.result) {
       const shown = body.bots.find((bot) => bot.id === id)!;
       expect(JSON.parse(JSON.stringify({ messages: shown.messages, hasMore: shown.hasMore, activeLeafId: shown.activeLeafId, previewMessages: shown.previewMessages })))
         .toEqual(JSON.parse(JSON.stringify(expected)));
@@ -116,7 +114,6 @@ describe("GET /api/bots with a selected conversation", () => {
     expect(body.bots.find((bot) => bot.id === empty.id)).toMatchObject({ messages: [], hasMore: false, activeLeafId: null, previewMessages: [] });
     expect(body.bots.find((bot) => bot.id === one.id)).toMatchObject({ hasMore: false });
     expect(body.bots.find((bot) => bot.id === long.id)).toMatchObject({ hasMore: true });
-    expect(body.groups[0]).toMatchObject(JSON.parse(JSON.stringify(reference.result.room)));
     expect(body.bots.find((bot) => bot.id === selected.id)!.messages).toHaveLength(6);
 
     expect(actual.queries).toBeLessThan(reference.queries);

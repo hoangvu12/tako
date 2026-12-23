@@ -8,8 +8,7 @@ node --experimental-strip-types scripts/verify-threads.ts
 ```
 
 Open the printed `previewUrl`. The fixture seeds Pepper with three threads,
-two different saved model choices, an optional Email folder, and a Launch team
-group with separate histories. New turns deliberately remain running so that
+two different saved model choices, and an optional Email folder. New turns deliberately remain running so that
 switching and Stop can be exercised without a real provider or account.
 
 ## Check the real UI
@@ -20,20 +19,17 @@ switching and Stop can be exercised without a real provider or account.
 3. Stop iCloud. Gmail must remain Working; its Stop control still targets Gmail.
 4. In an idle thread, change its model. Select a sibling and return; each
    should retain its own choice. The model picker defaults to **This bot**:
-   it updates the visible thread plus the default for groups and new threads,
+   it updates the visible thread plus the default for new threads,
    not existing siblings. Choose **Only this thread** for an independent
    model/account/effort override. Approval controls remain thread-scoped.
 5. Rename a thread through its row menu. Remove the Email folder through its
    settings and confirm **Delete folder, keep threads**. Histories and model
    selections must remain, now directly beneath Pepper.
-6. Expand Launch team and select its separate histories. Group collaboration
-   retains the existing serialized behavior; this does not enable concurrent
-   group member turns.
-7. Check the model selector in the header opens downward and Ask/Auto sits
+6. Check the model selector in the header opens downward and Ask/Auto sits
    inside the composer beside attachments. Both menus must stay visible.
    Selecting a thread must not scroll the whole document or hide the header.
    Test keyboard access to row menus too.
-8. Use **New folder** beside Pepper, without opening a new thread. Give it an
+7. Use **New folder** beside Pepper, without opening a new thread. Give it an
    emoji icon and confirm the thread count and selected conversation do not
    change. **New thread** is one plain button that creates immediately in the
    current folder (or unfiled when outside a folder), without a dropdown.
@@ -42,25 +38,25 @@ switching and Stop can be exercised without a real provider or account.
    combined emoji, an invalid text value (retain the form and show an error),
    and the default icon. Bot and folder chevrons stay before their names,
    without a separate hover fill; keyboard navigation still shows a focus ring.
-9. Reorder folders by dragging both a folder label and its row edge. Confirm
+8. Reorder folders by dragging both a folder label and its row edge. Confirm
    order after reload. Also use **Move folder up/down** from the folder menu
    with the keyboard; end-of-list actions are disabled. Dropping a folder onto
    another bot must not move folders or sidebar sections. Escape closes the
    menu and returns focus to its trigger.
-10. In **Settings → General → Parallel threads**, select one. Start Gmail,
+9. In **Settings → General → Parallel threads**, select one. Start Gmail,
     then send in iCloud. The latter should show **Queued** in the sidebar and
     explain the free-slot wait above its composer, without a user message
     prematurely appearing in the transcript. Stop Gmail: iCloud should start
     and show its normal working animation. Raising the limit starts waiting
     work; lowering it leaves active work alone. Reload to check persistence.
-11. Click a bot's main row: it must open its last-selected conversation without
+10. Click a bot's main row: it must open its last-selected conversation without
     expanding the thread tree. Its separate chevron controls the tree. Repeat
     in Comfortable, Compact, and the Icons view (history is in the header in
     Icons view).
-12. In **Settings → Appearance**, turn **Show threads** off. Bot trees, folder
+11. In **Settings → Appearance**, turn **Show threads** off. Bot trees, folder
     creation, the bot context menu's new-thread actions, and **All threads**
     disappear; the selected transcript, model, queues, and running jobs remain.
-    Group/channel histories are unchanged. Background working, queued, unread,
+    Background working, queued, unread,
     and waiting conversations remain reachable through activity-only controls.
     The header stays uncluttered; **Other activity** appears below it only when
     there is sibling activity, including when the sidebar is closed. Open a
@@ -74,34 +70,32 @@ switching and Stop can be exercised without a real provider or account.
     mark on it opens the thread the mark is about (waiting on you, then unread,
     then work under way, a thread another bot opened included); a second click
     returns to the main thread.
-13. Stop a running job through its activity entry while a sibling is queued;
+12. Stop a running job through its activity entry while a sibling is queued;
     verify only the chosen job stops and the queued message starts normally.
     Reload and confirm Show threads remains off. Turn it back on to recover
     all histories/folders. Also toggle off/on without reloading and check that
     folder disclosure state survives. Check the Appearance switch in a narrow
     window and keyboard navigation through bot rows and activity controls.
-14. In a bot with only one completed thread, use its row menu → **Delete
+13. In a bot with only one completed thread, use its row menu → **Delete
     thread** and confirm. The old transcript must disappear immediately and
     one empty **New thread** must replace it, with the bot still selected.
     Reload and send a new message: the old conversation must not return.
     A running thread must still require Stop before deletion. Deleting a
     conversation does not delete generated project files.
-15. Use a non-selected idle thread's menu → **Snooze → Until new activity**.
+14. Use a non-selected idle thread's menu → **Snooze → Until new activity**.
     It should fold out of the normal list, remain searchable, and expose
     **Stop snoozing** in its menu. Wake it and clear the search: the row
     returns. Timed snoozes also return when due without a new server snapshot.
     Pinned, selected, unread, queued, and working threads remain reachable.
     Snooze is a display preference, not a pause or cancellation of work.
-16. Open the **Inbox** row, then **Active Threads** in its panel, while a channel is working. Its entry should name
-    the channel and open that channel's exact thread, not a member's direct
-    chat. Direct-chat and channel activity can appear together.
-17. In compact/quiet rows, idle message previews disappear but working,
-    approval, teammate-wait, and queued status remain. One-thread bots and
-    channels have no duplicate child row until search makes it useful;
+15. Open the **Inbox** row, then **Active Threads** in its panel, while a thread is working. Its entry should open
+    that exact thread.
+16. In compact/quiet rows, idle message previews disappear but working,
+    approval, teammate-wait, and queued status remain. One-thread bots
+    have no duplicate child row until search makes it useful;
     **New thread** stays on the owner row and **All threads** in the header.
 
-The snooze menu → hidden row → search → Stop snoozing flow and a working
-channel's Active Threads → channel-composer navigation passed on 2026-09-24
+The snooze menu → hidden row → search → Stop snoozing flow passed on 2026-09-24
 in a disposable full-app Chromium fixture. HTTP tests exercise timestamp
 validation, explicit-null wake, persistence, and activity-sentinel clearing.
 Timer unit checks cover distant deadlines and render/effect expiry races.

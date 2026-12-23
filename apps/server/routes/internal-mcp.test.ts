@@ -1055,15 +1055,6 @@ describe("the activity line", () => {
     expect(thread.messages[0]!.tool).toEqual({ name: "mcp__agents__mcp_server", input: "{}", itemId: "i1", label: "Added MCP server linear · Turned on · Test: needs sign-in" });
   });
 
-  it("in a room, labels the speaking bot's own open row of this turn and never another bot's", () => {
-    const kiwi = { botId: BOT, name: "Kiwi", color: "green" };
-    const thread = store([row({ id: "m1", from: { botId: "scout", name: "Scout", color: "blue" } }), row({ id: "m2", from: kiwi })]);
-    showMcpActivity(thread, { threadId: THREAD, turnId: "turn-1", from: kiwi }, { action: "disable", name: "linear" }, "Turned off MCP server linear");
-    expect(thread.messages).toHaveLength(2);
-    expect(thread.messages.find((m) => m.id === "m2")?.tool?.label).toBe("Turned off MCP server linear");
-    expect(thread.messages.find((m) => m.id === "m1")?.tool?.label).toBeUndefined();
-  });
-
   it("two calls started together each label their own row, and no row is added", () => {
     const input = (action: string, name: string) => JSON.stringify({ action, name }, null, 2);
     const thread = store([

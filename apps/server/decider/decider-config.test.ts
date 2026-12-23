@@ -24,7 +24,7 @@ describe("decider config", () => {
   });
 
   it("saving decision-model settings never reloads the engine fleet", () => {
-    const decider = { enabled: true, key: KEY, jobs: { roomRouting: false } };
+    const decider = { enabled: true, key: KEY, jobs: { inboxTriage: false } };
     expect(changedInstanceIds(instanceConfigs({}), instanceConfigs({ decider }))).toEqual([]);
   });
 
@@ -46,14 +46,14 @@ describe("decider config", () => {
     expect(process.env.DUSK_JEV_API_KEY).toBeUndefined();
   });
 
-  it("saving a key persists the switch and the room job on, merged into the section", () => {
-    saveConfig({ decider: { jobs: { roomRouting: false } } });
+  it("saving a key switches it on and leaves its jobs as they were", () => {
+    saveConfig({ decider: { jobs: { inboxTriage: false } } });
     const planned = deciderSavePatch({ key: KEY }, loadConfig().decider);
     if (!planned.ok) throw new Error(planned.error);
     saveConfig({ decider: planned.patch });
     const disk = JSON.parse(readFileSync(join(DATA_DIR, "config.json"), "utf8"));
-    expect(disk.decider).toEqual({ key: KEY, enabled: true, jobs: { roomRouting: true } });
-    expect(describeDecider(loadConfig())).toEqual({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
+    expect(disk.decider).toEqual({ key: KEY, enabled: true, jobs: { inboxTriage: false } });
+    expect(describeDecider(loadConfig())).toEqual({ provider: "jev", configured: true, enabled: true });
   });
 
   it("the OpenRouter key is its own: env wins over the file, a save keeps env in step, the engine's key is untouched", () => {
@@ -68,17 +68,17 @@ describe("decider config", () => {
     expect(process.env.DUSK_OPENROUTER_DECIDER_KEY).toBeUndefined();
   });
 
-  it("saving the OpenRouter key persists provider, model, switch and room job, merged into the section", () => {
-    saveConfig({ decider: { jobs: { roomRouting: false } } });
+  it("saving the OpenRouter key persists provider, model and switch, and leaves its jobs as they were", () => {
+    saveConfig({ decider: { jobs: { inboxTriage: false } } });
     const planned = deciderSavePatch({ provider: "openrouter", openrouterModel: "openai/gpt-4o-mini", openrouterKey: OR_KEY }, loadConfig().decider);
     if (!planned.ok) throw new Error(planned.error);
     saveConfig({ decider: planned.patch });
     const disk = JSON.parse(readFileSync(join(DATA_DIR, "config.json"), "utf8"));
     expect(disk.decider).toEqual({
-      provider: "openrouter", openrouterModel: "openai/gpt-4o-mini", openrouterApi: "chat", openrouterKey: OR_KEY, enabled: true, jobs: { roomRouting: true },
+      provider: "openrouter", openrouterModel: "openai/gpt-4o-mini", openrouterApi: "chat", openrouterKey: OR_KEY, enabled: true, jobs: { inboxTriage: false },
     });
     expect(describeDecider(loadConfig())).toEqual({
-      provider: "openrouter", model: "openai/gpt-4o-mini", api: "chat", configured: true, keySource: "own", enabled: true, jobs: { roomRouting: true },
+      provider: "openrouter", model: "openai/gpt-4o-mini", api: "chat", configured: true, keySource: "own", enabled: true,
     });
   });
 
@@ -111,7 +111,7 @@ describe("decider config", () => {
 
   it("an existing Jev-only config file keeps resolving to Jev, and an old OpenRouter choice never moves it off the own Jev key", () => {
     writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ decider: { enabled: true, key: KEY } }));
-    expect(describeDecider(loadConfig())).toEqual({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
+    expect(describeDecider(loadConfig())).toEqual({ provider: "jev", configured: true, enabled: true });
     saveConfig({ decider: { provider: "openrouter" } });
     expect(loadConfig().decider).toMatchObject({ provider: "openrouter", key: KEY, enabled: true });
     expect(describeDecider(loadConfig())).toMatchObject({ provider: "jev", configured: true, enabled: true });

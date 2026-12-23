@@ -131,7 +131,7 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(html).toContain('aria-label="Back to advanced"');
   });
 
-  it("gives providers and keys their own Models pane, with Jev set up in the group chat instead", () => {
+  it("gives providers and keys their own Models pane", () => {
     const html = open("engines");
     expect(current(html)).toBe("models");
     expect(title(html)).toBe("Models");

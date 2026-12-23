@@ -36,9 +36,9 @@ The assertions prove:
 - Text that resembles a call stays text, ordinary responses settle, and
   neither causes execution.
 - An explicitly tools-disabled connection sends no `tools`, starts no MCP
-  process, and completes direct and room conversations against a provider
+  process, and completes conversations against a provider
   fixture that rejects tool schemas. Its preview also omits tool guidance.
-- Saved memory remains in direct, room, and preview prompts without promising
+- Saved memory remains in direct and preview prompts without promising
   native filesystem tools that API drivers do not provide.
 
 The test prints `evidencePath`, next to the fixture's retained server log.
@@ -113,7 +113,7 @@ and service-specific limits remain separate from the implemented protocol.
 
 The OpenAI-compatible driver opts into structured image input and mounts the
 harness-provided `localComputer` and `browser` stdio descriptors. It does not
-discover or grant a desktop itself. Host, VM, VPS and room routing use the
+discover or grant a desktop itself. Host, VM and VPS routing use the
 harness's ownership and permission gates. The bot's own VPS computer arrives
 in the same `localComputer` slot as every other computer, so the selected API
 model is kept. Only the scoped computer bridge reaches the bot's engine;
@@ -149,7 +149,7 @@ Run the scoped bridge, model tool transport and VPS routing checks:
 
 ```sh
 pnpm exec vp test run apps/server/vps-container-mcp.test.ts apps/server/vps-routing.test.ts apps/server/drivers/chat-mcp-tools.test.ts apps/server/drivers/openai-chat-tools.test.ts
-pnpm exec vp test run apps/server/computer-selection.test.ts apps/server/room-turn-end.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
+pnpm exec vp test run apps/server/computer-selection.test.ts apps/web/src/components/ComputerPanel.lazy.test.ts
 ```
 
 The real-server VPS fixture uses fake Docker/SSH and fake engines. It proves

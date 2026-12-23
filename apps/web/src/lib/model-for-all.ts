@@ -55,7 +55,7 @@ export async function switchEveryBot(pick: ModelPick, every: EveryBot, confirmed
     return device === pick.pickedFrom.device || (Array.isArray(models) && offersModel(models, pick.instance.instanceId, pick.model));
   };
   const changing = bots.filter((bot) => !bot.deviceOffline && offers(deviceOf(bot)));
-  const left = bots.filter((bot) => !changing.includes(bot) && !bot.teamBot);
+  const left = bots.filter((bot) => !changing.includes(bot));
   const unanswered = left.filter((bot) => !bot.deviceOffline && asked.get(deviceOf(bot)) === "unanswered");
   const kept = left.filter((bot) => !unanswered.includes(bot));
 

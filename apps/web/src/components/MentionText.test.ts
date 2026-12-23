@@ -7,7 +7,7 @@ import { MAUS_COLORS } from "@/lib/mascot";
 it("uses each bot's avatar palette and updates when its color changes", () => {
   for (const color of ["red", "blue"] as const) {
     const html = renderToStaticMarkup(createElement(MentionText, {
-      text: "@Atlas @Juniper @everyone", everyone: true,
+      text: "@Atlas @Juniper",
       peers: [{ name: "Atlas", color }, { name: "Juniper", color: "purple" }],
     }));
     expect(html).toContain(`<span class="mention-highlight bot-identity mention-chip" data-bot-color="${color}">`);
@@ -15,7 +15,6 @@ it("uses each bot's avatar palette and updates when its color changes", () => {
     expect(html).toContain(`data-colour="${MAUS_COLORS[color]}"`);
     expect(html).toContain(`data-bot-color="purple"`);
     expect(html).toContain('<span class="mention-chip-at">@</span>Juniper</span>');
-    expect(html).toContain('<span class="mention-highlight">@everyone</span>');
   }
 });
 

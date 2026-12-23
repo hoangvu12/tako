@@ -48,7 +48,6 @@ describe("share as preset", () => {
     expect(words).toContain("Offered skills (not added to any bot) follow-up");
     expect(words).toContain("The preset bots appear in new bot, above the built-in roles.");
     expect(words).not.toContain("Team members");
-    expect(words).not.toContain("Group chats");
     expect(text(renderToStaticMarkup(createElement(TeamImportDetails, { pending: teamImportPreview(fixture("full-team.v2.json")), importedNames: ["Morgan", "Scout", "Quill"] }))))
       .toContain("Preset bots: 1 · appear in new bot");
   });

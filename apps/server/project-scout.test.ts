@@ -97,7 +97,6 @@ describe("suggestTeam", () => {
 
   it("always leads with a lead, then one member per signal, each with a reason", () => {
     const suggestion = suggestTeam(profile);
-    expect(suggestion.roomName).toBe("Maus Tracker");
     expect(suggestion.manifest.team.members.map((member) => member.key)).toEqual(["lead", "frontend", "testing"]);
     expect(suggestion.reasons.frontend).toContain("react");
     expect(suggestion.manifest.team.description).toBe(profile.summary);

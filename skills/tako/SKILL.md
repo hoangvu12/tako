@@ -35,21 +35,21 @@ Run several commands in one shell call, and use data from one in the next:
 Keep a chain to reads and quiet changes; anything that reaches a person or asks them is a tool (below).
 
 ## Commands
-- Look things up: list-bots, get-bot, list-devices, list-threads, read-thread, list-rooms, list-room-targets, list-documents,
+- Look things up: list-bots, get-bot, list-devices, list-threads, read-thread, list-documents,
   list-engines, list-models, usage-limits, assignment-status, trigger-info, list-waits, list-tracked-tasks, skills-list,
   read-skill, list-team-setup, list-team-library, tell-me-about, read-file, read-pages, list-unread-notifications.
 - Search and research: web-search-many, x-search, research-search, research-endpoint, research-call, extract, decide,
   session-search, recall-memory.
 - Quiet changes: create-document, update-document, create-tracked-tasks, update-tracked-tasks, trigger, delete-trigger,
   wait-until, cancel-wait, memory-update, skill-manage, manage-bot-skills, start-thread, message-thread, stop-thread,
-  close-thread, retry-thread, manage-room, background-job, create-bot, commitment, assignment-control,
+  close-thread, retry-thread, background-job, create-bot, commitment, assignment-control,
   mark-notifications-read. Some show up only where they apply.
 - tako-action looks things up only: `--search <words>`, or `--action <id>` for an Action that only reads.
 
 ## What stays a tool, and why
 - Your turn's own voice and control: set_status, send_message, submit_output, coordinate_bots, react, checklist,
   select_computer. They shape this turn and what the person sees, so they are tool calls.
-- Sends to people outside this chat and purchases: message_person, post_to_room, send_voice_note, chat_app_bots, confirm_purchase. The
+- Sends to people outside this chat and purchases: message_person, send_voice_note, chat_app_bots, confirm_purchase. The
   host holds each one for the person's approval, which a shell line can't show.
 - Secrets and sign-in: request_credential, use_secret, request_sign_in, fill_login, connect_ai_key, vault_contact. A
   secret never passes through your shell.

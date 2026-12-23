@@ -87,10 +87,9 @@ It saves a variant through the HTTP API while the selected instance is
 unavailable, stops its owned server, adds a synthetic returning instance with
 no variant support, and restarts the same disposable data directory.
 
-The direct conversation must reject the next turn with HTTP 409. A group
-selecting that bot must record an actionable failed activity. Neither path
-may start the fake provider prompt. The retained
-`*.model-variant-return.json` contains the refusal and group activity. This
+The direct conversation must reject the next turn with HTTP 409 and
+must not start the fake provider prompt. The retained
+`*.model-variant-return.json` contains the refusal. This
 checks the actual dispatch guards, not only the shared validation helper.
 
 ## Renderer verification

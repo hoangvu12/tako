@@ -1,12 +1,9 @@
-import type { GroupGoalRunCardData } from "../../../../packages/shared/group-goal-run";
 import type { ConnectorCardData } from "../../../../packages/shared/connector-card";
 import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { hiddenFromSidebar } from "./default-bot";
 import { apartThread } from "../../../../packages/shared/wire";
 
 export const PINNED_SECTION_ID = "builtin:pinned";
-export const CHANNELS_SECTION_ID = "builtin:channels";
-export const BOT_CHATS_SECTION_ID = "builtin:bot-chats";
 export const BOTS_SECTION_ID = "builtin:bots";
 const USER_SECTION_PREFIX = "section:";
 
@@ -14,29 +11,12 @@ export type SidebarSectionId = string;
 export type SectionDropPlace = "before" | "after";
 export type SidebarDensityMode = "comfortable" | "icons";
 
-const GOAL_RUN_PREVIEW_LABEL = {
-  working: "Working",
-  completed: "Completed",
-  "needs-input": "Needs your input",
-  blocked: "Blocked",
-  "limit-reached": "Turn limit reached",
-  paused: "Paused",
-  stopped: "Stopped",
-  failed: "Failed",
-} satisfies Record<GroupGoalRunCardData["status"], string>;
-
 export type SidebarBot = DefaultBotFields & {
   id: string;
   chiefOfStaff?: boolean;
   section?: string;
   pinned?: boolean;
   hidden?: boolean;
-};
-
-export type SidebarGroup = {
-  id: string;
-  section?: string;
-  dm?: boolean;
 };
 
 function unique(values: string[]): string[] {
@@ -54,18 +34,8 @@ export function userSectionName(id: SidebarSectionId): string | null {
 
 export function sidebarSectionLabel(id: SidebarSectionId): string {
   if (id === PINNED_SECTION_ID) return "Pinned";
-  if (id === CHANNELS_SECTION_ID) return "Group chats";
-  if (id === BOT_CHATS_SECTION_ID) return "Bot threads";
   if (id === BOTS_SECTION_ID) return "Bots";
   return userSectionName(id) ?? id;
-}
-
-export function sidebarGoalRunPreview(run: GroupGoalRunCardData): string {
-  const detail = run.detail?.replace(/\s+/g, " ").trim();
-  const goal = run.goal.replace(/\s+/g, " ").trim();
-  const summary = detail || goal;
-  const label = GOAL_RUN_PREVIEW_LABEL[run.status];
-  return summary ? `${label}: ${summary}` : label;
 }
 
 export type SidebarConnectorPreviewKey = "connectors.card.connected" | "connectors.card.waiting" | "connectors.card.connectSecurely";
@@ -161,14 +131,6 @@ export function byRecentActivity<T>(bots: readonly T[], attention: (bot: T) => b
   return keyed.map((entry) => entry.bot);
 }
 
-export function partitionSidebarGroups<T extends SidebarGroup>(groups: T[]) {
-  const botChats = groups.filter((group) => Boolean(group.dm));
-  const rooms = groups.filter((group) => !group.dm);
-  const sectionedRooms = rooms.filter((group) => Boolean(group.section));
-  const unsectionedRooms = rooms.filter((group) => !group.section);
-  return { botChats, sectionedRooms, unsectionedRooms };
-}
-
 export function orderedSidebarSections(
   present: SidebarSectionId[],
   savedOrder: SidebarSectionId[],
@@ -202,7 +164,7 @@ export function orderedSidebarSections(
 export const SIMPLE_FIRST_SECTION_IDS: readonly SidebarSectionId[] = [PINNED_SECTION_ID];
 
 /** After the departments, as grok puts its Unassigned. */
-export const SIMPLE_LAST_SECTION_IDS: readonly SidebarSectionId[] = [BOTS_SECTION_ID, CHANNELS_SECTION_ID, BOT_CHATS_SECTION_ID];
+export const SIMPLE_LAST_SECTION_IDS: readonly SidebarSectionId[] = [BOTS_SECTION_ID];
 
 export function simpleSidebarSections(ids: SidebarSectionId[]): SidebarSectionId[] {
   const builtin = [...SIMPLE_FIRST_SECTION_IDS, ...SIMPLE_LAST_SECTION_IDS];

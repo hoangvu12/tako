@@ -2,10 +2,8 @@
 import type { RequestAuth } from "../request-auth.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import type { Viewer, VisibleSet } from "../bot-visibility.ts";
-import { queuedChannelSends } from "../channel-queue.ts";
 import type { Coordinator } from "../coordinator.ts";
 import { jobView, type ConversationState, type JobScope, type JobView } from "../job-view.ts";
-import { memberRunThreadId } from "../room-member-runs.ts";
 import { hasQueuedSteeredMessages } from "../steer-queue.ts";
 import type { Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -16,9 +14,8 @@ const RECHECK_MS = 2_000;
 const SETTLE_MS = 150;
 
 export interface JobRouteDeps {
-  store: Pick<Store, "bot" | "botByThread" | "groupByThread" | "taskByThread" | "groupTaskByThread" | "onChange">;
+  store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "onChange">;
   coordinator: Pick<Coordinator, "job">;
-  groupThreadIsWorking(groupId: string, threadId: string): boolean;
   viewerFor(auth: RequestAuth): Viewer;
   visibleTo(viewer: Viewer): VisibleSet;
   /** A held read outlives its start: the session is asked again before it answers. */
@@ -33,34 +30,24 @@ export function createJobRoutes(deps: JobRouteDeps): RouteHandler {
 
   const conversationOf = (threadId: string): ConversationState | null => {
     const bot = store.botByThread(threadId);
-    if (bot) {
-      const task = store.taskByThread(bot.id, threadId);
-      return {
-        kind: "bot", busy: task?.busy === true || task?.activity === "working" || task?.activity === "parked.computer",
-        ...(task?.activity ? { activity: task.activity } : {}), queued: hasQueuedSteeredMessages(bot.id, threadId) ? 1 : 0,
-      };
-    }
-    const group = store.groupByThread(threadId);
-    return group ? { kind: "room", busy: deps.groupThreadIsWorking(group.id, threadId), queued: queuedChannelSends(threadId) } : null;
+    if (!bot) return null;
+    const task = store.taskByThread(bot.id, threadId);
+    return {
+      busy: task?.busy === true || task?.activity === "working" || task?.activity === "parked.computer",
+      ...(task?.activity ? { activity: task.activity } : {}), queued: hasQueuedSteeredMessages(bot.id, threadId) ? 1 : 0,
+    };
   };
 
   const read = (threadId: string, scope: JobScope, since: number, full: boolean, visible: VisibleSet): JobView | null => {
     const conversation = conversationOf(threadId);
     if (!conversation) return null;
     const owner = store.botByThread(threadId);
-    const runs = [threadId, ...(store.groupByThread(threadId)?.memberIds ?? []).map((botId) => memberRunThreadId(threadId, botId))];
-    const found = runs.map((run) => coordinator.job(run, since, owner?.id));
-    const scopes = found.flatMap((job) => job.scopes);
-    const rows = [...new Map(found.flatMap((job) => job.rows).map((row) => [row.id, row])).values()].sort((a, b) => a.createdAt - b.createdAt);
+    const { scopes, rows } = coordinator.job(threadId, since, owner?.id);
     return jobView({
       threadId, scope, since, now: now(), scopes, rows, conversation, full,
-      activityOf: (row) => row.assignee.destination.groupId
-        ? store.bot(row.assignee.botId)?.activity
-        : store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.activity,
+      activityOf: (row) => store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.activity,
       nameOf: (botId) => store.bot(botId)?.name,
-      titleOf: (row) => row.assignee.destination.groupId
-        ? store.groupTaskByThread(row.assignee.destination.groupId, row.assignee.destination.threadId)?.title
-        : store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.title,
+      titleOf: (row) => store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.title,
       visible: (thread) => visible.thread(thread),
     });
   };

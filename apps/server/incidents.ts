@@ -13,7 +13,6 @@ export interface Incident {
   bot: IncidentBot;
   threadId: string;
   title?: string | null;
-  room?: string | null;
   detail: string;
 }
 
@@ -73,8 +72,7 @@ const CHIP: Record<IncidentKind, readonly [plain: ServerLineKey, why: ServerLine
 
 /** What the person reads (the status row and its notification), in their language. */
 export function incidentChip(incident: Incident, language?: string): string {
-  const where = incident.room ? serverLine(language, "server.incidents.where.room", { room: incident.room })
-    : incident.title ? serverLine(language, "server.incidents.where.thread", { title: fold(incident.title, 60) })
+  const where = incident.title ? serverLine(language, "server.incidents.where.thread", { title: fold(incident.title, 60) })
     : serverLine(language, "server.incidents.where.main");
   const [plain, why] = CHIP[incident.kind] ?? CHIP.failed;
   return incident.detail ? serverLine(language, why, { bot: incident.bot.name, where, detail: fold(incident.detail, 240) })

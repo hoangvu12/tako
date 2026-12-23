@@ -149,16 +149,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   LOCAL_VM_SCREENSHOT_ROUTE,
   // Behind the same capability, while a person holds the computer.
   LOCAL_VM_JOIN_ROUTE,
-  { method: "POST", path: /^\/api\/groups$/ },
-  { method: "POST", path: /^\/api\/groups\/[\w-]+\/messages$/ },
-  { method: "POST", path: /^\/api\/groups\/[\w-]+\/interrupt$/ },
-  { method: "DELETE", path: /^\/api\/groups\/[\w-]+\/queue\/[\w-]+$/ },
-  { method: "POST", path: /^\/api\/groups\/[\w-]+\/queue\/[\w-]+\/steer$/ },
-  { method: "POST", path: /^\/api\/groups\/[\w-]+\/read$/ },
-  { method: "POST", path: /^\/api\/groups\/[\w-]+\/tasks$/ },
-  { method: "POST", path: /^\/api\/groups\/[\w-]+\/tasks\/[\w-]+$/ },
-  { method: "PATCH", path: /^\/api\/groups\/[\w-]+\/tasks\/[\w-]+$/ },
-  { method: "DELETE", path: /^\/api\/groups\/[\w-]+\/tasks\/[\w-]+$/ },
 
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/messages$/ },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/image$/ },

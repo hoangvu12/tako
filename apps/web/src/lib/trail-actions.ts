@@ -20,14 +20,12 @@ export function safeSettingValue(value: unknown): string | number | boolean | nu
 export function trailForAction(action: Action): { ev: string; fields: TrailFields } | null {
   switch (action.type) {
     case "send": return { ev: "chat.send", fields: { bot: str(action.botId), thread: str(action.threadId), sendId: str(action.sendId), len: len(action.text), mode: str(action.mode), followUp: action.followUp ? true : undefined } };
-    case "sendGroup": return { ev: "chat.send", fields: { group: str(action.groupId), thread: str(action.threadId), sendId: str(action.sendId), len: len(action.text) } };
     case "editMessage": return { ev: "chat.edit", fields: { bot: str(action.botId), len: len(action.text) } };
     case "truncateFrom": return { ev: "chat.truncate", fields: { bot: str(action.botId) } };
     case "decideRequest": return { ev: "approval.decide", fields: { bot: str(action.botId), thread: str(action.threadId), request: str(action.requestId), behavior: str(action.behavior), scope: str(action.scope) } };
-    case "answerCard": return { ev: "card.answer", fields: { bot: str(action.botId), group: str(action.groupId), len: len(action.answer) } };
+    case "answerCard": return { ev: "card.answer", fields: { bot: str(action.botId), len: len(action.answer) } };
     case "dismissCard": return { ev: "card.dismiss", fields: { bot: str(action.botId) } };
     case "interrupt": return { ev: "turn.stop", fields: { bot: str(action.botId) } };
-    case "interruptGroup": return { ev: "turn.stop", fields: { group: str(action.groupId) } };
     case "runRoutine": return { ev: "routine.run", fields: { routine: str(action.routineId), test: action.test === true } };
     case "cancelRoutineRun": return { ev: "routine.cancel", fields: { routine: str(action.routineId) } };
     case "createRoutine": case "updateRoutine": case "deleteRoutine": return { ev: `routine.${action.type.replace("Routine", "")}`, fields: { routine: str(action.routineId) } };

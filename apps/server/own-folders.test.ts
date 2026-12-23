@@ -7,7 +7,6 @@ import { validateBotCwd } from "./bot-cwd.ts";
 import { DATA_DIR } from "./config.ts";
 import { foreignDataDir, rebaseOwnFolder, rebaseStoredFolders, settleChatFolder } from "./own-folders.ts";
 import { describeSpawnFailure } from "./procs.ts";
-import { roomTurnFolder } from "./room-folder.ts";
 import { Store } from "./store.ts";
 
 const root = mkdtempSync(join(tmpdir(), "dusk-own-folders-"));
@@ -82,14 +81,11 @@ describe("settleChatFolder", () => {
 });
 
 describe("rebaseStoredFolders", () => {
-  it("rebases bots, chats and rooms and starts a moved chat's engine session afresh", () => {
+  it("rebases bots and chats and starts a moved chat's engine session afresh", () => {
     const bots = [{ cwd: join(other, "workspaces", BOT), tasks: [{ cwd: otherChat, resumeCursors: { claude: "s1" } }, { cwd: picked, resumeCursors: { claude: "s2" } }] }];
     expect(rebaseStoredFolders(bots, here, isBot)).toBe(true);
     expect(bots[0]).toMatchObject({ cwd: join(here, "workspaces", BOT), tasks: [{ cwd: join(here, "task-workspaces", BOT, THREAD), resumeCursors: {} }, { cwd: picked, resumeCursors: { claude: "s2" } }] });
-    const rooms = [{ cwd: picked, pinnedCwd: join(other, "workspaces", BOT), tasks: [{ pinnedCwd: join(other, "workspaces", BOT) }] }];
-    expect(rebaseStoredFolders(rooms, here, isBot)).toBe(true);
-    expect(rooms[0]).toEqual({ cwd: picked, pinnedCwd: join(here, "workspaces", BOT), tasks: [{ pinnedCwd: join(here, "workspaces", BOT) }] });
-    expect(rebaseStoredFolders(rooms, here, isBot)).toBe(false);
+    expect(rebaseStoredFolders(bots, here, isBot)).toBe(false);
   });
 
   it("persists the rebased path when the store loads a copied bots.json", () => {
@@ -103,30 +99,6 @@ describe("rebaseStoredFolders", () => {
     const want = join(DATA_DIR, "task-workspaces", bot.id, bot.threadId);
     expect(reloaded.taskByThread(bot.id, bot.threadId)?.cwd).toBe(want);
     expect(JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"))[0].tasks[0].cwd).toBe(want);
-  });
-});
-
-describe("roomTurnFolder", () => {
-  const member = join(here, "workspaces", BOT);
-
-  it("runs a room whose picked folder is gone in the member's own folder and unpins the room once", () => {
-    const repinned: Array<string | null> = [];
-    expect(roomTurnFolder(join(root, "launch-site"), { dataDir: here, isBot, fallback: member, repin: (cwd) => repinned.push(cwd) }))
-      .toEqual({ cwd: member, lost: "launch-site" });
-    expect(repinned).toEqual([null]);
-  });
-
-  it("re-pins a room pinned to an own folder of another data dir", () => {
-    const repinned: Array<string | null> = [];
-    expect(roomTurnFolder(join(other, "workspaces", BOT), { dataDir: here, isBot, fallback: member, repin: (cwd) => repinned.push(cwd) })).toEqual({ cwd: member });
-    expect(repinned).toEqual([member]);
-  });
-
-  it("keeps a room's folder that exists, and says plainly when there is no fallback", () => {
-    expect(roomTurnFolder(picked, { dataDir: here, isBot, fallback: member, repin: () => { throw new Error("no repin"); } })).toEqual({ cwd: picked });
-    const gone = join(root, "deep", "launch-site");
-    expect(() => roomTurnFolder(gone, { dataDir: here, isBot, fallback: undefined, repin: () => {} }))
-      .toThrow("This room's folder launch-site was moved or deleted. Pick a folder in the room's settings.");
   });
 });
 

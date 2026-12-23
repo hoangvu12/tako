@@ -64,8 +64,8 @@ describe("what a row records", () => {
     expect(rows.map((row) => row.category).sort()).toEqual(["budget", "mcp"]);
     const mcp = auditValues(rows.find((row) => row.category === "mcp")!.after!);
     expect(mcp).toEqual({ "mcpServers.github.env": { TEAM: "[hidden]" }, "mcpServers.github.headers": { Authorization: "[hidden]" }, "mcpServers.github.url": "https://mcp.example.test" });
-    expect(auditValues({ "instances.grok.environment": { KEY: "x" }, "box.token": "t", "rooms.maxTokens": 9 }))
-      .toEqual({ "instances.grok.environment": { KEY: "[hidden]" }, "box.token": "[hidden]", "rooms.maxTokens": 9 });
+    expect(auditValues({ "instances.grok.environment": { KEY: "x" }, "box.token": "t", "x.maxTokens": 9 }))
+      .toEqual({ "instances.grok.environment": { KEY: "[hidden]" }, "box.token": "[hidden]", "x.maxTokens": 9 });
   });
 
   it("names each key saved for an OpenCode provider, never its value", () => {

@@ -17,7 +17,7 @@ const child = (id: string, botId: string, patch: Partial<Assignment> = {}): Assi
   assignee: { botId, destination: { kind: "work_thread", threadId: `${botId}-work` } }, status: "queued", executions: 0,
   createdAt: 2_000, ...patch,
 });
-const idle: ConversationState = { kind: "bot", busy: false, activity: "idle", queued: 0 };
+const idle: ConversationState = { busy: false, activity: "idle", queued: 0 };
 const names: Record<string, string> = { lead: "Room Lead", priya: "Priya", marcus: "Marcus", kenji: "Kenji" };
 
 const view = (rows: Assignment[], patch: Partial<JobInput> = {}) => jobView({
@@ -32,7 +32,7 @@ describe("the job of a conversation", () => {
   });
 
   it("runs while the lead's own turn runs, and says who works", () => {
-    expect(view([root()], { conversation: { kind: "bot", busy: true, activity: "working", queued: 0 } }))
+    expect(view([root()], { conversation: { busy: true, activity: "working", queued: 0 } }))
       .toMatchObject({ state: "running", reason: "Room Lead is working" });
     expect(view([], { conversation: { ...idle, queued: 1 } })).toMatchObject({ state: "running", reason: "A message is waiting its turn" });
   });

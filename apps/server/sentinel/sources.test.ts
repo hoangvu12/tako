@@ -48,9 +48,9 @@ describe("sentinel sources", () => {
   });
 
   it("keeps a harness notice's sentence out of the tool name and takes bot names out of it", () => {
-    fixture.activity({ threadId: "t1", id: "m1", at: 1_000, name: "Probe's room turn exceeded 20 minutes and was stopped", ok: false });
+    fixture.activity({ threadId: "t1", id: "m1", at: 1_000, name: "Probe's work couldn't start", ok: false });
     const [record] = readToolRecords(dir, 0, readThreadOwners(dir));
-    expect(record).toMatchObject({ tool: "harness_notice", text: "<bot>'s room turn exceeded 20 minutes and was stopped" });
+    expect(record).toMatchObject({ tool: "harness_notice", text: "<bot>'s work couldn't start" });
   });
 
   it("reads only new whole lines of an event log, and starts over when the file is replaced or truncated", () => {

@@ -1,22 +1,20 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { api, openBot, useStore, visibleMessages, type Action, type AppSettingsSection, type Bot, type Group } from "@/state/store";
+import { api, openBot, useStore, visibleMessages, type Action, type AppSettingsSection, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { imeComposing } from "@/lib/send-key";
 import { botUnreadCount } from "@/lib/bot-unread";
-import { shortcutBots, shortcutTargets, shownBotIds, shownRowIds } from "@/lib/sidebar-shortcut-order";
+import { shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
-import { openNewGroup } from "@/lib/new-group-request";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link";
 import { MissingDevicesLine } from "./MissingDevicesLine";
 import { t } from "@/lib/i18n";
 import { withoutCitationTraces } from "@/lib/citations";
 import { BotAvatar } from "./Avatar";
-import { GroupAvatar, useGroupYou } from "./GroupAvatar";
 import { openCreateBot } from "./CreateBotDialog";
 import { Icon, type IconName } from "./Icon";
-import { botPreview, groupPreview } from "./sidebar-preview";
+import { botPreview } from "./sidebar-preview";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { switchPlaceCommand } from "./SidebarPlaceButton";
 import { friendlyError } from "@/lib/plain-error";
@@ -38,13 +36,12 @@ type Command = { id: string; name: string; detail?: string; also?: string; icon:
 type PaletteEntry =
   | { kind: "bot"; bot: Bot }
   | { kind: "archived"; bot: Bot }
-  | { kind: "room"; group: Group }
   | { kind: "message"; hit: SearchHit }
   | { kind: "command"; command: Command };
 
 const OPEN_EVENT = "dusk:open-command-palette";
 
-const IDLE_COMMANDS = new Set(["new-bot", "new-group", "shortcuts", "settings-general", "settings-texting", "settings-computer", "settings-permissions"]);
+const IDLE_COMMANDS = new Set(["new-bot", "shortcuts", "settings-general", "settings-texting", "settings-computer", "settings-permissions"]);
 
 export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
@@ -86,7 +83,6 @@ function conversationOf(hit: SearchHit): string {
 
 export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const { state, dispatch } = useStore();
-  const you = useGroupYou();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [messageHits, setMessageHits] = useState<SearchHit[]>([]);
@@ -180,7 +176,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const appearance = t("palette.inSettings", { pane: t("settings.section.appearance") });
   const commands: Command[] = [
     { id: "new-bot", name: t("sidebar.grok.newBot"), icon: "plus", run: () => openCreateBot() },
-    { id: "new-group", name: t("sidebar.newChannel.title"), icon: "people", run: () => openNewGroup() },
     ...(switchPlace ? [{ id: "switch-place", name: t("palette.switchPlace"), detail: t("palette.switchPlace.detail"), also: `${t("palette.also.switchPlace")} ${FORMER_PLACE_WORD}`, icon: "chevrons-up-down" as const, run: switchPlace }] : []),
     { id: "shortcuts", name: t("sidebar.menu.shortcuts"), detail: t("settings.w6.group.help"), also: t("palette.also.shortcuts"), icon: "keyboard", run: () => dispatch({ type: "toggleShortcuts", open: true }) },
     ...settingsCommands().map(({ target, ...command }): Command => ({ ...command, run: () => dispatch(openSettings(target)) })),
@@ -195,15 +190,13 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const shownCommands = q ? ranked(commands, (command) => (command.also ? `${command.name} ${command.also}` : command.name), q) : commands.filter((command) => IDLE_COMMANDS.has(command.id));
   // The sidebar's order, as ⌘1 to ⌘9 count it, so each row names the shortcut that opens it from anywhere.
   const liveBots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
-  const slot = new Map(shortcutTargets(liveBots, state.groups, shownRowIds(document.querySelector("[data-sidebar-root]")))
-    .map((target, index) => [target.kind === "bot" ? target.bot.id : target.group.id, index + 1]));
+  const slot = new Map(shortcutTargets(liveBots, shownBotIds(document.querySelector("[data-sidebar-root]")))
+    .map((bot, index) => [bot.id, index + 1]));
   const bots = q ? ranked(liveBots, (bot) => bot.name, q) : liveBots;
-  const rooms = ranked(state.groups, (group) => group.name, q);
   const archived = q ? ranked(state.bots.filter((b) => b.hidden), (bot) => bot.name, q) : [];
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
     ...archived.map((bot): PaletteEntry => ({ kind: "archived", bot })),
-    ...rooms.map((group): PaletteEntry => ({ kind: "room", group })),
     ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
     ...shownCommands.map((command): PaletteEntry => ({ kind: "command", command })),
   ];
@@ -228,8 +221,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       } catch (error) {
         dispatch({ type: "error", message: friendlyError(error) });
       }
-    } else if (entry.kind === "room") {
-      dispatch({ type: "select", id: entry.group.id });
     } else {
       entry.command.run();
     }
@@ -351,16 +342,6 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                   return row(`archived:${bot.id}`, index, entry, <BotAvatar bot={bot} size={24} animated={false} trackPointer={false} />,
                     <Marked text={bot.name} query={q} />, t("search.archivedBot"), t("sidebar.archived.restore"),
                     <span className="shrink-0 rounded-full bg-ink/6 px-2 py-0.5 text-[12px] text-ink-secondary">{t("sidebar.archived.restore")}</span>);
-                }
-                if (entry.kind === "room") {
-                  const { group } = entry;
-                  const members = group.memberIds.map((id) => state.bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot));
-                  return row(`room:${group.id}`, index, entry, <GroupAvatar members={members} you={you} size={24} />, <Marked text={group.name} query={q} />,
-                    group.description || groupPreview(group, state.bots, state.instances), t("composer.mention.channel"),
-                    <>
-                      {group.unread && <span role="img" aria-label={t("sidebar.grok.unreadActivity")} className="flex size-2 shrink-0 items-center"><span className="size-2 rounded-full bg-accent-text" /></span>}
-                      {slot.has(group.id) && <span className="sr-only">Command {slot.get(group.id)}</span>}
-                    </>);
                 }
                 if (entry.kind === "message") {
                   const { hit } = entry;

@@ -71,7 +71,7 @@ const bot = (id: string, name = id): Bot => ({
   id, threadId: `${id}-thread`, name, title: "", description: "", color: "green", notifications: true, unread: false,
   modelSelection: { instanceId: "fake", model: "fake" }, messages: [line(`${id}-preview`)], activeLeafId: `${id}-preview`,
 });
-const savedList = (): SavedChatList => savedChatListOf({ bots: [bot("one"), bot("two")], groups: [], sections: [] }, 1);
+const savedList = (): SavedChatList => savedChatListOf({ bots: [bot("one"), bot("two")], sections: [] }, 1);
 const start = (): SavedStart => ({ list: savedList(), selectedId: "one" });
 
 it("moves from nothing to saved to fresh, or straight to fresh, and never back", () => {
@@ -85,16 +85,16 @@ it("moves from nothing to saved to fresh, or straight to fresh, and never back",
   expect(saved).toMatchObject({ source: "saved", selectedId: "one" });
   expect(saved.hydrated).toBeUndefined();
   expect(dataShown(saved) && backgroundSyncing(saved)).toBe(true);
-  const fresh = reducer(saved, { type: "hydrate", bots: [bot("one", "One renamed")], groups: [], computerControl: {} });
+  const fresh = reducer(saved, { type: "hydrate", bots: [bot("one", "One renamed")], computerControl: {} });
   expect(fresh).toMatchObject({ source: "fresh", hydrated: true });
   expect(fresh.bots.map((owner) => owner.name)).toEqual(["One renamed"]);
   expect(reducer(fresh, { type: "savedChatList", start: start() }), "a saved list never replaces fresh data").toBe(fresh);
-  expect(reducer(initialState, { type: "hydrate", bots: [bot("one")], groups: [], computerControl: {} }).source).toBe("fresh");
+  expect(reducer(initialState, { type: "hydrate", bots: [bot("one")], computerControl: {} }).source).toBe("fresh");
 });
 
 it("saves each row without its transcript, with the newest lines its preview needs", () => {
   const long = { ...bot("one"), messages: Array.from({ length: 9 }, (_, index) => ({ ...line(`m${index}`), at: index })), transcriptLoaded: true };
-  const [row] = savedChatListOf({ bots: [long], groups: [], sections: ["Work"] }, 1).bots;
+  const [row] = savedChatListOf({ bots: [long], sections: ["Work"] }, 1).bots;
   expect(row).toMatchObject({ messages: [], transcriptLoaded: false });
   expect(row!.previewMessages!.map((message) => message.id)).toEqual(["m5", "m6", "m7", "m8"]);
 });
@@ -189,7 +189,7 @@ it("draws the saved list and the open chat before the server answers, then takes
   expect(backgroundSyncing(shown)).toBe(true);
 
   await app.boot(new Response(JSON.stringify({
-    chat: { bots: [{ ...bot("one", "One renamed"), messages: [line("one-preview"), line("one-new")], activeLeafId: "one-new" }, bot("two")], groups: [], loadedThreads: ["one-thread"], cursor: "boot-1" },
+    chat: { bots: [{ ...bot("one", "One renamed"), messages: [line("one-preview"), line("one-new")], activeLeafId: "one-new" }, bot("two")], loadedThreads: ["one-thread"], cursor: "boot-1" },
   })));
   await vi.waitFor(() => expect(app.state().source).toBe("fresh"));
   const fresh = app.state().bots.find((owner) => owner.id === "one")!;

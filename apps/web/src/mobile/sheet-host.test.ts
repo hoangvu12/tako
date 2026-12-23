@@ -3,13 +3,13 @@ import { act, createElement, useReducer, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-type State = { settingsOpen: boolean; bots: { id: string; name: string }[]; groups: [] };
+type State = { settingsOpen: boolean; bots: { id: string; name: string }[] };
 type Action = { type: string; open?: boolean };
 const reduce = (state: State, action: Action): State => ({ ...state, settingsOpen: action.open ?? state.settingsOpen });
 let current: { state: State; dispatch: (action: Action) => void } | null = null;
 
 vi.mock("@/state/store", () => ({ useStore: () => current! }));
-vi.mock("@/components/lazy-screens", () => ({ BotSettingsDialog: () => null, RoomPanel: () => null }));
+vi.mock("@/components/lazy-screens", () => ({ BotSettingsDialog: () => null }));
 vi.mock("./sheets/registry", () => ({ SHEET_PAGES: {} }));
 vi.mock("./sheets/sheets.css", () => ({}));
 vi.mock("./Sheet", () => ({ Sheet: ({ open, children }: { open: boolean; children: ReactNode }) => createElement("div", { "data-open": String(open) }, children) }));
@@ -20,7 +20,7 @@ let root: Root | undefined;
 afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; });
 
 function Host({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [state, dispatch] = useReducer(reduce, { settingsOpen: false, bots: [{ id: "b", name: "Quill" }], groups: [] });
+  const [state, dispatch] = useReducer(reduce, { settingsOpen: false, bots: [{ id: "b", name: "Quill" }] });
   current = { state, dispatch };
   return createElement(SheetHost, { sheet: { kind: "profile", id: "b" }, open, onClose, onOwnerGone: () => {}, onOpenSheet: () => {}, onOpenChat: () => {} });
 }
@@ -46,7 +46,7 @@ it("opens the bot's sheet again after it was closed from the phone", async () =>
   expect(closes).not.toHaveBeenCalled();
 });
 
-it("opens the computer on its tab and leaves a room to its own panel", () => {
+it("opens the computer on its tab, and no panel for settings", () => {
   expect(panelOpenAction({ kind: "computer", botId: "b" })).toEqual({ type: "toggleComputer", open: true, botId: "b" });
   expect(panelOpenAction({ kind: "settings" })).toBeNull();
 });

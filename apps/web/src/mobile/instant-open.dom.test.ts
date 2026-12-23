@@ -40,7 +40,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(
 async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}) {
   if (kept) rememberOpenChat(kept, id);
   await preloadSavedStart(id, (list) => (kept && list.bots.some((bot) => bot.id === kept) ? kept : list.bots[0]!.id), {
-    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], groups: [], sections: [], savedAt: 2 }),
+    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], sections: [], savedAt: 2 }),
     readOne: async (threadId) => transcripts[threadId], write: async () => {},
   })!.started;
   await act(async () => {
@@ -73,7 +73,7 @@ it("closes a chat it reopened from the device once the server says it is gone", 
   await launch(nextPlace(), "moss");
   expect(shown()).toContain("m2");
   const sent = { ...nova, transcriptLoaded: undefined, messages: [line("n1", "user", "hi Nova", 1), line("n2", "bot", "Nova's last reply", 2)] };
-  await act(async () => { for (const answer of answers) answer(new Response(JSON.stringify({ chat: { bots: [sent], groups: [], loadedThreads: [nova.threadId], cursor: "c-1" }, instances: { instances: [] }, config: {}, routines: { routines: [], runs: [] }, notifications: { notifications: [] }, webhooks: { webhooks: [] } }))); });
+  await act(async () => { for (const answer of answers) answer(new Response(JSON.stringify({ chat: { bots: [sent], loadedThreads: [nova.threadId], cursor: "c-1" }, instances: { instances: [] }, config: {}, routines: { routines: [], runs: [] }, notifications: { notifications: [] }, webhooks: { webhooks: [] } }))); });
   expect(stored.get("dusk.mobile.openChat") ?? null, "the chat is no longer kept").toBeNull();
   // the page slides back to the list
   await vi.waitFor(() => expect(shown()).not.toContain("m2"), { timeout: 3_000 });

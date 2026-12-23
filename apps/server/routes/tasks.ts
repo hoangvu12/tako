@@ -14,7 +14,7 @@ import { isProjectEmoji, type BotRecord, type Store, type TaskRecord } from "../
 import { parseSurface } from "../surface.ts";
 import type { ThreadStarters } from "../thread-starters.ts";
 import { titleConversationExcerpt, type ThreadTitleSource } from "../thread-title.ts";
-import type { MessagePage } from "./channels.ts";
+import type { MessagePage } from "./threads.ts";
 import { bulkDeleteThreadIds, type BulkDeleteRefusal } from "./bulk-delete.ts";
 import { parseBackups } from "../own-models.ts";
 import { PASS, type RouteHandler } from "./table.ts";

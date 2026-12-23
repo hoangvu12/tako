@@ -11,10 +11,8 @@ try {
   const api = fixtureApi(fixture.info.url);
   const control = (args: string[]) => runControlDusk([...args, "--url", fixture.info.url]);
   await control(["new-bot", "--name", "Pepper"]);
-  await control(["new-bot", "--name", "Miso"]);
   const { bots } = await api("GET", "/api/bots?messages=0");
   const pepper = bots.find((bot: { name: string }) => bot.name === "Pepper");
-  const miso = bots.find((bot: { name: string }) => bot.name === "Miso");
   await api("PUT", "/api/config", { profile: { name: "Threads preview" } });
   const { project: folder } = await api("POST", `/api/bots/${pepper.id}/projects`, { name: "Email" });
   const { instances } = await api("GET", "/api/instances");
@@ -29,9 +27,6 @@ try {
     await control(["wait", "--bot", pepper.id, "--task", threadId, "--timeout", "15"]);
     if (index === 1) gmailThread = threadId;
   }
-  const { group } = await api("POST", "/api/groups", { name: "Launch team", memberIds: [pepper.id, miso.id] });
-  await api("POST", `/api/groups/${group.id}/tasks`, { title: "Launch planning" });
-  await api("POST", `/api/groups/${group.id}/tasks`, { title: "Weekly review" });
   await api("POST", `/api/bots/${pepper.id}/tasks/${gmailThread}`, {});
 
   // New sends remain in flight for deterministic switching/Stop checks.

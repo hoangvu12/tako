@@ -1,9 +1,8 @@
 import type { Routine } from "@/lib/routines";
-import { api, type Action, type Bot, type Group } from "@/state/store";
+import { api, type Action, type Bot } from "@/state/store";
 
 export interface AddedTemplate {
   bots: Bot[];
-  groups?: Group[];
   routines?: Routine[];
   connections?: unknown[];
   presets?: unknown[];
@@ -33,7 +32,6 @@ export async function addTemplate(manifest: unknown, dispatch: (action: Action) 
   const response = (await api("/api/teams/import?mode=add", { method: "POST", body: JSON.stringify(manifest) })) as AddedTemplate;
   if (response.alreadyAdded) return { bots: [], alreadyAdded: true };
   for (const bot of response.bots) dispatch({ type: "botAdded", bot });
-  for (const group of response.groups ?? []) dispatch({ type: "groupPatched", group });
   for (const routine of response.routines ?? []) dispatch({ type: "routinePatched", routine });
   const first = response.bots.find((bot) => !bot.hidden);
   if (first) {

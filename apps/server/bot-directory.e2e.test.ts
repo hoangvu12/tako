@@ -28,7 +28,7 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
-const newBot = async (server: LinkedServer, name: string): Promise<Bot> => (await api(server, "POST", "/api/bots", { name })).body.bot;
+const newBot = async (server: LinkedServer, name: string, section?: string): Promise<Bot> => (await api(server, "POST", "/api/bots", { name, section })).body.bot;
 const turns = (): Turn[] => existsSync(`${deviceA.planPath}.evidence.jsonl`)
   ? readFileSync(`${deviceA.planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as Turn) : [];
 
@@ -56,7 +56,7 @@ beforeAll(async () => {
 
   lead = await newBot(deviceA, "Lead");
   heron = await newBot(deviceA, "Heron");
-  courier = await newBot(deviceB, "Courier");
+  courier = await newBot(deviceB, "Courier", "Field");
   expect((await api(deviceA, "POST", `/api/device-moves/${heron.id}`, { deviceId: deviceB.id })).status).toBe(202);
   await vi.waitFor(async () => { if ((await api(deviceA, "GET", `/api/device-moves/${heron.id}`)).body.move?.state !== "moved") throw new Error("Heron has not moved yet"); }, POLL);
   expect((await api(deviceB, "PATCH", `/api/bots/${heron.id}`, { modelSelection: { instanceId: "bravo", model: bravoModel } })).status).toBe(200);
@@ -71,14 +71,14 @@ afterAll(async () => {
 }, 60_000);
 
 describe("list_bots and get_bot read each bot from the Device it runs on", () => {
-  it("lists a bot moved away as on the Device it went to, and get_bot reads its model and engines there, not the copy the move left behind", async () => {
+  it("lists a bot moved away as on the Device it went to, each with its section, and get_bot reads its model and engines there, not the copy the move left behind", async () => {
     const [listed, read] = await leadSays("Who is on the team 2a6c", [{ tool: "list_bots", arguments: {} }, { tool: "get_bot", arguments: { bot: heron.id } }]);
     expect(read).toMatchObject({ error: false, text: expect.stringContaining(`@Heron (id ${heron.id}) on device-b: idle`) });
     expect(read!.text).toContain(`modelSelection: {"instanceId":"bravo","model":"${bravoModel}"`);
     expect(read!.text).toContain("Engines on device-b for modelSelection");
     expect(read!.text).toContain("- Bravo Claude (instanceId bravo,");
     expect(listed!.text).toMatch(new RegExp(`^- Heron \\[id: ${heron.id}\\] · device-b · idle`, "m"));
-    expect(listed!.text).toMatch(new RegExp(`^- Courier \\[id: ${courier.id}\\] · device-b · idle`, "m"));
+    expect(listed!.text).toMatch(new RegExp(`^- Courier \\[id: ${courier.id}\\] · section Field · device-b · idle`, "m"));
     expect(listed!.text).not.toContain("incomplete:");
   }, 120_000);
 
@@ -127,7 +127,7 @@ describe("list_bots and get_bot read each bot from the Device it runs on", () =>
       { tool: "list_bots", arguments: {} },
       { arguments: { bot_ids: [courier.id], message: "Carry the parcel 1c4d." }, expectError: true },
     ]);
-    expect(listed!.text).toMatch(new RegExp(`^- Courier \\[id: ${courier.id}\\] · device-b · idle`, "m"));
+    expect(listed!.text).toMatch(new RegExp(`^- Courier \\[id: ${courier.id}\\] · section Field · device-b · idle`, "m"));
     expect(listed!.text).toMatch(new RegExp(`^- Heron \\[id: ${heron.id}\\] · device-b · idle`, "m"));
     expect(listed!.text.split("\n").at(-1)).toBe("incomplete: Home unreachable, bots on offline Devices not shown");
     expect(handed!.text).toContain("Courier runs on device-b, but Home can't be reached, so nothing was sent.");

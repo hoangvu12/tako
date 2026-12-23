@@ -88,13 +88,4 @@ export const TEAM = [
   },
 ];
 
-export const ROOM = {
-  name: "Launch room",
-  members: ["Nova", "Echo", "Pip"],
-  chat: [
-    ["me", "where are we on the launch?", 22],
-    ["Nova", "copy is done, Echo is lining up the emails.", 21],
-  ],
-};
-
 export const ROUTINES = [];

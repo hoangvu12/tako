@@ -27,29 +27,25 @@ function fakeHost(): CoordinatorHost {
 
 const handoff = (fields: Partial<HandoffView> & Pick<HandoffView, "id" | "botId" | "status">): HandoffView => ({
   rootId: fields.id, threadId: `${fields.botId}-chat`, key: fields.botId, text: "Do it", createdAt: 0, result: "", reported: false, executions: 1,
-  approvalGranted: false, kind: "work", restarts: 0, mode: "work", reply: "resume", level: "ask", ...fields,
+  approvalGranted: false, restarts: 0, mode: "work", reply: "resume", level: "ask", ...fields,
 });
 
-/** This computer as the move sees it: two bots, a room, and whatever each test puts under way. */
+/** This computer as the move sees it: two bots, and whatever each test puts under way. */
 function world(handoffs: () => readonly HandoffView[] = () => []) {
   const state = {
     now: 0,
     bots: [{ id: "scout", name: "Scout" }, { id: "jev", name: "Jev" }],
-    rooms: [{ id: "launch", name: "Launch room" }],
     answering: new Set<string>(),
     turn: new Set<string>(),
-    runs: [] as Array<{ id: string; botId: string; groupId?: string; status: string }>,
-    roomWorking: new Set<string>(),
+    runs: [] as Array<{ id: string; botId: string; status: string }>,
     goneThreads: new Set<string>(),
     signingIn: false,
   };
   const busy = createMoveWaits({
     bots: () => state.bots,
-    rooms: () => state.rooms,
     answering: (id) => state.answering.has(id),
     turn: (id) => state.turn.has(id) || state.answering.has(id),
     runs: () => state.runs,
-    roomWorking: (id) => state.roomWorking.has(id),
     handoffs,
     exists: (node) => state.bots.some((bot) => bot.id === node.botId) && !state.goneThreads.has(node.threadId),
     signingIn: () => state.signingIn,
@@ -98,16 +94,14 @@ describe("what the move waits for: work that only waits on the person never hold
     expect(busy(), "the teammate itself waits on the person now").toBeNull();
   });
 
-  it("a routine run waiting on the person's answer holds nothing; one running does, by its bot's or room's name", () => {
+  it("a routine run waiting on the person's answer holds nothing; one running does, by its bot's name", () => {
     const { state, busy } = world();
     state.runs = [{ id: "run-1", botId: "scout", status: "waiting" }];
     expect(busy()).toBeNull();
     state.runs = [{ id: "run-1", botId: "scout", status: "waiting" }, { id: "run-2", botId: "scout", status: "running" }];
     expect(busy()).toEqual({ name: "Scout", what: "bot" });
-    state.runs = [{ id: "run-3", botId: "lead", groupId: "launch", status: "running" }];
-    expect(busy(), "a room goal's run, its lead not a bot here").toEqual({ name: "Launch room", what: "room" });
-    state.runs = [{ id: "run-4", botId: "gone", groupId: "gone-room", status: "running" }];
-    expect(busy(), "a run whose bot and room are gone can't finish here").toBeNull();
+    state.runs = [{ id: "run-4", botId: "gone", status: "running" }];
+    expect(busy(), "a run whose bot is gone can't finish here").toBeNull();
   });
 });
 
@@ -133,11 +127,8 @@ describe("what the move waits for: real work under way, always by name", () => {
     expect(busy()).toBeNull();
   });
 
-  it("a room running a turn holds it by the room's name, a sign-in by what it is", () => {
+  it("a sign-in holds it, by what it is", () => {
     const { state, busy } = world();
-    state.roomWorking.add("launch");
-    expect(busy()).toEqual({ name: "Launch room", what: "room" });
-    state.roomWorking.clear();
     state.signingIn = true;
     expect(busy()).toEqual({ name: "", what: "sign-in" });
   });
@@ -172,10 +163,10 @@ describe("what the move waits for: a ceiling on everything but a turn answering 
     expect(busy()).toEqual({ name: "Scout", what: "bot" });
     state.now += WAIT_CEILING_MS;
     expect(busy(), "Scout's turn paused on the person for the whole ceiling").toBeNull();
-    state.roomWorking.add("launch");
-    expect(busy(), "the room just started").toEqual({ name: "Launch room", what: "room" });
+    state.turn.add("jev");
+    expect(busy(), "Jev just started").toEqual({ name: "Jev", what: "bot" });
     state.turn.delete("scout");
-    state.roomWorking.delete("launch");
+    state.turn.delete("jev");
     expect(busy()).toBeNull();
     state.turn.add("scout");
     expect(busy(), "a new pause of Scout's").toEqual({ name: "Scout", what: "bot" });

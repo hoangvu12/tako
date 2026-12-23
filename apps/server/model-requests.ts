@@ -126,7 +126,7 @@ export function modelCardCopy(args: {
     : ["Why: " + args.reason];
   lines.push("Default AI and model: " + JSON.stringify(args.before) + " → " + JSON.stringify(args.selection));
   lines.push(...args.capabilityLines);
-  lines.push("Default models apply to groups and new threads. Every existing thread keeps its current model and permissions.");
+  lines.push("Default models apply to new threads. Every existing thread keeps its current model and permissions.");
   lines.push("Nothing runs.");
   return { title, summary: title + " · default AI and model", detail: lines.join("\n") };
 }

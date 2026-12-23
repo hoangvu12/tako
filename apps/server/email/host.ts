@@ -34,7 +34,6 @@ export interface EmailHostDeps {
   service: EmailService;
   dataDir: string;
   bot(id: string): EmailBot | undefined | null;
-  inRoom(threadId: string): boolean;
   appendMessage(threadId: string, message: Record<string, unknown>): void;
   /** The bot's own folders a message it sends may attach files from. */
   attachableRoots?(botId: string, threadId: string): string[];
@@ -181,7 +180,6 @@ export function createEmailHost(deps: EmailHostDeps) {
       if (name === "EMAIL_SEND_MESSAGE" && !result.isError) {
         deps.appendMessage(capability.threadId, {
           role: "bot", kind: "activity", tool: { name: `mcp__${EMAIL_MCP_SERVER}__${name}`, ok: true, summary: `Sent from ${mailbox.address} to ${(args.to as string[]).length} recipient(s)` },
-          ...(bot && deps.inRoom(capability.threadId) ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {}),
         });
       }
       return result;

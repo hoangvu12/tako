@@ -145,7 +145,7 @@ function chat(config: AppState["config"]) {
   flushSync(() => root.render(createElement(Page, {
     config,
     children: [
-      createElement(CallButton, { key: "call", bot: ada, placement: "composer" }),
+      createElement(CallButton, { key: "call", bot: ada }),
       createElement(LiveCallBar, { key: "bar", bot: ada }),
       createElement(CallOverlay, { key: "overlay", bot: ada }),
     ],

@@ -6,8 +6,8 @@ const saved: Record<string, string[]> = {
   "bot-sn-a": ["On github.com the release page is under /releases/new", "github.com rate limits uploads over 25 MB", "github.com login is through Google SSO", "github.com status page is githubstatus.com", "unrelated line about lunch"],
   "bot-sn-own": ["stripe.com dashboard needs the work account"],
   "bot-sn-other": ["stripe.com SECRET-OTHER-BOT note"],
-  "bot-sn-other--room-r1": ["stripe.com OTHER-BOT room note"],
-  "bot-sn-own--room-r1": ["stripe.com own room layer note"],
+  "bot-sn-other--member-ada": ["stripe.com OTHER-BOT layer note"],
+  "bot-sn-own--member-ada": ["stripe.com own member layer note"],
 };
 const lines = (memoryId: string, needle: string, limit: number) => (saved[memoryId] ?? []).filter((line) => line.includes(needle)).slice(0, limit);
 const notesFrom = (memoryIds: (botId: string, threadId: string) => readonly string[]) => ({ memoryIds, lines });
@@ -34,10 +34,10 @@ describe("site notes on browser landing", () => {
   });
 
   it("never shows another bot's notes, even when a source names that bot's folders", () => {
-    const hostile = notesFrom(() => ["bot-sn-other", "bot-sn-other--room-r1", "bot-sn-own", "bot-sn-own--room-r1", "bot-sn-own-x"]);
+    const hostile = notesFrom(() => ["bot-sn-other", "bot-sn-other--member-ada", "bot-sn-own", "bot-sn-own--member-ada", "bot-sn-own-x"]);
     const notes = siteNotes(hostile, "bot-sn-own", "t1", "stripe.com") ?? "";
     expect(notes).toContain("needs the work account");
-    expect(notes).toContain("own room layer note");
+    expect(notes).toContain("own member layer note");
     expect(notes).not.toContain("OTHER-BOT");
     expect(siteNotes(notesFrom(() => ["bot-sn-other"]), "bot-sn-own", "t1", "stripe.com")).toBeNull();
     expect(siteNotes(notesFrom((id) => [id]), "", "t1", "stripe.com")).toBeNull();

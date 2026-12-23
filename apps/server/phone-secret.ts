@@ -166,12 +166,10 @@ export class PhoneSecretSubmissionRegistry {
   private resources(scope: {
     botId?: string;
     threadId?: string;
-    groupId?: string;
   }): Set<string> {
     return new Set([
       ...(scope.botId ? [`bot:${scope.botId}`] : []),
       ...(scope.threadId ? [`thread:${scope.threadId}`] : []),
-      ...(scope.groupId ? [`group:${scope.groupId}`] : []),
     ]);
   }
 
@@ -193,15 +191,10 @@ export class PhoneSecretSubmissionRegistry {
     return this.hasActiveResource(this.resources({ threadId }));
   }
 
-  hasGroup(groupId: string): boolean {
-    return this.hasActiveResource(this.resources({ groupId }));
-  }
-
   /** Claim before the first await, so a submission and a destructive mutation never both pass preflight while the OS store is slow. */
   claimMutation(scope: {
     botId?: string;
     threadId?: string;
-    groupId?: string;
   }): (() => void) | null {
     const resources = this.resources(scope);
     if (
@@ -221,7 +214,7 @@ export class PhoneSecretSubmissionRegistry {
   }
 
   async run(
-    scope: { cardKey: string; botId: string; threadId: string; groupId?: string },
+    scope: { cardKey: string; botId: string; threadId: string },
     operationId: string,
     work: () => Promise<void>,
   ): Promise<void> {

@@ -25,61 +25,41 @@ export interface VerbOutcome {
 }
 
 export interface Target {
-  type: "bot" | "channel";
   id: string;
   name?: string;
   taskId?: string;
 }
 
-type Fleet = { bots?: Array<Record<string, any>>; groups?: Array<Record<string, any>> };
+type Fleet = { bots?: Array<Record<string, any>> };
 
 const owns = (record: Record<string, any>, threadId: string) =>
   record.threadId === threadId || (Array.isArray(record.tasks) && record.tasks.some((task: { threadId?: string }) => task.threadId === threadId));
 
-export async function resolveTarget(ctx: VerbContext, positional: string | undefined,
-  allow: "bot" | "channel" | "any" = "any"): Promise<Target> {
+export async function resolveTarget(ctx: VerbContext, positional: string | undefined): Promise<Target> {
   const bot = flag(ctx.flags, "bot")?.trim();
-  const channel = flag(ctx.flags, "channel")?.trim();
   const thread = flag(ctx.flags, "thread")?.trim();
-  const named = [bot, channel, thread, positional?.trim()].filter(Boolean);
-  const what = allow === "bot" ? "a bot" : allow === "channel" ? "a room" : "a bot or room";
+  const named = [bot, thread, positional?.trim()].filter(Boolean);
   if (named.length !== 1) {
-    throw usageError(named.length ? `name exactly one ${what.slice(2)}` : `${what} is required`,
-      `tako ${ctx.verb} NAME, or --bot ID${allow === "bot" ? "" : ", --channel ID"} or --thread ID`);
+    throw usageError(named.length ? "name exactly one bot" : "a bot is required", `tako ${ctx.verb} NAME, or --bot ID or --thread ID`);
   }
   const task = flag(ctx.flags, "task")?.trim();
-  const withTask = (target: Target): Target => {
-    if (allow !== "any" && target.type !== allow) throw usageError(`${ctx.verb} needs ${what}; that is ${target.type === "bot" ? "a bot" : "a room"}`);
-    return task && !target.taskId ? { ...target, taskId: task } : target;
-  };
-  if (bot) return withTask({ type: "bot", id: bot });
-  if (channel) return withTask({ type: "channel", id: channel });
-  const fleet = await (await ctx.client()).json<Fleet>("/api/bots?messages=0");
-  const bots = fleet.bots ?? [];
-  const rooms = (fleet.groups ?? []).filter((group) => !group.dm);
+  const withTask = (target: Target): Target => task && !target.taskId ? { ...target, taskId: task } : target;
+  if (bot) return withTask({ id: bot });
+  const bots = (await (await ctx.client()).json<Fleet>("/api/bots?messages=0")).bots ?? [];
   if (thread) {
     const owner = bots.find((candidate) => owns(candidate, thread));
-    const room = owner ? undefined : rooms.find((candidate) => owns(candidate, thread));
-    if (!owner && !room) throw usageError(`no conversation with id ${thread}`, "run tako bots or tako channels");
-    return withTask(owner ? { type: "bot", id: owner.id, name: owner.name, taskId: thread } : { type: "channel", id: room!.id, name: room!.name, taskId: thread });
+    if (!owner) throw usageError(`no conversation with id ${thread}`, "run tako bots");
+    return { id: owner.id, name: owner.name, taskId: thread };
   }
   const wanted = positional!.trim();
-  const byId = bots.find((candidate) => candidate.id === wanted) ?? rooms.find((candidate) => candidate.id === wanted);
-  if (byId) return withTask({ type: bots.includes(byId) ? "bot" : "channel", id: byId.id, name: byId.name });
-  const key = wanted.toLowerCase();
-  const matches = [
-    ...(allow !== "channel" ? bots.filter((candidate) => String(candidate.name).trim().toLowerCase() === key && !bots.some((source) => source.id === candidate.teamCopyOf)).map((record) => ({ record, type: "bot" as const })) : []),
-    ...(allow !== "bot" ? rooms.filter((candidate) => String(candidate.name).trim().toLowerCase() === key).map((record) => ({ record, type: "channel" as const })) : []),
-  ];
-  if (matches.length === 0) {
-    throw usageError(`no ${allow === "channel" ? "room" : allow === "bot" ? "bot" : "bot or room"} named "${wanted}"`, "run tako bots or tako channels for the names");
-  }
+  const byId = bots.find((candidate) => candidate.id === wanted);
+  if (byId) return withTask({ id: byId.id, name: byId.name });
+  const matches = bots.filter((candidate) => String(candidate.name).trim().toLowerCase() === wanted.toLowerCase());
+  if (matches.length === 0) throw usageError(`no bot named "${wanted}"`, "run tako bots for the names");
   if (matches.length > 1) {
-    throw usageError(`"${wanted}" names ${matches.length} ${allow === "any" ? "bots or rooms" : `${what.slice(2)}s`}: ${matches
-      .map(({ record, type }) => `${record.name} (${type === "bot" ? "bot" : "room"}, id ${record.id})`).join("; ")}`, "use --bot ID or --channel ID");
+    throw usageError(`"${wanted}" names ${matches.length} bots: ${matches.map((match) => `${match.name} (id ${match.id})`).join("; ")}`, "use --bot ID");
   }
-  const [{ record, type }] = matches as [typeof matches[number]];
-  return withTask({ type, id: record.id, name: record.name });
+  return withTask({ id: matches[0]!.id, name: matches[0]!.name });
 }
 
 export async function readMessage(ctx: VerbContext, positional: string | undefined): Promise<string> {

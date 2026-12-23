@@ -44,7 +44,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((reso
 beforeAll(async () => {
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", (path: string) => {
-    if (path.startsWith("/api/bots?")) return json({ bots: [before], groups: [] });
+    if (path.startsWith("/api/bots?")) return json({ bots: [before] });
     if (path === "/api/bots/bot/threads/follow-model") {
       followed.push(path);
       return json({ switched: 0, busy: 1, bot: before });

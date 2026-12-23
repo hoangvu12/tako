@@ -143,8 +143,8 @@ export async function explain(error: unknown, baseUrl?: string): Promise<Headles
     return new HeadlessError(`not allowed: ${message}`, EXIT.unreachable,
       "this needs a paired session with the right scope: `tako connect` mints one on this computer");
   }
-  if (status === 404 && /^no such (bot|channel|conversation|task|message)\b/i.test(message)) {
-    return usageError(message, "tako bots and tako channels list the ids");
+  if (status === 404 && /^no such (bot|conversation|task|message)\b/i.test(message)) {
+    return usageError(message, "tako bots lists the ids");
   }
   if (/cannot report a conversation's job/.test(message)) return new HeadlessError(message, EXIT.unreachable, "update Takodachi on the server");
   const cause = (error as { cause?: { code?: unknown } })?.cause?.code;

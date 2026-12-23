@@ -38,7 +38,7 @@ export interface Assignee {
   botId: string;
   /** `threadId` is empty only on a legacy-import row that named no thread: the kind is then
    * "standing_thread" and the host resolves or refuses it at dispatch. */
-  destination: { kind: DestinationKind; threadId: string; groupId?: string };
+  destination: { kind: DestinationKind; threadId: string };
 }
 
 /** work: do it with your own tools. consult: answer from what you know, act
@@ -98,7 +98,7 @@ export interface Assignment {
   expecting?: boolean;
   outputSchema?: OutputSchema;
   output?: unknown;
-  /** A root that is one step of a room goal run (the run's id): it neither parks nor continues in
+  /** A root that is one step of a goal run (the run's id): it neither parks nor continues in
    * place and is not run again after a restart. Never changed after begin. */
   goalRunId?: string;
   status: Status;
@@ -143,8 +143,6 @@ export interface Assignment {
   carrying?: string[];
   /** A peer-review card allowed this before it was sent. */
   approved?: boolean;
-  /** A room brief shown once per call: every recipient of that call shares it. */
-  batchKey?: string;
   version: 1;
 }
 
@@ -208,7 +206,6 @@ export interface EnqueueRequest {
   /** The assignee's engine, for the level cap. */
   driverKind?: string;
   approved?: boolean;
-  batchKey?: string;
 }
 
 export type EnqueueResult =
@@ -333,7 +330,6 @@ export interface LiveEdge {
   targetBotId: string;
   state: "queued" | "running" | "needs_input" | "waiting";
   threadId: string;
-  groupId?: string;
 }
 
 export interface StatusView {

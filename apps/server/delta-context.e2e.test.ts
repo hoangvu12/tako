@@ -205,39 +205,6 @@ it("keeps the person's request on work a one-way notice's recipient hands on", (
   expect(handedOn).toContain(personLineage(request));
 }), hostTimeout(60_000));
 
-it("keeps a room's framing on work a thread the bot opened on itself hands on, queued behind the room or at its limit", () => fixture(async (f) => {
-  const room = (await f.cli("new-channel", "--name", "Exports", "--members", `${f.chief.id},${f.lead.id}`)).channel;
-  const [chief, lead] = room.memberIds.map((id: string) => ({ ...(id === room.memberIds[0] ? f.chief : f.lead), id }));
-  f.plan[lead.id] = { reply: "LEAD_DONE" };
-  const round = async (ask: string, job: string) => {
-    f.plan[chief.id] = {
-      steps: [{ tool: "start_thread", arguments: { title: job, message: `${job} review the export` } }], reply: "Opened", resumeReply: "Done",
-      byPrompt: [{ promptIncludes: `#${job} finished`, plan: { reply: "Read the result." } },
-        { promptIncludes: `${job} review the export`, plan: f.delegate(job.toLowerCase(), [lead], `${job}_BRIEF check the export`, { gateFile: f.gate(job) }) }],
-    };
-    f.save();
-    await f.cli("send-channel", "--channel", room.id, "--text", ask);
-    const handed = () => f.turns(lead.id).filter((turn: any) => f.prompt(turn).includes(`${job}_BRIEF`));
-    await expect.poll(() => handed().length, { timeout: 30_000 }).toBe(1);
-    f.open(f.gate(job));
-    const results = async () => (await f.messages(room.activeTaskId)).filter((m: any) => m.text?.startsWith(`#${job} finished`)).map((m: any) => m.text.split("\n\n").at(-1));
-    await expect.poll(results, { timeout: 30_000 }).toContain("Done");
-    expect(await results()).toEqual(["Done"]);
-    expect((await f.cli("wait", "--channel", room.id, "--timeout", "40")).status).toBe("settled");
-    expect(handed()).toHaveLength(1);
-    return f.prompt(handed()[0]);
-  };
-  const behindRoom = await round("PERSON_ROOM please get the export reviewed", "JOB_ROOM");
-  await f.api("/api/config", { threads: { maxConcurrentPerBot: 1 } }, "PATCH");
-  const queued = await round("PERSON_QUEUED please get the export reviewed", "JOB_QUEUED");
-  for (const handedOn of [behindRoom, queued]) {
-    expect(handedOn).toMatch(assignedBy(f.chief.name, "outside"));
-    expect(handedOn).toContain(OUTSIDE_LINEAGE);
-    expect(handedOn).not.toContain('the user asked: "');
-    expect(handedOn).not.toContain("on their behalf at your level");
-  }
-}), hostTimeout(120_000));
-
 it("keeps the person's request on work handed on after a card answer, on the root that asked", () => fixture(async (f) => {
   const seen = new Set<string>();
   // The card ends a whole chief turn (launch, agents proxy, a tool call): the slow CI hosts need the full poll budget.

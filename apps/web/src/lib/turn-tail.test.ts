@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
-import { awaitedMemberId, landedReply, LINE_BACK_AFTER_REPLY_MS, PHONE_LINE_BACK_AFTER_REPLY_MS, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "./turn-tail";
+import { landedReply, LINE_BACK_AFTER_REPLY_MS, PHONE_LINE_BACK_AFTER_REPLY_MS, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "./turn-tail";
 
 const msg = (m: Partial<Message>): Message => ({ id: "m1", role: "bot", kind: "text", at: 1, ...m });
 
@@ -19,51 +19,16 @@ describe("showWorkingDots", () => {
 
   it("stays through the bot's words in the middle of a turn: a sentence is not the turn's end", () => {
     expect(showWorkingDots(true, msg({}))).toBe(true);
-    expect(showWorkingDots(true, msg({}), undefined, false)).toBe(true);
+    expect(showWorkingDots(true, msg({}), false)).toBe(true);
   });
 
   it("keeps the dots hidden after the reply settles and the turn has ended, while busy winds down", () => {
-    expect(showWorkingDots(true, msg({}), undefined, true)).toBe(false);
+    expect(showWorkingDots(true, msg({}), true)).toBe(false);
   });
 
   it("an ended turn hides nothing a newer row says is running", () => {
-    expect(showWorkingDots(true, msg({ role: "user" }), undefined, true)).toBe(true);
-    expect(showWorkingDots(true, msg({ kind: "activity" }), undefined, true)).toBe(true);
-  });
-
-  it("rooms: a settled reply only covers the bot that said it, once its turn has ended", () => {
-    const fromA = msg({ from: { botId: "a", name: "A", color: "blue" } });
-    expect(showWorkingDots(true, fromA, "a", true)).toBe(false);
-    expect(showWorkingDots(true, fromA, "a", false)).toBe(true);
-    expect(showWorkingDots(true, fromA, "b", true)).toBe(true);
-    expect(showWorkingDots(true, msg({}), "a", true)).toBe(true);
-  });
-});
-
-describe("awaitedMemberId", () => {
-  const waitChip = msg({
-    kind: "activity",
-    from: { botId: "b", name: "B", color: "blue" },
-    tool: { name: "B is finishing another conversation and will reply here when free", spoken: "B is finishing another conversation" },
-  });
-
-  it("names the member whose wait chip is the newest thing in a working room with no speaker", () => {
-    expect(awaitedMemberId(true, null, waitChip)).toBe("b");
-    expect(awaitedMemberId(true, undefined, waitChip)).toBe("b");
-  });
-
-  it("stands down once someone has the floor or the room stops working", () => {
-    expect(awaitedMemberId(true, "a", waitChip)).toBeUndefined();
-    expect(awaitedMemberId(false, null, waitChip)).toBeUndefined();
-    expect(awaitedMemberId(undefined, null, waitChip)).toBeUndefined();
-  });
-
-  it("ignores a settled chip and any other tail", () => {
-    expect(awaitedMemberId(true, null, { ...waitChip, tool: { ...waitChip.tool!, ok: true } })).toBeUndefined();
-    expect(awaitedMemberId(true, null, { ...waitChip, tool: { ...waitChip.tool!, ok: false } })).toBeUndefined();
-    expect(awaitedMemberId(true, null, msg({ from: { botId: "b", name: "B", color: "blue" } }))).toBeUndefined();
-    expect(awaitedMemberId(true, null, msg({ kind: "goal.run" }))).toBeUndefined();
-    expect(awaitedMemberId(true, null, undefined)).toBeUndefined();
+    expect(showWorkingDots(true, msg({ role: "user" }), true)).toBe(true);
+    expect(showWorkingDots(true, msg({ kind: "activity" }), true)).toBe(true);
   });
 });
 
@@ -72,12 +37,10 @@ describe("a landed reply and the working line", () => {
   const reply = msg({ id: "reply", from: { botId: "a", name: "A", color: "blue" } });
   const tool = msg({ id: "tool", kind: "activity" });
 
-  it("finds the bot's words after the person's newest message, in a room only the speaker's own", () => {
+  it("finds the bot's words after the person's newest message", () => {
     expect(landedReply([ask, reply])).toBe(reply);
     expect(landedReply([ask, reply, tool])).toBe(reply);
     expect(landedReply([reply, ask])).toBeUndefined();
-    expect(landedReply([ask, reply], "a")).toBe(reply);
-    expect(landedReply([ask, reply], "b")).toBeUndefined();
   });
 
   it("hides the line in the frame the reply lands, whatever the engine still calls the turn", () => {

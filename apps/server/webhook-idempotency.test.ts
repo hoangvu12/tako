@@ -26,7 +26,7 @@ function harness() {
 }
 afterEach(() => { vi.restoreAllMocks(); closeMessageDb(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-it.each(["chat", "room"] as const)("recovers a committed %s webhook post when the webhook receipt could not be saved", async (destination) => {
+it("recovers a committed webhook post when the webhook receipt could not be saved", async () => {
   closeMessageDb();
   rmSync(DATA_DIR, { recursive: true, force: true });
   mkdirSync(DATA_DIR, { recursive: true });
@@ -42,17 +42,11 @@ it.each(["chat", "room"] as const)("recovers a committed %s webhook post when th
     botState: () => "ready" as const,
     enqueue: () => ({ id: "unused" }),
     resolvePostThread: () => "fixture-thread",
-    roomMember: () => ({ ok: true as const }),
     post: (_botId: string, _threadId: string, _text: string, endpointId: string, deliveryId: string) => { commit(endpointId, deliveryId); },
-    roomPost: async (trigger: { endpointId: string }, _payload: unknown, deliveryId: string) => {
-      commit(trigger.endpointId, deliveryId);
-      return { posted: true as const, attachments: 0, threadId: "fixture-thread" };
-    },
     findPost: (endpointId: string, deliveryId: string) => commandReceipt("webhook.post", `${endpointId}:${deliveryId}`) !== null,
   };
   const manager = new WebhookManager(options);
-  const { webhook, secret } = manager.create({ name: "Fixture", prompt: "", botId: "fixture-bot", delivery: "post",
-    ...(destination === "room" ? { groupId: "fixture-room" } : {}) });
+  const { webhook, secret } = manager.create({ name: "Fixture", prompt: "", botId: "fixture-bot", delivery: "post" });
   vi.spyOn(manager as unknown as { save(): void }, "save").mockImplementation(() => { throw new Error("receipt write failed"); });
   const event = { deliveryId: "fixture-delivery", payload: { text: "once" } };
   await expect(async () => manager.receive(webhook.endpointId, secret, event)).rejects.toThrow("receipt write failed");

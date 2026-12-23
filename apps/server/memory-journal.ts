@@ -362,7 +362,7 @@ export function journalMemoryWrite(
 }
 
 
-const turnBots = new Map<string, Set<string>>();
+const turnBots = new Map<string, string>();
 
 function statsFor(botId: string): Map<string, { mtimeMs: number; bytes: number }> {
   let stats = baselineStats.get(botId);
@@ -438,12 +438,7 @@ function reconcile(botId: string, actor: MemoryActor, via: string, threadId: str
 
 export function beginMemoryTurn(botId: string, threadId: string): void {
   try {
-    let bots = turnBots.get(threadId);
-    if (!bots) {
-      bots = new Set();
-      turnBots.set(threadId, bots);
-    }
-    bots.add(botId);
+    turnBots.set(threadId, botId);
     reconcile(botId, "person", "disk", undefined, false);
   } catch (error) {
     console.error(`memory-journal: could not snapshot ${botId}:`, error instanceof Error ? error.message : error);
@@ -451,18 +446,15 @@ export function beginMemoryTurn(botId: string, threadId: string): void {
 }
 
 export function endMemoryTurn(threadId: string): MemoryJournalEntry[] {
-  const bots = turnBots.get(threadId);
-  if (!bots) return [];
+  const botId = turnBots.get(threadId);
+  if (!botId) return [];
   turnBots.delete(threadId);
-  const rows: MemoryJournalEntry[] = [];
-  for (const botId of bots) {
-    try {
-      rows.push(...reconcile(botId, "bot", "turn", threadId, true));
-    } catch (error) {
-      console.error(`memory-journal: could not diff ${botId}:`, error instanceof Error ? error.message : error);
-    }
+  try {
+    return reconcile(botId, "bot", "turn", threadId, true);
+  } catch (error) {
+    console.error(`memory-journal: could not diff ${botId}:`, error instanceof Error ? error.message : error);
+    return [];
   }
-  return rows;
 }
 
 export function resetMemoryJournalState(): void {
@@ -474,8 +466,5 @@ export function resetMemoryJournalState(): void {
 export function forgetBotMemoryJournal(botId: string): void {
   baselines.delete(botId);
   baselineStats.delete(botId);
-  for (const [threadId, bots] of turnBots) {
-    if (!bots.delete(botId)) continue;
-    if (bots.size === 0) turnBots.delete(threadId);
-  }
+  for (const [threadId, turnBot] of turnBots) if (turnBot === botId) turnBots.delete(threadId);
 }

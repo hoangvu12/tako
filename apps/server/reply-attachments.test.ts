@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { promptWithReply } from "./replies.ts";
-import { QUOTED_ATTACHMENTS_INTRO, QUOTED_IMAGE_OVER_BUDGET, quotedAttachmentBlock, quotedAttachmentLines, withQuotedImages } from "./reply-attachments.ts";
+import { QUOTED_ATTACHMENTS_INTRO, QUOTED_IMAGE_OVER_BUDGET, quotedAttachmentLines, withQuotedImages } from "./reply-attachments.ts";
 import type { Message } from "./store.ts";
 import type { TurnImageInput } from "./contracts.ts";
 
@@ -74,13 +74,4 @@ describe("a reply to a message with attachments", () => {
     expect(fitted.text).toContain(QUOTED_IMAGE_OVER_BUDGET);
   });
 
-  it("finds the quoted message for a room turn by its id", () => {
-    const root = store();
-    const image = picture(root, 7);
-    const messages = [old({ text: `<attached-image path="${image}" />` }), old({ id: "new", text: "this one", replyToId: "old" })];
-    const block = quotedAttachmentBlock(messages, "old", root);
-    expect(block.startsWith(`\n\n${QUOTED_ATTACHMENTS_INTRO}\n`)).toBe(true);
-    expect(withQuotedImages(`room transcript${block}`, [], true, { attachmentsDir: root }).images).toHaveLength(1);
-    expect(quotedAttachmentBlock(messages, undefined, root)).toBe("");
-  });
 });

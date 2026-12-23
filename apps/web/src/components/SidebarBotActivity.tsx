@@ -1,7 +1,6 @@
 import { BellDot, CircleAlert, Clock3, Loader2, type GlyphIcon } from "../icons";
-import type { Bot, Group, Task } from "@/state/store";
+import type { Bot, Task } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
 import { isArchived, orderedSidebarThreads } from "./SidebarThreadRow";
@@ -28,37 +27,10 @@ export function sidebarBotStatus(bot: Bot, queued: Record<string, unknown[]>) {
   return { waiting, working, teammateWait, teammateWaitLabel: t(onTeammate ? "sidebar.preview.waitingOnTeammate" : "ambient.status.waiting"), queued: tasks.some((task) => task.queued) };
 }
 
-/** Must derive each thread's state exactly as GroupThreadList's sidebar rows do. */
-export function sidebarGroupActivityTasks(group: Group, bots: Bot[], queued: Record<string, unknown[]>): Array<Task & { queued: boolean }> {
-  if (group.dm) return [];
-  const tasks = (group.tasks ?? [{ threadId: group.threadId, title: group.name, createdAt: group.createdAt }]).map((task) => {
-    const speakerId = roomThreadSpeakerId(group, task.threadId);
-    const waiting = Boolean(speakerId) && bots.find((bot) => bot.id === speakerId)?.activity === "waiting-on-you";
-    return {
-      ...task, busy: roomThreadWorking(group, task.threadId), unread: task.threadId === group.threadId && Boolean(group.unread),
-      activity: waiting || task.activity === "waiting-on-you" ? "waiting-on-you" as const : undefined,
-    };
-  });
-  return tasks.map((task) => ({ ...task, queued: Boolean(queued[task.threadId]?.length) }))
-    .filter((task) => task.activity === "waiting-on-you" || task.busy || task.queued || task.unread);
-}
+export type AttentionThread = { botId: string; botName: string; task: Task & { queued: boolean } };
 
-export type AttentionThread =
-  | { kind: "bot"; botId: string; botName: string; task: Task & { queued: boolean } }
-  | { kind: "group"; groupId: string; groupName: string; groupThreadId: string; task: Task & { queued: boolean } };
-
-export function attentionOwnerName(entry: AttentionThread): string {
-  return entry.kind === "bot" ? entry.botName : entry.groupName;
-}
-
-export function attentionJumpAction(entry: AttentionThread):
-  | { type: "switchTask"; botId: string; threadId: string }
-  | { type: "switchGroupTask"; groupId: string; threadId: string }
-  | { type: "select"; id: string } {
-  if (entry.kind === "bot") return { type: "switchTask", botId: entry.botId, threadId: entry.task.threadId };
-  return entry.task.threadId === entry.groupThreadId
-    ? { type: "select", id: entry.groupId }
-    : { type: "switchGroupTask", groupId: entry.groupId, threadId: entry.task.threadId };
+export function attentionJumpAction(entry: AttentionThread): { type: "switchTask"; botId: string; threadId: string } {
+  return { type: "switchTask", botId: entry.botId, threadId: entry.task.threadId };
 }
 
 export function attentionHasRunningWork(entries: readonly AttentionThread[]): boolean {
@@ -76,48 +48,31 @@ export function attentionRowStatus(task: AttentionThread["task"]): { active: boo
   return { active, Icon, colorClass, label };
 }
 
-type FlatAttentionEntry = Task & {
-  queued: boolean; botId?: string; botName?: string; groupId?: string; groupName?: string; groupThreadId?: string;
-};
-
-export function crossBotAttentionThreads(
-  bots: Bot[], queued: Record<string, unknown[]>, exceptBotId?: string, groups: Group[] = [],
-): AttentionThread[] {
-  const flat: FlatAttentionEntry[] = [
-    ...bots
-      .filter((bot) => bot.id !== exceptBotId && !bot.hidden)
-      .flatMap((bot): FlatAttentionEntry[] => sidebarBotActivityTasks(bot, queued, true)
-        .map((task) => ({ ...task, botId: bot.id, botName: bot.name }))),
-    ...groups
-      .flatMap((group): FlatAttentionEntry[] => sidebarGroupActivityTasks(group, bots, queued)
-        .map((task) => ({ ...task, groupId: group.id, groupName: group.name, groupThreadId: group.threadId }))),
-  ];
-  return orderedSidebarThreads(flat, "").map(({ botId, botName, groupId, groupName, groupThreadId, ...task }): AttentionThread =>
-    groupId !== undefined
-      ? { kind: "group", groupId, groupName: groupName!, groupThreadId: groupThreadId!, task }
-      : { kind: "bot", botId: botId!, botName: botName!, task });
+export function crossBotAttentionThreads(bots: Bot[], queued: Record<string, unknown[]>): AttentionThread[] {
+  const flat = bots
+    .filter((bot) => !bot.hidden)
+    .flatMap((bot) => sidebarBotActivityTasks(bot, queued, true)
+      .map((task) => ({ ...task, botId: bot.id, botName: bot.name })));
+  return orderedSidebarThreads(flat, "").map(({ botId, botName, ...task }): AttentionThread => ({ botId, botName, task }));
 }
 
-const attentionOwnerKey = (entry: AttentionThread) => entry.kind === "bot" ? `bot:${entry.botId}` : `group:${entry.groupId}`;
-
-/** One row per bot or room: entries arrive most urgent first, so each owner keeps its most urgent conversation. */
+/** One row per bot: entries arrive most urgent first, so each bot keeps its most urgent conversation. */
 export function attentionByOwner(entries: readonly AttentionThread[]): AttentionThread[] {
   const seen = new Set<string>();
-  return entries.filter((entry) => !seen.has(attentionOwnerKey(entry)) && Boolean(seen.add(attentionOwnerKey(entry))));
+  return entries.filter((entry) => !seen.has(entry.botId) && Boolean(seen.add(entry.botId)));
 }
 
 export function AttentionThreadRows({ entries, onJump, inset = false }: { entries: AttentionThread[]; onJump: (entry: AttentionThread) => void; inset?: boolean }) {
   return <>
     {attentionByOwner(entries).map((entry) => {
       const { Icon, colorClass, label: status } = attentionRowStatus(entry.task);
-      const name = attentionOwnerName(entry);
-      const label = `${name} · ${status}`;
-      return <button key={attentionOwnerKey(entry)} type="button" aria-label={label} title={label}
+      const label = `${entry.botName} · ${status}`;
+      return <button key={entry.botId} type="button" aria-label={label} title={label}
         onClick={() => onJump(entry)}
         className={cn("flex w-full items-center gap-2.5 text-left text-[13px] text-ink hover:bg-menu-hover", inset ? "rounded-md px-2 py-1.5" : "px-3.5 py-2")}>
         <Icon size={inset ? 16 : 15} aria-hidden="true" className={cn("shrink-0", colorClass)} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate">{name}</span>
+          <span className="block truncate">{entry.botName}</span>
           <span className="block truncate text-[11px] text-ink-secondary">{status}</span>
         </span>
       </button>;

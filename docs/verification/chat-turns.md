@@ -32,12 +32,11 @@ command without starting a turn.
 
 - Omitting `--task` snapshots the selected task before sending, waiting,
   reading, or stopping. Pass `--task THREAD_ID` to target another owned bot task
-  without changing the selection. A channel send still requires its active task.
+  without changing the selection.
 - `set-model --bot BOT_ID --task THREAD_ID --instance INSTANCE_ID --model MODEL_ID`
   changes only that idle task. Get exact available IDs from `control:dusk models`.
   Without `--task`, the legacy model operation updates the bot default and its
   selected idle task, leaving other tasks unchanged.
-- A bot working inside a channel must be awaited through that channel.
 - `needs-user`, `failed`, and `stalled` are results, not successful settlement.
 
 ## Surface gating: one place per turn
@@ -96,8 +95,7 @@ After each settled turn read `fake-claude-dump.json` in the fixture's printed
 `dataDir`: it holds the exact `systemPrompt` and `mcpConfig` that engine run
 received. The Auto turn must carry no Works-on sentence. The Off turn's prompt
 must say the setting is Off and that no computer and no built-in browser are
-mounted. Repeat through a channel — the room path resolves its surface
-separately — and mention a second Auto bot in the same room as the control.
+mounted.
 
 Proving the browser server's own absence from `mcpConfig` needs a fixture with
 a real browser engine; see [Live browser and profiles](browser-live.md). The
@@ -108,22 +106,21 @@ dump above proves what the model was told, not what a native browser would do.
 2026-09-12, isolated macOS fixture on port 21008. A bot on Auto settled with
 `mcpConfig` servers `agents` and `dusk` and no Works-on sentence. The same bot
 patched to `computer: "off"` settled with the Works-on-Off sentence in its
-system prompt. A channel send to that bot carried the same sentence in the room
-prompt; an Auto bot mentioned in the same room did not. The fixture and its
+system prompt. The fixture and its
 temporary data directory were removed with Ctrl-C afterwards.
 
 Maintainer review, 2026-09-12: repeated against an isolated fixture with the
 native agent-browser 0.37.0 and Chrome for Testing explicitly installed. The
 fake model's captured MCP configuration included `browser` for Auto and
-Browser-only direct turns, and omitted it for Off direct and Off room turns.
-All four turns settled and the fixture was closed. This proves tool mounting
+Browser-only direct turns, and omitted it for Off direct turns.
+The turns settled and the fixture was closed. This proves tool mounting
 with an available engine; it does not claim a browser navigation or a real
 provider response. Only server names and bounded fixture messages were retained,
 not the capability tokens in the raw MCP configuration.
 
 ## Queued follow-up recovery
 
-Accepted bot and channel follow-ups are committed to the transcript database
+Accepted follow-ups are committed to the transcript database
 before acknowledgement. A normal restart restores only work whose dispatch has
 not begun. A claimed dispatch has an uncertain outcome: retain the user's words
 and a visible review notice instead of automatically repeating the action.
@@ -135,7 +132,7 @@ pnpm exec vp test run apps/server/chat-followups.test.ts apps/server/chat-follow
 ```
 
 The restart test launches an isolated real server with the fake engine, accepts
-queued bot/channel sends, kills only that fixture server, and starts a replacement
+queued sends, kills only that fixture server, and starts a replacement
 against the same disposable home. It checks original receipts, native image
 content, reply targets, cancellation conflicts, one uncertain-dispatch notice,
 and a second restart without replay. It records the fixture log and a retained
@@ -147,7 +144,7 @@ This does not prove resumption or cleanup of real provider sessions after a cras
 ### Hand-offs on the job runtime
 
 Every hand-off between bots is an assignment on the job runtime
-(docs/runtime-contract.md §9): `coordinate_bots` from a chat, a room, a
+(docs/runtime-contract.md §9): `coordinate_bots` from a chat, a
 routine run, a webhook run, a goal run, a Cloud guest's turn or a standing
 external runtime. There is no mailbox: a queued assignment is bounded by
 the runtime's queue clock (§6, 24 hours, `failed(expired)` and reported), its
@@ -181,7 +178,7 @@ denied, or that nobody answered and the step did not run, never "got your
 approval". The fixture fires the broker's fifteen-minute deadline through a
 marker file (`apps/server/testing/approval-clock-hooks.mjs`, loaded only when
 `DUSK_TEST_APPROVAL_CLOCK=1` reaches the isolated launcher). The result a
-Chief's coordination, a routine run's hand-off and a room's coordinator each
+Chief's coordination and a routine run's hand-off each
 read then leads with the action that did not run; a failed teammate turn
 carries it after its failure, and an action the model asked again and was
 allowed is not named. Exact control commands, waits, transcripts and the
@@ -215,7 +212,7 @@ the exact control commands, wait results, and bounded transcripts. Its temporary
 home is removed after the test.
 
 See the [Threads renderer recipe](threads.md) for the real sidebar, composer,
-optional folders, and group-history navigation checks.
+and optional-folder checks.
 
 ## CLI Stop regression
 

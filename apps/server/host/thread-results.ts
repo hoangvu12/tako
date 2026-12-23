@@ -15,7 +15,7 @@ export interface ThreadResultsDeps {
   deliver(bot: BotRecord, task: TaskRecord, parentThreadId: string, outcome: ThreadOutcome, accepted: () => void, origin?: WorkOrigin): void;
 }
 
-export const openedOnItself = (bot: BotRecord, task: TaskRecord) => task.openedBy?.botId === bot.id && task.openedBy.threadId && !task.openedBy.roomLane ? task.openedBy.threadId : undefined;
+export const openedOnItself = (bot: BotRecord, task: TaskRecord) => task.openedBy?.botId === bot.id && task.openedBy.threadId ? task.openedBy.threadId : undefined;
 
 const db = () => conversationsDb();
 

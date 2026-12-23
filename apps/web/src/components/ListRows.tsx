@@ -448,7 +448,7 @@ export function PaneHeader({ title, onBack, backLabel, headingId, children }: { 
  * Settings' header, instead of a header and stack of its own. */
 export const SheetInSettings = createContext<number | null>(null);
 
-/** One pane of a bot's or a room's settings: Settings' header and scrolling list, and pages a row opens sliding in over
+/** One pane of a bot's settings: Settings' header and scrolling list, and pages a row opens sliding in over
  * it. The page component reads `useSubPage().at` to draw the list or the page it is on. */
 export function SheetPane({ title, footer, children, ...rest }: { title: string; footer?: ReactNode; children: ReactNode; "data-panel-modal"?: string }) {
   const base = useContext(SheetInSettings);

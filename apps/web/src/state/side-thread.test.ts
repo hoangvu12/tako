@@ -60,7 +60,7 @@ describe("a helper's conversation beside the open chat", () => {
   });
 
   it("takes what a reconnect missed from its own page", () => {
-    const reconnected = after(opened, { type: "hydrate", bots: start.bots, groups: [], computerControl: {} });
+    const reconnected = after(opened, { type: "hydrate", bots: start.bots, computerControl: {} });
     const caughtUp = after(reconnected, { type: "transcriptSnapshot", threadId: "helper", messages: [message("h1", null, 1), message("h2", "h1", 2)], hasMore: false, activeLeafId: "h2", generation: 0,
       heldAtStart: sideBot(reconnected)!.messages, leafAtStart: "h1" });
     expect(beside(caughtUp)).toEqual(["h1", "h2"]);

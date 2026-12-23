@@ -4,39 +4,20 @@ import { apartThread } from "../../packages/shared/wire.ts";
 import type { Store } from "./store.ts";
 
 export interface AutomationDestinationDeps {
-  store: Pick<Store, "bot" | "groupByThread" | "groupTaskByThread" | "roomThreadOf" | "taskByThread">;
+  store: Pick<Store, "bot" | "taskByThread">;
   mainThread(botId: string): string | undefined;
   onePerson?(): boolean;
 }
 
 export function createAutomationDestinations(deps: AutomationDestinationDeps) {
   const { store } = deps;
-  /** The room conversation `threadId` belongs to, while `botId` is still a member and it is not archived. */
-  const openRoom = (botId: string, threadId: string): string | undefined => {
-    const room = store.groupByThread(threadId);
-    if (!room || room.dm || !room.memberIds.includes(botId)) return undefined;
-    const roomThread = store.roomThreadOf(threadId);
-    if (roomThread === room.threadId) return roomThread;
-    const conversation = store.groupTaskByThread(room.id, roomThread);
-    return conversation && conversation.archivedAt === undefined ? roomThread : undefined;
-  };
-  /** The open room conversation a routine was made in: its runs report there, as the bot promised in that room. */
-  const sourceRoom = (routine: Pick<Routine, "botId" | "sourceThreadId">): string | undefined => {
-    const bot = store.bot(routine.botId);
-    if (!routine.sourceThreadId || !bot || bot.hidden || store.taskByThread(bot.id, routine.sourceThreadId)) return undefined;
-    return openRoom(bot.id, routine.sourceThreadId);
-  };
   const sourceChat = (botId: string, threadId: string | undefined): string | undefined => {
     const task = threadId ? store.taskByThread(botId, threadId) : undefined;
     return task && !apartThread(task) && task.archivedAt === undefined ? task.threadId : undefined;
   };
   return {
-    sourceRoom,
-    openRoom,
     routine(routine: Routine, forceNew: boolean): { threadId: string; main?: true } | undefined {
       const bot = store.bot(routine.botId);
-      const room = forceNew ? undefined : sourceRoom(routine);
-      if (room) return { threadId: room };
       const main = bot && !bot.hidden ? deps.mainThread(bot.id) : undefined;
       const chosen = !forceNew && routine.resultsThreadId && bot && !bot.hidden ? store.taskByThread(bot.id, routine.resultsThreadId) : undefined;
       // where several people use one workspace, a routine keeps the chat it was given
@@ -52,9 +33,6 @@ export function createAutomationDestinations(deps: AutomationDestinationDeps) {
       if (!runWorksInChat(run)) return undefined;
       const bot = store.bot(run.botId);
       if (!bot || bot.hidden) return undefined;
-      // a run that reports to an open room, or was started from one, stays apart and reports there
-      const room = run.resultsThreadId ?? run.sourceThreadId;
-      if (room && !store.taskByThread(bot.id, room) && openRoom(bot.id, room)) return undefined;
       const ownWork = run.triggerSource === "webhook" && (run.eventSource === "wait" || run.eventSource === "routine");
       if (!deps.onePerson?.()) return undefined;
       const main = deps.mainThread(bot.id);

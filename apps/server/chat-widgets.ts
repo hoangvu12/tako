@@ -14,7 +14,6 @@ import type { Message } from "./store.ts";
 import { showUiCard } from "./ui-cards.ts";
 
 export interface AgentCardStore {
-  groupByThread(threadId: string): unknown;
   messagesFor(threadId: string): Message[];
   appendMessage(threadId: string, message: Omit<Message, "id" | "at">): Message;
   patchMessage(threadId: string, messageId: string, patch: Partial<Message>): Message | null;
@@ -25,7 +24,6 @@ export type AgentCardResult =
   | { ok: true; messageId: string; masked?: true; version?: number; deleted?: true }
   | { ok: false; status: 400 | 403 | 404 | 409; error: string };
 
-const ROOM_REFUSAL = "Widgets are not available in rooms yet. Answer in text.";
 const NO_SUCH_WIDGET = "No widget with that id in this conversation.";
 const EMPTY_FALLBACK = "[widget]";
 
@@ -126,7 +124,6 @@ export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<
     return args.apps.createAppCard({ bot, threadId, input, ...(args.authored ? { authored: args.authored } : {}), ...(args.folders ? { folders: args.folders } : {}) });
   }
   if (input.tool === "show_products") {
-    if (store.groupByThread(threadId)) return { ok: false, status: 409, error: ROOM_REFUSAL };
     const parsed = parseProductsCard(input);
     if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
     const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: productsText(parsed.value), products: parsed.value });
@@ -137,7 +134,6 @@ export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<
   if (input.tool !== "show_widget" && input.tool !== "update_widget") {
     return { ok: false, status: 400, error: "tool: must be show_widget or update_widget." };
   }
-  if (store.groupByThread(threadId)) return { ok: false, status: 409, error: ROOM_REFUSAL };
 
   if (input.tool === "show_widget") {
     const widget = canonicalWidget(input);

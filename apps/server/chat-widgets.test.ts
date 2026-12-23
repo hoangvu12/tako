@@ -13,7 +13,7 @@ const SCOUT = { id: "bot-scout", name: "Scout", color: "blue" as const };
 const API_KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwx";
 const GITHUB_TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123";
 
-function fakeStore(rooms: string[] = []) {
+function fakeStore() {
   const threads = new Map<string, Message[]>();
   const rows = (threadId: string) => threads.get(threadId) ?? threads.set(threadId, []).get(threadId)!;
   let next = 1;
@@ -30,7 +30,6 @@ function fakeStore(rooms: string[] = []) {
     return list[index];
   });
   const store: AgentCardStore = {
-    groupByThread: (threadId) => (rooms.includes(threadId) ? { id: "room-1" } : undefined),
     messagesFor: rows,
     appendMessage,
     patchMessage,
@@ -75,7 +74,7 @@ describe("show_widget", () => {
   });
 
   it("tells the caller which row it wrote, on a show and on an update, and never on a refusal", () => {
-    const fake = fakeStore(["thread-room"]);
+    const fake = fakeStore();
     const authored = vi.fn();
     const call = (input: unknown, threadId = THREAD) => createAgentCard({ store: fake.store, bot: SCOUT, threadId, input, authored });
     expect(call({ tool: "show_widget", widget: WIDGET_SAMPLES.buildStatus })).toEqual({ ok: true, messageId: "m1" });
@@ -83,7 +82,6 @@ describe("show_widget", () => {
     expect(authored.mock.calls).toEqual([["m1"], ["m1"]]);
     expect(call({ tool: "show_widget", widget: { type: "Carousel" } }).ok).toBe(false);
     expect(call({ tool: "update_widget", widget_id: "nope", widget: WIDGET_SAMPLES.buildStatus }).ok).toBe(false);
-    expect(call({ tool: "show_widget", widget: WIDGET_SAMPLES.buildStatus }, "thread-room").ok).toBe(false);
     expect(call({ title: "Deploy now?", subtitle: "The build is green.", options: ["Yes", "No"] }).ok).toBe(false);
     expect(authored).toHaveBeenCalledTimes(2);
   });
@@ -92,17 +90,6 @@ describe("show_widget", () => {
     const fake = fakeStore();
     expect(show(fake, JSON.stringify({ type: "Text", value: "Deploy finished." })).ok).toBe(true);
     expect(fake.rows(THREAD)[0]).toMatchObject({ text: "Deploy finished.", widget: { root: { type: "Card", children: [{ type: "Text", value: "Deploy finished." }] } } });
-  });
-
-  it("is refused in a room, before anything is read or written", () => {
-    const fake = fakeStore(["thread-room"]);
-    expect(show(fake, WIDGET_SAMPLES.pullRequests, {}, "thread-room")).toEqual({
-      ok: false, status: 409, error: "Widgets are not available in rooms yet. Answer in text.",
-    });
-    expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: "thread-room", input: { tool: "update_widget", widget_id: "m1", widget: WIDGET_SAMPLES.pullRequests } }))
-      .toMatchObject({ ok: false, status: 409 });
-    expect(fake.appendMessage).not.toHaveBeenCalled();
-    expect(fake.patchMessage).not.toHaveBeenCalled();
   });
 
   it("answers malformed input with the parser's sentence and posts nothing", () => {
@@ -304,8 +291,8 @@ describe("the legacy options card", () => {
     });
   });
 
-  it("keeps its own refusals, in a room too", () => {
-    const fake = fakeStore([THREAD]);
+  it("keeps its own refusals", () => {
+    const fake = fakeStore();
     expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input }))
       .toEqual({ ok: false, status: 403, error: "create_options_card is not enabled for this bot." });
     expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input: null }))

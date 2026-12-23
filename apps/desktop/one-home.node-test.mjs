@@ -149,8 +149,8 @@ test("the freeze waits for a quiet moment: nobody typing for 30 s, and no bot st
 
 test("the wait says what holds the move as the server names it, and claims no one before it has", async () => {
   // Each tick runs the move twice (its timer and the kick), so each answer comes twice.
-  const signIn = { busy: "", what: "sign-in" }, room = { busy: "Launch room", what: "room" };
-  const w = world({ busy: [signIn, signIn, room, room] });
+  const signIn = { busy: "", what: "sign-in" }, bot = { busy: "Ember", what: "bot" };
+  const w = world({ busy: [signIn, signIn, bot, bot] });
   w.type();
   await w.home.kick();
   assert.deepEqual(w.home.view(), { place: "Office", phase: "wait" }, "nobody named yet: the person typed a moment ago");
@@ -159,19 +159,19 @@ test("the wait says what holds the move as the server names it, and claims no on
   assert.deepEqual(w.home.view(), { place: "Office", phase: "wait", waitingFor: "", waitingWhat: "sign-in" });
   w.advance(5_000);
   await w.tick();
-  assert.deepEqual(w.home.view(), { place: "Office", phase: "wait", waitingFor: "Launch room", waitingWhat: "room" });
+  assert.deepEqual(w.home.view(), { place: "Office", phase: "wait", waitingFor: "Ember", waitingWhat: "bot" });
   w.advance(5_000);
   await w.tick();
   assert.equal(w.journal.phase, "done");
 });
 
-test("a check's log line names the rooms and conversations it found missing by id, never by name, and counts the rest", () => {
-  const rooms = Array.from({ length: 12 }, (_, i) => ({ id: `room-${i}`, name: `Client ${i} pricing` }));
-  const said = missingOf({ gaps: { items: [{ key: "bot:ember", kind: "bot", label: "Ember" }], rooms: rooms.slice(0, 3), conversations: ["t-1"], memory: [] },
-    chats: [{ threadId: "t-2", missing: 1, unstamped: 0, path: "equal" }, { threadId: "t-3", missing: 0, unstamped: 0, path: "equal" }], attachments: [], secrets: { differs: [], missing: ["key:openrouter"] } });
-  assert.equal(said, "1 items, 3 rooms (room-0, room-1, room-2), 1 conversations (t-1), 1 chat paths (t-2), 1 credentials");
-  assert.doesNotMatch(said, /Client|Ember|openrouter/u);
-  assert.equal(missingOf({ gaps: { rooms } }), "12 rooms (room-0, room-1, room-2, room-3, room-4, room-5, room-6, room-7, room-8, room-9, 2 more)");
+test("a check's log line names the conversations it found missing by id, never by name, and counts the rest", () => {
+  const conversations = Array.from({ length: 12 }, (_, i) => `t-${i}`);
+  const said = missingOf({ gaps: { items: [{ key: "bot:ember", kind: "bot", label: "Ember" }], conversations: conversations.slice(0, 3), memory: [] },
+    chats: [{ threadId: "t-short", missing: 1, unstamped: 0, path: "equal" }, { threadId: "t-3", missing: 0, unstamped: 0, path: "equal" }], attachments: [], secrets: { differs: [], missing: ["key:openrouter"] } });
+  assert.equal(said, "1 items, 3 conversations (t-0, t-1, t-2), 1 chat paths (t-short), 1 credentials");
+  assert.doesNotMatch(said, /Ember|openrouter/u);
+  assert.equal(missingOf({ gaps: { conversations } }), "12 conversations (t-0, t-1, t-2, t-3, t-4, t-5, t-6, t-7, t-8, t-9, 2 more)");
   assert.equal(missingOf({}), "something");
 });
 

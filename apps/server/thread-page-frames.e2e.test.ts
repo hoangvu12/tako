@@ -17,7 +17,7 @@ const longMessages = () => Array.from({ length: LONG }, (_, i) => ({
   id: `m${i}`, role: i % 2 ? "bot" : "user", text: `message ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `m${i - 1}` : null,
 }));
 
-describe("transcript pages on bot and room frames", () => {
+describe("transcript pages on bot frames", () => {
   let home = "";
   let base = "";
   let output = "";
@@ -35,8 +35,8 @@ describe("transcript pages on bot and room frames", () => {
   };
 
   /** Frames arrive in order, so once a later frame for another bot shows up, everything this request sent has arrived. */
-  async function framesFor(kind: "bot" | "group", id: string, act: () => Promise<unknown>): Promise<any[]> {
-    return (await framesDuring(act)).filter((frame) => frame.kind === kind && frame[kind]?.id === id).map((frame) => frame[kind]);
+  async function framesFor(id: string, act: () => Promise<unknown>): Promise<any[]> {
+    return (await framesDuring(act)).filter((frame) => frame.kind === "bot" && frame.bot?.id === id).map((frame) => frame.bot);
   }
   async function framesDuring(act: () => Promise<unknown>): Promise<any[]> {
     const start = stream.frames.length;
@@ -53,7 +53,7 @@ describe("transcript pages on bot and room frames", () => {
     const bot = backup.bots.find((candidate: { name: string }) => candidate.name === source.name);
     bot.tasks = [{ key: "long", title: "Long thread", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }];
     bot.activeTask = "long";
-    const imported = await api("POST", "/api/teams/import", { ...backup, bots: [bot], groups: [], routines: [] });
+    const imported = await api("POST", "/api/teams/import", { ...backup, bots: [bot], routines: [] });
     expect(imported.status, JSON.stringify(imported.body)).toBe(201);
     expect((await api("DELETE", `/api/bots/${source.id}`)).status).toBe(200);
     return imported.body.bots[0];
@@ -106,13 +106,13 @@ describe("transcript pages on bot and room frames", () => {
   it("sends a bot's page only when its open thread changes", async () => {
     const bot = await longBot();
     for (const patch of [{ title: "Renamed" }, { pinned: true }]) {
-      const frames = await framesFor("bot", bot.id, () => api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, patch));
+      const frames = await framesFor(bot.id, () => api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, patch));
       expect(frames).toHaveLength(1);
       expect(frames[0]).not.toHaveProperty("messages");
     }
 
     let created: { threadId: string } | undefined;
-    const opened = await framesFor("bot", bot.id, async () => {
+    const opened = await framesFor(bot.id, async () => {
       created = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Short" })).body.task;
     });
     // the new conversation takes the star: a frame without a page beside the one page
@@ -123,7 +123,7 @@ describe("transcript pages on bot and room frames", () => {
     expect(opened.at(-1)).toMatchObject({ mainThreadId: created!.threadId });
 
     // leaving the empty side conversation archives it: a background frame beside the one page
-    const back = await framesFor("bot", bot.id, () => api("POST", `/api/bots/${bot.id}/tasks/${bot.threadId}?messages=5`));
+    const back = await framesFor(bot.id, () => api("POST", `/api/bots/${bot.id}/tasks/${bot.threadId}?messages=5`));
     const pages = back.filter((frame) => "messages" in frame);
     expect(pages).toHaveLength(1);
     expect(back).toHaveLength(2);
@@ -131,7 +131,7 @@ describe("transcript pages on bot and room frames", () => {
     expect(texts(pages[0].messages)).toEqual(newestPage);
     expect(back.at(-1).tasks.find((task: { threadId: string }) => task.threadId === created!.threadId)?.archivedAt).toEqual(expect.any(Number));
 
-    const background = await framesFor("bot", bot.id, () => api("DELETE", `/api/bots/${bot.id}/tasks/${created!.threadId}`));
+    const background = await framesFor(bot.id, () => api("DELETE", `/api/bots/${bot.id}/tasks/${created!.threadId}`));
     expect(background).toHaveLength(1);
     expect(background[0]).not.toHaveProperty("messages");
     expect(background[0].tasks).toHaveLength(1);
@@ -146,7 +146,7 @@ describe("transcript pages on bot and room frames", () => {
     let windowB = { ...desktop.initialState, bots: [hydrated], selectedId: bot.id };
     expect(windowB.bots[0].threadId).toBe(open.threadId);
 
-    const frames = await framesFor("bot", bot.id, () => api("DELETE", `/api/bots/${bot.id}/tasks/${open.threadId}`));
+    const frames = await framesFor(bot.id, () => api("DELETE", `/api/bots/${bot.id}/tasks/${open.threadId}`));
     for (const frame of frames) windowB = desktop.reducer(windowB, { type: "botPatched", bot: frame });
     expect(frames).toHaveLength(1);
     expect(windowB.bots[0].threadId).toBe(bot.threadId);
@@ -162,7 +162,7 @@ describe("transcript pages on bot and room frames", () => {
     let windowB = { ...desktop.initialState, bots: [hydrated], selectedId: bot.id };
     expect(windowB.bots[0].hasMore).toBe(true);
 
-    const frames = await framesFor("bot", bot.id, () => api("POST", `/api/bots/${bot.id}/tasks`, { title: "From the phone" }));
+    const frames = await framesFor(bot.id, () => api("POST", `/api/bots/${bot.id}/tasks`, { title: "From the phone" }));
     const pages = frames.filter((frame) => "messages" in frame);
     expect(pages).toHaveLength(1);
     expect(frames).toHaveLength(2);
@@ -173,7 +173,7 @@ describe("transcript pages on bot and room frames", () => {
     expect(windowB.bots[0].hasMore).toBe(true);
   });
 
-  it("sends an imported team's bots and room one page each, from the store alone", async () => {
+  it("sends an imported team's bots one page each, from the store alone", async () => {
     let imported: any;
     const frames = await framesDuring(async () => {
       const reply = await api("POST", "/api/teams/import?mode=project", {
@@ -185,45 +185,10 @@ describe("transcript pages on bot and room frames", () => {
       expect(reply.status, JSON.stringify(reply.body)).toBe(201);
       imported = reply.body;
     });
-    const paged = (kind: "bot" | "group", id: string) =>
-      frames.filter((frame) => frame.kind === kind && frame[kind]?.id === id && "messages" in frame[kind]);
+    const paged = (id: string) =>
+      frames.filter((frame) => frame.kind === "bot" && frame.bot?.id === id && "messages" in frame.bot);
     expect(imported.bots).toHaveLength(2);
-    for (const bot of imported.bots) expect(paged("bot", bot.id)).toHaveLength(1);
-    const roomFrames = frames.filter((frame) => frame.kind === "group" && frame.group?.id === imported.group.id);
-    expect(roomFrames).toHaveLength(1);
-    expect(roomFrames[0].group).toHaveProperty("messages");
-  });
-
-  it("sends a room's page only when its open thread changes", async () => {
-    const source = (await api("POST", "/api/bots", { name: "Room Member" })).body.bot;
-    const backup = (await api("POST", "/api/teams/export", { format: "backup", name: "Fixture" })).body;
-    const member = backup.bots.find((candidate: { name: string }) => candidate.name === source.name);
-    const imported = await api("POST", "/api/teams/import", {
-      ...backup, bots: [member], routines: [],
-      groups: [{
-        key: "paging", name: "Paging", dm: false, bulletin: "", memberIds: [member.key], defaultResponder: { kind: "everyone" }, activeTask: "main",
-        tasks: [{ key: "main", title: "Paging", createdAt: 1_700_000_000_000, activeLeafId: `m${LONG - 1}`, messages: longMessages() }],
-      }],
-    });
-    expect(imported.status, JSON.stringify(imported.body)).toBe(201);
-    expect((await api("DELETE", `/api/bots/${source.id}`)).status).toBe(200);
-    const room = imported.body.groups[0];
-
-    let task: { threadId: string } | undefined;
-    const opened = await framesFor("group", room.id, async () => {
-      task = (await api("POST", `/api/groups/${room.id}/tasks`, { title: "Side" })).body.task;
-    });
-    expect(opened).toHaveLength(1);
-    expect(opened[0]).toMatchObject({ threadId: task!.threadId, messages: [], hasMore: false });
-
-    const renamed = await framesFor("group", room.id, () => api("PATCH", `/api/groups/${room.id}/tasks/${task!.threadId}`, { title: "Renamed" }));
-    expect(renamed).toHaveLength(1);
-    expect(renamed[0]).not.toHaveProperty("messages");
-
-    const deleted = await framesFor("group", room.id, () => api("DELETE", `/api/groups/${room.id}/tasks/${task!.threadId}`));
-    expect(deleted).toHaveLength(1);
-    expect(deleted[0]).toMatchObject({ threadId: room.threadId, hasMore: true });
-    expect(texts(deleted[0].messages)).toEqual(newestPage);
+    for (const bot of imported.bots) expect(paged(bot.id)).toHaveLength(1);
   });
 
   it("answers thread and folder routes with the newest page, and a switch without ?messages with the whole thread", async () => {

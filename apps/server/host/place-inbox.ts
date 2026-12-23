@@ -28,7 +28,7 @@ export const PLACE_MESSAGES_HOURLY = 10;
 
 const id = z.string().min(1).max(512);
 const lineSchema = z.object({
-  id, botId: id, threadId: id, groupId: id.optional(), kind: z.enum(["message", "result", "notice"]),
+  id, botId: id, threadId: id, kind: z.enum(["message", "result", "notice"]),
   from: z.string().max(200), workingFor: z.object({ botId: id, name: z.string().max(200) }).optional(),
   /** The guest whose conversation this is: it is theirs, not the owner's. */
   guest: id.optional(),
@@ -52,7 +52,7 @@ export function placeInboxViewer(auth: RequestAuth): InboxViewer {
 
 export interface PlaceInboxDeps {
   dataDir: string;
-  store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "groupByThread" | "appendMessage" | "patchTask" | "patchGroup" | "messagesFor" | "onChange">;
+  store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "appendMessage" | "patchTask" | "messagesFor" | "onChange">;
   openCards(): OpenCardRow[];
   viewer(auth: RequestAuth): InboxViewer;
   sees(auth: RequestAuth, threadId: string): boolean;
@@ -101,7 +101,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     return bot ? { botId: bot.id, name: bot.name } : undefined;
   };
 
-  const titleOf = (botId: string, threadId: string): string => store.groupByThread(threadId)?.name ?? store.taskByThread(botId, threadId)?.title ?? store.bot(botId)?.name ?? "";
+  const titleOf = (botId: string, threadId: string): string => store.taskByThread(botId, threadId)?.title ?? store.bot(botId)?.name ?? "";
 
   /** The person wrote in the conversation after a bot's message reached them: that is their answer. */
   function answeredThere(line: Line): boolean {
@@ -130,13 +130,12 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       if (!card || !personWait({ id: row.id, at: row.at, kind: "options", card }) || !deps.sees(auth, row.threadId) || !deps.mayAnswer(auth, row.threadId, card.requestId!)) continue;
       const bot = (row.fromBotId ? store.bot(row.fromBotId) : undefined) ?? store.botByThread(row.threadId);
       if (!bot) continue;
-      const group = store.groupByThread(row.threadId);
       const guest = deps.guestOf(row.threadId);
       const handed = workingFor(row.threadId);
       rows.set(`${row.threadId}\u0000${card.requestId}`, {
         id: row.id, kind: "ask", tab: "needs-you", from: { name: bot.name, botId: bot.id },
         ...(handed ? { workingFor: handed } : {}), ...(guest ? { askedBy: { name: deps.guestName(row.threadId) ?? "" } } : {}),
-        origin: { botId: bot.id, threadId: row.threadId, title: titleOf(bot.id, row.threadId), ...(group ? { groupId: group.id } : {}), messageId: row.id },
+        origin: { botId: bot.id, threadId: row.threadId, title: titleOf(bot.id, row.threadId), messageId: row.id },
         text: clip(card.subtitle || card.title || "", ROW_TEXT_MAX), at: row.at, unread: !seenAsks.has(row.id), card,
       });
     }
@@ -147,15 +146,14 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       const guest = deps.guestOf(wait.threadId);
       if (viewer.kind === "guest" ? guest !== viewer.key : guest !== null) continue;
       const said = store.messagesFor(wait.threadId).find((one) => one.id === wait.messageId);
-      const bot = (wait.botId ? store.bot(wait.botId) : undefined) ?? store.botByThread(wait.threadId);
+      const bot = store.botByThread(wait.threadId);
       if (!said || !bot) continue;
       const card = said.kind === "options" ? said.card : undefined;
       if (card && !(card.requestId && deps.mayAnswer(auth, wait.threadId, card.requestId))) continue;
-      const group = store.groupByThread(wait.threadId);
       const handed = workingFor(wait.threadId);
       rows.set(wait.messageId, {
         id: wait.messageId, kind: "ask", tab: "needs-you", from: { name: bot.name, botId: bot.id }, ...(handed ? { workingFor: handed } : {}),
-        origin: { botId: bot.id, threadId: wait.threadId, title: titleOf(bot.id, wait.threadId), ...(group ? { groupId: group.id } : {}), messageId: wait.messageId },
+        origin: { botId: bot.id, threadId: wait.threadId, title: titleOf(bot.id, wait.threadId), messageId: wait.messageId },
         text: clip(wait.label, ROW_TEXT_MAX), at: wait.at, unread: !seenAsks.has(wait.messageId),
         ...(card ? { card } : {}), ...(said.secret ? { secret: said.secret } : {}), ...(said.signIn ? { signIn: said.signIn } : {}), ...(said.connector ? { connector: said.connector } : {}),
       });
@@ -165,7 +163,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
 
   const lineRow = (line: Line): InboxRow => ({
     id: line.id, kind: line.kind, tab: lineTab(line), from: { name: line.from, botId: line.botId }, ...(line.workingFor ? { workingFor: line.workingFor } : {}),
-    origin: { botId: line.botId, threadId: line.threadId, title: titleOf(line.botId, line.threadId), ...(line.groupId ? { groupId: line.groupId } : {}), messageId: line.id },
+    origin: { botId: line.botId, threadId: line.threadId, title: titleOf(line.botId, line.threadId), messageId: line.id },
     text: clip(line.text, ROW_TEXT_MAX), at: line.at, unread: !line.seen, ...(line.kind === "message" ? { replies: true as const } : {}),
   });
 
@@ -187,21 +185,19 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   function message(botId: string, threadId: string, text: string): { status: number; text: string } {
     const bot = store.bot(botId);
     if (!bot) return { status: 403, text: "This conversation isn't one you speak in." };
-    const group = store.groupByThread(threadId);
-    if (bot.threadId !== threadId && !store.taskByThread(botId, threadId) && !group?.memberIds.includes(botId)) return { status: 403, text: "This conversation isn't one you speak in." };
+    if (bot.threadId !== threadId && !store.taskByThread(botId, threadId)) return { status: 403, text: "This conversation isn't one you speak in." };
     if (recent(threadId).length >= PLACE_MESSAGES_HOURLY) return { status: 429, text: `You have sent ${PLACE_MESSAGES_HOURLY} messages from this conversation in the last hour, the most allowed. Don't retry: put it in your reply.` };
     sent.set(threadId, [...recent(threadId), now()]);
     const handed = workingFor(threadId);
     const guest = deps.guestOf(threadId);
     const wire: InboxItem = { kind: "message", from: { name: bot.name, botId: bot.id }, replies: true };
-    const posted = store.appendMessage(threadId, { role: "bot", kind: "text", text, inbox: wire, ...(group ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {}) });
-    addLine({ id: posted.id, botId: bot.id, threadId, ...(group ? { groupId: group.id } : {}), kind: "message", from: bot.name.slice(0, 200), ...(handed ? { workingFor: handed } : {}),
+    const posted = store.appendMessage(threadId, { role: "bot", kind: "text", text, inbox: wire });
+    addLine({ id: posted.id, botId: bot.id, threadId, kind: "message", from: bot.name.slice(0, 200), ...(handed ? { workingFor: handed } : {}),
       ...(guest ? { guest } : {}), text: clip(text, NOTICE_TEXT_MAX), at: now() });
-    if (group) store.patchGroup(group.id, { unread: true });
-    else store.patchTask(bot.id, threadId, { unread: true });
+    store.patchTask(bot.id, threadId, { unread: true });
     if (!guest && bot.notifications !== false) {
       deps.send({ kind: "mention", botId: bot.id, botName: bot.name, threadId, title: handed ? serverLine(conversationLanguage(threadId), "server.notify.workingFor", { who: bot.name, other: handed.name }) : serverLine(conversationLanguage(threadId), "server.notify.message", { who: bot.name }), body: oneLine(text, 200),
-        ...(group ? { groupId: group.id } : {}), ...(bot.avatarUrl ? { avatarUrl: bot.avatarUrl } : {}) });
+        ...(bot.avatarUrl ? { avatarUrl: bot.avatarUrl } : {}) });
     }
     return { status: 200, text: "It is in their Inbox and they were notified. Their answer comes back here, and you carry on from it." };
   }
@@ -215,7 +211,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     if (bot) {
       const handed = workingFor(threadId);
       const guest = deps.guestOf(threadId);
-      addLine({ id: crypto.randomUUID(), botId: bot.id, threadId, ...(notification.groupId ? { groupId: notification.groupId } : {}), kind: result ? "result" : "notice", from: bot.name.slice(0, 200),
+      addLine({ id: crypto.randomUUID(), botId: bot.id, threadId, kind: result ? "result" : "notice", from: bot.name.slice(0, 200),
         ...(handed ? { workingFor: handed } : {}), ...(guest ? { guest } : {}), text: clip(notification.body || notification.title, NOTICE_TEXT_MAX), at: now() });
     }
     return notification;

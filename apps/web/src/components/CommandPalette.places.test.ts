@@ -13,7 +13,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return {
     ...original,
     api: fixture.api,
-    useStore: () => ({ state: { ...original.initialState, bots: [ada], groups: [], selectedId: fixture.selectedId }, dispatch: fixture.dispatch }),
+    useStore: () => ({ state: { ...original.initialState, bots: [ada], selectedId: fixture.selectedId }, dispatch: fixture.dispatch }),
   };
 });
 vi.mock("./bot-panel/panel-link", async (importOriginal) => ({

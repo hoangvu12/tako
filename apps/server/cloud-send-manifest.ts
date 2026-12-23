@@ -13,7 +13,7 @@ import { hashMemoryText } from "./memory-store.ts";
 import { learnedState } from "./profile-learned.ts";
 import type { BotRecord } from "./store.ts";
 
-export interface ManifestConversation { threadId: string; bot?: string; room?: string; rows: number; newest: string; settings: Record<string, unknown> }
+export interface ManifestConversation { threadId: string; bot: string; rows: number; newest: string; settings: Record<string, unknown> }
 
 export interface CloudSendManifest {
   v: 1;
@@ -28,7 +28,6 @@ export interface CloudSendManifest {
   learned: string[];
   forgotten: string[];
   teams: Array<{ section: string; context: string[] | null; memory: string[] }>;
-  rooms: Array<{ id: string; name: string; members: string[]; threads: string[] }>;
   /** "mcp:<name>", "key:<provider>", "composio" or "email". */
   connections: string[];
   conversations: ManifestConversation[];
@@ -68,16 +67,15 @@ export async function cloudSendManifest(sources: ManifestSources): Promise<Cloud
   const { store } = sources;
   const sent = [...new Set(summary.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id!))];
   const only = sources.bot;
-  const rooms = only === undefined ? store.groups.filter((room) => !room.dm) : [];
   const counts = sources.heads();
-  const conversations: ManifestConversation[] = chatHeads(only === undefined ? store.bots : store.bots.filter((bot) => bot.id === only), rooms).map((head) => ({
-    threadId: head.threadId, ...(head.bot ? { bot: head.bot } : { room: head.room }), rows: counts.get(head.threadId)?.rows ?? 0, newest: head.lastId,
+  const conversations: ManifestConversation[] = chatHeads(only === undefined ? store.bots : store.bots.filter((bot) => bot.id === only)).map((head) => ({
+    threadId: head.threadId, bot: head.bot, rows: counts.get(head.threadId)?.rows ?? 0, newest: head.lastId,
     settings: conversationSettings(store, head),
   }));
   const attachments = new Set<string>();
   for (const { threadId } of conversations) for (const row of store.messagesFor(threadId)) for (const name of attachmentNames(row, sources.dataDir)) attachments.add(name);
   if (only !== undefined) {
-    return { v: 1, appVersion: summary.appVersion, items: summary.items, memory: [], journal: [], learned: [], forgotten: [], teams: [], rooms: [], connections: [],
+    return { v: 1, appVersion: summary.appVersion, items: summary.items, memory: [], journal: [], learned: [], forgotten: [], teams: [], connections: [],
       conversations, attachments: [...attachments].sort(), files: await listBotFiles(sources.dataDir, sent),
       automations: sources.kinds ? automationSwitches(sources.kinds, only) : [], runs: sources.kinds ? routineRunIds(sources.kinds, only) : [] };
   }
@@ -90,8 +88,6 @@ export async function cloudSendManifest(sources: ManifestSources): Promise<Cloud
     learned: [...new Set([...learnedState().learned, ...(sources.profile ? libraryRows(sources.profile) : [])].map((fact) => factIdentity(fact.text)).filter(Boolean))].sort(),
     forgotten: [...new Set(learnedState().removed)].sort(),
     teams: [],
-    rooms: rooms.map((room) => ({ id: room.id, name: room.name, members: [...room.memberIds].sort(),
-      threads: room.tasks?.length ? room.tasks.map((task) => task.threadId) : [room.threadId] })),
     connections: (await sources.connections()).map((item) => item.id).sort(),
     conversations,
     attachments: [...attachments].sort(),

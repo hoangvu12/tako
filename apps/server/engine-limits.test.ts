@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { memberAudience, roomAudience, TEAM_AUDIENCE } from "./audience.ts";
+import { memberAudience, TEAM_AUDIENCE } from "./audience.ts";
 import type { InstanceConfigMap, ProviderSnapshot } from "./contracts.ts";
 import { audienceHome } from "./engine-homes/layout.ts";
 import { accountReadableFrom, engineLimitsFor, type EngineLimitInstance } from "./engine-limits.ts";
@@ -119,7 +119,6 @@ describe("a Team Cloud's audience rule", () => {
       expect(accountReadableFrom(entry, ada, DATA)).toBe(true);
       expect(accountReadableFrom(entry, bob, DATA)).toBe(false);
       expect(accountReadableFrom(entry, TEAM_AUDIENCE, DATA)).toBe(false);
-      expect(accountReadableFrom(entry, roomAudience("r1"), DATA)).toBe(false);
     }
     const team: InstanceConfigMap[string] = { driver: "claudeAgent", config: { configDir: join(audienceHome(DATA, TEAM_AUDIENCE), ".claude") } };
     expect(accountReadableFrom(team, bob, DATA)).toBe(true);

@@ -96,18 +96,17 @@ describe("a thread a bot works in apart", () => {
   });
 
   it("leaves a job the bot opened on itself to report to the conversation that opened it", () => {
-    const f = fixture([{ threadId: "main" }, { threadId: "job", title: "QA", background: true, openedBy: { botId: "bot", name: "Pepper", threadId: "room-thread", at: 1 } }]);
+    const f = fixture([{ threadId: "main" }, { threadId: "job", title: "QA", background: true, openedBy: { botId: "bot", name: "Pepper", threadId: "elsewhere", at: 1 } }]);
     f.reply("job", "QA passed.");
     expect(f.lines("main")).toEqual([]);
-    expect(f.lines("room-thread")).toEqual([]);
+    expect(f.lines("elsewhere")).toEqual([]);
   });
 
-  it("keeps its result to itself where it may not report, and never reports a room job's lane or a routine's run", () => {
+  it("keeps its result to itself where it may not report, and never reports a routine's run", () => {
     const f = fixture([{ threadId: "main" }, teammateWork], { mayReport: false });
     f.reply("work", "Secret.");
     expect(f.lines("main")).toEqual([]);
-    const g = fixture([{ threadId: "main" }, { ...teammateWork, openedBy: { ...teammateWork.openedBy, roomLane: true } }, { threadId: "run", background: true, routineRunId: "r1" }]);
-    g.reply("work", "Lane.");
+    const g = fixture([{ threadId: "main" }, { threadId: "run", background: true, routineRunId: "r1" }]);
     g.reply("run", "Run.");
     expect(g.lines("main")).toEqual([]);
   });

@@ -13,7 +13,7 @@ import { Card, LabelAction } from "./rows";
 const SHOWN = 5;
 
 export interface ConversationsListProps {
-  /** Named in the search placeholder: the bot's or the room's. */
+  /** Named in the search placeholder: the bot's. */
   name: string;
   conversations: readonly BotConversation[];
   onOpen: (threadId: string) => void;
@@ -23,7 +23,7 @@ export interface ConversationsListProps {
   onDelete?: (conversation: BotConversation) => void;
 }
 
-/** A bot's or a room's conversations as the panel's card lists them: search, the newest few, then the rest. Absent with
+/** A bot's conversations as the panel's card lists them: search, the newest few, then the rest. Absent with
  * one conversation, where the chat itself is the whole list. */
 export function ConversationsList({ name, conversations, onOpen, onSetMain, onRename, onArchive, onDelete }: ConversationsListProps) {
   const { state } = useStore();

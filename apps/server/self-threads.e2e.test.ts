@@ -3,25 +3,21 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { request } from "../../scripts/mcp-server.ts";
-import { memberRunThreadId } from "./room-member-runs.ts";
 
 
-it("opens threads from a hand-off and from a thread it opened, and refuses the fourth level below the room", async () => {
+it("opens threads from a hand-off and from a thread it opened, and refuses the fourth level below the chat", async () => {
   const session = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
   const cli = (...args: string[]) => runControlDusk(args, { env: { DUSK_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") =>
     request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   try {
-    const sources = [(await cli("new-bot", "--name", "Asker")).bot, (await cli("new-bot", "--name", "Books")).bot];
-    const room = (await cli("new-channel", "--name", "Ledgers", "--members", sources.map((bot) => bot.id).join(","))).channel;
-    const [asker, books] = room.memberIds.map((id: string) => ({ id }));
+    const asker = (await cli("new-bot", "--name", "Asker")).bot, books = (await cli("new-bot", "--name", "Books")).bot;
     const planPath = join(session.info.dataDir, "room-plan.json");
     const open = (title: string, message: string, expectError = false) => ({ tool: "start_thread", arguments: { title, message }, expectError });
     writeFileSync(planPath, JSON.stringify({
       [asker.id]: { script: [
         { key: "J1", match: ["J1-JOB"], steps: [{ arguments: { bot_ids: [books.id], message: "J1-ASK: check each ledger, one thread per ledger" } }], reply: "J1: asked Books." },
-        { key: "J1-DONE", match: ["A room request you sent ended.", "J1-ASK: opened"], reply: "J1-DONE: Books checked the ledgers." },
-        { key: "PASS-NEST", match: ["NEST-1"], reply: "Books has this one." },
+        { key: "J1-DONE", match: ["J1-ASK: opened"], reply: "J1-DONE: Books checked the ledgers." },
       ] },
       [books.id]: { script: [
         { key: "J1-ASK", match: ["J1-ASK"], steps: [open("Ledger 1", "J1-SELF: check ledger 1")], reply: "J1-ASK: opened a thread for ledger 1." },
@@ -31,7 +27,6 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
         { key: "NEST-3", match: ["NEST-3"], steps: [open("Ledger A.1.1", "NEST-4: go one level down")], reply: "Opened the next level." },
         { key: "NEST-4", match: ["NEST-4"], steps: [open("Ledger A.1.1.1", "NEST-5: go one level down", true)], reply: "Deepest level: did the work here." },
         { key: "BACK", match: ["finished [thread id:"], repeat: true, reply: "Read a thread's result." },
-        { key: "PASS-J1", match: ["J1-JOB"], reply: "Asker has this one." },
       ] },
     }));
     const evidence = (): any[] => existsSync(`${planPath}.evidence.jsonl`)
@@ -41,21 +36,21 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
     const tasks = async () => (await api("/api/bots", undefined, "GET")).bots.find((bot: any) => bot.id === books.id).tasks as any[];
     const titled = async (title: string) => (await tasks()).find((task) => task.title === title);
 
-    await cli("send-channel", "--channel", room.id, "--text", "@Asker J1-JOB: have Books check the ledgers");
+    await cli("send", "--bot", asker.id, "--text", "J1-JOB: have Books check the ledgers");
     await expect.poll(() => evidence().some((turn) => turn.planKey === "J1-SELF"), { timeout: 30_000 }).toBe(true);
     expect(result("J1-ASK").isError).toBeFalsy();
     expect(text("J1-ASK")).toMatch(/^Opened thread #Ledger 1 on yourself/);
     expect(await titled("Ledger 1")).toMatchObject({ background: true, openedBy: { botId: books.id } });
-    await expect.poll(async () => ((await api(`/api/threads/${room.activeTaskId}/messages?limit=200`, undefined, "GET")).messages as any[])
+    await expect.poll(async () => ((await api(`/api/threads/${books.activeTaskId}/messages?limit=200`, undefined, "GET")).messages as any[])
       .some((line) => String(line.text).includes("#Ledger 1 finished")), { timeout: 30_000 }).toBe(true);
 
-    await cli("wait", "--channel", room.id, "--timeout", "60");
-    await cli("send-channel", "--channel", room.id, "--text", "@Books NEST-1: split the ledgers as deep as you can");
+    await cli("wait", "--bot", books.id, "--timeout", "60");
+    await cli("send", "--bot", books.id, "--text", "NEST-1: split the ledgers as deep as you can");
     await expect.poll(() => evidence().some((turn) => turn.planKey === "NEST-4"), { timeout: 60_000 }).toBe(true);
     expect(result("NEST-4").isError).toBe(true);
     expect(text("NEST-4")).toContain("This thread is 3 levels below a top-level conversation, as deep as threads go: it can't open threads of its own.");
     const levelA = await titled("Ledger A"), levelA1 = await titled("Ledger A.1"), levelA11 = await titled("Ledger A.1.1");
-    expect(levelA).toMatchObject({ openedBy: { botId: books.id, threadId: memberRunThreadId(room.activeTaskId, books.id) } });
+    expect(levelA).toMatchObject({ openedBy: { botId: books.id, threadId: books.activeTaskId } });
     expect(levelA1).toMatchObject({ openedBy: { threadId: levelA.threadId } });
     expect(levelA11).toMatchObject({ openedBy: { threadId: levelA1.threadId } });
     expect(await titled("Ledger A.1.1.1")).toBeUndefined();

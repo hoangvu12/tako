@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 
 vi.mock("@/components/ChatView", () => ({ ChatView: () => null }));
-vi.mock("@/components/GroupView", () => ({ GroupView: () => null }));
 vi.mock("./connection/ConnectionProblem", () => ({ ConnectionPill: () => null, useLiveConnection: () => ({ notice: null, trying: false, retry() {} }) }));
 vi.mock("./PhoneChatMenu", () => ({ PhoneChatMenu: () => null }));
 vi.mock("./platform", async (importOriginal) => ({ ...await importOriginal<typeof import("./platform")>(), usePlatform: () => ({}) }));
@@ -30,7 +29,7 @@ afterEach(() => { if (root) flushSync(() => root!.unmount()); root = null; docum
 describe("the bot's name pill", () => {
   it("opens the sheet as the finger lands, once, with no second open from the click that follows", () => {
     const onProfile = vi.fn();
-    mount(createElement(ChatScreen, { bot, members: [], onBack() {}, onProfile, onComputer() {} }));
+    mount(createElement(ChatScreen, { bot, onBack() {}, onProfile, onComputer() {} }));
     const pill = document.querySelector<HTMLButtonElement>("[data-glass=title]")!;
     pill.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
     expect(onProfile).toHaveBeenCalledTimes(1);
@@ -40,7 +39,7 @@ describe("the bot's name pill", () => {
 
   it("still opens from a click with no press before it: a key, or the native pill over the glass bridge", () => {
     const onProfile = vi.fn();
-    mount(createElement(ChatScreen, { bot, members: [], onBack() {}, onProfile, onComputer() {} }));
+    mount(createElement(ChatScreen, { bot, onBack() {}, onProfile, onComputer() {} }));
     document.querySelector<HTMLButtonElement>("[data-glass=title]")!.click();
     expect(onProfile).toHaveBeenCalledTimes(1);
   });

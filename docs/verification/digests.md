@@ -13,9 +13,9 @@ pnpm exec vp test run apps/server/commands.test.ts apps/server/store.test.ts app
 
 The first test starts `launchVerificationServer`, then uses the shared
 `control:dusk` surface to create two bots, send consecutive direct turns,
-wait for settlement, create a room, send to it, and read both transcripts.
+wait for settlement, and read both transcripts.
 It checks per-turn hook results (including reused tool IDs), unique persisted
-receipts and the room speaker. Commands, wait results and transcripts are
+receipts. Commands, wait results and transcripts are
 retained beside the printed server log. Its temporary home is removed in
 `finally`; no real account or user workspace is involved.
 
@@ -41,11 +41,10 @@ FAKE_CLAUDE_HOOKS=1 FAKE_CLAUDE_TOOL_CALLS='[{"name":"Bash","input":{"command":"
   node --experimental-strip-types scripts/control-dusk.ts launch
 ```
 
-Send one direct turn and one channel turn, then wait for each to settle. The fake echoes each
+Send a turn and wait for it to settle. The fake echoes each
 failure hook's context into its reply, so the transcript shows the hint. The
 fixture's `fake-claude-dump.json` shows the prompt section, `BASH_MAX_TIMEOUT_MS`
-and the `PostToolUseFailure` hook registration. Last exercised 2026-10-13
-(direct and channel turns).
+and the `PostToolUseFailure` hook registration. Last exercised 2026-10-13.
 
 ## Replies with no recorded work
 
@@ -57,7 +56,6 @@ sections remain visible; the stored digest is not deleted.
 Regression checks:
 
 ```sh
-pnpm exec vp test run apps/web/src/components/DigestChip.test.ts
 (cd ios && swift test --filter RoutineRunDigestTests)
 (cd android && ./gradlew :core:test --tests '*TurnDigestTest' --tests '*ChatPreferencesTest' :app:testDebugUnitTest --tests '*TranscriptPresentationTest')
 ```

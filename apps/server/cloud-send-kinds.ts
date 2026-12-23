@@ -28,16 +28,16 @@ import { restorePaths, validRelative } from "./workspace-backup-paths.ts";
 const SHARED_ROOT = "/dusk-data";
 const FINISHED = new Set(["completed", "failed", "cancelled", "missed"]);
 const KIND_BODY_MAX = 8 * 1024 * 1024;
-const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "groupId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
+const ROUTINE_FIELDS = ["name", "prompt", "target", "botId", "runOn", "schedule", "durationMinutes", "timeoutMinutes", "catchUpMinutes", "attachments", "continuity",
   "overlap", "runOnStartup", "sourceThreadId", "resultsThreadId", "createdAt", "checks", "access", "deliver", "probe", "timing", "chain"] as const;
-const WEBHOOK_FIELDS = ["name", "prompt", "botId", "runOn", "delivery", "groupId", "eventTypes", "maxPendingRuns", "resultsThreadId", "createdAt"] as const;
+const WEBHOOK_FIELDS = ["name", "prompt", "botId", "runOn", "delivery", "eventTypes", "maxPendingRuns", "resultsThreadId", "createdAt"] as const;
 /** Prose that may name this computer's data folder. */
 const TEXTS = ["prompt", "description", "output", "error"] as const;
 export const MOVE_BOT_FIELDS: readonly string[] = Object.values(MOVE_BOT_PARTS).flat();
 
 export interface MoveKindsDeps {
   dataDir: string;
-  store: Pick<Store, "bots" | "bot" | "group" | "patchBot" | "setChiefOfStaff" | "appendMessage" | "messagesFor">;
+  store: Pick<Store, "bots" | "bot" | "patchBot" | "setChiefOfStaff" | "appendMessage" | "messagesFor">;
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns" | "adopt"> | null;
   webhooks(): Pick<WebhookManager, "list" | "adopt"> | null;
   /** The person's Claude Code skills while this server uses them where they are; a move keeps them as imported skills. */
@@ -213,7 +213,7 @@ class Refused extends Error {
 const refuse = (status: number, message: string, final = false): never => { throw new Refused(status, message, final); };
 
 export const routineSchema = z.object({ id: z.string().regex(/^[\w-]{1,128}$/u), name: z.string().max(200), prompt: z.string().max(100_000), target: z.enum(["bot", "room-goal"]),
-  botId: z.string().min(1).max(128), groupId: z.string().max(128).optional(), runOn: z.enum(["maus", "cloud"]), schedule: z.record(z.string(), z.unknown()),
+  botId: z.string().min(1).max(128), runOn: z.enum(["maus", "cloud"]), schedule: z.record(z.string(), z.unknown()),
   durationMinutes: z.number().finite(), createdAt: z.number().finite() }).passthrough();
 const runSchema = z.object({ id: z.string().min(1).max(200), routineId: z.string(), status: z.string(), botId: z.string(), scheduledFor: z.number().finite(),
   createdAt: z.number().finite() }).passthrough();
@@ -233,8 +233,6 @@ const botFieldsSchema = z.object({
   defaultBot: z.object({ person: z.string().max(320).optional() }).strict().nullable().optional(),
   sidebarHidden: z.boolean().nullable().optional(),
   welcomed: z.boolean().nullable().optional(),
-  teamBot: z.literal(true).nullable().optional(),
-  teamCopyOf: z.string().regex(/^[\w-]{1,128}$/u).nullable().optional(),
 }).strict();
 const skillFileSchema = z.object({ path: z.string().max(400).refine(validRelative), content: z.string().max(512 * 1024), executable: z.boolean() });
 const importedSkillSchema = z.object({ name: z.string().refine(isSkillName), skillMd: z.string().max(512 * 1024), files: z.array(skillFileSchema).max(200),
@@ -256,8 +254,6 @@ function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   set("pinned", fields.pinned ?? undefined);
   set("sidebarHidden", fields.sidebarHidden ?? undefined);
   set("welcomed", fields.welcomed ?? undefined);
-  set("teamBot", fields.teamBot ?? undefined);
-  set("teamCopyOf", fields.teamCopyOf ?? undefined);
   set("fallback", fields.fallback ? fields.fallback.filter((entry) => deps.instanceExists(entry.instanceId)) : undefined);
   if (fields.projects) {
     const arriving = new Set(fields.projects.map((project) => project.id));
@@ -284,7 +280,6 @@ function adoptRoutine(deps: MoveKindsDeps, raw: unknown, runs: unknown, from: st
   if (!parsed.success) refuse(400, "send the routine as this computer holds it");
   const routine = withCheckFields(rebased({ id: parsed.data!.id, ...pick(parsed.data!, ROUTINE_FIELDS) }, from, deps.dataDir) as unknown as Routine);
   if (!deps.store.bot(routine.botId)) refuse(409, "This routine's bot is not on the other computer yet.");
-  if (routine.target === "room-goal" && routine.groupId && !deps.store.group(routine.groupId)) refuse(409, "This routine's room is not on My Cloud yet.");
   const arriving = (Array.isArray(runs) ? runs : []).flatMap((run) => {
     const checked = runSchema.safeParse(run);
     return checked.success && checked.data.routineId === routine.id && FINISHED.has(checked.data.status) ? [rebased(checked.data, from, deps.dataDir) as unknown as RoutineRun] : [];

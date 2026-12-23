@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -89,17 +89,3 @@ it("a reset sends the bot nothing from before it, keeps every message stored, an
   expect(next.prompt).not.toContain("OLDER_REQUEST");
   expect(next.prompt).not.toContain("Earlier conversation summary");
 }), 90_000);
-
-it("with Claude's own compaction switched off by the person, runs a room turn the model refuses as too long once more on a fresh session, and the room gets its reply", () => fixture(async f => {
-  f.switchOffClaudeCompaction();
-  const room = (await f.cli("new-channel", "--name", "Edit bay", "--members", f.bot.id)).channel as { id: string; activeTaskId: string; memberIds: string[] };
-  for (const text of ["Cut the intro.", "Trim the middle.", "Tighten the outro."]) {
-    await f.cli("send-channel", "--channel", room.id, "--text", `@Context probe ${text}`);
-    expect((await f.cli("wait", "--channel", room.id, "--timeout", "60")).status).toBe("settled");
-  }
-  const messages = (await f.api(`/api/threads/${room.activeTaskId}/messages?limit=200`)).messages as any[];
-  expect(messages.filter(m => m.role === "bot" && m.kind === "text" && m.from?.botId === room.memberIds[0])).toHaveLength(3);
-  expect(messages.some(m => m.kind === "activity" && m.tool?.ok === false)).toBe(false);
-  expect(messages.some(m => m.kind === "compaction")).toBe(false);
-  expect(readdirSync(f.contextState)).toHaveLength(2);
-}, { FAKE_CLAUDE_CONTEXT_GROWTH: "10000:50000", FAKE_CLAUDE_AUTOCOMPACT_AT: "100000" }), 120_000);

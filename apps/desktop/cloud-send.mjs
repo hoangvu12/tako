@@ -6,7 +6,7 @@ import { collectConnections, releaseConnections, sendConnections } from "./cloud
 import { createMoveKinds, mergeRoutines } from "./cloud-send-kinds.mjs";
 import { botsOnCloud } from "./cloud-logins.mjs";
 import { cloudSealer } from "./cloud-seal.mjs";
-import { checkChats, checkPassed, checkSecrets, manifestGaps, missingAttachments, roomsRemovedThere, roomsThatGo, rowIdChunks } from "./cloud-send-check.mjs";
+import { checkChats, checkPassed, checkSecrets, manifestGaps, missingAttachments, rowIdChunks } from "./cloud-send-check.mjs";
 
 const LOCAL_ROUTE = /^\/api\/(?:cloud-send|cloud-send\?move=1|cloud-send\/manifest|cloud-send\/chats|cloud-send\/chats\?attachments=1|cloud-send\/kind\?key=[\w%.-]{1,300}|cloud-send\/memory|cloud-send\/memory\?bot=[\w-]{1,128}|cloud-send\/files|cloud-send\/files\?path=[\w%.()~!*'-]{1,12000}&offset=\d{1,16}&length=\d{1,9}|cloud-send\/chats\/rows\?thread=[\w-]{1,200}&after=\d{1,16}&id=[\w%.-]{0,600}|cloud-send\/chats\/ids\?thread=[\w-]{1,200}&from=\d{1,9}|cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}|cloud-connections|connectors\/connected|config|bots\?messages=0|bots\/[\w-]{1,128}\/(?:skills|skills\/[a-z0-9-]{1,64}|memory|memory\/file\?path=[\w%.-]{1,200})|attachments\/[A-Za-z0-9-]{1,80}\.(?:png|jpg|gif|webp))$/u;
 const CHATS_BATCH_BYTES = 4 * 1024 * 1024;
@@ -312,14 +312,11 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     const id = (value) => typeof value === "string" && /^[\w-]{1,128}$/u.test(value);
     const thread = (value) => typeof value === "string" && /^[\w-]{1,200}$/u.test(value);
     const keptHere = (botId) => everything ? kept.off[itemKey.bot(botId)] === "removed" : Boolean(kept.off[itemKey.bot(botId)]);
-    const empty = (Array.isArray(listed?.rooms) ? listed.rooms : []).filter((room) => record(room) && id(room.room) && thread(room.threadId)
-      && Array.isArray(room.members) && room.members.length > 0)
-      .map((room) => ({ room: room.room, threadId: room.threadId, last: 0, lastId: "", busy: false, empty: true }));
-    const conversations = [...(Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head)
-      && (id(head.bot) !== id(head.room)) && thread(head.threadId) && Number.isSafeInteger(head.last) && typeof head.lastId === "string"), ...empty];
+    const conversations = (Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head)
+      && id(head.bot) && thread(head.threadId) && Number.isSafeInteger(head.last) && typeof head.lastId === "string");
     const waiting = conversations.filter((head) => {
       const cursor = kept.chats[head.threadId];
-      if (cursor === "removed" || (head.bot && (!cloudBots.has(head.bot) || keptHere(head.bot)))) return false;
+      if (cursor === "removed" || !cloudBots.has(head.bot) || keptHere(head.bot)) return false;
       return !cursor || cursor.after !== head.last || cursor.id !== head.lastId;
     });
     return { dataDir: typeof listed?.dataDir === "string" ? listed.dataDir : "", ready: waiting.filter((head) => !head.busy), busy: waiting.filter((head) => head.busy).length,
@@ -356,7 +353,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
         }
       }
       const answer = await session.call("POST", "/api/cloud-send/chats", { v: 1, dataDir, ...(from ? { owner: from } : {}),
-        conversations: batch.map(({ owner, threadId, task, rows, leaf, sent }) => ({ ...owner, threadId, task, rows, leaf, sent })) });
+        conversations: batch.map(({ bot, threadId, task, rows, leaf, sent }) => ({ bot, threadId, task, rows, leaf, sent })) });
       if (!answer.ok) throw new CloudSendError("refused", refusal(answer, "The other computer could not add the chats."));
       const accepted = new Set(Array.isArray(answer.body?.accepted) ? answer.body.accepted : []);
       const removed = new Set(Array.isArray(answer.body?.removed) ? answer.body.removed : []);
@@ -379,14 +376,12 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
         const page = await localJson(`/api/cloud-send/chats/rows?thread=${head.threadId}&after=${cursor?.after ?? 0}&id=${encodeURIComponent(cursor?.id ?? "")}`);
         if (!record(page) || !Array.isArray(page.rows)) break;
         if (page.restarted) delete kept.chats[head.threadId];
-        const room = head.empty === true && !page.rows.length && !page.lastId && record(page.roomInfo);
-        if (page.rows.length || room) {
+        if (page.rows.length) {
           const size = Buffer.byteLength(JSON.stringify(page.rows), "utf8");
           if (bytes + size > CHATS_BATCH_BYTES || batch.length >= CHATS_BATCH_PAGES) await flush();
           if (held.has(head.threadId)) break;
-          const owner = head.room ? { room: head.room, ...(record(page.roomInfo) ? { roomInfo: page.roomInfo } : {}) } : { bot: head.bot };
-          batch.push({ owner, threadId: head.threadId, task: record(page.task) ? page.task : null, rows: page.rows, leaf: typeof page.leaf === "string" ? page.leaf : null,
-            sent: record(kept.chats[head.threadId]), last: room ? 0 : page.last, lastId: room ? "" : page.lastId,
+          batch.push({ bot: head.bot, threadId: head.threadId, task: record(page.task) ? page.task : null, rows: page.rows, leaf: typeof page.leaf === "string" ? page.leaf : null,
+            sent: record(kept.chats[head.threadId]), last: page.last, lastId: page.lastId,
             attachments: Array.isArray(page.attachments) ? page.attachments.filter((name) => typeof name === "string" && /^[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}$/u.test(name)) : [] });
           bytes += size;
         } else if (page.lastId) kept.chats[head.threadId] = { after: page.last, id: page.lastId };
@@ -403,7 +398,7 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     const listed = await localJson(scoped("/api/cloud-send/chats"));
     const kept = entry(origin);
     const cloudBots = new Set(theirs.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id));
-    const threads = (Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head) && (cloudBots.has(head.bot) || typeof head.room === "string")
+    const threads = (Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head) && cloudBots.has(head.bot)
       && typeof head.threadId === "string" && /^[\w-]{1,200}$/u.test(head.threadId) && kept.chats[head.threadId] !== "removed").map((head) => head.threadId);
     let batch = [], ids = 0;
     const flush = async () => {
@@ -716,25 +711,21 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
       const answer = await session.call("GET", scoped("/api/cloud-send/manifest"));
       if (!answer.ok) throw new CloudSendError("unreachable", refusal(answer, "The other computer did not answer. Try again."));
       const removed = new Set([...Object.entries(kept.off).filter(([, why]) => why === "removed").map(([key]) => key),
-        ...Object.entries(kept.chats).filter(([, cursor]) => cursor === "removed").map(([threadId]) => threadId),
-        ...roomsRemovedThere(here, answer.body, kept.chats)]);
+        ...Object.entries(kept.chats).filter(([, cursor]) => cursor === "removed").map(([threadId]) => threadId)]);
       const refused = new Set((kept.whole?.result.failed ?? []).filter((failure) => failure.final === true).map((failure) => failure.key));
       const gaps = manifestGaps(here, answer.body, { sent: kept.sent, removed, skip: refused });
       if (!gaps) throw new CloudSendError("unreachable", "The other computer did not say what it has. Try again.");
       const bots = new Set((here.items ?? []).filter((item) => item.kind === "bot" && !removed.has(item.key) && !refused.has(item.key)).map((item) => item.id));
-      const going = roomsThatGo(here, bots);
-      const threads = (here.conversations ?? []).filter((head) => !removed.has(head.threadId)
-        && (head.room ? going.has(head.room) && !removed.has(`room:${head.room}`) : bots.has(head.bot))).map((head) => head.threadId);
+      const threads = (here.conversations ?? []).filter((head) => !removed.has(head.threadId) && bots.has(head.bot)).map((head) => head.threadId);
       const chats = await checkChats({ localJson, session, threads });
       const attachments = await missingAttachments(session, Array.isArray(here.attachments) ? here.attachments : []);
       const secrets = only ? { equal: [], differs: [], missing: [] } : await checkSecrets({ handoff, session, skip: secretsSkipped(new Set([...removed, ...refused])) });
       const ok = checkPassed({ gaps, chats, attachments, secrets });
-      // What the person knows things by, for what stayed behind (move-gaps.mjs): bots and rooms by name, and the bot or room
+      // What the person knows things by, for what stayed behind (move-gaps.mjs): bots by name, and the bot
       // each conversation the check found short belongs to.
       const short = new Set([...gaps.conversations, ...gaps.settings, ...chats.filter((entry) => entry.missing || entry.unstamped || entry.path === "broken").map((entry) => entry.threadId)]);
-      const names = ok ? {} : Object.fromEntries([...(here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]),
-        ...(here.rooms ?? []).map((room) => [`room:${room.id}`, room.name])]);
-      const owners = ok ? {} : Object.fromEntries((here.conversations ?? []).filter((head) => short.has(head.threadId)).map((head) => [head.threadId, head.bot ?? `room:${head.room}`]));
+      const names = ok ? {} : Object.fromEntries((here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]));
+      const owners = ok ? {} : Object.fromEntries((here.conversations ?? []).filter((head) => short.has(head.threadId)).map((head) => [head.threadId, head.bot]));
       return { ok, gaps, chats, attachments, secrets, names, owners };
     } finally {
       try { await session.close(); } catch {}

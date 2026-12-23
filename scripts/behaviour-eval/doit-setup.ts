@@ -1,5 +1,5 @@
 // What a case sets up before the turn under test, through the app's own routes: more bots, real turns in other chats,
-// other bots' chats or a room, real turns earlier in the thread under test, and a fold of that thread.
+// other bots' chats, real turns earlier in the thread under test, and a fold of that thread.
 import type { client } from "../memory-eval/client.ts";
 import type { Case } from "./cases.ts";
 
@@ -21,16 +21,9 @@ export async function prepare(api: Api, item: Case, bot: { id: string }, model: 
     const where = seed.where;
     if (where === "here") continue;
     if (where === "own") await send(bot.id, await api.newThread(bot.id), seed.lines);
-    else if ("bot" in where) {
+    else {
       const id = others.get(where.bot)!;
       await send(id, await api.newThread(id), seed.lines);
-    } else {
-      const { group } = await api.call("POST", "/api/groups", { name: "Planning", memberIds: where.room.map((name) => others.get(name)!) });
-      await api.call("PATCH", `/api/groups/${group.id}/setup`, { action: "skip" }).catch(() => undefined);
-      for (const text of seed.lines) {
-        await api.call("POST", `/api/groups/${group.id}/messages`, { text });
-        await wait(api, group.threadId, 240_000);
-      }
     }
   }
   const threadId = await api.newThread(bot.id);

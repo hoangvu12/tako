@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { OpenAICompatDriver, advertisedContextWindow } from "./openai-compat.ts";
 import { recordEvents } from "../testing/events.ts";
-import { contextWindowFor } from "../context-budget.ts";
 
 const KEY = "fixture-key";
 const MODEL = "local-qwen";
 afterEach(() => { vi.unstubAllGlobals(); });
+const declared = (inst: { models: { options: Array<{ id: string; contextWindow?: number }> } }, model: string) => inst.models.options.find((option) => option.id === model)?.contextWindow;
 
 it.each(["context_length", "context_window", "max_model_len", "max_context_length", "max_input_tokens", "contextWindow"])("accepts advertised %s but ignores output budgets and malformed limits", key => {
   expect(advertisedContextWindow({ [key]: 262144 })).toBe(262144);
@@ -32,19 +32,19 @@ it("carries discovered capacity into compaction and reported turn usage", async 
   const inst = await instance([{ id: MODEL, context_length: 262144 }, { id: "small", max_model_len: 8192 }]);
   const recorder = recordEvents(inst.adapter);
   try {
-    const window = contextWindowFor(MODEL, inst.models);
+    const window = declared(inst, MODEL);
     expect(window).toBe(262144);
     await inst.adapter.sendTurn({ threadId: "window", text: "hello", model: MODEL });
     await recorder.until(event => event.type === "turn.completed");
     expect(recorder.events.find(event => event.type === "thread.token-usage.updated")).toMatchObject({ contextWindow: window, contextTokens: 102 });
-    expect(contextWindowFor("small", inst.models)).toBe(8192);
+    expect(declared(inst, "small")).toBe(8192);
   } finally { recorder.stop(); await inst.dispose(); }
 });
 
-it("detects LiteLLM's max_input_tokens from /models for compaction budgeting", async () => {
+it("detects LiteLLM's max_input_tokens from /models as the model's window", async () => {
   const inst = await instance([{ id: MODEL, max_input_tokens: 131072 }]);
   try {
-    const window = contextWindowFor(MODEL, inst.models);
+    const window = declared(inst, MODEL);
     expect(window).toBe(131072);
   } finally { await inst.dispose(); }
 });
@@ -61,7 +61,7 @@ it("uses llama.cpp's slot size rather than its training window, without autoload
     config: { url: "http://127.0.0.1:9999/prefix/v1", apiKeyEnv: "TEST_KEY", model: MODEL }, environment: { TEST_KEY: KEY } });
   try {
     await inst.refreshModels!();
-    expect(contextWindowFor(MODEL, inst.models)).toBe(8192);
+    expect(declared(inst, MODEL)).toBe(8192);
     const props = calls.find(url => url.pathname.endsWith("/props"))!;
     expect(props.pathname).toBe("/prefix/props");
     expect(props.searchParams.get("model")).toBe(MODEL);
@@ -73,7 +73,6 @@ it("keeps unknown limits unknown and does not reuse another model's limit", asyn
   const inst = await instance([{ id: MODEL, context_length: -1 }, { id: "other", context_length: 262144 }]);
   try {
     expect(inst.models.options.find(option => option.id === MODEL)).not.toHaveProperty("contextWindow");
-    expect(contextWindowFor(MODEL, inst.models)).not.toBe(contextWindowFor("other", inst.models));
   } finally { await inst.dispose(); }
 });
 
@@ -83,7 +82,7 @@ it.each([new Response("", { status: 404 }), new Response(JSON.stringify({ defaul
     ? new Response(JSON.stringify({ data: [{ id: MODEL, owned_by: "llamacpp", context_length: 32768 }] })) : response.clone()));
   const inst = await OpenAICompatDriver.create({ instanceId: "props-fallback", displayName: "Fixture", enabled: true,
     config: OpenAICompatDriver.decodeConfig({ url: "https://endpoint.invalid/v1", apiKeyEnv: "TEST_KEY", model: MODEL }), environment: { TEST_KEY: KEY } });
-  try { await inst.refreshModels!(); expect(contextWindowFor(MODEL, inst.models)).toBe(32768); }
+  try { await inst.refreshModels!(); expect(declared(inst, MODEL)).toBe(32768); }
   finally { await inst.dispose(); }
 });
 
@@ -98,6 +97,6 @@ it("discovers each llama.cpp model's serving capacity without autoloading", asyn
   }));
   const inst = await OpenAICompatDriver.create({ instanceId: "multi-llama", displayName: "Fixture", enabled: true,
     config: { url: "http://127.0.0.1:9999/v1", apiKeyEnv: "TEST_KEY", model: MODEL }, environment: { TEST_KEY: KEY } });
-  try { await inst.refreshModels!(); expect(selected).toContain("second-model"); expect(contextWindowFor("second-model", inst.models)).toBe(16384); }
+  try { await inst.refreshModels!(); expect(selected).toContain("second-model"); expect(declared(inst, "second-model")).toBe(16384); }
   finally { await inst.dispose(); }
 });

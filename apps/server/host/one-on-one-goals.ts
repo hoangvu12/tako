@@ -1,4 +1,4 @@
-// A goal in a one-on-one chat, run as a room of one: the bot leads and does the work itself, one turn at a time.
+// A goal in a one-on-one chat: the bot leads and does the work itself, one turn at a time.
 import { randomUUID } from "node:crypto";
 
 import type { HostTurnResult } from "../coordinator.ts";

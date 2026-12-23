@@ -28,7 +28,6 @@ export interface CloudSendSources {
   bots(): readonly BotRecord[];
   /** The conversation holds only the greeting a new bot starts with, still under this name. */
   greetingOnly(threadId: string, name: string): boolean;
-  inRoom?(botId: string): boolean;
   automated?(botId: string): boolean;
   /** The bot's memory holds notes (notes brought in from other AI apps among them), which a move takes only with their bot. */
   remembers?(botId: string): boolean;
@@ -87,10 +86,10 @@ export function botParts(bot: BotRecord, picture: (avatarUrl: string) => Uint8Ar
   return parts;
 }
 
-export function unused(bot: BotRecord, skills: number, greetingOnly: (threadId: string, name: string) => boolean, inRoom: (botId: string) => boolean = () => false,
+export function unused(bot: BotRecord, skills: number, greetingOnly: (threadId: string, name: string) => boolean, 
   automated: (botId: string) => boolean = () => false, remembers: (botId: string) => boolean = () => false): boolean {
   return !bot.soul?.trim() && !bot.title && !bot.description && !bot.avatarUrl && !bot.sidebarHidden && !bot.welcomed && skills === 0 && (bot.tasks?.length ?? 1) <= 1 && greetingOnly(bot.threadId, bot.name)
-    && !inRoom(bot.id) && !automated(bot.id) && !remembers(bot.id);
+    && !automated(bot.id) && !remembers(bot.id);
 }
 
 /** `move`: a move's comparison, with what only a move carries. `bot`: a move of that one bot into a team: the bot, its
@@ -101,7 +100,7 @@ export function cloudSendSummary(sources: CloudSendSources, { move = false, bot:
   for (const bot of sources.bots()) {
     if (only !== undefined && bot.id !== only) continue;
     const skills = sources.skills(bot);
-    if (only === undefined && unused(bot, skills.length, sources.greetingOnly, sources.inRoom, move ? sources.automated : undefined, move ? sources.remembers : undefined)) continue;
+    if (only === undefined && unused(bot, skills.length, sources.greetingOnly, move ? sources.automated : undefined, move ? sources.remembers : undefined)) continue;
     carried.add(bot.id);
     const parts: Record<string, string> = { ...botParts(bot, sources.picture), ...(move && sources.move ? sources.move.botParts(bot) : {}) };
     if (only !== undefined) for (const part of TEAM_HELD_PARTS) delete parts[part];

@@ -46,10 +46,7 @@ async function botWithItsThings(name: string) {
   await expect.poll(() => said(laptopC, bot.threadId), POLL).toContain("Waiting.");
   await expect.poll(async () => (await botOn(laptopC, bot.id)).busy, POLL).toBe(false);
   const wait = ((await ok(laptopC, "GET", "waits")).waits as any[]).find((one) => one.botId === bot.id);
-  const { bot: friend } = await ok(laptopC, "POST", "bots", { name: `${name}'s friend` });
-  const { bot: other } = await ok(laptopC, "POST", "bots", { name: `${name}'s neighbour` });
-  const { group } = await ok(laptopC, "POST", "groups", { name: "Garden", memberIds: [friend.id, other.id] });
-  return { bot, routine, webhook, wait, group };
+  return { bot, routine, webhook, wait };
 }
 async function startMove(botId: string): Promise<void> {
   const asked = await api(laptopC, "POST", `device-moves/${botId}`, { deviceId: desktopF.id });
@@ -57,7 +54,7 @@ async function startMove(botId: string): Promise<void> {
 }
 
 type Things = Awaited<ReturnType<typeof botWithItsThings>>;
-const writesTo = ({ bot, routine, webhook, wait, group }: Things): Array<[method: string, path: string, body?: unknown]> => [
+const writesTo = ({ bot, routine, webhook, wait }: Things): Array<[method: string, path: string, body?: unknown]> => [
   ["PATCH", `bots/${bot.id}`, { name: "Renamed" }],
   ["PUT", "connectors/gmail/account-choice", { accountId: "ca_work", botId: bot.id }],
   ["POST", "routines", { name: "Evening note", prompt: "Say good night.", botId: bot.id, schedule: DAILY }],
@@ -72,7 +69,6 @@ const writesTo = ({ bot, routine, webhook, wait, group }: Things): Array<[method
   ["PATCH", `webhooks/${webhook.id}`, { name: "Greenhouse sensor" }],
   ["POST", `waits/${wait.id}/cancel`],
   ["POST", `files?name=plan.txt&threadId=${bot.threadId}`, "Dig on Monday."],
-  ["PATCH", `groups/${group.id}`, { memberIds: [...group.memberIds, bot.id] }],
   ["POST", "sidebar-sections", { name: "Trees", botIds: [bot.id] }],
   ["DELETE", "sidebar-sections?section=Birds"],
   ["DELETE", `routines/${routine.id}`],
@@ -104,8 +100,6 @@ it("refuses every change to a bot from its last copy until it lives on the other
   await expect.poll(() => said(laptopC, lead.threadId), POLL).toContain("Done.");
   expect((await botOn(laptopC, bot.id)).tasks).toHaveLength(1);
   await ok(laptopC, "PATCH", `bots/${lead.id}`, { name: "Leader" });
-  expect(await api(laptopC, "POST", "groups", { name: "Birds", memberIds: [lead.id, bot.id] })).toEqual(refused("Kestrel"));
-  await ok(serverA, "PATCH", `groups/${things.group.id}`, { name: "Orchard", bulletin: "Water on Mondays." });
 
   const letLiveThrough = linked.wires[1]!.hold(({ route }) => route === "bot-move-live");
   lettingThrough.push(letLiveThrough);
@@ -119,7 +113,6 @@ it("refuses every change to a bot from its last copy until it lives on the other
   expect(((await ok(desktopF, "GET", "routines")).routines as any[]).filter((one) => one.botId === bot.id)).toMatchObject([{ name: "Morning note", enabled: true }]);
   await expect.poll(async () => (await api(laptopC, "PATCH", `bots/${bot.id}`, { name: "Renamed" })).status, POLL).toBe(200);
   expect((await botOn(desktopF, bot.id)).name).toBe("Renamed");
-  expect(((await ok(laptopC, "GET", "bots?messages=0")).groups as any[]).find((one) => one.id === things.group.id)).toMatchObject({ name: "Orchard", bulletin: "Water on Mondays." });
 }, 240_000);
 
 it("takes changes again as soon as the move has failed", async () => {

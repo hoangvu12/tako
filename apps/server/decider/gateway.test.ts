@@ -49,11 +49,11 @@ describe("Vercel AI Gateway backend", () => {
 });
 
 describe("Vercel AI Gateway as the decider's provider", () => {
-  const cfg: AppConfig = { decider: { enabled: true, provider: "gateway", gatewayKey: KEY, gatewayModel: "openai/gpt-5-nano", gatewayApi: "chat", key: "tsk_jev", jobs: { roomRouting: true } } };
+  const cfg: AppConfig = { decider: { enabled: true, provider: "gateway", gatewayKey: KEY, gatewayModel: "openai/gpt-5-nano", gatewayApi: "chat", key: "tsk_jev", jobs: { inboxTriage: true } } };
 
   it("is used when picked, over a Jev key, and its status names the model but never the key", async () => {
     const status = describeDecider(cfg);
-    expect(status).toEqual({ provider: "gateway", model: "openai/gpt-5-nano", api: "chat", configured: true, enabled: true, jobs: { roomRouting: true } });
+    expect(status).toEqual({ provider: "gateway", model: "openai/gpt-5-nano", api: "chat", configured: true, enabled: true });
     expect(JSON.stringify(status)).not.toContain(KEY);
     const fetchImpl = reply({ choices: [{ message: { content: JSON.stringify({ answers: { answer: { noul: 0.9 } } }) } }] });
     const result = await createDecider({ config: () => cfg, fetch: fetchImpl }).testKey();
@@ -69,7 +69,7 @@ describe("Vercel AI Gateway as the decider's provider", () => {
     expect(deciderPatchKey({ provider: "gateway", gatewayKey: ` ${KEY} `, gatewayModel: "openai/gpt-5-nano", gatewayApi: "chat" }, undefined))
       .toEqual({ provider: "gateway", check: { key: KEY, provider: "gateway", model: "openai/gpt-5-nano", api: "chat" } });
     expect(deciderPatchKey({ gatewayKey: KEY }, undefined)).toEqual({ provider: "gateway", check: { key: KEY, provider: "gateway", model: "typesafe-ai/jev", api: "decisions" } });
-    expect(deciderSavePatch({ provider: "gateway", gatewayKey: KEY }, undefined)).toMatchObject({ ok: true, patch: { enabled: true, jobs: { roomRouting: true } } });
+    expect(deciderSavePatch({ provider: "gateway", gatewayKey: KEY }, undefined)).toMatchObject({ ok: true, patch: { enabled: true } });
   });
 });
 

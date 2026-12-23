@@ -167,7 +167,7 @@ entry:
   model that accepts both, the harness can mount the approved host, Local VM,
   VPS, cloud desktop or built-in browser tools and return their screenshots to the model.
   The existing platform, computer-selection and approval checks still apply.
-  Cloud desktop turns retain the selected API model in direct chats, rooms and cloud
+  Cloud desktop turns retain the selected API model in direct chats and cloud
   routines, as they do for every engine with computer tools.
 - Set `config.tools` to `false` for a model without tool support. Image support
   also depends on the chosen model; the driver cannot add vision to a text-only

@@ -1,6 +1,6 @@
 # Sidebar sections and legacy team data
 
-Named sidebar sections organize bots and group chats. The department editor,
+Named sidebar sections organize bots. The department editor,
 Team map and canvas were removed. Older shared-instruction and memory fields
 are retained on disk by `apps/server/section-context.ts`; that preservation is not
 a current shared-instructions editing feature.
@@ -20,7 +20,7 @@ messages, archived bots moving to General when their team is deleted, and
 explicit empty-team deletion. API requests and `control-dusk` wait/messages
 results are kept beside the fixture log in `*.team-lifecycle.json`.
 
-A second real process restart uses legacy bot and group records needing
+A second real process restart uses legacy bot records needing
 migration beside a deliberately malformed team registry. Startup keeps both
 conversations readable and persists their task migrations, logs a diagnostic,
 and leaves the malformed file byte-for-byte unchanged. Later team and shared
@@ -42,10 +42,10 @@ The owner API keeps the existing `/api/sidebar-sections` name for older clients:
   membership in an existing team. Removed bots move to General. Invalid or
   stale membership changes are rejected without partially applying the move.
 - `PATCH ?section=NAME { name }` renames a team, including its bots, archived
-  bots, group chats, shared instructions, management grants and assigned team
+  bots, shared instructions, management grants and assigned team
   computer. It cannot merge into an existing team or rename during active work.
 - `DELETE ?section=NAME` removes the team and its shared instructions while
-  retaining bots, archived bots, group chats and their conversations in General.
+  retaining bots, archived bots and their conversations in General.
   Finish active work and unassign any team computer first. Chief conflicts
   reject the deletion rather than changing leadership.
 

@@ -65,7 +65,6 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
     version,
     devices: Object.values(saved.devices),
     bots: everyBot(),
-    groups: firstById(newestFirst().flatMap((one) => one.groups)),
     threads: firstById(newestFirst().flatMap((one) => one.threads)),
     order: saved.order ?? [],
     sections: store.sections,
@@ -76,7 +75,7 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
 
   link.handle(indexWrite, async ({ device, ...rows }, caller) => {
     homeOnly();
-    const foreign = [...rows.bots, ...rows.groups, ...rows.threads].find((row) => row.owner !== caller.id);
+    const foreign = [...rows.bots, ...rows.threads].find((row) => row.owner !== caller.id);
     if (foreign) throw new DeviceLinkError(403, `${device.name} may write rows only for what it owns, not ${foreign.id}.`);
     const row = { id: caller.id, ...device };
     const { at: _at, ...before } = saved.owned[caller.id] ?? { at: 0 };

@@ -61,18 +61,18 @@ const RECENT_ASKS = 3;
 const SIGHTINGS_KEPT = 60;
 const SIGHTING_TTL_MS = 60 * DAY_MS;
 
-const countedStep = (message: ReviewMessage, botId: string, room: boolean) =>
-  message.kind === "activity" && Boolean(message.tool?.name) && !message.tool!.setup && message.tool!.ok !== false && (!room || message.from?.botId === botId);
+const countedStep = (message: ReviewMessage) =>
+  message.kind === "activity" && Boolean(message.tool?.name) && !message.tool!.setup && message.tool!.ok !== false;
 
-export function turnToolSteps(messages: readonly ReviewMessage[], turnId: string, botId: string, room: boolean): number {
-  return messages.filter((message) => message.turnId === turnId && countedStep(message, botId, room)).length;
+export function turnToolSteps(messages: readonly ReviewMessage[], turnId: string): number {
+  return messages.filter((message) => message.turnId === turnId && countedStep(message)).length;
 }
 
 /** Whether one of the bot's latest turns was a big workflow: many successful steps across several tools. */
-export function bigWorkflowIn(messages: readonly ReviewMessage[], botId: string, room: boolean): boolean {
+export function bigWorkflowIn(messages: readonly ReviewMessage[]): boolean {
   const turns = new Map<string, { steps: number; tools: Set<string> }>();
   for (const message of messages) {
-    if (!message.turnId || !countedStep(message, botId, room)) continue;
+    if (!message.turnId || !countedStep(message)) continue;
     const turn = turns.get(message.turnId) ?? { steps: 0, tools: new Set<string>() };
     turn.steps += 1;
     turn.tools.add(message.tool!.name!);
@@ -104,10 +104,10 @@ interface Entry {
   text: string;
 }
 
-function entriesFor(messages: readonly ReviewMessage[], bot: { id: string; name: string }, room: boolean, routine?: string): Entry[] {
+function entriesFor(messages: readonly ReviewMessage[], bot: { id: string; name: string }, routine?: string): Entry[] {
   const entries: Entry[] = [];
   for (const message of messages) {
-    const mine = room ? message.from?.botId === bot.id : !message.from || message.from.botId === bot.id;
+    const mine = !message.from || message.from.botId === bot.id;
     if (message.kind === "text" && message.text?.trim()) {
       if (message.role === "user" && message.peerAsk) entries.push({ role: "other", speaker: `${message.peerAsk.name} (another bot)`, text: message.text });
       else if (message.role === "user" && routine) entries.push({ role: "other", speaker: `Routine ${JSON.stringify(routine)} (a saved instruction, not the person)`, text: message.text });
@@ -131,8 +131,8 @@ function fullLine(entry: Entry): string {
   return `${entry.speaker}: ${clip(entry.text, FULL_LINE_MAX)}`;
 }
 
-export function reviewTranscript(messages: readonly ReviewMessage[], bot: { id: string; name: string }, room: boolean, routine?: string): string {
-  const entries = entriesFor(messages, bot, room, routine);
+export function reviewTranscript(messages: readonly ReviewMessage[], bot: { id: string; name: string }, routine?: string): string {
+  const entries = entriesFor(messages, bot, routine);
   let tail = Math.min(TRANSCRIPT_TAIL, entries.length);
   for (;;) {
     const older = entries.slice(0, entries.length - tail);
@@ -328,7 +328,7 @@ export interface SkillReviewDeps {
   bot: (botId: string) => { id: string; name: string } | undefined;
   engine: (botId: string) => ReviewEngine | null;
   busy: (botId: string) => boolean;
-  transcript: (botId: string, threadId: string) => { messages: readonly ReviewMessage[]; room: boolean; routine?: string } | null;
+  transcript: (botId: string, threadId: string) => { messages: readonly ReviewMessage[]; routine?: string } | null;
   skills: (botId: string) => ReviewSkill[];
   automations?: (botId: string) => DraftAutomation[];
   currentSha: (botId: string, name: string) => string | null;
@@ -460,8 +460,8 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
   };
 
   /** A create the review proposes goes ahead only when it was earned: the person asked, the work was big, or it keeps coming back. */
-  const earnedCreates = (botId: string, threadId: string, changes: ReviewChange[], conversation: { messages: readonly ReviewMessage[]; room: boolean; routine?: string }) => {
-    const earned = personAskedForSkill(conversation.messages, conversation.routine) || bigWorkflowIn(conversation.messages, botId, conversation.room);
+  const earnedCreates = (botId: string, threadId: string, changes: ReviewChange[], conversation: { messages: readonly ReviewMessage[]; routine?: string }) => {
+    const earned = personAskedForSkill(conversation.messages, conversation.routine) || bigWorkflowIn(conversation.messages);
     const kept: ReviewChange[] = [];
     const held: string[] = [];
     for (const change of changes) {
@@ -550,7 +550,7 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     }
     const engine = deps.engine(botId);
     if (!engine) return failed(botId, threadId, "this bot's engine cannot run a background review", steps);
-    const transcript = reviewTranscript(conversation.messages, bot, conversation.room, conversation.routine);
+    const transcript = reviewTranscript(conversation.messages, bot, conversation.routine);
     const skills = deps.skills(botId);
     const { shown } = shownSkills(skills, transcript);
     const prompt = skillReviewPrompt({ botName: bot.name, transcript, skills, automations: deps.automations?.(botId) ?? [] });

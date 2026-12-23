@@ -12,15 +12,13 @@ export interface PersonWait {
   at: number;
   /** The person's words for what is needed: a question, a proposal's title, a key's name, a site or an app. */
   label: string;
-  /** In a room, the bot that asked. */
-  botId?: string;
   tool?: string;
 }
 
 /** The offer to connect an app that older Clouds' first hour posted is the product suggesting something; no work waits on it. */
 export const FIRST_HOUR_OFFER_KEY = "first-hour-";
 
-type WaitRow = Pick<WireMessage, "id" | "at" | "kind" | "card" | "secret" | "signIn" | "connector" | "from" | "inbox">
+type WaitRow = Pick<WireMessage, "id" | "at" | "kind" | "card" | "secret" | "signIn" | "connector" | "inbox">
   & Partial<Pick<WireMessage, "role" | "peerAsk" | "aside" | "webhookPost" | "relayed" | "via" | "replyToId">>;
 
 /** A line the person wrote themselves in this conversation, not one answering the card `replyToId` names: what they write
@@ -36,7 +34,7 @@ const CARD_KINDS: ReadonlySet<WaitRow["kind"]> = new Set(["secret", "signin", "c
 /** What this row waits on the person for, or null: anything superseded, cancelled, declined, stopped, answered or expired
  * waits on nobody. */
 export function personWait(row: WaitRow): PersonWait | null {
-  const own = { messageId: row.id, at: row.at, ...(row.from?.botId ? { botId: row.from.botId } : {}) };
+  const own = { messageId: row.id, at: row.at };
   const { secret, signIn, connector, card } = row;
   if (row.kind === "secret") {
     if (!secret || secret.provided || secret.dismissed || secret.superseded || secret.resumed || secret.stopped) return null;

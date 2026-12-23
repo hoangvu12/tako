@@ -34,7 +34,7 @@ function isRecord(value: unknown): value is Json {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "groupByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "projectBotForTask">;
+export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "projectBotForTask">;
 
 export type ChatAppsMcpOAuth = Pick<McpOAuthManager, "authState" | "accessToken" | "requireSignIn">;
 
@@ -157,9 +157,8 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
 
   async function recordMcpAppCall(args: McpAppCallArgs): Promise<AgentCardResult> {
     const { threadId, input } = args;
-    // No row for a room, an unmounted server, one outside the bot's scope or one whose apps are off; the
+    // No row for an unmounted server, one outside the bot's scope or one whose apps are off; the
     // observer reads nothing back.
-    if (store.groupByThread(threadId)) return { ok: false, status: 409, error: "Apps are not shown in rooms yet." };
     const bot = store.bot(args.bot.id);
     if (!bot) return { ok: false, status: 404, error: "No such bot." };
     const name = input.server;

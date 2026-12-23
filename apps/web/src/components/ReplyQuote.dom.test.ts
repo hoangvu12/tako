@@ -11,7 +11,13 @@ vi.mock("@/state/api", async (original) => ({
   api: (...args: unknown[]) => fixture.api(...args),
 }));
 
-const { ThreadReplyQuote } = await import("./ReplyQuote");
+const { ReplyQuote } = await import("./ReplyQuote");
+const { useQuotedMessage } = await import("@/lib/quoted-messages");
+
+function Quoted({ threadId, replyToId, loaded, onJump }: { threadId: string; replyToId: string; loaded: Message | undefined; onJump: (target: Message) => void }) {
+  const target = useQuotedMessage(threadId, replyToId, loaded);
+  return target ? createElement(ReplyQuote, { message: target, onJump: () => onJump(target) }) : null;
+}
 
 setLocale("en");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,11 +28,11 @@ const old: Message = { id: "old-1", role: "user", kind: "text", at: 1, text: `My
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; fixture.api.mockReset(); });
 
-async function mount(props: Parameters<typeof ThreadReplyQuote>[0]) {
+async function mount(props: Parameters<typeof Quoted>[0]) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(ThreadReplyQuote, props)); });
+  await act(async () => { root!.render(createElement(Quoted, props)); });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   return host;
 }

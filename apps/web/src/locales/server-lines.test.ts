@@ -375,9 +375,9 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/webhook-requests.ts", "does what it is asked"],
     ["packages/shared/plain-time-zone.ts", "every day"],
   ],
-  "rooms and teammates": [
+  "teammates": [
     ["apps/server/host/delegated-level.ts", "… : handed on by  … ,  … a Chief of Staff on  …"],
-    ["apps/server/peer-approval.ts", "@ …  wants to  …   …"],
+    ["apps/server/peer-approval.ts", "@ …  wants to  …  @ … "],
     ["apps/server/store.ts", "needs your input"],
     ["apps/server/store.ts", "reached its turn limit"],
   ],

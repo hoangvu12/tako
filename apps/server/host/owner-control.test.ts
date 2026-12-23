@@ -4,7 +4,7 @@ import { readOutsideContent } from "../memory-trust.ts";
 import { CONTROL_REFUSALS, ownerControlRefusal, type ControlTurn } from "./owner-control.ts";
 
 const ownersLine: ControlTurn = {
-  owned: true, room: false, chatApp: false, guest: false, botApi: false,
+  owned: true, chatApp: false, guest: false, botApi: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -18,7 +18,7 @@ describe("who may change dusk through a bot", () => {
     }
   });
 
-  it("refuses webhook, API and app-event runs, guests, chat apps, rooms and work another bot handed on", () => {
+  it("refuses webhook, API and app-event runs, guests, chat apps and work another bot handed on", () => {
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "webhook" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "api" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ outsideDriven: true }))).toBe(CONTROL_REFUSALS.notOwner);
@@ -26,7 +26,6 @@ describe("who may change dusk through a bot", () => {
     expect(ownerControlRefusal(turn({ botApi: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ fenced: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ chatApp: true }))).toBe(CONTROL_REFUSALS.chatApp);
-    expect(ownerControlRefusal(turn({ room: true }))).toBe(CONTROL_REFUSALS.room);
     expect(ownerControlRefusal(turn({ handedOn: true }))).toBe(CONTROL_REFUSALS.handedOn);
     expect(ownerControlRefusal(turn({ personStarted: false }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ owned: false }))).toBe(CONTROL_REFUSALS.notOwned);
@@ -40,7 +39,6 @@ describe("who may change dusk through a bot", () => {
   it("lets every other change through after the owner's turn read a page, mail or app result", () => {
     expect(ownerControlRefusal(turn({ readOutside: true }))).toBeNull();
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "schedule" }, readOutside: true }))).toBeNull();
-    expect(ownerControlRefusal(turn({ readOutside: true, writesInstructions: true, room: true }))).toBe(CONTROL_REFUSALS.room);
   });
 
   it("rewrites a SOUL after the bot only loaded a tool, and holds it after a web search", () => {

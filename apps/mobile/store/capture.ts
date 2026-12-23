@@ -10,7 +10,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { button, click, startStage, type Scheme, type Stage } from "./stage.ts";
-import { ROOM } from "./team.mjs";
 
 const out = process.argv[2] ?? join(homedir(), "Desktop/code/omb-ref/store/raw");
 const only = process.env.STORE_ONLY ? new RegExp(process.env.STORE_ONLY) : null;
@@ -23,12 +22,6 @@ const SCREENS: Record<string, Screen> = {
   "chat-nova": async ({ home, chat }, scheme) => { await home(scheme); await chat("Nova"); },
   "chat-pip": async ({ home, chat }, scheme) => { await home(scheme); await chat("Pip"); },
   "chat-echo": async ({ home, chat }, scheme) => { await home(scheme); await chat("Echo"); },
-  room: async ({ page, home, chat }, scheme) => {
-    await home(scheme);
-    await chat(ROOM.name);
-    await page.evaluate(`[...document.querySelectorAll("button")].find((el) => /skip for now/i.test(el.textContent))?.click()`);
-    await delay(1200);
-  },
   routines: async ({ page, home }, scheme) => {
     await home(scheme);
     await click(page, `document.querySelector('[aria-label^="you and settings" i]') ?? ${button("You")}`);
@@ -59,7 +52,7 @@ const SCREENS: Record<string, Screen> = {
 /** the store set: [file name, screen, scheme] */
 const STORE_SET: Array<[string, string, Scheme]> = [
   ["home", "home", "light"], ["chat-nova", "chat-nova", "light"], ["chat-pip", "chat-pip", "light"], ["chat-echo", "chat-echo", "light"],
-  ["room", "room", "light"], ["routines-dark", "routines", "dark"], ["apps", "apps", "light"], ["home-dark", "home", "dark"],
+  ["routines-dark", "routines", "dark"], ["apps", "apps", "light"], ["home-dark", "home", "dark"],
   ["profile", "profile", "light"], ["pair", "pair", "dark"],
 ];
 

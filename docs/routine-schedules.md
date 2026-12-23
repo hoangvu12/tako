@@ -164,7 +164,7 @@ could otherwise ambiguously change an entire expression.
 
 A schedule can work with other schedules and bots (`chain` on the routine; tool
 fields `read_from`, `after`, `hand_to`, `clear_chain`; `apps/server/routine-chain.ts`).
-This is Hermes Agent's `context_from` plus its `bot-chat` and room delivery.
+This is Hermes Agent's `context_from` plus its `bot-chat` delivery.
 
 - **`read_from`** (up to 5 trigger ids): each run first reads the latest report of
   each of those schedules, fenced as data. Quiet runs (nothing sent) and test
@@ -181,14 +181,11 @@ This is Hermes Agent's `context_from` plus its `bot-chat` and room delivery.
     output and not the person (an outside event, `triggerSource: "webhook"`,
     `eventSource: "routine"`). Off a Cloud it lands in that bot's main chat; on a
     Cloud in a chat of its own.
-  - `{ "room_id" }`: it is posted into the room as the routine's bot. No turn
-    starts there.
 - **Limits.** A chain stops after 4 hops (`MAX_CHAIN_HOPS`); `after` links that
   would close a loop are refused. Quiet and test runs carry nothing on.
 - **Who may link.** Only the person's own chat: a Cloud guest's or outside work's
   turn is refused. A routine may read from or run after routines of its own bot
-  or of bots the asker sets up; `hand_to` goes to a bot its bot can reach or a
-  room its bot is in. Giving any of the three on an update replaces all three.
+  or of bots the asker sets up; `hand_to` goes to a bot its bot can reach. Giving any of the three on an update replaces all three.
 
 Script-only and preflight routines are the cheap end of a chain: a script with
 `post` and `hand_to` sends its output to another bot without any AI turn on the

@@ -46,13 +46,11 @@ export function askFirst(
   ended: AbortSignal,
 ): Promise<AskFirstAnswer> {
   const { store } = bus;
-  const room = store.groupByThread(threadId);
   const requestId = newId();
   return new Promise<AskFirstAnswer>((resolve) => {
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      ...(room ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {}),
       card: { title: ask.subject, subtitle: ask.change, options: ["Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
@@ -65,7 +63,7 @@ export function askFirst(
     const task = store.projectBotForTask(bot.id, threadId);
     if (task?.busy) store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     bus.notify?.(buildNotification("approval", bot, threadId, `${ask.subject}: ${ask.change}`, {
-      avatarUrl: bot.avatarUrl, ...(room && !room.dm ? { group: { id: room.id, name: room.name } } : {}),
+      avatarUrl: bot.avatarUrl,
     }));
   });
 }

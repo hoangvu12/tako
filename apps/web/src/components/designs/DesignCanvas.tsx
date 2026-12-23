@@ -26,6 +26,7 @@ import { WorkerCursors } from "./WorkerCursors";
 
 type DesignTab = TabOf<"design">;
 
+const NARROWEST_NAME = 40;
 const ENDS_SOFTLY = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
 const ZOOM_BUTTON = "flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-full px-1.5 text-[13px] text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:h-9 touch:min-w-9";
 
@@ -138,12 +139,12 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
         {...canvas.drag}
         onDoubleClick={goToScreenAt}
         onKeyDown={onKeyDown}
-        className={cn("absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", ENDS_SOFTLY, isGone && "opacity-0", canvas.dragging ? "cursor-grabbing" : "cursor-grab")}
+        className={cn("@container absolute inset-0 touch-none select-none overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", ENDS_SOFTLY, isGone && "opacity-0", canvas.dragging ? "cursor-grabbing" : "cursor-grab")}
       >
         <canvas ref={drawing} aria-hidden="true" className="block size-full" />
         {picksGoTo && play && renderer && view && !isGone && <CanvasPicks surface={surface} design={play.design} renderer={renderer} boxes={boxes} view={view} pointAt={canvas.pointAt} threadId={picksGoTo} />}
         {view && design && [...boxes].map(([id, box]) => {
-          const screen = design.nodes[id]?.name;
+          const screen = design.nodes[id]?.name, width = box.w * view.zoom;
           return screen && (
             <button
               key={id}
@@ -153,8 +154,8 @@ function Surface({ played, tab, name, picksGoTo }: { played: PlayedDesign; tab: 
               onDoubleClick={(event) => event.stopPropagation()}
               aria-label={t("design.canvas.goTo", { name: screen })}
               title={screen}
-              style={{ left: (box.x - view.x) * view.zoom, top: (box.y - view.y) * view.zoom, maxWidth: Math.max(24, box.w * view.zoom) }}
-              className="absolute -translate-y-full cursor-pointer truncate rounded pb-1.5 text-[13px] leading-[18px] text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              style={{ left: (box.x - view.x) * view.zoom, top: (box.y - view.y) * view.zoom, maxWidth: width }}
+              className={cn("absolute -translate-y-full cursor-pointer truncate rounded pb-1.5 text-[13px] leading-[18px] text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ENDS_SOFTLY, width < NARROWEST_NAME && "pointer-events-none opacity-0 focus-visible:opacity-100")}
             >
               {screen}
             </button>

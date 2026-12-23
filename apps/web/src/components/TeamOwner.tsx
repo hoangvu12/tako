@@ -26,9 +26,8 @@ export function PersonFace({ person, size = 18 }: { person: TeamPerson; size?: n
 }
 
 /** A tag or passed message is done once its person opens it, even in a shared chat someone else already read. */
-function readConversation(groups: ReadonlyArray<{ id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }> }>, botId: string, threadId: string) {
-  const group = groups.find((one) => one.threadId === threadId || one.tasks?.some((task) => task.threadId === threadId));
-  void (group ? api(`/api/groups/${group.id}/read`, { method: "POST" }) : api(`/api/bots/${botId}/read`, { method: "POST", body: JSON.stringify({ threadId }) }))
+function readConversation(botId: string, threadId: string) {
+  void api(`/api/bots/${botId}/read`, { method: "POST", body: JSON.stringify({ threadId }) })
     .then(() => refreshNeedsYou()).catch(() => {});
 }
 
@@ -52,7 +51,7 @@ export function NeedsYouLine({ item, onOpened }: { item: NeedsYouItem; onOpened?
       onOpened?.();
       if (!item.threadId) return;
       openThread(dispatch, { botId, threadId: item.threadId }, state);
-      if (item.kind === "message") readConversation(state.groups, botId, item.threadId);
+      if (item.kind === "message") readConversation(botId, item.threadId);
     }}
     className="flex w-full flex-col items-start rounded-md px-2 py-1.5 text-left hover:bg-menu-hover">
     <NeedsYouTitle item={item} title={title} />

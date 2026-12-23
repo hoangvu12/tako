@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Message } from "@/state/store";
 import { groupTranscript, isStatusActivity } from "@/lib/activity-runs";
 import { activityPreview, failedTurnCause } from "@/lib/failed-turn";
-import { roomActivityVisible } from "@/lib/room-activity";
 
 const dispatch = vi.fn();
 const store = vi.hoisted(() => ({ state: { bots: [{ id: "bot" }], dataSheets: {} as Record<string, unknown> } }));
@@ -158,8 +157,7 @@ describe("Data result receipt", () => {
     expect(activityPreview({ name: "Read file", ok: true }, undefined)).toBe("Read file");
   });
 
-  it("stays visible with tool calls hidden and outside folded tool runs", () => {
-    expect(roomActivityVisible(message, false)).toBe(true);
+  it("stays outside folded tool runs", () => {
     const ordinary = { ...message, dataResult: undefined };
     const grouped = groupTranscript([{ ...ordinary, id: "a" }, { ...ordinary, id: "b" }, message]);
     expect(grouped.map((item) => item.kind)).toEqual(["run", "message"]);

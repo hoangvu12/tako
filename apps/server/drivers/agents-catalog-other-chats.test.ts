@@ -13,21 +13,20 @@ describe("session_search and other bots' chats", () => {
     expect(off.description).not.toContain("read other bots' chats");
     const on = sessionSearch({ DUSK_READS_OTHER_CHATS: "1" });
     expect(Object.keys(on.inputSchema.properties ?? {})).toContain("bot");
-    expect(on.description).toContain("You may also read other bots' chats and the rooms they are in, read-only");
+    expect(on.description).toContain("You may also read other bots' chats, read-only");
   });
 
   it("holds every call to the full schema, so the server, not the list, refuses a read that is off", () => {
     expect(Object.keys((fullInputSchema("session_search") as { properties: object }).properties)).toContain("bot");
   });
 
-  it("is on unless the person turned it off, never in a room", () => {
-    const env = (readsOtherChats: boolean | undefined, room = false) => agentsServerEnv({
-      threadId: "th", bot: { id: "b", readsOtherChats } as never, room, teamComputer: false,
+  it("is on unless the person turned it off", () => {
+    const env = (readsOtherChats: boolean | undefined) => agentsServerEnv({
+      threadId: "th", bot: { id: "b", readsOtherChats } as never, teamComputer: false,
       host: { skillAuthoring: false, voiceNotes: false, x: false, research: false },
     }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9").DUSK_READS_OTHER_CHATS;
     expect(env(true)).toBe("1");
     expect(env(undefined)).toBe("1");
     expect(env(false)).toBe("0");
-    expect(env(true, true)).toBe("0");
   });
 });

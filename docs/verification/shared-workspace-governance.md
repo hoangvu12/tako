@@ -14,18 +14,18 @@ prompt or dialog: visibility is access control and the log is a record.
   (admins always included). Members' PATCHes may not set it (the client
   body filter in `apps/server/request-auth.ts`). The rules live in
   `apps/server/bot-visibility.ts`; `apps/server/index.ts` applies them:
-  - one gate for every path naming a bot, thread, room, routine, run or
+  - one gate for every path naming a bot, thread, routine, run or
     attachment (`pathSubject` / `subjectVisible`): a hidden one answers 404
     exactly like an unknown id;
-  - narrowed lists: `GET /api/bots` (bots, rooms, teams, queued lines,
+  - narrowed lists: `GET /api/bots` (bots, teams, queued lines,
     computer state), `/api/search`, `/api/routines`, `/api/webhooks`,
-    `/api/team-map`; `POST /api/groups` and routine create/edit refuse a
-    hidden bot or room;
+    `/api/team-map`; routine create/edit refuses a
+    hidden bot;
   - the live stream: each member stream is narrowed frame by frame
-    (`frameForMember`), including replay on reconnect; a bot or room that
-    becomes hidden is withdrawn once (`bot.deleted` / `group.deleted`), one
+    (`frameForMember`), including replay on reconnect; a bot that
+    becomes hidden is withdrawn once (`bot.deleted`), one
     that becomes visible arrives whole with a transcript page;
-  - rooms need every bot visible; teams need a visible bot or room;
+  - teams need a visible bot;
   - bots reach teammates only with exactly the same audience
     (`peerAllowed` in `apps/server/peer-roster.ts`, used by `list_bots`,
     `coordinate_bots` hand-offs, @mentions and the Chief's team);
@@ -54,17 +54,15 @@ pnpm exec vp test run apps/server/bot-visibility.test.ts apps/server/bot-visibil
 
 - `apps/server/bot-visibility.e2e.test.ts` boots a server with an admin (Boss) and
   two members (Ada, Bob) on the sign-in list and the fake ACP engine. Boss
-  restricts "Payroll" to Ada and "Board" to admins, puts Payroll in a room
-  with an everyone-visible bot, gives it a routine, a webhook, an image in
-  its thread and an avatar. As Bob it checks the bot list (bots, rooms,
-  teams, computer state), 24 routes to Payroll, its thread, its room, its
-  routine and its files (all 404, nothing changed behind them), room and
+  restricts "Payroll" to Ada and "Board" to admins, gives Payroll a routine, a webhook, an image in
+  its thread and an avatar. As Bob it checks the bot list (bots,
+  teams, computer state), the routes to Payroll, its thread, its
+  routine and its files (all 404, nothing changed behind them),
   routine creation, search, routines, webhooks and the team map; as Ada the
   same routes work; Boss and the owner on loopback see everything. Two live
   streams (Ada, Bob) watch a turn in Payroll's thread (Ada sees it, Bob sees
-  nothing naming it), then Boss adds Bob (Payroll, its room and its team
-  arrive) and makes it admins-only (both streams get `bot.deleted` and
-  `group.deleted`, and later changes to it send them nothing). Finally, two
+  nothing naming it), then Boss adds Bob (Payroll and its team
+  arrive) and makes it admins-only (both streams get `bot.deleted`, and later changes to it send them nothing). Finally, two
   bots with the same audience are teammates and a bot with a different one
   is not, in the real system prompt.
 - `apps/server/admin-activity.e2e.test.ts` changes people, an engine key, a spend
@@ -95,7 +93,7 @@ above passed. Before that rebase (main `0bb37982` plus #1708),
 `apps/server/independent-threads-api.test.ts`,
 `apps/server/notification-routing.e2e.test.ts`, `apps/server/comms.test.ts`,
 `apps/server/guarded-messages-api.test.ts`,
-`apps/server/paired-thread-targets-api.test.ts`, `apps/server/chief-rooms.e2e.test.ts`,
+`apps/server/paired-thread-targets-api.test.ts`,
 `apps/server/direct-coordination.e2e.test.ts`, `apps/server/request-auth.test.ts`,
 `apps/server/decision-log.test.ts`, `apps/server/decision-log-wiring.test.ts`,
 `apps/server/card-answerers.e2e.test.ts`, `apps/server/peer-allowlist.e2e.test.ts`,
@@ -105,9 +103,7 @@ and the Settings/People/session UI tests passed on macOS.
 
 Mutation checks, each restored afterwards, turned a named test red: the
 per-path gate off; the bot list unfiltered; the live stream unfiltered;
-withdrawal (`bot.deleted`) never sent; rooms needing any rather than every
-bot; the same-audience rule off; search, webhooks, attachments, room
-creation or routine targets unchecked; a member's copy of a bot keeping its
+withdrawal (`bot.deleted`) never sent; the same-audience rule off; search, webhooks, attachments or routine targets unchecked; a member's copy of a bot keeping its
 audience list; refused admin requests still logged; secrets not hidden in
 the log; the command line not named; the activity routes readable by
 members. Every server, session and engine was a local fixture. This is not
@@ -118,14 +114,6 @@ Admin or real email was involved.
 
 A review of #1717 reproduced eight problems; each is now covered.
 
-- **Room recall.** A bot everyone sees repeated, in a member's 1:1, what a
-  restricted bot said in a room they shared (the recent-work brief and
-  `session_search`). Rooms whose bots have a narrower audience than the
-  recalling bot are now left out (`roomFeeds` in `apps/server/bot-visibility.ts`),
-  and creating a room or adding a member with a different audience is
-  refused. `apps/server/bot-visibility.e2e.test.ts` ("keeps a room fewer people
-  can see out of a visible bot's recall…") checks Bob's real reply and the
-  real `/api/internal/session-search`.
 - **Restricted at creation.** `POST /api/bots` and `POST /api/teams/import`
   take `visibility`; the new-bot screen and "Duplicate" pass it; the first
   frame is already restricted ("never shows a member a bot created, copied
@@ -153,10 +141,9 @@ A review of #1717 reproduced eight problems; each is now covered.
 
 Observed on a disposable worktree on dusk bot main `3eb90469`:
 `pnpm typecheck`, `pnpm lint`, `pnpm i18n:check`, the files above and their
-neighbours (`apps/server/index.test.ts`, card answerers, CLI, recent work, room
+neighbours (`apps/server/index.test.ts`, card answerers, CLI, recent work
 and team suites) passed on macOS. Mutation checks, each restored afterwards,
-turned a named test red: recent-work or `session_search` reading every room;
-mixed rooms allowed; creation ignoring `visibility`; the member response hook
+turned a named test red: creation ignoring `visibility`; the member response hook
 off; member streams left open; an older member cursor resumed; flag values or
 URL parameters left unmasked; bot changes compared on every field; config
 saves credited to the latest request rather than their own; recording on a
@@ -166,20 +153,9 @@ above; not production qualification.
 
 ## Second review round — 2026-09-23
 
-- **Daily memory log.** A room turn in a room fewer people can see than the
-  bot writes no line to its `memory/log`, and the bot cannot add notes from
-  such a room (`/api/internal/memory*` answers 403). The e2e recall test now
-  uses `session_search`'s default scope and counts the log's lines around a
-  post-restriction room turn.
 - **Chief-made bots.** `/api/internal/create-bot` and reviewed team setup
   give the new bot the Chief's audience ("gives a bot a restricted Chief
   creates the Chief's own audience").
-- **Room floors.** Each room keeps `audienceFloor`, the narrowest audience it
-  has had (settled at start, and on every bot or room change); a member
-  needs to pass it too, and it feeds the recall rule. Only
-  `PATCH /api/groups/:id {resetAudience: true}` (admin) widens it, recorded
-  as `room.audience-reset` ("never widens a room because a restricted bot
-  left it; only an admin's reset does").
 - **Recording** is decided on the state before or after the request
   (revoking the last chat-only phone is kept); an open chat-only pairing
   code counts as shared.

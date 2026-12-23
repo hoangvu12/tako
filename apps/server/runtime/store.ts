@@ -33,7 +33,6 @@ const assignmentSchema = z.object({
     destination: z.object({
       kind: z.enum(["work_thread", "standing_thread", "room_thread"]),
       threadId: z.string(),
-      groupId: z.string().optional(),
     }).refine(d => d.threadId.length > 0 || d.kind === "standing_thread", { message: "threadId must not be empty" }),
   }),
   mode: z.enum(["work", "consult", "notify"]),
@@ -72,7 +71,6 @@ const assignmentSchema = z.object({
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
   carrying: z.array(z.string()).optional(),
   approved: z.boolean().optional(),
-  batchKey: z.string().optional(),
   version: z.literal(1),
 });
 

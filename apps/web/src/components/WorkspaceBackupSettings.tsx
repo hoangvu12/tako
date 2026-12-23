@@ -42,7 +42,6 @@ export function WorkspaceBackupSummaryView({ summary }: { summary: WorkspaceBack
     [t("backup.date"), new Date(summary.createdAt).toLocaleString()],
     [t("backup.version"), summary.appVersion],
     [t("backup.bots"), summary.bots],
-    [t("backup.groups"), summary.groups],
     [t("backup.threads"), summary.threads],
     [t("backup.messages"), summary.messages],
     [t("backup.files"), summary.files],

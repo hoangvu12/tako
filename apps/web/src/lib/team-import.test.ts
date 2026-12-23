@@ -26,9 +26,9 @@ describe("team import preview", () => {
       bots: [{ key: "bot", name: "Scout", title: "Research", description: "", color: "cyan", chiefOfStaff: false,
         hidden: true, playbooks: [], activeTask: "thread", tasks: [{ key: "thread", title: "Chat", createdAt: 0,
           activeLeafId: "message", messages: [{ id: "message", parentId: null, role: "user", text: "Hello", at: 0 }] }] }],
-      groups: [], routines: [],
+      routines: [],
     };
-    expect(teamImportPreview(backup)).toMatchObject({ kind: "backup", name: "Saved team", rooms: 0, conversations: 1, archivedBots: 1, members: [{ name: "Scout", title: "Research" }] });
+    expect(teamImportPreview(backup)).toMatchObject({ kind: "backup", name: "Saved team", conversations: 1, archivedBots: 1, members: [{ name: "Scout", title: "Research" }] });
     expect(() => teamImportPreview({ ...backup, version: 999 })).toThrow("Invalid backup");
     backup.bots[0].activeTask = "unknown";
     expect(() => teamImportPreview(backup)).toThrow("unknown active task");
@@ -74,7 +74,6 @@ describe("team import preview", () => {
           { key: "writer", name: "Writer", title: "Outreach" },
         ],
         chiefOfStaff: "scout",
-        rooms: [{}],
         playbooks: [{}, {}],
         routines: [{}],
         skills: { version: 1, entries: [{ name: "source-check" }, { name: "review-draft" }] },
@@ -91,7 +90,6 @@ describe("team import preview", () => {
       kind: "package",
       name: "Lead Desk",
       chiefOfStaff: "Scout",
-      rooms: 1,
       playbooks: 2,
       routines: 1,
       skills: ["source-check", "review-draft"],
@@ -112,7 +110,6 @@ agents:
     name: Scout
     title: Researcher
 chiefOfStaff: scout
-rooms: []
 playbooks: []
 routines: []
 requirements:
@@ -144,7 +141,6 @@ Create the team.`);
       chiefOfStaff: "Morgan",
       brief: expect.stringContaining("49 per seat"),
       members: [{ name: "Morgan", title: "Sales lead" }, { name: "Scout", title: "Prospect researcher" }, { name: "Quill", title: "Outreach writer" }],
-      rooms: 1,
       playbooks: 1,
       routines: 2,
       skills: ["pricing-policy", "research-brief"],
@@ -160,7 +156,7 @@ Create the team.`);
 
   it("previews a preset file (skills and presets, no team) as preset bots for New bot", () => {
     expect(teamImportPreview(fixture("library-only.v2.json"))).toMatchObject({
-      kind: "package", version: 2, library: true, name: "Sales skills", members: [], rooms: 0, routines: 0, skills: [],
+      kind: "package", version: 2, library: true, name: "Sales skills", members: [], routines: 0, skills: [],
       presets: ["Support agent"], offeredSkills: ["follow-up"],
     });
   });
@@ -171,8 +167,8 @@ Create the team.`);
     delete skillsOnly.package.presets;
     expect(() => teamImportPreview(skillsOnly)).toThrow("This file has no bots or preset bots to add.");
     const broken = fixture("full-team.v2.json");
-    broken.package.rooms[0].members.push("ghost");
-    expect(() => teamImportPreview(broken)).toThrow("Room desk references unknown agent: ghost");
+    broken.package.agents[1].connections = ["erp"];
+    expect(() => teamImportPreview(broken)).toThrow("Agent scout references unknown connection: erp");
   });
 });
 

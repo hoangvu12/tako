@@ -10,7 +10,7 @@ export const BOT_TOOL_DEFINITIONS = [
   {
     name: "list_bots",
     description:
-      "Every other bot you can contact: id, Device, what it is doing since when, model. A working bot still takes new work. Never answer from earlier messages or your prompt.",
+      "Every other bot you can contact: id, section, Device, what it is doing since when, model. A working bot still takes new work. Never answer from earlier messages or your prompt.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -23,8 +23,9 @@ export const BOT_TOOL_DEFINITIONS = [
 
 function row(bot: Json): string {
   const title = typeof bot.title === "string" && bot.title ? ` (${peerName(bot.title)})` : "";
+  const section = typeof bot.section === "string" && bot.section ? ` · section ${peerName(bot.section)}` : "";
   const model = typeof bot.model === "string" && bot.model ? ` · model ${bot.model}` : "";
-  return `- ${peerName(String(bot.name))}${title} [id: ${String(bot.id)}] · ${String(bot.device)} · ${String(bot.state ?? "")}${model}${bot.chiefOfStaff === true ? " · Chief of Staff" : ""}${bot.othersTeam === true ? " · reports to someone else" : ""}${bot.runsCommands === false ? " · no computer: can't run code" : ""}`;
+  return `- ${peerName(String(bot.name))}${title} [id: ${String(bot.id)}]${section} · ${String(bot.device)} · ${String(bot.state ?? "")}${model}${bot.chiefOfStaff === true ? " · Chief of Staff" : ""}${bot.othersTeam === true ? " · reports to someone else" : ""}${bot.runsCommands === false ? " · no computer: can't run code" : ""}`;
 }
 
 export async function callBotTool(name: string, args: Json, context: ToolCallContext): Promise<ToolCallResult> {

@@ -19,9 +19,8 @@ the department name), or from **Templates → Share**.
   another bot's copy went in), so unticking any box is always a choice that
   fits. When you tick more than fits, it says why and keeps every skill box
   so you can change the choice.
-- **Playbooks**, **group chats** (members and who answers by default) and the
-  team's **shared instructions**.
-- **Routines**, including group chat goals. They always arrive paused.
+- **Playbooks** and the team's **shared instructions**.
+- **Routines**. They always arrive paused.
 - **The Chief of Staff.**
 - **Connections.** For each remote MCP server a bot uses: its address and the
   names of the values it needs (for example `Authorization`). The values
@@ -67,7 +66,7 @@ There is no confirmation step: **Save file** is the decision.
 ## Versions and identity
 
 The first time a team is shared it gets a package id (from its name) and each
-bot, group chat and routine gets a key. Later shares of the same team reuse
+bot and routine gets a key. Later shares of the same team reuse
 them, even after renaming the team or anything in it, and suggest the next
 version (1.0.0, then 1.0.1, …). A team first added from a shared file keeps
 that file's package id and bot keys, so "import the published release, edit,
@@ -77,7 +76,7 @@ in `published-teams.json` in the data folder.
 ## Adding a shared team
 
 Import is additive: everything becomes new records in a new team (numbered if
-the name is taken). Nothing in the file can change a bot, group chat or team
+the name is taken). Nothing in the file can change a bot or team
 you already have.
 
 - Bots start at the default approval level, **Full access** (Ask on a hosted

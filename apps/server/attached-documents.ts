@@ -120,22 +120,15 @@ async function zipFiles(path: string, name: string, cacheDir: string): Promise<s
   }
 }
 
-export interface AttachedDocuments {
-  /** The text with each document's block right under its tag, or at the end when the tag is not in it. */
-  apply(text: string): string;
-  images: TurnImageInput[];
-}
-
-/** Reads the documents tagged in `source`; `apply` then places them into whatever text the turn is built from. */
-export async function prepareAttachedDocuments(source: string, options: AttachedDocumentsOptions): Promise<AttachedDocuments> {
+export async function withAttachedDocuments(text: string, options: AttachedDocumentsOptions): Promise<{ text: string; images: TurnImageInput[] }> {
   const images: TurnImageInput[] = [];
-  if (!source.includes("<attached-file")) return { apply: (text) => text, images };
+  if (!text.includes("<attached-file")) return { text, images };
   const attachmentsDir = options.attachmentsDir ?? ATTACHMENTS_DIR;
   const cacheDir = options.cacheDir ?? join(dirname(attachmentsDir), "attachment-text");
   const blocks: Array<{ tag: string; block: string }> = [];
   let budget = options.budget ?? ATTACHED_TEXT_MAX_CHARS;
   const owned: Array<{ tag: RegExpExecArray; path: string; name: string }> = [];
-  for (const tag of source.matchAll(FILE_TAG)) {
+  for (const tag of text.matchAll(FILE_TAG)) {
     const path = await ownedDocument(decodeAttachmentAttribute(tag[1]!), attachmentsDir);
     if (!path || owned.some((item) => item.path === path)) continue;
     owned.push({ tag, path, name: quoteName(decodeAttachmentAttribute(tag[2] ?? basename(path))) });
@@ -180,22 +173,12 @@ export async function prepareAttachedDocuments(source: string, options: Attached
     }
     blocks.push({ tag: tag[0].trim(), block });
   }
-  return {
-    images,
-    apply(text) {
-      let out = text;
-      for (const { tag, block } of blocks) {
-        const at = out.lastIndexOf(tag);
-        out = at < 0 ? `${out}\n\n${block}` : `${out.slice(0, at + tag.length)}\n${block}${out.slice(at + tag.length)}`;
-      }
-      return out;
-    },
-  };
-}
-
-export async function withAttachedDocuments(text: string, options: AttachedDocumentsOptions): Promise<{ text: string; images: TurnImageInput[] }> {
-  const documents = await prepareAttachedDocuments(text, options);
-  return { text: documents.apply(text), images: documents.images };
+  let out = text;
+  for (const { tag, block } of blocks) {
+    const end = out.lastIndexOf(tag) + tag.length;
+    out = `${out.slice(0, end)}\n${block}${out.slice(end)}`;
+  }
+  return { text: out, images };
 }
 
 /** The files of the last messages that had any, read again into a conversation replayed to an engine that never saw them. */
@@ -207,8 +190,8 @@ export async function withReplayedDocuments<T extends { role: "user" | "assistan
   const withFiles = replayed.flatMap((entry, index) => entry.role === "user" && entry.text.includes("<attached-file") ? [index] : []).slice(-REPLAYED_MESSAGES);
   for (const index of withFiles) {
     const entry = replayed[index]!;
-    const documents = await prepareAttachedDocuments(entry.text, { ...options, vision: false, imageRoom: 0, budget: Math.floor(REPLAYED_TEXT_MAX_CHARS / withFiles.length) });
-    replayed[index] = { ...entry, text: documents.apply(entry.text) };
+    const read = await withAttachedDocuments(entry.text, { ...options, vision: false, imageRoom: 0, budget: Math.floor(REPLAYED_TEXT_MAX_CHARS / withFiles.length) });
+    replayed[index] = { ...entry, text: read.text };
   }
   return replayed;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
 import { api } from "./api";
-import type { Action, AppState, Bot, Group, Message } from "./store";
+import type { Action, AppState, Bot, Message } from "./store";
 import type { TranscriptCache } from "./transcript-cache";
 import { sideBot, transcriptOwners } from "./side-thread";
 import { friendlyError } from "@/lib/plain-error";
@@ -22,29 +22,28 @@ export function bulkRetryDelay(attempts: number): number {
   return Math.min(30_000, BULK_RETRY_MS * 2 ** Math.max(0, Math.min(attempts - 1, 4)));
 }
 
-type Owner = Bot | Group;
-const needsPage = (owner: Owner | undefined) => Boolean(owner && (owner.transcriptLoaded === false || owner.transcriptStale));
+const needsPage = (owner: Bot | undefined) => Boolean(owner && (owner.transcriptLoaded === false || owner.transcriptStale));
 type Page = { messages: Message[]; hasMore?: boolean; activeLeafId?: string | null };
 
-const shownOrOpening = (state: Pick<AppState, "bots" | "groups" | "activeView" | "selectedId">, threadId: string) =>
+const shownOrOpening = (state: Pick<AppState, "bots" | "activeView" | "selectedId">, threadId: string) =>
   visibleNotificationThread(state) === threadId || state.bots.some((bot) => bot.threadId === threadId || bot.switchingTo === threadId);
 const turnRunning = (state: Pick<AppState, "bots">, threadId: string) =>
   state.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId && task.busy));
 
 /** The conversations without a current transcript (none yet, or one held from before the last snapshot). */
-export function threadsNeedingPages(state: Pick<AppState, "bots" | "groups">): string[] {
-  return [...state.bots, ...state.groups].filter(needsPage).map((owner) => owner.threadId).sort();
+export function threadsNeedingPages(state: Pick<AppState, "bots">): string[] {
+  return state.bots.filter(needsPage).map((owner) => owner.threadId).sort();
 }
 
 /** `threadIds` with the unread ones first (the chats a person opens next), then the most recently active, by their
  * newest task stamp or message. */
-export function recentFirst(state: Pick<AppState, "bots" | "groups">, threadIds: readonly string[]): string[] {
+export function recentFirst(state: Pick<AppState, "bots">, threadIds: readonly string[]): string[] {
   const at = new Map<string, number>();
   const unread = new Set<string>();
   const note = (threadId: string, stamp = 0) => at.set(threadId, Math.max(at.get(threadId) ?? 0, stamp));
-  for (const owner of [...state.bots, ...state.groups]) {
+  for (const owner of state.bots) {
     note(owner.threadId, owner.messages.at(-1)?.at ?? owner.previewMessages?.at(-1)?.at);
-    if (owner.unread && !owner.tasks?.some((task) => "unread" in task && task.unread)) unread.add(owner.threadId);
+    if (owner.unread && !owner.tasks?.some((task) => task.unread)) unread.add(owner.threadId);
     for (const task of owner.tasks ?? []) {
       note(task.threadId, task.updatedAt);
       if ("unread" in task && task.unread) unread.add(task.threadId);
@@ -127,7 +126,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     return () => { stopped = true; clearTimeout(retry); };
   }, [read, dispatch]);
 
-  const selected = state.bots.find((bot) => bot.id === state.selectedId) ?? state.groups.find((group) => group.id === state.selectedId);
+  const selected = state.bots.find((bot) => bot.id === state.selectedId);
   const threadId = selected?.threadId;
   const missing = !selected?.deviceOffline && needsPage(selected);
   useEffect(() => {
@@ -203,14 +202,14 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     const inFlight = [...reads.current.keys()].some((key) => key === `${startedEpoch}:${threadId}` ||
       (key.startsWith(`${startedEpoch}:bulk:`) && key.slice(`${startedEpoch}:bulk:`.length).split(",").includes(threadId)));
     if (inFlight) return;
-    const owner = [...now.bots, ...now.groups].find((candidate) => candidate.threadId === threadId);
+    const owner = now.bots.find((candidate) => candidate.threadId === threadId);
     const settled = () => { prefetching.current -= 1; };
     if (owner) {
       const pending = needsPage(owner) ? read(threadId) : null;
       if (pending) { prefetching.current += 1; void pending.catch(() => {}).finally(settled); }
       return;
     }
-    // only a bot's other conversations open from the cache (switchTask); a room's open through their own read
+    // only a bot's other conversations open from the cache (switchTask)
     if (!cache || cache.current(threadId) || !now.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId)) || turnRunning(now, threadId)) return;
     const key = `${startedEpoch}:${threadId}`;
     const entryAtStart = cache.get(threadId);

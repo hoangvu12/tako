@@ -57,10 +57,6 @@ describe("what a duplicated routine is created with", () => {
     expect(duplicateRoutineInput({ ...source, deliver: "brief" }).deliver).toBe("brief");
   });
 
-  it("keeps a room goal in its room", () => {
-    expect(duplicateRoutineInput({ ...source, target: "room-goal", groupId: "group-1" })).not.toHaveProperty("groupId");
-  });
-
   it("keeps every kind of schedule as it is", () => {
     const schedules: Routine["schedule"][] = [
       { type: "once", at: now + 60_000 },

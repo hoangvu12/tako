@@ -74,7 +74,7 @@ export const ENGINE_SETTINGS_FILES: ReadonlySet<string> = new Set(["config.toml"
 /** Wraps spawns for one setup (the server's, or a self-check fixture's). */
 export class BoxRunner {
   private readonly options: RunnerOptions;
-  /** Paths a conversation's turns may write besides the bot's own folder (a member's or a room's memory layer on a Team Cloud). */
+  /** Paths a conversation's turns may write besides the bot's own folder (a member's memory layer on a Team Cloud). */
   private readonly lent = new Map<string, readonly string[]>();
   private readonly lentReadOnly = new Map<string, readonly string[]>();
 

@@ -15,11 +15,10 @@ turns, and checks the prompt and model delivered to the provider boundary:
 - `/setup Help me track garden watering` explicitly enables coaching; the next
   ordinary request disables it, even if no profile card was confirmed.
 - A pinned thread's model change with `updateBotDefault: true` updates that
-  thread and the bot default used by groups and future threads. It does not
+  thread and the bot default used by future threads. It does not
   change a selected sibling, other saved model choices, or approval levels.
-- Without that flag, only the selected thread changes. Group dispatch still
-  uses the bot default. Busy group changes and invalid requests are rejected.
-- Direct and room prompts carry the same saved identity and standing rules,
+- Without that flag, only the selected thread changes. Invalid requests are rejected.
+- Prompts carry the same saved identity and standing rules,
   plus explicit current/shared/sibling file locations. Old files are retained;
   working-directory pins and concurrent-thread isolation do not change.
 
@@ -30,7 +29,7 @@ scope buttons in the real model picker, saves a screenshot, changes models,
 checks server persistence, and sends a message through the composer.
 
 The header starts at **Only this thread**; **Thread + bot default** explicitly
-includes group turns and future threads. The desktop model-switch recipe uses
+includes future threads. The desktop model-switch recipe uses
 the real picker and private approval channel against offline providers. It
 checks Cancel, the 390px confirmation layout, switching a Custom Codex thread
 to Claude with Ask in one confirmed operation, then updating a mismatched bot
@@ -113,5 +112,4 @@ An arithmetic control using the old automatic-setup block also answered `42`.
 This does **not** reproduce every reported refusal, establish malicious intent,
 or prove every provider behaves identically. The verified regression is the
 unrequested coaching sent by dusk bot; live results confirm ordinary work, explicit
-setup and cross-folder reading on the tested Claude model. Group model routing
-and UI persistence use the offline provider. No real bots or files were moved.
+setup and cross-folder reading on the tested Claude model. UI persistence uses the offline provider. No real bots or files were moved.

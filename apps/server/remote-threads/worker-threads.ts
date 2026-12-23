@@ -94,7 +94,7 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     if (record) return { deviceId: record.parentDeviceId, botId: record.parent.botId, threadId: record.parent.threadId };
     const thread = owned(threadId);
     const opener = thread?.task.openedBy;
-    return opener?.threadId && !opener.roomLane && opener.botId === thread!.bot.id ? { botId: opener.botId, threadId: opener.threadId } : undefined;
+    return opener?.threadId && opener.botId === thread!.bot.id ? { botId: opener.botId, threadId: opener.threadId } : undefined;
   }
 
   const startedHere = (ancestor: Ancestor): Ancestor | undefined => {

@@ -4,14 +4,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { mcpServerNameError, MAX_MCP_SERVERS, parseStoredMcpServer } from "./mcp-registry.ts";
 import {
   AGENT_PARTS, agentReleaseValues, connectionLocalValue, connectionReleaseValue, pair, pairs, playbookValues,
-  ROOM_PARTS, roomReleaseValues, ROUTINE_PARTS, routineReleaseValues, scheduleValue, sha256Hex, TEAM_PARTS,
+  ROUTINE_PARTS, routineReleaseValues, scheduleValue, sha256Hex, TEAM_PARTS,
   type AgentPart, type PartPair, type TeamPart,
 } from "./package-parts.ts";
 import type { PresetRegistry } from "./presets.ts";
 import { startFocused } from "./skill-choices.ts";
 import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
 import type { SkillListing, SkillPackageStamp } from "./skills.ts";
-import type { BotRecord, GroupRecord, InstalledPackageMetadata, Store } from "./store.ts";
+import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
 import { chiefTaken } from "../../packages/shared/bot-owner.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
@@ -60,7 +60,7 @@ export interface PackageImportDeps {
     persist(next: Record<string, unknown>): void;
   };
   images: { save(bytes: Uint8Array, mime: string): string };
-  broadcast?: (event: { kind: "bot"; bot: BotRecord } | { kind: "group"; group: GroupRecord }) => void;
+  broadcast?: (event: { kind: "bot"; bot: BotRecord }) => void;
   defaultSelection: () => ModelSelection;
   presets?: PresetRegistry;
 }
@@ -80,7 +80,6 @@ export interface PackageImportOptions {
   trust: PackageTrust;
   mode: "add" | "project";
   cwd?: string | null;
-  room?: string;
   /** Who may see the new bots: the admin's choice, never the file's. */
   visibility?: BotVisibility;
   org?: OrgImportContext;
@@ -91,7 +90,6 @@ export interface OrgInstallIndex {
   section: string;
   team: { parts: Partial<Record<TeamPart, PartPair>> };
   bots: Record<string, string>;
-  rooms: Record<string, string>;
   routines: Record<string, string>;
   connections: Record<string, { name: string; r: string; w: string }>;
 }
@@ -103,8 +101,6 @@ export interface PackageImportResult {
   name: string;
   section: string;
   bots: BotRecord[];
-  groups: GroupRecord[];
-  group?: GroupRecord;
   routines: Routine[];
   offeredSkills: string[];
   connections: Array<{ key: string; name: string; label: string }>;
@@ -178,19 +174,18 @@ export function importPackageDocument(
     if (!deps.skills.installOrg || !deps.routines.stampInstalledPackage) {
       throw new PackageImportError("invalid_package", "This installation cannot add packages from an organization.");
     }
-    if (deps.store.bots.some((bot) => bot.installedPackage?.installId === org.installId && !bot.installedPackage.presetKey) ||
-        deps.store.groups.some((group) => group.installedPackage?.installId === org.installId)) {
+    if (deps.store.bots.some((bot) => bot.installedPackage?.installId === org.installId && !bot.installedPackage.presetKey)) {
       return { alreadyAdded: true, installId: org.installId };
     }
     if (library) {
       const registered = deps.presets?.register(document, { source: "org", installId: org.installId, org });
       return {
-        alreadyAdded: false, installId: org.installId, name: pkg.name, section: "", bots: [], groups: [], routines: [],
+        alreadyAdded: false, installId: org.installId, name: pkg.name, section: "", bots: [], routines: [],
         offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
         skipped: registered?.skipped ?? (pkg.presets ?? []).map((preset) => ({ part: `presets[${preset.key}]`, reason: "presets_not_supported_yet" as const })),
         brief: false, notes: 0,
         ...(registered ? { presets: [...registered.added, ...registered.existing] } : {}),
-        org: { kind: "library", section: "", team: { parts: {} }, bots: {}, rooms: {}, routines: {}, connections: {} },
+        org: { kind: "library", section: "", team: { parts: {} }, bots: {}, routines: {}, connections: {} },
       };
     }
   }
@@ -208,7 +203,7 @@ function importLibraryFile(document: PackageDocument, presets: PresetRegistry): 
   const installId = randomUUID();
   const registered = presets.register(document, { source: "file", installId });
   return {
-    alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], groups: [], routines: [],
+    alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], routines: [],
     offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
     skipped: registered.skipped, brief: false, notes: 0, presets: [...registered.added, ...registered.existing],
   };
@@ -233,21 +228,19 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     ? pkg.agents.map((agent) => ({ member: memberFromAgent(agent), agent }))
     : (source as { manifest: ParsedTeamManifest }).manifest.team.members.map((member) => ({ member, agent: undefined }));
   const importedBots: BotRecord[] = [];
-  const createdGroups: GroupRecord[] = [];
   const createdRoutines: Routine[] = [];
   const createdServers: string[] = [];
   const createdPresets: string[] = [];
   const skipped: ImportSkip[] = [];
-  const orgIndex: OrgInstallIndex = { kind: "team", section: "", team: { parts: {} }, bots: {}, rooms: {}, routines: {}, connections: {} };
+  const orgIndex: OrgInstallIndex = { kind: "team", section: "", team: { parts: {} }, bots: {}, routines: {}, connections: {} };
   const takenNames = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const botIds = new Map<string, string>();
-  let group: GroupRecord | undefined;
   let section: string | undefined;
   let notes = 0;
   try {
     const selection = deps.defaultSelection();
     const existingSections = new Set(
-      [...store.sections, ...store.bots.map((bot) => bot.section), ...store.groups.map((candidate) => candidate.section)]
+      [...store.sections, ...store.bots.map((bot) => bot.section)]
         .filter((value): value is string => Boolean(value?.trim()))
         .map((value) => value.trim().toLowerCase()),
     );
@@ -380,29 +373,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       }
     }
 
-    for (const room of pkg?.rooms ?? []) {
-      const ids = room.members.map((key) => botIds.get(key)!);
-      for (const id of ids) store.patchBot(id, { teamBot: true });
-      let created = store.createGroup(room.name, ids, false, section);
-      createdGroups.push(created);
-      created = store.patchGroup(created.id, {
-        bulletin: room.bulletin ?? "",
-        setupCompletedAt: Date.now(),
-      }) ?? created;
-      if (org) {
-        const local = {
-          name: created.name,
-          bulletin: created.bulletin ?? "",
-          members: [...created.memberIds].sort(),
-          defaultResponder: created.defaultResponder,
-        };
-        created = store.patchGroup(created.id, {
-          installedPackage: { installId: org.installId, key: room.key, memberKeys: [...room.members].sort(), parts: pairs(ROOM_PARTS, roomReleaseValues(room), local) },
-        }) ?? created;
-        orgIndex.rooms[room.key] = created.id;
-      }
-    }
-
     for (const routine of pkg?.routines ?? []) {
       // Routines always arrive paused.
       let timeoutMinutes = routine.timeoutMinutes;
@@ -414,7 +384,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         name: routine.name,
         prompt: routine.prompt,
         botId: botIds.get(routine.agent)!,
-        ...(routine.room !== undefined ? { target: "room-goal" as const } : {}),
         runOn: routine.runOn,
         enabled: false,
         schedule: routine.schedule,
@@ -422,7 +391,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         ...(timeoutMinutes === undefined ? {} : { timeoutMinutes }),
         ...(routine.catchUpMinutes === undefined ? {} : { catchUpMinutes: routine.catchUpMinutes }),
         ...(routine.overlap ? { overlap: routine.overlap } : {}),
-        ...(routine.continuity && routine.room === undefined ? { continuity: true } : {}),
+        ...(routine.continuity ? { continuity: true } : {}),
         ...(routine.runOnStartup ? { runOnStartup: true } : {}),
       };
       const created = deps.routines.create(input);
@@ -432,7 +401,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
           name: created.name,
           prompt: created.prompt,
           schedule: scheduleValue(created),
-          target: { botId: created.botId, groupId: created.groupId ?? null },
+          target: { botId: created.botId, groupId: null },
         };
         deps.routines.stampInstalledPackage!(created.id, { installId: org.installId, key: routine.key, parts: pairs(ROUTINE_PARTS, routineReleaseValues(routine), local) });
         orgIndex.routines[routine.key] = created.id;
@@ -458,20 +427,11 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       presets = [...registered.added, ...registered.existing];
     } else for (const preset of pkg?.presets ?? []) skipped.push({ part: `presets[${preset.key}]`, reason: "presets_not_supported_yet" });
 
-    if (!pkg && options.mode === "project" && importedBots.length > 0) {
-      const roomName = options.room?.trim() || name;
-      for (const bot of importedBots) store.patchBot(bot.id, { teamBot: true });
-      group = store.createGroup(roomName, importedBots.map((bot) => bot.id), false, section);
-      createdGroups.push(group);
-      if (options.cwd) {
-        group = store.patchGroup(group.id, { cwd: options.cwd }) ?? group;
-      }
-    }
+    if (!pkg && options.mode === "project" && options.cwd) for (const bot of importedBots) store.patchBot(bot.id, { cwd: options.cwd });
 
     const referenced = new Set((pkg?.agents ?? []).flatMap((agent) => agent.skills ?? []));
     const bots = importedBots.map((bot) => store.bot(bot.id)!);
     for (const bot of bots) deps.broadcast?.({ kind: "bot", bot });
-    if (group) deps.broadcast?.({ kind: "group", group });
     return {
       alreadyAdded: false,
       ...(installId ? { installId } : {}),
@@ -479,8 +439,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       name,
       section,
       bots,
-      groups: createdGroups.map((created) => store.group(created.id) ?? created),
-      ...(group ? { group } : {}),
       routines: createdRoutines,
       offeredSkills: (pkg?.skills?.entries ?? []).filter((skill) => !referenced.has(skill.name)).map((skill) => skill.name),
       connections,
@@ -491,7 +449,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     };
   } catch (error) {
     for (const routine of createdRoutines) deps.routines.remove(routine.id);
-    for (const created of createdGroups) store.deleteGroup(created.id);
     for (const bot of importedBots) store.deleteBot(bot.id);
     deps.presets?.remove(createdPresets);
     if (createdServers.length) {

@@ -7,7 +7,7 @@ function sidebar(): HTMLElement {
   root.innerHTML = `
     <div data-sidebar-bot-row="nova" role="button"></div>
     <div data-sidebar-bot-row='bot "quoted"' role="button"></div>
-    <div data-sidebar-group-row="room-1" role="button"></div>`;
+    <div data-sidebar-bot-row="scout" role="button"></div>`;
   document.body.append(root);
   return root;
 }
@@ -27,12 +27,11 @@ describe("revealSidebarRow", () => {
     expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
   });
 
-  it("finds an open group chat and an id that needs escaping", () => {
+  it("finds an id that needs escaping", () => {
     const root = sidebar();
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-    expect(revealSidebarRow(root, "room-1")).toBe(true);
     expect(revealSidebarRow(root, 'bot "quoted"')).toBe(true);
-    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(scroll).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing with no open chat or a row that is not drawn", () => {
@@ -53,7 +52,7 @@ describe("openRowRevealer", () => {
     reveal(root, "nova");
     reveal(root, "nova");
     expect(scroll).toHaveBeenCalledTimes(1);
-    reveal(root, "room-1");
+    reveal(root, "scout");
     expect(scroll).toHaveBeenCalledTimes(2);
     reveal(root, null);
     reveal(root, "nova");

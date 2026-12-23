@@ -46,8 +46,8 @@ describe("memory_update", () => {
   });
 
   it("lets only a direct conversation add to the shared profile, and each assistant forget only its own lines", () => {
-    const room = { ...direct, profileWrites: false };
-    expect(memoryUpdate(room, { action: "write", type: "user_profile", fact: "Lives in Lisbon" })).toMatchObject({ ok: false });
+    const automated = { ...direct, profileWrites: false };
+    expect(memoryUpdate(automated, { action: "write", type: "user_profile", fact: "Lives in Lisbon" })).toMatchObject({ ok: false });
     expect(memoryUpdate(quill, { action: "write", type: "user_profile", fact: "Lives in Lisbon" })).toMatchObject({ ok: true, status: "saved" });
     expect(memoryRecall(direct, { query: "Lisbon" }).text).toContain("saved by Quill] Lives in Lisbon");
     expect(memoryUpdate(direct, { action: "forget", type: "user_profile", fact: "Lives in Lisbon" })).toMatchObject({ ok: false, error: expect.stringContaining("Quill saved that line") });

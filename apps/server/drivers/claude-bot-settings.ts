@@ -1,5 +1,5 @@
 // A bot's own Claude Code settings (`.claude/settings.json` in its working folder, else in its own folder) for a turn
-// that runs in another folder: a thread's own folder, a room's, or one chosen for the thread.
+// that runs in another folder: a thread's own folder, or one chosen for the thread.
 import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 

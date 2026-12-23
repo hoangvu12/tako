@@ -530,9 +530,9 @@ describe("Qwen / Hermes ACP turns", () => {
   });
 });
 
-describe("room turns must pass the picker model", () => {
-  it("Qwen without a model never injects: the room used to do this", async () => {
-    const home = scratchHome("dusk-qwen-noroom-");
+describe("a turn without a model", () => {
+  it("Qwen never injects", async () => {
+    const home = scratchHome("dusk-qwen-nomodel-");
     const dump = join(home, "env.json");
     const instance = await QwenAgentDriver.create({
       instanceId: "qwen",
@@ -553,8 +553,8 @@ describe("room turns must pass the picker model", () => {
     }
   });
 
-  it("Hermes without a model never session/set_model, that is the OpenRouter 401", async () => {
-    const home = scratchHome("dusk-hermes-noroom-");
+  it("Hermes never session/set_model, that is the OpenRouter 401", async () => {
+    const home = scratchHome("dusk-hermes-nomodel-");
     mkdirSync(join(home, ".hermes"), { recursive: true });
     const dump = join(home, "env.json");
     const instance = await HermesAgentDriver.create({

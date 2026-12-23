@@ -5,7 +5,6 @@ import { Icon } from "./Icon";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useReactor } from "@/lib/cloud-guest";
 import { cn } from "@/lib/cn";
-import { useOtherDevice } from "@/lib/other-device";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { api, type Bot, type Message } from "@/state/store";
@@ -162,11 +161,6 @@ export function ReactAction({ threadId, message }: { threadId: string; message: 
       )}
     </div>
   );
-}
-
-export function useCanReact(): boolean {
-  const offline = useOtherDevice()?.offline;
-  return !offline;
 }
 
 /** `float`: grok's tapbacks, white pills riding the bubble's top corner instead of a row under it. */

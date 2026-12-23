@@ -84,8 +84,7 @@ Use only mapped, tested commands:
 - [Phone web app installation and safe areas](phone-web-app.md)
 - [Phone sync: launch, two clients and notifications](mobile-sync.md)
 - [Welcome flow](onboarding.md)
-- [Channels](channels.md)
-- [In-chat team coordination](room-coordination.md)
+- [In-chat team coordination](bot-coordination.md)
 - [Engines and Doctor](engines.md)
 - [Cline engine and native loopback qualification](cline.md)
 - [Claude coordination and turn-scoped tools](claude-tool-lifecycle.md)
@@ -285,7 +284,7 @@ flow, credential rotation, account ownership, and native Responses routing.
 The [mention fixture](mentions.md) checks candidate selection, composer highlighting,
 sent mentions, multiline scrolling and responsive wrapping in real chat views.
 
-The [Group and Goal Local VM recipe](group-local-vm.md) checks per-speaker
+The [Local VM routing recipe](local-vm-routing.md) checks per-bot
 desktop routing, cancellation, and computer authority cleanup.
 
 ## Evidence

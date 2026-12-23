@@ -31,15 +31,6 @@ const validPackage: any = {
       },
     ],
     chiefOfStaff: "lead",
-    rooms: [
-      {
-        key: "desk",
-        name: "Research Desk",
-        members: ["lead"],
-        bulletin: "Cite sources.",
-        defaultResponder: { kind: "agent", agent: "lead" },
-      },
-    ],
     playbooks: [
       {
         key: "source-check",
@@ -127,7 +118,6 @@ describe("bot packages", () => {
   });
   it("parses the complete portable structure and strips authority fields", () => {
     const parsed = parseBotPackage(validPackage);
-    expect(parsed.package.rooms![0]?.defaultResponder).toEqual({ kind: "agent", agent: "lead" });
     expect(parsed.package.agents[0]).not.toHaveProperty("approvalMode");
     expect(parsed.package.agents[0]).not.toHaveProperty("autoApprove");
     expect(memberFromAgent(parsed.package.agents[0]!)).toEqual({
@@ -281,7 +271,7 @@ describe("bot packages", () => {
   });
 
 
-  it("rejects dangling agent, room, playbook, chief, and routine references", () => {
+  it("rejects dangling agent, playbook, chief, and routine references", () => {
     expect(() => parseBotPackage({
       ...validPackage,
       package: { ...validPackage.package, chiefOfStaff: "missing" },

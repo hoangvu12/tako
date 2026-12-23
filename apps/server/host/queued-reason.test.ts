@@ -7,7 +7,7 @@ const node = (over: Partial<HandoffView> = {}) => ({ id: "h-1", rootId: "h-0", p
 const busy = [{ threadId: "t-a", title: "Weekly report" }, { threadId: "t-b", title: "Fix login" }];
 const reason = (over: Partial<QueuedReasonDeps> = {}) => createQueuedReason({
   botName: () => "Ops", waitsForComputer: () => false, threadBusy: () => false,
-  slots: () => ({ busy, limit: 2 }), groupTurn: () => false, behindPerson: () => undefined, ...over,
+  slots: () => ({ busy, limit: 2 }), behindPerson: () => undefined, ...over,
 });
 const full = "waiting for a free thread slot: Ops is already running 2 of 2 threads at once";
 
@@ -24,14 +24,12 @@ describe("why a queued handoff has not started", () => {
       .toBe('waiting for a free slot: that teammate is waiting on the person\'s answer in its thread "Pick a date"; tell the person to open it');
   });
 
-  it("says when it waits for a computer, an earlier turn in its thread, or a room turn", () => {
+  it("says when it waits for a computer, or an earlier turn in its thread", () => {
     expect(reason({ waitsForComputer: () => true })(node())).toBe("waiting for the computer it needs, which another turn is using");
     expect(reason({ threadBusy: (_bot, threadId) => threadId === "t-new" })(node())).toBe("waiting for an earlier turn in that thread to finish");
-    expect(reason({ slots: () => ({ busy: [], limit: 2 }), groupTurn: () => true })(node())).toBe("waiting for Ops to finish its turn in a room");
   });
 
-  it("falls back to the plain line when nothing explains it, and for a room's handoff", () => {
+  it("falls back to the plain line when nothing explains it", () => {
     expect(reason({ slots: () => ({ busy: [], limit: 2 }) })(node())).toBe("waiting for that teammate to be free");
-    expect(reason()(node({ groupId: "room-1" }))).toBe("waiting for that teammate to be free");
   });
 });

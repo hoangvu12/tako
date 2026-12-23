@@ -61,10 +61,8 @@ describe("which turns act for a Cloud home's owner (review: guests, webhooks)", 
     expect(mayLend(turn({ thread: [card({ kind: "session", name: "Guest", person: GUEST }), said("m1", OWNER)] }))).toBe(false);
   });
   it("a conversation someone else opened, or one that holds a report of someone else's routine, is not the owner's (review: titles, reports)", () => {
-    expect(ownerTurnRefusal(turn({ starters: [GUEST] }))).toBe("someone-else");
-    expect(ownerTurnRefusal(turn({ starters: [OWNER, GUEST] }))).toBe("someone-else");
-    expect(ownerTurnRefusal(turn({ starters: [OWNER, undefined] }))).toBeNull();
-    expect(ownerTurnRefusal(turn({ starters: [undefined] }))).toBeNull();
+    expect(ownerTurnRefusal(turn({ starter: GUEST }))).toBe("someone-else");
+    expect(ownerTurnRefusal(turn({ starter: OWNER }))).toBeNull();
     expect(ownerTurnRefusal(turn({ reportsFromOthers: true }))).toBe("someone-else");
     expect(ownerTurnRefusal(turn({ reportsFromOthers: false }))).toBeNull();
   });

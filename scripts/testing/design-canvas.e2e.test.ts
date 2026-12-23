@@ -217,6 +217,21 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await expect.poll(zoom).toBeLessThan(first.zoom * 0.95);
   }, 120_000);
 
+  it("leaves out the names of Screens too small for one, except the one the keyboard is on", async () => {
+    await app.load();
+    await open();
+    const names = () => app.evaluate(`[...document.querySelectorAll("[data-canvas-screen]")].filter((name) => getComputedStyle(name).opacity === "1").map((name) => name.dataset.canvasScreen)`);
+    expect(await names()).toEqual(["today", "trip", "packing"]);
+    const surface = await app.box(SURFACE);
+    for (let turns = 0; turns < 12; turns++) await app.wheel({ x: surface.x + surface.width / 2, y: surface.y + surface.height / 2 }, { y: 1000 }, true);
+    await expect.poll(names).toEqual([]);
+    await app.evaluate(`document.querySelector('${SURFACE}').focus()`);
+    await app.press("Tab");
+    await expect.poll(names).toEqual(["today"]);
+    await app.press("Enter");
+    await expect.poll(names).toEqual(["today", "trip", "packing"]);
+  }, 120_000);
+
   it("says that a Design is gone, and offers another try when it can't be read", async () => {
     await app.load();
     app.unreadable = true;

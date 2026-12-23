@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { OUTSIDE, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
 import { personKey } from "../person-key.ts";
-import { createActingPeople, HandedPeople, onlyTheirs, privateHandBack, withPerson, type ActingLine, type DirectRequest, type RoomRun } from "./acting-person.ts";
+import { createActingPeople, HandedPeople, onlyTheirs, privateHandBack, withPerson, type ActingLine, type DirectRequest } from "./acting-person.ts";
 
 const ADA = personKey({ id: "", email: "ada@acme.test" });
 const BEN = personKey({ id: "", email: "ben@acme.test" });
@@ -15,13 +15,12 @@ const botLine = (id: string, at: number): ActingLine => ({ id, at, role: "bot" }
 const ask = (id: string, at: number): ActingLine => ({ id, at, role: "user", peerAsk: { botId: "chief" } });
 const userOrigin = (person?: string): WorkOrigin => ({ kind: "user", request: "File the notes in Notion", ...(person ? { person } : {}) });
 
-function world(options: { threads?: Record<string, ActingLine[]>; rooms?: string[]; direct?: Record<string, DirectRequest>; runs?: Record<string, RoomRun> } = {}) {
+function world(options: { threads?: Record<string, ActingLine[]>; direct?: Record<string, DirectRequest> } = {}) {
   const dir = mkdtempSync(join(homedir(), "dusk-acting-person-"));
   const handed = new HandedPeople(join(dir, "handed-people.json"));
   const people = createActingPeople({
-    store: { groupByThread: (threadId) => (options.rooms ?? []).includes(threadId) || undefined, messagesFor: (threadId) => options.threads?.[threadId] ?? [] },
+    store: { messagesFor: (threadId) => options.threads?.[threadId] ?? [] },
     direct: (threadId) => options.direct?.[threadId],
-    roomRun: (generation) => options.runs?.[generation],
     handed,
   });
   return { people, handed, dir };
@@ -61,43 +60,15 @@ describe("a turn started by a person's own line acts for them", () => {
   });
 });
 
-describe("a room run acts for the person whose room line began it", () => {
-  const room = { rooms: ["room"] };
-  it("for the run's own turn generations, and never once the run is stopped", () => {
-    const thread = [said("m0", 5, BEN), said("m1", 10, ADA)];
-    expect(world({ ...room, threads: { room: thread }, runs: { g1: { requestMessageId: "m1", cancelled: false } } }).people.requester("room", "g1")).toBe(ADA);
-    expect(world({ ...room, threads: { room: thread }, runs: { g1: { requestMessageId: "m1", cancelled: false } } }).people.requester("room", "g2")).toBeNull();
-    expect(world({ ...room, threads: { room: thread }, runs: { g1: { requestMessageId: "m1", cancelled: false } } }).people.requester("room"), "a room needs its turn generation").toBeNull();
-    expect(world({ ...room, threads: { room: thread }, runs: { g1: { requestMessageId: "m1", cancelled: true } } }).people.requester("room", "g1")).toBeNull();
-    expect(world({ ...room, threads: { room: [...thread, said("m2", 20, BEN)] }, runs: { g1: { requestMessageId: "m2", cancelled: false } } }).people.requester("room", "g1"), "Ben's own room line is Ben's").toBe(BEN);
-    expect(world({ ...room, threads: { room: thread }, runs: { g1: { requestMessageId: "m0", cancelled: false } } }).people.requester("room", "g1"), "Ada wrote in the room after Ben's line began his run").toBeNull();
-  });
-
-  it("joins queued lines only when every one is theirs", () => {
-    const own = [said("q1", 10, ADA, { queueId: "a" }), said("q2", 11, ADA, { queueId: "b" })];
-    const mixed = [said("q1", 10, BEN, { queueId: "a" }), said("q2", 11, ADA, { queueId: "b" })];
-    const run: RoomRun = { requestMessageId: "q2", cancelled: false, queuedQueueIds: ["a", "b"] };
-    expect(world({ ...room, threads: { room: own }, runs: { g1: run } }).people.requester("room", "g1")).toBe(ADA);
-    expect(world({ ...room, threads: { room: mixed }, runs: { g1: run } }).people.requester("room", "g1"), "Ben's queued line ran in the same turn").toBeNull();
-  });
-
-  it("acts for the person handed-on work was handed on for, until someone else writes in the room", () => {
-    const run: RoomRun = { cancelled: false, handedFor: { person: ADA, since: 20 } };
-    expect(world({ ...room, threads: { room: [said("m0", 5, BEN), ask("a1", 20)] }, runs: { g1: run } }).people.requester("room", "g1")).toBe(ADA);
-    expect(world({ ...room, threads: { room: [ask("a1", 20), said("m2", 21, BEN)] }, runs: { g1: run } }).people.requester("room", "g1")).toBeNull();
-    expect(world({ ...room, threads: { room: [] }, runs: { g1: { cancelled: false } } }).people.requester("room", "g1"), "a room run nobody started").toBeNull();
-  });
-});
-
 describe("work handed on acts for whoever the turn that handed it on acted for", () => {
   it("records it once as the work is handed on, and the receiving turn acts for them", () => {
-    const { people } = world({ threads: { ada: [said("m1", 10, ADA)] }, direct: { ada: request("root-1", { messageId: "m1" }) } });
+    const { people, handed } = world({ threads: { ada: [said("m1", 10, ADA)] }, direct: { ada: request("root-1", { messageId: "m1" }) } });
     people.handOn({ threadId: "ada", generation: "root-1" }, { id: "node-1", rootId: "root-1" });
     expect(people.handedOrigin(userOrigin(), "node-1")).toEqual(userOrigin(ADA));
     expect(people.handedOrigin(userOrigin(BEN), "root-1"), "the turn that handed it on is kept too, for a restart").toEqual(userOrigin(ADA));
     expect(people.handedOrigin(OUTSIDE, "node-1"), "outside work never carries a person").toEqual(OUTSIDE);
     expect(people.handedOrigin(userOrigin(BEN), "node-unknown"), "work nobody recorded acts for nobody").toEqual(userOrigin());
-    expect(people.handedRun("node-1")).toEqual({ person: ADA, since: expect.any(Number) });
+    expect(handed.get("node-1")).toEqual({ person: ADA, at: expect.any(Number) });
   });
 
   it("a delegated turn acts for its person only while nobody else has written in its conversation", () => {
@@ -109,7 +80,7 @@ describe("work handed on acts for whoever the turn that handed it on acted for",
   });
 
   it("never lets Ben's chain hand on Ada: each piece of work keeps the person of the turn that handed it on", () => {
-    const { people } = world({
+    const { people, handed } = world({
       threads: { ada: [said("m1", 10, ADA)], ben: [said("m2", 11, BEN)], routine: [said("r1", 12, undefined)] },
       direct: { ada: request("ga", { messageId: "m1" }), ben: request("gb", { messageId: "m2" }), routine: request("gr", { messageId: "r1", automation: "schedule" }) },
     });
@@ -117,9 +88,9 @@ describe("work handed on acts for whoever the turn that handed it on acted for",
     people.handOn({ threadId: "ben", generation: "gb" }, { id: "from-ben", rootId: "gb" });
     people.handOn({ threadId: "routine", generation: "gr" }, { id: "from-routine", rootId: "gr" });
     people.handOn({ threadId: "ben", generation: "gb" }, { id: "from-ada", rootId: "ga" });
-    expect(people.handedRun("from-ada")?.person, "recorded once: a later hand-on of the same work changes nothing").toBe(ADA);
-    expect(people.handedRun("from-ben")?.person).toBe(BEN);
-    expect(people.handedRun("from-routine"), "a routine's work acts for nobody").toBeUndefined();
+    expect(handed.get("from-ada")?.person, "recorded once: a later hand-on of the same work changes nothing").toBe(ADA);
+    expect(handed.get("from-ben")?.person).toBe(BEN);
+    expect(handed.get("from-routine"), "a routine's work acts for nobody").toBeUndefined();
   });
 });
 

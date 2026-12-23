@@ -21,7 +21,6 @@ const CALLS: Record<string, Json> = {
   list_triggers: { trigger_id: "t-1", include_address: true },
   create_trigger: { when: "webhook", name: "Leads", instructions: "Draft a reply.", webhook_event_types: ["lead"] },
   manage_trigger: { trigger_id: "t-1", action: "update", changes: { name: "Morning news", continuity: true } },
-  create_room: { name: "Launch", member_bot_ids: ["bot-a"], bulletin: "Ship it." },
   session_read: { thread_id: "thread-old", message_id: "message-old" },
   update_widget: { widget_id: "m7", widget: WIDGET_SAMPLES.buildStatus },
   update_html: { app_id: "m9", html: "<p>v2</p>" },
@@ -87,9 +86,8 @@ describe("the agents tools' aliases", () => {
     const call = (env: Record<string, string>, name: string) => agentsMcp({ ...EVERYTHING, DUSK_HARNESS_URL: "http://127.0.0.1:9", ...env })(
       { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: CALLS[name] } } as Json,
     );
-    expect(await call({ DUSK_CHIEF_OF_STAFF: "0" }, "create_room")).toMatchObject({ error: { code: -32602, message: "Unknown tool: create_room" } });
-    expect(await call({ DUSK_X_RESEARCH: "0" }, "x_profile")).toMatchObject({ error: { message: "Unknown tool: x_profile" } });
-    const reached = await call({}, "create_room") as { result?: { isError: boolean } };
+    expect(await call({ DUSK_X_RESEARCH: "0" }, "x_profile")).toMatchObject({ error: { code: -32602, message: "Unknown tool: x_profile" } });
+    const reached = await call({}, "x_profile") as { result?: { isError: boolean } };
     expect(reached.result?.isError).toBe(true);
   });
 });
@@ -97,10 +95,10 @@ describe("the agents tools' aliases", () => {
 describe("the agents action tools", () => {
   // How far a remembered "always allow" for a tool reaches: an engine may remember one by the tool's name alone.
   const READ = 0, CHANGE = 1, DELETE = 2;
-  /** Each member as a tool of its own: its most far-reaching call. Moving members between rooms deletes nothing. */
+  /** Each member as a tool of its own: its most far-reaching call. */
   const MEMBER_REACH: Record<string, number> = {
     list_triggers: READ, create_trigger: CHANGE, manage_trigger: DELETE,
-    manage_room: CHANGE, create_room: CHANGE, session_search: READ, session_read: READ,
+    session_search: READ, session_read: READ,
     show_widget: CHANGE, update_widget: CHANGE, show_html: CHANGE, update_html: CHANGE,
     x_search: READ, x_user_posts: READ, x_post: READ, x_profile: READ,
   };
@@ -109,7 +107,6 @@ describe("the agents action tools", () => {
     trigger_info: { list: READ, usage: READ },
     trigger: { create: CHANGE, update: CHANGE, pause: CHANGE, resume: CHANGE, run_now: CHANGE, note: CHANGE, fail: CHANGE, again: CHANGE },
     delete_trigger: { delete: DELETE },
-    manage_room: { create: CHANGE, add_members: CHANGE, remove_members: CHANGE, set_members: CHANGE, rename: CHANGE, set_bulletin: CHANGE, set_description: CHANGE, move_section: CHANGE, new_thread: CHANGE },
     session_search: { search: READ, read: READ },
     show_widget: { show: CHANGE, update: CHANGE },
     show_html: { show: CHANGE, update: CHANGE },
@@ -157,10 +154,6 @@ describe("a tool selection over the agents action tools", () => {
     expect(allowsTool(onlyCreate, tool("trigger"), { action: "create" })).toBe(true);
     expect(allowsTool(onlyCreate, tool("trigger"), { action: "delete" })).toBe(false);
     expect(allowsTool(onlyCreate, tool("trigger_info"))).toBe(false);
-    const noRoomChanges = { deny: ["mcp:agents:manage_room"] };
-    expect(allowsTool(noRoomChanges, tool("manage_room"), { action: "create", name: "A" })).toBe(true);
-    expect(allowsTool(noRoomChanges, tool("manage_room"), { action: "rename", room_id: "r1" })).toBe(false);
-    expect(allowsTool({ allow: ["mcp:agents:manage_room"] }, tool("manage_room"), { action: "create" })).toBe(false);
     expect(allowsTool({ allow: ["mcp:agents:update_widget"] }, tool("show_widget"), { widget: {} })).toBe(false);
     expect(allowsTool({ allow: ["mcp:agents:update_widget"] }, tool("show_widget"), { widget_id: "m1", widget: {} })).toBe(true);
   });

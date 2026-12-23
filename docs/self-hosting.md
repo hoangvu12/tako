@@ -50,7 +50,7 @@ Runs fully on a server:
 
 - every engine CLI (Claude, Codex, Grok, custom ACP engines — install and
   log them in **on the server**)
-- chats, rooms, bot-to-bot coordination, routines (they keep running with
+- chats, bot-to-bot coordination, routines (they keep running with
   every laptop on the planet closed — this is the point)
 - connected apps / custom MCP servers, webhooks, Company Brain
 - computer use on **cloud or container computers** (the bot's computer runs
@@ -607,26 +607,8 @@ reloads exactly what that person may now see (a user who was away and
 resumes from an older point gets the same fresh load); admins' apps are left
 alone.
 
-- **Rooms.** A room is one shared transcript, so its bots must be visible
-  to the same people: creating a room, adding a bot to one, or scheduling a
-  call between bots that other people see differently is refused with a
-  plain sentence (for admins too). If an admin later restricts a bot that
-  is already in a room, the change is allowed and the room narrows to the
-  people who can see all its bots. A room also keeps the narrowest audience
-  it has ever had (its floor): taking the restricted bot out, deleting it,
-  or widening it again never shows the transcript to more people. A user
-  sees a room only if they can see every bot in it and the floor admits
-  them. Such a room stays out of the recall, recent-work brief and daily
-  memory log of any bot more people can see, and that bot cannot write
-  notes from it into its memory — so a bot everyone sees cannot repeat, in
-  a chat with anyone, what a restricted bot said there. To widen a room, an
-  admin says so explicitly: **Bot settings → Who can see it** lists the
-  rooms visible to fewer people than the bot, each with **Show … to everyone
-  its bots allow** (`PATCH /api/groups/:id` with `{"resetAudience": true}`),
-  which resets the floor to what the room's current bots allow and is
-  recorded in the admin activity log.
 - **Departments.** A department (sidebar section) is listed to a user only when it
-  holds a bot or room they can see.
+  holds a bot they can see.
 - **Bots working together.** A bot reaches any teammate, in any department
   (`coordinate_bots`, `list_bots`, @mentions, a Chief's team),
   but only when exactly the same people can see both: otherwise one bot's
@@ -643,8 +625,7 @@ alone.
   file nothing uses yet (someone's own upload) is served; its name is random.
 - **Not covered.** Words already quoted into a conversation a user can
   see (an earlier hand-off, a message copied by hand, or something a bot
-  wrote into its own memory files with its file tools while it shared a room
-  with a restricted bot) stay there. A bot's
+  wrote into its own memory files with its file tools) stay there. A bot's
   shell can still read files on the server, as it always could.
 
 The desktop app has no chat-only user sessions and does not show this setting;
@@ -1065,8 +1046,8 @@ Scope is deliberately narrow: the token is an *agents* capability for that
 bot's pinned thread only, and the server accepts just three kinds of route
 with it — list peers (`GET /api/internal/agents`), hand work on
 (`POST /api/internal/coordinate-bots`) and read how it went
-(`GET /api/internal/assignment-status`). Opening threads, creating bots or
-rooms, skills, memory and every other internal route answer 403. The bridge
+(`GET /api/internal/assignment-status`). Opening threads, creating bots,
+skills, memory and every other internal route answer 403. The bridge
 offers the one tool surface every turn gets (docs/runtime-contract.md §9):
 `coordinate_bots` (work; a question with `consult: true`; a one-way notice
 with `reply: "none"`) and the read-only `assignment_status`. Every call from
@@ -1111,7 +1092,7 @@ off by default, also tells the bot:
 The note needs an engine that accepts a message in the middle of a turn
 (Claude Code, Codex, Pi, Muse Code). ACP agents cannot take one, so they get
 only the stop, and only if you set it. The note and the stop do not cover bots
-on API models or turns in a room yet.
+on API models yet.
 
 Bots on API models (xAI, Mistral, Groq, Greenference, Cerebras, Meta, MiniMax or an
 OpenAI-compatible endpoint) end a turn as failed when a tool call failed and
@@ -1136,12 +1117,7 @@ is not a positive finite number (empty, `65m`, `0`, a negative number,
 `Infinity`, `1e309`) leaves the default. Set them in the server's environment
 and restart it; the restart stops every running turn.
 
-A turn in a room also has a limit of its own, `rooms.turnTimeoutMinutes` in
-`config.json` (default 5 minutes, 1-1440, which one conversation can replace).
-It stops a member's turn that shows no progress for that long. While one of the
-turn's tools runs, the turn may show nothing for up to 60 minutes (the longest
-an MCP call can be set to take) or the room's limit if that is longer. These two
-settings do not change it.
+
 
 ## Updating
 

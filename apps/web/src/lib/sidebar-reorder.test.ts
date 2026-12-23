@@ -4,7 +4,7 @@ import {
   type ReorderSnapshot,
 } from "./sidebar-reorder";
 
-// Work: a 30px heading over dodo and echo; then unassigned: a heading over atlas, bea and cleo; then group chats.
+// Work: a 30px heading over dodo and echo; then unassigned: a heading over atlas, bea and cleo; then a zone that takes no bots.
 // Rows are 54px with a 4px gap, so each row's pitch is 58.
 const row = (id: string, list: string, top: number) => ({ id, list, top, height: 54 });
 const snapshot: ReorderSnapshot = {
@@ -48,7 +48,7 @@ describe("where a dragged row goes", () => {
     expect(reorderTarget(snapshot, lists, "atlas", 151)).toEqual({ list: "Work", index: 2, folded: false });
   });
 
-  it("goes nowhere over group chats, which take no bots", () => {
+  it("goes nowhere over a zone that takes no bots", () => {
     expect(reorderTarget(snapshot, lists, "atlas", 400)).toBeNull();
     expect(releaseMove(lists, "atlas", reorderTarget(snapshot, lists, "atlas", 400), false)).toBeNull();
   });

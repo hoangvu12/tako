@@ -243,121 +243,44 @@ export const TOOLS: McpToolDefinition[] = [
     annotations: MUTATING,
   },
   {
-    name: "list_channels",
-    description: "List multi-agent channels, their members, active task, and available tasks without loading transcripts.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
-    annotations: READ_ONLY,
-  },
-  {
-    name: "get_channel_messages",
-    description: "Retrieve a bounded page of recent messages from one channel task. Images are never returned inline.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        channel_id: { type: "string", description: "The ID of the channel." },
-        task_id: { type: "string", description: "Optional task/thread ID. Defaults to the channel's active task." },
-        limit: { type: "integer", minimum: 1, maximum: 200, description: "Messages to retrieve (default: 30, max: 200)." },
-      },
-      required: ["channel_id"],
-      additionalProperties: false,
-    },
-    annotations: READ_ONLY,
-  },
-  {
-    name: "send_channel_message",
-    description: "Send an instruction to a channel's active task. Optionally name the expected task to prevent cross-task races. This may cause one or more bots to use external tools.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        channel_id: { type: "string", description: "The ID of the channel." },
-        task_id: { type: "string", description: "Optional expected active task/thread ID." },
-        text: { type: "string", description: "The message content to post." },
-        send_id: SEND_ID_SCHEMA, mentions: { type: "array", items: { type: "string" }, maxItems: 20, description: "When an @name in text is shared by several bots in the channel: the ids of the ones you mean." },
-      },
-      required: ["channel_id", "text"],
-      additionalProperties: false,
-    },
-    annotations: AGENT_ACTION,
-  },
-  {
-    name: "create_channel",
-    description: "Create a multi-agent channel from existing bots.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        name: { type: "string", description: "Channel name." },
-        member_ids: { type: "array", items: { type: "string" }, minItems: 1, uniqueItems: true },
-        section: { type: "string", description: "Optional sidebar section." },
-        bulletin: { type: "string", description: "Optional shared instructions for channel members." },
-      },
-      required: ["name", "member_ids"],
-      additionalProperties: false,
-    },
-    annotations: ADDITIVE,
-  },
-  {
-    name: "update_channel",
-    description: "Update a channel's name, members, section, or bulletin.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        channel_id: { type: "string", description: "The ID of the channel." },
-        name: { type: "string" },
-        member_ids: { type: "array", items: { type: "string" }, minItems: 1, uniqueItems: true },
-        section: { type: ["string", "null"], description: "Null clears the section." },
-        bulletin: { type: "string" },
-      },
-      required: ["channel_id"],
-      additionalProperties: false,
-    },
-    annotations: MUTATING,
-  },
-  {
     name: "create_task",
-    description: "Create and activate a fresh conversation task for a bot or user-created channel.",
+    description: "Create and activate a fresh conversation task for a bot.",
     inputSchema: {
       type: "object",
       properties: {
-        target_type: { type: "string", enum: ["bot", "channel"] },
-        target_id: { type: "string" },
+        bot_id: { type: "string", description: "The ID of the bot." },
         title: { type: "string", description: "Optional task title." },
       },
-      required: ["target_type", "target_id"],
+      required: ["bot_id"],
       additionalProperties: false,
     },
     annotations: ADDITIVE,
   },
   {
     name: "switch_task",
-    description: "Select an existing bot or channel task. Bot tasks keep running independently; busy channels cannot switch.",
+    description: "Select an existing bot task. Tasks keep running independently.",
     inputSchema: {
       type: "object",
       properties: {
-        target_type: { type: "string", enum: ["bot", "channel"] },
-        target_id: { type: "string" },
+        bot_id: { type: "string", description: "The ID of the bot." },
         task_id: { type: "string" },
       },
-      required: ["target_type", "target_id", "task_id"],
+      required: ["bot_id", "task_id"],
       additionalProperties: false,
     },
     annotations: MUTATING,
   },
   {
     name: "rename_task",
-    description: "Rename an existing bot or channel task.",
+    description: "Rename an existing bot task.",
     inputSchema: {
       type: "object",
       properties: {
-        target_type: { type: "string", enum: ["bot", "channel"] },
-        target_id: { type: "string" },
+        bot_id: { type: "string", description: "The ID of the bot." },
         task_id: { type: "string" },
         title: { type: "string" },
       },
-      required: ["target_type", "target_id", "task_id", "title"],
+      required: ["bot_id", "task_id", "title"],
       additionalProperties: false,
     },
     annotations: MUTATING,
@@ -379,19 +302,18 @@ export const TOOLS: McpToolDefinition[] = [
   },
   {
     name: "wait_for_conversation",
-    description: "Wait for a bot or channel task, and every teammate it is waiting on, to finish, stall, fail, or require user input. The result carries the job tree.",
+    description: "Wait for a bot task, and every teammate it is waiting on, to finish, stall, fail, or require user input. The result carries the job tree.",
     inputSchema: {
       type: "object",
       properties: {
-        target_type: { type: "string", enum: ["bot", "channel"] },
-        target_id: { type: "string" },
+        bot_id: { type: "string", description: "The ID of the bot." },
         task_id: { type: "string", description: "Optional task/thread ID. Defaults to the active task." },
         timeout_seconds: { type: "integer", minimum: 1, maximum: 120, description: "Maximum wait (default: 30 seconds)." },
         scope: { type: "string", enum: ["job", "turn"], description: "job (default): the conversation and every teammate it waits on; turn: its own turn only." },
         since_ms: { type: "integer", minimum: 0, description: "Optional: the job's since from an earlier result, so a repeated wait watches the same job." },
         after_version: { type: "string", description: "Optional: an earlier result's job version; answer only once the job has changed since." },
       },
-      required: ["target_type", "target_id"],
+      required: ["bot_id"],
       additionalProperties: false,
     },
     annotations: READ_ONLY,
@@ -445,15 +367,14 @@ export const TOOLS: McpToolDefinition[] = [
   },
   {
     name: "interrupt_conversation",
-    description: "Interrupt one bot or channel task's turn without stopping other bot tasks.",
+    description: "Interrupt one bot task's turn without stopping other bot tasks.",
     inputSchema: {
       type: "object",
       properties: {
-        target_type: { type: "string", enum: ["bot", "channel"] },
-        target_id: { type: "string" },
+        bot_id: { type: "string", description: "The ID of the bot." },
         task_id: { type: "string", description: "Optional task/thread ID. Defaults to the selected task." },
       },
-      required: ["target_type", "target_id"],
+      required: ["bot_id"],
       additionalProperties: false,
     },
     annotations: DESTRUCTIVE,
@@ -555,14 +476,6 @@ function idArg(args: Record<string, unknown>, key: string): string {
   return value;
 }
 
-function stringArrayArg(args: Record<string, unknown>, key: string): string[] {
-  const value = args[key];
-  if (!Array.isArray(value) || value.length === 0 || value.some((item) => typeof item !== "string" || !item.trim())) {
-    throw new ToolInputError(`${key} must be a non-empty list of IDs`);
-  }
-  return [...new Set(value.map((item) => item.trim()))];
-}
-
 function records(value: unknown): Array<Record<string, any>> {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
@@ -584,17 +497,10 @@ function projectTask(task: Record<string, any>, activeThreadId: unknown) {
     ...(typeof task.waitingForTeammates === "boolean" ? { waitingForTeammates: task.waitingForTeammates } : {}),
     ...(task.activity ? { activity: task.activity } : {}),
     ...(typeof task.working === "boolean" ? { working: task.working } : {}),
-    ...(task.busyBotId !== undefined ? { busyBotId: task.busyBotId ?? null } : {}),
     ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}),
     ...(typeof activeThreadId === "string" ? { active: task.threadId === activeThreadId } : {}),
     ...(task.usage ? { usage: task.usage } : {}),
   };
-}
-
-/** The channel a bot is speaking in, whichever of its threads that is. */
-function channelBusyWith(groups: unknown, botId: string) {
-  return records(groups).find((channel) =>
-    channel.busyBotId === botId || records(channel.tasks).some((task) => task.busyBotId === botId));
 }
 
 function botTaskState(bot: Record<string, any>, taskId: string) {
@@ -619,22 +525,6 @@ function projectBot(bot: Record<string, any>) {
     unread: Boolean(bot.unread),
     activeTaskId: bot.threadId,
     tasks: records(bot.tasks).map((task) => projectTask(task, bot.threadId)),
-  };
-}
-
-function projectChannel(channel: Record<string, any>) {
-  return {
-    id: channel.id,
-    name: channel.name,
-    memberIds: channel.memberIds,
-    bulletin: channel.bulletin,
-    defaultResponder: channel.defaultResponder,
-    section: channel.section ?? null,
-    directMessage: Boolean(channel.dm),
-    working: Boolean(channel.working),
-    busyBotId: channel.busyBotId ?? null,
-    activeTaskId: channel.threadId,
-    tasks: records(channel.tasks).map((task) => projectTask(task, channel.threadId)),
   };
 }
 
@@ -712,11 +602,7 @@ async function checkedModelSelection(
   return { instanceId, model, ...(effort ? { effort } : {}) };
 }
 
-function taskRoute(targetType: unknown, targetId: string): string {
-  if (targetType === "bot") return `/api/bots/${encodeURIComponent(targetId)}/tasks`;
-  if (targetType === "channel") return `/api/groups/${encodeURIComponent(targetId)}/tasks`;
-  throw new ToolInputError("target_type must be bot or channel");
-}
+const taskRoute = (botId: string): string => `/api/bots/${encodeURIComponent(botId)}/tasks`;
 
 /** The optional client send id, checked as the server checks it. */
 function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
@@ -829,10 +715,6 @@ export async function handleToolCall(
       if (!bot) throw new Error(`Bot not found: ${botId}`);
       const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
       if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
-      const busyChannel = channelBusyWith(state.groups, botId);
-      if (busyChannel) {
-        throw new Error(`Bot '${botId}' is working in channel '${busyChannel.id}'; send to or interrupt that channel instead`);
-      }
       const receipt = await fetcher(`/api/bots/${encodeURIComponent(botId)}/messages`, {
         method: "POST",
         body: JSON.stringify({ text, threadId: taskId, ...sendIdArg(args) }),
@@ -884,128 +766,38 @@ export async function handleToolCall(
       return { success: true, bot: projectBot(result.bot) };
     }
 
-    case "list_channels": {
-      const res = await fleet(fetcher);
-      return { channels: records(res.groups).map(projectChannel) };
-    }
-
-    case "get_channel_messages": {
-      const channelId = idArg(args, "channel_id");
-      const res = await fleet(fetcher);
-      const channel = records(res.groups).find((candidate) => candidate.id === channelId);
-      if (!channel) throw new Error(`Channel not found: ${channelId}`);
-      const taskId = args.task_id === undefined ? String(channel.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(channel, taskId)) throw new Error(`Task '${taskId}' does not belong to channel '${channelId}'`);
-      const limit = parsePositiveLimit(args.limit, 30, 200);
-      const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=${limit}`);
-      return {
-        channel: projectChannel(channel),
-        taskId,
-        messages: records(page.messages).map(projectMessage),
-        hasMore: Boolean(page.hasMore),
-      };
-    }
-
-    case "send_channel_message": {
-      const channelId = idArg(args, "channel_id");
-      const text = stringArg(args, "text", { trim: true, max: 100_000 });
-      const state = await fleet(fetcher);
-      const channel = records(state.groups).find((candidate) => candidate.id === channelId);
-      if (!channel) throw new Error(`Channel not found: ${channelId}`);
-      const taskId = args.task_id === undefined ? String(channel.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(channel, taskId)) {
-        throw new Error(`Task '${taskId}' does not belong to channel '${channelId}'`);
-      }
-      // A server that reports each thread's own state runs them in parallel
-      // and takes a message for any of them; an older one only the active.
-      if (channel.threadId !== taskId && !records(channel.tasks).some((task) => typeof task.working === "boolean")) {
-        throw new Error(`Task '${taskId}' is not active for channel '${channelId}'; switch to it before sending`);
-      }
-      const receipt = await fetcher(`/api/groups/${encodeURIComponent(channelId)}/messages`, {
-        method: "POST",
-        body: JSON.stringify({ text, threadId: taskId, ...sendIdArg(args), ...(args.mentions !== undefined ? { mentions: stringArrayArg(args, "mentions") } : {}) }),
-      });
-      return { success: true, channelId, taskId, ...sendReceipt(receipt) };
-    }
-
-    case "create_channel": {
-      const name = stringArg(args, "name", { max: 100 });
-      const memberIds = stringArrayArg(args, "member_ids");
-      const section = optionalStringArg(args, "section", { max: 60 });
-      const bulletin = optionalStringArg(args, "bulletin", { trim: false, allowEmpty: true, max: 12_000 }) ?? "";
-      const created = await fetcher("/api/groups", {
-        method: "POST",
-        body: JSON.stringify({
-          name,
-          memberIds,
-          ...(section ? { section } : {}),
-          setup: { bulletin },
-        }),
-      });
-      if (!isRecord(created?.group) || typeof created.group.id !== "string") {
-        throw new Error("dusk bot did not return the created channel");
-      }
-      return { success: true, channel: projectChannel(created.group) };
-    }
-
-    case "update_channel": {
-      const channelId = idArg(args, "channel_id");
-      const patch: Record<string, unknown> = {};
-      if (args.name !== undefined) patch.name = stringArg(args, "name", { max: 100 });
-      if (args.member_ids !== undefined) patch.memberIds = stringArrayArg(args, "member_ids");
-      if (args.section !== undefined) patch.section = args.section === null ? null : stringArg(args, "section", { max: 60 });
-      if (args.bulletin !== undefined) patch.bulletin = stringArg(args, "bulletin", { trim: false, allowEmpty: true, max: 12_000 });
-      if (Object.keys(patch).length === 0) throw new ToolInputError("provide at least one channel field to update");
-      const result = await fetcher(`/api/groups/${encodeURIComponent(channelId)}`, {
-        method: "PATCH",
-        body: JSON.stringify(patch),
-      });
-      if (!isRecord(result?.group)) {
-        throw new Error("dusk bot did not return the updated channel");
-      }
-      return { success: true, channel: projectChannel(result.group) };
-    }
-
     case "create_task": {
-      const targetId = idArg(args, "target_id");
+      const botId = idArg(args, "bot_id");
       const title = optionalStringArg(args, "title", { max: 80 });
-      const route = taskRoute(args.target_type, targetId);
-      const result = await fetcher(route, { method: "POST", body: JSON.stringify(title ? { title } : {}) });
+      const result = await fetcher(taskRoute(botId), { method: "POST", body: JSON.stringify(title ? { title } : {}) });
       if (!isRecord(result?.task) || typeof result.task.threadId !== "string") {
         throw new Error("dusk bot did not return the created task");
       }
-      const activeTaskId = result.bot?.threadId ?? result.group?.threadId ?? result.task?.threadId;
+      const activeTaskId = result.bot?.threadId ?? result.task?.threadId;
       return {
         success: true,
-        targetType: args.target_type,
-        targetId,
+        botId,
         task: projectTask(result.task, activeTaskId),
       };
     }
 
     case "switch_task": {
-      const targetId = idArg(args, "target_id");
+      const botId = idArg(args, "bot_id");
       const taskId = idArg(args, "task_id");
-      const route = taskRoute(args.target_type, targetId);
-      const result = await fetcher(`${route}/${encodeURIComponent(taskId)}?messages=0`, { method: "POST", body: "{}" });
-      const target = args.target_type === "bot" ? result.bot : result.group;
+      const result = await fetcher(`${taskRoute(botId)}/${encodeURIComponent(taskId)}?messages=0`, { method: "POST", body: "{}" });
       return {
         success: true,
-        targetType: args.target_type,
-        targetId,
+        botId,
         taskId,
-        ...(isRecord(target)
-          ? { target: args.target_type === "bot" ? projectBot(target) : projectChannel(target) }
-          : {}),
+        ...(isRecord(result.bot) ? { bot: projectBot(result.bot) } : {}),
       };
     }
 
     case "rename_task": {
-      const targetId = idArg(args, "target_id");
+      const botId = idArg(args, "bot_id");
       const taskId = idArg(args, "task_id");
       const title = stringArg(args, "title", { max: 80 });
-      const route = taskRoute(args.target_type, targetId);
-      const result = await fetcher(`${route}/${encodeURIComponent(taskId)}`, {
+      const result = await fetcher(`${taskRoute(botId)}/${encodeURIComponent(taskId)}`, {
         method: "PATCH",
         body: JSON.stringify({ title }),
       });
@@ -1014,8 +806,7 @@ export async function handleToolCall(
       }
       return {
         success: true,
-        targetType: args.target_type,
-        targetId,
+        botId,
         task: projectTask(result.task, undefined),
       };
     }
@@ -1030,29 +821,20 @@ export async function handleToolCall(
     }
 
     case "wait_for_conversation": {
-      const targetType = args.target_type;
-      if (targetType !== "bot" && targetType !== "channel") {
-        throw new ToolInputError("target_type must be bot or channel");
-      }
-      const targetId = idArg(args, "target_id");
+      const botId = idArg(args, "bot_id");
       const timeoutSeconds = parsePositiveLimit(args.timeout_seconds, 30, 120);
-      const label = targetType === "bot" ? "Bot" : "Channel";
-      const find = (state: any) => (targetType === "bot" ? records(state.bots) : records(state.groups)).find((candidate) => candidate.id === targetId);
-      const state = await fleet(fetcher);
-      const target = find(state);
-      if (!target) throw new Error(`${label} not found: ${targetId}`);
-      const taskId = args.task_id === undefined ? String(target.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(target, taskId)) throw new Error(`Task '${taskId}' does not belong to ${targetType} '${targetId}'`);
-      // An older server runs a bot's room turns on its selected task.
-      const busyChannel = targetType === "bot" && botTaskState(target, taskId) === target && channelBusyWith(state.groups, targetId);
-      if (busyChannel) throw new Error(`Bot '${targetId}' is working in channel '${busyChannel.id}'; wait on that channel instead`);
+      const find = (state: any) => records(state.bots).find((candidate) => candidate.id === botId);
+      const bot = find(await fleet(fetcher));
+      if (!bot) throw new Error(`Bot not found: ${botId}`);
+      const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
+      if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
       const { job, timedOut } = await waitForJob(fetcher, taskId, {
         scope: args.scope === "turn" ? "turn" : "job", timeoutMs: timeoutSeconds * 1_000, signal, onProgress: hooks.onProgress,
         ...(typeof args.since_ms === "number" ? { since: args.since_ms } : {}),
         ...(args.after_version !== undefined ? { after: stringArg(args, "after_version") } : {}),
       });
       const tail = await conversationTail(fetcher, taskId);
-      const latest = find(await fleet(fetcher)) ?? target;
+      const latest = find(await fleet(fetcher)) ?? bot;
       // `status` keeps the words callers branch on: an ended conversation is
       // settled unless an open card waits on the person, its engine died or
       // went silent, or its dispatch failed after the last message. `state`
@@ -1063,8 +845,7 @@ export async function handleToolCall(
       const jobState = status === "needs-user" ? "needs-input" : status === "timed-out" ? "timed-out"
         : status !== "settled" && (job.state === "completed" || job.state === "idle") ? status : job.state;
       return {
-        status, state: jobState, targetType, targetId, taskId,
-        target: targetType === "bot" ? projectBot(latest) : projectChannel(latest),
+        status, state: jobState, botId, taskId, bot: projectBot(latest),
         messages: tail.messages, hasMore: tail.hasMore, job,
       };
     }
@@ -1079,7 +860,7 @@ export async function handleToolCall(
         if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
         if (botTaskState(bot, taskId).busy) throw new Error("Interrupt the task or let it finish before changing its model");
         const selection = await checkedModelSelection(args, fetcher);
-        const res = await fetcher(`${taskRoute("bot", botId)}/${encodeURIComponent(taskId)}`, {
+        const res = await fetcher(`${taskRoute(botId)}/${encodeURIComponent(taskId)}`, {
           method: "PATCH",
           body: JSON.stringify({ modelSelection: selection, requireAvailableModel: true }),
         });
@@ -1140,29 +921,17 @@ export async function handleToolCall(
     }
 
     case "interrupt_conversation": {
-      const targetType = args.target_type;
-      if (targetType !== "bot" && targetType !== "channel") {
-        throw new ToolInputError("target_type must be bot or channel");
-      }
-      const targetId = idArg(args, "target_id");
+      const botId = idArg(args, "bot_id");
       const current = await fleet(fetcher);
-      const target = (targetType === "bot" ? records(current.bots) : records(current.groups))
-        .find((candidate) => candidate.id === targetId);
-      if (!target) throw new Error(`${targetType === "bot" ? "Bot" : "Channel"} not found: ${targetId}`);
-      const taskId = args.task_id === undefined ? String(target.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(target, taskId)) throw new Error(`Task '${taskId}' does not belong to ${targetType} '${targetId}'`);
-      if (targetType === "bot") {
-        const busyChannel = botTaskState(target, taskId) === target && channelBusyWith(current.groups, targetId);
-        if (busyChannel) {
-          throw new Error(`Bot '${targetId}' is working in channel '${busyChannel.id}'; interrupt that channel instead`);
-        }
-      }
-      const route = targetType === "bot" ? "bots" : "groups";
-      await fetcher(`/api/${route}/${encodeURIComponent(targetId)}/interrupt`, {
+      const bot = records(current.bots).find((candidate) => candidate.id === botId);
+      if (!bot) throw new Error(`Bot not found: ${botId}`);
+      const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
+      if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
+      await fetcher(`/api/bots/${encodeURIComponent(botId)}/interrupt`, {
         method: "POST",
         body: JSON.stringify({ threadId: taskId }),
       });
-      return { success: true, targetType, targetId, taskId };
+      return { success: true, botId, taskId };
     }
 
     default:

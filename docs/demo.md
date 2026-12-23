@@ -40,7 +40,7 @@ one **Test bots** section: Nova (research), Quill (copy), Rivet (engineer), Tall
   summary and a failed tool call.
 - **A pending question card**: Quill asks which subject line to send. Answering it really reaches Quill.
 - **Unread chats**: Quill and Echo (Echo also has a sample delivery from its webhook).
-- **A room**, Shop standup. **Library files**: Nova's price CSV and Tally's October summary.
+- **Library files**: Nova's price CSV and Tally's October summary.
 - **Memory** for Nova, Quill, Tally and Moss. **Skills**: price-check, subject-lines, release-checklist.
 - **Routines**: six, all off, with past runs in the log. **Webhooks**: Storefront CI failed, Payment received, New
   support email (a "post" webhook: it writes into Echo's chat with no AI turn).
@@ -62,7 +62,7 @@ those, keeps a test bot you moved out of **Test bots**, and deletes the section 
 
 Its chats are plainer than the demo's: the HTTP import carries conversation text only, so there are no tool-call
 rows, cards (no pending question card), shared files or work summaries, and no past routine runs. Reactions, unread
-marks, memory, skills, the room, routines and webhooks are all there, and every chat takes real follow-ups.
+marks, memory, skills, routines and webhooks are all there, and every chat takes real follow-ups.
 
 ## Costs and timers
 
@@ -85,7 +85,7 @@ edit it and run `pnpm demo --reset`.
 ## How the seed works
 
 1. With the demo harness running, `scripts/demo/seed-live.mjs` makes the same requests the app makes: a team backup
-   import (`POST /api/teams/import`, which brings the bots, looks, instructions, sections, memory, room and conversation
+   import (`POST /api/teams/import`, which brings the bots, looks, instructions, sections, memory and conversation
    text), then skills, routines and webhooks through their own routes.
 2. With the harness stopped, `scripts/demo/seed-offline.ts` swaps each imported conversation for its full version
    (tool calls, cards, files, reactions) through `apps/server/message-db.ts`, marks the unread chats and adds past routine

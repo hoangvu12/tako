@@ -84,7 +84,7 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 .dusk-mobile [data-mobile-chat] .glass-scroller:has(> div > [role=log]) > div { flex-shrink: 0; margin-top: auto; }
 
 /* the shared chat header row keeps its height as the spacer under the shell's floating nav */
-.dusk-mobile [data-mobile-chat] :is([data-chathead-row], [data-roomhead-row]) { visibility: hidden; }
+.dusk-mobile [data-mobile-chat] [data-chathead-row] { visibility: hidden; }
 .dusk-mobile [data-mobile-chat] main { padding-top: var(--m-safe-top); }
 .dusk-mobile .mobile-switch { position: relative; flex-shrink: 0; width: 51px; height: 31px; border-radius: 9999px; background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); transition: background-color .42s ease; }
 .dusk-mobile .mobile-switch[data-on] { background-color: var(--color-ink); }
@@ -211,10 +211,6 @@ html[data-native-menu] .dusk-mobile [data-mobile-chat] [data-message-row] [data-
 .dusk-mobile [data-mobile-chat] [data-app][class*="100%-82px"],
 .dusk-mobile [data-mobile-chat] [data-data-result][class*="100%-82px"] { max-width: calc(100% - 44px); }
 
-/* the room's setup form is drawn at desktop density; on a phone its labels and hints read at the shell's sizes */
-.dusk-mobile [data-testid="room-setup"] .text-\[13px\] { font-size: 15px; line-height: 20px; }
-.dusk-mobile [data-testid="room-setup"] .text-\[12px\] { font-size: 13px; line-height: 18px; }
-.dusk-mobile [data-testid="room-setup"] .text-\[11px\] { font-size: 12px; line-height: 16px; }
 
 /* the page's stand-in for the native glass (the chat's header pills and composer, Home's top buttons): blur and a hairline, no highlight or glow */
 .dusk-mobile :is([data-mobile-chat], [data-home-bar]) {
@@ -388,10 +384,10 @@ html[data-mobile-app="android"] .dusk-mobile [data-mobile-chat] .voice-call-pill
 /* with nothing working, the working line's slot gives its room back, and the 12px the transcript keeps over the dock
    with it, so the last message ends as far above the composer as messages sit apart (16px); it opens and closes as a
    card resizes while the chat follows its end */
-.dusk-mobile [data-mobile-chat] .turn-status-slot:not([data-room-working-lines]) {
+.dusk-mobile [data-mobile-chat] .turn-status-slot {
   transition: height calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)), margin-top calc(300ms * var(--motion-scale, 1)) var(--motion-ease-out, var(--m-ease-out)); /* taste-ok: the card resize recipe's 300ms, paced like the rest of this file */
 }
-.dusk-mobile [data-mobile-chat] .turn-status-slot:not([data-room-working-lines]):empty { height: 0; margin-top: -16px; }
+.dusk-mobile [data-mobile-chat] .turn-status-slot:empty { height: 0; margin-top: -16px; }
 @media (prefers-reduced-motion: reduce) {
   .dusk-mobile [data-mobile-chat] .turn-status-slot { transition: none; }
 }

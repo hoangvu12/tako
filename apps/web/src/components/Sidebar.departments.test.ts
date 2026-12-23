@@ -1,6 +1,6 @@
 import { Children, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Action, AppState, Bot, Group, Message, Task } from "@/state/store";
+import type { Action, AppState, Bot, Message, Task } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
   values: [] as unknown[], index: 0, advanced: false, phone: false, admin: null as boolean | null,
@@ -42,7 +42,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 import { initialState } from "@/state/store";
-import { BOTS_SECTION_ID, CHANNELS_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { PHONE_LAYOUT } from "@/lib/use-media-query";
 import { BotContextMenu, BotListItem, Sidebar } from "./Sidebar";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
@@ -52,10 +52,6 @@ const bot = (id: string, extra: Partial<Bot> = {}): Bot => ({
   id, threadId: `${id}-thread`, name: id, title: "", description: "", notifications: true,
   color: "green", unread: false, modelSelection: { instanceId: "fake", model: "m" }, messages: [], ...extra,
 });
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch room", memberIds: ["atlas"], messages: [],
-  defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1,
-};
 
 type Props = { children?: ReactNode; [key: string]: unknown };
 type RowProps = Parameters<typeof BotListItem>[0];
@@ -100,7 +96,6 @@ beforeEach(() => {
   fixture.state = {
     ...initialState,
     bots: [bot("atlas"), bot("bea"), bot("cleo"), bot("dodo", { section: "Work" }), bot("echo", { section: "Work" })],
-    groups: [room],
     sections: ["Work"],
   };
   vi.stubGlobal("window", Object.assign(new EventTarget(), {
@@ -126,8 +121,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Simple's sidebar before anyone drags", () => {
   it("looks as it did: the same sections and rows, nothing lifted, each row ready to drag", () => {
-    expect(sections()).toEqual([userSectionId("Work"), BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
-    expect(headers().map((props) => props.name)).toEqual(["Work", "Unassigned", "Group chats"]);
+    expect(sections()).toEqual([userSectionId("Work"), BOTS_SECTION_ID]);
+    expect(headers().map((props) => props.name)).toEqual(["Work", "Unassigned"]);
     expect(listed()).toEqual(["dodo", "echo", "atlas", "bea", "cleo"]);
     for (const props of rows()) {
       expect(props.botDragging).toBe(false);
@@ -136,10 +131,9 @@ describe("Simple's sidebar before anyone drags", () => {
     expect(headers().every((props) => !props.dropInto && !props.naming)).toBe(true);
   });
 
-  it("tells the drag which list each section's rows belong to, and none for group chats", () => {
+  it("tells the drag which list each section's rows belong to", () => {
     expect(section(userSectionId("Work"))["data-bot-drop-list"]).toBe("Work");
     expect(section(BOTS_SECTION_ID)["data-bot-drop-list"]).toBe("");
-    expect(section(CHANNELS_SECTION_ID)["data-bot-drop-list"]).toBeUndefined();
   });
 
   it("leaves rows still on a phone, where the menu moves them", () => {

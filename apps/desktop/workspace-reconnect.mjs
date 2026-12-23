@@ -17,13 +17,13 @@ export const FRAME_EVERY_MS = 5 * 60 * 1000;
  * proxy, and Cloudflare's 520 to 530 (a tunnel with no connector, as after uninstall.sh, is 530 "Error 1033"). */
 export const proxyAnswersForDownServer = (code) => (code >= 502 && code <= 504) || (code >= 520 && code <= 530);
 const FRAME_FETCH_MS = 5_000;
-const LIMITS = Object.freeze({ bots: 60, groups: 30, chats: 25, text: 120 });
+const LIMITS = Object.freeze({ bots: 60, chats: 25, text: 120 });
 
 const originOf = (url) => { try { return new URL(url).origin; } catch { return null; } };
 const text = (value) => (typeof value === "string" ? value.replace(/\s+/gu, " ").trim().slice(0, LIMITS.text) : "");
 const id = (value) => (typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null);
 
-/** What the frame keeps of a server's `GET /api/bots` answer: each bot's name and its chats' titles, each room's name. */
+/** What the frame keeps of a server's `GET /api/bots` answer: each bot's name and its chats' titles. */
 export function frameOf(body, at) {
   if (!body || typeof body !== "object") return null;
   const bots = (Array.isArray(body.bots) ? body.bots : []).slice(0, LIMITS.bots).flatMap((bot) => {
@@ -33,9 +33,7 @@ export function frameOf(body, at) {
       .flatMap((task) => { const chatId = id(task?.threadId); return chatId ? [{ id: chatId, title: text(task.title) }] : []; });
     return [{ id: botId, name, chats }];
   });
-  const groups = (Array.isArray(body.groups) ? body.groups : []).slice(0, LIMITS.groups)
-    .flatMap((group) => { const groupId = id(group?.id), name = text(group?.name); return groupId && name ? [{ id: groupId, name }] : []; });
-  return { at, bots, groups };
+  return { at, bots };
 }
 
 export function createWorkspaceReconnect(deps) {
@@ -108,7 +106,7 @@ export function createWorkspaceReconnect(deps) {
     try { host = new URL(lost.origin).host; } catch {}
     return { name: lost.name, host, attempt: lost.attempt, nextAt: lost.nextAt ?? null, checking: lost.checking === true,
       ...(neverConnected ? { neverConnected: true } : {}),
-      ...(fresh(frame) ? { frame: { at: frame.at, bots: frame.bots ?? [], groups: frame.groups ?? [] } } : {}),
+      ...(fresh(frame) ? { frame: { at: frame.at, bots: frame.bots ?? [] } } : {}),
       places: places().filter((place) => place.id !== lost.id) };
   }
 

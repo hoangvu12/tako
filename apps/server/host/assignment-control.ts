@@ -28,8 +28,8 @@ export interface AssignmentControlDeps {
   bot(id: string): BotRecord | undefined;
   rows(threadId: string): readonly Message[];
   reachable(reader: BotRecord, botId: string): boolean;
-  /** Security: the reader shares the audience of the conversation the assignment runs in, and it is never a person's own chat. */
-  readable(reader: BotRecord, node: HandoffView, fromThreadId: string): boolean;
+  /** Security: false for a person's own chat. */
+  readable(node: HandoffView): boolean;
   steer(sender: BotRecord, senderThreadId: string, node: HandoffView, message: string): Promise<boolean>;
   restart(id: string, note: string): boolean;
   cancel(id: string, reason: string, byItsRequester: boolean): void;
@@ -116,7 +116,7 @@ export function createAssignmentControl(deps: AssignmentControlDeps) {
     const found = owned(input.id, asker);
     if (!("node" in found)) return found;
     const { node, helper } = found;
-    if (!deps.readable(asker.sender, node, asker.threadId)) {
+    if (!deps.readable(node)) {
       return { status: 403, error: `@${peerName(helper)} works on ${input.id} in a conversation whose audience is not yours: ask it with coordinate_bots instead.` };
     }
     const view = input.view ?? "messages";

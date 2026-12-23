@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
-it("runs every thread of a bot with the bot's settings, moves its threads to the working folder it is given, and runs its room seat in the seat's own folder", async () => {
+it("runs every thread of a bot with the bot's settings and moves its threads to the working folder it is given", async () => {
   // FAKE_CLAUDE_HOOKS: the fake engine runs the Stop hooks of its --settings file, as Claude Code does.
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_HOOKS: "1" });
   const project = realpathSync(mkdtempSync(join(tmpdir(), "dusk-thread-settings-project-")));
@@ -67,13 +67,6 @@ it("runs every thread of a bot with the bot's settings, moves its threads to the
     const kept = await turn(bot.id, picked.threadId, "Say hello from the chosen folder.");
     expect(realpathSync(kept.cwd)).toBe(chosen);
     expect(kept.settings.enabledPlugins).toEqual({ "project@team": true });
-
-    const { group } = await api("POST", "/api/groups", { name: "Guarded room", memberIds: [bot.id], setup: { bulletin: "" } });
-    await control(["send-channel", "--channel", group.id, "--text", "Say hello to the room."]);
-    expect((await control(["wait", "--channel", group.id, "--timeout", "30"])).status).toBe("settled");
-    const room = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
-    expect(realpathSync(room.cwd)).toBe(realpathSync(join(fixture.info.dataDir, "workspaces", group.memberIds[0])));
-    expect(room.settings?.enabledPlugins).toBeUndefined();
   } finally {
     await fixture.close();
     await removeTempDir(project);

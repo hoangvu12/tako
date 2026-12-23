@@ -17,7 +17,7 @@
   one CSV line per turn. Owners only; a chat-only device gets 403.
 - Keep message text out of the ledger.
 - Record each turn as a trace: its turn id, start and end, the turn that
-  started it (a delegation, a resume, a room handoff), its outcome, and one
+  started it (a delegation, a resume), its outcome, and one
   span line per AI step and tool call in `<data>/usage/spans/YYYY-MM-DD.jsonl`
   (names, times, token counts and one clipped, redacted detail; no arguments,
   outputs, prompts or replies). Span lines older than 90 days are pruned; the
@@ -52,7 +52,7 @@ and Codex engines in a disposable home and reads the month file back: an ACP
 turn on `grok-4.7` is booked at xAI's list price and marked estimated while an
 unlisted model stays unpriced; a paired person's queued message, a live steer
 and a queue Steer leave the owner's running turn booked to the owner, while
-the queued message's own turn (1:1 and in a room) is the person's; and a
+the queued message's own turn is the person's; and a
 guarded send with `onBehalfOf` is booked to that person, one without it to
 this machine, and a chat-only device cannot reach the route at all. It also
 sends two turns to a Claude bot whose fake CLI restores the session's running

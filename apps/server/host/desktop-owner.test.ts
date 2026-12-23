@@ -34,8 +34,8 @@ describe("whose turn may use the desktop owner's Mac", () => {
     expect(owners(base({ thread: [said("m1", { sender: { id: ADMIN } })] }))).toBe(true);
     expect(owners(base({ thread: [said("m1", { sender: { id: MEMBER } })] }))).toBe(false);
     expect(owners(base({ thread: [said("m0", { sender: { id: MEMBER } }), reply("r0"), said("m1")] }))).toBe(false);
-    expect(owners(base({ starters: [MEMBER] }))).toBe(false);
-    expect(owners(base({ starters: [ADMIN] }))).toBe(true);
+    expect(owners(base({ starter: MEMBER }))).toBe(false);
+    expect(owners(base({ starter: ADMIN }))).toBe(true);
   });
 
   it("a line an external interface relayed is never the owner's, as the request or anywhere in the conversation", () => {

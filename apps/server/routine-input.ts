@@ -34,10 +34,10 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
   const timeoutMinutes = cleanTimeoutMinutes(input.timeoutMinutes);
   const catchUpMinutes = cleanCatchUpMinutes(input.catchUpMinutes);
   if (target === "room-goal" && runOn === "cloud") {
-    throw new Error("Room goals can only run on this computer");
+    throw new Error("Goals can only run on this computer");
   }
   if (target === "room-goal" && attachments.length > 0) {
-    throw new Error("Room goals do not support attachments yet");
+    throw new Error("Goals do not support attachments yet");
   }
   if (runOn === "cloud" && attachments.length > 0) {
     throw new Error("Attachments can only run on this computer until cloud file staging is available");
@@ -51,13 +51,13 @@ function cleanInput(input: RoutineInput, after: number): CleanRoutine {
     throw new Error("Choose skip or queue for overlapping runs");
   }
   if (continuity && target === "room-goal") {
-    throw new Error("Room goals do not carry continuity yet");
+    throw new Error("Goals do not carry continuity yet");
   }
   const schedule = cleanSchedule(input.schedule, after);
   const probe = cleanProbe(input.probe);
   const chain = cleanChain(input.chain);
   if (chain?.after && probe) throw new Error("A routine that runs after others cannot also have a page, feed, price or script check; give that check to the routine it runs after");
-  if (chain?.handTo && input.deliver === "brief") throw new Error("A routine that reports to the brief cannot hand its reports to another bot or room too");
+  if (chain?.handTo && input.deliver === "brief") throw new Error("A routine that reports to the brief cannot hand its reports to another bot too");
   if (chain && target !== "bot") throw new Error("Only a bot routine can read from, run after or hand to others");
   // a probe is its own check: giving one turns it on, removing one turns it off; `after` is the runs check
   const listed = Array.isArray(input.checks) ? input.checks.filter((check) => check !== "probe") : input.checks;
