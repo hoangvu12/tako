@@ -113,7 +113,6 @@ describe("a signed-in phone that is not a paired phone", () => {
   it.each([
     ["a browser's cookie", {}, "cookie"],
     ["a person's email sign-in", { email: "friend@example.test" }, "bearer"],
-    ["a team member's", { membershipAuthority: "team" }, "bearer"],
   ] as const)("never adopts %s", async (_, fields, via) => {
     const answer = await call(link(), signedIn(fields as Partial<SessionRecord>, via), "POST", "/api/mobile/device", { platform: "ios" });
     expect(answer).toMatchObject({ status: 403, body: { code: "not_adoptable" } });

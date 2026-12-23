@@ -126,6 +126,41 @@ it("says a change may have gone through when the app there drops its answer", as
   expect(await routinesOn(laptop)).toContain("Answer lost");
 });
 
+describe("a connected device that does not answer a check", () => {
+  const shown = async () => (await api(home, "GET", "devices")).devices.find((device: { id: string }) => device.id === laptop.id);
+  const isCheck = ({ route }: LinkRequest) => route === "identity";
+  const missed = () => toLaptop.passed.filter((sent) => isCheck(sent) && sent.ended).length;
+
+  it("stays connected when it misses one, and takes a change sent meanwhile", async () => {
+    await expect.poll(async () => (await shown()).online, POLL).toBe(true);
+    toLaptop.passed.length = 0;
+    const release = toLaptop.hold(isCheck);
+    try {
+      await expect.poll(() => toLaptop.passed.some(isCheck), POLL).toBe(true);
+      const saving = api(home, "POST", "routines", once(scout, "Sent while busy"));
+      await expect.poll(missed, POLL).toBeGreaterThan(0);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(await shown()).toMatchObject({ online: true });
+      expect(await shown()).not.toHaveProperty("unreachablePort");
+      release();
+      expect(await saving).toMatchObject({ status: 201, routine: { name: "Sent while busy" } });
+    } finally {
+      release();
+    }
+  }, 60_000);
+
+  it("counts as away when it misses the next one too, and is back with its first answer", async () => {
+    const release = toLaptop.hold(isCheck);
+    try {
+      await expect.poll(async () => (await shown()).online, POLL).toBe(false);
+      expect(await shown()).toMatchObject({ unreachablePort: linked.linkPort });
+    } finally {
+      release();
+    }
+    await expect.poll(async () => (await shown()).online, POLL).toBe(true);
+  }, 60_000);
+});
+
 describe("a section for bots of two devices", () => {
   const inBoth = () => [writer.id, scout.id];
   const isSave = ({ method, path }: LinkRequest) => method === "POST" && path === "/api/sidebar-sections";

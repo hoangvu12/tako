@@ -2,7 +2,6 @@ import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 export const WINDOWS_LEFT_OUT = [
-  "android-platform-tools",
   "cloudflared",
   "duckdb/node_modules/onnxruntime-common",
   "duckdb/node_modules/onnxruntime-node",

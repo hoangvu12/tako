@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { adoptConversationSettings, conversationSettings } from "./cloud-send-chats.ts";
-import { listConnections, connectionFingerprints, answerConnection } from "./cloud-connections.ts";
-import type { AppConfig } from "./config.ts";
 
 /** A bot with one conversation, as My Cloud holds it; each change is recorded. */
 function held(task: Record<string, unknown> = {}) {
@@ -36,16 +34,5 @@ describe("a conversation's own settings", () => {
     const full = held();
     adoptConversationSettings(full.store, [{ threadId: "t1", settings: { approvalMode: "full" } }], allowed);
     expect(full.changes, "an approval level My Cloud does not allow on that model is left out").toEqual([]);
-  });
-});
-
-describe("a model on this computer's own network", () => {
-  it("stays here: its key is neither listed for a move, handed over, nor fingerprinted", () => {
-    const config = { openaiCompat: { key: "sk-home", url: "http://192.168.1.20:11434/v1" }, openrouter: { key: "sk-or" }, groq: { key: "gk", url: "http://localhost:9000" },
-      xai: { key: "xk", url: "https://api.x.ai/v1" } } as unknown as AppConfig;
-    const listed = listConnections({ config, mcpAuth: () => "signed-out" as never, composio: null }).map((item) => item.id);
-    expect(listed).toEqual(["key:openrouter", "key:xai"]);
-    expect(Object.keys(connectionFingerprints("n".repeat(43), { config }))).toEqual(["key:openrouter", "key:xai"]);
-    expect(answerConnection("key:openaiCompat", { config, mcpSignIn: () => undefined })).toEqual({ ok: false, error: "This key's model is on this computer's own network, so it stays here." });
   });
 });

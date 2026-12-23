@@ -9,8 +9,6 @@ export interface Listing {
   names: string[];
   removed: Record<string, number>;
   signedOut: Record<string, number>;
-  /** Its bots moved to another place: it takes no change. */
-  frozen?: true;
 }
 
 export interface PlaceWrites {

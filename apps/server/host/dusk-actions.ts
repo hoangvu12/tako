@@ -33,7 +33,6 @@ export interface ActionDecision { threadId: string; botId: string; botName: stri
 
 export interface DuskActionsDeps {
   refusal(botId: string, threadId: string, writesInstructions: boolean, actsAsPerson: boolean): string | null;
-  workspaceMoving(): boolean;
   actingAs(threadId: string, generation: string): { auth: RequestAuth; person: boolean } | { refused: string };
   device(nameOrId: string): { id: string; name: string } | undefined;
   nameOf(kind: NamedKind, id: string): string | undefined;
@@ -85,7 +84,6 @@ export function createDuskActions(deps: DuskActionsDeps) {
       const refused = deps.refusal(ctx.bot.id, ctx.threadId, action.id === "bot.set-soul", acting.person);
       if (refused) return ctx.json(ctx.res, 403, { error: refused });
       const writes = action.method !== "GET";
-      if (writes && deps.workspaceMoving()) return ctx.json(ctx.res, 409, { error: "Takodachi is moving or restoring this workspace; try again when it is done." });
       const kinds = kindsByParam(action.path);
       const line = (name: string, value: unknown) => {
         const kind = kinds.get(name) ?? NAMED_BY_FIELD[name];

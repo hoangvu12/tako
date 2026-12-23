@@ -27,19 +27,17 @@ vi.mock("./Avatar", async original => ({ ...await original<typeof import("./Avat
 vi.mock("@/components/EngineLibrary", () => ({ engineReady: (instance: { snapshot: { state: string; authenticated?: boolean } }) =>
   instance.snapshot.state === "available" && instance.snapshot.authenticated !== false }));
 import { AppNotices } from "./AppNotices";
-import { TwoPlacesCard } from "./TwoPlacesCard";
 import { GROK_MOVE_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { api } from "@/state/store";
 
 const NOW = new Date(2026, 9, 9, 12).getTime();
-const STAR = "Enjoying dusk bot?";
 
 let storage: Map<string, string>;
 let viewer: WelcomeViewer | null;
 let now: number;
 
 const PRELOAD = readFileSync(join(process.cwd(), "apps", "desktop", "preload.cjs"), "utf8").replace(/\r\n/g, "\n");
-const LOCAL_ORIGIN = "http://127.0.0.1:8799", VPS = "https://bots.example.test";
+const LOCAL_ORIGIN = "http://127.0.0.1:8799";
 type Page = "local" | "server";
 type Handler = (event: { page: Page; returnValue?: unknown }, ...args: unknown[]) => unknown;
 interface Desktop {
@@ -65,7 +63,7 @@ function windowOn(origin: string, { click = true } = {}) {
   const page: Page = origin === LOCAL_ORIGIN ? "local" : "server";
   let duskDesktop: Record<string, unknown> = {};
   vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--dusk-local-origin=${LOCAL_ORIGIN}`, "--dusk-company-desktop=1"] },
+    process: { platform: "darwin", argv: [`--dusk-local-origin=${LOCAL_ORIGIN}`] },
     location: { origin }, navigator: { userActivation: { isActive: click } }, TextEncoder,
     require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name: string, value: Record<string, unknown>) => { duskDesktop = value; } },
       ipcRenderer: { on() {}, removeListener() {}, send() {},
@@ -157,111 +155,4 @@ describe("upstream promotional campaigns", () => {
     for (const campaign of ["Enjoying dusk bot?", "live on Product Hunt", "$50 of \x42oat credit", "\x62oat.dev", "Get dusk bot updates?"]) expect(html).not.toContain(campaign);
   });
 
-});
-
-describe("bots in two places", () => {
-  const GARAGE = { key: "server:https://garage.example.test", name: "Garage server" };
-  const BODY = "Your bots live in two places, so they can&#x27;t work together. Bring them together on Garage server?";
-  let suggest: { key: string; name: string } | null;
-  let accepted: string[], dismissed: string[];
-  beforeEach(() => {
-    suggest = GARAGE; accepted = []; dismissed = [];
-    desk.handlers.set("two-places:state", async () => ({ suggest }));
-    desk.handlers.set("two-places:accept", async (_event, key) => { accepted.push(String(key)); suggest = null; return { suggest }; });
-    desk.handlers.set("two-places:dismiss", async (_event, key) => { dismissed.push(String(key)); suggest = null; return { suggest }; });
-  });
-
-  it("one plain card on this computer's page, before any promotion; bots move there only after the person confirms (#4192)", async () => {
-    returning();
-    const html = await launch();
-    expect(html).toContain('data-notice="two-places"');
-    expect(html).toContain("Bring your bots together");
-    expect(html).toContain(BODY);
-    expect(html).not.toContain(STAR);
-    press("Bring them together");
-    const asking = await settle();
-    expect(accepted, "one tap never moves anyone").toEqual([]);
-    expect(asking).toContain("Move this computer&#x27;s bots to Garage server?");
-    press("Move bots");
-    await flush();
-    expect(accepted).toEqual([GARAGE.key]);
-    expect(await settle()).not.toContain('data-notice="two-places"');
-  });
-
-  it("Cancel on the confirm step moves nothing and keeps the card (#4192)", async () => {
-    returning();
-    await launch();
-    press("Bring them together");
-    const asking = await settle();
-    expect(asking).toContain("Move this computer&#x27;s bots to Garage server?");
-    press("Cancel");
-    const after = await settle();
-    expect(accepted).toEqual([]);
-    expect(dismissed).toEqual([]);
-    expect(after).toContain('data-notice="two-places"');
-    expect(after).not.toContain("Move bots");
-    expect(after).toContain("Bring them together");
-    expect(tree().find(node => node.props["data-two-places-bring"])?.props.autoFocus, "focus returns to the button Cancel brought back").toBe(true);
-  });
-
-  it("Escape on the confirm step works as Cancel and never dismisses the card", async () => {
-    returning();
-    await launch();
-    press("Bring them together");
-    await settle();
-    const escape = { key: "Escape", preventDefault: vi.fn(), stopPropagation: vi.fn() };
-    tree().find(node => node.props.role === "group")!.props.onKeyDown(escape);
-    expect(escape.stopPropagation, "the card's own Escape never sees it").toHaveBeenCalled();
-    const after = await settle();
-    expect(dismissed).toEqual([]);
-    expect(accepted).toEqual([]);
-    expect(after).toContain('data-notice="two-places"');
-    expect(after).not.toContain("Move bots");
-  });
-
-  it("a different suggested place starts a fresh card, so a confirm never carries over to it", async () => {
-    returning();
-    await launch();
-    // Children.toArray would re-key, so walk the elements as rendered.
-    const find = (value: unknown): Node | undefined => {
-      if (Array.isArray(value)) return value.map(find).find(Boolean);
-      if (!isValidElement(value)) return undefined;
-      const node = value as Node;
-      if (node.type === TwoPlacesCard) return node;
-      return typeof node.type === "function" ? find((node.type as (props: unknown) => ReactNode)(node.props)) : find(node.props.children);
-    };
-    f.index = 0; f.effects = [];
-    expect(find(AppNotices({ viewer, now: () => now }))?.key).toBe(GARAGE.key);
-  });
-
-  it("Not now hands main the place to remember, and the card goes", async () => {
-    returning();
-    expect(await launch()).toContain(BODY);
-    press("Not now");
-    await flush();
-    expect(dismissed).toEqual([GARAGE.key]);
-    expect(await settle()).not.toContain('data-notice="two-places"');
-    expect(await launch(), "main remembers it: never asked again").not.toContain('data-notice="two-places"');
-  });
-
-  it("never during the welcome, on a server's page, or when main suggests nothing", async () => {
-    returning();
-    f.state.welcomeOpen = true;
-    expect(await launch()).not.toContain('data-notice="two-places"');
-    f.state.welcomeOpen = false;
-    showWindow(VPS);
-    expect(await launch()).not.toContain('data-notice="two-places"');
-    showWindow(LOCAL_ORIGIN);
-    suggest = null;
-    expect(await launch()).not.toContain('data-notice="two-places"');
-  });
-
-  it("is this computer's page's alone: no other page gets the bridge, and none would show it", async () => {
-    returning();
-    expect(windowOn(LOCAL_ORIGIN).twoPlaces).toBeDefined();
-    expect(windowOn(VPS).twoPlaces).toBeUndefined();
-    const ask = vi.fn(async () => ({ suggest: GARAGE }));
-    vi.stubGlobal("window", { duskDesktop: { ...windowOn(VPS), twoPlaces: { state: ask, accept: ask, dismiss: ask, onChanged: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
-    expect(await launch(), "a server's page handed the bridge anyway").not.toContain('data-notice="two-places"');
-  });
 });

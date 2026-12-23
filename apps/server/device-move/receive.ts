@@ -12,7 +12,7 @@ import type { RoutineManager } from "../routines.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
-import { moveInRefusal } from "../team-move-in.ts";
+import { moveInRefusal } from "./move-routes.ts";
 import { workspaceDir } from "../workspace.ts";
 import { carriedComputer, moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
@@ -58,18 +58,18 @@ type Arrival = z.infer<typeof arrivalSchema>;
 const REPEATED_DONE_ANSWERED_MS = 7 * 24 * 60 * 60 * 1000;
 const LOOK_MS = 30_000;
 
-const ROUTES_BEYOND_TEAM_MOVE_IN = [
+const ROUTES_BY_BOT_QUERY = [
   { methods: ["GET", "POST"], path: /^\/api\/cloud-send\/memory$/u },
   { methods: ["GET"], path: /^\/\.well-known\/duskbot\/environment$/u },
 ];
 
 function refusal(bot: string, method: string, route: string): string | null {
   const url = new URL(route, "http://device-move");
-  if (ROUTES_BEYOND_TEAM_MOVE_IN.some((rule) => rule.methods.includes(method) && rule.path.test(url.pathname))) {
+  if (ROUTES_BY_BOT_QUERY.some((rule) => rule.methods.includes(method) && rule.path.test(url.pathname))) {
     const asked = url.searchParams.get("bot");
     return asked === null || asked === bot ? null : "This move only reaches its own bot.";
   }
-  return moveInRefusal({ moveIn: bot }, method, url.pathname, url);
+  return moveInRefusal(bot, method, url.pathname, url);
 }
 
 export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
@@ -135,7 +135,9 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   function cleanUp(bot: string): void {
     closeApi(bot);
-    for (const name of readdirSync(staging).filter((entry) => entry.startsWith(`${bot}-`))) rmSync(join(staging, name), { recursive: true, force: true });
+    const longerIds = [...arrivals.keys()].filter((id) => id.startsWith(`${bot}-`));
+    const isIts = (name: string) => name.startsWith(`${bot}-`) && !longerIds.some((id) => name.startsWith(`${id}-`));
+    for (const name of readdirSync(staging).filter(isIts)) rmSync(join(staging, name), { recursive: true, force: true });
   }
 
   function discardUnfinishedArrivals(): void {

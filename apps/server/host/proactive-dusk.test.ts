@@ -42,7 +42,7 @@ function start(options: { frozen?: boolean } = {}) {
     },
     registry: { get: () => ({ driverKind: "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: () => false, notify: (notification) => { if (notification) notified.push(notification); },
-    engineName: () => "Claude", needsYou: () => [], hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {}, owned: () => {},
+    engineName: () => "Claude", needsYou: () => [], hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
   });
   routines = new RoutineManager({ file: join(DATA_DIR, "routines.json"), botState: () => "ready", createTask: () => ({ threadId: "t" }), startTurn: async () => {}, checks: proactive.checks });
   const manager = routines;
@@ -261,7 +261,7 @@ describe("Dusk keeps an eye on the day", () => {
     const deps = (place: ReturnType<typeof start>): MoveKindsDeps => ({ dataDir: DATA_DIR, store: place.store, routines: () => place.routines, calls: () => null, webhooks: () => null,
       claudeCodeSkills: () => [], instanceExists: () => true, owner: () => OWNER, ownRoutine: () => {} } as unknown as MoveKindsDeps);
     const sources = (withRoutines: boolean): CloudSendSources => ({
-      appVersion: "0.0.0", bots: () => here.store.bots, skills: () => [], picture: () => null, logins: () => [], onePassword: () => null, settings: () => ({}),
+      appVersion: "0.0.0", bots: () => here.store.bots, skills: () => [], picture: () => null,
       greetingOnly: (threadId, name) => {
         const rows = here.store.messagesFor(threadId);
         return rows.length === 1 && rows[0]!.role === "bot" && Boolean(rows[0]!.text?.includes(name));

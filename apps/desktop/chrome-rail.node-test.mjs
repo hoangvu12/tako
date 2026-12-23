@@ -36,7 +36,7 @@ function viewMaker() {
 function world({ frame = true } = {}) {
   const { win, page, children } = appWindow();
   const { made, createView } = viewMaker();
-  const rail = createChromeRail({ createView, preload: "/app/preload.cjs", args: () => ["--dusk-local-origin=http://127.0.0.1:8799", "--dusk-company-desktop=1"], url: () => RAIL,
+  const rail = createChromeRail({ createView, preload: "/app/preload.cjs", args: () => ["--dusk-local-origin=http://127.0.0.1:8799"], url: () => RAIL,
     prefs: () => ({ windowFrame: () => frame }) });
   const handlers = new Map();
   rail.install({ handle: (channel, handler) => handlers.set(channel, handler) });
@@ -64,7 +64,7 @@ test("the accounts sheet holds this app's page over the whole window, and lettin
   assert.equal(view.background, "#00000000", "transparent but for the sheet");
   assert.deepEqual(view.webContents.loaded, [RAIL]);
   assert.deepEqual(view.options.webPreferences, { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: "/app/preload.cjs",
-    additionalArguments: ["--dusk-local-origin=http://127.0.0.1:8799", "--dusk-company-desktop=1"] });
+    additionalArguments: ["--dusk-local-origin=http://127.0.0.1:8799"] });
   w.win.size = [1000, 700];
   w.win.emit("resize");
   assert.deepEqual(view.bounds, { x: 0, y: 0, width: 1000, height: 700 }, "it follows the window's size");
@@ -185,7 +185,7 @@ function pageWithPreload(origin = "https://bots.example.test", pathname = "/", a
   const frame = { zoom: 1 }, navigator = { userActivation: { isActive: false } };
   let bridge = null;
   vm.runInNewContext(readFileSync(new URL("./preload.cjs", import.meta.url), "utf8"), {
-    process: { platform: "darwin", argv: ["--dusk-local-origin=http://127.0.0.1:8799", "--dusk-company-desktop=1"] },
+    process: { platform: "darwin", argv: ["--dusk-local-origin=http://127.0.0.1:8799"] },
     location: { origin, pathname }, navigator, TextEncoder, localStorage: { getItem: () => null }, queueMicrotask, document,
     window: { addEventListener: (type, listener) => listeners.set(type, listener) },
     require: () => ({ webUtils: {}, webFrame: { getZoomFactor: () => frame.zoom }, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },

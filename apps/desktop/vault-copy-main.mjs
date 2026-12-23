@@ -21,11 +21,11 @@ const ids = (value, pattern) => (Array.isArray(value) ? [...new Set(value.filter
  *   handoff(what: object): Promise<any>,
  *   fetch: typeof fetch,
  *   environments(): any[],
- *   ownHome: { owns(place: any): boolean },
+ *   ownServers: { owns(place: any): boolean, answered(): Promise<unknown> },
  *   log?(line: string): void,
  * }} deps
  */
-export function installVaultCopyMain({ ipcMain, isLocal, pageOrigin, localRequest, handoff, fetch: fetchImpl, environments, ownHome, log = () => {} }) {
+export function installVaultCopyMain({ ipcMain, isLocal, pageOrigin, localRequest, handoff, fetch: fetchImpl, environments, ownServers, log = () => {} }) {
   const homeOf = async (place) => {
     try {
       const body = place.kind === "local" ? await (await localRequest("/api/home")).json() : (await place.call("GET", "/api/home")).body;
@@ -35,9 +35,10 @@ export function installVaultCopyMain({ ipcMain, isLocal, pageOrigin, localReques
     }
   };
   const places = async () => {
+    await ownServers.answered();
     const all = [
       { key: "local", kind: "local", label: "This computer" },
-      ...ownRemotePlaces({ fetch: fetchImpl, environments, ownHome }).map((place) => ({ ...place, kind: "remote", shown: place.kind })),
+      ...ownRemotePlaces({ fetch: fetchImpl, environments, ownServers }).map((place) => ({ ...place, kind: "remote", shown: place.kind })),
     ];
     const homes = await Promise.all(all.map(homeOf));
     return all.map((place, index) => ({ ...place, home: homes[index] }));

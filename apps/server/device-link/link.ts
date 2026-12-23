@@ -10,13 +10,14 @@ import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, type LinkCaller, type LinkRoute } from "./route.ts";
 import { createOwnerGate } from "./owner-gate.ts";
-import { readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
+import { NO_ANSWER, readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
 import { tailnetListener } from "./tailnet-listener.ts";
 
 const DEFAULT_LINK_PORT = 8797;
 const REFRESH_MS = 3_000;
 const PROBE_MS = 2_000;
 export const OFFLINE_WITHIN_MS = REFRESH_MS + PROBE_MS;
+const SILENT_IS_AWAY_AFTER_MS = 2 * OFFLINE_WITHIN_MS;
 const SEEN_SAVE_MS = 60_000;
 const GONE_AFTER_MS = 60 * 60_000;
 const UNWATCHED_MS = 5 * 60_000;
@@ -82,6 +83,8 @@ const ipv4 = (address: string | undefined) => (address ?? "").replace(/^::ffff:/
 
 const loadSaved = (file: string): z.infer<typeof savedSchema> => readSavedStateOrEmpty(file, savedSchema, savedSchema.parse({}));
 
+const timedOut = (error: unknown) => error instanceof Error && error.name === "AbortError";
+
 function errorText(body: unknown): string | null {
   const error = body && typeof body === "object" ? Reflect.get(body, "error") : undefined;
   return typeof error === "string" ? error : null;
@@ -97,8 +100,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   const rawHandlers = new Map<string, RawHandler>();
   const gate = createOwnerGate({ userOf: async (address) => (cli ? await tailnetUserOf(cli, address) : null) });
   let tailnet: Tailnet | null = null;
+  let tailscaleMissedOne = false;
   let online = new Set<string>();
   let unreachable = new Set<string>();
+  const missedOne = new Set<string>();
   const seenAt = new Map<string, string>();
   const missingSince = new Map<string, number>();
   const leftListeners = new Set<() => void>();
@@ -180,8 +185,8 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     });
   }
 
-  async function whoAnswers(to: { address: string; name: string }): Promise<z.infer<typeof deviceIdentity> | null> {
-    const answer = await send(to, identity.name, {}, PROBE_MS);
+  async function whoAnswers(to: { address: string; name: string }, timeoutMs = PROBE_MS): Promise<z.infer<typeof deviceIdentity> | null> {
+    const answer = await send(to, identity.name, {}, timeoutMs);
     const them = deviceIdentity.safeParse(answer.body);
     if (answer.status !== 200 || !them.success) return null;
     gate.answered(to.address, them.data);
@@ -193,9 +198,9 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     return them.data;
   }
 
-  async function sureItIs(to: Required<Recipient>): Promise<void> {
+  async function sureItIs(to: Required<Recipient>, timeoutMs: number): Promise<void> {
     if ((to.id === id && to.address === tailnet?.self.address) || gate.surelyReaches(to.address, to.id)) return;
-    const them = await whoAnswers({ address: to.address, name: to.name }).catch((error: unknown) => {
+    const them = await whoAnswers({ address: to.address, name: to.name }, online.has(to.id) ? Math.min(timeoutMs, SILENT_IS_AWAY_AFTER_MS) : PROBE_MS).catch((error: unknown) => {
       throw error instanceof DeviceLinkError ? error : new DeviceLinkError(503, noAnswerFrom(to));
     });
     if (them?.id !== to.id) throw notThere(to);
@@ -218,7 +223,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
 
   async function rawRequest(deviceId: string, route: string, out: { headers: OutgoingHttpHeaders; body?: Readable }): Promise<IncomingMessage> {
     const to = reach(deviceId);
-    await sureItIs(to);
+    await sureItIs(to, STREAM_IDLE_MS);
     const req = openRequest(to, route, { headers: out.headers });
     return new Promise((resolve, reject) => {
       req.on("response", (res) => {
@@ -237,10 +242,11 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   async function call<In extends z.ZodType, Out extends z.ZodType>(deviceId: string, route: LinkRoute<In, Out>, input: z.input<In>, options: { timeoutMs?: number } = {}): Promise<z.output<Out>> {
     const to = reach(deviceId);
     const { name } = to;
-    await sureItIs(to);
+    const timeoutMs = options.timeoutMs ?? 30_000;
+    await sureItIs(to, timeoutMs);
     let answer: { status: number; body: unknown };
     try {
-      answer = await send(to, route.name, input, options.timeoutMs ?? 30_000);
+      answer = await send(to, route.name, input, timeoutMs);
     } catch (error) {
       if (error instanceof DeviceLinkError) throw error;
       throw new DeviceLinkError(504, noAnswerFrom(to));
@@ -255,19 +261,28 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     return output.data;
   }
 
-  async function probe(peer: TailnetNode): Promise<{ answered: string } | { unreachable: string[] } | null> {
+  function isFirstMiss(peerId: string): boolean {
+    if (!online.has(peerId) || missedOne.delete(peerId)) return false;
+    missedOne.add(peerId);
+    return true;
+  }
+
+  async function probe(peer: TailnetNode): Promise<{ online: string[]; unreachable?: string[] } | null> {
     let them: Awaited<ReturnType<typeof whoAnswers>>;
     try {
       them = await whoAnswers({ address: peer.address, name: peer.hostName });
-    } catch {
-      return { unreachable: Object.keys(saved.peers).filter((peerId) => saved.peers[peerId]!.address === peer.address) };
+    } catch (error) {
+      const there = Object.keys(saved.peers).filter((peerId) => saved.peers[peerId]!.address === peer.address);
+      const busy = timedOut(error) ? there.filter(isFirstMiss) : [];
+      return { online: busy, unreachable: there.filter((peerId) => !busy.includes(peerId)) };
     }
     if (!them || them.id === id) return null;
     const { name, alwaysOn, platform } = them;
     const { lastSeenAt } = saved.peers[them.id] ?? {};
     saved.peers[them.id] = { name, alwaysOn, address: peer.address, ...(platform ? { platform } : {}), ...(lastSeenAt ? { lastSeenAt } : {}) };
     seenNow(them.id);
-    return { answered: them.id };
+    missedOne.delete(them.id);
+    return { online: [them.id] };
   }
 
   function noticeWhoLeft({ self, peers }: Tailnet): void {
@@ -291,7 +306,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   }
 
   async function refresh(): Promise<void> {
-    const next = cli ? await readTailnet(cli) : null;
+    const answer = cli ? await readTailnet(cli) : null;
+    tailscaleMissedOne = answer === NO_ANSWER && !tailscaleMissedOne;
+    if (tailscaleMissedOne) return;
+    const next = answer === NO_ANSWER ? null : answer;
     tailnet = next;
     await gate.read(next);
     if (!next) {
@@ -306,8 +324,8 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
     deps.onTailnetAddress(next.self.address);
     const mine = next.peers.filter((peer) => peer.userId === next.self.userId && peer.online);
     const probed = await Promise.all(mine.map(probe));
-    online = new Set(probed.flatMap((one) => (one && "answered" in one ? [one.answered] : [])));
-    unreachable = new Set(probed.flatMap((one) => (one && "unreachable" in one ? one.unreachable : [])));
+    online = new Set(probed.flatMap((one) => one?.online ?? []));
+    unreachable = new Set(probed.flatMap((one) => one?.unreachable ?? []));
     for (const [peerId, at] of seenAt) {
       const peer = saved.peers[peerId];
       if (peer && (!online.has(peerId) || !peer.lastSeenAt || Date.parse(at) - Date.parse(peer.lastSeenAt) >= SEEN_SAVE_MS)) peer.lastSeenAt = at;

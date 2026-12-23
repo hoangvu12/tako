@@ -31,7 +31,3 @@ function handedOver(bot: BotRecord, next: string | null): Pick<BotRecord, "acces
   return { access, visibility: visibilityFromAccess(access, next) };
 }
 
-export function setCreatedBy(store: Owners, botId: string, email: string): void {
-  const bot = store.bot(botId);
-  if (bot && !bot.createdBy) store.patchBot(botId, { createdBy: ownerEmail(email) });
-}

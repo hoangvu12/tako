@@ -792,15 +792,14 @@ describe("Chat MCP tool limit", () => {
       const { session, names } = await mount(windowsTurn(51, {
         composio: catalog(syntheticToolNames("router", 14)),
         email: catalog(syntheticToolNames("mail", 20)),
-        device: catalog(syntheticToolNames("phone", 23)),
       }));
       expect(names).toHaveLength(127);
       expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 51)));
       expect(names).toEqual(expect.arrayContaining(CORE_COMPUTER.map((tool) => `computer_${tool}`)));
       expect(names.filter((name) => name.startsWith("data_"))).toEqual(["data_table_1", "data_table_2"]);
       expect(session.skipped).toEqual([]);
-      expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 20 }, { server: "device", listed: 0, of: 23 }]);
-      expect(trimmedToolsNotice(session.trimmed)).toBe("Left out some of data, email and device this time to fit the model's limit.");
+      expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 20 }]);
+      expect(trimmedToolsNotice(session.trimmed)).toBe("Left out some of data and email this time to fit the model's limit.");
       expect(trimmedToolsNotice([])).toBeUndefined();
     } finally { warn.mockRestore(); }
   });

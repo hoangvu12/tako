@@ -26,7 +26,7 @@ const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", title: "parcel",
   toolScope: "parcel", voice: "parcel", voiceNotes: "parcel", welcomed: "parcel", xResearch: "parcel",
   id: "own step", threadId: "own step", tasks: "own step", pinnedMessageId: "own step", rewound: "own step", unread: "own step", computer: "own step", vpsAlias: "own step", movedTo: "own step",
-  browserProfile: "named beforehand", cwd: "named beforehand", macControl: "named beforehand",
+  browserProfile: "named beforehand", cwd: "named beforehand",
   activity: "this device only", approvalGrant: "this device only", busy: "this device only", lastProfileRequestId: "this device only", lastTeamSetupReceipt: "this device only", resumeCursors: "this device only", soulDrift: "this device only", soulHash: "this device only",
   autoApprove: "worked out again", mainThreadId: "worked out again", waitingForTeammates: "worked out again", yourAccess: "worked out again",
 };

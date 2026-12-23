@@ -31,7 +31,7 @@ export function isWorkspaceBackupSessionControl(method: string, path: string): b
 
 export function tracksWorkspaceRequest(method: string, path: string): boolean {
   return path.startsWith("/api/") && path !== "/api/events" && path !== "/api/health" && path !== "/api/sync/changes"
-    && path !== "/api/mac/self/jobs" && !isWorkspaceBackupSessionControl(method, path);
+    && !isWorkspaceBackupSessionControl(method, path);
 }
 
 /** Admin-only; passwords and raw credential metadata never appear in URLs, responses, logs or broadcasts. */

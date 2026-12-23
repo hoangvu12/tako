@@ -46,83 +46,26 @@ afterEach(async () => { await act(async () => root?.unmount()); host.remove(); v
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
 
 const click = (selector: string) => act(async () => { host.querySelector<HTMLElement>(selector)!.click(); });
-/** mounts the card; most tests then pick the iPhone on the picker it always opens on */
-const mount = async (props: Parameters<typeof MobilePairingCard>[0], pickIphone = true) => {
+const mount = async (props: Parameters<typeof MobilePairingCard>[0]) => {
   await act(async () => { root = createRoot(host); root.render(createElement(MobilePairingCard, props)); });
   await flush();
-  if (pickIphone && host.querySelector("[data-phone-flow=platform]")) {
-    await click("[data-phone-platform=ios]");
-    await flush();
-  }
 };
 const qrs = () => host.querySelectorAll("[aria-label*=\"QR code\"]").length;
 
-it("opens Android's link page with the APK download beside the same qr", async () => {
-  await mount({ remote: false }, false);
-  const android = host.querySelector<HTMLButtonElement>("[data-phone-platform=android]")!;
-  expect(android.getAttribute("aria-disabled")).toBeNull();
-  expect(android.textContent).not.toContain("Coming soon");
-  expect(android.textContent).not.toContain("Google Play");
-  expect(minted, "no code before a phone is picked").toBe(0);
-  await click("[data-phone-platform=android]");
-  await flush();
+it("opens straight on the Android link: the app's download, then one qr to scan, and no iPhone choice", async () => {
+  await mount({ remote: false });
   expect(host.textContent).toContain("Link your Android phone");
-  expect(minted).toBe(1);
-  const steps = host.querySelector("[data-phone-steps=android]")!;
-  expect(steps.querySelectorAll(":scope > li")).toHaveLength(2);
-  expect(steps.textContent).toContain("Get the Takodachi app");
-  const apk = steps.querySelector("[data-phone-apk]")!;
-  expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/takodachi/releases");
-  expect(apk.textContent).toBe("Download");
-  expect(apk.getAttribute("aria-label")).toBe("Download Takodachi for Android");
-  expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-});
-
-it("always opens on the phone picker, then shows the iPhone's two numbered steps beside one qr", async () => {
-  window.localStorage.setItem("dusk.settings.phoneKind", "ios");
-  await mount({ remote: false }, false);
-  expect(host.textContent, "never straight to a remembered phone").toContain("Which phone do you have?");
-  expect(host.querySelector("[data-phone-platform=ios] [data-store-mark=apple]")).not.toBeNull();
-  expect(minted, "no code before a phone is picked").toBe(0);
-  await click("[data-phone-platform=ios]");
-  await flush();
-  expect(host.textContent).toContain("Link your iPhone");
+  expect(host.textContent).not.toMatch(/iphone|app store/i);
   expect(minted).toBe(1);
   expect(qrs()).toBe(1);
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-  const steps = host.querySelector("[data-phone-steps=ios]")!;
-  expect(steps.querySelectorAll(":scope > li")).toHaveLength(2);
-  expect(steps.textContent).toContain("Get the dusk bot app");
-  expect(steps.textContent).toContain("Open it and scan the QR code");
-  expect(host.querySelector("[data-phone-code]"), "a workspace pairing is scanned, never typed").toBeNull();
-  expect(host.querySelector("[data-phone-copy]")).toBeNull();
-  const store = host.querySelector("[data-phone-app-store]")!;
-  expect(store.getAttribute("href")).toBe("https://apps.apple.com/app/id6834725640");
-  expect(store.textContent).toBe("App Store");
-  expect(store.getAttribute("aria-label")).toBe("Get dusk bot on the App Store");
-  expect(store.querySelector("[data-store-mark]"), "a plain Apple glyph, not the pixel art").toBeNull();
+  expect(host.textContent).toContain("Get the Takodachi app");
+  expect(host.textContent).toContain("Open it and scan the QR code");
+  const apk = host.querySelector("[data-phone-apk]")!;
+  expect(apk.getAttribute("href")).toBe("https://github.com/hoangvu12/takodachi/releases");
+  expect(apk.getAttribute("aria-label")).toBe("Download Takodachi for Android");
   expect(host.textContent).toContain("Waiting for your phone");
-  await click("[data-pairing-back]");
-  expect(host.textContent).toContain("Which phone do you have?");
-  // the next visit starts at the picker again
-  await act(async () => root.unmount());
-  await mount({ remote: false }, false);
-  expect(host.querySelector("[data-phone-flow=platform]")).not.toBeNull();
-  expect(window.localStorage.getItem("dusk.settings.phoneKind"), "the pick is not written down").toBe("ios");
-});
-
-it("slides the picker and the link page past each other, the old page inert until the slide ends", async () => {
-  await mount({ remote: false }, false);
-  await click("[data-phone-platform=ios]");
-  const layers = host.querySelectorAll(".phone-wipe-layer");
-  expect(layers).toHaveLength(2);
-  expect(layers[0]!.getAttribute("data-wipe")).toBe("push");
-  expect(layers[1]!.hasAttribute("inert")).toBe(true);
-  expect(layers[1]!.querySelector("h3")?.id, "only the live page names the section").toBeFalsy();
-  await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-  expect(host.querySelectorAll(".phone-wipe-layer")).toHaveLength(1);
-  await click("[data-pairing-back]");
-  expect(host.querySelector(".phone-wipe-layer")?.getAttribute("data-wipe")).toBe("pop");
+  expect(host.querySelector("[data-pairing-back]"), "nothing to go back to with no phone linked").toBeNull();
 });
 
 it("says when the phone links, then folds into the linked phones with a way to link another", async () => {
@@ -140,15 +83,10 @@ it("says when the phone links, then folds into the linked phones with a way to l
   expect(host.textContent).toContain("Ada's iPhone");
   await click("[data-phone-link-another]");
   await flush();
-  expect(host.querySelector("[data-phone-flow=platform]"), "linking another starts at the picker").not.toBeNull();
-  await click("[data-phone-platform=ios]");
-  await flush();
   expect(host.querySelector("[data-phone-flow=link]")).not.toBeNull();
   expect(minted, "linking another makes a fresh code").toBe(2);
   await click("[data-pairing-back]");
-  expect(host.querySelector("[data-phone-flow=platform]")).not.toBeNull();
-  await click("[data-pairing-back]");
-  expect(host.querySelector("[data-phone-flow]"), "back again returns to the linked phones").toBeNull();
+  expect(host.querySelector("[data-phone-flow]"), "back returns to the linked phones").toBeNull();
 });
 
 it("swaps the code for a new one a minute before it ends, so the screen never shows a dead code", async () => {
@@ -259,16 +197,15 @@ describe("the presence check before a plain QR", () => {
 });
 
 describe("the Connect your phone dialog", () => {
-  it("one QR at once, for either phone, and Done closes it", async () => {
+  it("one QR at once, and Done closes it", async () => {
     const onDone = vi.fn();
-    await mount({ remote: false, direct: { onDone } }, false);
+    await mount({ remote: false, direct: { onDone } });
     await flush();
-    expect(host.querySelector("[data-phone-flow]"), "no picker and no linked phones list").toBeNull();
+    expect(host.querySelector("[data-phone-flow]"), "no linked phones list").toBeNull();
     expect(minted).toBe(1);
     expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
-    const steps = host.querySelector("[data-phone-steps=any]")!;
-    expect(steps.querySelector("[data-phone-app-store]")).not.toBeNull();
-    expect(steps.querySelector("[data-phone-apk]")?.textContent).toBe("Android");
+    expect(host.querySelector("[data-phone-apk]")?.getAttribute("aria-label")).toBe("Download Takodachi for Android");
+    expect(host.textContent).not.toMatch(/iphone|app store/i);
     api.mockImplementation(async (path: string) => path === "/api/mobile/devices"
       ? { devices: [{ id: "p1", name: "Sam's iPhone", platform: "ios", createdAt: 1, lastSeenAt: 1 }], current: null } : { sessions: [], current: null });
     await act(async () => { await vi.advanceTimersByTimeAsync(2_500); });

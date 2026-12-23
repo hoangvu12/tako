@@ -27,7 +27,6 @@ import { PanelHero } from "./bot-panel/PanelHero";
 import { FolderPathDialog } from "./bot-panel/modals/FolderModal";
 import { InboxAnswer } from "./inbox/InboxAnswer";
 import type { InboxRow } from "../../../../packages/shared/inbox";
-import { MacAccessCard } from "./bot-settings/MacAccessCard";
 import { useBotApps } from "./bot-settings/useBotApps";
 import { WebhookEditor } from "./WebhookTrigger";
 import { BotRoutines } from "./routines/BotRoutines";
@@ -307,6 +306,19 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(text()).toContain("laptop-c is offline");
   });
 
+  it("a refused move is said where the person sees it after the menu closed", async () => {
+    answers["GET /api/devices"] = { devices: [{ ...SERVER, online: true, self: false }] };
+    answers["POST /api/device-moves/juniper"] = new Response(JSON.stringify({ error: "x", confirm: "one", staysBehind: [{ kind: "webhook", names: ["Sales form"] }] }), { status: 409 });
+    const menu = (open: boolean) => createElement(BotContextMenu, { menu: open ? { botId: juniper.id, x: 0, y: 0 } as Parameters<typeof BotContextMenu>[0]["menu"] : null, onClose() {}, onArchive() {}, onDelete() {} });
+    await show(menu(true));
+    await press("Move to device");
+    await press("server-a");
+    await show(menu(false));
+    answers["POST /api/device-moves/juniper"] = new Response(JSON.stringify({ error: "Juniper is answering." }), { status: 409 });
+    await press("Move bot");
+    expect(dispatched).toContainEqual({ type: "error", message: "Juniper is answering." });
+  });
+
   it("a routine on the phone can't be run or copied", async () => {
     const sheet = createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]);
     await show(sheet, { routines: [routine] });
@@ -512,27 +524,6 @@ describe("a question open in a bot's screen", () => {
     await press("Delete Spare");
     await click([...document.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].at(-1)!);
     expect(asked.filter((ask) => ask.startsWith("PUT"))).toEqual(["PUT /api/config"]);
-  });
-});
-
-describe("the Mac access card", () => {
-  const card = (bot: Bot) => createElement(OnBotDevice, { of: bot, children: createElement(MacAccessCard, { bot, patch() {} }) });
-  beforeEach(() => { answers["GET /api/mac?onDevice=laptop-c"] = { available: true, enabled: true, online: true, name: "First Mac" }; });
-
-  it("forgets the Mac of the device the bot left, and says when the new device's can't be loaded", async () => {
-    answers["GET /api/mac?onDevice=server-a"] = "down";
-    await show(card(juniper));
-    expect(text()).toContain("First Mac");
-    await show(card({ ...juniper, device: SERVER }));
-    expect(text()).not.toContain("First Mac");
-    expect(text()).toContain("Couldn't load whether the Mac can be used.");
-    expect(document.querySelector("[role=switch]")).toBeNull();
-  });
-
-  it("stays away on a device without a Mac", async () => {
-    answers["GET /api/mac?onDevice=laptop-c"] = { available: false };
-    await show(card(juniper));
-    expect(text()).toBe("");
   });
 });
 

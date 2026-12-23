@@ -58,7 +58,7 @@ export function storedVisibility(value: unknown): BotVisibility {
   return parsed.ok ? parsed.visibility : "admins";
 }
 
-export function isRestricted(value: unknown): boolean {
+function isRestricted(value: unknown): boolean {
   return storedVisibility(value) !== "everyone";
 }
 

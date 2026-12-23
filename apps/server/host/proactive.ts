@@ -79,8 +79,6 @@ export interface ProactiveDeps {
   decide(row: Omit<DecisionRow, "at">): void;
   stale(event: RequestOpened): boolean;
   release(threadId: string): void;
-  /** A routine the server made for the owner is the owner's, as one they made here. */
-  owned(routine: Routine): void;
   /** The decision and extraction models: with them on, they sort the inbox on any engine. */
   helpers?: { decider: Pick<Decider, "choose">; extractor: Pick<Extractor, "extract"> };
   /** The owner's last nightly dream, for the brief's Ideas. */
@@ -232,7 +230,6 @@ export function createProactive(deps: ProactiveDeps) {
       name: WATCH_NAME, prompt: WATCH_INSTRUCTIONS, botId: bot.id, enabled: true, timeoutMinutes: 15, schedule: watchSchedule(),
       checks: ["calendar", "mail", "runs"], access: "read-and-draft", deliver: "brief",
     });
-    if (!existing) deps.owned(routine);
     remember({ ...kept, routineId: routine.id, createdAt: Date.now(), handed: { ...kept.handed, [routine.id]: bot.id } });
     return routine;
   }

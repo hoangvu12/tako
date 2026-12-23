@@ -82,7 +82,6 @@ export interface InterestsFile {
 export interface OffersDeps {
   store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "patchTask">;
   dataDir: string;
-  frozen?: () => boolean;
   config: () => { language?: string; profile?: { aboutMe?: string }; features?: { suggestions?: boolean; suggestionsPerDay?: number } };
   /** The proactive bot (proactiveOwner): the one that keeps the goals and makes the passes. */
   owner: () => BotRecord | null;
@@ -215,7 +214,6 @@ export function createOffers(deps: OffersDeps) {
   /** Why no suggestion may go out now, or null. */
   function blocked(): string | null {
     const cfg = deps.config();
-    if (deps.frozen?.()) return "frozen";
     if (cfg.features?.suggestions === false) return "off";
     const owner = deps.owner();
     if (!owner || !suggests(owner)) return "owner off";

@@ -64,8 +64,7 @@ export const MACHINE_SETTINGS = [
 export type SettingKind = "plain" | "secret";
 /** `set`: this place has a value of its own for it, not the default. */
 export interface SettingEntry { digest: string; at: number; kind: SettingKind; set: boolean }
-/** `frozen`: this place's bots moved to another place of the person's, and it takes no change until they come back. */
-export interface SettingsListing { place: { id: string; label: string }; settings: Record<string, SettingEntry>; frozen?: true }
+export interface SettingsListing { place: { id: string; label: string }; settings: Record<string, SettingEntry> }
 export type Applied = { ok: true } | { ok: false; status: number; error: string };
 
 const seenSchema = z.object({
@@ -90,8 +89,6 @@ export interface SettingsSyncDeps {
   /** Which account each app uses by default, when it has more than one. */
   appAccounts?: { defaults(): Record<string, string>; set(slug: string, accountId: string | null): void };
   place: { id: string; label: string };
-  /** True while this place's bots live at another place (move-freeze.ts): it refuses every change. */
-  frozen?(): boolean;
   /** A setting changed here, by hand or from another place. */
   changed?(): void;
   /** The page's preferences another Device keeps: this place keeps no value for them. */
@@ -160,7 +157,7 @@ export function createSettingsSync(deps: SettingsSyncDeps) {
     const values = current(state);
     const settings: Record<string, SettingEntry> = {};
     for (const [key, value] of values) settings[key] = { ...state.seen[key]!, kind: kindOf(key), set: value !== undefined && value !== null && value !== "" };
-    return { place: deps.place, settings, ...(deps.frozen?.() ? { frozen: true as const } : {}) };
+    return { place: deps.place, settings };
   }
 
   /** The values of `keys`, as this place has them; `secrets` false leaves out every key. */

@@ -99,12 +99,10 @@ session is created):
 | Desktop app's window; the owner's phone through the companion | yes |
 | Single-owner server: local request, or a paired admin device | yes |
 | My Cloud: the owner's session | yes |
-| Team Cloud: Super admin, Admin | yes |
 | Shared company workspace: admin | yes |
 | Self-hosted with a sign-in list: admin session | yes |
-| Team Cloud User, on the app or their phone; a workspace non-admin; a chat-only device | no, plain sentence |
-| A local request where others use the server (a bot's shell): Team Cloud, shared workspace, sign-in list, a chat-only device or code | no |
-| A sign-in that only moves a bot in | no |
+| A workspace non-admin; a chat-only device | no, plain sentence |
+| A local request where others use the server (a bot's shell): shared workspace, sign-in list, a chat-only device or code | no |
 | A published or inline page, with or without an admin's cookie | no |
 
 The refused answer is `403 { "error": "Live calls here go through Azure OpenAI, so only an admin or the owner of this server can start one. Ask an admin if you need a call." }`,

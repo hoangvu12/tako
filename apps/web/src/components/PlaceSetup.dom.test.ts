@@ -106,7 +106,7 @@ it("this computer with no bots names the server they are on and switches there",
   const open = vi.fn(async () => true);
   vi.stubGlobal("duskDesktop", { platform: "darwin", elsewhere: { open } });
   const onClose = vi.fn();
-  await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "vps-1", name: "my-vps", why: "moved" }, onClose })); });
+  await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "vps-1", name: "my-vps" }, onClose })); });
   await settle();
   expect(q("[role=dialog] h2")?.textContent).toBe("Your bots are on my-vps");
   expect(byText("New bot")).toBeUndefined();
@@ -118,15 +118,15 @@ it("this computer with no bots names the server they are on and switches there",
 
 it("a switch that fails says so in the dialog", async () => {
   vi.stubGlobal("duskDesktop", { elsewhere: { open: vi.fn(async () => false) } });
-  await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "studio", name: "Studio", why: "server" }, onClose: vi.fn() })); });
+  await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "studio", name: "Studio" }, onClose: vi.fn() })); });
   await settle();
   await click(q("[data-mac-empty-open]"));
   expect(q("[role=alert]")?.textContent).toContain("Couldn't reach Studio");
 });
 
 function PromptHost({ id }: { id: string }) {
-  const [shown, dismiss] = useMacEmptyPrompt({ id, name: id, why: "moved" });
-  return shown ? createElement(MacEmptyMain, { from: { id, name: id, why: "moved" }, onClose: dismiss }) : null;
+  const [shown, dismiss] = useMacEmptyPrompt({ id, name: id });
+  return shown ? createElement(MacEmptyMain, { from: { id, name: id }, onClose: dismiss }) : null;
 }
 
 it("the no-bots dialog shows once per place and closes on not now, Escape or a click outside", async () => {

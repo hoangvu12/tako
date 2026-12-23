@@ -17,7 +17,6 @@ import { openPlaceSetup } from "@/lib/place-setup";
 import { placeOffered } from "@/lib/place";
 import { VpsComputersCard } from "./VpsComputersCard";
 import { RouteTrafficRow } from "./RouteTrafficRow";
-import { MacControlRow } from "./MacControlRow";
 import { friendlyError } from "@/lib/plain-error";
 import { ArtState } from "./ui/Art";
 
@@ -889,7 +888,6 @@ export function LocalComputerSection() {
 
       <RowsCard label={t("settings.grok.group.yourComputer")} data-settings-block="private-desktop">
         <RouteTrafficRow />
-        <MacControlRow />
         {privateDesktop && <>
         <ItemRow
           title={t("settings.w6a.private.title")}

@@ -404,7 +404,7 @@ The bot panel's Apps page reads `GET /api/bots/:id/mcp-servers`. It answers `{ s
 for every bot's servers and the bot's own, in the order MCP server settings list them. `enabled` is the switch in
 those settings. `on` is the bot's switch: the server is enabled and in the bot's `mcpServers` list (no list means
 every enabled server). `offFor: true` means the server doesn't start for this bot. A bot that doesn't exist is a 404.
-Like the bot's overview it needs the admin scope, so a Team Cloud member's session is refused whichever bot it names.
+Like the bot's overview it needs the admin scope, so a chat-only session is refused whichever bot it names.
 `GET /api/mcp/servers` stays closed to phones, since it carries each server's command, arguments and address.
 
 ## Source layout

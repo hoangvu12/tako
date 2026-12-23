@@ -40,7 +40,7 @@ it("loads only the VPS inventory, never a Private desktop's, and offers the exis
   try {
     await act(async () => { root.render(createElement(LocalComputerSection)); });
     // the server's own description (server-compat), read once for the egress row, and the two inventories
-    expect(paths.sort()).toEqual(["/.well-known/duskbot/environment", "/.well-known/openmausbot/environment", "/api/computer/egress", "/api/computers/vps", "/api/mac"]);
+    expect(paths.sort()).toEqual(["/.well-known/duskbot/environment", "/.well-known/openmausbot/environment", "/api/computer/egress", "/api/computers/vps"]);
     expect(container.textContent).toContain("Add your own server");
     expect(local.openPlaceSetup).not.toHaveBeenCalled();
     expect(container.textContent).not.toMatch(/\x42oat|credit|cloud desktop/i);

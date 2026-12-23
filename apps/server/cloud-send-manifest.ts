@@ -1,6 +1,6 @@
 // GET /api/cloud-send/manifest: everything of the person's this server holds that a move carries, by id with a
 // fingerprint per kind, on this computer and on their Cloud alike, so the desktop can check that a move carried it all.
-// Read only, never a secret: credentials are named here and checked by fingerprint (cloud-send-verify.ts).
+// Read only, never a secret.
 import { attachmentNames, type ChatStore } from "./cloud-chat-merge.ts";
 import { listBotFiles, type BotFile } from "./cloud-send-files.ts";
 import { chatHeads, conversationSettings } from "./cloud-send-chats.ts";
@@ -18,7 +18,6 @@ export interface ManifestConversation { threadId: string; bot: string; rows: num
 export interface CloudSendManifest {
   v: 1;
   appVersion: string;
-  /** Bots, skills, logins, 1Password, settings and what only a move carries, as a move compares them (cloud-send.ts). */
   items: CloudSendSummary["items"];
   /** Each memory file of the bots a move carries, with its pieces' identities (cloud-send-memory.ts). */
   memory: Array<{ bot: string; path: string; hash: string; lines: string[] }>;
@@ -28,8 +27,6 @@ export interface CloudSendManifest {
   learned: string[];
   forgotten: string[];
   teams: Array<{ section: string; context: string[] | null; memory: string[] }>;
-  /** "mcp:<name>", "key:<provider>", "composio" or "email". */
-  connections: string[];
   conversations: ManifestConversation[];
   /** The stored attachments the conversations' rows name. */
   attachments: string[];
@@ -44,7 +41,6 @@ export interface ManifestSources {
   summary(): CloudSendSummary;
   store: ChatStore & { bots: BotRecord[] };
   dataDir: string;
-  connections(): Promise<ReadonlyArray<{ id: string }>>;
   /** Each conversation's stored rows and its newest. */
   heads(): Map<string, { lastId: string; rows: number }>;
   kinds?: MoveKindsDeps;
@@ -75,7 +71,7 @@ export async function cloudSendManifest(sources: ManifestSources): Promise<Cloud
   const attachments = new Set<string>();
   for (const { threadId } of conversations) for (const row of store.messagesFor(threadId)) for (const name of attachmentNames(row, sources.dataDir)) attachments.add(name);
   if (only !== undefined) {
-    return { v: 1, appVersion: summary.appVersion, items: summary.items, memory: [], journal: [], learned: [], forgotten: [], teams: [], connections: [],
+    return { v: 1, appVersion: summary.appVersion, items: summary.items, memory: [], journal: [], learned: [], forgotten: [], teams: [],
       conversations, attachments: [...attachments].sort(), files: await listBotFiles(sources.dataDir, sent),
       automations: sources.kinds ? automationSwitches(sources.kinds, only) : [], runs: sources.kinds ? routineRunIds(sources.kinds, only) : [] };
   }
@@ -88,7 +84,6 @@ export async function cloudSendManifest(sources: ManifestSources): Promise<Cloud
     learned: [...new Set([...learnedState().learned, ...(sources.profile ? libraryRows(sources.profile) : [])].map((fact) => factIdentity(fact.text)).filter(Boolean))].sort(),
     forgotten: [...new Set(learnedState().removed)].sort(),
     teams: [],
-    connections: (await sources.connections()).map((item) => item.id).sort(),
     conversations,
     attachments: [...attachments].sort(),
     files: await listBotFiles(sources.dataDir, sent),

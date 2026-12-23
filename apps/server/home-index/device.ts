@@ -1,6 +1,6 @@
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import { indexOrder, indexRead, indexWrite, withoutOwners, type IndexView, type OwnRows } from "./rows.ts";
+import { indexOrder, indexRead, indexWrite, withoutOwners, type IndexView, type WrittenRows } from "./rows.ts";
 
 const WRITE_AFTER_MS = 150;
 const WATCH_WAIT_MS = 15_000;
@@ -18,6 +18,7 @@ export function indexHome(link: Pick<DeviceLink, "devices">, chosen: string | nu
 export interface HomeIndex {
   lastRead(): IndexView | null;
   gap(): SharedListGap;
+  awaitsRows(): boolean;
   readNow(): Promise<void>;
   writeOwnRowsSoon(): void;
   placeBotsKeepingOthers(botIds: string[]): Promise<void>;
@@ -26,18 +27,27 @@ export interface HomeIndex {
 export function startHomeIndex(deps: {
   link: DeviceLink;
   home(): string | null;
-  ownRows(): Promise<OwnRows>;
+  ownRows(): Promise<WrittenRows>;
   changed(view: IndexView | null, before: IndexView | null): void;
 }): HomeIndex {
   const { link } = deps;
   let fromHome: IndexView | null = null;
   let mirror: IndexView | null = null;
+  let rowsFrom: string | null = null;
   let reachedHome: string | null = null;
   let written: { home: string; rows: string } | null = null;
   let writing = false;
   let writeAgain = false;
-  const waitingForRead: Array<() => void> = [];
+  let waitingForRead: Array<() => void> = [];
   let retryNow = () => {};
+
+  function withRowsNotWrittenThereYet(view: IndexView, home: string): IndexView {
+    if (!fromHome) return view;
+    const wroteThere = new Set([...view.devices, ...(rowsFrom === home ? fromHome.devices : [])].map((device) => device.id));
+    const { bots, threads } = withoutOwners(fromHome, (owner) => wroteThere.has(owner));
+    const without = <Row extends { id: string }>(rows: Row[], known: Row[]) => rows.filter((row) => !known.some((one) => one.id === row.id));
+    return { ...view, bots: [...view.bots, ...without(bots, view.bots)], threads: [...view.threads, ...without(threads, view.threads)] };
+  }
 
   const take = (view: IndexView | null) => {
     const before = mirror;
@@ -83,7 +93,8 @@ export function startHomeIndex(deps: {
       const view = await link.call(home, indexRead, { after, waitMs }, { timeoutMs: waitMs + READ_TIMEOUT_MS });
       if (deps.home() !== home) return null;
       reachedHome = home;
-      take(view);
+      take(withRowsNotWrittenThereYet(view, home));
+      rowsFrom = home;
       if (!view.devices.some((device) => device.id === link.id)) {
         written = null;
         writeOwnRowsSoon();
@@ -122,15 +133,22 @@ export function startHomeIndex(deps: {
   }
   void watch();
 
+  const awaitsRows = () => link.devices().some((device) => !device.self && device.online && !mirror?.devices.some((one) => one.id === device.id));
+
   return {
     lastRead: () => mirror,
     gap() {
       const home = deps.home();
       return !home || reachedHome === home ? null : "home-unreachable";
     },
+    awaitsRows,
     readNow: () => new Promise<void>((resolve) => {
-      waitingForRead.push(resolve);
-      setTimeout(resolve, READ_TIMEOUT_MS);
+      const goOn = () => { if (reachedHome === deps.home() && awaitsRows()) waitingForRead.push(goOn); else resolve(); };
+      waitingForRead.push(goOn);
+      setTimeout(() => {
+        waitingForRead = waitingForRead.filter((one) => one !== goOn);
+        resolve();
+      }, READ_TIMEOUT_MS);
       retryNow();
     }),
     writeOwnRowsSoon,

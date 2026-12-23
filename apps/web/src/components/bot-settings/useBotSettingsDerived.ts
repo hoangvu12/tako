@@ -36,7 +36,6 @@ export type BotPatch = Partial<
     | "replyStyle"
     | "memoryEnabled"
     | "xResearch"
-    | "macControl"
     | "suggestions"
     | "voice"
     | "chiefOfStaff"

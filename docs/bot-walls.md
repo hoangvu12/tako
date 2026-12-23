@@ -24,7 +24,7 @@ interstitial still working by itself), `check` (a person must answer it), `block
      subdomains) is sent out through the person's own computer while it is online and the setting is on
      (`routeSite` in `apps/server/computer-egress.ts`). It stays on that route for the session (12 h), then reloads.
    - **Another route.** If the wall is still there, the bot gets other ways to the same goal: the site's API, a
-     connected app (a GitHub gist for a paste), another site, or the same request from the person's Mac with `mac_exec`
+     connected app (a GitHub gist for a paste) or another site
      (`otherRoutesHint`, with a short hint list of common sites). No card yet.
    - **Ask once.** Only when the bot calls again with `other_routes` (what it tried, or why none fits) does the person
      get one card: "pastebin.com wants a quick human check. Tap Take over and I'll carry on from there." The bot writes

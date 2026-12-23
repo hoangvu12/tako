@@ -6,7 +6,7 @@ import { secretForms } from "../login-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
 import { EmailError, openGuard, testMailbox, testSending, type EmailGuard } from "./client.ts";
 import { discoverMailServers, liveDiscoverDeps, type DiscoverDeps, type MailCandidates } from "./discover.ts";
-import { EmailStore, MAX_EMAIL_ACCOUNTS, parseEmailAccount, type EmailAccount, type EmailServer } from "./store.ts";
+import { EmailStore, MAX_EMAIL_ACCOUNTS, type EmailAccount, type EmailServer } from "./store.ts";
 
 const ADDRESS = /^[^\s@<>()",;:]{1,200}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu;
 const HOST = /^[a-z0-9.-]{1,253}$/iu;
@@ -125,19 +125,6 @@ export function createEmailService(deps: EmailServiceDeps) {
     disconnect(address: string): EmailStatus {
       store.remove(address);
       return status();
-    },
-
-    /** A mailbox that moved from the person's computer, with its password; My Cloud keeps one of its own at that address. */
-    adopt(values: unknown[]): { adopted: number; kept: number } {
-      let adopted = 0, kept = 0;
-      for (const value of values) {
-        const account = parseEmailAccount(value);
-        if (!account) continue;
-        if (store.get(account.address) || store.list().length >= MAX_EMAIL_ACCOUNTS) { kept++; continue; }
-        store.put(account);
-        adopted++;
-      }
-      return { adopted, kept };
     },
   };
 }

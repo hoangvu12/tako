@@ -16,8 +16,6 @@ import { basename } from "node:path";
 import { botBox, type WrappedSpawn } from "./bot-box/box.ts";
 import type { BoxRequest } from "./bot-box/plan.ts";
 import { engineMemory } from "./engine-memory.ts";
-import { engineHomes } from "./engine-homes/engine-homes.ts";
-import type { HomedSpawn } from "./engine-homes/layout.ts";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
 import { turnScratchFolder } from "./scratch-folders.ts";
@@ -183,16 +181,14 @@ export function lentBotFolders(cwd?: string): readonly string[] {
   return botBox.lentFor(cwd);
 }
 
-/** The box for this spawn, or null when it runs as is. A spawn in an engine home has that home in place of HOME. */
-export function boxedSpawn(resolved: ResolvedSpawn, opts: CliSpawnOptions, owner: CliOwner, homed: HomedSpawn | null = null): WrappedSpawn | null {
-  // Where the box is required, an engine in a conversation's home (a keep-warm fork in the bot's folder) is a bot's too.
+export function boxedSpawn(resolved: ResolvedSpawn, opts: CliSpawnOptions, owner: CliOwner): WrappedSpawn | null {
+  // Where the box is required, a keep-warm fork in the bot's folder is a bot's too.
   const bots = owner === "bot" || (opts.engineHome === true && botBox.isRequired());
   if (opts.box === false || (!bots && !opts.box)) return null;
   const request = typeof opts.box === "object" ? opts.box : {};
-  const home = homed ? { home: homed.home, shared: homed.shared } : {};
   const scratch = owner === "bot" ? turnScratchFolder() : undefined;
   const rw = scratch ? { rw: [...(request.rw ?? []), scratch] } : {};
-  return botBox.wrap({ command: resolved.command, args: resolved.args, cwd: typeof opts.cwd === "string" ? opts.cwd : undefined, env: opts.env ?? process.env, ...request, ...rw, ...home });
+  return botBox.wrap({ command: resolved.command, args: resolved.args, cwd: typeof opts.cwd === "string" ? opts.cwd : undefined, env: opts.env ?? process.env, ...request, ...rw });
 }
 
 export function spawnCli(
@@ -203,10 +199,8 @@ export function spawnCli(
 ): ChildProcessByStdio<Writable, Readable, Readable> {
   const resolved = resolveCli(cli, args);
   assertSafeCliArgv(resolved);
-  const homed = owner === "bot" || opts.engineHome ? engineHomes.forSpawn(opts.env ?? process.env) : null;
-  const options: CliSpawnOptions = homed ? { ...opts, env: homed.env } : opts;
-  const boxed = boxedSpawn(resolved, options, owner, homed);
-  const { box: _box, engineHome: _engineHome, botWork, ...spawnOpts } = options;
+  const boxed = boxedSpawn(resolved, opts, owner);
+  const { box: _box, engineHome: _engineHome, botWork, ...spawnOpts } = opts;
   // The box's extra descriptors (its seccomp filter) follow stdio; only a plain three-entry stdio can take them.
   const stdio = boxed?.extraFds.length && Array.isArray(spawnOpts.stdio) && spawnOpts.stdio.length === 3 ? [...spawnOpts.stdio, ...boxed.extraFds] : spawnOpts.stdio;
   const start = () => spawn(boxed?.command ?? resolved.command, boxed?.args ?? resolved.args, {

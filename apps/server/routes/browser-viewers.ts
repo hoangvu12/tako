@@ -9,7 +9,6 @@ import { dirname, join } from "node:path";
 import { Readable, Transform } from "node:stream";
 
 import { BROWSER_UPLOAD_MAX_BYTES as UPLOAD_MAX_BYTES } from "../../../packages/shared/upload-limits.ts";
-import type { Audience } from "../audience.ts";
 import { storeUploads } from "../browser-upload.ts";
 import type { BrowserLive } from "../browser-live.ts";
 import type { LiveRouter } from "../browser/engines.ts";
@@ -39,22 +38,16 @@ export interface BrowserViewerRouteDeps {
   viewers: Pick<LiveRouter, "open" | "action" | "stream" | "fileChooserOffered" | "answerFileChooser" | "download">;
   /** Who is watching, as a hold of the browser knows them: every view and device of one person shares their hold. */
   person(auth: RequestAuth): string;
-  /** Whose browser of the bot this person's view shows (`threadId` names the conversation they look at); null when
-   * they may not see that conversation. */
-  audience(auth: RequestAuth, threadId: string | null): Audience | null;
-  /** A bot with its browser on, and the session and spec that audience's browser runs as. */
-  browser(botId: string, audience: Audience): Promise<{ botId: string; session: string; spec: Spec } | Failure>;
+  browser(botId: string): Promise<{ botId: string; session: string; spec: Spec } | Failure>;
   /** Hosted workspaces check the member's sign-in again before a view opens. */
   authorize(req: IncomingMessage, auth: RequestAuth): Promise<Failure | null>;
   /** Whether a view opened for `session` still shows the bot's current browser to a live sign-in. */
-  current(botId: string, session: string, auth: RequestAuth, audience: Audience): boolean;
+  current(botId: string, session: string, auth: RequestAuth): boolean;
   dataDir: string;
   /** counts a stream that rides the relay, with why it is not direct */
   relayed?(reason: ScreenFallbackReason | null): void;
-  /** Whether the bot's browser for this audience runs now, and the tabs it closed with in the last hour; never starts it. */
-  recent?(botId: string, audience: Audience): Promise<{ open: boolean; closed: ClosedBrowser | null } | Failure>;
-  /** Closes the bot's browser for this audience, keeping its tabs for `recent`; false when it was not running. */
-  close?(botId: string, audience: Audience): Promise<{ closed: boolean } | Failure>;
+  recent?(botId: string): Promise<{ open: boolean; closed: ClosedBrowser | null } | Failure>;
+  close?(botId: string): Promise<{ closed: boolean } | Failure>;
 }
 
 const ownerOf = (auth: RequestAuth) => (auth.kind === "session" ? auth.session.id : "local-owner");
@@ -124,14 +117,12 @@ type RouteArgs = Parameters<RouteHandler>[0];
 
 /** The Computer tab's view of a bot's browser on this computer: open or not, and what it closed with. */
 async function recentRoute(deps: BrowserViewerRouteDeps, botId: string, index: string | undefined,
-  { req, res, url, method, auth, json }: Pick<RouteArgs, "req" | "res" | "url" | "method" | "auth" | "json">) {
+  { req, res, method, auth, json }: Pick<RouteArgs, "req" | "res" | "method" | "auth" | "json">) {
   res.setHeader("cache-control", "no-store");
   if (method !== "GET") return json(res, 405, { error: "method not allowed" });
-  const audience = deps.audience(auth, url.searchParams.get("threadId"));
-  if (!audience) return json(res, 404, { error: "no such conversation" });
   const failure = await deps.authorize(req, auth);
   if (failure) return json(res, failure.status, { error: failure.error });
-  const state = await deps.recent!(botId, audience);
+  const state = await deps.recent!(botId);
   if ("error" in state) return json(res, state.status, { error: state.error });
   if (index === undefined) {
     return json(res, 200, { open: state.open, closed: state.closed && { at: state.closed.at,
@@ -145,14 +136,12 @@ async function recentRoute(deps: BrowserViewerRouteDeps, botId: string, index: s
 
 /** The person closes a bot's browser from its Computer tab. */
 async function closeRoute(deps: BrowserViewerRouteDeps, botId: string,
-  { req, res, url, method, auth, json }: Pick<RouteArgs, "req" | "res" | "url" | "method" | "auth" | "json">) {
+  { req, res, method, auth, json }: Pick<RouteArgs, "req" | "res" | "method" | "auth" | "json">) {
   res.setHeader("cache-control", "no-store");
   if (method !== "POST") return json(res, 405, { error: "method not allowed" });
-  const audience = deps.audience(auth, url.searchParams.get("threadId"));
-  if (!audience) return json(res, 404, { error: "no such conversation" });
   const failure = await deps.authorize(req, auth);
   if (failure) return json(res, failure.status, { error: failure.error });
-  const result = await deps.close!(botId, audience);
+  const result = await deps.close!(botId);
   if ("error" in result) return json(res, result.status, { error: result.error });
   return json(res, 200, result);
 }
@@ -162,9 +151,9 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
   const uploading = new Set<string>();
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     const recent = RECENT.exec(path);
-    if (recent && deps.recent) return recentRoute(deps, recent[1]!, recent[2], { req, res, url, method, auth, json });
+    if (recent && deps.recent) return recentRoute(deps, recent[1]!, recent[2], { req, res, method, auth, json });
     const close = CLOSE.exec(path);
-    if (close && deps.close) return closeRoute(deps, close[1]!, { req, res, url, method, auth, json });
+    if (close && deps.close) return closeRoute(deps, close[1]!, { req, res, method, auth, json });
     const live = LIVE.exec(path);
     const stream = live ? null : STREAM.exec(path);
     const upload = live || stream ? null : UPLOAD.exec(path);
@@ -178,17 +167,14 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
       if (!pending) return json(res, 426, { error: "WebSocket upgrade required" });
       if (!isSameOrigin(req)) return json(res, 403, { error: "forbidden: cross-origin request" });
     }
-    const threadId = url.searchParams.get("threadId");
-    const audience = deps.audience(auth, threadId);
-    if (!audience) return json(res, 404, { error: "no such conversation" });
-    const browser = await deps.browser(botId, audience);
+    const browser = await deps.browser(botId);
     if ("error" in browser) return json(res, browser.status, { error: browser.error });
     // discovery may outlast revocation; never open a replacement on the earlier authorization.
     const failure = await deps.authorize(req, auth);
     if (failure) return json(res, failure.status, { error: failure.error });
     const owner = ownerOf(auth);
     const person = deps.person(auth);
-    const isCurrent = () => deps.audience(auth, threadId) === audience && deps.current(browser.botId, browser.session, auth, audience);
+    const isCurrent = () => deps.current(browser.botId, browser.session, auth);
 
     if (live) {
       if (method === "GET" && live[2] === "live") {

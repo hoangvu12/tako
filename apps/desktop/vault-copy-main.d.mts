@@ -7,6 +7,6 @@ export declare function installVaultCopyMain(deps: {
   handoff(what: unknown): unknown;
   fetch: typeof fetch;
   environments(): unknown[];
-  ownHome: unknown;
+  ownServers: unknown;
   log?(line: string): void;
 }): void;

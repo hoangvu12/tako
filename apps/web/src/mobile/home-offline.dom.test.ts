@@ -55,7 +55,7 @@ it("says once at the top that Home can't be reached while the shared list has a 
   expect(notice()).toBeNull();
   home.receive({ type: "sharedList", gap: "home-unreachable" });
   expect(home.host.querySelectorAll("[data-home-shared-list]")).toHaveLength(1);
-  expect(notice()?.textContent).toBe("Home can't be reached, so only this device's bots are listed.");
+  expect(notice()?.textContent).toBe("Home can't be reached, so bots on other devices may be out of date.");
   home.receive({ type: "sharedList", gap: null });
   expect(notice()).toBeNull();
 });

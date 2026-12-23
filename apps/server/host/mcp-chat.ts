@@ -19,13 +19,11 @@ import { McpRequestService } from "./mcp-requests.ts";
 import type { McpServersHost } from "./mcp-servers-host.ts";
 import { createMcpSignInCards } from "./mcp-sign-in-cards.ts";
 import type { SecretCards } from "./secret-cards.ts";
-import type { TeamConnectionsHost } from "./team-connections-host.ts";
 
 export interface McpChatDeps {
   store: Store;
   cfg: AppConfig;
   mcpOAuth: McpOAuthManager;
-  teamConnections: TeamConnectionsHost;
   mcpServersHost: McpServersHost;
   /** Built after this module, so read when used. */
   secretCards(): SecretCards;
@@ -47,13 +45,13 @@ export interface McpChatDeps {
 type OpenedThread = { id: string; title: string };
 
 export function createMcpChat(deps: McpChatDeps) {
-  const { store, cfg, mcpOAuth, teamConnections, mcpServersHost, threadLanguage, answerCardNode, fullAccessForSource, cloudGuestDriven, liveTurnByThread, broadcast } = deps;
+  const { store, cfg, mcpOAuth, mcpServersHost, threadLanguage, answerCardNode, fullAccessForSource, cloudGuestDriven, liveTurnByThread, broadcast } = deps;
   const mcpRequests = new McpRequestService({
     store, language: threadLanguage,
     apply: async (request, fields) => {
       const bot = store.bot(request.botId);
       const opened = request.forThread === undefined ? undefined : { id: request.forThread, title: store.taskByThread(request.botId, request.forThread)?.title ?? "" };
-      return bot ? applyMcpChange(mcpServerDeps(bot, request.threadId, undefined, opened), request, fields) : { state: "failed", text: "This bot no longer exists." };
+      return bot ? applyMcpChange(mcpServerDeps(bot, request.threadId, opened), request, fields) : { state: "failed", text: "This bot no longer exists." };
     },
     answer: answerCardNode,
     decide: (row) => appendDecision(DATA_DIR, { ...row, botName: store.bot(row.botId)?.name, tool: "mcp_server", source: row.decision === "card-shown" ? "no-grant" : "user" }),
@@ -61,10 +59,6 @@ export function createMcpChat(deps: McpChatDeps) {
 
   const mcpSignInCards = createMcpSignInCards({
     store, cfg: () => cfg, mcpOAuth,
-    personal: () => teamConnections.personMcp(),
-    turnPerson: (threadId) => teamConnections.turnPerson(threadId),
-    oauthFor: (person) => teamConnections.people.oauth(person),
-    personName: (person) => teamConnections.nameOf(person),
     publicOrigins: deps.publicOrigins,
     language: threadLanguage,
     answer: answerCardNode,
@@ -80,23 +74,16 @@ export function createMcpChat(deps: McpChatDeps) {
     return true;
   }
 
-  /** The mcp_server route for one bot in one conversation. `generation` is the live turn's; absent when the person's answer
-   * to a card applies the change. */
-  function mcpServerDeps(bot: BotRecord, threadId: string, generation?: string, openedThread?: OpenedThread): Omit<InternalMcpDeps, "readBody"> {
+  function mcpServerDeps(bot: BotRecord, threadId: string, openedThread?: OpenedThread): Omit<InternalMcpDeps, "readBody"> {
     const sender = openedThread ? withThreadMcp(bot, openedThread.id) : bot;
     return {
       sender, threadId, ...(openedThread ? { openedThreadTitle: openedThread.title } : {}),
       fullAccess: () => fullAccessForSource(sender.id, threadId),
       guestDriven: () => cloudGuestDriven(threadId),
-      teamAdmin: () => teamConnections.actsForAdmin(threadId, generation),
       canUse: (name) => canUseMcpServer(sender.toolScope, name),
-      config: deps.mcpConfig(), cfg: () => cfg, personal: () => teamConnections.personMcp(),
+      config: deps.mcpConfig(), cfg: () => cfg,
       authState: (name, url) => mcpOAuth.authState(name, url),
       signOut: async (name, url) => { await mcpOAuth.signOut(name, url); broadcast({ kind: "mcp.changed" }); },
-      testAs: (name, url) => {
-        const person = teamConnections.turnPerson(threadId, generation);
-        return person ? teamConnections.people.connection(person, name, url) : null;
-      },
       redeem: (body) => deps.secretCards().redeemMcpServer(body, sender.id, threadId),
       addToBotList: (name) => {
         if (openedThread) return addThreadMcpServer(sender.id, openedThread.id, name);
@@ -116,8 +103,8 @@ export function createMcpChat(deps: McpChatDeps) {
     };
   }
 
-  async function askMcpServersForThread(bot: BotRecord, threadId: string, generation: string, thread: OpenedThread, names: readonly string[]): Promise<string[]> {
-    const deps = mcpServerDeps(bot, threadId, generation, thread);
+  async function askMcpServersForThread(bot: BotRecord, threadId: string, thread: OpenedThread, names: readonly string[]): Promise<string[]> {
+    const deps = mcpServerDeps(bot, threadId, thread);
     const outcomes = [];
     for (const name of names) {
       const outcome = await askMcpServerForThread(deps, name);

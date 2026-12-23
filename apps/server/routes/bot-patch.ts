@@ -86,7 +86,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if ((auth.kind === "session" && !auth.scopes.includes("admin")) || pairedDevice) {
         const session = auth.kind === "session" ? auth.session : undefined;
         const level = pairedDevice ? "chat" : deps.levelOf(auth, m[1]);
-        const field = memberBotPatchViolation(body, level === "none" ? "chat" : level, ownsDefaultBot(store.bot(m[1]), session?.email), session?.membershipAuthority === "team");
+        const field = memberBotPatchViolation(body, level === "none" ? "chat" : level, ownsDefaultBot(store.bot(m[1]), session?.email));
         if (field) {
           return json(res, 403, {
             error: pairedDevice
@@ -244,11 +244,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.xResearch !== undefined) {
         if (typeof body.xResearch !== "boolean") return json(res, 400, { error: "xResearch must be true or false" });
         patch.xResearch = body.xResearch;
-      }
-      // Remote control of the owner's Mac: an admin decision too.
-      if (body.macControl !== undefined) {
-        if (typeof body.macControl !== "boolean") return json(res, 400, { error: "macControl must be true or false" });
-        patch.macControl = body.macControl;
       }
       if (body.suggestions !== undefined) {
         if (typeof body.suggestions !== "boolean") return json(res, 400, { error: "suggestions must be true or false" });

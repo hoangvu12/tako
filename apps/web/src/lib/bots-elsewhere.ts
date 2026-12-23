@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type ElsewhereWhy = "moved" | "server";
-export interface ElsewherePlace { id: string; name: string; why: ElsewhereWhy }
+export interface ElsewherePlace { id: string; name: string }
 /** `chosen`: the person picked where this app opens at least once (a place or this computer), so the page no longer offers
  * the places by itself. */
 export interface ElsewhereView { places: ElsewherePlace[]; chosen?: boolean }
@@ -16,15 +15,13 @@ export interface ElsewhereBridge {
 
 export interface ElsewhereScreen { place: ElsewherePlace; others: ElsewherePlace[] }
 
-const WHY = new Set<ElsewhereWhy>(["moved", "server"]);
-
 /** main's answer, checked: anything else is no place. */
 export function parseElsewhereView(raw: unknown): ElsewhereView {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const places = (Array.isArray(value.places) ? value.places : []).flatMap((entry): ElsewherePlace[] => {
     const place = entry as Partial<ElsewherePlace> | null;
-    return place && typeof place.id === "string" && typeof place.name === "string" && place.name.trim() && WHY.has(place.why as ElsewhereWhy)
-      ? [{ id: place.id, name: place.name.trim(), why: place.why as ElsewhereWhy }] : [];
+    return place && typeof place.id === "string" && typeof place.name === "string" && place.name.trim()
+      ? [{ id: place.id, name: place.name.trim() }] : [];
   });
   return { places, chosen: value.chosen === true };
 }

@@ -52,7 +52,7 @@ with up to 90 minutes of jitter) and every guard passes:
 - Not between 21:00 and 09:00 in the person's time zone.
 - No bot working and nothing written by the person in the last 20 minutes.
 - At most `features.suggestionsPerDay` (default 2) a day, and 3 hours apart.
-- Never on a Team Cloud or hosted team workspace, nor on a computer whose bots moved to My Cloud.
+- Never on a hosted team workspace, nor on a computer whose bots moved to My Cloud.
 
 A pass makes at most two background model calls on the proactive bot's engine (side job `suggestions`), both with no
 tools:

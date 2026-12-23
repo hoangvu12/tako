@@ -76,8 +76,6 @@ Expected:
 - Dusk hidden from the sidebar gets the brief message, its notification, the
   first-open answer and the add-a-key card; today's earlier brief stays in the
   Chief's chat.
-- On a Team Cloud there is no watch and nothing is handed over, and a member's
-  Dusk is never the proactive bot, so its briefing routine reads nothing.
 - A move to My Cloud leaves an untouched Dusk behind while its watch is
   exactly as the server made it, and carries Dusk with the watch once the
   person changed it, even when nobody opened Dusk. A send that carries no

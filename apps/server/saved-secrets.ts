@@ -2,8 +2,8 @@
 // sealed with AES-256-GCM under a key that never lives in the data folder. In the desktop app the key comes from the
 // main process, which keeps it sealed by the OS keychain (Electron safeStorage); on a headless server it is a random
 // 0600 file in the service user's own config folder. No route returns a value, nothing logs one, and neither file is
-// backed up, exported or synced (workspace-backup-policy.ts); only a move to the person's own Cloud carries each secret,
-// sealed for that Cloud's server (vault-move.ts). Root on the machine can still read the key file.
+// backed up, exported or synced (workspace-backup-policy.ts); only a copy the person asks for carries a secret to
+// another of their servers, sealed for that server (vault-copy.ts). Root on the machine can still read the key file.
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
@@ -291,7 +291,7 @@ export class SavedSecretStore {
     return summarizeSavedSecret(record);
   }
 
-  /** Every secret with its value, for the move to the person's own Cloud only (vault-move.ts); nothing while no key was ever made. */
+  /** Every secret with its value, for a copy to the person's own server only (vault-copy.ts); nothing while no key was ever made. */
   movable(): Array<{ label: string; bots: string[]; value: string }> {
     if (!this.ready()) return [];
     return this.read().secrets.map((record) => ({ label: record.label, bots: [...record.bots], value: record.value }));

@@ -8,7 +8,7 @@ const MAX_LINES = 3;
 
 export interface SiteNotesSource {
   /** The memory folders a turn of `botId` in `threadId` reads: the bot's own and its layer for that conversation. */
-  memoryIds(botId: string, threadId: string): readonly string[];
+  memoryIds(botId: string): readonly string[];
   /** Lines of one memory folder that name `needle`. */
   lines(memoryId: string, needle: string, limit: number): string[];
 }
@@ -32,10 +32,10 @@ export function landingSite(toolName: unknown, args: unknown): string | null {
  * browser session (bots may share one) or a call argument, and every memory folder read must belong to that bot, so
  * one bot never sees another bot's notes.
  */
-export function siteNotes(source: SiteNotesSource, botId: string, threadId: string, site: string): string | null {
+export function siteNotes(source: SiteNotesSource, botId: string, site: string): string | null {
   if (!botId) return null;
   const lines: string[] = [];
-  for (const id of source.memoryIds(botId, threadId)) {
+  for (const id of source.memoryIds(botId)) {
     if (baseBotId(id) !== botId) continue;
     for (const line of source.lines(id, site, MAX_LINES)) {
       if (!lines.includes(line)) lines.push(line);

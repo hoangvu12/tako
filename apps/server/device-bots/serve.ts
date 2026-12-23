@@ -92,14 +92,14 @@ function ownStream(own: Loopback): RawHandler {
   };
 }
 
-export function ownRequest(own: Loopback, input: z.output<typeof appRequest.input>, threadRouted = false, person = false): Promise<z.input<typeof appRequest.output>> {
+export function ownRequest(own: Loopback, input: z.output<typeof appRequest.input>, threadRouted = false, person = false): Promise<z.input<typeof appRequest.output> & { livesOn?: string }> {
   const body = input.body === undefined ? undefined : Buffer.from(input.body, "base64");
   return new Promise((resolve, reject) => {
     const req = request({ host: "127.0.0.1", port: own.port, path: input.path, method: input.method, headers: headersFor(own, input.type, threadRouted, person) }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (chunk: Buffer) => chunks.push(chunk));
       res.on("error", reject);
-      res.on("end", () => resolve({ status: res.statusCode ?? 502, type: String(res.headers["content-type"] ?? "application/json"), body: Buffer.concat(chunks).toString("base64") }));
+      res.on("end", () => resolve({ status: res.statusCode ?? 502, type: String(res.headers["content-type"] ?? "application/json"), body: Buffer.concat(chunks).toString("base64"), livesOn: res.headers[LIVES_ON_HEADER] as string | undefined }));
     });
     req.on("error", reject);
     req.end(body);

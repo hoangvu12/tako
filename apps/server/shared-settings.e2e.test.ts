@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
@@ -31,15 +31,18 @@ const setPref = (server: LinkedServer, name: string, value: string) => api(serve
 const sectionOf = (server: LinkedServer, botId: string) =>
   api<{ bots: Array<{ id: string; section?: string }> }>(server, "/api/bots?messages=0").then((answer) => answer.body.bots.find((bot) => bot.id === botId)?.section);
 
+function unlessGone<T>(read: () => T): T | undefined {
+  try { return read(); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
 function filesUnder(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    const info = statSync(path, { throwIfNoEntry: false });
-    if (!info) return [];
-    return info.isDirectory() ? filesUnder(path) : [path];
+  return (unlessGone(() => readdirSync(dir, { withFileTypes: true })) ?? []).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? filesUnder(path) : [path];
   });
 }
-const holding = (server: LinkedServer, text: string) => filesUnder(server.dataDir).filter((path) => readFileSync(path).toString("utf8").includes(text));
+const holding = (server: LinkedServer, text: string) => filesUnder(server.dataDir).filter((path) => unlessGone(() => readFileSync(path, "utf8"))?.includes(text));
 
 beforeAll(async () => {
   linked = await launchLinkedServers(["desktop-d", "laptop-c", "server-a"]);

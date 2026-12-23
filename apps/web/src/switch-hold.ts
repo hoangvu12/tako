@@ -3,7 +3,7 @@
 import { takoStillSvg } from "../../desktop/tako-still.mjs";
 import { HANDED_KEY, HOLD_ID } from "./lib/switch-hold-key";
 
-const PAGES_WITHOUT_THE_APP = new Set(["/home", "/reconnect", "/pair", "/desktop-viewer"]);
+const PAGES_WITHOUT_THE_APP = new Set(["/reconnect", "/pair", "/desktop-viewer"]);
 
 function hold() {
   if (PAGES_WITHOUT_THE_APP.has(location.pathname)) return;

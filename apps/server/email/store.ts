@@ -32,12 +32,6 @@ type StoreFile = z.infer<typeof fileSchema>;
 
 const EMPTY: StoreFile = { version: 1, accounts: [] };
 
-/** A mailbox as this store keeps it, from anywhere else (one moved from the person's own computer); null if not. */
-export function parseEmailAccount(value: unknown): EmailAccount | null {
-  const parsed = accountSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}
-
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export class EmailStore {

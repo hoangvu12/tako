@@ -68,7 +68,7 @@ test("a destination's refusal stays in the log; the page gets one plain sentence
   assert.doesNotMatch(lines.join("\n"), /fake-p/);
 });
 
-function wired() {
+function wired(ownServers = { owns: (place) => place.id === "s1", answered: async () => {} }) {
   const handlers = new Map();
   const copied = [];
   installVaultCopyMain({
@@ -79,7 +79,7 @@ function wired() {
     handoff: async () => ({ ok: true, login: { site: "ex.test", exactHost: false, username: "u", password: "fake-p", totp: null, bots: "all" } }),
     fetch: async (url, init) => { copied.push(`${init.method} ${url}`); return reply({ bots: [] }); },
     environments: () => [{ kind: "remote", origin: "https://mine.example.test", id: "s1", name: "VPS" }, { kind: "remote", origin: "https://team.example.test", id: "s2", name: "Studio" }],
-    ownHome: { owns: (place) => place.id === "s1" },
+    ownServers,
   });
   return { places: (event) => handlers.get("vault-copy:places")(event), run: (event, items) => handlers.get("vault-copy:run")(event, items), copied };
 }
@@ -97,6 +97,12 @@ test("only this computer's page and the person's own place's page may copy, and 
   assert.equal(main.copied.some((line) => line.includes("attacker")), false);
 });
 
+test("a saved server whose check is still going is in the list once it has answered", async () => {
+  let answered = false;
+  const main = wired({ owns: () => answered, answered: async () => { answered = true; } });
+  assert.deepEqual((await main.places({ page: "local" })).places.map((place) => place.label), ["VPS", "Studio"]);
+});
+
 test("a Device linked to this computer's Home is no place to copy to, while a server with another Home still is", async () => {
   const handlers = new Map();
   const homeAt = { "https://linked.example.test": "home-1", "https://other.example.test": "home-2" };
@@ -108,7 +114,7 @@ test("a Device linked to this computer's Home is no place to copy to, while a se
     handoff: async () => { throw new Error("unused"); },
     fetch: async (url) => reply(new URL(url).pathname === "/api/home" ? { home: homeAt[new URL(url).origin] } : { bots: [] }),
     environments: () => Object.keys(homeAt).map((origin, index) => ({ kind: "remote", origin, id: `s${index}`, name: origin.includes("linked") ? "Laptop C" : "VPS" })),
-    ownHome: { owns: () => true },
+    ownServers: { owns: () => true, answered: async () => {} },
   });
   assert.deepEqual(await handlers.get("vault-copy:places")({ page: "local" }), { here: "local", places: [{ key: "server:https://other.example.test", kind: "server", label: "VPS" }] });
   assert.deepEqual(await handlers.get("vault-copy:places")({ origin: "https://linked.example.test" }), { here: "server:https://linked.example.test", places: [{ key: "server:https://other.example.test", kind: "server", label: "VPS" }] });

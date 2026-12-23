@@ -29,7 +29,7 @@ import { pickSessionModel, SessionModelControls, type AcpModelSelection } from "
 import { acpVariantOption } from "./config-options.ts";
 import { advertisedVariant, coolFreeRung, FREE_POOL_LIMIT, FREE_PROBE_MS, FREE_PROBE_PROMPT, freeFailure, freeLadder, freeOneShot, freeRungLimited, nextFreeRung, probeFreeLadder, warmFreeModel, warmFreeRung, type FreeFailure, type FreeRung } from "./free-ladder.ts";
 import { trail } from "../../trail.ts";
-import { probeCliVersion } from "./version-probe.ts"; import { QuietRetries, untouchedTurn } from "./quiet-retry.ts"; import { engineHomes } from "../../engine-homes/engine-homes.ts";
+import { probeCliVersion } from "./version-probe.ts"; import { QuietRetries, untouchedTurn } from "./quiet-retry.ts";
 
 import type {
   DriverCreateInput,
@@ -1120,7 +1120,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         // another bot's session there finds no folder at all (OpenCode: "Invalid path …/task-workspaces/<bot>/<thread>").
         const boxMounts = botBox.enabled() ? [cwd, turnScratchFolder() ?? null] : null;
         const hostKey = support.shareProcess && inheritedScopeFingerprint === null
-          ? JSON.stringify([...processContract, launchModel ?? null, engineHomes.scope(), boxMounts]) : null;
+          ? JSON.stringify([...processContract, launchModel ?? null, boxMounts]) : null;
         const launchSession = () => {
           const opened = openSession(threadId, launch, [...(launch.args ?? []), ...spawnArgs], launchEnv, cwd, contractKey, hostKey);
           opened.launchModel = launchModel;
@@ -1858,7 +1858,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             computerMcp: true,
             composioMcp: true,
             browserMcp: true,
-            dataMcp: true, emailMcp: true, deviceMcp: true,
+            dataMcp: true, emailMcp: true,
             images: support.images !== false,
             nativeImageInput: support.images === true,
             effortLevels: support.effortLevels,

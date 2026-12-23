@@ -15,7 +15,7 @@ describe("automatic recovery capabilities", () => {
   });
   it("lets a limited Claude bot carry on with an engine that has every tool", () => {
     const claude = { driverKind: "claudeAgent", capabilities: { sessionModelSwitch: "in-session" as const, agentsMcp: true, customMcp: true,
-      computerMcp: true, composioMcp: true, browserMcp: true, dataMcp: true, emailMcp: true, deviceMcp: true, images: true } };
+      computerMcp: true, composioMcp: true, browserMcp: true, dataMcp: true, emailMcp: true, images: true } };
     const opencode = { driverKind: "opencodeAgent", capabilities: { ...claude.capabilities, sessionModelSwitch: "unsupported" as const, localComputerMcp: true } };
     expect(recoveryCapabilityError(claude, opencode)).toBeUndefined();
     expect(recoveryCapabilityError(claude, { ...opencode, capabilities: { ...opencode.capabilities, browserMcp: false } })).toMatch(/tools and attachments/);

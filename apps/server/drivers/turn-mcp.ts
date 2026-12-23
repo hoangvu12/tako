@@ -36,7 +36,6 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
   add("browser", turn.integrations?.browser);
   add("data", turn.integrations?.data);
   add("email", turn.integrations?.email);
-  add("device", turn.integrations?.device);
   add("computer", turn.integrations?.localComputer);
   const remoteDirectory = Boolean(toolSchemaProfile(schemaProfile)?.directoryLimits);
   const rawRemotes = new Map<string, { server: unknown; apps?: AppMount }>();
@@ -91,7 +90,7 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
 /** dusk bot's proxies and gates that cap their list at DUSK_TOOL_LIMIT. */
 const LIMITING_PROXY = /(?:^|[\\/])(?:agents-proxy|harness-mcp-proxy|connector-proxy|mcp-gate|mcp-remote-proxy)\.[jt]s$/;
 
-const CORE_INTEGRATIONS = { browser: "browser", data: "data", email: "email", device: "device", computer: "localComputer" } as const;
+const CORE_INTEGRATIONS = { browser: "browser", data: "data", email: "email", computer: "localComputer" } as const;
 
 function isCoreServer(name: string, turn: SendTurnInput): boolean {
   const key = CORE_INTEGRATIONS[name as keyof typeof CORE_INTEGRATIONS];
@@ -119,7 +118,7 @@ type NameValue = Array<{ name: string; value: string }>;
 export type AcpMcpServer = { name: string; command: string; args: string[]; env: NameValue }
   | { type: "http"; name: string; url: string; headers: NameValue };
 
-const HARNESS_KINDS = ["browser", "computer", "data", "email", "device"] as const;
+const HARNESS_KINDS = ["browser", "computer", "data", "email"] as const;
 
 /** dusk bot's own server behind a stdio proxy, as its HTTP endpoint on this server; null for any other server (the
  * person's, or one wrapped in a tool-selection gate). */

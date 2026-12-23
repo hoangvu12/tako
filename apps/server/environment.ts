@@ -35,9 +35,6 @@ export interface EnvironmentDescriptor {
      * the manifest, the chats and credentials checks, and lines its owner wrote there stamped as the owner's. Whether a
      * session is that person, /api/auth/session says (`own`). */
     move?: 1;
-    /** A server one person owns whose owner's session may freeze and lift it (/api/move/freeze), so their app moves its
-     * bots straight to their Cloud from here. */
-    moveOut?: 1;
     /** Who can update the server: the desktop app that runs it, or the operator. */
     selfUpdate: "desktop-managed" | "operator";
     /** GET /api/threads/:id/job answers, long-polled (the headless CLI needs it). */
@@ -140,7 +137,7 @@ export function environmentDescriptor(input: { environmentId: string; desktopMan
       minMobile: MIN_MOBILE_APP_LEVEL,
       remoteSessions: true,
       // Never advertise a protocol this server would refuse.
-      ...(input.ownHome === true ? { move: 1 as const, moveOut: 1 as const } : {}),
+      ...(input.ownHome === true ? { move: 1 as const } : {}),
       selfUpdate: input.desktopManaged ? "desktop-managed" : "operator",
       jobs: true,
     },

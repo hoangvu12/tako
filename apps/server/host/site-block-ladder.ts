@@ -113,7 +113,6 @@ export function otherRoutesHint(site: string): string {
   const own = SITE_ROUTES.find(([pattern]) => pattern.test(site))?.[1];
   return [
     ...(own ? [`For ${site}: ${own}.`] : []),
-    "In general: the site's official API (curl, or vm_exec on your computer); a connected app that does the same job; another site or service that does it; " +
-    "and, when you have the mac_ tools and the person's Mac is online, the same request from their Mac (mac_exec with curl), which leaves through their home connection.",
+    "In general: the site's official API (curl, or vm_exec on your computer); a connected app that does the same job; or another site or service that does it.",
   ].join(" ");
 }

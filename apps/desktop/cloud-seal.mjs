@@ -39,19 +39,13 @@ export function cloudSealer(session) {
       const secrets = { password: login.password, ...(login.totp ? { totp: login.totp } : {}) };
       return send("POST", "/api/logins", "login.create", target, secrets, (sealed) => ({ site: login.site, username: login.username, ...rest, ...(sealed ? { sealed } : {}) }));
     },
-    vaultSecret(secret, bots) {
-      return send("POST", "/api/cloud-send/vault/secret", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
-        (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));
-    },
-    /** A Vault secret adopted by a deliberate copy (POST /api/saved-secrets), same seal as a move. */
     savedSecret(secret, bots) {
       return send("POST", "/api/saved-secrets", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
         (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));
     },
-    /** A card's file secret, bound to its bot, conversation and card. */
-    cardFile(file) {
-      return send("POST", "/api/cloud-send/vault/file", "card.secret", [file.bot, file.thread, file.card], { value: file.value },
-        (sealed) => ({ bot: file.bot, thread: file.thread, card: file.card, ...(sealed ? { sealed } : {}) }));
+    vaultSecret(secret, bots) {
+      return send("POST", "/api/cloud-send/vault/secret", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
+        (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));
     },
     onePassword(token) {
       return send("POST", "/api/logins/1password", "onepassword.connect", [], { token }, (sealed) => (sealed ? { sealed } : {}));

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -7,11 +7,9 @@ import { BUILT_IN_BROWSER_SYSTEM_PROMPT, browserEngineStatus, clearBrowserSessio
 import { CHROME_BROWSER_SYSTEM_PROMPT, LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
 import { TOOL_LIST } from "../browser/tools.ts";
 import { browserEgress } from "../browser/egress/registry.ts";
-import type { Audience } from "../audience.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import type { Store } from "../store.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
-import { audienceBrowserSuffix } from "../browser/audience.ts";
 import { chromeLauncher } from "../browser/chrome/launcher.ts";
 import { ChromeEngine } from "../browser/engines.ts";
 import type { CdpSession, Params } from "../browser/cdp/connection.ts";
@@ -46,9 +44,9 @@ afterEach(async () => { vi.unstubAllEnvs(); vi.mocked(ChromeEngine.prototype.sum
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
 
-function setup(engine: "chrome" | "agent-browser" | undefined, { server = false, holder, audienceOf, bots: botIds = ["scout"], browserBox, turnResources, boxChrome, generations }: {
+function setup(engine: "chrome" | "agent-browser" | undefined, { server = false, holder, bots: botIds = ["scout"], browserBox, turnResources, boxChrome, generations }: {
   server?: boolean; holder?: (resource: string) => TurnOwner | undefined;
-  audienceOf?: BrowserHostDeps["audienceOf"]; bots?: string[]; browserBox?: BrowserHostDeps["browserBox"];
+  bots?: string[]; browserBox?: BrowserHostDeps["browserBox"];
   turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; generations?: Map<string, string>;
 } = {}) {
   const cfg = {
@@ -65,11 +63,10 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { server = false,
     cfg,
     store: () => ({ bots, bot: (id: string) => bots.find((bot) => bot.id === id), botByThread: () => bots[0] }) as unknown as Pick<Store, "bots" | "bot" | "botByThread">,
     turnResources: turnResources ?? { free: () => true, holder: holder ?? (() => undefined), onClaim: () => () => {}, onRelease: () => () => {} },
-    activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "ada-chat", "cleo-chat", "ben-chat", "main-chat"].map((threadId) => [threadId, turn.generation])),
+    activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "side-chat"].map((threadId) => [threadId, turn.generation])),
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
     DESKTOP_MANAGED: !server,
     PORT: 4100,
-    audienceOf,
     browserBox, boxChrome,
   });
   hosts.push(host);
@@ -356,67 +353,25 @@ describe("a deleted bot's browser", () => {
   });
 });
 
-const teamAudiences = (threadId: string): Audience => ({ "ada-chat": "member:p_ada", "cleo-chat": "member:p_cleo", "ben-chat": "member:p_ben" } as Record<string, Audience>)[threadId] ?? "team";
-const at = (threadId: string) => ({ threadId, generation: "gen-1" });
-const AUDIENCES_FILE = join(DATA_DIR, "browser", "audiences.json");
-const ADA = audienceBrowserSuffix("member:p_ada"), CLEO = audienceBrowserSuffix("member:p_cleo"), BEN = audienceBrowserSuffix("member:p_ben");
-function forgetAudiences() { rmSync(AUDIENCES_FILE, { force: true }); }
-
-describe("a Team Cloud's browsers, one per audience", () => {
-  afterEach(forgetAudiences);
-
-  it("gives each member's private chat and the team's chat a profile of its own", async () => {
-    const { host, minted } = setup("chrome", { audienceOf: teamAudiences });
-    const browsers = await Promise.all(["ada-chat", "cleo-chat", "ben-chat", "main-chat"].map((thread) => host.browserIntegration("scout", undefined, at(thread))));
-    expect(browsers.map((browser) => browser?.spec.args), "one profile per audience; the team's keeps the bot's own").toEqual([
-      [`bot:scout${ADA}`], [`bot:scout${CLEO}`], [`bot:scout${BEN}`], ["bot:scout"],
-    ]);
-    expect(browsers.map((browser) => browser?.session)).toEqual([`bot-scout${ADA}`, `bot-scout${CLEO}`, `bot-scout${BEN}`, "bot-scout"]);
-    expect(minted.map((capability) => (capability as { browserSession: string }).browserSession), "each turn's tools reach its own audience's browser").toEqual(browsers.map((browser) => browser?.session));
-    // The live view and the agent name the same browser.
-    expect(host.currentBrowserSession("scout", undefined, "member:p_ada")).toBe(browsers[0]!.session);
-    expect(host.browserSessionsOf("scout", undefined).sort()).toEqual(browsers.map((browser) => browser!.session).sort());
-  });
-
-  it("splits a shared profile and a temporary browser by audience too", async () => {
-    const { host } = setup("chrome", { audienceOf: teamAudiences });
-    expect((await host.browserIntegration("scout", "work", at("ada-chat")))?.spec.args).toEqual([`shared:p-work${ADA}`]);
-    expect((await host.browserIntegration("scout", "work", at("ben-chat")))?.spec.args).toEqual([`shared:p-work${BEN}`]);
-    expect((await host.browserIntegration("scout", "work", at("main-chat")))?.spec.args).toEqual(["shared:p-work"]);
-    const ada = await host.browserIntegration("scout", "guest", at("ada-chat"));
-    const cleo = await host.browserIntegration("scout", "guest", at("cleo-chat"));
-    expect(ada?.session).not.toBe(cleo?.session);
-    expect(await host.browserIntegration("scout", "guest", at("ada-chat"))).toMatchObject({ session: ada?.session });
-    await host.forgetTemporaryBrowser("scout");
-    expect(host.temporaryBrowserSessions.size, "a deleted bot's temporary browsers go for every audience").toBe(0);
-  });
-
-  it("names a shared profile's saved sign-ins by audience on agent-browser too", () => {
-    const { host } = setup(undefined, { audienceOf: teamAudiences });
-    expect(host.currentBrowserSession("scout", "work", "member:p_ada")).toBe(`p-work${ADA}`);
-    expect(host.currentBrowserSession("scout", "work", "member:p_ben")).toBe(`p-work${BEN}`);
-    expect(host.currentBrowserSession("scout", "work", "team")).toBe("p-work");
-    expect(host.currentBrowserSession("scout", undefined, "member:p_ada")).toBe(`bot-scout${ADA}`);
-  });
-
-  it("names every browser as before off a team, whoever's conversation it is", async () => {
+describe("one browser per bot", () => {
+  it("is the same browser in every conversation of the bot, for its own profile, a shared one and a temporary one", async () => {
     const { host } = setup("chrome");
-    const browser = await host.browserIntegration("scout", undefined, at("ada-chat"));
-    expect(browser?.spec.args).toEqual(["bot:scout"]);
-    expect(browser?.session).toBe("bot-scout");
-    expect((await host.browserIntegration("scout", "work", at("ada-chat")))?.spec.args).toEqual(["shared:p-work"]);
+    const side = { threadId: "side-chat", generation: "gen-1" };
+    for (const [profile, args] of [[undefined, ["bot:scout"]], ["work", ["shared:p-work"]]] as const) {
+      expect((await host.browserIntegration("scout", profile, turn))?.spec.args).toEqual(args);
+      expect((await host.browserIntegration("scout", profile, side))?.spec.args).toEqual(args);
+    }
     expect(host.browserSessionsOf("scout", undefined)).toEqual(["bot-scout"]);
-    expect(existsSync(AUDIENCES_FILE), "nothing is written off a team").toBe(false);
-  });
-
-  it("remembers on disk which audiences have a browser", async () => {
-    const { host } = setup("chrome", { audienceOf: teamAudiences });
-    await host.browserIntegration("scout", undefined, at("ada-chat"));
-    expect(JSON.parse(readFileSync(AUDIENCES_FILE, "utf8"))).toEqual({ suffixes: [ADA] });
+    expect(host.browserSessionsOf("scout", "work")).toEqual(["p-work"]);
+    const temporary = await host.browserIntegration("scout", "guest", turn);
+    expect(await host.browserIntegration("scout", "guest", side)).toMatchObject({ session: temporary!.session });
+    expect(host.browserSessionsOf("scout", "guest")).toEqual([temporary!.session]);
+    await host.forgetTemporaryBrowser("scout");
+    expect(host.browserSessionsOf("scout", "guest")).toEqual([]);
   });
 });
 
-describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
+describe("boxed browsers and the files a turn uploads", () => {
   afterEach(() => chromeLauncher.boxWith(() => null));
 
   it.each([null, "report.txt", "Report.txt"])("gives Chrome on Windows a private copy of a workspace file (name: %s)", async (name) => {
@@ -477,7 +432,7 @@ describe("a Team Cloud's boxed browsers and the files a turn uploads", () => {
     writeFileSync(file, "report");
     const box = { bwrap: "/usr/bin/bwrap", options: ["--unshare-pid"], seccomp: null };
     const boxed = setup(undefined, { server: true, browserBox: () => box }).host;
-    const session = `bot-scout${ADA}`;
+    const session = "bot-scout";
     const [linked] = await boxed.uploadPaths([{ file, name: null }], session, { command: "agent-browser", env: {} });
     expect(linked!.startsWith(join(DATA_DIR, "agent-browser-profiles"))).toBe(true);
     expect(readFileSync(linked!, "utf8")).toBe("report");

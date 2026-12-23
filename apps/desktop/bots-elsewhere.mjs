@@ -1,16 +1,13 @@
 import { BACKGROUND_HEADERS } from "./cloud-power.mjs";
 
 /**
- * @param {{ environments?: any[], moved?: { id: string, origin: string } | null }} where
- * @returns {{ id: string, name: string, why: "moved" | "server" }[]}
+ * @param {any[]} environments
+ * @returns {{ id: string, name: string }[]}
  */
-export function placesElsewhere({ environments = [], moved = null }) {
-  const why = (entry) => (moved && (entry.id === moved.id || entry.origin === moved.origin) ? "moved" : "server");
+export function placesElsewhere(environments) {
   return environments
     .filter((entry) => entry?.kind === "remote" && typeof entry.id === "string" && typeof entry.origin === "string" && typeof entry.name === "string" && entry.name.trim())
-    .map((entry, index) => ({ id: entry.id, name: entry.name.trim().slice(0, 80), why: why(entry), index, missing: entry.missing === true }))
-    .sort((a, b) => Number(a.missing) - Number(b.missing) || Number(b.why === "moved") - Number(a.why === "moved") || a.index - b.index)
-    .map(({ id, name, why: reason }) => ({ id, name, why: reason }));
+    .map((entry) => ({ id: entry.id, name: entry.name.trim().slice(0, 80) }));
 }
 
 /** The person's own bots in a JSON answer of GET /api/bots: dusk, the helper every place gets, and bots off the sidebar

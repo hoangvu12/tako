@@ -8,7 +8,7 @@ import type { MergedAnswer, Named, policyFor } from "./policy.ts";
 
 export type Holders = ReadonlyMap<string, string>;
 export type Place = { device: string } | { answer: MergedAnswer; holders: Holders } | { refused: { status: number; error: string } };
-type Held = { field: Named; id: string; device?: string; notAsked: readonly WireDevice[] };
+type Held = { field: Named; id: string; device?: string; refusal?: string; notAsked: readonly WireDevice[] };
 
 const NAMED_BODY_BYTES = 8 * 1024 * 1024;
 const AN_ID = /^[\w-]+$/;
@@ -20,10 +20,11 @@ export function createPlaces(deps: {
   devices(): WireDevice[];
   home(): string | null;
   listsUnread(): boolean;
+  listsIncomplete(): boolean;
   readLists(): Promise<void>;
   guestHere(botId: string): boolean;
   madeThere(id: string): string | undefined;
-  askMoved(ids: readonly string[]): Promise<{ refusal?: string; livesOn?: string }>;
+  askMoved(ids: readonly string[]): Promise<{ refusal?: string; holder?: string; livesOn?: string }>;
   lastHolder(subject: "bot" | "thread", id: string): string | undefined;
   automations: Pick<ReturnType<typeof createRemoteAutomations>, "holderOf">;
 }) {
@@ -37,11 +38,18 @@ export function createPlaces(deps: {
     return linked(deps.lastHolder(subject, id) ?? deps.madeThere(id));
   }
 
+  async function whoHas(subject: "bot" | "thread", id: string): Promise<{ device?: string; refusal?: string }> {
+    if (!holderNow(subject, id) && deps.listsIncomplete()) await deps.readLists();
+    const device = holderNow(subject, id);
+    if (!device || deviceOf(device)!.online) return { device };
+    const { holder = device, refusal } = await deps.askMoved([id]);
+    return { device: holder, refusal };
+  }
+
   async function held(field: Named, id: string): Promise<Held> {
     const { subject } = field;
     if (subject === "bot" || subject === "thread") {
-      if (deps.listsUnread() && !holderNow(subject, id)) await deps.readLists();
-      return { field, id, device: holderNow(subject, id), notAsked: [] };
+      return { field, id, ...await whoHas(subject, id), notAsked: [] };
     }
     const found = await deps.automations.holderOf(subject, id);
     const device = typeof found === "string" ? found : linked(deps.madeThere(id));
@@ -67,8 +75,10 @@ export function createPlaces(deps: {
   const writtenForNobody = (named: readonly Held[], method: string) => (isRead(method) ? undefined : named.find(({ field, device }) => !device && field.in === "body" && field.subject !== "thread"));
 
   async function movedFromLists(named: readonly Held[], method: string): Promise<{ refusal?: string; livesOn?: string }> {
-    const ids = isRead(method) ? [] : named.filter(({ device }) => !device).map(({ id }) => id);
-    return ids.length ? deps.askMoved(ids) : {};
+    if (isRead(method)) return {};
+    const refusal = named.find((one) => one.refusal)?.refusal;
+    const ids = named.filter(({ device }) => !device).map(({ id }) => id);
+    return refusal || !ids.length ? { refusal } : deps.askMoved(ids);
   }
 
   async function homeOrHere({ req }: RouteContext): Promise<Place> {
@@ -80,6 +90,7 @@ export function createPlaces(deps: {
 
   return {
     holderNow,
+    whoHas,
     async placeOf(found: ReturnType<typeof policyFor>, ctx: RouteContext): Promise<Place> {
       const chosen = ctx.url.searchParams.get(ON_DEVICE_PARAM);
       if (!found) return { device: chosen ?? selfId };

@@ -123,9 +123,15 @@ describe("moving a bot to another device", () => {
     }
   }, 120_000);
 
-  it("takes a message sent from a third device the moment the bot has moved", async () => {
+  it.each(["only on the device it leaves", "also on the third device"])("takes a message sent from a third device the moment the bot has moved, with threads %s", async (where) => {
     const bot = (await api(laptopC, "POST", "/api/bots", { name: "Plover" })).body.bot as { id: string; threadId: string };
     await until(10_000, () => botsOn(watcher, bot.id), (shown) => shown.length === 1);
+    if (where === "also on the third device") {
+      const started = await api(laptopC, "POST", `/api/bots/${bot.id}/device-threads`, { device: "desktop-e", threadId: bot.threadId, message: "Count the reeds." });
+      expect(started.status, JSON.stringify(started.body)).toBe(201);
+      const hosted = (shown: any) => shown?.tasks?.find((task: any) => task.threadId === started.body.threadId);
+      expect(hosted(await until(30_000, () => botOn(laptopC, bot.id), (shown) => hosted(shown)?.busy === false))).toMatchObject({ busy: false });
+    }
     expect((await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).status).toBe(202);
     let state = "moving";
     while (state === "moving") state = (await move(bot.id)).state;

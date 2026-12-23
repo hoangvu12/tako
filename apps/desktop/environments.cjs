@@ -196,7 +196,7 @@ function parseEnvironments(raw) {
       continue;
     }
     const origin = normalizeOrigin(entry?.origin);
-    if (!origin || (entry?.kind !== undefined && entry.kind !== "remote") || seen.has(origin)) continue;
+    if (!origin || (entry?.kind !== undefined && entry.kind !== "remote") || entry.home || entry.cloud || entry.team || seen.has(origin)) continue;
     seen.add(id);
     seen.add(origin);
     const color = cleanColor(entry?.color);

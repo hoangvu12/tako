@@ -17,6 +17,8 @@ export interface Tailnet {
   peers: TailnetNode[];
 }
 
+export const NO_ANSWER = "no-answer";
+
 export function tailscaleCli(dataDir: string): string | null {
   const named = process.env.DUSK_TAILSCALE_CLI?.trim();
   if (named) return named;
@@ -28,8 +30,8 @@ function runJson(cli: string, args: string[]): Promise<unknown> {
   const [file, argv] = /\.(?:ts|mjs|js)$/.test(cli) ? [process.execPath, [cli, ...args]] : [cli, args];
   return new Promise((resolve) => {
     execFile(file, argv, { timeout: 5_000, killSignal: "SIGKILL", windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: tailscaleEnvironment() }, (error, stdout) => {
-      if (error) return resolve(null);
-      try { resolve(JSON.parse(String(stdout))); } catch { resolve(null); }
+      if (error) return resolve(NO_ANSWER);
+      try { resolve(JSON.parse(String(stdout))); } catch { resolve(NO_ANSWER); }
     });
   });
 }
@@ -43,8 +45,9 @@ function nodeOf(raw: unknown): TailnetNode | null {
   return { userId, hostName, address, online: field(raw, "Online") === true };
 }
 
-export async function readTailnet(cli: string): Promise<Tailnet | null> {
+export async function readTailnet(cli: string): Promise<Tailnet | null | typeof NO_ANSWER> {
   const status = await runJson(cli, ["status", "--json"]);
+  if (status === NO_ANSWER) return NO_ANSWER;
   if (field(status, "BackendState") !== "Running") return null;
   const self = nodeOf(field(status, "Self"));
   if (!self) return null;

@@ -592,7 +592,7 @@ export class RuntimeCoordinator implements Coordinator {
         : { kind: "failed", outcome: "no_output", text: result.text, ...evidence(result) };
     }
     if (question === undefined) return { kind: "completed", text: result.text, ...(await this.statusOnly(a, parent, input.turn, result, signal) ? { statusOnly: true } : {}), ...evidence(result) };
-    const decide = requesterDecides(a) && !result.privateQuestion && !personOnly(question);
+    const decide = requesterDecides(a) && !personOnly(question);
     return { kind: "needs_input", question, ...(decide ? { decide: true as const } : {}), ...evidence(result) };
   }
 

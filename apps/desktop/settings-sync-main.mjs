@@ -15,14 +15,14 @@ const lastChange = (listing) => listing ? Object.entries(listing.settings).map((
  *   handoff(what: object): Promise<any>,
  *   fetch: typeof fetch,
  *   environments(): any[],
- *   ownHome: { owns(place: any): boolean },
+ *   ownServers: { owns(place: any): boolean },
  *   saveSecret?(key: string, value: unknown): Promise<boolean>,
  *   log?(line: string): void,
  * }} deps
  */
-export function installSettingsSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, ownHome, saveSecret, log = () => {} }) {
+export function installSettingsSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, ownServers, saveSecret, log = () => {} }) {
   const local = () => ({ key: "local", kind: "local", label: "This computer", client: localSettingsPlace(localRequest, handoff, { saveSecret }) });
-  const places = () => [local(), ...ownRemotePlaces({ fetch: fetchImpl, environments, ownHome }).map(({ call, ...place }) => ({ ...place, client: remoteSettingsPlace(call) }))];
+  const places = () => [local(), ...ownRemotePlaces({ fetch: fetchImpl, environments, ownServers }).map(({ call, ...place }) => ({ ...place, client: remoteSettingsPlace(call) }))];
   const refused = new Map();
   const seen = new Map();
   let running = null, again = false;
