@@ -35,7 +35,7 @@ export function hasChildThreads(bots: readonly Bot[], threadIds: readonly string
 const holds = (owner: { threadId: string; tasks?: ReadonlyArray<{ threadId: string }> }, threadId: string) =>
   owner.threadId === threadId || (owner.tasks ?? []).some((task) => task.threadId === threadId);
 
-const threadParentOf = (task: Task | undefined) => task && threadParent(task);
+const sameBotParentOf = (task: Task | undefined) => task && !betweenBots(task) ? threadParent(task) : undefined;
 
 export interface ThreadAncestor {
   address: ThreadAddress;
@@ -46,7 +46,7 @@ export interface ThreadAncestor {
 export function threadPathAbove(bots: readonly Bot[], threadId: string): ThreadAncestor[] {
   const tasks = new Map(bots.flatMap((bot) => (bot.tasks ?? []).map((task) => [task.threadId, task] as const)));
   const path: ThreadAncestor[] = [];
-  for (let address = threadParentOf(tasks.get(threadId)); address; address = threadParentOf(tasks.get(address.threadId))) {
+  for (let address = sameBotParentOf(tasks.get(threadId)); address; address = sameBotParentOf(tasks.get(address.threadId))) {
     const { threadId: above } = address;
     const ownerBot = bots.find((bot) => holds(bot, above));
     path.unshift({ address, title: threadName(bots, above), ownerBot });
