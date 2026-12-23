@@ -1861,6 +1861,25 @@ describe("Store change stream", () => {
     }
   });
 
+  it("gives a bot one lasting conversation with each other bot, and another one for work from outside", () => {
+    const store = new Store(selection);
+    const recipient = store.createBot({ name: "Scout" });
+    const own = store.bot(recipient.id)!.threadId;
+    const clive = { botId: store.createBot({ name: "Clive" }).id, name: "Clive" }, juno = { botId: store.createBot({ name: "Juno" }).id, name: "Juno" };
+    const half = store.pairThread(recipient.id, clive, false)!, outsideHalf = store.pairThread(recipient.id, clive, true)!, other = store.pairThread(recipient.id, juno, false)!;
+    expect(new Set([own, half.threadId, outsideHalf.threadId, other.threadId]).size).toBe(4);
+    expect(half).toMatchObject({ openedBy: { ...clive, kind: "pair" } });
+    expect(half).not.toHaveProperty("outside");
+    expect(outsideHalf).toMatchObject({ openedBy: { ...clive, kind: "pair" }, outside: true });
+
+    const reloaded = new Store(selection);
+    expect(reloaded.pairThread(recipient.id, clive, false)!.threadId).toBe(half.threadId);
+    expect(reloaded.pairThread(recipient.id, clive, true)!.threadId).toBe(outsideHalf.threadId);
+    expect(reloaded.pairThread(recipient.id, juno, false)!.threadId).toBe(other.threadId);
+    expect(reloaded.bot(recipient.id)!.threadId).toBe(own);
+    expect(reloaded.pairThread("no-such-bot", clive, false)).toBeNull();
+  });
+
   it("leaves the only chat a bot has, or the one the person chose as its main one, alone when another bot opened it", () => {
     const store = new Store(selection);
     const sender = store.createBot({ name: "Clive" });

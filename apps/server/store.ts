@@ -1806,6 +1806,20 @@ export class Store {
     return task;
   }
 
+  /** The bot's half of its conversation with another bot, made the first time. Outside work has a half of its own. */
+  pairThread(botId: string, withBot: { botId: string; name: string }, outside: boolean): TaskRecord | null {
+    const bot = this.bot(botId);
+    if (!bot) return null;
+    const half = bot.tasks!.find(({ openedBy, outside: fromOutside }) =>
+      openedBy?.kind === "pair" && openedBy.botId === withBot.botId && Boolean(fromOutside) === outside);
+    if (half) return half;
+    const task = this.buildTask(bot, `@${withBot.name}`, undefined, { ...withBot, kind: "pair", at: Date.now() });
+    if (outside) task.outside = true;
+    this.commitBotChange(bot, "the conversation between the two bots", () => { bot.tasks = [task, ...bot.tasks!]; });
+    this.emit({ type: "bot", botId });
+    return task;
+  }
+
   private buildTask(bot: BotRecord, title?: string, projectId?: string, openedBy?: TaskOpenedBy, approvalMode?: "ask" | "full",
     modelSelection?: ModelSelection, cwd?: string): TaskRecord {
     const createdAt = Date.now();
