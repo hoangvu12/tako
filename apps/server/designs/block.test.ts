@@ -282,7 +282,7 @@ describe("the sandbox", () => {
   it("stops an endless block, one stuck inside a single call and one that eats memory, while others go on", async () => {
     let over = false;
     const endless = refused(`let n = 0;\nfor (;;) { try { for (;;) n++; } catch {} }`).finally(() => { over = true; });
-    const greedy = refused(`const kept = [];\nfor (;;) kept.push("x".repeat(2 ** 20) + kept.length);`);
+    const greedy = refused(`const kept = [];\nfor (;;) kept.push(new Uint8Array(2 ** 20));`);
     const stuck = refused(`[].indexOf.call({ length: 2 ** 53 - 1 }, 1);`);
     await drawn(TWO_SCREENS);
     expect(over).toBe(false);

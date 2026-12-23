@@ -421,8 +421,8 @@ it("moves every Design, image and card picture with its bot, loses nothing when 
   await expect.poll(async () => (await ask(home, "GET", designsPath(bot.id))).body.designs, POLL).toEqual(before.list);
   const after = await cards(home, bot.threadId);
   expect(after.map(({ design }) => design)).toEqual(before.cards.map(({ design }) => design));
-  for (const { design } of after) {
-    expect(hashOf(await bytesAt(home, designPicturePath(bot.id, design.picture!.file)))).toBe(before.files[join("pictures", design.picture!.file)]);
+  for (const { design: { picture } } of after) {
+    await expect.poll(() => bytesAt(home, designPicturePath(bot.id, picture!.file)).then(hashOf), POLL).toBe(before.files[join("pictures", picture!.file)]);
   }
   const shop = before.list.find(({ name }) => name === "Shop app")!;
   const { nodes }: Design = await api(laptop, "GET", designPath(bot.id, shop.id));
