@@ -162,15 +162,6 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     };
   }
 
-  /** The person's edits, written into the call that goes out and onto the card that stays in the chat. */
-  function applyEdits(threadId: string, messageId: string, call: ConnectorCall, edited: Record<string, unknown> | null, shown: Pick<OptionCardData, "messageReview" | "subtitle">): void {
-    if (!edited) return;
-    const args = call.arguments as Record<string, unknown>;
-    for (const key of Object.keys(args)) if (!(key in edited)) delete args[key];
-    Object.assign(args, edited);
-    patchCard(threadId, messageId, shown);
-  }
-
   return {
     async hold({ bot: currentSender, threadId, tool: outboundTool, calls: outboundCalls, opaque, fullAccess, active, nonSendingCalls, emailDetails }) {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
@@ -226,10 +217,12 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         patchCard(threadId, asked.messageId, { sendResult: { state: "failed" } });
         return refuseOutbound(text);
       };
-      if (ask.kind === "message" && asked.edits && ask.message.fixed) return notSent("Takodachi did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
       if (ask.kind === "message" && asked.edits) {
+        const call = outboundCalls[0]!, edited = ask.message.fixed ? null : editedMessageArguments(call, asked.edits);
+        if (!edited) return notSent("Takodachi did not send this: its text is formatted for the app, and the person changed it on the card. Write it again with their changes, then send it.");
+        Object.assign(call.arguments as Record<string, unknown>, edited);
         const shown = editedMessageReview(ask.message, asked.edits);
-        applyEdits(threadId, asked.messageId, outboundCalls[0]!, editedMessageArguments(outboundCalls[0]!, asked.edits), { messageReview: shown, subtitle: messageText(shown) });
+        patchCard(threadId, asked.messageId, { messageReview: shown, subtitle: messageText(shown) });
       }
       if (!active()) return notSent(TURN_ENDED);
       patchCard(threadId, asked.messageId, { sendResult: { state: "sending" } });

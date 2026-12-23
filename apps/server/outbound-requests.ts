@@ -3,8 +3,6 @@ import type { ConnectorCall } from "../../packages/shared/outbound.ts";
 import { describeTool } from "./activity.ts";
 import { normalizeMessageEdits, type MessageEdits } from "../../packages/shared/message-review.ts";
 
-/** What a card's Edit changes: an email's fields or a message's text. */
-
 /** replied: the person wrote in the chat while the card waited, so the turn reads their words instead of waiting on. */
 export type OutboundAnswer = "allow" | "deny" | "timeout" | "replied";
 
