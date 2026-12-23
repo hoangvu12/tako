@@ -759,6 +759,7 @@ beforeAll(async () => {
       // the real CLI runs Manual for these even when asked for auto
       FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS: "claude-haiku-4-5",
       DUSK_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      BOX_TOKEN: "must-not-reach-a-probe",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -9322,7 +9323,7 @@ describe("instance CLI override API", () => {
     const script = join(home, "cli-wrapper-probe.mjs");
     writeFileSync(
       script,
-      `if (process.argv.slice(2).join(" ") !== "fixed --version") process.exit(9);\nif (process.env.COMPOSIO_API_KEY) process.exit(8);\nconsole.log("wrapper-ok");\n`,
+      `if (process.argv.slice(2).join(" ") !== "fixed --version") process.exit(9);\nif (process.env.BOX_TOKEN) process.exit(8);\nconsole.log("wrapper-ok");\n`,
     );
     const cli = `${JSON.stringify(process.execPath)} ${JSON.stringify(script)} fixed`;
     const res = await api("POST", "/api/cli-test", { cli });

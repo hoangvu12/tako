@@ -47,18 +47,6 @@ const SENT_NOUNS = new Set(["MESSAGE", "COMMENT", "POST", "EMAIL", "MAIL", "INVO
  * REDDIT_GET_POST fetches a post, it does not post. */
 const READ_VERBS = new Set(["GET", "LIST", "FETCH", "SEARCH", "READ", "FIND", "RETRIEVE", "LOOKUP", "DOWNLOAD", "VIEW", "CHECK", "COUNT"]);
 
-/** Composio reads known by slug, since some put the noun first (GOOGLECALENDAR_EVENTS_LIST lists events). */
-export const KNOWN_READ_SLUGS: ReadonlySet<string> = new Set([
-  "GMAIL_FETCH_EMAILS",
-  "GMAIL_GET_PROFILE",
-  "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
-  "GMAIL_FETCH_MESSAGE_BY_THREAD_ID",
-  "GOOGLECALENDAR_EVENTS_LIST",
-  "GOOGLECALENDAR_EVENTS_GET",
-  "GOOGLECALENDAR_FIND_EVENT",
-  "GOOGLECALENDAR_LIST_CALENDARS",
-]);
-
 function actionTokens(name: string): string[] {
   let action = name;
   if (name.startsWith("mcp__")) {
@@ -81,7 +69,6 @@ function actionTokens(name: string): string[] {
  * narrower than "not outbound": updates, deletes and other writes do not
  * become reads merely because they send nothing to another person. */
 export function isReadOnlyTool(name: string): boolean {
-  if (KNOWN_READ_SLUGS.has(name.replace(/^mcp__(?:composio|own_apps)__/, ""))) return true;
   const tokens = actionTokens(name);
   return tokens.length > 0 && READ_VERBS.has(tokens[0]);
 }

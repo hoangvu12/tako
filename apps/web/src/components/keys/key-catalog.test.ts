@@ -9,8 +9,8 @@ import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyMatches, looksL
 const NOT_A_PERSONS_KEY: Record<string, string> = {
   BOX_TOKEN: "retired credential kept in the engine secret denylist",
   DUSK_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
-  DUSK_COMPOSIO_BROKER_TOKEN: "dusk cloud's connected-apps broker",
-  COMPOSIO_API_KEY: "connected apps no longer take a key of this service",
+  DUSK_COMPOSIO_BROKER_TOKEN: "retired credential kept in the engine secret denylist",
+  COMPOSIO_API_KEY: "retired credential kept in the engine secret denylist",
   DUSK_CLOUD_CONNECTED_APPS_GRANT: "dusk cloud's connected apps",
   DUSK_BROWSER_CONNECTION: "the app's own browser, not a credential",
   DUSK_USER_DATA: "the app's own data folder, not a credential",
