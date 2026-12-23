@@ -2974,6 +2974,7 @@
   "connectors.card.mcpSignInHint": "Zaloguj się na stronie, która się otworzy — nigdy na czacie.",
   "connectors.card.notNow": "Nie teraz",
   "connectors.card.waiting": "Oczekiwanie na logowanie…",
+  "connectors.card.notOffered": "Tako nie może już połączyć {name}.",
   "connectors.card.readyToUse": "Gotowe do użycia",
   "connectors.card.requested": "Zażądane przez bota",
   "connectors.card.openAgain": "Otwórz ponownie",

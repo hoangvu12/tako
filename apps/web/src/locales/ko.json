@@ -3262,6 +3262,7 @@
   "connectors.card.mcpSignInHint": "열리는 페이지에서 로그인하세요 — 채팅에는 절대 입력하지 마세요.",
   "connectors.card.notNow": "나중에",
   "connectors.card.waiting": "로그인을 기다리는 중…",
+  "connectors.card.notOffered": "이제 Tako에서 {name}을(를) 연결할 수 없어요.",
   "connectors.card.readyToUse": "사용 준비 완료",
   "connectors.card.requested": "봇이 요청함",
   "connectors.card.openAgain": "다시 열기",

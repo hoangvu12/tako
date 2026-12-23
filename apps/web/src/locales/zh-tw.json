@@ -2724,6 +2724,7 @@
   "connectors.card.mcpSignInHint": "請在開啟的頁面上登入，切勿在聊天中輸入。",
   "connectors.card.notNow": "暫時不要",
   "connectors.card.waiting": "正在等待登入…",
+  "connectors.card.notOffered": "Tako 已無法再連接 {name}。",
   "connectors.card.readyToUse": "可以開始使用",
   "connectors.card.requested": "由你的機器人提出要求",
   "connectors.card.openAgain": "再次開啟",

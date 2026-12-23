@@ -2479,6 +2479,7 @@
   "connectors.card.mcpSignInHint": "Đăng nhập trên trang được mở ra, đừng bao giờ trong cuộc trò chuyện.",
   "connectors.card.notNow": "Để sau",
   "connectors.card.waiting": "Đang chờ đăng nhập…",
+  "connectors.card.notOffered": "Tako không còn kết nối được {name} nữa.",
   "connectors.card.readyToUse": "Sẵn sàng sử dụng",
   "connectors.card.requested": "Do bot của bạn yêu cầu",
   "connectors.card.openAgain": "Mở lại",

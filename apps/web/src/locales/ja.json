@@ -3029,6 +3029,7 @@
   "connectors.card.mcpSignInHint": "開いたページでサインインしてください。チャットには絶対に入力しないでください。",
   "connectors.card.notNow": "今はしない",
   "connectors.card.waiting": "サインインを待っています…",
+  "connectors.card.notOffered": "Tako では {name} を接続できなくなりました。",
   "connectors.card.readyToUse": "使用できます",
   "connectors.card.requested": "ボットからの要求です",
   "connectors.card.openAgain": "もう一度開く",

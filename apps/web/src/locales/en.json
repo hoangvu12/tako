@@ -4641,6 +4641,7 @@
   "connectors.card.mcpSignInHint": "Sign in on the page that opens, never in chat.",
   "connectors.card.notNow": "Not now",
   "connectors.card.waiting": "Waiting for sign-in…",
+  "connectors.card.notOffered": "Tako can't connect {name} any more.",
   "connectors.card.readyToUse": "Ready to use",
   "connectors.card.requested": "Requested by your bot",
   "connectors.card.openAgain": "Open again",

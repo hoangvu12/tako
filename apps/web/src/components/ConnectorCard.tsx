@@ -61,6 +61,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   const [listings, setListings] = useState(appListingsNow);
   useEffect(() => { if (!isMcp) loadAppListings().then(setListings, () => {}); }, [isMcp]);
   const listing = isMcp ? undefined : listings?.find((one) => one.id === connector.slug);
+  const notOffered = !isMcp && listings !== null && !listing;
   const onComputer = listing !== undefined && connectsOnlyOnComputer(listing);
   const waiting = connector.status === "authorizing" || (onComputer && connector.status !== "connected");
 
@@ -187,9 +188,9 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
   );
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
 
-  if (stopped && !connected) {
+  if ((stopped || notOffered) && !connected) {
     return (
-      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={t("chat.turnStopped")} />
+      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={notOffered ? t("connectors.card.notOffered", { name: connector.label }) : t("chat.turnStopped")} />
     );
   }
 

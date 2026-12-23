@@ -1380,6 +1380,7 @@
   "connectors.card.mcpSignInHint": "खुलने वाले पेज पर साइन इन करें — चैट में कभी नहीं।",
   "connectors.card.notNow": "अभी नहीं",
   "connectors.card.waiting": "साइन इन की प्रतीक्षा…",
+  "connectors.card.notOffered": "Tako अब {name} को कनेक्ट नहीं कर सकता।",
   "connectors.card.readyToUse": "उपयोग के लिए तैयार",
   "connectors.card.requested": "आपके बॉट ने माँगा",
   "connectors.card.openAgain": "फिर से खोलें",

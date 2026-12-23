@@ -1380,6 +1380,7 @@
   "connectors.card.mcpSignInHint": "Connectez-vous sur la page qui s'ouvre — jamais dans le chat.",
   "connectors.card.notNow": "Pas maintenant",
   "connectors.card.waiting": "En attente de la connexion…",
+  "connectors.card.notOffered": "Tako ne peut plus connecter {name}.",
   "connectors.card.readyToUse": "Prêt à l'emploi",
   "connectors.card.requested": "Demandé par votre bot",
   "connectors.card.openAgain": "Rouvrir",

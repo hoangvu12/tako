@@ -3521,6 +3521,7 @@
   "connectors.card.mcpSignInHint": "请在打开的页面中登录，绝不要在聊天里输入。",
   "connectors.card.notNow": "暂不",
   "connectors.card.waiting": "正在等待登录…",
+  "connectors.card.notOffered": "Tako 已无法再连接 {name}。",
   "connectors.card.readyToUse": "可以使用",
   "connectors.card.requested": "由你的机器人请求",
   "connectors.card.openAgain": "重新打开",

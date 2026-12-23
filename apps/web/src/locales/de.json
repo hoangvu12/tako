@@ -4261,6 +4261,7 @@
   "connectors.card.mcpSignInHint": "Melde dich auf der Seite an, die sich öffnet — nie im Chat.",
   "connectors.card.notNow": "Jetzt nicht",
   "connectors.card.waiting": "Warte auf die Anmeldung…",
+  "connectors.card.notOffered": "Tako kann {name} nicht mehr verbinden.",
   "connectors.card.readyToUse": "Einsatzbereit",
   "connectors.card.requested": "Von deinem Bot angefragt",
   "connectors.card.openAgain": "Erneut öffnen",

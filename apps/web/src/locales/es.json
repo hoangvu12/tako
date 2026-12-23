@@ -4170,6 +4170,7 @@
   "connectors.card.mcpSignInHint": "Inicia sesión en la página que se abre, nunca en el chat.",
   "connectors.card.notNow": "Ahora no",
   "connectors.card.waiting": "Esperando el inicio de sesión…",
+  "connectors.card.notOffered": "Tako ya no puede conectar {name}.",
   "connectors.card.readyToUse": "Listo para usar",
   "connectors.card.requested": "Solicitado por tu bot",
   "connectors.card.openAgain": "Abrir otra vez",

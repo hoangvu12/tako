@@ -1569,6 +1569,7 @@
   "connectors.card.mcpSignInHint": "Увійдіть на сторінці, що відкриється, — ніколи в чаті.",
   "connectors.card.notNow": "Не зараз",
   "connectors.card.waiting": "Чекаємо на вхід…",
+  "connectors.card.notOffered": "Tako більше не може підключити {name}.",
   "connectors.card.readyToUse": "Готовий до використання",
   "connectors.card.requested": "Запитано вашим ботом",
   "connectors.card.openAgain": "Відкрити знову",

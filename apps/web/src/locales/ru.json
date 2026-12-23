@@ -3002,6 +3002,7 @@
   "connectors.card.mcpSignInHint": "Войдите на открывшейся странице — никогда в чате.",
   "connectors.card.notNow": "Не сейчас",
   "connectors.card.waiting": "Ожидание входа…",
+  "connectors.card.notOffered": "Tako больше не может подключить {name}.",
   "connectors.card.readyToUse": "Готово к использованию",
   "connectors.card.requested": "Запрошено вашим ботом",
   "connectors.card.openAgain": "Открыть снова",

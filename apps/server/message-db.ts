@@ -587,6 +587,16 @@ export function openCardRows(): Array<{ threadId: string; id: string; at: number
   ).all() as Array<{ threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }>;
 }
 
+/** Every request for an app or a key nobody has answered, whenever it was asked. */
+export function openAppAndKeyCards(): Array<{ threadId: string; id: string }> {
+  const without = (...fields: string[]) => fields.map((field) => `coalesce(json_extract(json, '$.${field}'), 0) = 0`).join(" AND ");
+  return db().prepare(
+    `SELECT thread_id AS threadId, id FROM messages INDEXED BY messages_cards_at WHERE ${CARD_KINDS} AND (` +
+    `(kind = 'connector' AND json_extract(json, '$.connector.status') <> 'connected' AND ${without("connector.dismissed", "connector.superseded", "connector.stopped")}) OR ` +
+    `(kind = 'secret' AND ${without("secret.provided", "secret.dismissed", "secret.superseded", "secret.stopped")}))`,
+  ).all() as Array<{ threadId: string; id: string }>;
+}
+
 /** The conversations with a card asked since `since` that has not been answered, oldest first; the caller reads each card. */
 export function threadsWithCardsSince(since: number): string[] {
   const rows = db().prepare(
