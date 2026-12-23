@@ -52,7 +52,6 @@ export function nativeEntries(): AppEntry[] {
     ...TOKEN_APPS.map((app): AppEntry => ({
       id: app.id, kind: "token", label: app.label, description: t(`tokenApps.description.${app.id}` as LocaleKey), categories: grokCategories([TOKEN_CATEGORY[app.id]]),
       icon: logoIcon(app.id, app.label).image ? logoIcon(app.id, app.label) : { domain: app.domain }, website: app.domain, keywords: `${app.id} token api key`,
-      // a sign-in that comes back by itself is one click; a device code to type, or a token to paste, is not
       ...(NATIVE_CONNECTORS.some((one) => one.id === app.id && one.flow !== "device") ? { ownCardInOneClick: true } : {}),
     })),
     { id: CUSTOM_MCP, kind: "native", label: t("connectApps.customMcp"), description: t("connectApps.customMcp.description"), categories: ["code"], icon: { glyph: "plug" }, keywords: "custom mcp server url remote http headers oauth" },

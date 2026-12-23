@@ -4193,6 +4193,7 @@
   "connectApps.homeOffline.short": "Home не в сети",
   "connectApps.needsNothing": "Для {name} вход не нужен. Боты могут пользоваться им сразу.",
   "connectApps.key.onComputer": "Подключите {name} на компьютере. Тогда боты смогут пользоваться им и здесь.",
+  "tokenApps.gmail.work": "Рабочие и учебные аккаунты не могут создавать пароли приложений. Войдите через Google.",
   "connectApps.signIn.blocked": "Страница входа заблокирована. Откройте её снова.",
   "connectApps.signIn.expired": "Время на вход вышло. Попробуйте ещё раз.",
   "connectApps.signIn.finish": "Завершите вход в {name} на открывшейся странице.",

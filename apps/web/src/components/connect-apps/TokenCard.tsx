@@ -17,7 +17,7 @@ const FIELD_LABEL: Record<TokenField["key"], LocaleKey> = {
 
 /** One app connected with the person's own token or a sign-in to dusk bot's own app: its accounts, then a guide.
  * `preferToken` picks the token steps over a ready sign-in; the page's other ways switch it. */
-export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean }) {
+export function TokenCard({ app, tokens, replacing: startReplacing, preferToken = false, takesNew = true }: { app: TokenAppId; tokens: TokenApps; replacing?: string; preferToken?: boolean; takesNew?: boolean }) {
   const spec = tokenApp(app)!;
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -138,7 +138,7 @@ export function TokenCard({ app, tokens, replacing: startReplacing, preferToken 
       {justConnected && accounts.length > 0 && !guiding && (
         <StepGuide label={t("tokenApps.guide", { name: spec.label })} steps={[]} finished={t("tokenApps.done", { name: spec.label })} />
       )}
-      {accounts.length > 0 && !guiding && (
+      {takesNew && accounts.length > 0 && !guiding && (
         <KitActions>
           <KitButton variant="secondary" onClick={() => { setAdding(true); setError(null); setJustConnected(false); }}>{t("tokenApps.addAnother")}</KitButton>
         </KitActions>

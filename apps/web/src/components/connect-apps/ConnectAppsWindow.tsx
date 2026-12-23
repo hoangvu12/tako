@@ -39,7 +39,7 @@ import {
   type AppEntry, type Category, type Connection,
 } from "./catalog";
 import { MCP_SERVERS_ID as MCP_PAGE, type ConnectAppsPage } from "./open";
-import { connectsInOneClick, keyWay, signInWay, useAppConnections } from "./use-app-connections";
+import { connectsInOneClick, keyWay, needsNothing, signInWay, useAppConnections } from "./use-app-connections";
 import { prefetchRemoteApps, useRemoteApps } from "./use-remote-apps";
 import { idsOf, mergeEntries } from "./merge";
 import { WindowedRows } from "./WindowedRows";
@@ -275,26 +275,31 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const vendorOf = (entry: AppEntry) => entry.kind === "remote" ? remoteApps.get(entry.id) : entry.remote ? remoteApps.get(entry.remote) : undefined;
   const hasOwnCard = (entry: AppEntry) => OWN_KINDS.has(entry.kind);
   const ownConnected = (entry: AppEntry) => hasOwnCard(entry) && ownConnection(entry) === "connected";
+  const signsInItself = (entry: AppEntry) => tokenApp(entry.id)?.native === true && tokens.status?.native[entry.id] === true;
+  const tokenCardConnects = (entry: AppEntry) => !listingOf(entry) || (entry.ownCardInOneClick === true && signsInItself(entry));
   const waysOf = (entry: AppEntry): WayKey[] => {
     const listing = listingOf(entry);
     const accounts = listing ? connections.accountsOf(listing.id) : [];
-    const own = hasOwnCard(entry);
-    const ownFirst = own && entry.ownCardInOneClick === true && (entry.kind !== "token" || tokens.status?.native[entry.id] !== false);
-    const ownCardTakesKey = own && !accounts.some((account) => account.way === "key");
+    const own = hasOwnCard(entry) && (entry.kind !== "token" || tokenCardConnects(entry) || ownConnected(entry));
+    const ownFirst = own && entry.ownCardInOneClick === true && (entry.kind !== "token" || (!listing && tokens.status?.native[entry.id] !== false));
+    const fromList: WayKey[] = [];
+    if (listing && signInWay(listing)) fromList.push("sign-in");
+    if (listing && keyWay(listing)) fromList.push("key");
+    if (listing && needsNothing(listing)) fromList.push("none");
     const ordered: WayKey[] = [];
     if (ownFirst) ordered.push("own");
     if (vendorOf(entry)) ordered.push("remote");
-    if (listing && signInWay(listing)) ordered.push("sign-in");
+    ordered.push(...fromList);
     if (own && !ownFirst) ordered.push("own");
-    if (listing && keyWay(listing) && !ownCardTakesKey) ordered.push("key");
-    if (listing?.ways.some((way) => way.kind === "none")) ordered.push("none");
     const takesSecret = (key: WayKey) => key === "key"
-      || (key === "own" && (entry.id === GMAIL || (entry.kind === "token" && tokenApp(entry.id)!.fields.length > 0 && tokens.status?.native[entry.id] !== true)));
+      || (key === "own" && (entry.id === GMAIL || (entry.kind === "token" && tokenApp(entry.id)!.fields.length > 0 && !signsInItself(entry))));
     const inUse = (key: WayKey) => key === "own" ? ownConnected(entry) : key === "remote" ? (remote.accounts(vendorOf(entry)!.id).some((account) => account.signedIn || account.stale))
       : accounts.some((account) => account.way === key);
     const here = phoneApp() ? ordered.filter((key) => inUse(key) || !takesSecret(key)) : ordered;
     const offered = here.length ? here : ordered;
-    return [...offered.filter(inUse), ...offered.filter((key) => !inUse(key))];
+    const inUseFirst = [...offered.filter(inUse), ...offered.filter((key) => !inUse(key))];
+    if (page.kind !== "detail" || !page.forBot) return inUseFirst;
+    return [...inUseFirst.filter((key) => fromList.includes(key)), ...inUseFirst.filter((key) => !fromList.includes(key))];
   };
   const startConnect = (entry: AppEntry) => {
     const listing = listingOf(entry);
@@ -310,10 +315,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       const accounts = tokens.accounts(entry.id);
       const stale = accounts.find((account) => account.needsReconnect);
       if (stale && accounts.every((account) => account.needsReconnect)) {
-        const signIn = tokenApp(entry.id)?.native === true && tokens.status?.native[entry.id] === true;
         return { kind: "button", label, title: t("connectors.reconnectAria", { account: stale.label, service: entry.label }), onClick: () => {
           setReplacing({ app: entry.id, id: stale.id });
-          if (signIn) void tokens.startDevice(entry.id as TokenAppId, stale.id);
+          if (signsInItself(entry)) void tokens.startDevice(entry.id as TokenAppId, stale.id);
           go({ kind: "detail", id: entry.id });
         } };
       }
@@ -493,7 +497,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const detailWays = detailEntry ? waysOf(detailEntry) : [];
   // the own card under the other ways shows once picked there, or while it holds an account
   const ownLeads = detailWays[0] === "own" || detailWays.length === 0;
-  const ownShown = ownLeads || (detailEntry !== undefined && (ownCardPickedFor === detailEntry.id || ownConnected(detailEntry)));
+  const ownShown = ownLeads || (detailEntry !== undefined && detailWays.includes("own") && (ownCardPickedFor === detailEntry.id || ownConnected(detailEntry)));
   const tokenShown = detailEntry?.kind === "token" && ownShown ? detailEntry.id as TokenAppId : null;
   const gmailShown = detailEntry?.id === GMAIL && ownShown;
   const sub = page.kind === "detail" || page.kind === "yours";
@@ -522,13 +526,14 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       const vendor = vendorOf(detailEntry);
       // a token app with a ready sign-in has two ways of its own: the one its card shows, the other a row beside the rest
       const spec = detailEntry.kind === "token" ? tokenApp(detailEntry.id) : undefined;
-      const bothOwn = spec !== undefined && spec.fields.length > 0 && spec.native === true && tokens.status?.native[spec.id] === true;
-      const byToken = spec !== undefined && spec.fields.length > 0 && (!bothOwn || tokenFirst === spec.id);
+      const bothOwn = spec !== undefined && spec.fields.length > 0 && !listing && signsInItself(detailEntry);
+      const byToken = spec !== undefined && spec.fields.length > 0 && (!signsInItself(detailEntry) || tokenFirst === spec.id);
       const signInLabel = t("tokenApps.signIn", { name: detailEntry.label });
       const wayOf = (key: WayKey): Way => {
         const accounts = listing ? connections.accountsOf(listing.id) : [];
         if (key === "own") {
-          const own: LocaleKey = detailEntry.kind === "logins" ? "connectApps.way.vault" : spec ? (byToken ? "connectApps.way.token" : "connectApps.way.device")
+          const own: LocaleKey = detailEntry.kind === "logins" ? "connectApps.way.vault"
+            : spec && byToken ? "connectApps.way.token" : spec && !detailEntry.ownCardInOneClick ? "connectApps.way.device"
             : detailEntry.id === GMAIL ? "connectApps.way.appPassword" : "connectApps.way.builtIn";
           return { key, label: bothOwn && !byToken ? signInLabel : t(own), connected: ownConnected(detailEntry),
             ...(ownShown ? {} : { action: { kind: "button", label: t("connectors.action.connect"), onClick: () => setOwnCardPickedFor(detailEntry.id) } }) };
@@ -775,7 +780,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
                 <div className={(nativeCardsShown || hostedShown || onePasswordShown || tokenShown || gmailShown) && ownShown ? "ca-native-host" : "hidden"} data-native-host=""
                   data-after-ways={ownLeads ? undefined : ""}>
                   {tokenShown && <TokenCard key={`${tokenShown}:${replacing?.app === tokenShown ? replacing.id : ""}`} app={tokenShown} tokens={tokens}
-                    {...(replacing?.app === tokenShown ? { replacing: replacing.id } : {})} preferToken={tokenFirst === tokenShown} />}
+                    {...(replacing?.app === tokenShown ? { replacing: replacing.id } : {})} preferToken={tokenFirst === tokenShown} takesNew={tokenCardConnects(detailEntry!)} />}
                   {gmailShown && <GmailPasswordNote connected={gmailConnected === true} />}
                   <div className={hostedShown ? "contents" : "hidden"}>
                     <McpServersPanel hostedCards={{ shown: (id) => id === hostedShown, onConnections: setHosted }} />

@@ -15,6 +15,7 @@ import { CATEGORY_LABEL, grokCategories, popularity, presentCategories, searchAp
 import { mergeEntries, idsOf } from "@/components/connect-apps/merge";
 import { appLogo } from "@/components/connect-apps/logos";
 import { listingEntry } from "@/components/connect-apps/native-entries";
+import { needsNothing } from "@/components/connect-apps/use-app-connections";
 import { remoteConnection, sameEndpoint } from "@/components/connect-apps/use-remote-apps";
 import { connectAppsState, openConnectApps, subscribeConnectApps } from "@/components/connect-apps/open";
 import { preloadConnectApps } from "@/components/connect-apps/ConnectAppsHost";
@@ -25,7 +26,7 @@ import { dur, ease } from "../motion";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
 
-interface AppsSnapshot { entries: AppEntry[]; added: Set<string>; incomplete: boolean }
+interface AppsSnapshot { entries: AppEntry[]; added: Set<string>; included: Set<string>; incomplete: boolean }
 
 export function appIsAdded(entry: AppEntry, added: ReadonlySet<string>): boolean {
   return idsOf(entry).some((id) => added.has(id));
@@ -47,6 +48,7 @@ async function readApps(): Promise<AppsSnapshot> {
     api<{ treg?: { configured?: boolean } }>("/api/config"),
   ]);
   const added = new Set<string>();
+  const included = new Set(listings.status === "fulfilled" ? listings.value.filter(needsNothing).map((listing) => listing.id) : []);
   if (inventory.status === "fulfilled") for (const id of connectedAppIds(inventory.value.accounts)) added.add(id);
   if (logins.status === "fulfilled" && logins.value.onePassword?.connected) added.add("1password");
   if (email.status === "fulfilled" && email.value.state === "connected") added.add("email");
@@ -75,7 +77,7 @@ async function readApps(): Promise<AppsSnapshot> {
     return { id, kind: "custom", label: server.name, description: t("mobile.connectors.serverDescription"), categories: ["code"], icon: { glyph: "server" } };
   });
   return {
-    entries: [...mergeEntries([...own, ...cards, ...vendors]), ...custom], added,
+    entries: [...mergeEntries([...own, ...cards, ...vendors]), ...custom], added, included,
     incomplete: [listings, inventory, directory, servers, logins, email, x].some((answer) => answer.status === "rejected") || inventory.status === "fulfilled" && inventory.value.state !== "ready",
   };
 }
@@ -182,6 +184,7 @@ export function ConnectorsSheet({ open, onClose }: SheetPageProps<"connectors">)
                     <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold text-ink">{entry.label}</span><span className="mt-0.5 line-clamp-1 text-[14px] leading-5 text-ink-secondary">{entry.description}</span></span>
                     {added
                       ? <span className="flex shrink-0 items-center gap-1 text-[14px] font-semibold text-success"><Check aria-hidden size={15} />{t("mobile.connectors.added")}</span>
+                      : snapshot.included.has(entry.id) ? <span className="shrink-0 text-[14px] text-ink-secondary">{t("connectors.action.included")}</span>
                       : <span className="flex min-h-8 shrink-0 items-center rounded-full bg-ink/[0.06] px-3 text-[14px] font-semibold text-ink">{t("mobile.connectors.add")}</span>}
                   </button></li>;
                 })}
