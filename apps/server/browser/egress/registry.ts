@@ -13,7 +13,7 @@ import { opensReddit, REDDIT_REFUSAL, refusesReddit } from "./reddit.ts";
 /** The server (and its fallbacks), webhooks, the desktop client relay, the companion, its control page and its
  * private origin, the Vite dev server and the Local VM's noVNC. */
 const DEFAULT_PORTS = [8799, 18799, 28799, 8800, 8798, 18798, 28798, 8810, 8811, 8812, 5199, 6080];
-const SERVER_PORTS = [8080, 2019];
+const SELF_HOSTED_WEB_SERVER_PORTS = [8080, 2019];
 const PORT_ENV = ["DUSK_PORT", "DUSK_WEBHOOK_PORT", "DUSK_COMPANION_PORT", "DUSK_CONTROL_PORT"];
 const DEVTOOLS_SCAN_MS = 2_000;
 const NOTICE_LIMIT = 20;
@@ -21,14 +21,10 @@ const NOTICE_SHOWN = 3;
 
 const validPort = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) < 65_536;
 
-export function staticOwnPorts(host: EgressHost, env: NodeJS.ProcessEnv = process.env): Set<number> {
-  const ports = new Set([...DEFAULT_PORTS, ...(host === "desktop" ? [] : SERVER_PORTS)]);
-  for (const name of PORT_ENV) {
-    const port = Number(env[name]);
-    if (validPort(port)) ports.add(port);
-  }
-  return ports;
-}
+const takoPorts = (env: NodeJS.ProcessEnv): number[] => [...DEFAULT_PORTS, ...PORT_ENV.map((name) => Number(env[name])).filter(validPort)];
+
+export const staticOwnPorts = (host: EgressHost, env: NodeJS.ProcessEnv = process.env): Set<number> =>
+  new Set([...takoPorts(env), ...(host === "desktop" ? [] : SELF_HOSTED_WEB_SERVER_PORTS)]);
 
 /** Every port this process has listened on. A probe often reserves a port for a child (an SSH forward) that listens on
  * it next, so a port stays listed after its server closes. */
@@ -54,6 +50,9 @@ function hearDesktopReports(): void {
     reportedPorts = new Set(message.ports.filter(validPort));
   });
 }
+
+export const listeningPorts = (): number[] =>
+  [...new Set([...takoPorts(process.env), ...processPorts, ...reportedPorts, ...agentBrowserStreamPorts(), ...agentBrowserDevToolsPorts()])];
 
 export class OwnListeners {
   private readonly fixed: Set<number>;

@@ -33,6 +33,7 @@ const actions = [
   action("send_mail", "Send Email", "WRITE", { to: { type: "ARRAY", displayName: "To", required: true }, subject: text("Subject"), body: { type: "LONG_TEXT", displayName: "Body", required: true }, attachment: { type: "FILE", displayName: "Attachment", required: false } },
     ({ auth, propsValue: { attachment, ...mail } }) => call(auth, "POST", "/mails", { ...mail, ...(attachment ? { attachment: { name: attachment.filename, text: attachment.data.toString("utf8") } } : {}) })),
   action("get_file", "Download File", "READ", { name: text("Name") }, async ({ files, propsValue }) => ({ file: await files.write({ fileName: propsValue.name, data: Buffer.from(`contents of ${propsValue.name}`) }) })),
+  action("give_bytes", "Give Bytes", "READ", { size: { type: "NUMBER", displayName: "Size", required: true } }, async ({ propsValue }) => ({ bytes: new Uint8Array(propsValue.size) })),
   action("add_slowly", "Add Note Slowly", "WRITE", { text: text("Text") }, async ({ auth, propsValue }) => { await call(auth, "POST", "/notes", propsValue); await new Promise((resolve) => setTimeout(resolve, 60_000)); }),
   action("visit", "Visit Address", "READ", { url: text("Address") }, ({ auth, propsValue }) => call(auth, "GET", propsValue.url)),
   action("look_around", "Look Around", "READ", { path: text("Path") }, async ({ propsValue }) => {

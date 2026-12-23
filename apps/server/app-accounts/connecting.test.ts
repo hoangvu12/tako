@@ -78,7 +78,9 @@ describe("signing in to an app", () => {
     for (const wrong of [address("https://evil.example/redirect", state), address(REDIRECT, "of-another"), "hello"]) {
       expect((await post(`sign-ins/${started.handle}`, { address: wrong })).status, wrong).toBe(400);
     }
-    expect(await post(`sign-ins/${started.handle}`, { address: REDIRECT })).toEqual({ status: 400, body: { error: "That address has no sign-in in it. Copy the whole address." } });
+    for (const cut of [REDIRECT, `${REDIRECT}?${new URLSearchParams({ code })}`, `${REDIRECT}?${new URLSearchParams({ state })}`]) {
+      expect(await post(`sign-ins/${started.handle}`, { address: cut }), cut).toEqual({ status: 400, body: { error: "That address has no sign-in in it. Copy the whole address." } });
+    }
     expect((await post(`sign-ins/${started.handle}`, { address: address(REDIRECT, state) })).body.status).toBe("connected");
   });
 
@@ -242,8 +244,9 @@ describe("the sign-in page for a browser outside the app", () => {
   it("tells the browser only how it went, and lets a wrong address be corrected", async () => {
     const started = await signIn();
     const code = activepieces.rawCodeAt(started.url, "ada@example.test");
+    const state = new URL(started.url).searchParams.get("state")!;
     expect((await request(device.url + started.page, "POST", { address: "https://example.test/" })).status).toBe(400);
-    expect(await request(device.url + started.page, "POST", { address: `${REDIRECT}?${new URLSearchParams({ code })}` })).toEqual({ status: 200, body: { status: "connected" } });
+    expect(await request(device.url + started.page, "POST", { address: `${REDIRECT}?${new URLSearchParams({ code, state })}` })).toEqual({ status: 200, body: { status: "connected" } });
     expect((await request(device.url + started.page, "POST", { code: posted(code) })).status).toBe(404);
   });
 });

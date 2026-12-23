@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 
 import { SERVER_ROOT, resolveProxy } from "../proxy-paths.ts";
-import type { RunnerAnswer, RunnerRequest } from "./runner-protocol.ts";
+import type { OffLimits, RunnerAnswer, RunnerInput, RunnerRequest } from "./runner-protocol.ts";
 
 const TIME_LIMIT_MS = 120_000;
 const MAX_ANSWER_BYTES = 80 * 1024 * 1024;
@@ -11,7 +11,7 @@ const RUNNER = resolveProxy("app-actions/runner");
 
 export type ProcessEnd = RunnerAnswer | { do: "ended"; how: "stopped" | "too-long" | "crashed" | "not-started" };
 
-export function askPackage(main: string, folder: string, request: RunnerRequest, options: { signal?: AbortSignal; timeLimitMs?: number } = {}): Promise<ProcessEnd> {
+export function askPackage(main: string, folder: string, request: RunnerRequest, options: { signal?: AbortSignal; timeLimitMs?: number; offLimits?: OffLimits[] } = {}): Promise<ProcessEnd> {
   return new Promise((resolve) => {
     if (options.signal?.aborted) return resolve({ do: "ended", how: "not-started" });
     const runner = realpathSync(RUNNER);
@@ -48,6 +48,6 @@ export function askPackage(main: string, folder: string, request: RunnerRequest,
     };
     child.once("error", () => { if (!started) settle(); });
     child.once("close", settle);
-    child.stdin.end(JSON.stringify(request));
+    child.stdin.end(JSON.stringify({ ...request, offLimits: options.offLimits ?? [] } satisfies RunnerInput));
   });
 }

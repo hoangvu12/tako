@@ -67,6 +67,7 @@ export async function startStandInApp(): Promise<StandInApp> {
       { name: "delete_note", label: "Delete Note", about: "Deletes a note.", effect: "delete" },
       { name: "send_mail", label: "Send Email", about: "Sends an email.", effect: "write" },
       { name: "get_file", label: "Download File", about: "Gives a file.", effect: "read" },
+      { name: "give_bytes", label: "Give Bytes", about: "Gives bytes without a file around them.", effect: "read" },
       { name: "add_slowly", label: "Add Note Slowly", about: "Adds a note and answers a minute later.", effect: "write" },
       { name: "visit", label: "Visit Address", about: "Asks any address with certificate checking turned off.", effect: "read" },
       { name: "look_around", label: "Look Around", about: "Says what the package can reach on this computer.", effect: "read" },

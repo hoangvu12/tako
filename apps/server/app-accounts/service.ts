@@ -4,7 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import type { AppSignIn } from "../../../packages/shared/connected-apps.ts";
 import type { AppActions } from "../app-actions/contract.ts";
-import type { AppSignIns } from "../app-sign-ins.ts";
+import { APP_SIGN_IN_LASTS_MS, type AppSignIns } from "../app-sign-ins.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import type { HomeState, HomeVault } from "../home/vault.ts";
 import { createAppAccountRoutes, failureOf } from "../routes/app-accounts.ts";
@@ -20,7 +20,6 @@ import { sendPageAnswer, sendSignInPage } from "./sign-in-page.ts";
 import { AppAccountStore } from "./store.ts";
 
 const RENEW_EVERY_MS = 5 * 60_000;
-const PAGE_LASTS_MS = 15 * 60_000;
 const PAGE_PATH = "/api/connectors/sign-in-page/";
 const PAGE = /^\/api\/connectors\/sign-in-page\/([\w-]{43})$/u;
 
@@ -107,7 +106,7 @@ export function createAppAccounts(deps: AppAccountsDeps): AppAccountsService {
       const { handle, url } = await valueOf(onHome.appSignInStart(account));
       const secret = randomBytes(32).toString("base64url");
       const { app } = account;
-      page = { secret, handle, url, app, label: actions.apps().find((one) => one.id === app)?.label ?? app, expiresAt: now() + PAGE_LASTS_MS };
+      page = { secret, handle, url, app, label: actions.apps().find((one) => one.id === app)?.label ?? app, expiresAt: now() + APP_SIGN_IN_LASTS_MS };
       deps.signIns().started(app);
       return { handle, url, page: PAGE_PATH + secret };
     },

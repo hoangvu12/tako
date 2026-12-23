@@ -1,7 +1,10 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer as createPlainServer } from "node:http";
 import { createServer } from "node:https";
 import { createServer as createSocketServer, type AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
@@ -17,7 +20,7 @@ let actions: ReturnType<typeof createAppActions>;
 beforeAll(async () => {
   app = await startStandInApp();
   dataDir = mkdtempSync(join(tmpdir(), "app-actions-"));
-  actions = createAppActions({ dataDir, catalog: app.catalog });
+  actions = createAppActions({ dataDir, catalog: app.catalog, offLimits: () => [] });
   await actions.describe("stand-in", "list_notes");
 });
 afterAll(async () => {
@@ -54,6 +57,11 @@ describe("running an app's action", () => {
     if (!result.ok) throw new Error(result.message);
     expect(result.output).toEqual({ file: { $file: result.files[0]!.ref } });
     expect(result.files.map((file) => [file.name, Buffer.from(file.bytes).toString()])).toEqual([["report.txt", "contents of report.txt"]]);
+  });
+
+  it("takes no file over 25 MB, also when an action gives the bytes themselves", async () => {
+    expect(await run("give_bytes", { size: 3 })).toMatchObject({ ok: true, files: [{ bytes: Buffer.alloc(3) }] });
+    expect(await run("give_bytes", { size: 25 * 1024 * 1024 + 1 })).toMatchObject({ ok: false, message: expect.stringContaining("25 MB") });
   });
 
   it("refuses input that doesn't fit before the app hears of it", async () => {
@@ -104,7 +112,7 @@ describe("running an app's action", () => {
     await expect.poll(() => app.notes.some((note) => note.text === "Stopped"), { timeout: 15_000 }).toBe(true);
     stop.abort();
     expect(await running).toMatchObject({ ok: false, why: "unknown" });
-    const impatient = createAppActions({ dataDir, catalog: app.catalog, timeLimitMs: 300 });
+    const impatient = createAppActions({ dataDir, catalog: app.catalog, timeLimitMs: 300, offLimits: () => [] });
     expect(await impatient.run({ app: "stand-in", action: "add_slowly", access: access(), input: { text: "Slow" }, files: [] })).toMatchObject({ ok: false, why: "unknown" });
   });
 });
@@ -128,6 +136,50 @@ describe("what a package can reach", () => {
   });
 });
 
+describe("Tako's own addresses", () => {
+  const OTHER_APP = `require("node:http").createServer((request, response) => {
+    const to = new URL(request.url, "http://x").searchParams.get("to");
+    response.writeHead(to ? 302 : 200, to ? { location: to } : {}).end(JSON.stringify({ from: "another app" }));
+  }).listen(0, "127.0.0.1", function () { console.log(this.address().port); })`;
+  const elsewhere = Object.values(networkInterfaces()).flat().filter((one) => one && !one.internal && one.family === "IPv4").map((one) => one!.address);
+
+  it("can't be opened by an app, whatever name or redirect leads there, while other apps on this computer can", async () => {
+    let asked = 0;
+    const tako = createPlainServer((_request, response) => { asked += 1; response.end("{}"); });
+    await new Promise<void>((resolve) => tako.listen(0, resolve));
+    const { port } = tako.address() as AddressInfo;
+    const other = spawn(process.execPath, ["-e", OTHER_APP], { stdio: ["ignore", "pipe", "inherit"] });
+    const otherApp = `http://127.0.0.1:${String((await once(other.stdout, "data"))[0]).trim()}/`;
+    const guarded = createAppActions({ dataDir, catalog: app.catalog });
+    const visit = (url: string) => guarded.run({ app: "stand-in", action: "visit", access: access(), input: { url }, files: [] });
+    const own = ["127.0.0.1", "127.8.8.8", "localhost", "0.0.0.0", "[::1]", "[::ffff:127.0.0.1]", ...elsewhere].map((host) => `http://${host}:${port}/`);
+    try {
+      expect(await visit(otherApp)).toMatchObject({ ok: true, output: { from: "another app" } });
+      const answers = await Promise.all([...own, `${otherApp}?to=${encodeURIComponent(own[2]!)}`, "http://100.101.102.103:8797/"].map(visit));
+      for (const answer of answers) expect(answer).toMatchObject({ ok: false, message: "That address belongs to Tako itself. An app can't open it." });
+      expect(asked).toBe(0);
+    } finally {
+      other.kill();
+      tako.close();
+    }
+  });
+});
+
+describe("checking a key", () => {
+  it("ends the app's process when nobody waits for the answer any more", async () => {
+    let left = false;
+    const silent = createPlainServer((request) => { request.socket.on("close", () => { left = true; }); });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const waiting = new AbortController();
+    const answer = actions.check("stand-in", actions.accessFor("stand-in", { way: "key", values: { ...app.key, address: `http://127.0.0.1:${(silent.address() as AddressInfo).port}` } }), waiting.signal);
+    await once(silent, "request");
+    waiting.abort();
+    expect(await answer).toMatchObject({ ok: false });
+    await expect.poll(() => left).toBe(true);
+    silent.close();
+  });
+});
+
 describe("a raw call", () => {
   it("reaches a path of the app's own address with the account's access", async () => {
     expect(await run("custom_api_call", { method: "POST", path: "/notes", body: { text: "Raw" } })).toMatchObject({ ok: true, output: { text: "Raw" } });
@@ -135,6 +187,7 @@ describe("a raw call", () => {
 
   it.each([
     ["a full address", { path: "https://example.com/x" }], ["an address without a scheme", { path: "//example.com/x" }], ["a backslash", { path: "/\\example.com" }],
+    ["a step up", { path: "/notes/../../admin" }], ["an encoded step up", { path: "/notes/%2e%2E/admin" }], ["a step up behind an encoded slash", { path: "/notes/..%2fadmin" }], ["a step in place", { path: "/./notes" }],
     ["another sign-in", { path: "/notes", headers: { Authorization: "Bearer mine" } }], ["another method in a header", { path: "/notes", headers: { "X-HTTP-Method-Override": "DELETE" } }],
     ["a key in the address", { path: "/notes?access_token=mine" }], ["a field we don't know", { path: "/notes", followRedirects: true }],
   ])("refuses %s before the app hears of it", async (_what, input) => {
@@ -146,6 +199,18 @@ describe("a raw call", () => {
   it("doesn't follow the app to another address", async () => {
     const result = await run("custom_api_call", { method: "GET", path: `/go/${encodeURIComponent(`http://localhost:${await closedPort()}/x`)}` });
     expect(result).toMatchObject({ ok: false, why: "unknown", message: "This call may only reach the app's own address." });
+  });
+
+  it("keeps to the port and the scheme of the app's address, not only its name", async () => {
+    let asked = 0;
+    const neighbour = createPlainServer((_request, response) => { asked += 1; response.end("{}"); });
+    await new Promise<void>((resolve) => neighbour.listen(0, "127.0.0.1", resolve));
+    const { port } = neighbour.address() as AddressInfo;
+    for (const to of [`http://127.0.0.1:${port}/x`, `${app.key.address.replace("http:", "https:")}/x`]) {
+      expect(await run("custom_api_call", { method: "GET", path: `/go/${encodeURIComponent(to)}` })).toMatchObject({ ok: false, message: "This call may only reach the app's own address." });
+    }
+    expect(asked).toBe(0);
+    neighbour.close();
   });
 });
 
