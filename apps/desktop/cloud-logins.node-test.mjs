@@ -25,7 +25,7 @@ test("the private ask takes its answer only from the process it asked, and gives
   await assert.rejects(createLoginHandoffClient().request(null, { kind: "1password" }), /not running/);
 });
 
-test("a login kept to some bots keeps only those My Cloud has, and every bot stays every bot", () => {
+test("a login kept to some bots keeps only those the other computer has, and every bot stays every bot", () => {
   const cloud = new Set(["quill", "pepper"]);
   assert.equal(botsOnCloud("all", cloud), "all");
   assert.deepEqual(botsOnCloud(["pepper", "ember"], cloud), ["pepper"]);

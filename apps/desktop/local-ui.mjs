@@ -7,11 +7,10 @@ import path from "node:path";
 
 /** Paths a server always answers itself: its API (WebSockets included) and its public descriptors. */
 const SERVER_PATH = /^\/(?:api|\.well-known)(?:\/|$)/;
-/** Requests a page makes for its own files; an API call is a Fetch, XHR or EventSource and is never paused. */
-const FILE_TYPES = Object.freeze(["Script", "Stylesheet", "Image", "Font", "Other"]);
-/** Where this app's sounds and videos live: the bundle's /assets, and in development Vite's source and dependency paths.
- * Media elsewhere (a bot's files under /api) never pauses. */
-const MEDIA_PATHS = Object.freeze(["/assets/*", "/src/*", "/@fs/*", "/node_modules/*"]);
+const PAUSED_ON_EVERY_PATH = Object.freeze(["Script", "Stylesheet", "Image", "Font", "Other"]);
+/** A page's fetch() is an XHR to CDP (Electron 43). */
+const PAUSED_ON_FETCHED_PATHS = Object.freeze(["Media", "XHR"]);
+const FETCHED_PATHS = Object.freeze(["/assets/*", "/src/*", "/@fs/*", "/node_modules/*"]);
 /** Pages with an entry of their own, as apps/server/static-files.ts serves them. */
 const PAGES = Object.freeze({ "/": "/index.html", "/rail": "/rail.html" });
 
@@ -50,8 +49,8 @@ export function servedOrigins(candidates, local = []) {
 export function uiPatterns(origins) {
   return origins.flatMap((origin) => [
     { urlPattern: `${origin}/*`, resourceType: "Document", requestStage: "Response" },
-    ...FILE_TYPES.map((resourceType) => ({ urlPattern: `${origin}/*`, resourceType, requestStage: "Request" })),
-    ...MEDIA_PATHS.map((at) => ({ urlPattern: `${origin}${at}`, resourceType: "Media", requestStage: "Request" })),
+    ...PAUSED_ON_EVERY_PATH.map((resourceType) => ({ urlPattern: `${origin}/*`, resourceType, requestStage: "Request" })),
+    ...FETCHED_PATHS.flatMap((at) => PAUSED_ON_FETCHED_PATHS.map((resourceType) => ({ urlPattern: `${origin}${at}`, resourceType, requestStage: "Request" }))),
   ]);
 }
 

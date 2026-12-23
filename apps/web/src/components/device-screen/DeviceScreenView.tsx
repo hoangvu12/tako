@@ -40,6 +40,12 @@ function statusOf(state: DeviceScreenState, name: string, pictureShows: boolean)
   return t("deviceScreen.clickToControl");
 }
 
+function whyAtRest(state: DeviceScreenState, { name, online }: Pick<WireDevice, "name" | "online">): { closed: string | null; ended: string | null } {
+  if (!online) return { closed: t("deviceScreen.offline", { name }), ended: null };
+  if (state.access !== "ready" && state.access !== "opening") return { closed: t(CLOSED[state.access], { name }), ended: null };
+  return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
+}
+
 export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "name" | "online"> }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
@@ -91,13 +97,16 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
   const ratio = chosen ? chosen.width / chosen.height : 16 / 9;
   const still = state.display ? state.stills[state.display] : undefined;
   const pictureShows = live && playing !== null && playing === state.stream;
+  const refusal = pictureShows && state.refused ? t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name: device.name }) : null;
+  const atRest = whyAtRest(state, device);
 
   return (
     <section ref={root} aria-label={t("deviceScreen.label", { name: device.name })} data-device-screen={device.id}
       className={cn("flex min-w-0 flex-col gap-2 text-ink", expanded && "fixed inset-0 z-50 bg-app p-2")}>
+      <p role="status" className="sr-only">{live ? refusal ?? statusOf(state, device.name, pictureShows) : atRest.closed ?? atRest.ended}</p>
       {live && (
         <div data-device-screen-bar="" className="flex min-h-9 items-center gap-1.5">
-          <p role="status" className="m-0 min-w-0 flex-1 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary">{statusOf(state, device.name, pictureShows)}</p>
+          <p className="m-0 min-w-0 flex-1 text-pretty px-1 text-[13px] leading-[18px] text-ink-secondary">{statusOf(state, device.name, pictureShows)}</p>
           {controlling && (
             <>
               <SidebarPopoverMenu align="end" triggerClassName={iconButtonCls} ariaLabel={t("deviceScreen.sendKeys")} triggerTitle={t("deviceScreen.sendKeys")}
@@ -125,13 +134,9 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
             onPointerDown={() => { if (state.control === "no" && pictureShows) screen.control(true); }}
             className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
         )}
-        {pictureShows && state.refused && (
-          <p role="status" className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">
-            {t(state.refused === "admin" ? "deviceScreen.refused.admin" : "deviceScreen.refused.prompt", { name: device.name })}
-          </p>
-        )}
+        {refusal && <p className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">{refusal}</p>}
         {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
-        {!live && <AtRest state={state} device={device} onWatch={screen.watch} onImage={Boolean(still)} />}
+        {!live && <AtRest name={device.name} {...atRest} ready={state.access === "ready"} onWatch={screen.watch} onImage={Boolean(still)} />}
         <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
           className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
       </div>
@@ -149,19 +154,16 @@ const Over = ({ children, onImage = false }: { children: ReactNode; onImage?: bo
 
 const Spinner = () => <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-current/20 border-t-current motion-reduce:animate-none" />;
 
-function AtRest({ state, device, onWatch, onImage }: { state: DeviceScreenState; device: Pick<WireDevice, "name" | "online">; onWatch: () => void; onImage: boolean }) {
-  const { name } = device;
-  const closed = !device.online ? t("deviceScreen.offline", { name })
-    : state.access === "ready" || state.access === "opening" ? null : t(CLOSED[state.access], { name });
+function AtRest({ name, closed, ended, ready, onWatch, onImage }: { name: string; closed: string | null; ended: string | null; ready: boolean; onWatch: () => void; onImage: boolean }) {
   return (
     <Over onImage={onImage}>
       <span className="max-w-full truncate text-[15px] font-medium leading-[22px]">{name}</span>
-      {closed ? <p role="status" className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{closed}</p> : (
+      {closed ? <p className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{closed}</p> : (
         <>
-          <button type="button" disabled={state.access !== "ready"} onClick={onWatch} className={cn(dialogPrimaryCls, "gap-2", onImage && "bg-white text-black enabled:hover:bg-white/90")}>
+          <button type="button" disabled={!ready} onClick={onWatch} className={cn(dialogPrimaryCls, "gap-2", onImage && "bg-white text-black enabled:hover:bg-white/90")}>
             <Play size={14} fill="currentColor" aria-hidden="true" />{t("deviceScreen.watch")}
           </button>
-          {state.ended && <p role="status" className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{t(ENDED[state.ended], { name })}</p>}
+          {ended && <p className="m-0 max-w-[36ch] text-pretty text-[13px] leading-[18px]">{ended}</p>}
         </>
       )}
     </Over>

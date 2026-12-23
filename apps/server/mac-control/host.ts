@@ -21,6 +21,8 @@ import { MAC_TOOLS, macErrorResult, macJobTimeoutMs, macToolCallProblem, type Ma
 type Turn = { botId: string; threadId: string; generation: string };
 type MacBot = { id: string; name: string; macControl?: boolean };
 
+export const DEVICE_INTERNAL_MCP_PATH = "/api/internal/device/mcp";
+
 /** a Mac not seen for this long no longer gets the tools mounted */
 const FORGET_MS = 30 * 24 * 60 * 60_000;
 const SAVE_SEEN_MS = 10 * 60_000;
@@ -36,8 +38,7 @@ export interface MacControlDeps {
   ownerOrAdmin(auth: RequestAuth): boolean;
   live(auth: RequestAuth): boolean;
   bot(id: string): MacBot | null | undefined;
-  /** Whose things the turn may use; null when it is not provably the owner's own turn. */
-  turnOwner(turn: Turn): string | null;
+  ownsTurn(turn: Turn): boolean;
   active(turn: Turn): boolean;
   /** A file in the bot's own folders or this conversation's attachments. */
   openFile(turn: Turn, source: string): Promise<MacDownload>;
@@ -87,7 +88,7 @@ export function createMacControl(deps: MacControlDeps) {
     if (!bot) return "This bot no longer exists.";
     if (!available()) return MAC_OFFLINE_TEXT;
     if (!deps.enabled() || bot.macControl === false) return OFF_TEXT;
-    return deps.turnOwner(turn) === null ? NOT_OWNER_TEXT : null;
+    return deps.ownsTurn(turn) ? null : NOT_OWNER_TEXT;
   };
 
   function status(): MacControlStatus {
@@ -175,14 +176,12 @@ export function createMacControl(deps: MacControlDeps) {
   return {
     status,
     routes,
-    /** The device server mounts for this turn because of the Mac (it may also mount for the phone). */
     mounts: (bot: MacBot, turn: Turn) => allowed(bot, turn) === null,
     promptPart: (bot: MacBot, turn: Turn): PromptPart => ({ id: "mac", label: "Your Mac", text: allowed(bot, turn) === null ? MAC_PROMPT : "" }),
     /** The bot settings preview: the Mac as the owner's own turn would see it. */
     previewPart: (bot: MacBot): PromptPart => ({ id: "mac", label: "Your Mac", text: available() && deps.enabled() && bot.macControl !== false ? MAC_PROMPT : "" }),
     tools: (turn: Turn) => (allowed(deps.bot(turn.botId), turn) === null ? MAC_TOOLS : []),
     instructions: () => MAC_INSTRUCTIONS,
-    handles: isMacToolName,
     call,
     close: () => jobs.close(),
   };

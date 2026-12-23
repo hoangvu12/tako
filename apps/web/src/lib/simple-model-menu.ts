@@ -121,8 +121,6 @@ export interface SimpleMenuInput {
   order?: readonly string[];
   /** The AIs this device has seen connected (instance ids). */
   connectedBefore?: ReadonlySet<string>;
-  /** The bots run in the person's dusk cloud, not on this computer. */
-  cloudHome?: boolean;
 }
 
 export const RECENT_SHOWN = 3;
@@ -195,9 +193,8 @@ export function answeringModelName(instances: readonly InstanceInfo[], selection
 }
 
 /** What a provider whose model list didn't load needs, in one plain line. */
-export function modelsProblemLine(problem: ModelsProblem, name: string, cloudHome: boolean): string {
-  if (problem === "region") return t(cloudHome ? "model.simple.problem.regionCloud" : "model.simple.problem.region", { name });
-  return t(problem === "auth" ? "model.simple.problem.auth" : "model.simple.problem.unreachable", { name });
+export function modelsProblemLine(problem: ModelsProblem, name: string): string {
+  return t(`model.simple.problem.${problem}`, { name });
 }
 
 export function repeatedModelLabels(options: readonly ModelOption[]): Set<string> {
@@ -298,7 +295,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
     if (all.length === 0) return query ? null : signedOut ? { kind: "signIn" } : {
       kind: "empty", loading: input.refreshing === instance.instanceId,
       ...(input.refreshFailed === instance.instanceId ? { failed: true } : {}),
-      ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: modelsProblemLine(instance.modelsProblem, provider, input.cloudHome === true) } } : {}),
+      ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: modelsProblemLine(instance.modelsProblem, provider) } } : {}),
     };
     const currentSelection = instance.instanceId === selection.instanceId ? selection : undefined;
     const botSelection = bot.follows === false && bot.selection.instanceId === instance.instanceId ? bot.selection : undefined;

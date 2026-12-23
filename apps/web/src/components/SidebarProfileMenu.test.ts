@@ -104,15 +104,10 @@ describe("the phone entries", () => {
     expect(shown("computer", null)).toEqual([["Connect your phone", "To this computer"]]);
   });
 
-  it("on the person's own Cloud: one Connect your phone to the cloud", () => {
-    expect(shown("cloud", admin)).toEqual([["Connect your phone", "To the cloud"]]);
-  });
-
   it("on another server: to this server, and gone for a session that cannot make a pairing code", () => {
     expect(shown("server", admin)).toEqual([["Connect your phone", "To the bots here"]]);
     expect(shown("server", chatOnly)).toEqual([]);
     expect(shown("server", { ...admin, pairingCodes: false })).toEqual([]);
-    expect(shown("cloud", chatOnly)).toEqual([]);
   });
 
   it("the line opens the one dialog", () => {
@@ -124,7 +119,7 @@ describe("the phone entries", () => {
   it("shows this computer's live phone on this computer's line only", () => {
     expect(items("computer", null, true).list[0]!.trailing).toBeTruthy();
     expect(items("computer", null, false).list[0]!.trailing).toBeUndefined();
-    expect(items("cloud", admin, true).list[0]!.trailing).toBeUndefined();
+    expect(items("server", admin, true).list[0]!.trailing).toBeUndefined();
   });
 });
 
@@ -133,7 +128,7 @@ describe("the Connect your phone dialog", () => {
     vi.stubGlobal("window", { addEventListener: () => {}, removeEventListener: () => {}, location: { href: "http://127.0.0.1/", origin: "http://127.0.0.1" } });
     vi.stubGlobal("document", { body: {} });
     try {
-      return renderToStaticMarkup(createElement(PhoneAppDialog, { open, onClose: () => {}, remote: false, cloudHome: false }));
+      return renderToStaticMarkup(createElement(PhoneAppDialog, { open, onClose: () => {}, remote: false }));
     } finally {
       vi.unstubAllGlobals();
     }
@@ -201,7 +196,6 @@ describe("Simple mode's account menu", () => {
   const place = (patch: Partial<Parameters<typeof placeMenuItems>[0]> = {}) => ({
     bridge: { state: async () => ({ local: true, name: "This computer" }), menu: async () => {} },
     current: { local: true, name: "This computer" },
-    cloudHome: false,
     openMenu: vi.fn(),
     switchable: true,
     ...patch,
@@ -294,7 +288,7 @@ describe("Simple mode's account menu", () => {
   });
 
   it("offers no place row when the window's place can't be switched", () => {
-    expect(placeMenuItems(place({ switchable: false, cloudHome: true }))).toEqual([]);
+    expect(placeMenuItems(place({ switchable: false }))).toEqual([]);
   });
 
   it("shows one Get the phone app row, dotted while this computer's phone is connected", () => {

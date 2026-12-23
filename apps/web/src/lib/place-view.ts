@@ -18,13 +18,11 @@ export const placeTranslate: PlaceTranslate = (key, params) => t(key as LocaleKe
 
 export interface PlaceSeat {
   server: ServerKind;
-  plan: boolean;
   role: "admin" | "user";
   mode: "simple" | "advanced";
 }
 
-export function serverKind(config: Pick<ConfigStatus, "cloudHome"> | null | undefined, platform: DesktopCapabilities["host"]["platform"]): ServerKind {
-  if (config?.cloudHome) return "my-cloud";
+export function serverKind(platform: DesktopCapabilities["host"]["platform"]): ServerKind {
   return platform === "darwin" ? "mac" : platform === "win32" ? "pc" : "linux";
 }
 
@@ -55,7 +53,6 @@ export function placeFacts(input: {
     place: input.place,
     server: seat.server,
     bot: bot.name,
-    plan: seat.plan,
     backend: "vps",
     vpsConfigured: config?.vps?.configured === true || Boolean(bot.vpsAlias),
     engine: engineFacts(instance, bot.modelSelection.model),
@@ -87,9 +84,9 @@ export function placeHasIssue(view: PlaceView): boolean {
     || view.state === "cc-unavailable";
 }
 
-export function usePlaceSeat(config: Pick<ConfigStatus, "cloudHome"> | null | undefined, platform: DesktopCapabilities["host"]["platform"]): PlaceSeat {
+export function usePlaceSeat(platform: DesktopCapabilities["host"]["platform"]): PlaceSeat {
   const ownerOrAdmin = useOwnerOrAdmin();
-  return { server: serverKind(config, platform), plan: false, role: ownerOrAdmin === false ? "user" : "admin", mode: "simple" };
+  return { server: serverKind(platform), role: ownerOrAdmin === false ? "user" : "admin", mode: "simple" };
 }
 
 export function openPlaceAction(
@@ -110,8 +107,6 @@ export function openPlaceAction(
       window.sessionStorage?.setItem("duskbot.settings.section", "computer");
       appSettings("computer");
       return true;
-    case "see-plan":
-    case "open-my-cloud": appSettings("computer"); return true;
     case "clear-pin":
       if (!target.threadId) return false;
       dispatch({ type: "updateTask", botId: target.botId, threadId: target.threadId, patch: { surface: null } });

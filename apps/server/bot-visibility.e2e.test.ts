@@ -411,6 +411,42 @@ posixOnly("per-bot visibility on a shared workspace", () => {
     }
   }, 90_000);
 
+  it("streams a non-admin the Designs of the bots they see, and lets only an admin rename or delete one", async () => {
+    const drawnBy = async (botId: string, threadId: string): Promise<string> => {
+      const minted = await fetch(`${BASE}/api/testing/internal-capability`, {
+        method: "POST", headers: { "content-type": "application/json", "x-dusk-test-capability": CAPABILITY_KEY }, body: JSON.stringify({ botId, threadId }),
+      });
+      const drawn = await fetch(`${BASE}/api/internal/designs`, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${(await minted.json() as { token: string }).token}` },
+        body: JSON.stringify({ action: "draw", name: "Poster", code: `Insert("canvas", { type: "frame", name: "Front" });` }),
+      });
+      const { text } = await drawn.json() as { text: string };
+      expect(drawn.status, text).toBe(200);
+      return /dsg_[0-9a-f]{8}/.exec(text)![0];
+    };
+    const [admin, bob] = [openStream(BOSS), openStream(BOB)];
+    try {
+      expect(await admin.ready()).toBeTruthy();
+      expect(await bob.ready()).toBeTruthy();
+      const hidden = await drawnBy(ids.hr, ids.hrThread);
+      const shared = await drawnBy(ids.pub, ids.pubThread);
+      for (const [bot, design] of [[ids.hr, hidden], [ids.pub, shared]]) {
+        for (const [method, body] of [["PATCH", { name: "Bob's" }], ["DELETE"]] as const) expect(await status(method, `/api/bots/${bot}/designs/${design}`, BOB, body)).toBe(403);
+        expect(await status("PATCH", `/api/bots/${bot}/designs/${design}`, BOSS, { name: "Leaflet" })).toBe(200);
+        expect(await status("DELETE", `/api/bots/${bot}/designs/${design}`, BOSS)).toBe(200);
+      }
+      const seen = (stream: typeof bob, design: string) => stream.frames.filter((frame) => frame.design?.id === design || frame.designId === design).map((frame) => frame.kind === "design.deleted" ? "deleted" : frame.change && frame.design.name);
+      const all = ["Poster", "Leaflet", "deleted"];
+      expect(await waitFor(() => seen(bob, shared).includes("deleted"))).toBe(true);
+      expect(seen(bob, shared).filter(Boolean)).toEqual(all);
+      expect(seen(bob, hidden)).toEqual([]);
+      for (const design of [shared, hidden]) expect(seen(admin, design).filter(Boolean)).toEqual(all);
+    } finally {
+      admin.close();
+      bob.close();
+    }
+  }, 60_000);
+
   it("never shows a non-admin a bot created, copied or imported already restricted", async () => {
     const bob = openStream(BOB);
     try {

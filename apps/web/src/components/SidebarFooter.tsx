@@ -2,25 +2,19 @@ import { useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { setSidebarFooterSlot } from "@/lib/sidebar-footer-slot";
-import { useStore } from "@/state/store";
 
 import { useWorkspacePlace, type WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { ConnectAppsButton, useSidebarApps } from "./SidebarConnectApps";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { SpotView, useSidebarSpot } from "./SidebarSpot";
 
-export function useSimplePlace(): WorkspacePlace {
-  const { state } = useStore();
-  return useWorkspacePlace({ cloudHome: state.config?.cloudHome === true });
-}
-
 export function SidebarPlaceStatus({ place, className }: { place: WorkspacePlace; className?: string }) {
   return place.error ? <p role="alert" className={cn("text-[12px] text-danger", className)}>{place.error}</p> : null;
 }
 
-export function SidebarFooter({ owner = null, archived }: { owner?: string | null; archived?: ArchivedBots }) {
-  const place = useSimplePlace();
-  const account = useSimpleAccount(place, owner, archived);
+export function SidebarFooter({ archived }: { archived?: ArchivedBots }) {
+  const place = useWorkspacePlace();
+  const account = useSimpleAccount(place, archived);
   const apps = useSidebarApps();
   const spot = useSidebarSpot();
   const [appsEngaged, setAppsEngaged] = useState(false);

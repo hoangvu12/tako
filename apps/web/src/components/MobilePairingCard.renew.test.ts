@@ -151,13 +151,6 @@ it("says when the phone links, then folds into the linked phones with a way to l
   expect(host.querySelector("[data-phone-flow]"), "back again returns to the linked phones").toBeNull();
 });
 
-it("on a dusk cloud draws no phone link and never makes the pairing code the cloud refuses", async () => {
-  await mount({ remote: false, cloudHome: true }, false);
-  expect(host.querySelector("[data-phone-flow]")).toBeNull();
-  expect(qrs()).toBe(0);
-  expect(minted).toBe(0);
-});
-
 it("swaps the code for a new one a minute before it ends, so the screen never shows a dead code", async () => {
   await mount({ remote: false });
   await flush();
@@ -207,15 +200,8 @@ it("when no code can be made, says why with one way to try again, and shows no e
   expect(host.querySelector("[data-phone-qr]")?.getAttribute("data-phone-qr")).toBe("duskbot://pair?m=offer1");
 });
 
-it("a cloud's phone page has no browser code to type into the app, and Connect your phone never opens one", async () => {
+it("keeps the browser code folded when Connect your phone opens the page", async () => {
   const phone = { top: createElement("div", { "data-phone-top": "" }), stepping: false, phones: null };
-  await act(async () => { root = createRoot(host); root.render(createElement(ServerPairingCard, { initialSession: { kind: "loopback" }, cloudHome: true, simple: true, phone, focusRequest: 2 })); });
-  await flush();
-  expect(host.querySelector("[data-phone-top]")).not.toBeNull();
-  expect(host.querySelector("[data-pair-computer]")).toBeNull();
-  expect(host.textContent).not.toContain("Create code");
-  // this computer keeps the browser code, folded, and asking for the phone does not unfold it
-  await act(async () => root.unmount());
   await act(async () => { root = createRoot(host); root.render(createElement(ServerPairingCard, { initialSession: { kind: "loopback" }, simple: true, phone, focusRequest: 3 })); });
   await flush();
   expect(host.querySelector("[data-pair-computer]")).not.toBeNull();

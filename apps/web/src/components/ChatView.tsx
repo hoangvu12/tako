@@ -1,6 +1,5 @@
 import { createContext, memo, startTransition, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject } from "react";
 import { usePhoneLayout } from "@/lib/use-media-query";
-import { HEAD_LAYOUT, useSettledHead } from "@/hooks/use-settled-head";
 import { phoneApp } from "@/lib/store-app";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
 import { ChevronRight, Monitor, RefreshCw, Square, Webhook } from "../icons";
@@ -88,7 +87,7 @@ import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
 import { ThreadChip } from "./ThreadChip";
 import { HandoffChip } from "./HandoffReply"; import { TeammateChip } from "./TeammateChip"; import { useTeammates } from "@/state/team-people"; import type { MentionPeer } from "@/lib/mentions";
-import { DeviceOfflineInstead, NewConversationInstead } from "./NewConversationInstead"; import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOtherDevice } from "@/lib/other-device";
+import { DeviceOfflineInstead, ViewOnlyInstead } from "./ComposerInstead"; import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOtherDevice } from "@/lib/other-device";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
@@ -114,7 +113,7 @@ import { ScreenFrame } from "./ScreenFrame";
 import { noteMediaSizes } from "@/lib/image-cache";
 import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
-import { ChatHeadPill } from "./ChatHeadPill"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
+import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { useBotPanel } from "@/hooks/use-bot-panel"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { ModelPicker } from "./ModelPicker";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
@@ -151,7 +150,7 @@ import { localDay, transcriptLookups, type TranscriptLookups } from "@/lib/trans
 import { withoutCitationMarkers } from "@/lib/citations";
 import { EmptyChat } from "./ChatEmptyState";
 import { PinnedBanner } from "./ChatPinnedBanner";
-import { useCanWriteIn, useReactor } from "@/lib/cloud-guest";
+import { useReactor } from "@/lib/cloud-guest";
 import { splitReplyBlocks } from "@/lib/formatted-reply";
 import { otherSpeaker } from "@/lib/own-profile";
 import { latestFailure, latestReply, type TranscriptSnapshot } from "@/lib/transcript-announcer";
@@ -293,7 +292,7 @@ function PlaceFailedRow({ place, botId, threadId, onRetry }: {
 }) {
   const { state, dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
-  const seat = usePlaceSeat(state.config, capabilities.host.platform);
+  const seat = usePlaceSeat(capabilities.host.platform);
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const view = placeRowViewFor(place, seat, useWorksOnInline(bot?.computer));
   const id = view.action?.id;
@@ -794,6 +793,7 @@ function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean):
       return Boolean(message.ui?.deleted);
     case "widget":
     case "app":
+    case "design":
     case "routine.run":
       return false;
     default:
@@ -845,7 +845,7 @@ const MessagesList = memo(function MessagesList({
   /** The bubble the working line hangs under: its bottom corner pinches as if another bubble followed, as grok's does. */
   seamId?: string | null;
 }) {
-  const { botId, threadId, botName, botColor, bots, hasMore, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows } = useChatRows(), busy = use(ChatBusyContext);
+  const { botId, threadId, botName, botColor, bots, hasMore, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows, openedAt } = useChatRows(), busy = use(ChatBusyContext);
   // A finished turn keeps the bot's progress lines and folds only its tool steps under "Worked for", in both modes.
   const items = useMemo(() => groupTranscript(messages, { advanced: showToolCalls }), [messages, locale, showToolCalls]);
   const mailPlace = useMemo(() => ({ titleOf: taskTitles(bots) }), [bots]);
@@ -930,7 +930,8 @@ const MessagesList = memo(function MessagesList({
             case "widget":
             case "app":
             case "ui":
-              return <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={m} />;
+            case "design":
+              return <RichMessageRow botId={botId} botName={botName} threadId={threadId} message={m} isArriving={m.at > openedAt} />;
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
             case "compacted":
@@ -1008,12 +1009,12 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerDock = useComposerDockPad(composerDockRef, () => scrollRef.current);
   const phone = usePhoneLayout();
-  const { headRef, identityRef, narrowHead } = useSettledHead(phone);
   const phoneMenu = phone && !remoteClient;
   const simpleHead = !remoteClient;
+  const botPanel = useBotPanel();
   const currentTask = bot.tasks?.find((task) => task.threadId === bot.threadId), subagent = currentTask?.subagent;
   const busy = Boolean(bot.busy) || subagent?.status === "running";
-  const writable = useCanWriteIn(bot.threadId, bot.yourAccess), canWrite = subagent || bot.deviceOffline ? false : writable;
+  const canWrite = !subagent && !bot.deviceOffline && bot.yourAccess !== "view";
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
   const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
@@ -1118,11 +1119,11 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const speakerViewer = state.config?.team && reactor !== "user" ? reactor : null;
   const cancels = state.instances.find((i) => i.instanceId === bot.modelSelection.instanceId)?.capabilities?.cancelActiveTool === true;
   const stopStep = advancedFeature(state.config, "advancedStopStep");
-  const cancelTool = useMemo(() => cancels && canWrite !== false && stopStep
+  const cancelTool = useMemo(() => cancels && canWrite && stopStep
     ? (itemId: string) => sendCancelTool(api, { botId: bot.id, threadId: bot.threadId, itemId }, (error) => dispatch({ type: "error", message: friendlyError(error) }))
     : undefined, [cancels, canWrite, stopStep, bot.id, bot.threadId, dispatch]);
   const rows = useMemo<ChatRows>(
-    () => ({ botId: bot.id, threadId: bot.threadId, botName: bot.name, botColor: bot.color, voiceId: bot.voice, tts, localVoice, hasMore, bots, mentionPeers, mentionPerson: { profileName: state.config?.profile?.name }, focus, showToolCalls, locale, dispatch, bubbleStyle, conversational: isConversational(bot.replyStyle), canReact: canWrite !== false, openedAt, speakerViewer, cancelTool, shows }),
+    () => ({ botId: bot.id, threadId: bot.threadId, botName: bot.name, botColor: bot.color, voiceId: bot.voice, tts, localVoice, hasMore, bots, mentionPeers, mentionPerson: { profileName: state.config?.profile?.name }, focus, showToolCalls, locale, dispatch, bubbleStyle, conversational: isConversational(bot.replyStyle), canReact: canWrite, openedAt, speakerViewer, cancelTool, shows }),
     [bot.id, bot.threadId, bot.name, bot.color, bot.voice, tts, localVoice, hasMore, bots, mentionPeers, state.config?.profile?.name, focus, showToolCalls, locale, dispatch, bubbleStyle, bot.replyStyle, canWrite, openedAt, speakerViewer, cancelTool, shows],
   );
   const place = effectivePlace(bot, currentTask), team = state.config?.team, privateChat = Boolean(team) && currentTask?.private === true, ownHelper = Boolean(team) && !privateChat && Boolean(bot.defaultBot?.person), sharedChat = Boolean(team) && !privateChat && !ownHelper;
@@ -1251,7 +1252,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   }, [lastUserMessage, routineRetry, bot.busy, bot.id, bot.threadId, dispatch]);
 
   const currentLink = profile.tasks?.find((task) => task.threadId === bot.threadId)?.link;
-  const threadLink = useMemo(() => canWrite !== false
+  const threadLink = useMemo(() => canWrite
     ? { link: currentLink, assign: (link: string | null) => dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { link } }) }
     : null, [canWrite, currentLink, bot.id, bot.threadId, dispatch]);
 
@@ -1263,7 +1264,6 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
       {/* z-[25]: above the room set-up card (z-20), below the CallOverlay (z-30). */}
       <GlassBar edge="top" fade={!remoteClient} className="z-[25]">
       <div
-        ref={headRef}
         {...headerDragProps}
         className={cn(
           // A container query never matches the container itself, so the row that wraps is the child below.
@@ -1271,22 +1271,22 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           simpleHead ? "px-5 pt-2.5 pb-2.5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3" : "px-5 py-3 pl-11 md:pl-5 max-md:pl-[var(--narrow-lead,3.5rem)] max-md:pr-3",
         )}
       >
-        <div data-chathead-row className={cn("flex items-center justify-between", phone ? "gap-2" : HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].row)}>
-        <div ref={identityRef} data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].identity, simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
+        <div data-chathead-row className={cn("items-center justify-between", phone ? "flex gap-2" : cn(HEAD_COLUMNS, !simpleHead && "@max-[30rem]/chathead:flex @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1"))}>
+        <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "col-start-2 justify-self-center", !phone && !simpleHead && "@max-[30rem]/chathead:basis-full", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
           {simpleHead ? (
             <ChatHeadPill
               bot={bot}
               // grok's header mark is a still image
               avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
               privacy={privateChat ? { kind: "private" } : ownHelper ? { kind: "ownHelper" } : sharedChat && team ? { kind: "shared", team: team.name, onlyPeopleAdded: bot.onlyPeopleAdded } : null}
-              onToggle={() => dispatch({ type: "toggleSettings", open: !state.settingsOpen })}
+              onToggle={botPanel.toggle}
             />
           ) : (
             <button
               type="button"
               data-chathead-pill data-tour="bot-pill"
-              aria-expanded={state.settingsOpen} aria-controls={state.settingsOpen ? "bot-panel" : undefined}
-              onClick={() => dispatch({ type: "toggleSettings" })}
+              aria-expanded={botPanel.shown} aria-controls={botPanel.shown ? "bot-panel" : undefined}
+              onClick={botPanel.toggle}
               title={t("chat.openProfile")}
               aria-label={t("chat.openProfileAria", { name: bot.name })}
               className={cn("group flex h-9 min-w-0 items-center gap-2.5 rounded-full py-0.5 pl-2 pr-3.5 text-ink", ELEVATED_FLOAT, ELEVATED_HOVER)}
@@ -1313,7 +1313,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
         </div>
         <div
           data-chathead-controls
-          className={cn("flex shrink-0 items-center gap-2", !phone && HEAD_LAYOUT[narrowHead ? "narrow" : "wide"].controls)}
+          className={cn("flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end", !phone && !simpleHead && "@max-[30rem]/chathead:ml-auto @max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:justify-end")}
         >
           {!simpleHead && !bot.deviceOffline && (bot.busy || (bot.waitingForTeammates && !bot.waitingOnStarted)) && !stopCut && (
             <button
@@ -1486,7 +1486,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
           stays mounted and its card decides whether it shows */}
       <ComposerNoticeSlot>
         {/* grok's usage warning rides just above the composer, near or at a limit; a failed reply's card already says so, so it wins */}
-        {canWrite !== false && !rescuing && !trailing?.failures.length && !(lastShownRow && codexUsageLimitReached(`${lastShownRow.text ?? ""} ${lastShownRow.tool?.name ?? ""}`)) && (
+        {canWrite && !rescuing && !trailing?.failures.length && !(lastShownRow && codexUsageLimitReached(`${lastShownRow.text ?? ""} ${lastShownRow.tool?.name ?? ""}`)) && (
           // empty, it takes no room: its padding coming and going with a turn moved the whole chat 8px
           <div className="pointer-events-auto px-5 pb-2 empty:hidden">
             <WeeklyLimitLine onSeeUsage={() => dispatch(openSettings("usage"))} error={state.error} clearError={clearLimitError} />
@@ -1497,12 +1497,12 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             into the transcript's first time stamp */}
         <div className="pointer-events-auto"><ChatNotice notice={state.notice} /></div>
         <div className="pointer-events-auto"><ChatErrorBanner message={state.error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
-        <div className="pointer-events-auto">{canWrite !== false && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
+        <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
         <div className="pointer-events-auto">{!trailing?.failures.length && <ScreenAccessNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
       {liveCallEnabled() && <LiveCallBar bot={bot} />}
-      {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : canWrite === false ? (
-        <NewConversationInstead bot={bot} onNew={() => dispatch({ type: "newTask", botId: bot.id })} />
+      {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
+        <ViewOnlyInstead bot={bot} />
       ) : (
       <Composer
         key={bot.threadId}

@@ -25,9 +25,9 @@ const pairedDesktop = { ...desktop, remoteClient: { active: true } };
 let host: HTMLDivElement;
 let root: Root;
 const dispatch = vi.fn();
-function render(engine: InstanceInfo, duskDesktop: object | undefined, cloudHome = false): string {
+function render(engine: InstanceInfo, duskDesktop: object | undefined): string {
   vi.stubGlobal("duskDesktop", duskDesktop);
-  const store = { state: { config: cloudHome ? { cloudHome: true } : {} }, dispatch, refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
+  const store = { state: { config: {} }, dispatch, refreshInstances: vi.fn(), refreshModels: vi.fn() } as unknown as ReturnType<typeof useStore>;
   flushSync(() => root.render(createElement(BotEditorStore, { value: store, children: createElement(EngineSetup, { instance: engine }) })));
   return host.innerHTML;
 }
@@ -63,11 +63,8 @@ describe("signed out: the in-app code", () => {
     expect(html).not.toContain("grok login");
   });
 
-  it.each([
-    ["a desktop paired to another server", pairedDesktop, false],
-    ["My Cloud in the desktop app's window", desktop, true],
-  ] as const)("never hands %s a terminal command", (_where, duskDesktop, cloudHome) => {
-    const html = render(signedOut, duskDesktop, cloudHome);
+  it("never hands a desktop paired to another server a terminal command", () => {
+    const html = render(signedOut, pairedDesktop);
     expect(html).toContain('data-device-sign-in="grok"');
     expect(html).not.toContain("grok login");
   });
@@ -75,10 +72,10 @@ describe("signed out: the in-app code", () => {
 
 describe("Grok cannot run here: an xAI key instead", () => {
   it.each([
-    ["a server's page in a browser", undefined, false],
-    ["My Cloud in the desktop app's window", desktop, true],
-  ] as const)("says so in one line, with the xAI key's own field right there on %s", (_where, duskDesktop, cloudHome) => {
-    const html = render(missing, duskDesktop, cloudHome);
+    ["a server's page in a browser", undefined],
+    ["the desktop app's own window", desktop],
+  ] as const)("says so in one line, with the xAI key's own field right there on %s", (_where, duskDesktop) => {
+    const html = render(missing, duskDesktop);
     expect(grokKeyInstead(missing)).toBe(true);
     expect(html).toContain("data-engine-setup-key-instead");
     expect(html).toContain(NOT_INSTALLED);

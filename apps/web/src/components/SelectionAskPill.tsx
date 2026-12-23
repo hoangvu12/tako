@@ -35,6 +35,8 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
   const [mounted, setMounted] = useState(false);
   const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
   const pillRef = useRef<HTMLButtonElement>(null);
+  const isShown = useRef(false);
+  isShown.current = place !== null;
   const ask = useRef(onAsk);
   ask.current = onAsk;
   const mac = isMacPlatform();
@@ -75,7 +77,10 @@ export function SelectionAskPill({ onAsk, enabled = true }: { onAsk: (text: stri
       if (event.defaultPrevented) return;
       if (asksAboutSelection(event, mac)) {
         if (quoteRef.current()) event.preventDefault();
-      } else if (event.key === "Escape") setPlace(null);
+      } else if (event.key === "Escape" && isShown.current) {
+        event.preventDefault();
+        setPlace(null);
+      }
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("pointerup", onPointerUp, true);

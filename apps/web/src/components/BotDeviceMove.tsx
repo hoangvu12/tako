@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import type { Ask } from "@/components/AskConfirm";
 import { askConfirm, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
@@ -46,8 +47,8 @@ function StaysBehindGroup({ heading, kinds, items }: { heading: string; kinds: r
   );
 }
 
-function confirmStaysBehind(items: StaysBehind[], device: string, words: Pick<ConfirmRequest, "title" | "body" | "confirmLabel">): Promise<boolean> {
-  return askConfirm({
+function confirmStaysBehind(ask: Ask, items: StaysBehind[], device: string, words: Pick<ConfirmRequest, "title" | "body" | "confirmLabel">): Promise<boolean> {
+  return ask({
     ...words,
     body: (
       <>
@@ -71,7 +72,7 @@ export async function changeHome(home: Pick<WireDevice, "id" | "name">): Promise
     } catch (error) {
       const plan = planIn<HomePlan>(error);
       if (!plan) throw error;
-      if (!await confirmStaysBehind(plan.staysBehind, home.name, {
+      if (!await confirmStaysBehind(askConfirm, plan.staysBehind, home.name, {
         title: t("moveDevice.mainBot.title", { device: home.name }),
         body: plan.moves ? t("moveDevice.mainBot.body", { bot: plan.moves }) : t("moveDevice.mainBot.joins"),
         confirmLabel: t("moveDevice.mainBot.confirm"),
@@ -81,7 +82,7 @@ export async function changeHome(home: Pick<WireDevice, "id" | "name">): Promise
   }
 }
 
-export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: WireDevice): Promise<void> {
+export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: WireDevice, ask: Ask): Promise<void> {
   let confirm: string | undefined;
   for (;;) {
     try {
@@ -90,7 +91,7 @@ export async function moveBotToDevice(bot: Pick<Bot, "id" | "name">, device: Wir
     } catch (error) {
       const plan = planIn<DeviceMovePlan>(error);
       if (!plan) throw error;
-      if (!await confirmStaysBehind(plan.staysBehind, device.name, {
+      if (!await confirmStaysBehind(ask, plan.staysBehind, device.name, {
         title: t("moveDevice.title", { bot: bot.name, device: device.name }),
         confirmLabel: t("moveDevice.confirm"),
       })) return;

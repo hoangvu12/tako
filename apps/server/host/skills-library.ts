@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { skillCalls, skillCommandTurnText, type SkillReading } from "../../../packages/shared/skill-command.ts";
 import type { SkillRequestCardData, SkillShareRecord } from "../../../packages/shared/skill-request.ts";
+import { allowsTool } from "../../../packages/shared/tool-scope.ts";
 import { narrowestAudience, intersectAudience } from "../bot-visibility.ts";
 import { DATA_DIR, type AppConfig } from "../config.ts";
 import { appendDecision } from "../decision-log.ts";
@@ -14,7 +15,7 @@ import {
 import { bm25Ranker } from "../mcp-directory.ts";
 import { nativeSkillListing, nativeSkills, readNativeSkillFile } from "../native-skills.ts";
 import { redactSecretsInText } from "../redact.ts";
-import { librarySkillDirectory, skillsLibraryRoot, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, skillsLibraryEnabled, type BundledSkill } from "../skill-library.ts";
+import { librarySkillDirectory, skillsLibraryRoot, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, skillPages, skillsLibraryEnabled, type BundledSkill } from "../skill-library.ts";
 import {
   conversationAssignedSkills,
   prepareShareNote,
@@ -87,6 +88,7 @@ interface ReadableSkill {
   native: boolean;
   folder?: string;
   text(): string | null;
+  readOnDemand?: boolean;
 }
 
 const POOL_MATCHES_MAX = 8;
@@ -218,12 +220,17 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
     };
     const claudeCode = deps.claudeUserSkills() ? nativeSkills({ driverKind: "claudeAgent" }, { claudeUserSkills: true, cwd: null }) : [];
     const bundled = (deps.bundled?.() ?? []).filter(({ manifest }) => manifest.defaultEnabled && !listedNames.has(manifest.id) && !approved.has(manifest.id))
-      .map(({ manifest, instructions, directory }) => ({ name: manifest.id, description: manifest.description, on: true, native: false, folder: directory, text: () => instructions }));
+      .map(({ manifest, instructions, directory }) => ({ name: manifest.id, description: manifest.description, on: true, native: false, folder: directory, text: () => instructions, readOnDemand: manifest.readOnDemand }));
     return [...listed.flatMap(fromListing), ...bundled, ...[...approved.values()].filter((skill) => !listedNames.has(skill.name))
       .flatMap((skill) => fromListing({ ...skill, enabled: false })),
     ...claudeCode.filter((skill) => !listedNames.has(skill.name) && !approved.has(skill.name))
       .map((skill) => ({ name: skill.name, description: skill.description, on: false, native: false, folder: skill.folder, text: () => readNativeSkillFile(skill) }))];
   };
+  const onDemandSkillLines = (bot: BotRecord, threadId: string | undefined): string =>
+    allowsTool(bot.toolScope, { kind: "mcp", server: "agents", name: "read_skill" })
+      ? readableSkills(bot, threadId).filter((skill) => skill.readOnDemand)
+        .map((skill) => `\n\nBuilt-in skill ${skill.name} (open it with read_skill, name ${skill.name}): ${skill.description}`).join("")
+      : "";
   const usesOf = (botId: string) => {
     const usage = skillCurator.usage(botId);
     return (name: string) => usage.get(name)?.uses ?? 0;
@@ -362,12 +369,10 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
 
     conversationSkills,
 
-    /** A turn's skills index, or the preview's without a thread: the bot's own and library skills, then the ones from
-     * this computer, each with a budget of its own. */
     skillsIndex(bot: BotRecord, threadId: string | undefined, instance?: TurnInstance): string {
       const assigned = threadId === undefined ? (skillsLibraryEnabled(cfg) ? bot.assignedSkills ?? [] : undefined) : conversationSkills(bot, threadId);
       const reading = readingFor(instance);
-      return skillsSystemPrompt(bot.id, assigned, threadId === undefined ? undefined : conversationStartedAt(threadId), reading) +
+      return onDemandSkillLines(bot, threadId) + skillsSystemPrompt(bot.id, assigned, threadId === undefined ? undefined : conversationStartedAt(threadId), reading) +
         importedSkillsPrompt(importsFor(bot, assigned, instance), reading, usesOf(bot.id)) + (threadId === undefined ? "" : threadSkillsPrompt(bot, threadId));
     },
 
@@ -375,7 +380,7 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
       if (request.query) return searchPool(bot, threadId, request.query);
       const skill = readableSkills(bot, threadId).find((candidate) => candidate.name === request.name);
       if (!skill) return { text: `No skill named "${request.name ?? ""}" among the ones you can read. Search for one with read_skill query.`, isError: true };
-      const references = readSkillReferences(bot.id, skill.name) ?? [];
+      const references = skill.readOnDemand && skill.folder ? skillPages(skill.folder) : readSkillReferences(bot.id, skill.name) ?? [];
       if (request.file) {
         const found = references.find((reference) => reference.path === request.file);
         return found ? { text: found.content } : { text: `"${skill.name}" has no file "${request.file}" to read here. Its files: SKILL.md${references.map((reference) => `, ${reference.path}`).join("")}.`, isError: true };

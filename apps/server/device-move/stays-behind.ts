@@ -72,7 +72,7 @@ const OWN_SETTINGS: Record<keyof BotRecord, OwnSetting> = {
   access: "unset at first", reportsTo: "unset at first",
   name: "there from the start", color: "there from the start", modelSelection: "there from the start", cloudBackend: "there from the start", visibility: "there from the start", createdBy: "there from the start",
   createdAt: "there from the start",
-  soul: "named by itself", assignedSkills: "named by itself", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself", phoneApps: "named by itself",
+  soul: "named by itself", assignedSkills: "named by itself", playbooks: "named by itself", cwd: "named by itself", computer: "named by itself",
   macControl: "named by itself", browserProfile: "named by itself",
   avatarCrop: "not a setting", avatarFocusX: "not a setting", avatarFocusY: "not a setting", avatarZoom: "not a setting", autoApprove: "not a setting", vpsAlias: "not a setting",
   id: "not a setting", threadId: "not a setting", tasks: "not a setting", movedTo: "not a setting", busy: "not a setting", activity: "not a setting",
@@ -127,7 +127,6 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   whole("botApi", deps.botApi(bot.id));
   whole("browser", existsSync(browserProfileDirectory(deps.browserSession(bot), deps.dataDir)));
   whole("browserSteps", chats.some(({ threadId }) => hasRecordedSteps(deps.dataDir, threadId)));
-  whole("phone", Object.keys(bot.phoneApps ?? {}).length > 0);
   named("folder", [...new Set([...(bot.cwd ? [bot.cwd] : []), ...chats.flatMap(({ cwd }) => (cwd && folderElsewhere(cwd, deps.dataDir) ? [cwd] : []))])]);
   whole("computer", bot.computer === "local" || bot.computer === "vm" || chats.some(({ surface, surfaceSource }) => surfaceSource !== "auto" && (surface === "local" || surface === "vm")));
   named("command", deps.commands(bot.id));
@@ -164,7 +163,6 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   model: "server.moves.stays.model",
   botApi: "server.moves.stays.botApi",
   browser: "server.moves.stays.browser",
-  phone: "server.moves.stays.phone",
   folder: "server.moves.stays.folder",
   signInFile: "server.moves.stays.signInFile",
   link: "server.moves.stays.link",

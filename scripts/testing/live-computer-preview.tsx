@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BotPanel } from "../../apps/web/src/components/bot-panel/PanelShell";
 import { useBotSettingsDerived } from "../../apps/web/src/components/bot-settings/useBotSettingsDerived";
@@ -30,10 +29,7 @@ function ComputerTabFixture({ bot }: { bot: Bot }) {
 }
 
 function Fixture() {
-  const { state, dispatch } = useStore();
-  // ?home=cloud: the page acts as a dusk cloud home, where a bot's Computer tab shows its own cloud screen
-  const cloudHome = new URLSearchParams(location.search).get("home") === "cloud";
-  useEffect(() => { if (cloudHome && state.config && !state.config.cloudHome) dispatch({ type: "configStatus", config: { ...state.config, cloudHome: true } }); }, [cloudHome, state.config, dispatch]);
+  const { state } = useStore();
   const id = new URLSearchParams(location.search).get("bot");
   const bot = state.bots.find(bot => bot.id === id);
   const inline = new URLSearchParams(location.search).has("inline");

@@ -1660,7 +1660,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await instance.adapter.sendTurn({ threadId: "mount-env-shell", text: "go", integrations: {
       agents: { command: process.execPath, args: ["/tmp/agents-proxy.js"], env: { ELECTRON_RUN_AS_NODE: "1", DUSK_COMMS_TOKEN: "agents-capability" } },
       composio: { command: process.execPath, args: ["/tmp/connector-proxy.js"], env: { DUSK_CONNECTORS_TOKEN: "connector-capability" } },
-      phone: { command: process.execPath, args: ["/tmp/phone-proxy.js"], env: { DUSK_PHONE_TOKEN: "phone-capability" } },
       custom: {
         // TZ is a variable no shell should lose, whoever set it
         notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp-synthetic", SHARED_SETTING: "same", OVERRIDDEN: "server", TZ: "UTC" } },
@@ -1672,7 +1671,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(seen.argv).toContain("features.shell_snapshot=false");
     expect(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.config["shell_environment_policy.exclude"]).toEqual([
       "USER_SECRET_*", "DUSK_REMOTE_MCP_CONFIG_*",
-      "DUSK_COMMS_TOKEN", "DUSK_CONNECTORS_TOKEN", "DUSK_PHONE_TOKEN", "ELECTRON_RUN_AS_NODE", "GITHUB_PERSONAL_ACCESS_TOKEN", "OVERRIDDEN",
+      "DUSK_COMMS_TOKEN", "DUSK_CONNECTORS_TOKEN", "ELECTRON_RUN_AS_NODE", "GITHUB_PERSONAL_ACCESS_TOKEN", "OVERRIDDEN",
     ]);
   });
 
@@ -1998,7 +1997,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       integrations: { device: proxy("device"), email: proxy("email") } });
     await recorder.until((event) => event.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv, "a phone send's hold waits up to 9 min, then the job runs").toContain("mcp_servers.device.tool_timeout_sec=715");
+    expect(seen.argv, "the longest command on a Mac still gets its answer").toContain("mcp_servers.device.tool_timeout_sec=660");
     expect(seen.argv).toContain("mcp_servers.email.tool_timeout_sec=140");
   });
 

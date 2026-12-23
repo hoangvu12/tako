@@ -1,14 +1,3 @@
-// This computer's connections, moved once with the rest of the person's things to their own Cloud: MCP servers with
-// their secrets and sign-ins, the AI keys bots run on, connected apps and mailboxes. Secrets reach main only over the
-// server's private port (cloud-logins.mjs) and go only to the move's owner session on My Cloud. A sign-in that
-// refreshes itself moves: once My Cloud has it, this computer forgets its own copy, so only My Cloud uses it.
-//
-//   const collected = await collectConnections(local);
-//   const result = await sendConnections(collected, target, { local });
-//
-// `local`: this computer's server, `{ json(route), handoff(what) }`: a loopback read, and the private port's answer.
-// `target`: the owner session on My Cloud, `{ call(method, route, body?) }` answering `{ ok, status, body }`.
-
 import { cloudSealer } from "./cloud-seal.mjs";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -24,11 +13,9 @@ const KINDS = new Set(["mcp", "key", "composio", "email"]);
 /** Keys first, so the engines they run are ready before anything that follows them; connected apps last. */
 const ORDER = { key: 0, mcp: 1, email: 2, composio: 3 };
 const MCP_FIELDS = ["command", "args", "env", "type", "url", "headers", "oauth", "resultBudget", "enabled", "runsOn"];
-/** How long a move waits for My Cloud to run the engines whose keys just went. */
 const ENGINE_WAIT_MS = 10_000;
 
 export class ConnectionMoveError extends Error {
-  /** `final`: trying again can't fix it (My Cloud's policy or limits refused it). */
   constructor(code, message, final = false) {
     super(message);
     this.name = "ConnectionMoveError";
@@ -64,9 +51,9 @@ export async function collectConnections(local) {
 }
 
 function refused(answer, fallback) {
-  if (answer.status === 401) return new ConnectionMoveError("refused", "My Cloud did not let this app make the change. Open My Cloud in this app once, then try again.");
+  if (answer.status === 401) return new ConnectionMoveError("refused", "The other computer did not let this app make the change. Connect to it again in this app, then try again.");
   const said = sentence(answer.body?.error);
-  return new ConnectionMoveError("refused", said ? `My Cloud said: ${said}` : fallback, answer.status === 400 || answer.status === 403);
+  return new ConnectionMoveError("refused", said ? `The other computer said: ${said}` : fallback, answer.status === 400 || answer.status === 403);
 }
 
 async function secrets(local, item) {
@@ -75,8 +62,6 @@ async function secrets(local, item) {
   return { connection: answer.connection, ...(typeof answer.digest === "string" && DIGEST.test(answer.digest) ? { digest: answer.digest } : {}) };
 }
 
-/** My Cloud's connections once it runs every one of these engines, asked every half second; the last ones read when it
- * does not get there in time. */
 async function runningEngines(target, engines, waitMs, cloud) {
   for (const started = Date.now(); ; await new Promise((resolve) => setTimeout(resolve, 500))) {
     const answer = await target.call("GET", "/api/cloud-connections").catch(() => null);
@@ -88,7 +73,6 @@ async function runningEngines(target, engines, waitMs, cloud) {
 
 const signInRoute = (item) => `/api/cloud-connections/mcp/${item.id.slice("mcp:".length)}/sign-in`;
 
-/** This computer's newer copy of a sign-in, in place of the one My Cloud took from it (`onCloud`); its digest, or null. */
 async function sendAgain(local, target, item, onCloud) {
   const fresh = await secrets(local, item).catch(() => null);
   const signIn = fresh?.connection.mcp?.signIn;
@@ -97,8 +81,6 @@ async function sendAgain(local, target, item, onCloud) {
   return answer?.ok && answer.body?.adopted === true ? fresh.digest : null;
 }
 
-/** This computer lets go of a sign-in My Cloud took (`digest`: what My Cloud has); one that refreshed here meanwhile
- * goes again first. True once let go of. */
 async function letGo(local, target, item, digest) {
   let onCloud = digest;
   for (let tries = 0; tries < 3 && onCloud; tries++) {
@@ -118,38 +100,23 @@ export async function adoptComposioId(target, { local, here, there }) {
   const own = (await secrets(local, here)).connection.composio;
   if (!record(own) || typeof own.apiKey !== "string" || typeof own.userId !== "string") throw new ConnectionMoveError("local", "This computer's connected apps could not be read.");
   const answer = await target.call("POST", "/api/cloud-connections/connected-apps", { apiKey: own.apiKey, userId: own.userId, apps });
-  if (!answer.ok) throw refused(answer, "My Cloud did not take this computer's connected apps.");
+  if (!answer.ok) throw refused(answer, "The other computer did not take this computer's connected apps.");
   if (answer.body?.shared === true) return { shared: true };
   return { kept: true, missing: Array.isArray(answer.body?.missing) ? answer.body.missing.filter((slug) => typeof slug === "string" && SLUG.test(slug)) : [] };
 }
 
-/**
- * Moves each of this computer's connections to My Cloud, keys first: each over My Cloud's own routes, with its secrets.
- * An MCP server that needs this computer (its program, files or address are here, or My Cloud lacks its program) goes
- * marked as running on this computer, which My Cloud never starts. A sign-in that refreshes itself goes too, and this
- * computer lets go of its copy once My Cloud has it (with `release: false`, the result lists it instead, for
- * releaseConnections). One connection failing never stops the others.
- *
- * With `signIns: false`, a sign-in that refreshes itself stays here for a later pass (`later`), and the rest goes.
- *
- * Returns { moved, runsHere, kept, missing, failed, release, later }: what My Cloud has now; what went marked as
- * running here (`needs`: a program My Cloud lacks; `off`: it was switched off here too); what My Cloud kept of its own (its own sign-in, its own connected
- * apps); the connected apps of this computer's that My Cloud then lacks; what failed (`final`: trying again can't fix
- * it); the sign-ins My Cloud took that this computer still holds; and the sign-ins left for a later pass.
- */
 export async function sendConnections(collected, target, { local, release = true, signIns = true, waitMs = ENGINE_WAIT_MS, onProgress = () => {} } = {}) {
   const answer = await target.call("GET", "/api/cloud-connections").catch(() => null);
-  if (answer?.status === 404) throw new ConnectionMoveError("outdated", "My Cloud needs an update before it can take this computer's apps and keys. It updates by itself.");
+  if (answer?.status === 404) throw new ConnectionMoveError("outdated", "The other computer runs an older version of Takodachi, so it can't take this computer's apps and keys. Update it there.");
   let cloud = answer?.ok ? parseConnections(answer.body) : null;
-  if (!cloud) throw new ConnectionMoveError("unreachable", "My Cloud did not answer. Try again in a moment.");
+  if (!cloud) throw new ConnectionMoveError("unreachable", "The other computer did not answer. Try again in a moment.");
   const result = { moved: [], runsHere: [], kept: [], missing: [], failed: [], release: [], later: [] };
   const done = (item) => result.moved.push({ id: item.id, label: item.label });
   const sealer = cloudSealer(target);
 
-  /** A sign-in to My Cloud; one that refreshes itself (`digest`) is then let go of here. My Cloud keeps one of its own. */
   async function moveSignIn(item, signIn, digest) {
     const put = await target.call("PUT", signInRoute(item), signIn);
-    if (!put.ok) throw refused(put, `My Cloud did not take ${item.label}'s sign-in.`);
+    if (!put.ok) throw refused(put, `The other computer did not take ${item.label}'s sign-in.`);
     if (put.body?.kept === true) return void result.kept.push({ id: item.id, label: item.label });
     if (!digest) return;
     const outcome = release ? await letGo(local, target, item, digest) : { released: false, digest };
@@ -161,7 +128,7 @@ export async function sendConnections(collected, target, { local, release = true
       const { connection } = await secrets(local, item);
       if (!record(connection.config)) throw new ConnectionMoveError("local", `${item.label} could not be read on this computer.`);
       const saved = await sealer.config("PATCH", connection.config);
-      if (!saved.ok) throw refused(saved, `My Cloud did not take the ${item.label} key.`);
+      if (!saved.ok) throw refused(saved, `The other computer did not take the ${item.label} key.`);
       done(item);
     },
     async mcp(item) {
@@ -178,7 +145,7 @@ export async function sendConnections(collected, target, { local, release = true
         saved = await target.call("POST", "/api/mcp/servers", { name, ...definition, ...(runsOn ? { runsOn } : {}) });
         if (saved.ok && enabled === true) saved = await target.call("PATCH", `/api/mcp/servers/${name}`, { enabled: true });
       }
-      if (!saved.ok) throw refused(saved, `My Cloud did not take ${item.label}.`);
+      if (!saved.ok) throw refused(saved, `The other computer did not take ${item.label}.`);
       if (runsOn) return void result.runsHere.push({ id: item.id, label: item.label, ...(missing && !item.runsHere && !record(marked) ? { needs: missing } : {}), ...(enabled === true ? {} : { off: true }) });
       done(item);
       if (record(signIn)) {
@@ -191,8 +158,8 @@ export async function sendConnections(collected, target, { local, release = true
       const accounts = (await secrets(local, item)).connection.email;
       if (!Array.isArray(accounts)) throw new ConnectionMoveError("local", "The mailboxes could not be read on this computer.");
       const answer = await target.call("PUT", "/api/cloud-connections/email", { accounts });
-      if (answer.status === 404) throw new ConnectionMoveError("outdated", "My Cloud can't take your mailboxes yet. Connect them there under Connected apps.", true);
-      if (!answer.ok) throw refused(answer, "My Cloud did not take your mailboxes.");
+      if (answer.status === 404) throw new ConnectionMoveError("outdated", "The other computer can't take your mailboxes yet. Connect them there under Connected apps.", true);
+      if (!answer.ok) throw refused(answer, "The other computer did not take your mailboxes.");
       done(item);
     },
     async composio(item) {
@@ -224,8 +191,6 @@ export async function sendConnections(collected, target, { local, release = true
   return result;
 }
 
-/** Lets go of sign-ins My Cloud took that this computer still holds (`release` of a move's result); the ones it could
- * not let go of yet. */
 export async function releaseConnections(pending, { local, target }) {
   const held = [];
   for (const entry of pending) {

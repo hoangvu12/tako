@@ -78,8 +78,6 @@ async function fixture() {
     turnSelection: () => sonnet,
     registry: { get: () => ({ instanceId: "claude", driverKind: "claude" }) },
     phoneSecretSubmissions: { hasThread: () => false },
-    fromPhone: () => false,
-    notePhoneSend: () => {},
     referenceSources: references.forSend,
   } as unknown as BotMessageRouteDeps;
   const threadDeps = {

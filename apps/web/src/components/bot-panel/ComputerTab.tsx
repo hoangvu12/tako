@@ -197,12 +197,10 @@ export function ComputerTab({ bot, derived }: { bot: Bot; derived: Derived }) {
   const onScreen = useOnScreen(screenBox, phoneApp() ? PHONE_LEAVE_MS : 0);
   const [report, setReport] = useState<(InlineReport & { botId: string }) | null>(null);
   const onReport = useCallback((next: InlineReport) => setReport({ ...next, botId: bot.id }), [bot.id]);
-  const cloudHost = state.config?.cloudHome === true;
-  const screenOf = t(cloudHost ? "computer.screenOfCloud" : "computer.screenOf", { name: bot.name });
-  const local = !cloudHost && !otherServer;
+  const screenOf = t("computer.screenOf", { name: bot.name });
+  const local = !otherServer;
   const shown = report?.botId === bot.id ? report : null;
   const detail = shown?.detail ?? null;
-  const addComputer = cloudHost;
   const ownScreen = current === "vm" || liveSurface === "vm" || ownsCloudDesktop(bot, state.config) || (!local && current !== "browser");
   const signInBrowser = state.signInFocus?.botId === bot.id && !state.signInFocus.consumed && state.signInFocus.place === "browser";
   const helpBrowser = state.computerControl[bot.id]?.help?.place === "browser";
@@ -223,7 +221,7 @@ export function ComputerTab({ bot, derived }: { bot: Bot; derived: Derived }) {
     wakeAsked.current = bot.id;
     if (!computerLingering(bot.id)) queueComputerWake(bot.id);
   }
-  const browserOnly = browserOn && !showBrowser && !addComputer && shown?.noComputer === true;
+  const browserOnly = browserOn && !showBrowser && shown?.noComputer === true;
 
   return (
     <div data-panel-tabpanel="computer">
@@ -236,7 +234,7 @@ export function ComputerTab({ bot, derived }: { bot: Bot; derived: Derived }) {
           <LingeringScreen botId={bot.id} releaseNow={state.computerControl[bot.id]?.held === true}>
             <TabBoundary name={bot.name}>
               <Suspense fallback={<AsleepScreen bot={bot} off={current === "off"} waking={wakesOnOpen} />}>
-                <OnBotDevice of={bot}><ComputerPanel bot={bot} inline visible={onScreen} addComputer={addComputer} onReport={onReport} /></OnBotDevice>
+                <OnBotDevice of={bot}><ComputerPanel bot={bot} inline visible={onScreen} onReport={onReport} /></OnBotDevice>
               </Suspense>
             </TabBoundary>
           </LingeringScreen>

@@ -65,7 +65,7 @@ export function trailingRows(messages: readonly Message[], scan = 200, now = Dat
 const RESTART_DID = /\bafter it already (.+?); not resumed\b/;
 
 const FORMER_APP_NAMES = /\b(?:OpenMausBot|OpenMaus|Open Maus Bot|MausBot|Maus Bot)\b/g;
-const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted (?:OpenMausBot|OpenMaus|MausBot|dusk bot) image\b/i;
+const OLD_IMAGE = /^The VPS container uses an incompatible or untrusted (?:OpenMausBot|OpenMaus|MausBot|dusk bot|Takodachi) image\b/i;
 
 export function currentFailureWords(text: string): string {
   if (OLD_IMAGE.test(text.trim())) return t("failedReply.computerOutdated");

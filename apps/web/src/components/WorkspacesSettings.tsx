@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/cn";
 import { removePlace, usePlaces, type RailPlace } from "@/lib/places";
 import { thisComputerPage } from "@/lib/place-setup";
 import { Plus, Trash2 } from "../icons";
@@ -11,33 +9,8 @@ import { NavRow, NoteRow } from "./ListRows";
 import { Icon, type IconName } from "./Icon";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 
-type Health = "online" | "offline" | "problem" | "setting-up";
-
-export function placeHealth(place: Pick<RailPlace, "ended" | "waiting" | "offline" | "opens" | "progress">): Health {
-  if (place.ended || place.waiting) return "problem";
-  if (place.progress !== undefined && place.progress < 1) return "setting-up";
-  if (place.offline || !place.opens) return "offline";
-  return "online";
-}
-
-export const DOT: Record<Health, string> = {
-  online: "bg-success",
-  problem: "bg-danger",
-  offline: "bg-ink/25",
-  "setting-up": "bg-ink/25",
-};
-
-export const HEALTH_WORD: Record<Health, "settings.docs.ws.online" | "settings.docs.ws.offline" | "settings.docs.ws.problem" | "settings.docs.ws.settingUp"> = {
-  online: "settings.docs.ws.online",
-  offline: "settings.docs.ws.offline",
-  problem: "settings.docs.ws.problem",
-  "setting-up": "settings.docs.ws.settingUp",
-};
-
 export function kindWord(kind: RailPlace["kind"]): string {
   if (kind === "computer") return window.duskDesktop?.platform === "darwin" ? t("settings.docs.ws.thisMac") : t("settings.docs.ws.thisComputer");
-  if (kind === "cloud") return t("settings.docs.ws.cloud");
-  if (kind === "team") return t("settings.docs.ws.team");
   return t("settings.docs.ws.server");
 }
 
@@ -47,33 +20,24 @@ export function placeTitle(name: string, kind: string): string {
   return /^[0-9a-f]{12,}$/i.test(name.trim()) ? kind : name;
 }
 
-export const KIND_ICON: Record<RailPlace["kind"], IconName> = { computer: "laptop", server: "server", cloud: "cloud", team: "people", account: "cloud" };
+export const KIND_ICON: Record<RailPlace["kind"], IconName> = { computer: "laptop", server: "server" };
 
-/** What a place is, from the window's own word for it when there is no list of places to read: a Cloud that is home,
- * this computer's own data, a team's Cloud (it carries a role), or else a server connected by hand. */
-export function currentKind(current: { local?: boolean; home?: boolean; role?: string } | null): RailPlace["kind"] {
-  if (current?.home) return "cloud";
-  if (!current || current.local) return "computer";
-  return current.role ? "team" : "server";
+export function currentKind(current: { local?: boolean } | null): RailPlace["kind"] {
+  return !current || current.local ? "computer" : "server";
 }
 
-/** One workspace: a status dot in the row's leading slot, its name and what it is, then the remove button and "current"
- * or the switch pill, flush with the other rows' chevrons. */
 function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onOpen: () => void; onRemove?: () => void; busy: boolean }) {
-  const health = placeHealth(place);
   const current = place.active === true;
   const kind = kindWord(place.kind);
   const title = placeTitle(place.name, kind);
-  const hint = title === kind ? t(HEALTH_WORD[health]) : `${kind} · ${t(HEALTH_WORD[health])}`;
   const body = (
     <>
-      <span aria-hidden="true" className="relative flex size-6 shrink-0 items-center justify-center">
+      <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center">
         <Icon name={KIND_ICON[place.kind]} size={15} className="text-ink-secondary" />
-        <span data-workspace-dot={health} className={cn("absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-2 ring-app", DOT[health])} />
       </span>
       <span className="min-w-0 flex-1">
         <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink" title={title === place.name ? undefined : place.name}>{title}</span>
-        <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{hint}</span>
+        {title !== kind && <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{kind}</span>}
       </span>
     </>
   );
@@ -81,10 +45,10 @@ function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onO
     ? <span data-workspace-current="" className="flex h-7 shrink-0 items-center gap-1 px-2.5 text-[12px] leading-4 text-ink"><Icon name="check" size={12} />{t("connectedWorkspaces.current")}</span>
     : <span aria-hidden="true" className="flex h-7 shrink-0 items-center rounded-full bg-ink/[0.06] px-2.5 text-[12px] leading-4 text-ink">{t("connectedWorkspaces.switch")}</span>;
   return (
-    <div data-workspace={place.kind} data-workspace-health={health} className="relative flex min-h-12 min-w-0 items-center gap-4 px-2.5 py-[9px]">
+    <div data-workspace={place.kind} className="relative flex min-h-12 min-w-0 items-center gap-4 px-2.5 py-[9px]">
       {current
         ? <div className="flex min-w-0 flex-1 items-center gap-4" aria-current="true">{body}</div>
-        : <button type="button" disabled={busy || !place.opens} onClick={onOpen} aria-label={t("settings.s2.servers.switchTo", { name: title })}
+        : <button type="button" disabled={busy} onClick={onOpen} aria-label={t("settings.s2.servers.switchTo", { name: title })}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-start outline-none after:absolute after:inset-0 after:rounded-[12px] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus disabled:cursor-default disabled:opacity-60">
             {body}
           </button>}
@@ -107,23 +71,18 @@ function desktopWindow(): boolean {
   return typeof window !== "undefined" && Boolean(window.duskDesktop?.workspaces?.open) && window.duskDesktop?.remoteClient?.active !== true;
 }
 
-/** The list with This computer always in it on the desktop app: a server's or a Cloud's page gets no list from main, and
- * without this row its Settings showed only that place, with no way back here. */
 export function withThisComputer(places: RailPlace[], desktop: boolean): RailPlace[] {
   if (!desktop || places.some((place) => place.kind === "computer")) return places;
-  return [{ id: LOCAL_PLACE, name: kindWord("computer"), color: null, opens: true, kind: "computer" }, ...places];
+  return [{ id: LOCAL_PLACE, name: kindWord("computer"), color: null, kind: "computer" }, ...places];
 }
 
 export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
-  const { state } = useStore();
   const rail = usePlaces();
-  const here = useWorkspacePlace({ cloudHome: state.config?.cloudHome === true });
+  const here = useWorkspacePlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const mine = rail.places[0]?.group;
-  const listed = rail.places.filter((place) => place.kind !== "account" && place.group === mine);
-  const places = withThisComputer(listed.length ? listed : [{
-    id: "current", name: here.current?.name || kindWord(currentKind(here.current)), color: null, opens: true, active: true,
+  const places = withThisComputer(rail.places.length ? rail.places : [{
+    id: "current", name: here.current?.name || kindWord(currentKind(here.current)), color: null, active: true,
     kind: currentKind(here.current),
   }], desktopWindow());
 
@@ -139,7 +98,7 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
     if (busy || !await askConfirm({ art: <Icon name={KIND_ICON[place.kind]} size={24} className="text-ink-secondary" />, title: t("settings.docs.ws.removeTitle", { name: place.name }), body: t("settings.docs.ws.removeBody"), confirmLabel: t("confirm.remove"), tone: "neutral" })) return;
     setBusy(true); setError("");
     const outcome = await removePlace(place.id);
-    if (outcome !== "removed" && outcome !== "gone") setError(t("settings.docs.ws.removeFailed", { name: place.name }));
+    if (outcome !== "removed") setError(t("settings.docs.ws.removeFailed", { name: place.name }));
     setBusy(false);
   };
 
@@ -148,7 +107,7 @@ export function WorkspacesGroup({ onAdd }: { onAdd: () => void }) {
       <SettingsRows>
         {places.map((place) => (
           <WorkspaceRow key={place.id} place={place} busy={busy} onOpen={() => open(place)}
-            onRemove={place.removable ? () => void remove(place) : undefined} />
+            onRemove={place.forget ? () => void remove(place) : undefined} />
         ))}
         {thisComputerPage() && <NavRow data-settings-open="add-workspace" icon={Plus} title={t("settings.docs.ws.add")} hint={t("settings.docs.ws.addHint")} onClick={onAdd} />}
         {(error || here.error) && <NoteRow tone="danger">{error || here.error}</NoteRow>}

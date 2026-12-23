@@ -10,7 +10,7 @@ vi.mock("./DesktopCapabilities", async (original) => ({
     host: { packaged: true, platform: "other" }, localComputer: { available: false } } }),
   useCaptionChrome: () => ({}),
 }));
-vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true, useReactor: () => "user" }));
+vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 
 const { ChatView } = await import("./ChatView");

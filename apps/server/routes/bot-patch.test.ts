@@ -255,48 +255,20 @@ describe("PATCH /api/bots/:id vpsAlias relocation guard", () => {
   });
 });
 
-describe("PATCH /api/bots/:id phoneApps", () => {
-  it("stores phoneApps and clears it with null", async () => {
+describe("PATCH /api/bots/:id connectorScopes", () => {
+  it("refuses a client session and a paired device", async () => {
     const { store, bot, patch } = fixture();
 
-    const stored = await patch(bot.id, { phoneApps: { calendar: "read", location: "write" } });
+    const client = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-member", email: "member@example.com", label: "Front desk" } } as unknown as RequestAuth });
+    const paired = await patch(bot.id, { connectorScopes: { apps: { gmail: "write" } } }, { headers: { "x-dusk-companion": "1" } });
 
-    expect(stored.status).toBe(200);
-    expect(store.bot(bot.id)?.phoneApps).toEqual({ calendar: "read", location: "write" });
-
-    const cleared = await patch(bot.id, { phoneApps: null });
-
-    expect(cleared.status).toBe(200);
-    expect(store.bot(bot.id)?.phoneApps).toBeUndefined();
+    expect(client.status).toBe(403);
+    expect(paired.status).toBe(403);
+    expect(store.bot(bot.id)?.connectorScopes).toBeUndefined();
   });
+});
 
-  it("rejects an unknown capability or grant", async () => {
-    const { store, bot, patch } = fixture();
-    const error = "phoneApps must be { <calendar|reminders|contacts|location|home|messages>: read | write } or null";
-
-    const unknownApp = await patch(bot.id, { phoneApps: { camera: "read" } });
-    const unknownGrant = await patch(bot.id, { phoneApps: { calendar: "admin" } });
-
-    expect(unknownApp.status).toBe(400);
-    expect(unknownApp.body.error).toBe(error);
-    expect(unknownGrant.status).toBe(400);
-    expect(unknownGrant.body.error).toBe(error);
-    expect(store.bot(bot.id)?.phoneApps).toBeUndefined();
-  });
-
-  it("raises, clears and switches off a busy bot's phone grants", async () => {
-    const { store, bot, patch } = fixture();
-    store.patchBot(bot.id, { phoneApps: { calendar: "read" } });
-    store.patchBot(bot.id, { busy: true });
-
-    expect((await patch(bot.id, { phoneApps: { calendar: "write", contacts: "read" } })).status).toBe(200);
-    expect(store.bot(bot.id)?.phoneApps).toEqual({ calendar: "write", contacts: "read" });
-    expect((await patch(bot.id, { phoneApps: null })).status).toBe(200);
-    expect(store.bot(bot.id)?.phoneApps).toBeUndefined();
-    expect((await patch(bot.id, { phoneApps: {} })).status).toBe(200);
-    expect(store.bot(bot.id)?.phoneApps).toEqual({});
-  });
-
+describe("PATCH /api/bots/:id mainThreadChoice", () => {
   it("refuses an archived conversation, which the main-thread resolver skips", async () => {
     const { store, bot, patch } = fixture();
     const archived = store.createTask(bot.id, "Done", false)!;
@@ -305,19 +277,6 @@ describe("PATCH /api/bots/:id phoneApps", () => {
     expect(store.bot(bot.id)?.mainThreadChoice).toBeUndefined();
   });
 
-  it("refuses a client session and a paired device", async () => {
-    const { store, bot, patch } = fixture();
-
-    const client = await patch(bot.id, { phoneApps: { calendar: "write" } }, { auth: { kind: "session", via: "bearer", scopes: ["client"], session: { id: "s-member", email: "member@example.com", label: "Front desk" } } as unknown as RequestAuth });
-    const paired = await patch(bot.id, { phoneApps: { calendar: "write" } }, { headers: { "x-dusk-companion": "1" } });
-
-    expect(client.status).toBe(403);
-    expect(paired.status).toBe(403);
-    expect(store.bot(bot.id)?.phoneApps).toBeUndefined();
-  });
-});
-
-describe("PATCH /api/bots/:id mainThreadChoice", () => {
   it("stores the conversation the person chose, clears it with null, and refuses a routine run or another bot's thread", async () => {
     const { store, bot, patch } = fixture();
     const chosen = store.createTask(bot.id, "Chosen", false)!;

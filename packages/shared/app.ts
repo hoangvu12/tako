@@ -109,6 +109,7 @@ export interface AppFromRef {
 export interface AppPointedRef {
   appId: string;
   label: string;
+  number?: number;
 }
 
 /** Why an app's server calls are off, or why its document is missing. `unavailable`: the UI resource

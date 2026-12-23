@@ -21,7 +21,7 @@ export interface RestartableServer {
   planPath: string;
   /** The webhook receiver's base URL. */
   hooksUrl: string;
-  stop(): Promise<void>;
+  stop(signal?: NodeJS.Signals): Promise<void>;
   start(): Promise<void>;
   /** Stop and delete the temporary home. */
   close(): Promise<void>;
@@ -70,8 +70,8 @@ export async function launchRestartableServer(options: {
       await new Promise((resolve) => setTimeout(resolve, 150));
     }
   };
-  const stop = async () => {
-    await waitForExit(child, { signal: "SIGTERM", graceMs: 15_000 });
+  const stop = async (signal: NodeJS.Signals = "SIGTERM") => {
+    await waitForExit(child, { signal, graceMs: 15_000 });
     child = undefined;
   };
   await start();

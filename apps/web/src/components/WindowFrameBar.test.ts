@@ -4,24 +4,24 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 
-type Place = { local: boolean; name: string; origin?: string; color?: string; home?: boolean; role?: string; localPath?: string };
+type Place = { local: boolean; name: string; origin?: string; color?: string; localPath?: string };
 const fixture = vi.hoisted(() => ({
   windowChrome: "mac-inset" as "mac-inset" | "win-caption" | "native",
   windowFrame: undefined as boolean | undefined,
   dispatch: vi.fn(),
-  config: {} as { team?: { name: string } },
   look: null as { color: string | null } | null,
   frameDrawn: vi.fn(),
 }));
 vi.mock("@/lib/chrome-rail", () => ({ sayFrameDrawn: fixture.frameDrawn }));
 vi.mock("@/lib/place-look", () => ({ usePlaceLook: () => fixture.look }));
-vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: { config: fixture.config }, dispatch: fixture.dispatch }) }));
+vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: { config: {} }, dispatch: fixture.dispatch }) }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { windowChrome: fixture.windowChrome, windowFrame: fixture.windowFrame }, ready: true }),
 }));
 
 import { setLocale } from "@/lib/i18n";
+import { loadSidebarDensity } from "@/lib/sidebar-preferences";
 import { tilesClearCorner } from "./SidebarTiles";
 import { WindowFrameBar } from "./WindowFrameBar";
 
@@ -34,11 +34,10 @@ beforeEach(() => {
   document.body.append(host);
   fixture.windowChrome = "mac-inset";
   fixture.windowFrame = undefined;
-  fixture.config = {};
   fixture.look = null;
   fixture.dispatch.mockClear();
   fixture.frameDrawn.mockClear();
-  place = { local: false, name: "My Cloud", origin: "https://cloud.example", color: "blue" };
+  place = { local: false, name: "Office", origin: "https://office.example", color: "blue" };
   Object.assign(window, { duskDesktop: { workspaces: { state: async () => place, onChanged: () => () => {}, menu: async () => {} } } });
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); delete (window as { duskDesktop?: unknown }).duskDesktop; });
@@ -59,7 +58,7 @@ describe("the window frame's top bar", () => {
     expect(bar()!.hasAttribute("data-window-drag"), "the drag region every header marks (window-drag-regions.test.ts)").toBe(true);
     expect(host.querySelector("[data-frame-bar-start]")!.className).toContain("pl-20");
     const buttons = [...bar()!.querySelectorAll("button")].map((button) => button.getAttribute("aria-label"));
-    expect(buttons, "the app's settings alone: no rail button, and no update while there is none").toEqual(["App settings"]);
+    expect(buttons, "no update while there is none").toEqual(["Collapse sidebar", "App settings"]);
   });
 
   it("spans the window under its rail, so the place it names sits in the window's middle with equal sides", async () => {
@@ -74,7 +73,7 @@ describe("the window frame's top bar", () => {
 
   it("names the place on screen in its middle, with its mark, quiet and in one line, and keeps it part of the drag region", async () => {
     await mount(createElement(WindowFrameBar));
-    expect(middle()!.textContent).toBe("MCMy Cloud");
+    expect(middle()!.textContent).toBe("OOffice");
     expect(middle()!.className.split(" ")).toEqual(expect.arrayContaining(["text-ink-secondary", "min-w-0"]));
     expect(middle()!.querySelector("span:last-child")!.className).toContain("truncate");
     expect(middle()!.querySelector("[aria-hidden='true']")!.getAttribute("style"), "the rail's tile, small, in the place's colour").toContain("width: 16px; height: 16px");
@@ -82,14 +81,11 @@ describe("the window frame's top bar", () => {
   });
 
   it.each([
-    [{ local: true, name: "Mac mini" }, {}, "This computer"],
-    [{ local: true, name: "Lab", localPath: "/Users/me/lab" }, {}, "Lab"],
-    [{ local: false, name: "saved name", home: true }, {}, "My cloud"],
-    [{ local: false, name: "Acme", role: "admin" }, { team: { name: "Acme" } }, "Acme"],
-    [{ local: false, name: "Office", origin: "https://office.example" }, {}, "Office"],
-  ] as const)("names %o as it should", async (shown, config, name) => {
+    [{ local: true, name: "Mac mini" }, "This computer"],
+    [{ local: true, name: "Lab", localPath: "/Users/me/lab" }, "Lab"],
+    [{ local: false, name: "Office", origin: "https://office.example" }, "Office"],
+  ] as const)("names %o as it should", async (shown, name) => {
     place = { ...shown };
-    fixture.config = config;
     await mount(createElement(WindowFrameBar));
     expect(middle()!.querySelector("span:last-child")!.textContent).toBe(name);
     expect(Boolean(middle()!.querySelector("svg.gi-laptop")), "this computer's laptop").toBe(shown.local);
@@ -131,6 +127,17 @@ describe("the window frame's top bar", () => {
     await act(async () => root!.render(createElement(WindowFrameBar)));
     expect(bar()).not.toBeNull();
     expect(fixture.frameDrawn).toHaveBeenLastCalledWith(true);
+  });
+
+  it("collapses the sidebar to its avatars and expands it again, and keeps the choice", async () => {
+    await mount(createElement(WindowFrameBar));
+    const toggle = () => act(async () => bar()!.querySelector<HTMLButtonElement>("[data-sidebar-toggle]")!.click());
+    await toggle();
+    expect(bar()!.querySelector("[aria-label='Expand sidebar'][aria-expanded='false']")).not.toBeNull();
+    expect(loadSidebarDensity()).toBe("icons");
+    await toggle();
+    expect(bar()!.querySelector("[aria-label='Collapse sidebar'][aria-expanded='true']")).not.toBeNull();
+    expect(loadSidebarDensity()).toBe("comfortable");
   });
 
   it("opens the app's settings", async () => {

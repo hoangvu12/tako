@@ -700,7 +700,7 @@ export class WebhookManager {
       payload: real ? sample : { event: "dusk.test", message: "Test webhook delivery" },
       contentType: "application/json",
       eventName: trigger.eventTypes?.[0] ?? (real ? undefined : "dusk.test"),
-      ...(real ? {} : { userAgent: "dusk bot webhook tester" }),
+      ...(real ? {} : { userAgent: "Takodachi webhook tester" }),
       deliveryId: real ? randomUUID() : `test-${randomUUID()}`,
     }, true);
   }

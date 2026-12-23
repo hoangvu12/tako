@@ -23,7 +23,6 @@ export const SPAWNED_PROXIES = {
   dryRunMcp: resolveProxy("dry-run-mcp"),
   hostShell: resolveProxy("host-shell-mcp"),
   mcpRemote: resolveProxy("mcp-remote-proxy"),
-  phone: resolveProxy("drivers/phone-proxy"),
   hook: resolveProxy("hooks/dusk-hook"),
   secretRun: resolveProxy("secret-run"),
   takoCli: resolveProxy("tako-cli"),

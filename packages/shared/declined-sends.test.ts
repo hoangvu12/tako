@@ -17,10 +17,10 @@ describe("declined sends", () => {
   });
 
   it("refuses a declined send until the person asks to send again in their own words", () => {
-    const key = outboundSendKey("PHONE_SEND_MESSAGE", { to: "Ramesh", text: "late" })!;
+    const key = outboundSendKey("EMAIL_SEND_MESSAGE", { to: "Ramesh", text: "late" })!;
     const card = declinedCard(key);
-    expect(declinedSendRefusal([card], "mcp__phone__PHONE_SEND_MESSAGE", { to: "Ramesh", text: "late" })).toBe(DECLINED_BEFORE);
-    expect(declinedSendRefusal([card], "PHONE_SEND_MESSAGE", { to: "Ramesh", text: "very late" })).toBeNull();
+    expect(declinedSendRefusal([card], "mcp__email__EMAIL_SEND_MESSAGE", { to: "Ramesh", text: "late" })).toBe(DECLINED_BEFORE);
+    expect(declinedSendRefusal([card], "EMAIL_SEND_MESSAGE", { to: "Ramesh", text: "very late" })).toBeNull();
     expect(declinedBefore([card, { role: "user", kind: "text", text: "no, don't send it" }], key)).toBe(true);
     expect(declinedBefore([card, { role: "user", kind: "text", text: "send it", fromApp: { app: "x" } }], key)).toBe(true);
     expect(declinedBefore([card, { role: "user", kind: "text", text: "send it", peerAsk: { botId: "b" } }], key)).toBe(true);

@@ -26,7 +26,7 @@ describe.skipIf(!live)("custom endpoint on a real gateway (live)", () => {
     expect(models.length).toBeGreaterThan(0);
     const model = process.env.DUSK_LIVE_GATEWAY_MODEL ?? PREFERRED.map((pattern) => models.find((id) => pattern.test(id))).find(Boolean) ?? models[0]!;
 
-    const built = buildConnection(def, { key: key!, fields: { baseUrl: url! } }, "computer");
+    const built = buildConnection(def, { key: key!, fields: { baseUrl: url! } });
     if ("error" in built) throw new Error(built.error);
     const instance = await OpenAICompatDriver.create({
       instanceId: built.instanceId, displayName: built.entry.displayName!, enabled: true, environment: {},

@@ -431,7 +431,7 @@ describe("how every bot replies", () => {
     // Codex bots ran three searches one after another, and once told the person they had no computer tool
     expect(REPLY_HABITS_PROMPT).toContain("make them all in the same step, not one after another");
     expect(REPLY_HABITS_PROMPT).toContain("Never tell the person you lack a tool or access you were given");
-    expect(REPLY_HABITS_PROMPT).toContain("including a cloud computer that is asleep or still starting and the person's Mac");
+    expect(REPLY_HABITS_PROMPT).toContain("including a computer that is asleep, still starting or the person's own");
   });
 
   it("opens every prompt's stable half with who the bot is, then how it talks and how it works, conversational or not", () => {

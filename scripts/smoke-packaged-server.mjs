@@ -196,6 +196,23 @@ try {
   pdfReport.unicode = JSON.parse(unicode.stdout).text;
 } catch (error) { pdfReport = { error: String(error) }; }
 
+const pictureProbe = join(staging, "server", "probe-picture-worker.mjs");
+writeFileSync(pictureProbe, [
+  'import { Worker } from "node:worker_threads";',
+  'const design = { screens: ["s"], nodes: { s: { id: "s", type: "frame", width: 200, padding: 20, background: "#ffffff", children: ["t"] }, t: { id: "t", type: "text", text: "Tiếng Việt 🎉", fontFamily: "Geist", fonts: "geist-latin geist-vietnamese emoji" } } };',
+  'const worker = new Worker(new URL("./designs/picture.worker.js", import.meta.url), { execArgv: [], env: {} });',
+  'const timer = setTimeout(() => { void worker.terminate(); process.exitCode = 1; }, 30000);',
+  'const jobs = [{ design, maxSide: 200, folder: "" }, ...["jpeg", "webp"].map((as) => ({ design, exports: { as, scale: 1, node: "s" }, folder: "" }))];',
+  'const report = { w: [], starts: [] };',
+  'worker.on("message", (reply) => { if (!reply.ready) { report.w.push(reply.w); report.starts.push(Buffer.from(reply.bytes).toString("latin1", 0, 12)); } if (jobs.length) return worker.postMessage(jobs.shift()); console.log(JSON.stringify(report)); clearTimeout(timer); void worker.terminate(); });',
+  'worker.once("error", (error) => { clearTimeout(timer); console.error(error.message); process.exitCode = 1; });',
+].join("\n"));
+let pictureReport = null;
+try {
+  const { stdout } = await promisify(execFile)(pdfRuntime, [pictureProbe], { cwd: staging, env: pdfEnv, timeout: 40_000 });
+  pictureReport = JSON.parse(stdout);
+} catch (error) { pictureReport = { error: String(error) }; }
+
 // The public MCP process is a second packaged entry point. Closing stdin right
 // after a request proves shutdown lets the final JSON-RPC frame drain.
 let mcpReport = null;
@@ -429,6 +446,12 @@ if (!process.env.DUSK_SMOKE_DIST && versionReport !== repoVersion) {
 
 if (searchReport?.status !== 200 || !Array.isArray(searchReport.body?.hits)) {
   console.error("The packaged read-only search worker did not respond:", searchReport);
+  process.exit(1);
+}
+
+const pictureStarts = [/^.PNG/, /^\xff\xd8\xff/, /^RIFF.{4}WEBP$/s];
+if (pictureReport?.w?.join() !== "200,200,200" || !pictureStarts.every((start, at) => start.test(pictureReport.starts[at]))) {
+  console.error("The packaged picture worker made no PNG, JPEG or WebP without node_modules:", pictureReport);
   process.exit(1);
 }
 

@@ -1,4 +1,3 @@
-// The Mac tools the device server lists beside the phone's: small flat inputs validated against their advertised schema.
 import type { ValidateFunction } from "ajv";
 
 import { MAC_TOOL_NAMES, type MacToolName } from "../../../packages/shared/mac-control.ts";

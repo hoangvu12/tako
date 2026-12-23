@@ -93,7 +93,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const device = useOtherDevice();
   // a test or an older desktop may hand over no host facts
   const platform = capabilities.host?.platform;
-  const seat = usePlaceSeat(state.config, platform);
+  const seat = usePlaceSeat(platform);
   const [, setClosed] = useState(0);
   // a retry that may repeat what a cut turn already did asks once more first; keyed by the row it is for
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -197,7 +197,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     );
   }
 
-  const onServer = aiRunsOnServer(state.config, capabilities);
+  const onServer = aiRunsOnServer(capabilities);
   const engineName = lead.engine?.displayName ?? t("failedReply.yourAi");
   const cause = failedTurnCause(tool.name) ?? "";
   const ownKeys = ownKeyCommand(lead.engine);

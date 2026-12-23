@@ -63,6 +63,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
     -- Partial, so no other query's plan can move onto them: only a statement that repeats the WHERE may use one.
     CREATE INDEX IF NOT EXISTS messages_work_at ON messages(kind, at) WHERE ${WORK_KINDS};
     CREATE INDEX IF NOT EXISTS messages_cards_at ON messages(kind, at) WHERE ${CARD_KINDS};
+    CREATE INDEX IF NOT EXISTS messages_design ON messages(kind) WHERE kind = 'design';
     CREATE INDEX IF NOT EXISTS messages_failed_at ON messages(at) WHERE ${FAILED_CALL};
     CREATE TABLE IF NOT EXISTS thread_state (
       thread_id TEXT PRIMARY KEY,
@@ -485,6 +486,20 @@ export function runningCompactionMessages(): Array<{ threadId: string; message: 
   const rows = db()
     .prepare("SELECT thread_id, json FROM messages WHERE kind = 'compacted' AND json_extract(json, '$.compacted.state') = 'running'")
     .all() as Array<{ thread_id: string; json: string }>;
+  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+}
+
+export function workingDesignCards(): Array<{ threadId: string; message: Message }> {
+  const rows = db()
+    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'design' AND json_extract(json, '$.design.state') = 'working'")
+    .all() as Array<{ thread_id: string; json: string }>;
+  return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
+}
+
+export function designCards(of: "designId" | "botId", id: string): Array<{ threadId: string; message: Message }> {
+  const rows = db()
+    .prepare("SELECT thread_id, json FROM messages WHERE kind = 'design' AND json_extract(json, '$.design.' || ?) = ?")
+    .all(of, id) as Array<{ thread_id: string; json: string }>;
   return rows.map((row) => ({ threadId: row.thread_id, message: JSON.parse(row.json) as Message }));
 }
 

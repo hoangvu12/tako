@@ -21,6 +21,7 @@ describe("built-in agent tool read policy", () => {
       "list_unread_notifications",
       "usage_limits",
       "list_documents",
+      "read_design",
       "list_room_targets",
       "list_team_library",
       "set_status",

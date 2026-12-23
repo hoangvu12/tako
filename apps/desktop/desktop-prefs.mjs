@@ -124,7 +124,7 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
     const seen = store().seen(), closed = hints.includes(WHATS_NEW);
     return { seen: closed && !seen.includes(WHATS_NEW) ? [...seen, WHATS_NEW] : seen };
   };
-  const ANY = ["local", "cloud", "server"];
+  const ANY = ["local", "server"];
   ipcMain.handle("desktop-notices:state", from("desktop-notices:state", ANY, state));
   ipcMain.handle("desktop-notices:seen", from("desktop-notices:seen", ANY, (_, id) => store().markSeen(id)));
   // A first run's default name for the profile: this computer's own page only, never a server's.

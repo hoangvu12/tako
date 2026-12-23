@@ -35,7 +35,6 @@ import { RoutinesSheet } from "./RoutinesSheet";
 import { ConnectorsSheet } from "./ConnectorsSheet";
 import { VaultSheet } from "./VaultSheet";
 import { ConfirmPage } from "./ConfirmPage";
-import { placeKind } from "../connection/connection-notice";
 import { removePlace } from "../connection/remove-place";
 import { SettingsRow, SettingsSection, SettingsSwitch } from "./SettingsRow";
 import { UpdatesPage, WhatsNewPage } from "./UpdatesPage";
@@ -45,12 +44,10 @@ import type { MobileConnectionRecord } from "../../../../../packages/shared/mobi
 
 const APPEARANCES = ["system", THEME_SKINS.light, THEME_SKINS.dark] as const;
 
-export type PhoneIdentity = { kind: "cloud"; name: string } | { kind: "computer"; name: string } | { kind: "none" };
+export type PhoneIdentity = { kind: "computer"; name: string } | { kind: "none" };
 
 export function phoneIdentity(connections: readonly MobileConnectionRecord[], activeId: string | null): PhoneIdentity {
   const shownFirst = [...connections].sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
-  const cloud = shownFirst.find((place) => placeKind(place) === "cloud");
-  if (cloud) return { kind: "cloud", name: cloud.label };
   if (shownFirst[0]) return { kind: "computer", name: shownFirst[0].label };
   return { kind: "none" };
 }
@@ -66,8 +63,7 @@ export function readableWorkspace(label: string | null | undefined): string | nu
 export function settingsIdentity(input: { name?: string | null; identity: PhoneIdentity }): { title: string; subtitle: string } {
   const { identity } = input;
   const title = input.name?.trim() || t("mobile.settings.you");
-  const subtitle = (identity.kind === "cloud" ? readableWorkspace(identity.name) ?? t("mobile.settings.cloudLinked") : "")
-    || (identity.kind === "computer" ? t("mobile.settings.connectedTo", { name: readableWorkspace(identity.name) ?? t("mobile.connection.yourComputer") }) : "")
+  const subtitle = (identity.kind === "computer" ? t("mobile.settings.connectedTo", { name: readableWorkspace(identity.name) ?? t("mobile.connection.yourComputer") }) : "")
     || t("mobile.settings.onComputer");
   return { title, subtitle };
 }
@@ -83,8 +79,7 @@ export function removePlaceCopy(place: Pick<Place, "name">): { heading: string; 
 }
 
 export function shownComputer(connections: readonly MobileConnectionRecord[], activeId: string | null): MobileConnectionRecord | null {
-  const shown = connections.find((connection) => connection.id === activeId);
-  return shown && placeKind(shown) === "computer" ? shown : null;
+  return connections.find((connection) => connection.id === activeId) ?? null;
 }
 const SETTINGS_PAGES: readonly string[] = ["language", "textSize", "voice", "notifications", "routines", "connectors", "vault", "updates", "whatsNew", "advanced"];
 

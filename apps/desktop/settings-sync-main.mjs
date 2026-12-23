@@ -1,7 +1,3 @@
-// Main's side of settings sync (settings-sync.mjs): the same places connector sync keeps level (this computer, My Cloud
-// while it is awake, servers of the person's own; never a team's Cloud), brought level every two minutes, at once when
-// this computer's server says a setting changed, and soon after one changes at another place (a light look every 20
-// seconds at what each place last changed).
 import { ownRemotePlaces } from "./connector-sync-main.mjs";
 import { localSettingsPlace, remoteSettingsPlace, syncSettings } from "./settings-sync.mjs";
 
@@ -19,15 +15,14 @@ const lastChange = (listing) => listing ? Object.entries(listing.settings).map((
  *   handoff(what: object): Promise<any>,
  *   fetch: typeof fetch,
  *   environments(): any[],
- *   cloud(): { origin: string | null, asleep: boolean, sleeps?: boolean },
  *   ownHome: { owns(place: any): boolean },
  *   saveSecret?(key: string, value: unknown): Promise<boolean>,
  *   log?(line: string): void,
  * }} deps
  */
-export function installSettingsSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, cloud, ownHome, saveSecret, log = () => {} }) {
+export function installSettingsSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, ownHome, saveSecret, log = () => {} }) {
   const local = () => ({ key: "local", kind: "local", label: "This computer", client: localSettingsPlace(localRequest, handoff, { saveSecret }) });
-  const places = () => [local(), ...ownRemotePlaces({ fetch: fetchImpl, environments, cloud, ownHome }).map(({ call, ...place }) => ({ ...place, client: remoteSettingsPlace(call) }))];
+  const places = () => [local(), ...ownRemotePlaces({ fetch: fetchImpl, environments, ownHome }).map(({ call, ...place }) => ({ ...place, client: remoteSettingsPlace(call) }))];
   const refused = new Map();
   const seen = new Map();
   let running = null, again = false;
@@ -85,9 +80,6 @@ export function installSettingsSyncMain({ localRequest, handoff, fetch: fetchImp
       soon();
       return true;
     },
-    /** Coming home from a Cloud that ended: its settings come here first where they are newer (`call`: the export
-     * session there). */
-    bringHome: (call) => syncSettings([local(), { key: "cloud:ending", kind: "cloud", label: "My Cloud", client: remoteSettingsPlace(call) }], { log }),
     close: () => { clearInterval(timer); clearInterval(looking); clearTimeout(first); if (soonTimer) clearTimeout(soonTimer); },
   };
 }

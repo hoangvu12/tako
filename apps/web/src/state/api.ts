@@ -41,7 +41,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   const { timeoutMs, signal, background, headers, ...rest } = init ?? {};
   if (background && pageHidden()) return heldUntilShown<T>(path, init!);
   if (cloudAsleep()) {
-    if (background) throw new ApiError("My Cloud is asleep", 503, { error: "asleep" });
+    if (background) throw new ApiError("The server is asleep", 503, { error: "asleep" });
     markCloudAwake();
   }
   const sent = new Headers(headers ?? { "content-type": "application/json" });
@@ -76,7 +76,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
 export async function answerOf<T = any>(res: Response): Promise<T> {
   if (asleepAnswer(res)) markCloudAsleep();
   if (goneAnswer(res)) markCloudGone();
-  if (wakingAnswer(res) || await providerPausedAnswer(res)) { await res.body?.cancel().catch(() => {}); throw new ApiError("My Cloud is waking up", 503, { error: "waking" }); }
+  if (wakingAnswer(res) || await providerPausedAnswer(res)) { await res.body?.cancel().catch(() => {}); throw new ApiError("The server is waking up", 503, { error: "waking" }); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const error = body?.error;

@@ -7,7 +7,6 @@ import {
   usePhoneSetupController,
 } from "./PhoneSetupFlow";
 import { revealPhonePairing } from "../lib/phone-pairing";
-import { PhonesList } from "./PhonesList";
 import { ConnectionDetail } from "./ConnectionDetail";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import { NavRow, NoteRow, useSubPage } from "./ListRows";
@@ -108,7 +107,7 @@ export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }
     </SettingsRows>
   );
   // while the computer's own link loads, the page is already the one it settles into: no row comes and goes above Advanced
-  if (!state) return advancedPage ? null : <div className="flex flex-col gap-5"><PhonesList />{advancedRow}</div>;
+  if (!state) return advancedPage ? null : advancedRow;
 
   const tailscaleStatus = deriveTailscalePairingStatus(state, c.tailscaleAvailable);
   const localRoutes = [
@@ -233,7 +232,6 @@ export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }
         </SettingsGroup>
       )}
 
-      <PhonesList />
 
       {advancedRow}
     </div>

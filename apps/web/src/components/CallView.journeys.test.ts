@@ -55,7 +55,7 @@ let pageMic: "allowed" | "refused" | undefined;
 let liveKey: string;
 let microphone: "allowed" | "refused";
 
-function desktopApp(platform: Platform, page: "this-computer" | "my-cloud"): { bridge: Bridge; desktop: Desktop } {
+function desktopApp(platform: Platform, page: "this-computer" | "a-server"): { bridge: Bridge; desktop: Desktop } {
   let bridge: Bridge | undefined;
   runInNewContext(PRELOAD, {
     process: { platform, argv: [`--dusk-local-origin=${LOCAL_ORIGIN}`] },
@@ -68,7 +68,7 @@ function desktopApp(platform: Platform, page: "this-computer" | "my-cloud"): { b
       ipcRenderer: { on() {}, removeListener() {}, send() {}, invoke: async (channel: string, ...args: unknown[]) => answer(channel, args) },
     }),
   });
-  const capabilities = desktopCapabilities({ platform, remote: page === "my-cloud", env: {}, homeDir: "/Users/ada" });
+  const capabilities = desktopCapabilities({ platform, remote: page === "a-server", env: {}, homeDir: "/Users/ada" });
   return { bridge: bridge!, desktop: { capabilities, ready: true } };
 }
 /** Another server the person chose, open as the window's server: main answers place:page for it. */
@@ -117,7 +117,6 @@ const ada: Bot = {
   modelSelection: { instanceId: "claude", model: "m" },
 };
 const noKey = { configured: false, voice: "marin", readTypedReplies: true, idleMinutes: 5 };
-const CLOUD = { cloudHome: true, tts: { configured: true, ready: true, voice: "preset" }, live: noKey } as AppState["config"];
 const SERVER = { tts: { configured: true, ready: true, voice: "preset" }, live: noKey } as AppState["config"];
 const THIS_COMPUTER = { tts: { configured: true, ready: true, voice: "voice-1" }, live: noKey } as AppState["config"];
 const KEY_NEEDED = "Live calls use your own OpenAI key. Add it in settings → API keys.";
@@ -260,24 +259,24 @@ afterEach(() => {
 });
 
 describe("calling a bot off the Mac", () => {
-  it("in a browser on the person's Cloud, the first visit's call button is a Live call that points to API keys, then calls once a key is saved", async () => {
+  it("in a browser on a server, the first visit's call button is a Live call that points to API keys, then calls once a key is saved", async () => {
     expect(callMode()).toBe("turns");
-    chat(CLOUD);
+    chat(SERVER);
     await firstLiveCall();
     expect(requests.filter((request) => request.method !== "GET").map(({ path, method }) => `${method} ${path}`))
       .toEqual(["POST /api/live/session", "POST /api/live/session"]);
   });
 
-  it("on My Cloud in the Mac app, the call is Live, and Take turns says it works on This computer", async () => {
-    open(desktopApp("darwin", "my-cloud"));
-    chat(CLOUD);
+  it("on a server's page in the Mac app, the call is Live, and Take turns says it works on This computer", async () => {
+    open(desktopApp("darwin", "a-server"));
+    chat(SERVER);
     expectTurnsDisabled("Calls where you take turns work with bots on this Mac. They listen with your Mac's own speech recognition, which only bots on this Mac can use.");
     await firstLiveCall();
   });
 
-  it.each(["win32", "linux"] as const)("on My Cloud in the %s app, the call is Live, and Take turns says it works on This computer", async (platform) => {
-    open(desktopApp(platform, "my-cloud"));
-    chat(CLOUD);
+  it.each(["win32", "linux"] as const)("on a server's page in the %s app, the call is Live, and Take turns says it works on This computer", async (platform) => {
+    open(desktopApp(platform, "a-server"));
+    chat(SERVER);
     expectTurnsDisabled("Calls where you take turns work with bots on this computer. They listen from this computer's own window, so only bots on this computer can use them.");
     await firstLiveCall();
   });
@@ -311,13 +310,13 @@ describe("calling a bot off the Mac", () => {
   });
 
   it.each([
-    ["My Cloud in a Mac app that doesn't say", "darwin", CLOUD, undefined],
-    ["My Cloud in a Windows app that refused it", "win32", CLOUD, "refused"],
+    ["a server in a Mac app that doesn't say", "darwin", SERVER, undefined],
+    ["a server in a Windows app that refused it", "win32", SERVER, "refused"],
     ["another server in the Linux app", "linux", SERVER, "refused"],
   ] as const)("on %s, a refused microphone says so with Open in browser, and no key is asked for", async (_where, platform, config, answer) => {
     microphone = "refused";
     pageMic = answer;
-    open(desktopApp(platform, "my-cloud"));
+    open(desktopApp(platform, "a-server"));
     chat(config);
     press(callButton());
     await vi.waitFor(() => expect(text()).toContain(APP_REFUSED));
@@ -412,7 +411,7 @@ describe("calling a bot wherever it runs", () => {
   });
 
   it("on a page no one chose, Take turns stays off and nothing listens", () => {
-    open(desktopApp("darwin", "my-cloud"));
+    open(desktopApp("darwin", "a-server"));
     chat(SERVER);
     press(callButton());
     expect(invoked.map(({ channel }) => channel)).not.toContain("speech:start");

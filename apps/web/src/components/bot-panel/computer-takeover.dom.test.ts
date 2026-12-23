@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const f = vi.hoisted(() => ({
   signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "vm" | "local"; requestId: number; consumed: boolean },
   computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "vm" | "local" } | null }>,
-  cloudHome: true,
   browser: false,
 }));
 
@@ -14,7 +13,7 @@ vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
   useStore: () => ({
     state: {
-      config: { cloudHome: f.cloudHome, browserEngine: { engine: "chrome" }, features: { browser: f.browser } },
+      config: { vps: { configured: true }, browserEngine: { engine: "chrome" }, features: { browser: f.browser } },
       signInFocus: f.signInFocus,
       computerControl: f.computerControl,
     },
@@ -49,14 +48,13 @@ import { ComputerTab } from "./ComputerTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "auto" } as never;
+const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "cloud" } as never;
 const DERIVED = { patch: vi.fn(), approvalMode: "ask" } as never;
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
   f.signInFocus = null;
   f.computerControl = {};
-  f.cloudHome = true;
   f.browser = false;
   host = document.createElement("div");
   document.body.append(host);
@@ -68,8 +66,8 @@ const render = () => act(async () => {
   root.render(createElement(ComputerTab, { bot: BOT, derived: DERIVED }));
 });
 
-describe("ComputerTab browser sign-in takeover on server/cloud bots", () => {
-  it("shows the computer screen normally when a cloud bot is on auto", async () => {
+describe("ComputerTab browser sign-in takeover on bots with a cloud desktop", () => {
+  it("shows the computer screen normally when a bot works on its own cloud desktop", async () => {
     await render();
     expect(host.querySelector("[data-stub-local-browser]")).toBeNull();
     expect(host.querySelector("[data-stub-computer-panel]")).not.toBeNull();

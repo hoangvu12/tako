@@ -70,15 +70,10 @@ describe("mobile workspace pairing", () => {
     expect(source).toContain('method: "POST", body: JSON.stringify(request)');
   });
 
-  it("hands the phone page's pieces to server pairing, with the active workspace flag", () => {
-    const source = readFileSync(new URL("./SettingsModal.tsx", import.meta.url), "utf8");
-    expect(source).toMatch(/pairing: <PhoneLinking remote=\{remoteActive\} cloudHome=\{cloudHome\}>\{\(phone\) => <ServerPairingCard phone=\{phone\}/);
-  });
-
   it("sends an iPhone to the App Store app, never to a Home Screen page the qr cannot open", () => {
     // the qr is a duskbot://pair link only the app opens: a phone without it gets nothing from the camera
     const words = en as Record<string, string>;
-    for (const key of ["settings.mobile.scanSteps", "mobile.desktop.noStoreApp", "mobile.desktop.appStore"]) {
+    for (const key of ["mobile.desktop.appStore"]) {
       expect(words[key]).toContain("App Store");
       expect(words[key]).not.toMatch(/home screen/i);
       expect(words[key]).not.toMatch(/not in the app store|app store and google play soon/i);
@@ -92,6 +87,5 @@ describe("mobile workspace pairing", () => {
     const words = en as Record<string, string>;
     const said = Object.entries(words).filter(([, text]) => /android/i.test(text) && /soon|coming/i.test(text));
     expect(said).toEqual([]);
-    expect(words["mobile.desktop.noStoreApp"]).toContain("On Android, download it from GitHub");
   });
 });

@@ -53,7 +53,7 @@ describe("what Dusk offers to set up", () => {
   it("chips for only what its look around found missing, in order: AI, apps, skills, phone, and never Cloud", () => {
     expect(introChips(fresh)).toEqual(["ai", "apps", "phone"]);
     expect(introChips({ ...fresh, aiReady: true, importFound: true })).toEqual(["apps", "import", "phone"]);
-    expect(introChips({ ...fresh, aiReady: true, appsConnected: true, phonePaired: true })).toEqual([]);
+    expect(introChips({ ...fresh, aiReady: true, appsConnected: true, phoneApp: false })).toEqual([]);
     expect(INTRO_CHIPS).toBe(3);
   });
 

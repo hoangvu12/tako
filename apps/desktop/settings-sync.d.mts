@@ -8,7 +8,7 @@ export interface SettingsClient {
   values(keys: string[]): Promise<Record<string, unknown>>;
   put(key: string, value: unknown, at: number): Promise<any>;
 }
-export interface SettingsPlace { key: string; kind: "local" | "cloud" | "sleeping-cloud" | "server"; label: string; client: SettingsClient }
+export interface SettingsPlace { key: string; kind: "local" | "server"; label: string; client: SettingsClient }
 export interface SettingsResult { changed: Array<{ key: string; place: string }>; failed: string[] }
 
 export const REFUSED_MS: number;

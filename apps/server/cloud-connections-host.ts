@@ -89,10 +89,9 @@ export function createCloudConnectionsHost(deps: CloudConnectionsHostDeps) {
         return { ok: true, secrets: { ...connectionFingerprints(what.nonce, sources()), ...(vault ? vaultFingerprints(what.nonce, vault) : {}) } };
       }
       if (what.kind === "connection-release") {
-        // only the access token stays, lent: My Cloud holds the refresh token now, and connector sync tops this one up
         return releaseConnection(what.id, what.digest, { ...sources(), forgetSignIn: (name) => {
           const url = deps.config().mcpServers?.[name] as { url?: unknown } | undefined;
-          if (typeof url?.url === "string") deps.mcpOAuth.keepAsLent(name, url.url, "My Cloud", Date.now()); else deps.mcpOAuth.forget(name);
+          if (typeof url?.url === "string") deps.mcpOAuth.keepAsLent(name, url.url, "The other computer", Date.now()); else deps.mcpOAuth.forget(name);
         } });
       }
       return answerConnection(what.id, sources());

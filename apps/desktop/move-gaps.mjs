@@ -1,14 +1,9 @@
-// What a move's check (cloud-send.mjs `check`, cloud-send-check.mjs) still found missing on My Cloud, three ways:
-// `gapKey`, the same answer however often it is asked while nothing changes, so one-home.mjs can tell a gap that sending
-// again carries from one it never will; `gapSummary`, kinds and counts only, for the Admin's move report
-// (move-status.mjs); and `stayedBehind`, what the person reads on the done line for what stayed on this computer.
 import { createHash } from "node:crypto";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
 const text = (value) => (typeof value === "string" ? value : "");
 
-/** The chats the check found short on My Cloud: rows it lacks, the owner's lines not yet theirs, or a path that breaks. */
 const shortChats = (report) => list(report?.chats).filter((entry) => record(entry) && (entry.missing || entry.unstamped || entry.path === "broken"));
 const secretsOf = (report) => [...list(report?.secrets?.differs), ...list(report?.secrets?.missing)];
 
@@ -72,23 +67,23 @@ export function stayedBehind(report) {
     return counts;
   };
 
-  for (const item of list(gaps.items)) add(text(item?.label) || "Something", "It didn't reach My Cloud.");
-  for (const item of list(gaps.parts)) add(text(item?.label) || "Something", "Some of its settings didn't reach My Cloud.");
+  for (const item of list(gaps.items)) add(text(item?.label) || "Something", "It didn't reach the other computer.");
+  for (const item of list(gaps.parts)) add(text(item?.label) || "Something", "Some of its settings didn't reach the other computer.");
   for (const room of list(gaps.rooms)) add(text(room?.name) || "A room", "This room didn't reach My Cloud.");
-  for (const [bot, count] of byBot(list(gaps.memory), (entry) => entry?.bot)) add(nameOf(bot) ?? "A bot", plural(count, "One of its memory notes didn't reach My Cloud.", "{n} of its memory notes didn't reach My Cloud."));
-  for (const bot of new Set(list(gaps.journal))) add(nameOf(bot) ?? "A bot", "Some of its memory history didn't reach My Cloud.");
+  for (const [bot, count] of byBot(list(gaps.memory), (entry) => entry?.bot)) add(nameOf(bot) ?? "A bot", plural(count, "One of its memory notes didn't reach the other computer.", "{n} of its memory notes didn't reach the other computer."));
+  for (const bot of new Set(list(gaps.journal))) add(nameOf(bot) ?? "A bot", "Some of its memory history didn't reach the other computer.");
   const files = byBot(list(gaps.files), (path) => /^(?:workspaces|task-workspaces)\/([\w-]{1,128})\//u.exec(text(path))?.[1]);
-  for (const [bot, count] of files) add(nameOf(bot) ?? "A bot", plural(count, "One of its files didn't reach My Cloud.", "{n} of its files didn't reach My Cloud."));
+  for (const [bot, count] of files) add(nameOf(bot) ?? "A bot", plural(count, "One of its files didn't reach the other computer.", "{n} of its files didn't reach the other computer."));
   const chats = byBot([...list(gaps.conversations), ...list(gaps.settings), ...shortChats(report).map((entry) => entry.threadId)], (threadId) => owners[threadId]);
-  for (const [owner, count] of chats) add(nameOf(owner) ?? "Chats", plural(count, "Part of one chat didn't reach My Cloud.", "Parts of {n} chats didn't reach My Cloud."));
-  if (list(gaps.runs).length) add("Routine history", plural(gaps.runs.length, "One past run didn't reach My Cloud.", "{n} past runs didn't reach My Cloud."));
-  if (list(gaps.learned).length) add("What your bots learned about you", "Some of it didn't reach My Cloud.");
-  if (list(gaps.teams).length) add("Team notes", "Some of them didn't reach My Cloud.");
-  for (const id of list(gaps.connections)) add(text(id).replace(/^(?:mcp|key):/u, "") || "An app", "It didn't reach My Cloud. Add it there again if a bot needs it.");
+  for (const [owner, count] of chats) add(nameOf(owner) ?? "Chats", plural(count, "Part of one chat didn't reach the other computer.", "Parts of {n} chats didn't reach the other computer."));
+  if (list(gaps.runs).length) add("Routine history", plural(gaps.runs.length, "One past run didn't reach the other computer.", "{n} past runs didn't reach the other computer."));
+  if (list(gaps.learned).length) add("What your bots learned about you", "Some of it didn't reach the other computer.");
+  if (list(gaps.teams).length) add("Team notes", "Some of them didn't reach the other computer.");
+  for (const id of list(gaps.connections)) add(text(id).replace(/^(?:mcp|key):/u, "") || "An app", "It didn't reach the other computer. Add it there again if a bot needs it.");
   const attachments = list(report?.attachments).length;
-  if (attachments) add(plural(attachments, "An attachment", "{n} attachments"), plural(attachments, "It didn't reach My Cloud.", "They didn't reach My Cloud."));
+  if (attachments) add(plural(attachments, "An attachment", "{n} attachments"), plural(attachments, "It didn't reach the other computer.", "They didn't reach the other computer."));
   const secrets = secretsOf(report).length;
-  if (secrets) add(plural(secrets, "A sign-in or key", "{n} sign-ins and keys"), plural(secrets, "It didn't reach My Cloud. Add it there again if a bot needs it.", "They didn't reach My Cloud. Add them there again if a bot needs them."));
+  if (secrets) add(plural(secrets, "A sign-in or key", "{n} sign-ins and keys"), plural(secrets, "It didn't reach the other computer. Add it there again if a bot needs it.", "They didn't reach the other computer. Add them there again if a bot needs them."));
   if (out.length <= STAYED_MAX) return out;
-  return [...out.slice(0, STAYED_MAX - 1), { label: `${out.length - STAYED_MAX + 1} more`, error: "They didn't reach My Cloud." }];
+  return [...out.slice(0, STAYED_MAX - 1), { label: `${out.length - STAYED_MAX + 1} more`, error: "They didn't reach the other computer." }];
 }

@@ -25,7 +25,7 @@ import type { QuestionRequestCardData } from "./ask-question.ts";
 import type { AutomationLine, RoutineRunCardData, RoutineStartLine } from "./routine-run.ts";
 import type { WidgetPayload } from "./widget.ts";
 import type { UiCardPayload } from "./ui-card.ts";
-import type { AppFromRef, AppPayload, AppPointedRef } from "./app.ts";
+import type { AppFromRef, AppPayload } from "./app.ts";
 import type { GroupGoalRunCardData } from "./group-goal-run.ts";
 import type { RuntimeEvent } from "./runtime-events.ts";
 import type { NotificationLogEntry, NotifyPhoneState } from "./notification.ts";
@@ -401,8 +401,6 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   connectorTools?: Record<string, ConnectorToolGrant>;
   connectorScopes?: { apps: Record<string, "read" | "write"> };
   outbound?: { policy: "ask" | "allow"; dailyCap: number };
-  /** Which of a paired phone's apps this bot may use; absent: every bot may use what the phone allows (packages/shared/phone-apps.ts). */
-  phoneApps?: import("./phone-apps.ts").PhoneApps;
   /** Backups for a limited, signed-out or failing AI, in order. Absent: automatic; empty: No backup (patch null: automatic). */
   fallback?: Array<{ instanceId: string; model: string }>;
   /** What a turn does when its AI's usage limit refuses it and no backup can take over: "wait" (absent) holds it and
@@ -482,7 +480,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   peerResume?: true; /** The bot's first line in a chat the person opened (/new, New chat): never read back by a later greeting. */ newChatGreeting?: true;
   id: string;
   role: "bot" | "user";
-  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui";
+  kind: "text" | "options" | "activity" | "screen" | "connector" | "secret" | "signin" | "routine.run" | "goal.run" | "digest" | "compaction" | "compacted" | "call" | "widget" | "app" | "ui" | "design";
   text?: string;
   digest?: TurnDigest;
   compaction?: {
@@ -512,7 +510,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * readable fallback for clients that do not know the kind. */
   widget?: WidgetPayload;
   /** UI card rows (kind "ui"): an A2UI v1.0 card a bot showed with show_ui. `text` is its readable fallback. */
-  ui?: UiCardPayload;
+  ui?: UiCardPayload; /** Design card rows (kind "design"). */ design?: import("./design/card.ts").DesignCardPayload;
   /** widget rows the server built from records (mail, calendar, other
    * bots' work) rather than the bot: replayed to the bot only as labelled
    * data, never as its own words, and never edited by a bot. */
@@ -527,8 +525,8 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   app?: AppPayload;
   /** user rows sent by an app's ui/message: the app row that sent them. Every client draws "Sent from <title>". */
   fromApp?: AppFromRef;
-  /** user rows sent with parts of a bot's page the person pointed at in the preview: what each chip said. */
-  pointed?: AppPointedRef[]; /** user rows that pointed at chats, documents or files with @: what each one was. */ refs?: import("./references.ts").MessageRef[];
+  /** user rows sent with parts of a bot's page or Design the person pointed at: what each chip said. */
+  pointed?: import("./design/pick.ts").PointedRef[]; /** user rows that pointed at chats, documents or files with @: what each one was. */ refs?: import("./references.ts").MessageRef[];
   connector?: ConnectorCardData;
   secret?: SecretRequestCardData;
   /** signin rows: the bot asked the person to sign in to a site themselves. */
@@ -1057,11 +1055,10 @@ export type ServerFrame =
   | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
   /** A bot's data sheet changed. Whole sheet each time. */
   | DataBroadcast
-  | { kind: "bot.deleted"; botId: string }
+  | { kind: "bot.deleted"; botId: string } | import("./design/live.ts").DesignFrame
   /** The whole fleet in its new order (PUT /api/bots/order); a member is sent only the bots they see. */
   | { kind: "bots.order"; botIds: string[] }
   | { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }
   /** A job is waiting for the phone whose registry key this is; it polls now. */
-  | { kind: "device.job"; phone: string; id: string }
   /** The config status object spread flat into the frame. */
   | ({ kind: "config" } & Record<string, unknown>);

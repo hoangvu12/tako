@@ -45,6 +45,8 @@ const iphone: PairedDevice = {
   expiresAt: Date.now() + 86_400_000,
 };
 
+const pixel = { id: "dev-pixel", name: "Pixel", platform: "android", createdAt: 1, lastSeenAt: Date.now(), expiresAt: Date.now() + 86_400_000, push: null };
+
 beforeEach(() => {
   setLocale("en");
   host = document.createElement("div");
@@ -62,11 +64,11 @@ const signOutButton = () => [...host.querySelectorAll<HTMLButtonElement>('[data-
   .find((button) => button.textContent?.trim() === "Sign out");
 
 describe("Signed-in devices Sign out", () => {
-  it("signs out a device on a cloud phone page, disables while in flight, and removes the row", async () => {
+  it("signs out a device on the phone page, disables while in flight, and removes the row", async () => {
     let sessions: PairedDevice[] = [iphone];
     let resolveDelete: (() => void) | undefined;
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
-      if (path === "/api/mobile/devices") return { devices: [], current: null };
+      if (path === "/api/mobile/devices") return { devices: [pixel], current: null };
       if (path === "/api/auth/sessions") return { sessions, current: null };
       if (path === "/api/config") return { computerName: "" };
       if (path === "/api/auth/sessions/sess-iphone" && init?.method === "DELETE") {
@@ -81,8 +83,7 @@ describe("Signed-in devices Sign out", () => {
       root = createRoot(host);
       root.render(createElement(MobilePairingCard, {
         remote: false,
-        cloudHome: true,
-        children: (phone) => createElement(ServerPairingCard, { phone, cloudHome: true, simple: true }),
+        children: (phone) => createElement(ServerPairingCard, { phone, simple: true }),
       }));
     });
     await flush();
@@ -101,7 +102,7 @@ describe("Signed-in devices Sign out", () => {
   it("clears a stale row when DELETE answers 404 instead of silently doing nothing", async () => {
     let sessions: PairedDevice[] = [iphone];
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
-      if (path === "/api/mobile/devices") return { devices: [], current: null };
+      if (path === "/api/mobile/devices") return { devices: [pixel], current: null };
       if (path === "/api/auth/sessions") return { sessions, current: null };
       if (path === "/api/config") return { computerName: "Mac" };
       if (path === "/api/auth/sessions/sess-iphone" && init?.method === "DELETE") {
@@ -115,8 +116,7 @@ describe("Signed-in devices Sign out", () => {
       root = createRoot(host);
       root.render(createElement(MobilePairingCard, {
         remote: false,
-        cloudHome: true,
-        children: (phone) => createElement(ServerPairingCard, { phone, cloudHome: true, simple: true }),
+        children: (phone) => createElement(ServerPairingCard, { phone, simple: true }),
       }));
     });
     await flush();
@@ -127,9 +127,9 @@ describe("Signed-in devices Sign out", () => {
     expect(host.querySelector('[data-settings-block="paired-sessions"] [role="alert"]')).toBeNull();
   });
 
-  it("shows a visible error inside Signed-in devices when sign-out fails on a cloud phone page or elsewhere page", async () => {
+  it("shows a visible error inside Signed-in devices when sign-out fails on the phone page or elsewhere page", async () => {
     api.mockImplementation(async (path: string, init?: { method?: string }) => {
-      if (path === "/api/mobile/devices") return { devices: [], current: null };
+      if (path === "/api/mobile/devices") return { devices: [pixel], current: null };
       if (path === "/api/auth/sessions") return { sessions: [iphone], current: null };
       if (path === "/api/config") return { computerName: "Mac" };
       if (path === "/api/auth/sessions/sess-iphone" && init?.method === "DELETE") {
@@ -142,8 +142,7 @@ describe("Signed-in devices Sign out", () => {
       root = createRoot(host);
       root.render(createElement(MobilePairingCard, {
         remote: false,
-        cloudHome: true,
-        children: (phone) => createElement(ServerPairingCard, { phone, cloudHome: true, simple: true }),
+        children: (phone) => createElement(ServerPairingCard, { phone, simple: true }),
       }));
     });
     await flush();

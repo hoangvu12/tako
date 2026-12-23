@@ -6,10 +6,8 @@ export const RESERVED_MCP_NAMES: ReadonlySet<string> = new Set([
   "composio",
   "data",
   "browser",
-  "phone",
   "dweb",
   "duskbot_connectors",
-  "duskbot_phone",
   "duskbot_browser",
   "duskbot_computer",
 ]);

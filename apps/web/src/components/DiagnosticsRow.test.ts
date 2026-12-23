@@ -46,9 +46,9 @@ it("when the folder cannot be opened, says where it is instead", async () => {
   expect(host.querySelector("[role=alert]")!.textContent).toBe(`Could not open the logs folder. It is ${FOLDER}.`);
 });
 
-it("on My Cloud's page (no desktop bridge) offers no buttons that do nothing, and says where logs are kept", async () => {
+it("on a server's page (no desktop bridge) offers no buttons that do nothing, and says where logs are kept", async () => {
   (window as { duskDesktop?: unknown }).duskDesktop = { platform: "win32" };
   await render();
   expect(host.querySelectorAll("button")).toHaveLength(0);
-  expect(host.querySelector("[data-logs-help]")!.textContent).toContain("dusk cloud support can read the cloud's.");
+  expect(host.querySelector("[data-logs-help]")!.textContent).toContain("To open or export this computer's, use settings in the desktop app on it.");
 });

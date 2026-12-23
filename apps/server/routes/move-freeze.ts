@@ -1,8 +1,3 @@
-// /api/move/freeze: the desktop app freezes this computer's copy at the move's quiet moment (POST), lifts it when the
-// move can't finish or My Cloud ended (DELETE; `{ automations: "off" }` when another computer is home now), and asks who
-// is still busy (GET); on a server of one person's own, that person's session may too, for the move straight to their
-// Cloud (electron/vps-cloud-move.mjs); POST /api/move/forget deletes the frozen copy once the move is long done. Every other change a
-// frozen server refuses here, before any other route.
 import { z } from "zod";
 
 import type { MoveFreeze } from "../move-freeze.ts";
@@ -32,7 +27,7 @@ export function createMoveFreezeRoutes({ freeze, busy, restart, automationsOff, 
     if (path === "/api/move/forget") {
       if (auth.kind !== "loopback") return json(res, 403, { error: "Only Takodachi on this computer can do this." });
       if (method !== "POST") return json(res, 405, { error: "method not allowed" });
-      if (!freeze.forget()) return json(res, 409, { error: "Only a computer whose bots moved to My Cloud deletes its copy." });
+      if (!freeze.forget()) return json(res, 409, { error: "Only a computer whose bots moved to the other computer deletes its copy." });
       json(res, 200, { forgot: true });
       restart();
       return;

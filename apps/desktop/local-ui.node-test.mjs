@@ -22,9 +22,13 @@ test("a place's pages are paused once its server answered, its files before they
   const patterns = uiPatterns([CLOUD]);
   assert.deepEqual(patterns.find((pattern) => pattern.resourceType === "Document"), { urlPattern: `${CLOUD}/*`, resourceType: "Document", requestStage: "Response" });
   const types = new Set(patterns.map((pattern) => pattern.resourceType));
-  for (const api of ["Fetch", "XHR", "EventSource", "WebSocket"]) assert.equal(types.has(api), false, api);
+  for (const api of ["EventSource", "WebSocket"]) assert.equal(types.has(api), false, api);
   // CDP's Fetch filter refuses a resource type it does not know, and then nothing at all is served
-  for (const type of types) assert.ok(["Document", "Script", "Stylesheet", "Image", "Font", "Media", "Other"].includes(type), type);
+  for (const type of types) assert.ok(["Document", "Script", "Stylesheet", "Image", "Font", "Media", "XHR", "Other"].includes(type), type);
+  const pausesFetch = (url) => patterns.some(({ urlPattern, resourceType }) => resourceType === "XHR" && url.startsWith(urlPattern.replace("*", "")));
+  assert.equal(pausesFetch(`${CLOUD}/assets/canvaskit-D3.wasm`), true);
+  assert.equal(pausesFetch(`${CLOUD}/api/bots`), false);
+  assert.equal(pausesFetch(`${CLOUD}/.well-known/duskbot/environment`), false);
   assert.equal(patterns.find((pattern) => pattern.resourceType === "Media").urlPattern, `${CLOUD}/assets/*`);
   assert.deepEqual(uiPatterns([]), []);
 });
@@ -57,6 +61,7 @@ test("the bundle answers like the local server and never outside its folder", as
   writeFileSync(path.join(dir, "index.html"), "<p>app</p>");
   writeFileSync(path.join(dir, "rail.html"), "<p>rail</p>");
   writeFileSync(path.join(dir, "assets", "index-1.js"), "1");
+  writeFileSync(path.join(dir, "assets", "canvaskit-1.wasm"), "wasm");
   writeFileSync(path.join(dir, "app-icon.svg"), "<svg/>");
   writeFileSync(path.join(path.dirname(dir), "outside.txt"), "secret");
   const source = bundleSource(dir);
@@ -72,6 +77,7 @@ test("the bundle answers like the local server and never outside its folder", as
   assert.equal(script.headers["content-type"], "text/javascript");
   assert.match(script.headers["cache-control"], /immutable/);
   assert.equal((await source.file(`${CLOUD}/app-icon.svg`)).headers["content-type"], "image/svg+xml");
+  assert.equal((await source.file(`${CLOUD}/assets/canvaskit-1.wasm`)).headers["content-type"], "application/wasm");
   // a file only an older server's own page names is that server's to answer
   assert.equal(await source.file(`${CLOUD}/assets/index-OLD.js`), null);
   assert.equal(await source.file(`${CLOUD}/assets`), null);

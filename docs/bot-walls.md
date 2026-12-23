@@ -46,11 +46,6 @@ A blocked site's connections go out through the person's own computer, carried b
   {blockedSitesEnabled}`).
 - Offline: the policy is removed and the site is back on the server's network by itself; it returns when the app says
   hello again.
-- The app reaches a dusk cloud home over its own https, so it keeps one websocket to My Cloud (`/api/computer/egress/link`, `apps/desktop/home-egress-link.mjs`, using its
-  existing session cookie) only while the home is awake, never dialling a sleeping one awake, and hands it to the same
-  egress endpoint. The home (`server/home-egress-link.ts`) carries those streams for the built-in browser's gate
-  (blocked sites only; the gate's open connections to the site are dropped so the reload takes the new route) and as
-  SOCKS on the bot computers' bridge for their PAC. The all-traffic route stays off on cloud homes; the setting there shows only "when a site blocks the cloud".
 
 ## One ask on screen
 

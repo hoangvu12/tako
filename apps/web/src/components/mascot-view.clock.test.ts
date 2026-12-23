@@ -123,7 +123,7 @@ describe("marks on the shared loop", () => {
     run(2000);
     const drawing = () => document.getElementById(markOf().querySelector("use")!.getAttribute("href")!.slice(1))!.innerHTML;
     const facingFront = drawing();
-    for (let waited = 0; waited < 12_000 && drawing() === facingFront; waited += 100) run(100);
+    for (let waited = 0; waited < 20_000 && drawing() === facingFront; waited += 100) run(100);
     expect(drawing()).not.toBe(facingFront);
     render([{ state: "idle", idleBeats: false }]);
     run(2000);
@@ -167,11 +167,11 @@ describe("marks on the shared loop", () => {
     expect(framesOver(2000)).toBe(0);
   });
 
-  it("lets a resting mascot that keeps idle beats blink or glance about within twelve seconds, then rest again", () => {
+  it("lets a resting mascot that keeps idle beats rest at least four seconds, then stir within twenty", () => {
     render([{ state: "idle", size: 56, idleBeats: true, look: "wide-eyes" }]);
     run(500);
-    expect(framesOver(5400)).toBe(0);
-    expect(framesOver(7000)).toBeGreaterThan(5);
+    expect(framesOver(3400)).toBe(0);
+    expect(framesOver(16_500)).toBeGreaterThan(5);
   });
 
   it("lets a sleeping mascot with idle beats stay still: no blink or glance", () => {

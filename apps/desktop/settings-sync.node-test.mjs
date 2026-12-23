@@ -29,7 +29,7 @@ const value = (where, key) => where.state[key]?.value;
 
 test("the last change wins, wherever it was made, and reaches every place that differs", async () => {
   const mac = place("local", "This computer", { language: { value: "fr", at: 100 }, "ui.dusk-skin": { value: "midnight", at: 50 } });
-  const cloud = place("cloud", "My Cloud", { language: { value: "de", at: 300 }, "ui.dusk-skin": { value: "midnight", at: 0 } });
+  const cloud = place("server", "Home VPS", { language: { value: "de", at: 300 }, "ui.dusk-skin": { value: "midnight", at: 0 } });
   const vps = place("server", "vps", { language: { value: undefined, at: 0 }, "ui.dusk-skin": { value: undefined, at: 0 } });
   const done = await run([mac, cloud, vps]);
   assert.deepEqual(done.failed, []);
@@ -37,14 +37,14 @@ test("the last change wins, wherever it was made, and reaches every place that d
   assert.equal(value(vps, "language"), "de");
   assert.equal(mac.state.language.at, 300, "taken with the time it changed there");
   assert.equal(value(vps, "ui.dusk-skin"), "midnight");
-  assert.deepEqual(cloud.calls.filter(([op]) => op === "put"), [], "My Cloud had the newest: nothing written there");
+  assert.deepEqual(cloud.calls.filter(([op]) => op === "put"), [], "Home VPS had the newest: nothing written there");
   const again = await run([mac, cloud, vps]);
   assert.deepEqual(again.changed, []);
 });
 
-test("a setting nobody changed since its place first saw it: set beats unset, then this computer, then My Cloud", async () => {
+test("a setting nobody changed since its place first saw it: set beats unset, then this computer, then Home VPS", async () => {
   const mac = place("local", "This computer", { talkingStyle: { value: "direct", at: 0 }, language: { value: undefined, at: 0 } });
-  const cloud = place("cloud", "My Cloud", { talkingStyle: { value: "warm", at: 0 }, language: { value: "ja", at: 0 } });
+  const cloud = place("server", "Home VPS", { talkingStyle: { value: "warm", at: 0 }, language: { value: "ja", at: 0 } });
   await run([mac, cloud]);
   assert.equal(value(cloud, "talkingStyle"), "direct", "a new Cloud takes this computer's");
   assert.equal(value(mac, "language"), "ja", "a clean computer takes the Cloud's, never the reverse");
@@ -52,7 +52,7 @@ test("a setting nobody changed since its place first saw it: set beats unset, th
 
 test("secrets are read only from the place that has the newest, and a setting one place does not list is left alone", async () => {
   const mac = place("local", "This computer", { "anthropic.key": { value: "k-old", at: 10 } }, { secrets: ["anthropic.key"] });
-  const cloud = place("cloud", "My Cloud", { "anthropic.key": { value: "k-new", at: 20 }, "anthropic.url": { value: "https://gw.example", at: 20 } }, { secrets: ["anthropic.key"] });
+  const cloud = place("server", "Home VPS", { "anthropic.key": { value: "k-new", at: 20 }, "anthropic.url": { value: "https://gw.example", at: 20 } }, { secrets: ["anthropic.key"] });
   await run([mac, cloud]);
   assert.equal(value(mac, "anthropic.key"), "k-new");
   assert.equal(value(mac, "anthropic.url"), undefined, "this computer reaches its own address: not listed, not written");
@@ -62,16 +62,16 @@ test("secrets are read only from the place that has the newest, and a setting on
 
 test("a value a place refuses is not offered to it again soon, and one that does not answer is left out", async () => {
   const mac = place("local", "This computer", { defaultModelSelection: { value: { instanceId: "codex-here", model: "m" }, at: 50 } });
-  const cloud = place("cloud", "My Cloud", { defaultModelSelection: { value: { instanceId: "claude", model: "s" }, at: 10 } }, { refuse: ["defaultModelSelection"] });
+  const cloud = place("server", "Home VPS", { defaultModelSelection: { value: { instanceId: "claude", model: "s" }, at: 10 } }, { refuse: ["defaultModelSelection"] });
   const down = { key: "server:down", kind: "server", label: "down", client: { list: async () => { throw new Error("offline"); } } };
   const refused = new Map();
   const first = await run([mac, cloud, down], { refused });
-  assert.deepEqual(first.failed, ["defaultModelSelection at My Cloud"]);
+  assert.deepEqual(first.failed, ["defaultModelSelection at Home VPS"]);
   const second = await run([mac, cloud, down], { refused });
   assert.deepEqual(second.failed, []);
   assert.equal(cloud.calls.filter(([op]) => op === "put").length, 1);
   const later = await run([mac, cloud], { refused, now: () => 1_000 + REFUSED_MS + 1 });
-  assert.deepEqual(later.failed, ["defaultModelSelection at My Cloud"], "asked again once the wait is over");
+  assert.deepEqual(later.failed, ["defaultModelSelection at Home VPS"], "asked again once the wait is over");
 });
 
 test("one place alone has nothing to bring level", async () => {
@@ -81,7 +81,7 @@ test("one place alone has nothing to bring level", async () => {
 
 test("a place whose bots moved elsewhere takes no part: not read, not written, nothing logged", async () => {
   const mac = place("local", "This computer", { "onboarding.hintsSeen": { value: ["a"], at: 10 }, language: { value: "fr", at: 900 } }, { frozen: true });
-  const cloud = place("cloud", "My Cloud", { "onboarding.hintsSeen": { value: ["a", "b"], at: 500 }, language: { value: "de", at: 20 } });
+  const cloud = place("server", "Home VPS", { "onboarding.hintsSeen": { value: ["a", "b"], at: 500 }, language: { value: "de", at: 20 } });
   const lines = [];
   for (let pass = 0; pass < 3; pass++) assert.deepEqual(await run([mac, cloud], { log: (line) => lines.push(line) }), { changed: [], failed: [] });
   assert.deepEqual([mac.calls, cloud.calls, lines], [[], [], []]);
@@ -90,7 +90,7 @@ test("a place whose bots moved elsewhere takes no part: not read, not written, n
 
 test("a server too old to list itself frozen: one line, then it is left alone for a while and the rest goes on", async () => {
   const mac = place("local", "This computer", { "onboarding.hintsSeen": { value: ["a"], at: 10 }, "tts.provider": { value: "system", at: 10 } }, { answers: { status: 409, code: "moved" } });
-  const cloud = place("cloud", "My Cloud", { "onboarding.hintsSeen": { value: ["a", "b"], at: 500 }, "tts.provider": { value: "fish", at: 500 } });
+  const cloud = place("server", "Home VPS", { "onboarding.hintsSeen": { value: ["a", "b"], at: 500 }, "tts.provider": { value: "fish", at: 500 } });
   const vps = place("server", "vps", { "onboarding.hintsSeen": { value: [], at: 0 } });
   const refused = new Map(), lines = [];
   const first = await run([mac, cloud, vps], { refused, log: (line) => lines.push(line) });
@@ -105,7 +105,7 @@ test("a server too old to list itself frozen: one line, then it is left alone fo
 
 test("a place that changed a setting later than the pass read it is asked again next pass", async () => {
   const mac = place("local", "This computer", { language: { value: "fr", at: 10 } }, { answers: { status: 409 } });
-  const cloud = place("cloud", "My Cloud", { language: { value: "de", at: 500 } });
+  const cloud = place("server", "Home VPS", { language: { value: "de", at: 500 } });
   const refused = new Map();
   assert.deepEqual((await run([mac, cloud], { refused })).failed, ["language at This computer"]);
   assert.deepEqual((await run([mac, cloud], { refused })).failed, ["language at This computer"]);

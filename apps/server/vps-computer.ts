@@ -368,7 +368,7 @@ function statusProblem(status: VpsComputerStatus): string | null {
       : `Prepare the Takodachi desktop image on the VPS (${BOT_DESKTOP_IMAGE})`;
   }
   if (status.container === "missing") return "No Takodachi container exists for this bot on the VPS";
-  if (!status.imageMatches && !status.runsOlderVersion) return "The VPS container uses an incompatible or untrusted dusk bot image";
+  if (!status.imageMatches && !status.runsOlderVersion) return "The VPS container uses an incompatible or untrusted Takodachi image";
   if (!status.managed) return "The VPS container name is occupied by a container Takodachi did not create";
   if (status.network === "unsafe") return "The VPS container uses an unapproved network or publishes ports; refusing to use it";
   if (status.mounts === "unsafe") return "The VPS container has host mounts; refusing to use it";

@@ -1,8 +1,5 @@
 // pnpm build:server
 // pnpm exec electron scripts/smoke-login-handoff.cjs
-// Send to My Cloud's secret path in real Electron: main asks the packaged server, forked as a utility process, for a saved
-// login over the private utility port (apps/desktop/cloud-logins.mjs, apps/server/login-handoff.ts), exactly as cloud-send-main.mjs
-// does. Disposable home, fake engine; obvious fake secrets, never printed.
 const { app, utilityProcess } = require("electron");
 const assert = require("node:assert/strict");
 const { randomBytes } = require("node:crypto");

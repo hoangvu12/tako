@@ -177,6 +177,12 @@ describe("one bot list across Devices", () => {
     expect((await api(serverA, "GET", "/api/health")).status).toBe(200);
   });
 
+  it("opens a chat of the other Device in the first moments after a restart", async () => {
+    await desktopD.stop();
+    await desktopD.start();
+    expect(await api(desktopD, "GET", `/api/threads/${scout.threadId}/messages`)).toMatchObject({ status: 200 });
+  }, 60_000);
+
   it("keeps a stopped Device's bots listed as offline, across a restart of desktop-d, and brings them back", async () => {
     const live = await openSse(`${desktopD.url}/api/events`);
     await serverA.stop();

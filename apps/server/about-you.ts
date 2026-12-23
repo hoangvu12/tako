@@ -3,7 +3,7 @@ import type { ComputerPromptKind } from "./system-prompt.ts";
 export type AboutYouFacts = {
   name: string;
   /** "mac", "windows" and "computer" are a desktop app's own machine; "server" is one the person runs themselves. */
-  home: "mac" | "windows" | "computer" | "server" | "cloud" | "team-cloud";
+  home: "mac" | "windows" | "computer" | "server";
   memory: { enabled: boolean; file?: string; topicDir?: string; managedWrites: boolean };
   computer: ComputerPromptKind | null;
   browser: boolean;
@@ -16,8 +16,6 @@ const WHERE: Record<AboutYouFacts["home"], string> = {
   windows: "the person's Windows PC, inside the Takodachi desktop app",
   computer: "the person's own computer, inside the Takodachi desktop app",
   server: "a server the person runs themselves",
-  cloud: "dusk cloud, the person's always-on home in the cloud, not on their own computer",
-  "team-cloud": "dusk cloud, your team's shared always-on home, not on anyone's own computer",
 };
 
 const COMPUTER: Record<ComputerPromptKind, string> = {

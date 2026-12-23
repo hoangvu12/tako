@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   MODEL_PROVIDERS, modelProvider, providerBaseUrl, requiredFields,
-  type ModelProviderDef, type Place, type ProviderFieldId,
+  type ModelProviderDef, type ProviderFieldId,
 } from "../../packages/shared/model-providers.ts";
 import type { SearchGroup, SearchModel } from "../../packages/shared/model-search.ts";
 import { addressHere } from "./cloud-connections.ts";
@@ -147,8 +147,8 @@ export function addressProblem(raw: string): string | null {
 
 /** The address a local server answers on: its usual 127.0.0.1 one, else the same port on ::1 (a server bound to the IPv6
  * loopback alone never answers on 127.0.0.1). A 2xx or a key refusal from GET /models both mean something is there. */
-export async function localBaseUrl(def: ModelProviderDef, place: Place, fetchImpl: typeof fetch = fetch): Promise<string | null> {
-  if (place === "cloud" || !def.local) return null;
+export async function localBaseUrl(def: ModelProviderDef, fetchImpl: typeof fetch = fetch): Promise<string | null> {
+  if (!def.local) return null;
   for (const base of [def.baseUrl, def.baseUrl.replace("//127.0.0.1:", "//[::1]:")].filter((value, index, all) => all.indexOf(value) === index)) {
     try {
       const response = await fetchImpl(`${base}/models`, { redirect: "error", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
@@ -160,9 +160,8 @@ export async function localBaseUrl(def: ModelProviderDef, place: Place, fetchImp
 }
 
 /** The local servers this machine runs. */
-export async function probeLocalProviders(place: Place, fetchImpl: typeof fetch = fetch): Promise<Set<string>> {
-  if (place === "cloud") return new Set();
-  const found = await Promise.all(MODEL_PROVIDERS.filter((def) => def.local).map(async (def) => (await localBaseUrl(def, place, fetchImpl)) ? def.id : null));
+export async function probeLocalProviders(fetchImpl: typeof fetch = fetch): Promise<Set<string>> {
+  const found = await Promise.all(MODEL_PROVIDERS.filter((def) => def.local).map(async (def) => (await localBaseUrl(def, fetchImpl)) ? def.id : null));
   return new Set(found.filter((id): id is string => id !== null));
 }
 
@@ -180,14 +179,13 @@ export interface ConnectInput {
 const NO_KEY = "local";
 
 /** The instance a connection becomes, saved on the server that handles the request. */
-export function buildConnection(def: ModelProviderDef, input: ConnectInput, place: Place): { instanceId: string; entry: InstanceConfig } | { error: string } {
+export function buildConnection(def: ModelProviderDef, input: ConnectInput): { instanceId: string; entry: InstanceConfig } | { error: string } {
   const missing = requiredFields(def).find((field) => !input.fields?.[field.id]?.trim());
   if (missing) return { error: `Enter the ${missing.label.charAt(0).toLowerCase()}${missing.label.slice(1)}.` };
   const baseUrl = providerBaseUrl(def, input.fields);
   if (!baseUrl) return { error: "Check the details: they can hold only letters, digits, dots and dashes." };
   const problem = addressProblem(baseUrl);
   if (problem) return { error: problem };
-  if (def.local && place === "cloud") return { error: `${def.label} runs on your own computer, which dusk cloud can't reach.` };
   const key = input.key?.trim() ?? "";
   // eslint-disable-next-line no-control-regex
   if (/[\u0000- \u007f]/u.test(key)) return { error: "Paste the key without spaces or line breaks." };

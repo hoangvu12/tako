@@ -76,14 +76,6 @@ describe("model provider routes", () => {
     expect(body.more.length).toBeGreaterThan(50);
   });
 
-  it("leave local models out on dusk cloud", async () => {
-    const { call } = await serve({ place: "cloud" });
-    const { body } = await call("GET", "/api/model-providers");
-    const ollama = body.providers.find((provider: { id: string }) => provider.id === "ollama");
-    expect(ollama).toMatchObject({ offered: false, reason: "cloud" });
-    expect((await call("POST", "/api/model-providers/connect", { provider: "ollama" })).status).toBe(400);
-  });
-
   it("search connected engines' own models first, with catalog facts, then the catalog", async () => {
     const { call } = await serve({ described: [
       { instanceId: "openai-compat-a", driverKind: "openai-compat", displayName: "My gateway", url: "http://127.0.0.1:8317/v1", access: "custom",
@@ -108,7 +100,7 @@ describe("model provider routes", () => {
   });
 
   it("take a key from a remote app only sealed for this server", async () => {
-    const { call, saved, sealer } = await serve({ auth: SESSION, place: "cloud" });
+    const { call, saved, sealer } = await serve({ auth: SESSION, place: "server" });
     const plain = await call("POST", "/api/model-providers/connect", { provider: "groq", key: "gsk_plain" });
     expect(plain.status).toBe(400);
     expect(plain.body.code).toBe("seal_required");

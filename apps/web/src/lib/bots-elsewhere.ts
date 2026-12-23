@@ -1,29 +1,22 @@
-// This computer's page with no bots of its own while the person's live somewhere else: which screen it shows instead of a
-// blank first run (apps/desktop/bots-elsewhere.mjs answers where), and the dev-only stand-in for a fresh install.
 import { useSyncExternalStore } from "react";
 
-export type ElsewhereWhy = "moved" | "cloud" | "team" | "server";
+export type ElsewhereWhy = "moved" | "server";
 export interface ElsewherePlace { id: string; name: string; why: ElsewhereWhy }
-export interface ElsewhereSetup { kind: "server" | "cloud"; name: string }
 /** `chosen`: the person picked where this app opens at least once (a place or this computer), so the page no longer offers
  * the places by itself. */
-export interface ElsewhereView { places: ElsewherePlace[]; known: ElsewhereSetup | null; chosen?: boolean }
+export interface ElsewhereView { places: ElsewherePlace[]; chosen?: boolean }
 export interface ElsewhereBridge {
   state(): Promise<ElsewhereView>;
   open(id: string): Promise<boolean>;
-  /** "server": the page opens its Add your VPS sheet; "cloud": main connects My Cloud; null: nothing remembered. */
-  connect(): Promise<"server" | "cloud" | null>;
   /** This computer, picked on the page: it stays here and the places stop being offered. Absent from an older app. */
   stay?(): Promise<boolean>;
   /** Each saved place's own bots by its id, where main could ask it; absent from an older app. */
   counts?(): Promise<Record<string, number>>;
 }
 
-export type ElsewhereScreen =
-  | { kind: "bots-on"; place: ElsewherePlace; others: ElsewherePlace[] }
-  | { kind: "set-up-on"; setup: ElsewhereSetup };
+export interface ElsewhereScreen { place: ElsewherePlace; others: ElsewherePlace[] }
 
-const WHY = new Set<ElsewhereWhy>(["moved", "cloud", "team", "server"]);
+const WHY = new Set<ElsewhereWhy>(["moved", "server"]);
 
 /** main's answer, checked: anything else is no place. */
 export function parseElsewhereView(raw: unknown): ElsewhereView {
@@ -33,13 +26,7 @@ export function parseElsewhereView(raw: unknown): ElsewhereView {
     return place && typeof place.id === "string" && typeof place.name === "string" && place.name.trim() && WHY.has(place.why as ElsewhereWhy)
       ? [{ id: place.id, name: place.name.trim(), why: place.why as ElsewhereWhy }] : [];
   });
-  const known = value.known as Partial<ElsewhereSetup> | null | undefined;
-  return {
-    places,
-    known: known && (known.kind === "server" || known.kind === "cloud") && typeof known.name === "string" && known.name.trim()
-      ? { kind: known.kind, name: known.name.trim() } : null,
-    chosen: value.chosen === true,
-  };
+  return { places, chosen: value.chosen === true };
 }
 
 /** main's bot counts, checked: whole numbers only, anything else left out. */
@@ -53,9 +40,6 @@ export function emptyHere(bots: readonly { defaultBot?: unknown; hidden?: boolea
   return !bots.some((bot) => !bot.defaultBot && !bot.hidden);
 }
 
-/** Every place this person has answered with no bots of its own (a cloud just made, a server set up and never used):
- * there is nothing to pick between, so this computer starts as it would. `counts`: main's answer by place id; a place
- * that couldn't say counts as holding bots. */
 export function nothingElsewhere(view: ElsewhereView | null, counts: Record<string, number> | undefined): boolean {
   return Boolean(view?.places.length && counts) && view!.places.every((place) => counts![place.id] === 0);
 }
@@ -65,9 +49,7 @@ export function elsewhereScreen({ view, empty, dismissed, counts }: { view: Else
   if (!view || !empty || view.chosen || counts === null || placesChosenHere()) return null;
   if (nothingElsewhere(view, counts)) return null;
   const [place, ...others] = view.places;
-  if (place) return dismissed.includes(dismissKey({ kind: "bots-on", place, others })) ? null : { kind: "bots-on", place, others };
-  if (view.known && !dismissed.includes(dismissKey({ kind: "set-up-on", setup: view.known }))) return { kind: "set-up-on", setup: view.known };
-  return null;
+  return place && !dismissed.includes(dismissKey({ place, others })) ? { place, others } : null;
 }
 
 /** This computer's empty page once the person chose to be on it while their bots live elsewhere: the place to bring them
@@ -104,7 +86,7 @@ export function elsewhereCovered({ settings, placeSetup = false }: { settings: b
 }
 
 export function dismissKey(screen: ElsewhereScreen): string {
-  return screen.kind === "bots-on" ? `place:${screen.place.id}` : `setup:${screen.setup.kind}:${screen.setup.name}`;
+  return `place:${screen.place.id}`;
 }
 
 const DISMISSED = "dusk-elsewhere-dismissed";
@@ -118,23 +100,10 @@ export function dismissPlace(key: string): void {
   try { localStorage.setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch { /* storage full or off */ }
 }
 
-/** The dev button's stand-in: a fresh install whose account already set up dusk bot on a VPS. */
-export const SIMULATED_FRESH_INSTALL: ElsewhereView = { places: [], known: { kind: "server", name: "My VPS" } };
-
 /** Dev builds, or any build with localStorage "dusk-dev-tools" set to "1"; never a test preview, which renders the app as it
  * ships (VITE_DUSK_DEV_TOOLS=0, scripts/testing/preview-fixture.ts). */
 export function devToolsShown(): boolean {
   if (import.meta.env.VITE_DUSK_DEV_TOOLS === "0") return false;
   if (import.meta.env.DEV) return true;
   try { return localStorage.getItem("dusk-dev-tools") === "1"; } catch { return false; }
-}
-
-let simulating = false;
-const watchers = new Set<() => void>();
-export function setSimulatedFreshInstall(on: boolean): void {
-  simulating = on;
-  for (const watch of watchers) watch();
-}
-export function useSimulatedFreshInstall(): boolean {
-  return useSyncExternalStore((watch) => { watchers.add(watch); return () => { watchers.delete(watch); }; }, () => simulating, () => false);
 }

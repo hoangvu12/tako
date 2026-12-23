@@ -25,17 +25,17 @@ it("the desktop window draws no rail of places: no page component renders one", 
 });
 
 it("the switcher stays on the page even when main (an older app) lists places to it", async () => {
-  const places = { places: [{ id: "local", name: "This computer", color: null, kind: "computer", opens: true }, { id: "home", name: "My Cloud", color: "blue", kind: "cloud", opens: true, active: true }],
-    add: { cloud: true, link: true, address: true }, beside: true };
-  Object.assign(window, { duskDesktop: { workspaces: { places: vi.fn(async () => places), state: vi.fn(async () => ({ local: false, name: "My Cloud" })), menu: vi.fn(async () => {}), onChanged: () => () => {} } } });
+  const places = { places: [{ id: "local", name: "This computer", color: null, kind: "computer" }, { id: "home", name: "Office", color: "blue", kind: "server", active: true }],
+    add: { link: true, address: true }, beside: true };
+  Object.assign(window, { duskDesktop: { workspaces: { places: vi.fn(async () => places), state: vi.fn(async () => ({ local: false, name: "Office" })), menu: vi.fn(async () => {}), onChanged: () => () => {} } } });
   const { refreshPlaces } = await import("@/lib/places");
   const { DesktopWorkspaceSwitcher } = await import("./DesktopWorkspaceSwitcher");
   const host = document.createElement("div"); document.body.append(host);
   root = createRoot(host);
-  await act(async () => { await refreshPlaces(); root!.render(createElement(DesktopWorkspaceSwitcher, { inline: true })); });
+  await act(async () => { await refreshPlaces(); root!.render(createElement(DesktopWorkspaceSwitcher)); });
   await act(async () => { await Promise.resolve(); });
-  const button = host.querySelector<HTMLButtonElement>("[data-workspace-switcher] button");
-  expect(button?.getAttribute("aria-label")).toBe("Switch server: My Cloud");
+  const button = host.querySelector<HTMLButtonElement>("button");
+  expect(button?.getAttribute("aria-label")).toBe("Switch server: Office");
   expect(button?.closest(".hidden, [class*='md:hidden']")).toBeNull();
   await act(async () => { button!.click(); await Promise.resolve(); });
   expect(window.duskDesktop?.workspaces?.menu).toHaveBeenCalled();

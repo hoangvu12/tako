@@ -70,14 +70,13 @@ const isLandscape = () => landscapeQuery()?.matches ?? false;
  * a cloud desktop the person has (a NAS or server) opens that desktop instead, wherever the bot runs. */
 export function opensBrowserTakeoverDirectly(
   bot: Pick<Bot, "id" | "browser" | "computer" | "vpsAlias">,
-  state: { config?: { cloudHome?: boolean; vps?: { configured?: boolean } } | null; computerControl?: Record<string, { help?: { place?: string } | null } | undefined> },
+  state: { config?: { vps?: { configured?: boolean } } | null; computerControl?: Record<string, { help?: { place?: string } | null } | undefined> },
 ): boolean {
   if (bot.browser === false) return false;
   const current = bot.computer ?? "auto";
   const helpBrowser = state.computerControl?.[bot.id]?.help?.place === "browser";
   if (current === "off" && !helpBrowser) return false;
-  const local = state.config?.cloudHome !== true;
-  const ownScreen = current === "vm" || ownsCloudDesktop(bot, state.config) || (!local && current !== "browser");
+  const ownScreen = current === "vm" || ownsCloudDesktop(bot, state.config);
   return !ownScreen || helpBrowser;
 }
 

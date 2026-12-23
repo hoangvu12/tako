@@ -6,7 +6,7 @@ import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
 import type { RouteAnswer, RouteCall } from "../answer-as.ts";
-import type { AskFirstOutcome, AskFirstRequest } from "../ask-first.ts";
+import { NOT_ALLOWED, type AskFirstOutcome, type AskFirstRequest } from "../ask-first.ts";
 import { DUSK_ACTION_PATH } from "../drivers/agents-manage-tool.ts";
 import { staysBehindText } from "../device-move/stays-behind.ts";
 import { PASS } from "../routes/table.ts";
@@ -29,6 +29,8 @@ const bodySchema = z.union([
   z.strictObject({ action: z.string().min(1).max(80), input: z.record(z.string(), z.unknown()).default({}), device: z.string().min(1).max(128).optional() }),
 ]);
 
+export interface ActionDecision { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny"> }
+
 export interface DuskActionsDeps {
   refusal(botId: string, threadId: string, writesInstructions: boolean, actsAsPerson: boolean): string | null;
   workspaceMoving(): boolean;
@@ -36,7 +38,7 @@ export interface DuskActionsDeps {
   device(nameOrId: string): { id: string; name: string } | undefined;
   nameOf(kind: NamedKind, id: string): string | undefined;
   answer(auth: RequestAuth, call: RouteCall): Promise<RouteAnswer>;
-  decided(row: { threadId: string; botId: string; botName: string; tool: string; summary: string; asked?: Exclude<AskFirstOutcome, "deny"> }): void;
+  decided(row: ActionDecision): void;
 }
 
 export interface DuskActionsContext {
@@ -51,7 +53,6 @@ export interface DuskActionsContext {
   ask: (request: AskFirstRequest) => Promise<AskFirstOutcome>;
 }
 
-const NOT_ALLOWED = "The person did not allow this, so nothing changed. Do not ask again in chat unless they bring it up.";
 const shown = (name: string, value: unknown) => `${name}: ${HIDDEN_FIELDS.has(name) ? "(hidden)" : JSON.stringify(value).slice(0, 300)}`;
 const kindsByParam = (path: string) => new Map([...path.matchAll(/\/([\w-]+)\/:(\w+)/g)].flatMap(([, segment, param]) => NAMED_BY_SEGMENT[segment!] ? [[param!, NAMED_BY_SEGMENT[segment!]!] as const] : []));
 const answerText = (answer: RouteAnswer) => (typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body)).slice(0, MAX_ANSWER);

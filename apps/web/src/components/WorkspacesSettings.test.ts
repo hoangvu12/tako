@@ -2,22 +2,11 @@
 import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";
-import { currentKind, placeHealth, placeTitle, withThisComputer } from "./WorkspacesSettings";
+import { currentKind, placeTitle, withThisComputer } from "./WorkspacesSettings";
 import { Segmented } from "./ui/Segmented";
-
-it("dots a place green while it answers, gray while asleep or setting up, red when it needs the person", () => {
-  expect(placeHealth({ opens: true })).toBe("online");
-  expect(placeHealth({ opens: true, offline: true })).toBe("offline");
-  expect(placeHealth({ opens: false })).toBe("offline");
-  expect(placeHealth({ opens: true, progress: 0.4 })).toBe("setting-up");
-  expect(placeHealth({ opens: true, ended: true })).toBe("problem");
-  expect(placeHealth({ opens: false, waiting: true, progress: 0 })).toBe("problem");
-});
 
 it("names the window's own place by what it is when there is no list: a server connected by hand is never this computer", () => {
   expect(currentKind({ local: false })).toBe("server");
-  expect(currentKind({ local: false, role: "Admin" })).toBe("team");
-  expect(currentKind({ local: false, home: true })).toBe("cloud");
   expect(currentKind({ local: true })).toBe("computer");
   expect(currentKind(null)).toBe("computer");
 });
@@ -47,12 +36,11 @@ it("moves a segmented pill's choice with the arrows, wrapping, and keeps one tab
   vi.unstubAllGlobals();
 });
 
-it("always lists This computer on the desktop app, so a window showing a server or a Cloud can switch back", () => {
-  const server = { id: "current", name: "780546b093412098ca", color: null, opens: true, active: true as const, kind: "server" as const };
+it("always lists This computer on the desktop app, so a window showing a server can switch back", () => {
+  const server = { id: "current", name: "780546b093412098ca", color: null, active: true as const, kind: "server" as const };
   const listed = withThisComputer([server], true);
   expect(listed.map((place) => [place.id, place.kind, place.active === true])).toEqual([["local", "computer", false], ["current", "server", true]]);
   expect(listed[0]!.name).toBe("This computer");
-  expect(withThisComputer([{ ...server, kind: "cloud" }], true)[0]!.kind, "My Cloud as home too").toBe("computer");
   const here = [{ ...server, name: "This computer", kind: "computer" as const }];
   expect(withThisComputer(here, true), "this computer's own page already has it, once").toBe(here);
   expect(withThisComputer([server], false), "a browser, or an app that is only another computer's remote client").toEqual([server]);

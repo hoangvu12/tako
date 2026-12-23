@@ -9,8 +9,8 @@ let host: HTMLDivElement, root: Root | null = null;
 beforeEach(() => { host = document.createElement("div"); document.body.append(host); });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); vi.resetModules(); });
 
-const look = (over: Partial<PlaceLook> = {}): PlaceLook => ({ name: "Client A", color: "teal", swatch: "green", change: "admin", ...over });
-const COMPUTER: PlaceLook = { name: "This computer", color: null, swatch: null, change: "local" };
+const look = (over: Partial<PlaceLook> = {}): PlaceLook => ({ name: "Client A", color: "teal", swatch: "green", ...over });
+const COMPUTER: PlaceLook = { name: "This computer", color: null, swatch: null };
 const COLOR: Record<string, PlaceLook["color"]> = { blue: "blue", green: "teal", amber: "yellow", rose: "red", violet: "purple", slate: null };
 const saved = (from: PlaceLook) => (swatch: string | null) => ({ outcome: "saved", look: { ...from, color: COLOR[swatch ?? "slate"] ?? null, swatch: COLOR[swatch ?? "slate"] ? swatch as PlaceLook["swatch"] : null } });
 const SET = { version: "v1", width: 1200, height: 300 };
@@ -57,7 +57,7 @@ it("this computer, by default: plain, nothing chosen, in plain words with no pic
   expect(host.querySelector("[data-place-picture]")?.getAttribute("data-place-picture")).toBe("none");
   const words = host.querySelector("[data-sidebar-look]")!.textContent!;
   for (const said of ["Sidebar color", "Sidebar picture"]) expect(words).toContain(said);
-  expect(words, "no Cloud's words on this computer").not.toMatch(/This computer|place|workspace|Everyone here|admins/i);
+  expect(words, "only the plain words on this computer").not.toMatch(/This computer|place|workspace|Everyone here|admins/i);
   expect(host.querySelector("[role='radiogroup']")?.getAttribute("aria-label")).toBe("Sidebar color");
   expect([swatch("slate").getAttribute("aria-label"), swatch("slate").disabled, button("Use an image")?.disabled], "None, and both changeable here").toEqual(["None", false, false]);
 });
@@ -88,8 +88,8 @@ it("this computer takes a colour and a picture, both shown at once; None and Rem
   expect(kept.pictures.remove, "remove asks this computer's server to forget it").toHaveBeenCalled();
 });
 
-it("a solo Cloud's owner changes both its colour (on the Admin) and its picture", async () => {
-  const { workspaces } = await page(look({ name: "My Cloud", color: null, swatch: null }));
+it("a server's owner changes both its colour and its picture", async () => {
+  const { workspaces } = await page(look({ name: "Office", color: null, swatch: null }));
   expect([swatch("rose").disabled, button("Use an image")?.disabled]).toEqual([false, false]);
   await click(swatch("rose"));
   expect(workspaces.color).toHaveBeenCalledWith("rose");
@@ -109,13 +109,8 @@ it("choosing a swatch saves it through main, and the tint follows at once", asyn
   expect(workspaces.color).toHaveBeenCalledTimes(1);
 });
 
-it("a team member sees the team's colour and picture and who may change them, and their clicks change nothing", async () => {
-  const { workspaces, pictures } = await page(look({ name: "Acme", change: null, reason: "member" }), { owner: false, banner: SET });
-  expect([...host.querySelectorAll("[data-swatch]")].every((candidate) => (candidate as HTMLButtonElement).disabled)).toBe(true);
-  expect(host.querySelector('[data-place-look="locked"]')?.textContent).toContain("Only its admins can change its color.");
-  await click(swatch("rose"));
-  expect(workspaces.color).not.toHaveBeenCalled();
-  expect(tint(), "they still see it").toContain("var(--identity-teal)");
+it("someone who isn't an admin sees a server's picture and who may change it, and their clicks change nothing", async () => {
+  const { pictures } = await page(look({ name: "Acme" }), { owner: false, banner: SET });
   expect([button("Change image")?.disabled, button("Remove")?.disabled]).toEqual([true, true]);
   expect(host.querySelector("[data-place-picture]")?.textContent).toContain("Only its admins can change its picture.");
   await click(button("Remove")!);
@@ -123,20 +118,11 @@ it("a team member sees the team's colour and picture and who may change them, an
   expect(host.querySelector("[data-place-banner] img"), "they see the picture").toBeTruthy();
 });
 
-it("the Admin's refusal, an Admin without the route, and a failure: said plainly, and the colour stays", async () => {
-  for (const [outcome, words] of [["refused", "Only its admins can change its color."], ["unsupported", "This cloud's color can't be changed from the app yet."], ["failed", "The color wasn't saved. Try again."]] as const) {
-    await act(async () => root?.unmount());
-    await page(look(), { answer: () => ({ outcome, look: look() }) });
-    await click(swatch("rose"));
-    expect(host.textContent).toContain(words);
-    expect(swatch("green").getAttribute("aria-checked")).toBe("true");
-  }
-});
-
-it("another Cloud of the person's own while the dusk cloud sign-in is away: locked, and says why", async () => {
-  await page(look({ change: null, reason: "signed-out" }));
-  expect(host.querySelector('[data-place-look="locked"]')?.textContent).toContain("Sign in to dusk cloud to change its color.");
-  expect(swatch("rose").disabled).toBe(true);
+it("a colour that wasn't saved is said plainly, and the colour stays", async () => {
+  await page(look(), { answer: () => ({ outcome: "failed", look: look() }) });
+  await click(swatch("rose"));
+  expect(host.textContent).toContain("The color wasn't saved. Try again.");
+  expect(swatch("green").getAttribute("aria-checked")).toBe("true");
 });
 
 it("a browser or an older app: no colour and no tint, only the place's picture", async () => {
@@ -156,7 +142,7 @@ it("a browser or an older app: no colour and no tint, only the place's picture",
   expect(host.querySelector("[data-swatch]")).toBeNull();
 });
 
-it("main's word that the place changed (another window, the Admin, the rail): the card and tint read it again", async () => {
+it("main's word that the place changed (another window): the card and tint read it again", async () => {
   const { workspaces, changed } = await page(look());
   workspaces.look.mockResolvedValueOnce(look({ color: "purple", swatch: "violet" }));
   await act(async () => { changed(); await Promise.resolve(); });

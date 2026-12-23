@@ -940,10 +940,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         mcpServers.agents = { ...agents, env: { ...agents.env, [AGENTS_DEFER_ENV]: "1" }, alwaysLoad: true };
         allowed.push("mcp__agents");
       }
-      if (turn.integrations?.phone) {
-        mcpServers.phone = { ...turn.integrations.phone };
-        allowed.push("mcp__phone");
-      }
       if (turn.integrations?.browser) {
         // Behind tool search, the first browser action costs a ToolSearch model step.
         mcpServers.browser = turn.preloadBrowserTools
@@ -2039,7 +2035,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         customMcp: true,
           computerMcp: true,
           composioMcp: true, mcpToolsFoundByName: true,
-          phoneMcp: true,
           browserMcp: true,
           dataMcp: true, emailMcp: true, deviceMcp: true,
           images: true,

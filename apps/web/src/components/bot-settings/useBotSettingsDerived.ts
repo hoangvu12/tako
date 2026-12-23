@@ -52,7 +52,6 @@ export type BotPatch = Partial<
   computer?: Bot["computer"] | null;
   connectorTools?: Bot["connectorTools"] | null;
   connectorScopes?: Bot["connectorScopes"] | null;
-  phoneApps?: Bot["phoneApps"] | null;
   peers?: string[] | null;
   /** null: back to the automatic backup */
   fallback?: Bot["fallback"] | null;

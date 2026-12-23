@@ -21,7 +21,7 @@ function windowsApp() {
     "duckdb/node_modules/onnxruntime-common/package.json",
     "duckdb/node_modules/@duckdb/node-api/package.json",
     "server/index.js",
-    "server/drivers/phone-proxy.js",
+    "server/drivers/agents-proxy.js",
   ];
   for (const file of files) {
     fs.mkdirSync(path.dirname(path.join(resources, file)), { recursive: true });
@@ -41,7 +41,7 @@ describe("Windows package trim", () => {
     await trimWindowsPackage(resources, true);
     expect(tree(resources)).toEqual([
       "duckdb/node_modules/@duckdb/node-api/package.json",
-      "server/drivers/phone-proxy.js",
+      "server/drivers/agents-proxy.js",
       "server/index.js",
     ]);
   });
@@ -50,7 +50,7 @@ describe("Windows package trim", () => {
     const { appOutDir, resources } = windowsApp();
     fs.rmSync(path.join(resources, "duckdb"), { recursive: true });
     await afterPack({ electronPlatformName: "win32", arch: 1, appOutDir });
-    expect(tree(resources)).toEqual(["server/drivers/phone-proxy.js", "server/index.js"]);
+    expect(tree(resources)).toEqual(["server/drivers/agents-proxy.js", "server/index.js"]);
   });
 
   it("refuses a server that carries tsc output beside its bundles", async () => {

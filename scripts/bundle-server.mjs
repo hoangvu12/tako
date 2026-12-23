@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { builtName, DRAWING_FILES } from "../apps/server/designs/drawing-files.ts";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,6 +38,8 @@ const ENTRY_POINTS = [
   "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
+  "designs/block.worker.ts",
+  "designs/picture.worker.ts",
   // the container image's entry point
   "server-launcher.ts",
   "proxy-paths.ts",
@@ -57,7 +60,6 @@ const ENTRY_POINTS = [
   "harness-mcp-proxy.ts",
   "drivers/agents-proxy.ts",
   "drivers/dweb-proxy.ts",
-  "drivers/phone-proxy.ts",
   // the built-in voice's ONNX Runtime, apart from the harness
   "local-voice/voice-worker.ts",
   // the bot box (apps/server/bot-box): the in-box bridge, the probe the self-check runs inside a box, and the check by hand
@@ -131,6 +133,11 @@ copyFileSync(join(server, "model-catalog", "models-dev.snapshot.json"), catalogS
 const pdfAssets = join(root, "dist-server", "pdf-assets");
 mkdirSync(pdfAssets, { recursive: true });
 for (const path of ["cmaps", "standard_fonts", "LICENSE"]) cpSync(join(root, "node_modules", "pdfjs-dist", path), join(pdfAssets, path), { recursive: true });
+
+const designs = join(root, "dist-server", "designs");
+for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });
+for (const file of DRAWING_FILES) copyFileSync(join(root, "node_modules", file), join(designs, "assets", builtName(file)));
+for (const name of ["canvaskit", "taffy", "design-fonts", "design-icons", "image-encoders"]) copyFileSync(join(root, "third_party", name, "LICENSES.txt"), join(designs, "licenses", `${name}.txt`));
 
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
 // policy module so the extension also works without the source checkout;

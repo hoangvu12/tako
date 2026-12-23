@@ -286,9 +286,9 @@ describe("openLogsFolder", () => {
   });
 
   // The folder comes from main (app.getPath("logs")); the page asks with no path at all.
-  it("is wired in main to its own logs folder, for this computer's page and My Cloud's once it is home", () => {
+  it("is wired in main to its own logs folder, for this computer's page only", () => {
     const main = fs.readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-    assert.match(main, /ipcMain\.handle\("desktop:open-logs", localOrHome\("desktop:open-logs", \(\) => openLogsFolder\(LOG_DIR, \{ open: \(folder\) => shell\.openPath\(folder\) \}\)\)\);/);
+    assert.match(main, /ipcMain\.handle\("desktop:open-logs", localOnly\("desktop:open-logs", \(\) => openLogsFolder\(LOG_DIR, \{ open: \(folder\) => shell\.openPath\(folder\) \}\)\)\);/);
     const declaration = main.match(/^const LOG_DIR = .+;$/m)?.[0];
     assert.ok(declaration);
     // a dev run never writes the installed app's logs folder (dev-log-dir.mjs)

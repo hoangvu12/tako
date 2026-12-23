@@ -123,6 +123,17 @@ describe("moving a bot to another device", () => {
     }
   }, 120_000);
 
+  it("takes a message sent from a third device the moment the bot has moved", async () => {
+    const bot = (await api(laptopC, "POST", "/api/bots", { name: "Plover" })).body.bot as { id: string; threadId: string };
+    await until(10_000, () => botsOn(watcher, bot.id), (shown) => shown.length === 1);
+    expect((await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).status).toBe(202);
+    let state = "moving";
+    while (state === "moving") state = (await move(bot.id)).state;
+    expect(state).toBe("moved");
+    expect(await api(watcher, "POST", `/api/bots/${bot.id}/messages`, { text: "from desktop-e" })).toMatchObject({ status: 202 });
+    expect((await until(30_000, () => lines(desktopF, bot.threadId), (said) => said.some((line) => line.text === "from desktop-e"))).map((line) => line.text)).toContain("from desktop-e");
+  }, 120_000);
+
   it("shows the bot in the app of the device it left as the other device lists it, never as archived, moved away or deleted", async () => {
     const bot = (await api(laptopC, "POST", "/api/bots", { name: "Robin" })).body.bot as { id: string };
     const live = await openSse(`${laptopC.url}/api/events`);
@@ -198,7 +209,7 @@ describe("moving a bot to another device", () => {
   }, 120_000);
 
   it("holds a bot to its weekly cap wherever it spent, counts each turn once there and back, and each device reports only its own", async () => {
-    const bot = (await api(laptopC, "POST", "/api/bots", { name: "Wren" })).body.bot as { id: string; threadId: string };
+    const bot = (await api(laptopC, "POST", "/api/bots", { name: "Plover" })).body.bot as { id: string; threadId: string };
     const spentOn = async (server: LinkedServer) =>
       ((await api(server, "GET", "/api/usage/battery", undefined, OWN_ONLY)).body.rows as any[]).find((row) => row.kind === "bot" && row.id === bot.id)?.usd ?? 0;
     const spends = async (server: LinkedServer, usd: number) => expect(await until(30_000, () => spentOn(server), (spent) => spent > usd - 0.005)).toBeCloseTo(usd);
