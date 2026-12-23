@@ -89,8 +89,6 @@ extraResources:
     to: companion
   - from: skills
     to: skills
-  - from: dist-native/android-platform-tools
-    to: android-platform-tools
 
 mac:
   # Two single-arch artifacts rather than one universal binary: the app is
