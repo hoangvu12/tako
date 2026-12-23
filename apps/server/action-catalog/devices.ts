@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ADVANCED_FEATURE_KEYS } from "../../../packages/shared/advanced-features.ts";
+import { SYNCED_UI_PREFS } from "../../../packages/shared/synced-prefs.ts";
 import { action, type Action } from "./action.ts";
 
 const EVERYDAY_FEATURES = z.strictObject({
@@ -22,7 +23,7 @@ export const DEVICES: readonly Action[] = [
   action("device.engine-models", "GET /api/engines/:id/models", "See the model ids one of a device's AI engines offers, default first, asked live", {}, { risk: "everyday" }),
   action("home.get", "GET /api/home", "See whether Home can be reached", {}, { risk: "everyday" }),
   action("device-move.status", "GET /api/device-moves/:botId", "See a bot's move to another device", {}, { risk: "everyday" }),
-  action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional() }, { risk: "approval", otherDevice: true, query: ["onDevice"] }),
+  action("bot.create-on-device", "POST /api/bots", "Create a bot on another device", { onDevice: z.string(), name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional() }, { risk: "approval", otherDevice: true, query: ["onDevice"], writesInstructions: (input) => input.soul !== undefined }),
   action("session.list", "GET /api/auth/sessions", "See signed-in devices", {}, { risk: "everyday" }),
   action("session.revoke", "DELETE /api/auth/sessions/:id", "Sign a device out", {}, { risk: "approval" }),
   action("cloud-send.preview", "GET /api/cloud-send", "See what would move to a server of yours", { item: z.string().optional(), bot: z.string().optional(), move: z.string().optional() }, { risk: "everyday" }),
@@ -35,18 +36,18 @@ export const DEVICES: readonly Action[] = [
   action("updates.digest", "GET /api/updates/digest", "See the updated line", {}, { risk: "everyday" }),
   action("updates.digest-seen", "POST /api/updates/digest/seen", "Dismiss the updated line", {}, { risk: "everyday" }),
   action("config.set-profile", "PATCH /api/config", "Edit my profile", { profile: z.unknown() }, { risk: "everyday" }),
-  action("ui.set", "PUT /api/settings-sync/ui", "Change a synced screen preference", { values: z.unknown() }, { risk: "everyday" }),
+  action("ui.set", "PUT /api/settings-sync/ui", "Change a synced screen preference", { name: z.enum(SYNCED_UI_PREFS), value: z.string().nullable(), at: z.number().default(() => Date.now()) }, { risk: "everyday" }),
   action("config.set-talking-style", "PATCH /api/config", "Change the talking style", { talkingStyle: z.string() }, { risk: "everyday" }),
   action("app-settings", "GET /api/app-settings", "See whether bots also use my Claude Code skills and MCP servers", {}, { risk: "everyday" }),
-  action("app-settings.set", "PATCH /api/app-settings", "Let bots also use my Claude Code skills, MCP servers or setup", { claudeUserSkills: z.boolean().optional(), claudeUserMcp: z.boolean().optional(), claudeUserSetup: z.boolean().optional() }, { risk: "approval" }),
+  action("app-settings.set", "PATCH /api/app-settings", "Let bots also use my Claude Code skills, MCP servers or setup", { claudeUserSkills: z.boolean().optional(), claudeUserMcp: z.boolean().optional(), claudeUserSetup: z.boolean().optional() }, { risk: "approval", writesInstructions: (input) => input.claudeUserSkills === true || input.claudeUserSetup === true }),
   action("config.set-language", "PATCH /api/config", "Set the language the server writes in", { language: z.string() }, { risk: "everyday" }),
   action("config.set-features", "PATCH /api/config", "Change quick updates, suggestions and advanced mode", { features: EVERYDAY_FEATURES }, { risk: "everyday" }),
   action("setup-import.scan", "GET /api/setup-import", "Look for things to bring in from other apps", {}, { risk: "everyday" }),
   action("setup-import.bots", "GET /api/setup-import/bots", "Look for bots to bring in", {}, { risk: "everyday" }),
   action("setup-import.grok", "GET /api/setup-import/grok", "Look for a Grok export to bring in", { downloads: z.string().optional() }, { risk: "everyday" }),
-  action("setup-import.apply", "POST /api/setup-import", "Bring in skills, tools, instructions or memory", { skills: z.unknown().optional(), tools: z.unknown().optional(), instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { risk: "approval" }),
+  action("setup-import.apply", "POST /api/setup-import", "Bring in skills, tools, instructions or memory", { skills: z.unknown().optional(), tools: z.unknown().optional(), instructions: z.unknown().optional(), memory: z.unknown().optional(), memoryBot: z.string().optional(), sources: z.unknown().optional() }, { risk: "approval", writesInstructions: (input) => input.skills !== undefined || input.instructions !== undefined }),
   action("setup-import.channels", "POST /api/setup-import/channels", "Reconnect a moved bot to its Telegram or Discord", { ref: z.string(), botId: z.string() }, { risk: "approval" }),
-  action("setup-import.notes", "GET /api/setup-import/notes", "Pick up notes another AI saved", { since: z.string().optional() }, { risk: "everyday" }),
+  action("setup-import.notes", "GET /api/setup-import/notes", "Pick up notes another AI saved", { since: z.string() }, { risk: "everyday" }),
   action("time-zone", "GET /api/time-zone", "See the server's time zone", {}, { risk: "everyday" }),
   action("time-zone.set", "PUT /api/time-zone", "Set the server's time zone", { timeZone: z.string() }, { risk: "everyday" }),
 ];

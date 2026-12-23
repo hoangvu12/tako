@@ -51,7 +51,7 @@ export function routeCall(action: Action, input: Record<string, unknown>, device
   if (action.method === "GET") return { method: "GET", path: `${path}${search}` };
   const fields = Object.fromEntries(Object.entries(input).filter(([name]) => !used.has(name)));
   const body = action.body === "base64-field"
-    ? { bytes: Buffer.from(String(fields.base64), "base64"), type: "application/octet-stream" }
-    : { bytes: Buffer.from(JSON.stringify(fields)), type: "application/json" };
+    ? { bytes: Buffer.from(String(fields.base64), "base64"), type: String(fields.type ?? "application/octet-stream") }
+    : { bytes: Buffer.from(JSON.stringify(action.body === "document-field" ? fields.document : fields)), type: "application/json" };
   return { method: action.method, path: `${path}${search}`, body };
 }

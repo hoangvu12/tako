@@ -6,6 +6,8 @@ import { BORDERLINE } from "./borderline.ts";
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Risk = "everyday" | "approval";
 
+export type ActionBody = "json" | "base64-field" | "document-field";
+
 export interface Action {
   id: string;
   title: string;
@@ -13,7 +15,8 @@ export interface Action {
   path: string;
   input: z.ZodObject;
   queryFields: readonly string[];
-  body: "json" | "base64-field";
+  body: ActionBody;
+  writesInstructions(input: Record<string, unknown>): boolean;
   risk: Risk;
   asksFirst(input: Record<string, unknown>): boolean;
   personOnly: { doneIn: string } | null;
@@ -26,7 +29,8 @@ interface Options {
   personOnly?: string;
   otherDevice?: true;
   query?: readonly string[];
-  body?: "base64-field";
+  body?: ActionBody;
+  writesInstructions?: true | ((input: Record<string, unknown>) => boolean);
   asksOnlyWhen?: (input: Record<string, unknown>) => boolean;
   done?: string;
 }
@@ -38,6 +42,8 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
   const risk = riskOf(id, options.risk);
   if (options.asksOnlyWhen && risk !== "approval") throw new Error(`${id} asks only for approval Actions`);
   const params = Object.fromEntries([...path.matchAll(/:(\w+)/g)].map(([, name]) => [name!, z.string().min(1)]));
+  const taken = Object.keys(fields).find((name) => name in params);
+  if (taken) throw new Error(`${id} names ${taken} in its path and its fields, so the route would never get the field`);
   const strict = z.strictObject({ ...params, ...fields });
   const input = path === "/api/config" && !options.personOnly
     ? strict.refine((body) => configSecrets(body).size === 0, KEY_TYPED_BY_PERSON)
@@ -50,6 +56,7 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
     input,
     queryFields: method === "GET" ? Object.keys(fields) : options.query ?? [],
     body: options.body ?? "json",
+    writesInstructions: (input) => (typeof options.writesInstructions === "function" ? options.writesInstructions(input) : options.writesInstructions === true),
     risk,
     asksFirst: (input) => risk === "approval" && (options.asksOnlyWhen?.(input) ?? true),
     personOnly: options.personOnly ? { doneIn: options.personOnly } : null,

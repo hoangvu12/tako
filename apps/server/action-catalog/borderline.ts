@@ -5,7 +5,6 @@ export const BORDERLINE: Readonly<Record<string, { risk: Risk; why: string }>> =
   "bot.set-section": { risk: "everyday", why: "Undone by moving it back; the server itself refuses the move while a shared team computer is busy" },
   "section.set-members": { risk: "everyday", why: "Same as moving one bot between sections" },
   "bot.set-browser": { risk: "approval", why: "Widens what the bot can reach" },
-  "bot.access-request": { risk: "approval", why: "Puts a card in other people's inbox" },
   "computer.provision": { risk: "approval", why: "Waking a VPS or E2B desktop costs money" },
   "computer.sleep": { risk: "approval", why: "On a shared team computer it locks every bot on that team out" },
   "thread.undo": { risk: "approval", why: "Can reverse a permission or sharing change" },
