@@ -249,6 +249,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
       answer = await send(to, route.name, input, timeoutMs);
     } catch (error) {
       if (error instanceof DeviceLinkError) throw error;
+      gate.doubt(to.address);
       throw new DeviceLinkError(504, noAnswerFrom(to));
     }
     if (answer.status === NOT_THE_RECIPIENT) {
