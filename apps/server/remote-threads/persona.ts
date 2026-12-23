@@ -18,6 +18,13 @@ const SKILLS_MAX_CHARS = 16_000;
 export const hostedBot = z.object({ ownerDeviceId: z.string().min(1), botId: z.string().min(1) });
 export type HostedBot = z.infer<typeof hostedBot>;
 
+export const botApps = z.object({ composio: z.boolean().optional(), connectorTools: z.custom<BotRecord["connectorTools"]>().optional(), connectorScopes: z.custom<BotRecord["connectorScopes"]>().optional() });
+export type BotApps = z.infer<typeof botApps>;
+export const remoteScope = z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() });
+export const botLimits = z.object({ apps: botApps, toolScope: remoteScope.optional() });
+export type BotLimits = z.infer<typeof botLimits>;
+export const appsOf = ({ composio, connectorTools, connectorScopes }: BotApps): BotApps => ({ composio, connectorTools, connectorScopes });
+
 const writeTrust = z.union([
   z.object({ from: z.literal("person") }),
   z.object({ from: z.literal("outside"), source: z.enum(["tool", "web", "other-bot"]), personSaid: z.array(z.string()).readonly().optional() }),
@@ -36,31 +43,46 @@ const readPersona = linkRoute("remote-persona-read",
   z.object({
     name: z.string(), persona: z.string(), soul: z.string(), memory: z.string(), skills: z.array(z.object({ name: z.string(), text: z.string() })),
     mcp: z.record(z.string(), z.object({ type: z.enum(["http", "sse"]), url: z.string(), headers: z.record(z.string(), z.string()) })),
-    apps: z.object({ composio: z.boolean().optional(), connectorTools: z.custom<BotRecord["connectorTools"]>().optional(), connectorScopes: z.custom<BotRecord["connectorScopes"]>().optional() }),
+    apps: botApps, toolScope: remoteScope.nullable().optional(),
   }));
 
-type ReadPersona = z.output<typeof readPersona.output>;
-type BotApps = Pick<BotRecord, "composio" | "connectorTools" | "connectorScopes">;
-export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; mcp: Record<string, RemoteMcpSpec>; apps: BotApps }
+export type PersonaRead = Promise<z.output<typeof readPersona.output>>;
+type ReadPersona = Omit<z.output<typeof readPersona.output>, "apps" | "toolScope">;
+export interface TurnPersona { name?: string; persona: string; soul: string; memory: string; skills: string; mcp: Record<string, RemoteMcpSpec> }
 
 export interface PersonasDeps {
   link: DeviceLink;
   store: Pick<Store, "ownBot">;
+  ownerNow(botId: string): string | undefined;
   movedOut: Pick<MovedOutEntries, "get">;
   skills: { listBotSkills(bot: BotRecord): Array<{ name: string; enabled: boolean }>; readBotSkillFile(bot: BotRecord, name: string): string | null };
   mcp(bot: BotRecord): Promise<Record<string, McpServerSpec>>;
+  drainQueue(): void;
 }
 
-const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", mcp: {}, apps: {} };
+export const UNKNOWN_LIMITS: BotLimits = { apps: { composio: false }, toolScope: { allow: ["native:*"] } };
+const PLAIN: TurnPersona = { persona: "You run one task another device sent here.", soul: "", memory: "", skills: "", mcp: {} };
 
 const statusOf = (result: Record<string, unknown>) => result.ok === true ? 200 : 400;
 const hostedTurn = (bot: Pick<BotRecord, "id" | "name">, trust: WriteTrust): MemoryTurn =>
   ({ scope: botScope(bot.id), shared: userScope(aboutOwner()), writer: { id: bot.id, name: bot.name }, trust, profileWrites: false });
 
-export function createPersonas({ link, store, movedOut, skills, mcp }: PersonasDeps, hosted: (threadId: string) => { bot?: HostedBot; plain?: boolean } | undefined) {
+const outOfReach = (error: unknown) => error instanceof DeviceLinkError && (error.status === 503 || error.status === 504);
+
+interface CarriedThread { bot?: HostedBot; plain?: boolean; kept?: true; learn(limits: Partial<BotLimits>): void }
+
+export function createPersonas({ link, store, ownerNow, movedOut, skills, mcp, drainQueue }: PersonasDeps, hosted: (threadId: string) => CarriedThread | undefined) {
   const deviceName = (id: string) => link.devices().find((device) => device.id === id)?.name ?? id;
   const away = (id: string) => whyNotOnline(link.devices().find((device) => device.id === id) ?? { name: id }).replace(/\.$/, "");
+  const ownerOf = (bot: HostedBot) => ownerNow(bot.botId) ?? bot.ownerDeviceId;
   const thisTurn = new Map<string, TurnPersona>();
+  const reading = new Set<string>();
+  const readAhead = new Map<string, PersonaRead>();
+
+  function livesElsewhere(threadId: string): HostedBot | undefined {
+    const record = hosted(threadId);
+    return record?.plain ? undefined : record?.bot;
+  }
 
   function ownBot(botId: string): BotRecord {
     const bot = store.ownBot(botId);
@@ -96,13 +118,13 @@ export function createPersonas({ link, store, movedOut, skills, mcp }: PersonasD
     return {
       name: bot.name, persona: botPersona(bot), soul: bot.soul ?? "", memory: bot.memoryEnabled === false ? "" : memoryProjection(hostedTurn(bot, { from: "person" }), { tools: true }), skills: enabled,
       mcp: Object.fromEntries(Object.entries(await mcp(bot)).filter((entry): entry is [string, RemoteMcpSpec] => "url" in entry[1])),
-      apps: { composio: bot.composio, connectorTools: bot.connectorTools, connectorScopes: bot.connectorScopes },
+      apps: appsOf(bot), toolScope: bot.toolScope ?? null,
     };
   });
 
-  function shown(owner: string, { name, persona, soul, memory, skills: enabled, mcp, apps }: ReadPersona): TurnPersona {
+  function shown(owner: string, { name, persona, soul, memory, skills: enabled, mcp }: ReadPersona): TurnPersona {
     return {
-      name, mcp, apps,
+      name, mcp,
       persona: `${persona} This thread runs on this device for you; you live on ${owner}.`,
       soul,
       memory: memory ? `${memory}\n\nYour memory lives on ${owner}: when it is offline, memory_update reports a fact as not saved, so put it in your result instead.` : "",
@@ -111,27 +133,66 @@ export function createPersonas({ link, store, movedOut, skills, mcp }: PersonasD
   }
 
   const unreadable = (ownerId: string, error: DeviceLinkError) => {
-    const why = error.status === 504 || error.status === 503 ? away(ownerId) : `${deviceName(ownerId)} refused it: ${error.message.replace(/\.$/, "")}`;
+    const why = outOfReach(error) ? away(ownerId) : `${deviceName(ownerId)} refused it: ${error.message.replace(/\.$/, "")}`;
     return Object.assign(new Error(`the bot's instructions and memory can't be read: ${why}`), { status: 409 });
   };
+
+  const readNow = (bot: HostedBot): PersonaRead => link.call(ownerOf(bot), readPersona, { botId: bot.botId });
+
+  async function tryRead(bot: HostedBot): Promise<{ personaRead: PersonaRead; tryLater: boolean }> {
+    const personaRead = readNow(bot);
+    return { personaRead, tryLater: await personaRead.then(() => false, outOfReach) };
+  }
+
+  async function readToOpen(threadId: string) {
+    const bot = livesElsewhere(threadId);
+    return bot && tryRead(bot);
+  }
+
+  async function readForQueue(threadId: string, bot: HostedBot): Promise<void> {
+    reading.add(threadId);
+    const { personaRead, tryLater } = await tryRead(bot);
+    reading.delete(threadId);
+    if (tryLater) return;
+    readAhead.set(threadId, personaRead);
+    drainQueue();
+    readAhead.delete(threadId);
+  }
+
+  function queueWaitsForRead(threadId: string): boolean {
+    const bot = livesElsewhere(threadId);
+    if (!bot || readAhead.has(threadId)) return false;
+    if (!reading.has(threadId)) void readForQueue(threadId, bot);
+    return true;
+  }
+
+  function ownerOffline(threadId: string): boolean {
+    const bot = livesElsewhere(threadId), owner = bot && ownerOf(bot);
+    return link.devices().some((device) => device.id === owner && !device.online);
+  }
+
+  const outlivedItsBot = (record: CarriedThread, error: DeviceLinkError) => record.kept && error.status === 404;
 
   function assertOwnerOnline(threadId: string): void {
     const record = hosted(threadId);
     if (!record?.bot || record.plain) return;
-    const device = onlineDevice(link, record.bot.ownerDeviceId);
-    if (device instanceof DeviceLinkError) throw unreadable(record.bot.ownerDeviceId, device);
+    const owner = ownerOf(record.bot), device = onlineDevice(link, owner);
+    if (device instanceof DeviceLinkError && !outlivedItsBot(record, device)) throw unreadable(owner, device);
   }
 
-  async function read(threadId: string): Promise<void> {
+  async function read(threadId: string, ahead?: PersonaRead): Promise<void> {
     const record = hosted(threadId);
     if (!record?.bot || record.plain) return;
-    const { bot } = record;
-    const owner = deviceName(bot.ownerDeviceId);
+    const owner = ownerOf(record.bot);
     try {
-      thisTurn.set(threadId, shown(owner, await link.call(bot.ownerDeviceId, readPersona, { botId: bot.botId })));
+      const { apps, toolScope, ...persona } = await (ahead ?? readNow(record.bot));
+      thisTurn.set(threadId, shown(deviceName(owner), persona));
+      record.learn({ apps, ...(toolScope === undefined ? {} : { toolScope: toolScope ?? undefined }) });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
-      throw unreadable(bot.ownerDeviceId, error);
+      if (!outlivedItsBot(record, error)) throw unreadable(owner, error);
+      thisTurn.delete(threadId);
+      record.learn(UNKNOWN_LIMITS);
     }
   }
 
@@ -147,22 +208,22 @@ export function createPersonas({ link, store, movedOut, skills, mcp }: PersonasD
       const recall = method === "GET" && path === "/api/internal/memory/recall";
       if (!record?.bot || !(recall || (method === "POST" && path === "/api/internal/memory"))) return PASS;
       if (record.plain) return json(res, 400, { error: "A plain thread keeps no memory. Put this in your result instead." });
-      const owner = deviceName(record.bot.ownerDeviceId);
+      const ownerId = ownerOf(record.bot), owner = deviceName(ownerId);
       try {
         if (recall) {
           const limit = url.searchParams.get("limit");
           const ask = { ...Object.fromEntries((["query", "path", "within"] as const).flatMap((key) => url.searchParams.get(key) ? [[key, url.searchParams.get(key)!]] : [])), ...(limit ? { limit: Number(limit) } : {}) };
-          const found = await link.call(record.bot.ownerDeviceId, recallForPersona, { botId: record.bot.botId, ask });
+          const found = await link.call(ownerId, recallForPersona, { botId: record.bot.botId, ask });
           return json(res, found.isError ? 400 : 200, found.isError ? { error: found.text } : { text: found.text });
         }
-        const result = await link.call(record.bot.ownerDeviceId, saveForPersona, { botId: record.bot.botId, body: await scope.readBody(), trust: scope.trust() });
+        const result = await link.call(ownerId, saveForPersona, { botId: record.bot.botId, body: await scope.readBody(), trust: scope.trust() });
         return json(res, statusOf(result), result);
       } catch (error) {
         if (!(error instanceof DeviceLinkError)) throw error;
-        const why = error.status === 504 || error.status === 503 ? `your memory lives on ${owner}, and ${away(record.bot.ownerDeviceId)}` : `${owner} refused it: ${error.message}`;
+        const why = outOfReach(error) ? `your memory lives on ${owner}, and ${away(ownerId)}` : `${owner} refused it: ${error.message}`;
         return json(res, 502, { error: `Not done: ${why.replace(/\.$/, "")}. Put this in your result instead.` });
       }
     };
 
-  return { assertOwnerOnline, read, of, memoryRoutes };
+  return { readToOpen, queueWaitsForRead, readAhead: (threadId: string) => readAhead.get(threadId), ownerOffline, assertOwnerOnline, read, of, memoryRoutes };
 }

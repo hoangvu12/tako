@@ -983,7 +983,7 @@ describe.each<Provider>(["openai-compat", "grok", "minimax"])("%s structured too
     expect(started?.itemId).toEqual(expect.any(String));
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "item.completed", itemType: "tool", itemId: started?.itemId, ok: true }));
     expect(f.recorder.events.at(-1)).toMatchObject({ type: "turn.completed", ok: true });
-    expect(f.instance.adapter.capabilities).toMatchObject({ agentsMcp: true, composioMcp: true, customMcp: true });
+    expect(f.instance.adapter.capabilities).toMatchObject({ agentsMcp: true, appsMcp: true, customMcp: true });
   });
 
   it("preserves ordinary transcript chat and leaves textual tool imitations as text", async () => {
@@ -1817,7 +1817,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" },
     browser: catalog(syntheticToolNames("agent_browser", 32)),
     agents: catalog(syntheticToolNames("agent", agents)),
-    composio: catalog(syntheticToolNames("router", 7)),
+    apps: catalog(syntheticToolNames("router", 7)),
     data: catalog(syntheticToolNames("table", 5)),
     ...more,
   });
@@ -1840,7 +1840,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 14)) }) });
+      await f.start({ integrations: integrations(51, { apps: catalog(syntheticToolNames("router", 14)) }) });
       expect(await f.completed()).toMatchObject({ ok: true });
     } finally { console.warn = warn; }
     const names = f.requests[0].tools!.map((tool) => tool.function.name);

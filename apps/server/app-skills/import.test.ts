@@ -103,7 +103,7 @@ it("a skill from a folder in a bot's workspace follows that folder", async () =>
   const path = "workspaces/quill/skills/minutes", folder = join(DATA_DIR, path);
   mkdirSync(folder, { recursive: true });
   try {
-    addAppSkill({ text: { skillMd: skillMd("minutes"), files: [] }, source: "folder", from: "Quill", origin: { device: aloneLink.id, app: "folder", path } });
+    addAppSkill({ text: { skillMd: skillMd("minutes"), files: [] }, source: "folder", nameSuffix: "Quill", origin: { device: aloneLink.id, app: "folder", path } });
     writeFileSync(join(folder, "SKILL.md"), skillMd("minutes", "Writes better minutes."));
     expect(await updates()).toEqual({ minutes: { app: "folder", changedHere: false } });
     await imports().update(appSkill("minutes")!.id);

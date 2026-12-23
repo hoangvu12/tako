@@ -85,18 +85,6 @@ describe("the fixture's Live call environment", () => {
   });
 });
 
-describe("the fixture's Composio stand-in", () => {
-  it("passes a loopback Composio with its project key, and never the key without it", () => {
-    expect(childEnv({ DUSK_COMPOSIO_API: " http://127.0.0.1:4400 ", COMPOSIO_API_KEY: "ak_fake" }))
-      .toMatchObject({ DUSK_COMPOSIO_API: "http://127.0.0.1:4400", COMPOSIO_API_KEY: "ak_fake" });
-    for (const url of ["https://backend.composio.dev/api/v3.1", "http://localhost:4400", "http://127.0.0.1:4400/api", ""]) {
-      const env = childEnv({ DUSK_COMPOSIO_API: url, COMPOSIO_API_KEY: "ak_real" });
-      expect(env, url).not.toHaveProperty("DUSK_COMPOSIO_API");
-      expect(env, url).not.toHaveProperty("COMPOSIO_API_KEY");
-    }
-  });
-});
-
 describe("the fixture's treg stand-in", () => {
   it("passes only a loopback treg stub through", () => {
     expect(childEnv({ DUSK_TREG_URL: " http://127.0.0.1:4300 " })).toMatchObject({ DUSK_TREG_URL: "http://127.0.0.1:4300" });

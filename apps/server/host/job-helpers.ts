@@ -2,7 +2,7 @@ import type { Coordinator } from "../coordinator.ts";
 import { createHelperWorktree } from "../helper-worktree.ts";
 import type { ThreadResult } from "./result-wakes.ts";
 
-export type OpenedThread = { state: "running" } | { state: "queued"; position: number } | { state: "failed"; error: string };
+export type OpenedThread = { state: "running" } | { state: "queued"; position?: number } | { state: "failed"; error: string };
 
 export interface JobHelpersDeps {
   coordinator: Pick<Coordinator, "node" | "waitForHelper" | "helperNotStarted" | "helperResult" | "worksIn">;

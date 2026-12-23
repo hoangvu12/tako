@@ -28,7 +28,7 @@ try {
   });
 
   ui = await mountPreview(fixture, {
-    entry: "/src/testing/bot-settings.tsx", route: "/__bot-settings.html", title: "Isolated Bot Settings",
+    entry: "/apps/web/src/testing/bot-settings.tsx", route: "/__bot-settings.html", title: "Isolated Bot Settings",
     extraRoutes: [{
       // An outside edit of a bot's standing instructions, inside the fixture home only.
       path: /^\/__fixture\/drift\/([\w-]+)$/, method: "POST",

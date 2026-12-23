@@ -1,9 +1,8 @@
 import { z } from "zod";
 
-import { switchSet, withSwitch, type SkillSwitches } from "../../../packages/shared/app-skills.ts";
+import { switchIsOn, withSwitch, type SkillSwitches } from "../../../packages/shared/app-skills.ts";
 import { appSkills, appSkillWire, carriedSkill, carriedSkillSchema, takeInSkill } from "../app-skills/list.ts";
-import { ACCOUNT_ID } from "../connector-account-pick.ts";
-import { readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
+import { ACCOUNT_ID, readAccountChoices, replaceBotAccounts } from "../connector-account-choice.ts";
 import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
@@ -45,7 +44,6 @@ export const parcelSchema = z.object({
   heldTurns: z.array(z.unknown()),
   heldTurnsLeft: z.array(z.string()),
   ledger: z.unknown(),
-  /** The ones on for it, each with its text. */
   skills: z.array(carriedSkillSchema),
   skillClocks: z.record(z.string(), z.unknown()),
   memory: memoryRowsSchema,
@@ -93,25 +91,24 @@ export function createParcels(deps: ParcelDeps) {
         heldTurns: held.filter((turn) => ready.has(turn.engine)),
         heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),
-        skills: appSkills().filter((skill) => switchSet(bot, appSkillWire(skill))).map(carriedSkill),
+        skills: appSkills().filter((skill) => switchIsOn(bot, appSkillWire(skill))).map(carriedSkill),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
       });
     },
-    /** On for this bot, beside the skills it has. */
-    takeInSkills(botId: string, skills: Parcel["skills"]): void {
+    addSkillsSwitchedOn(botId: string, skills: Parcel["skills"]): void {
       const bot = deps.store.ownBot(botId)!;
       const switches = skills.reduce((now: SkillSwitches, carried) => {
         const skill = takeInSkill(carried, bot.name);
-        return "error" in skill || switchSet(now, skill) ? now : withSwitch(now, skill, true);
+        return "error" in skill || switchIsOn(now, skill) ? now : withSwitch(now, skill, true);
       }, { skillsOn: bot.skillsOn, skillsOff: bot.skillsOff });
       deps.store.patchBot(botId, switches);
     },
     unpack(botId: string, raw: string): Parcel {
       const parcel = parcelSchema.parse(JSON.parse(raw));
       deps.store.patchBot(botId, { ...inParcel(parcel.fields), skillsOn: [] });
-      this.takeInSkills(botId, parcel.skills);
+      this.addSkillsSwitchedOn(botId, parcel.skills);
       replaceBotAccounts(botId, parcel.accounts, deps.dataDir);
       deps.threadComputers().keep(botId, parcel.threadComputers);
       deps.spend.keepCarriedCap("bot", botId, parcel.cap, deps.deviceId);

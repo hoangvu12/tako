@@ -39,7 +39,7 @@ export interface AwayJobsDeps {
   coordinator: Coordinator;
   lines: JobLines;
   jobs: Pick<BotJobs, "admit" | "take" | "stop">;
-  files: Pick<JobFiles, "bring" | "copyToBot">;
+  files: Pick<JobFiles, "bring" | "bringAll" | "copyToBot">;
   withheld(job: HandoffView): string | undefined;
   store: Pick<Store, "bot" | "ownBot">;
   outside(threadId: string): boolean;
@@ -135,14 +135,14 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     if (!target || target.hidden) throw new DeviceLinkError(404, `That bot is no longer on ${link.name}.`);
     const refused = reachRefusal({ id: from.botId, name, peers, visibility }, target);
     if (refused) throw new DeviceLinkError(403, refused);
-    await files.bring(caller.id, job.files);
+    await files.bringAll(caller.id, job.files);
     if (person) deps.actsFor(id, person);
     deps.jobs.admit(botId, { botId: from.botId, name }, outside, { ...job, id, from: { ...from, device: caller.id }, ...(outputSchema ? { outputSchema: outputSchema as OutputSchema } : {}) });
     return stateHere(id);
   });
   link.handle(jobStateOf, async ({ id }, caller) => (given(id, caller), stateHere(id)));
   link.handle(jobChange, async ({ id, change: sent }, caller) => {
-    await files.bring(caller.id, sent.files);
+    await files.bringAll(caller.id, sent.files);
     const taken = await deps.jobs.take(given(id, caller), sent) !== "ended";
     return { taken, ...stateHere(id) };
   });

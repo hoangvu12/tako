@@ -133,7 +133,7 @@ describe("scopes", () => {
     for (const [method, path] of [
       ["GET", "/api/bots/bot-1/connector-cards/card-1/authorize"],
       ["POST", "/api/bots/bot-1/connector-cards/card-1/authorize/extra"],
-      ["POST", "/api/connectors/gmail/authorize"],
+      ["POST", "/api/connectors/apps/gmail/sign-in"],
     ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("admin");
   });
 
@@ -194,7 +194,7 @@ describe("scopes", () => {
       ["PATCH", "/api/bots/x/model"], ["POST", "/api/teams/import"], ["GET", "/api/teams/scout"],
       ["POST", "/api/team-library/github"], ["GET", "/api/setup-import/grok"],
       ["GET", "/api/bots/x/library"], ["POST", "/api/bots/x/library/facts"], ["PUT", "/api/section-context"], ["GET", "/api/threads/t/events"],
-      ["GET", "/api/mcp/servers"], ["POST", "/api/mcp/servers"], ["GET", "/api/bots/x/mcp-servers"], ["POST", "/api/connectors/slack/authorize"],
+      ["GET", "/api/mcp/servers"], ["POST", "/api/mcp/servers"], ["GET", "/api/bots/x/mcp-servers"], ["POST", "/api/connectors/apps/slack/sign-in"],
       ["PUT", "/api/config"], ["POST", "/api/auth/pairing"], ["GET", "/api/auth/sessions"], ["DELETE", "/api/auth/sessions/abc"],
       ["POST", "/api/live/session"], ["POST", "/api/live/call/end"], ["GET", "/api/live/call"], ["PATCH", "/api/live/settings"],
       ["POST", "/api/live/device-revoked"],

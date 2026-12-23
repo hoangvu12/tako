@@ -4,6 +4,7 @@
 // letter key always picks a job the person could read. Without anything to go on the fixed answers (initial-greeting.ts)
 // show; when no one can write them, the card keeps what it shows.
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
+import { toolkitName } from "./activity.ts";
 import type { AppConfig } from "./config.ts";
 import type { ProviderAdapter } from "./contracts.ts";
 import { hasSetupChoices, setupChoices } from "./initial-greeting.ts";
@@ -95,9 +96,6 @@ export function setupSuggestionPrompt(facts: SuggestionFacts): string {
     `Reply with only a JSON array of 5 short strings (3 to 5 words each) written in ${language}, on one line. Do not wrap it in \`\`\` marks: start with [ and end with ].`,
   ].join("\n") + "\n";
 }
-
-const appLabel = (slug: string) => ({ googlecalendar: "Google Calendar", googlesheets: "Google Sheets", github: "GitHub", hubspot: "HubSpot" } as Record<string, string>)[slug]
-  ?? slug.split(/[-_]+/).map((part) => part ? part[0]!.toUpperCase() + part.slice(1) : part).join(" ");
 
 const COUNT = 5;
 const MIN_COUNT = 3;
@@ -379,7 +377,7 @@ export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecor
   };
 }
 
-type EngineCapabilities = Partial<Pick<ProviderAdapter["capabilities"], "agentsMcp" | "browserMcp" | "composioMcp">>;
+type EngineCapabilities = Partial<Pick<ProviderAdapter["capabilities"], "agentsMcp" | "browserMcp" | "appsMcp">>;
 
 /** The server's side of the card's writer, read as each bot is made. */
 export interface SetupSuggestionsHost extends Pick<SetupSuggestionsDeps, "writer" | "log"> {
@@ -392,8 +390,7 @@ export interface SetupSuggestionsHost extends Pick<SetupSuggestionsDeps, "writer
   engine(bot: BotRecord): EngineCapabilities | undefined;
   /** The built-in browser is on here. */
   browserOn(): boolean;
-  /** The connected-apps broker: set up or not, the connection it uses, and what is connected. */
-  apps: { configured(): boolean; mode(): string; connected(): Promise<Record<string, { connected: boolean }>> };
+  apps: { available(): boolean; connected(): Promise<string[]> };
 }
 
 const APPS_FRESH_MS = 10 * 60_000;
@@ -401,16 +398,14 @@ const APPS_FRESH_MS = 10 * 60_000;
 /** createSetupSuggestions on this server's settings, people and connected apps. The apps are read at most every ten
  * minutes, and a card waits for a read on its way for at most 700 ms. */
 export function setupSuggestionsFor(host: SetupSuggestionsHost) {
-  let read: { key: string; at: number; slugs: string[] } | null = null;
+  let read: { at: number; slugs: string[] } | null = null;
   let reading: Promise<string[]> | null = null;
   const slugs = (): { known: string[] } | { known: string[]; later: Promise<string[]> } => {
-    const key = host.apps.mode();
-    if (read && read.key === key && Date.now() - read.at < APPS_FRESH_MS) return { known: read.slugs };
+    if (read && Date.now() - read.at < APPS_FRESH_MS) return { known: read.slugs };
     reading ??= host.apps.connected()
-      .then((services) => {
-        const found = Object.entries(services).filter(([, state]) => state.connected).map(([slug]) => slug).sort();
-        read = { key, at: Date.now(), slugs: found };
-        return found;
+      .then((apps) => {
+        read = { at: Date.now(), slugs: apps.toSorted() };
+        return read.slugs;
       })
       .catch(() => [] as string[])
       .finally(() => { reading = null; });
@@ -424,9 +419,9 @@ export function setupSuggestionsFor(host: SetupSuggestionsHost) {
     facts: (bot) => suggestionBasis(bot, { bots: host.store.bots, shared: host.shared(), aboutMe: host.config().profile?.aboutMe,
       languageCode: host.languageCode(), canBrowse: host.engine(bot)?.browserMcp === true && host.browserOn() && bot.browser !== false }),
     apps: (bot) => {
-      if (!host.engine(bot)?.composioMcp || bot.composio === false || !host.apps.configured()) return null;
+      if (!host.engine(bot)?.appsMcp || bot.composio === false || !host.apps.available()) return null;
       const allowed = bot.connectorTools ? new Set(Object.keys(bot.connectorTools)) : null;
-      const named = (found: readonly string[]) => found.filter((slug) => !allowed || allowed.has(slug)).map((slug) => appLabel(slug));
+      const named = (found: readonly string[]) => found.filter((slug) => !allowed || allowed.has(slug)).map((slug) => toolkitName(slug));
       const now = slugs();
       return "later" in now ? { known: [], later: now.later.then(named) } : { known: named(now.known) };
     },

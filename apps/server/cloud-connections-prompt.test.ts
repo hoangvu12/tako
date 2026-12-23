@@ -11,13 +11,12 @@ const SERVERS = {
   off: { type: "http", url: "https://mcp.off.example/mcp", headers: {}, enabled: false },
 };
 
-function sources(auth: Record<string, McpAuthState> = {}, connected: Record<string, boolean> = {}): ConnectionPromptSources & { reads: string[][] } {
-  const reads: string[][] = [];
+function sources(auth: Record<string, McpAuthState> = {}, connected: Record<string, boolean> = {}): ConnectionPromptSources & { reads: number } {
   return {
-    reads,
+    reads: 0,
     mcpServers: () => SERVERS,
     mcpAuth: (name) => auth[name] ?? "none",
-    composioConnected: async (slugs) => { reads.push(slugs); return Object.fromEntries(slugs.map((slug) => [slug, connected[slug] === true])); },
+    async connectedApps() { this.reads++; return Object.keys(connected).filter((app) => connected[app]); },
   };
 }
 
@@ -53,13 +52,13 @@ describe("what a bot is told about connections that are not working right now", 
     expect(await prompt(bot)).toContain(" Assigned to this bot but not connected right now: Gmail.");
     connected.gmail = true;
     expect(await prompt(bot)).toBe("");
-    expect(source.reads).toEqual([["gmail", "slack"], ["gmail"]]);
+    expect(source.reads).toBe(2);
     expect(await prompt({ ...bot, composio: false })).not.toContain("Gmail");
   });
 
   it("a connected-apps read that failed is not tried again on every turn", async () => {
     let asked = 0;
-    const prompt = createConnectionPrompt({ ...sources(), composioConnected: async () => { asked++; throw new Error("The connected-apps service is unavailable."); } });
+    const prompt = createConnectionPrompt({ ...sources(), connectedApps: async () => { asked++; throw new Error("The connected-apps service is unavailable."); } });
     const bot = { id: "kiwi", mcpServers: [], connectorTools: { gmail: { tools: "*" as const } } };
     expect(await prompt(bot)).toBe("");
     expect(await prompt(bot)).toBe("");

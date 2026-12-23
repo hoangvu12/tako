@@ -84,8 +84,6 @@ export function unused(bot: BotRecord, greetingOnly: (threadId: string, name: st
     && !automated(bot.id) && !remembers(bot.id);
 }
 
-/** `move`: a move's comparison, with what only a move carries. `bot`: a move of that one bot into a team: the bot and
- * its routines, never anything of the person's own. */
 export function cloudSendSummary(sources: CloudSendSources, { move = false, bot: only }: { move?: boolean; bot?: string } = {}): CloudSendSummary {
   const items: CloudSendItem[] = [];
   const carried = new Set<string>();

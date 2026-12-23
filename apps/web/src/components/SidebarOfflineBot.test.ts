@@ -13,6 +13,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 import { BotListItem, botRowProps } from "./Sidebar";
+import { SidebarBotTile } from "./SidebarTiles";
 
 const scout: Bot = {
   id: "scout", threadId: "thread-scout", name: "Scout", title: "", description: "", notifications: true, color: "green", unread: false,
@@ -24,9 +25,13 @@ const device = { id: "laptop-c", name: "laptop-c" };
 const preview = (text: string) => `>${text}<`;
 
 function rowAfter(...frames: Array<Partial<Bot>>): string {
+  return drawnAfter(BotListItem, frames);
+}
+
+function drawnAfter(face: typeof BotListItem | typeof SidebarBotTile, frames: Array<Partial<Bot>>): string {
   const state = frames.reduce<AppState>((current, frame) => reducer(current, { type: "botPatched", bot: { ...scout, ...frame } as Bot }), { ...initialState, bots: [scout] });
   const shown = state.bots.find((bot) => bot.id === scout.id)!;
-  return renderToStaticMarkup(createElement(BotListItem, botRowProps(state, vi.fn(), shown, { density: "comfortable", query: "", onMenu: vi.fn() })));
+  return renderToStaticMarkup(createElement(face, botRowProps(state, vi.fn(), shown, { density: "comfortable", query: "", onMenu: vi.fn() })));
 }
 
 describe("a bot on another Device", () => {
@@ -41,5 +46,12 @@ describe("a bot on another Device", () => {
     const row = rowAfter({ deviceOffline: true }, { deviceOffline: false });
     expect(row).toContain(preview("Repos checked."));
     expect(row).not.toContain("offline-mark");
+  });
+
+  it("is marked offline as a pinned tile too, until its Device is back", () => {
+    const away = drawnAfter(SidebarBotTile, [{ device, deviceOffline: true }]);
+    expect(away).toContain('data-testid="offline-mark"');
+    expect(away).toContain('aria-label="Scout · laptop-c is offline"');
+    expect(drawnAfter(SidebarBotTile, [{ device, deviceOffline: true }, { device, deviceOffline: false }])).not.toContain("offline");
   });
 });

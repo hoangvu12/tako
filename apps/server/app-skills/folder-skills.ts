@@ -24,7 +24,7 @@ export function takeInFolderSkills(machine: SetupMachine, device: string, bots: 
       if (ever.some((skill) => skill.origin?.app === "folder" && skill.origin.path === path)) continue;
       const found = readFolderSkill(machine, path);
       if (!found || ever.some((skill) => skill.name.startsWith(found.name) && skill.revision === revisionOf(found.original.text))) continue;
-      addAppSkill({ text: found.original.text, source: "workspace folder", from: bot.name, origin: { device, app: "folder", path } });
+      addAppSkill({ text: found.original.text, source: "workspace folder", nameSuffix: bot.name, origin: { device, app: "folder", path } });
     }
   }
 }

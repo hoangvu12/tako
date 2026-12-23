@@ -32,6 +32,7 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   if (/^mcp-oauth\.json(?:\.key)?(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Pasted app tokens and native sign-ins, and their key, stay with the installation that connected them.
   if (/^(?:app-tokens\.json\.enc|app-tokens-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
+  if (/^(?:app-accounts\.json\.enc|app-accounts-seen\.json)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Saved website logins and their key never leave the computer they were saved on, nor does the key sealing webhook secrets.
   if (/^(?:logins\.json\.enc|logins-key|webhook-key)(?:$|\.\d+\.[0-9a-f-]+\.tmp$)/.test(path)) return true;
   // Secrets saved to the Vault from a bot's card stay sealed on the computer they were saved on (their key is not in this folder either).
@@ -72,7 +73,6 @@ export function liveDataEnginePath(path: string): boolean {
   return /^bots\/[^/]+\/(?:data\.duckdb(?:\.wal)?$|data-tmp(?:\/|$))/.test(path);
 }
 
-/** Read the link text, never follow it. It points into the app's skills, which the backup carries. */
 export function managedTaskSkillLink(source: string, path: string, roots: string[]): boolean {
   if (!/^task-workspaces\/[^/]+\/[^/]+\/\.(?:claude|agents|grok)\/skills\/[^/]+$/.test(path)) return false;
   let target: string;

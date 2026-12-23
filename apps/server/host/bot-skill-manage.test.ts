@@ -55,9 +55,8 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-interface Turn extends Partial<ControlTurn> { /** After a `git pull`, which only the person's own folders are read from. */ pulled?: boolean; said?: string[] }
+interface Turn extends Partial<ControlTurn> { pulled?: boolean; said?: string[] }
 
-/** The tool over these bots, one conversation long: each `ask` is a turn, a new message of the person's unless `sameMessage`. */
 function conversation(botsHere: BotRecord[], { link = linkedDevices("Laptop")[0]!, elsewhere = [] as (RosterMember & { owner: string; device: string })[] } = {}) {
   const lines: SkillsChange[] = [];
   let message = 0, turn: Turn = {};
@@ -66,7 +65,7 @@ function conversation(botsHere: BotRecord[], { link = linkedDevices("Laptop")[0]
     everyBot: async () => ({ members: [...botsHere.map((bot) => ({ ...bot, owner: link.id, device: link.name })), ...elsewhere] }),
     ownerControl: (_bot, _thread, writes) => ownerControlRefusal({ ...OWNER_TURN, ...turn, readOutside: Boolean(turn.readOutside || (turn.pulled && writes !== "own folders")), writesInstructions: Boolean(writes) }),
     imports: createSkillImport({ link: aloneLink, machine: () => ({ ...thisMachine(), home, env: {} }) }),
-    skills, request: () => String(message), personsWords: () => turn.said ?? [], tell: (_bot, _thread, change) => { lines.push(change); },
+    skills, requestMessageId: () => String(message), personsWords: () => turn.said ?? [], tell: (_bot, _thread, change) => { lines.push(change); },
   });
   async function ask(sender: RosterMember, body: Record<string, unknown>, now: Turn & { sameMessage?: true } = {}) {
     turn = now;
@@ -109,7 +108,7 @@ describe("manage_bot_skills: which turns and bots", () => {
     expect(skillTarget([myChief, theirs], myChief, theirs.id)).toMatchObject({ ok: false, status: 403 });
 
     const narrow = newBot({ name: "Narrow", peers: [] });
-    expect(skillTarget([narrow, writer], narrow, writer.id)).toMatchObject({ ok: false, status: 403 });
+    expect(skillTarget([narrow, writer], narrow, writer.id)).toMatchObject({ ok: false, status: 403, error: expect.stringContaining("is not one of the bots Narrow is set to talk to, so nothing was changed") });
   });
 
   it("changes nothing on a turn the owner did not start", async () => {

@@ -23,7 +23,6 @@ export interface ReadScopeInput {
   threadId: string;
   /** The turn runs in the bot box, which hides the data folder: uploads reach it through the conversation's folder. */
   boxed: boolean;
-  /** More folders the turn reads: lent read-only skills. */
   extraReadable?: readonly string[];
 }
 

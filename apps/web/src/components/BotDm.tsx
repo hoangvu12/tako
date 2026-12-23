@@ -12,7 +12,7 @@ import { isQuestionCard } from "@/lib/question-card";
 import { taskTitles } from "@/lib/task-titles";
 import { localDay } from "@/lib/transcript-derivations";
 import { useStore, type Bot, type Message } from "@/state/store";
-import { ASK_CARD_RING, ASK_SECONDARY_BUTTON } from "./AskCard";
+import { ASK_SECONDARY_BUTTON } from "./AskCard";
 import { AttachmentGallery, collectMessageFiles, splitMessageAttachments } from "./AttachmentGallery";
 import { BotAvatar } from "./Avatar";
 import { needsStamp, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_USER_BUBBLE } from "./chat-bubble";
@@ -21,7 +21,8 @@ import { DaySeparator } from "./DaySeparator";
 import { DocumentCard } from "./documents/DocumentCard";
 import { EventRow, LINE_ACTION } from "./EventRow";
 import { OnBotDevice } from "./OnBotDevice";
-import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "./PendingApproval";
+import { openApproval } from "./PendingApproval";
+import { OpenApproval } from "./OpenApproval";
 import { QuestionCard } from "./QuestionCard";
 import { useDmRows } from "./use-dm-rows";
 
@@ -95,13 +96,9 @@ function OpenCard({ row, asker }: { row: DmRow; asker: Bot | undefined }) {
   const { message, threadId } = row;
   const card = message.card;
   if (!card) return null;
-  const approval = isQuestionCard(card) ? undefined : pendingApprovals([message])[0];
-  const open = approval
-    ? <div className={cn("w-full rounded-[24px]", ASK_CARD_RING)}>
-        <PendingApprovalPanel pending={approval} count={1} index={0} botName={asker?.name ?? ""} asker={asker} askerNamedAbove
-          actions={<PendingApprovalActions part="primary" tag="dm" pending={approval} threadId={threadId} bot={asker} onCancelTurn={() => {}} />} />
-      </div>
-    : isQuestionCard(card) ? <div className="w-full"><QuestionCard threadId={threadId} asker={asker} message={message} /></div> : null;
+  const open = isQuestionCard(card)
+    ? <div className="w-full"><QuestionCard threadId={threadId} asker={asker} message={message} /></div>
+    : openApproval(message) ? <OpenApproval message={message} threadId={threadId} bot={asker} name={asker?.name ?? ""} askerNamedAbove tag="dm" /> : null;
   return open && asker ? <OnBotDevice of={asker}>{open}</OnBotDevice> : open;
 }
 

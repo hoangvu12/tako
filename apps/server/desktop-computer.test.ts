@@ -164,7 +164,7 @@ describe("this computer, only for the desktop app's own server", () => {
       .map((path) => relative(ROOT, path).split(sep).join("/"));
     expect(uses("desktopComputer.receive(")).toEqual(["apps/server/index.ts"]);
     const index = readFileSync(join(ROOT, "apps/server/index.ts"), "utf8");
-    const listener = index.slice(index.indexOf("utilityParentPort?.on(\"message\""), index.indexOf("const quickFallback"));
+    const listener = index.slice(index.indexOf("receiveDesktopMessages((event)"), index.indexOf("const quickFallback"));
     expect(listener).toContain("desktopComputer.receive(message)");
     expect(index.split("desktopComputer.receive(").length - 1).toBe(1);
     expect(uses("readCuaConnection(")).toEqual(["apps/server/local-computer.ts"]);

@@ -187,8 +187,8 @@ Check these user paths:
    With apps connected, switching one off writes the bot's `connectorScopes`
    with every other connected app still on.
 
-Not proven by this run: real connected apps and real signed-in sites need a
-Composio account and a signed-in browser, which the fixture does not have.
+Not proven by this run: real connected apps and real signed-in sites need
+accounts and a signed-in browser, which the fixture does not have.
 Their rows are covered by `apps/web/src/components/BotSettingsDialog.simple.test.ts` and
 `apps/web/src/lib/bot-app-access.test.ts`.
 

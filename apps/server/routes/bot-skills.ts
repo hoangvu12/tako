@@ -4,7 +4,7 @@ import type { AppSkillList } from "../../../packages/shared/app-skills.ts";
 import { parseSkillMd, scanSkillText } from "../../../packages/shared/skill-md.ts";
 import type { SkillImport } from "../app-skills/import.ts";
 import { addSkillsFromLink } from "../app-skills/from-link.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, clearWait, removeAppSkill, setEveryBot } from "../app-skills/list.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, markSkillRead, removeAppSkill, setEveryBot } from "../app-skills/list.ts";
 import { listStagedSkillWrites, type StagedSkillWrite } from "../app-skills/written.ts";
 import type { AppSkillsHost } from "../host/app-skills.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
@@ -15,7 +15,6 @@ export interface BotSkillsRouteDeps {
   store: Store;
   skills: AppSkillsHost;
   imports: SkillImport;
-  /** The person's devices have one list. */
   shared(): boolean;
   stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseRevision">;
 }
@@ -47,7 +46,7 @@ export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSk
         const fetched = await addSkillsFromLink(body.data.source);
         return "error" in fetched ? json(res, 422, fetched) : json(res, 201, { ...fetched, skills: fetched.skills.map(appSkillWire) });
       }
-      const added = addAppSkill({ text: { skillMd: body.data.text, files: [] }, source: "written:app", from: "2" });
+      const added = addAppSkill({ text: { skillMd: body.data.text, files: [] }, source: "written:app", nameSuffix: "2" });
       return "error" in added ? json(res, 422, added) : json(res, 201, { skills: [appSkillWire(added.skill)], errors: [] });
     }
     if (path === "/api/app-skills/import" && method === "GET") return json(res, 200, { skills: await imports.importable() });
@@ -77,7 +76,7 @@ export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSk
       if (method === "PATCH") {
         const body = appSkillPatchSchema.safeParse(await readBody(req));
         if (!body.success) return json(res, 400, { error: "send everyBot as true or false, or read as true" });
-        const changed = "read" in body.data ? clearWait(skill.id, "read") : setEveryBot(skill.id, body.data.everyBot);
+        const changed = "read" in body.data ? markSkillRead(skill.id) : setEveryBot(skill.id, body.data.everyBot);
         return "error" in changed ? json(res, 409, changed) : json(res, 200, { skill: appSkillWire(changed) });
       }
       if (method === "DELETE") {
@@ -99,7 +98,7 @@ export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSk
       const input = checked.data;
       const parsed = parseSkillMd(input.text);
       if ("error" in parsed || parsed.name !== input.name) return json(res, 400, { error: "Skill name does not match its contents" });
-      const installed = skills.addForBot(bot, { text: { skillMd: input.text, files: [] }, source: input.source, from: bot.name, read: input.enabled }, input.enabled);
+      const installed = skills.addForBot(bot, { text: { skillMd: input.text, files: [] }, source: input.source, nameSuffix: bot.name, trusted: input.enabled }, input.enabled);
       return "error" in installed ? json(res, 422, installed) : json(res, 201, { installed });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills$/);
@@ -129,7 +128,7 @@ export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSk
         return "error" in skill ? json(res, 409, skill) : json(res, 200, { skill });
       }
       if (method === "DELETE") {
-        const left = skills.takeFromBot(bot, name);
+        const left = skills.switchOffOrRemove(bot, name);
         return left ? json(res, 404, left) : json(res, 200, { ok: true });
       }
     }

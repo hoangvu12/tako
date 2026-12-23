@@ -39,10 +39,10 @@ export function skillRequestReferences(staged: { files: WrittenFile[]; reference
 
 const DID: Record<SkillsChange["did"], string> = { import: "Imported", add: "Added", update: "Updated", enable: "Switched on", disable: "Switched off", remove: "Removed" };
 
-/** The chat's line for a change made with manage_bot_skills. Its words here are for clients that do not know it yet. */
 export function skillsChangeCard(change: SkillsChange): OptionCardData {
   const { did, skills, bots } = change, whom = Array.isArray(bots) && bots.length ? ` for ${bots.join(", ")}` : "";
-  return { title: `${DID[did]} ${skills.length > 1 ? `${skills.length} skills` : `skill ${skills[0]}`}${whom}`, subtitle: skills.join(", "), options: [], answered: "allow", autoApplied: true, requestId: randomUUID(), tool: "manage_bot_skills", skillsChange: change };
+  const titleForOlderClients = `${DID[did]} ${skills.length > 1 ? `${skills.length} skills` : `skill ${skills[0]}`}${whom}`;
+  return { title: titleForOlderClients, subtitle: skills.join(", "), options: [], answered: "allow", autoApplied: true, requestId: randomUUID(), tool: "manage_bot_skills", skillsChange: change };
 }
 
 export function parseSkillManageReferences(value: unknown): WrittenFile[] | { error: string } {

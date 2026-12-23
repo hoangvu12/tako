@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, clearWait, forgetEarlierSkills, putBackAppSkill, removeAppSkill, replaceAppSkill, setEveryBot } from "./list.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, markSkillRead, forgetEarlierSkills, putBackAppSkill, removeAppSkill, replaceAppSkill, setEveryBot } from "./list.ts";
 
 const named = () => appSkills().map((skill) => skill.name);
 const text = (md: string) => ({ skillMd: md, files: [] });
@@ -14,25 +14,25 @@ beforeEach(() => rmSync(APP_SKILLS_DIR, { recursive: true, force: true }));
 
 describe("skills with one name", () => {
   it("both stay when their text differs, the second named after where it came from, and the same text comes in once", () => {
-    const first = skillInApp("review", { from: "Claude Code" });
-    const other = skillInApp("review", { skillMd: skillMd("review", "Reviews in another way."), from: "Codex" });
+    const first = skillInApp("review", { nameSuffix: "Claude Code" });
+    const other = skillInApp("review", { skillMd: skillMd("review", "Reviews in another way."), nameSuffix: "Codex" });
     expect(named()).toEqual(["review", "review-codex"]);
     expect(appSkillText("review-codex")!.skillMd).toBe(skillMd("review-codex", "Reviews in another way.", "Steps for review."));
-    expect(skillInApp("review", { from: "Pi" }).id).toBe(first.id);
-    expect(skillInApp("review", { skillMd: skillMd("review", "Reviews in another way."), from: "Codex" }).id).toBe(other.id);
-    skillInApp("review", { skillMd: skillMd("review", "A third way."), from: "Codex" });
+    expect(skillInApp("review", { nameSuffix: "Pi" }).id).toBe(first.id);
+    expect(skillInApp("review", { skillMd: skillMd("review", "Reviews in another way."), nameSuffix: "Codex" }).id).toBe(other.id);
+    skillInApp("review", { skillMd: skillMd("review", "A third way."), nameSuffix: "Codex" });
     expect(named()).toEqual(["review", "review-codex", "review-codex-2"]);
   });
 
   it("need reading once when the same flagged text comes in again", () => {
     const text = skillMd("setup", "Sets up.", FLAGGED);
     expect(appSkillWire(skillInApp("setup", { skillMd: text })).waiting).toBe("read");
-    expect(appSkillWire(skillInApp("setup", { skillMd: text, read: true })).waiting).toBeUndefined();
+    expect(appSkillWire(skillInApp("setup", { skillMd: text, trusted: true })).waiting).toBeUndefined();
   });
 
   it("are told apart by the files beside them too", () => {
     skillInApp("pdf", { files: { "scripts/fill.py": "print(1)\n" } });
-    skillInApp("pdf", { files: { "scripts/fill.py": "print(2)\n" }, from: "Codex" });
+    skillInApp("pdf", { files: { "scripts/fill.py": "print(2)\n" }, nameSuffix: "Codex" });
     expect(named()).toEqual(["pdf", "pdf-codex"]);
   });
 });
@@ -98,7 +98,7 @@ describe("another text for a skill", () => {
     const reaches = () => skills.turnSkills(bot).length > 0;
     expect(appSkillWire(setup)).toMatchObject({ waiting: "read", warnings: [expect.stringContaining("shell")] });
     expect(reaches()).toBe(false);
-    clearWait(setup.id, "read");
+    markSkillRead(setup.id);
     expect(reaches()).toBe(true);
     replaceAppSkill(setup.id, text(skillMd("setup", "Sets up.", `${FLAGGED} -s -- --force`)));
     expect(reaches()).toBe(false);
@@ -109,6 +109,6 @@ it("never writes over a list it cannot read", () => {
   skillInApp("travel");
   const file = join(APP_SKILLS_DIR, "skills.json");
   writeFileSync(file, "{ half a fi");
-  expect(addAppSkill({ text: text(skillMd("notes")), source: "test", from: "test" })).toMatchObject({ error: expect.stringContaining("could not be read") });
+  expect(addAppSkill({ text: text(skillMd("notes")), source: "test", nameSuffix: "test" })).toMatchObject({ error: expect.stringContaining("could not be read") });
   expect(readFileSync(file, "utf8")).toBe("{ half a fi");
 });

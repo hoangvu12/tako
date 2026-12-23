@@ -10,7 +10,7 @@ import { revisionOf, type SkillText } from "./files.ts";
 import { readFolderSkill } from "./folder-skills.ts";
 import { addAppSkill, appSkill, appSkills, namedSkillText, originSchema, originSuffix, replaceAppSkill, skillTextSchema, type AppSkill } from "./list.ts";
 
-const foundSchema = originSchema.extend({ app: originSchema.shape.app.exclude(["folder"]), name: z.string(), description: z.string(), label: z.string(), uses: z.number().optional() });
+const foundSchema = originSchema.omit({ importedRevision: true }).extend({ revision: originSchema.shape.importedRevision, app: originSchema.shape.app.exclude(["folder"]), name: z.string(), description: z.string(), label: z.string(), uses: z.number().optional() });
 type Found = z.infer<typeof foundSchema>;
 const placeSchema = originSchema.pick({ app: true, path: true });
 type Place = z.infer<typeof placeSchema>;
@@ -33,18 +33,15 @@ function claudeCodeUses(machine: SetupMachine): Record<string, { usageCount: num
 
 const idOf = (skill: Pick<Found, "device" | "path">) => createHash("sha256").update(`${skill.device}\0${skill.path}`).digest("hex").slice(0, 16);
 
-/** Taken in from there already, or under its own or a longer name with the same text. */
-const isHeld = (skill: Found, held: readonly AppSkill[]) => held.some((one) =>
-  (one.origin?.device === skill.device && one.origin.path === skill.path) || (one.revision === skill.revision && one.name.startsWith(skill.name)));
+const importedFromThere = (one: AppSkill, found: Found) => one.origin?.device === found.device && one.origin.path === found.path;
+const sameTextAndName = (one: AppSkill, found: Found) => one.revision === found.revision && one.name.startsWith(found.name);
 
 export interface SkillImportDeps {
   link: Pick<DeviceLink, "id" | "devices" | "call" | "handle">;
-  /** The computer whose AI apps are looked at; tests point it at a fixture home. */
   machine?(): SetupMachine;
 }
 export type UpdateRefusal = { error: string; changedHere?: true };
 
-/** The skills of the person's AI apps on this device and their other ones, and the newer texts of those taken in. */
 export function createSkillImport({ link, machine: machineNow = thisMachine }: SkillImportDeps) {
   const others = () => link.devices().filter((device) => !device.self && device.online);
 
@@ -80,10 +77,9 @@ export function createSkillImport({ link, machine: machineNow = thisMachine }: S
   });
 
   return {
-    /** The skills the list does not have, of this device's AI apps or of every device's. */
     async importable(where: "here" | "everywhere" = "here"): Promise<ImportableSkill[]> {
       const held = appSkills(), devices = where === "here" ? [link.id] : [link.id, ...others().map((device) => device.id)];
-      return (await Promise.all(devices.map(foundOn))).flat().filter((skill) => !isHeld(skill, held))
+      return (await Promise.all(devices.map(foundOn))).flat().filter((found) => !held.some((one) => importedFromThere(one, found) || sameTextAndName(one, found)))
         .map((skill) => ({ id: idOf(skill), name: skill.name, description: skill.description, app: skill.app as SkillSource, ...(skill.uses ? { uses: skill.uses } : {}) }));
     },
 
@@ -93,7 +89,7 @@ export function createSkillImport({ link, machine: machineNow = thisMachine }: S
       for (const device of [link.id, ...others().map((one) => one.id)]) {
         for (const { name, label, app, path } of (await foundOn(device)).filter((skill) => wanted.delete(idOf(skill)))) {
           const found = await original({ device, app, path });
-          const added = found && addAppSkill({ text: found.text, source: label, from: originSuffix(app)!, origin: { device, app, path } });
+          const added = found && addAppSkill({ text: found.text, source: label, nameSuffix: originSuffix(app)!, origin: { device, app, path } });
           if (added && "skill" in added) {
             skills.push(added.skill);
             filesLeftOut += found.leftOut;
@@ -104,7 +100,6 @@ export function createSkillImport({ link, machine: machineNow = thisMachine }: S
       return { skills, failed, filesLeftOut };
     },
 
-    /** The skills whose original has another text than the one last taken in; one that cannot be reached is left out. */
     async updates(): Promise<Map<string, NonNullable<AppSkillWire["update"]>>> {
       const online = new Set([link.id, ...others().map((device) => device.id)]);
       const imported = appSkills().flatMap(({ id, revision, origin }) => (origin && online.has(origin.device) ? [{ id, revision, origin }] : []));
@@ -113,20 +108,19 @@ export function createSkillImport({ link, machine: machineNow = thisMachine }: S
         const revisions = device === link.id ? originalRevisionsHere(places) : (await link.call(device, revisionsRoute, { places }, { timeoutMs: ANSWER_MS }).catch(() => null))?.revisions ?? [];
         return there.flatMap(({ id, revision, origin }, at): [string, NonNullable<AppSkillWire["update"]>][] => {
           const now = revisions[at];
-          return now && now !== origin.revision && now !== revision ? [[id, { app: origin.app, changedHere: revision !== origin.revision }]] : [];
+          return now && now !== origin.importedRevision && now !== revision ? [[id, { app: origin.app, changedHere: revision !== origin.importedRevision }]] : [];
         });
       }));
       return new Map(found.flat());
     },
 
-    /** The original's text in place of the skill's. One changed in the app since asks first. */
     async update(id: string, evenIfChanged = false): Promise<AppSkill | UpdateRefusal> {
       const skill = appSkill(id);
       if (!skill?.origin) return { error: `"${skill?.name ?? id}" was not imported, so there is nothing to update it from.` };
-      const { device, app, path, revision } = skill.origin, text = (await original(skill.origin))?.text;
+      const { device, app, path, importedRevision } = skill.origin, text = (await original(skill.origin))?.text;
       if (!text) return { error: `The original of "${skill.name}" can't be read now.` };
-      if ([revision, skill.revision].includes(revisionOf(text))) return { error: `"${skill.name}" is up to date.` };
-      if (skill.revision !== revision && !evenIfChanged) return { error: `"${skill.name}" was changed in the app since it was imported. Updating replaces those changes.`, changedHere: true };
+      if ([importedRevision, skill.revision].includes(revisionOf(text))) return { error: `"${skill.name}" is up to date.` };
+      if (skill.revision !== importedRevision && !evenIfChanged) return { error: `"${skill.name}" was changed in the app since it was imported. Updating replaces those changes.`, changedHere: true };
       return replaceAppSkill(skill.id, namedSkillText(text, skill.name), { origin: { device, app, path } });
     },
   };

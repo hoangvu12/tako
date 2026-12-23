@@ -20,7 +20,6 @@ export interface DraftCheckInput {
   skillMd: string;
   /** The SKILL.md an update replaces. */
   previous?: string | null;
-  /** The bot's other skills, the target of an update excluded. */
   skills: readonly DraftNeighbour[];
   asked?: boolean;
 }

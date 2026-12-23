@@ -50,6 +50,13 @@ describe("what a row waits on the person for", () => {
 });
 
 describe("a conversation's visible branch", () => {
+  it("keeps waiting on an email the person wrote past, but not on another proposal", () => {
+    const wrote = row({ id: "said", role: "user" });
+    const mail = options({ tool: "EMAIL_SEND_MESSAGE", waits: true, email: { app: "Email", to: ["ana@example.com"], subject: "Friday", body: "Hi" } });
+    expect(restingOnPerson([mail, wrote])).toMatchObject({ kind: "review", label: "ana@example.com · Friday" });
+    expect(restingOnPerson([options({ skillRequest: {} }), wrote])).toBeUndefined();
+  });
+
   it("reads the newest open wait, past settled cards", () => {
     const older = { ...secret(), id: "older" };
     const newer = { ...signIn(), id: "newer" };

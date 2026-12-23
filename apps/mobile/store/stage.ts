@@ -23,7 +23,7 @@ const children = new Set<ChildProcess>();
 const MINUTE = 60_000;
 /** the apps the team shows as added */
 const CONNECTED: Record<string, object> = {
-  "/api/connectors/connected": { inventoryComplete: true, services: Object.fromEntries(["gmail", "googlecalendar", "googledrive", "notion", "github"].map((id) => [id, { connected: true }])) },
+  "/api/connectors/accounts": { accounts: ["gmail", "googlecalendar", "googledrive", "notion", "github"].map((app, index) => ({ id: `${index}`.padStart(16, "0"), app, label: "Work", way: "sign-in", connectedAt: 1 })) },
 };
 
 function stopAll() { for (const child of children) child.kill("SIGTERM"); }

@@ -29,15 +29,12 @@ export type SkillPackageStamp = z.infer<typeof packageStampSchema>;
 
 export const originSchema = z.object({
   device: z.string(),
-  /** "folder": a bot's own workspace, its path inside the data folder. */
   app: z.enum(["claudeCode", "codex", "gemini", "windsurf", "openhands", "pi", "folder"]),
   path: z.string(),
-  /** The revision the original's text gave when it was last taken in. */
-  revision: hash,
+  importedRevision: hash,
 });
 export type SkillOrigin = z.infer<typeof originSchema>;
 
-/** What tells a skill of this AI app apart from another of its name. */
 export const originSuffix = (app: SkillOrigin["app"]): string | undefined => (app === "folder" ? undefined : app === "claudeCode" ? "claude-code" : app);
 
 export const appSkillSchema = z.object({
@@ -54,22 +51,18 @@ export const appSkillSchema = z.object({
   license: z.string().optional(),
   compatibility: z.string().optional(),
   warnings: z.array(z.string()),
-  /** The flagged revision a person has read. */
   readRevision: hash.optional(),
   foundBy: z.string().optional(),
   origin: originSchema.optional(),
-  /** The bot's saved change that made this revision, so a restart before its card settled does not apply it twice. */
-  stageId: z.string().optional(),
+  appliedStageId: z.string().optional(),
   package: packageStampSchema.optional(),
 });
 export type AppSkill = z.infer<typeof appSkillSchema>;
 
-/** `earlier`: what an update replaced or a removal took out, so Undo can put it back. */
 const listSchema = z.object({
   version: z.literal(1),
   skills: z.array(appSkillSchema),
   earlier: z.array(z.object({ skill: appSkillSchema, at: z.number() })),
-  /** The skills kept in other places before this list are in it, and the bots' switches set. */
   oldSkillsMoved: z.literal(true).optional(),
 });
 type List = z.infer<typeof listSchema>;
@@ -107,7 +100,6 @@ export const onAppSkillsChange = (listener: () => void): void => { changes.on("c
 type Refused = { error: string };
 const isRefused = (value: unknown): value is Refused => typeof value === "object" && value !== null && "error" in value;
 
-/** A list that cannot be read is never replaced by a new one. */
 function change<T>(apply: (list: List) => T | Refused): T | Refused {
   let list: List;
   try {
@@ -124,13 +116,11 @@ function change<T>(apply: (list: List) => T | Refused): T | Refused {
   return result;
 }
 
-/** As the list was saved; throws when it cannot be read. */
-export const savedAppSkills = (): AppSkill[] => load().skills;
+export const appSkillsOrThrow = (): AppSkill[] => load().skills;
 export const appSkills = (): AppSkill[] => loadOrNone().skills.sort((a, b) => a.name.localeCompare(b.name));
 export const appSkill = (idOrName: string): AppSkill | undefined =>
   loadOrNone().skills.find((skill) => skill.id === idOrName || skill.name === idOrName || skill.aliases?.includes(idOrName));
 
-/** Every skill the list has or lately had. */
 export const appSkillsEver = (): AppSkill[] => {
   const { skills, earlier } = loadOrNone();
   return [...skills, ...earlier.map((one) => one.skill)];
@@ -177,51 +167,57 @@ function fromText(text: SkillText): FromText | Refused {
   };
 }
 
-/** The same skill under another name: engines read the name from its frontmatter. */
 export const namedSkillText = (text: SkillText, name: string): SkillText =>
   ({ ...text, skillMd: withSkillName(text.skillMd, name) });
 
 const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
 const suffixed = (name: string, suffix: string) => `${name.slice(0, SKILL_NAME_MAX - suffix.length - 1).replace(/-+$/, "")}-${suffix}`;
 
-/** Put in the list, or found there with the same text. Another text under a taken name comes in as `<name>-<from>`, so
- * both stay. */
-function place(skills: AppSkill[], skill: AppSkill, from: string): { skill: AppSkill; added: boolean } {
-  const taken = (name: string) => skills.some((one) => one.name === name);
-  const same = skills.filter((one) => one.revision === skill.revision);
-  const held = same.find((one) => one.name === skill.name) ?? (taken(skill.name) ? same[0] : undefined);
+const nameTaken = (skills: readonly AppSkill[], name: string) => skills.some((one) => one.name === name);
+
+function sameSkillIn(skills: readonly AppSkill[], skill: AppSkill): AppSkill | undefined {
+  const sameText = skills.filter((one) => one.revision === skill.revision);
+  return sameText.find((one) => one.name === skill.name) ?? (nameTaken(skills, skill.name) ? sameText[0] : undefined);
+}
+
+function freeName(skills: readonly AppSkill[], wanted: string, nameSuffix: string): string {
+  const suffix = slug(nameSuffix) || "2";
+  let name = wanted;
+  for (let attempt = 1; nameTaken(skills, name); attempt += 1) name = suffixed(wanted, attempt === 1 ? suffix : `${suffix}-${attempt}`);
+  return name;
+}
+
+function place(skills: AppSkill[], skill: AppSkill, nameSuffix: string): { skill: AppSkill; added: boolean } {
+  const held = sameSkillIn(skills, skill);
   if (held) {
     const others = [skill.id, ...(skill.aliases ?? [])].filter((id) => id && id !== held.id && !held.aliases?.includes(id));
     if (others.length) held.aliases = [...(held.aliases ?? []), ...others];
     if (skill.origin) held.origin ??= skill.origin;
     return { skill: held, added: false };
   }
-  let name = skill.name;
-  for (let attempt = 1, suffix = slug(from) || "2"; taken(name); attempt += 1) name = suffixed(skill.name, attempt === 1 ? suffix : `${suffix}-${attempt}`);
-  skills.push(skill = { ...skill, name });
-  return { skill, added: true };
+  const added = { ...skill, name: freeName(skills, skill.name, nameSuffix) };
+  skills.push(added);
+  return { skill: added, added: true };
 }
 
-export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" | "stageId" | "package">> {
+export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" | "appliedStageId" | "package">> {
   text: SkillText;
-  /** A person has read this text, so its warnings keep it from no bot. */
-  read?: boolean;
+  trusted?: boolean;
   source: string;
-  /** What tells it apart when the name is taken: the AI app, bot or device it came from. */
-  from: string;
-  origin?: Omit<SkillOrigin, "revision">;
+  nameSuffix: string;
+  origin?: Omit<SkillOrigin, "importedRevision">;
 }
 
-const readMark = (read: boolean | undefined, text: Pick<AppSkill, "warnings" | "revision">) => (read && text.warnings.length ? { readRevision: text.revision } : {});
+const readMark = (trusted: boolean | undefined, text: Pick<AppSkill, "warnings" | "revision">) => (trusted && text.warnings.length ? { readRevision: text.revision } : {});
 
-export function addAppSkill({ text: given, source, from, origin, read: wasRead, ...extras }: NewSkill): { skill: AppSkill; added: boolean } | Refused {
+export function addAppSkill({ text: given, source, nameSuffix, origin, trusted, ...extras }: NewSkill): { skill: AppSkill; added: boolean } | Refused {
   const text = withDistinctPaths(given), read = fromText(text);
   if ("error" in read) return read;
   return change((list) => {
     const now = Date.now();
-    const placed = place(list.skills, { ...read, ...extras, id: "", source, addedAt: now, changedAt: now, ...(origin ? { origin: { ...origin, revision: read.revision } } : {}) }, from);
+    const placed = place(list.skills, { ...read, ...extras, id: "", source, addedAt: now, changedAt: now, ...(origin ? { origin: { ...origin, importedRevision: read.revision } } : {}) }, nameSuffix);
     if (placed.added) placed.skill.id = randomUUID().replaceAll("-", "").slice(0, 16);
-    Object.assign(placed.skill, readMark(wasRead, placed.skill));
+    Object.assign(placed.skill, readMark(trusted, placed.skill));
     keepSkillFiles(placed.skill, text);
     return placed;
   });
@@ -240,6 +236,11 @@ export function patchAppSkill(id: string, patch: (skill: AppSkill) => void): App
   });
 }
 
+export const keepOnlyAppSkills = (before: readonly AppSkill[]) => change((list) => {
+  const ids = new Set(before.map((skill) => skill.id));
+  list.skills = list.skills.filter((skill) => ids.has(skill.id));
+});
+
 export const setEveryBot = (id: string, everyBot: boolean): AppSkill | Refused => patchAppSkill(id, (skill) => {
   delete skill.everyBot;
   if (!everyBot) return;
@@ -247,14 +248,13 @@ export const setEveryBot = (id: string, everyBot: boolean): AppSkill | Refused =
   delete skill.foundBy;
 });
 
-/** The person read the flagged text, or asked for a skill a bot had found by itself. */
-export const clearWait = (id: string, how: "read" | "ask"): AppSkill | Refused => patchAppSkill(id, (skill) => {
-  if (how === "read" && skill.warnings.length) skill.readRevision = skill.revision;
+export const acceptFoundSkill = (id: string): AppSkill | Refused => patchAppSkill(id, (skill) => { delete skill.foundBy; });
+export const markSkillRead = (id: string): AppSkill | Refused => patchAppSkill(id, (skill) => {
+  if (skill.warnings.length) skill.readRevision = skill.revision;
   delete skill.foundBy;
 });
 
-/** Another text for the same skill; every switch stays. */
-export function replaceAppSkill(id: string, given: SkillText, { read: wasRead, origin, ...extras }: Partial<Pick<NewSkill, "source" | "stageId" | "origin" | "read">> = {}): AppSkill | Refused {
+export function replaceAppSkill(id: string, given: SkillText, { trusted, origin, ...extras }: Partial<Pick<NewSkill, "source" | "appliedStageId" | "origin" | "trusted">> = {}): AppSkill | Refused {
   return change((list) => {
     const skill = list.skills.find((one) => one.id === id);
     if (!skill) return missing(id);
@@ -264,12 +264,11 @@ export function replaceAppSkill(id: string, given: SkillText, { read: wasRead, o
     keepSkillFiles(read, text);
     const now = Date.now();
     list.earlier.push({ skill: { ...skill }, at: now });
-    for (const key of ["personOnly", "license", "compatibility", "stageId"] as const) delete skill[key];
-    return Object.assign(skill, read, readMark(wasRead, read), extras, origin ? { origin: { ...origin, revision: read.revision } } : {}, { changedAt: now });
+    for (const key of ["personOnly", "license", "compatibility", "appliedStageId"] as const) delete skill[key];
+    return Object.assign(skill, read, readMark(trusted, read), extras, origin ? { origin: { ...origin, importedRevision: read.revision } } : {}, { changedAt: now });
   });
 }
 
-/** The switches stay on the bots, so Undo brings the skill back with all of them. */
 export function removeAppSkill(id: string): AppSkill | Refused {
   return change((list) => {
     const at = list.skills.findIndex((one) => one.id === id);
@@ -280,7 +279,6 @@ export function removeAppSkill(id: string): AppSkill | Refused {
   });
 }
 
-/** Back to the text and place a skill had, unless it changed since. */
 export function putBackAppSkill(id: string, revision: string, now: { revision: string } | "removed"): AppSkill | Refused {
   return change((list) => {
     const current = list.skills.findIndex((one) => one.id === id);
@@ -297,7 +295,6 @@ export function putBackAppSkill(id: string, revision: string, now: { revision: s
 }
 
 export const skillTextSchema = z.object({ skillMd: z.string(), files: z.array(z.object({ path: z.string().refine(validRelative), content: z.string(), executable: z.boolean() })) });
-/** A skill as another device takes it in; without its text when the copy here is no longer what the list says. */
 export const carriedSkillSchema = appSkillSchema.extend({ text: skillTextSchema.optional() });
 export type CarriedSkill = z.infer<typeof carriedSkillSchema>;
 
@@ -306,26 +303,23 @@ export function carriedSkill(skill: AppSkill): CarriedSkill {
   return text ? { ...skill, text: { skillMd: text.skillMd, files: [...text.files] } } : skill;
 }
 
-/** A skill a bot brings along from another device: the one this list has already, or added to it. */
-export function takeInSkill({ text, everyBot: _everyBotThere, ...skill }: CarriedSkill, from: string): AppSkill | Refused {
+export function takeInSkill({ text, everyBot: _everyBotThere, ...skill }: CarriedSkill, nameSuffix: string): AppSkill | Refused {
   return change((list) => {
     const here = list.skills.find((one) => one.id === skill.id || one.aliases?.includes(skill.id));
     if (here) return here;
     if (!text) return { error: SKILL_WARNINGS.changed };
-    const placed = place(list.skills, skill, from).skill;
+    const placed = place(list.skills, skill, nameSuffix).skill;
     keepSkillFiles(placed, text);
     return placed;
   });
 }
 
-/** Several devices' skills as one list: the first to hold a name keeps it. */
-export function withNamesApart(skills: ReadonlyArray<{ skill: AppSkill; from: string }>): AppSkill[] {
+export function withNamesApart(skills: ReadonlyArray<{ skill: AppSkill; nameSuffix: string }>): AppSkill[] {
   const list: AppSkill[] = [];
-  for (const { skill, from } of skills) place(list, { ...skill }, from);
+  for (const { skill, nameSuffix } of skills) place(list, { ...skill }, nameSuffix);
   return list;
 }
 
-/** The list as another device holds it, in place of this one. The files of a skill new here follow. */
 export const takeAppSkills = (skills: readonly AppSkill[]): AppSkill[] | Refused => change((list) => {
   const kept = new Set(skills.map((skill) => skill.id)), now = Date.now();
   list.earlier.push(...list.skills.filter((skill) => !kept.has(skill.id)).map((skill) => ({ skill, at: now })));

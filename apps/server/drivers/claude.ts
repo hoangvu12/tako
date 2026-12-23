@@ -32,7 +32,7 @@ import { serveSessionMcp } from "../session-mcp.ts";
 import { harnessPort } from "../harness-port.ts";
 import { OWN_MCP_HTTP_PATH, SESSION_MCP_SERVER } from "../routes/own-mcp-http-path.ts";
 import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts";
-import { COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
+import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { classifyResumeFailure, mayReplay, rebuiltSessionNotice, recoveryPromptFor } from "../resume-recovery.ts";
 import { ClaudeLoginController } from "./claude-login-auth.ts";
 
@@ -80,7 +80,7 @@ import { appendNative } from "./native.ts";
 import type { KeepWarmContract } from "./claude-keepwarm.ts"; import { claudeForks } from "./claude-forks.ts";
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs, spawnBackgroundCall } from "./claude-background.ts"; import { CLAUDE_SEND_NOW_FLOOR, claudeShellTasks, type ClaudeShellTasks } from "./claude-shell-tasks.ts";
 import { permissionLaunchCwd, shellRequest } from "./permission-command.ts"; import { readToolPaths } from "../own-file-reads.ts";
-import { SPAWNED_PROXIES } from "../proxy-paths.ts"; import { OWN_APPS_SERVER } from "../../../packages/shared/own-apps.ts";
+import { SPAWNED_PROXIES } from "../proxy-paths.ts";
 import { claudeToolDraft } from "./tool-progress.ts"; import { ClaudeCompaction, compactPrompt } from "./claude-compaction.ts"; import { turnTempDir, writeTurnFile } from "../disk-room.ts";
 import {
   ASK_USER_QUESTION_TOOL,
@@ -307,7 +307,7 @@ export function readClaudeModelCatalog(env: Record<string, string | undefined> =
 }
 
 const DWEB_PROXY_PATH = SPAWNED_PROXIES.dweb;
-const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email"] as const;
+const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email", "apps"] as const;
 /** Claude Code 2.1.332 gives up on an HTTP MCP call after 60 s without an answer, or after 300 s without one on a stream,
  * unless the server's own `timeout` (ms) allows longer; a stdio server has no such limit. */
 const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
@@ -316,6 +316,7 @@ const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
   computer: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   data: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   email: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
+  apps: APPS_TOOL_TIMEOUT_SECONDS * 1_000,
 };
 const QUESTION_WAIT_MS = 7 * 24 * 60 * 60_000;
 const HOOK_HELPER_PATH = SPAWNED_PROXIES.hook;
@@ -916,9 +917,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       // Pre-allowed: a headless acceptEdits run silently denies anything unlisted.
       const mcpServers: Record<string, unknown> = {};
       const allowed: string[] = [];
-      for (const [name, bridge] of [["composio", turn.integrations?.composio], [OWN_APPS_SERVER, turn.integrations?.composioOwn]] as const) {
-        if (bridge) { mcpServers[name] = { ...bridge }; allowed.push(`mcp__${name}`); }
-      }
+      if (turn.integrations?.apps) { mcpServers.apps = { ...turn.integrations.apps }; allowed.push("mcp__apps"); }
       if (turn.integrations?.localComputer) {
         const local = turn.integrations.localComputer;
         // Behind tool search the first screen action costs a ToolSearch model step; a warm engine that loaded them keeps them.
@@ -996,7 +995,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         headers: { authorization: "Bearer " }, timeout: QUESTION_WAIT_MS, alwaysLoad: true };
       allowed.push("mcp__dusk");
       // A guest pre-allows only harness tools; anything else (the browser can open file:) asks.
-      if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__dusk" || name === "mcp__agents"));
+      if (turn.guestConfined) allowed.splice(0, allowed.length, ...allowed.filter((name) => name === "mcp__dusk" || name === "mcp__agents" || name === "mcp__apps"));
       // The MCP config carries credentials and argv is readable via `ps`: a 0600 file, removed at settle.
       let mcpConfigPath: string | null = null;
       if (Object.keys(mcpServers).length) {
@@ -2037,7 +2036,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           agentsMcp: true,
         customMcp: true,
           computerMcp: true,
-          composioMcp: true, mcpToolsFoundByName: true,
+          appsMcp: true, mcpToolsFoundByName: true,
           browserMcp: true,
           dataMcp: true, emailMcp: true,
           images: true,

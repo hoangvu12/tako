@@ -18,7 +18,6 @@ let bots: Bot[], here: Device, laptop: Device, shared: boolean;
 let refused: Partial<Record<string, string>>;
 let root: Root, screen: HTMLElement;
 
-/** The server's routes over the lists above: `on` names another device's list. */
 function answer(method: string, path: string, on: string | null, body: any): { status?: number; body: object } {
   const device = on ? laptop : here;
   if (refused[`${method} ${path}`]) return { status: 409, body: { error: refused[`${method} ${path}`] } };

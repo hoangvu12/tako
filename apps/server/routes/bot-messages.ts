@@ -31,7 +31,7 @@ import { passedOnLead } from "../passed-on.ts";
 import { stopReachesLiveTurn } from "../person-stops.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import type { ReplyTarget } from "../replies.ts";
-import { madeByPerson, type RequestAuth } from "../request-auth.ts";
+import { fromBrowser, madeByPerson, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
@@ -46,7 +46,7 @@ import type { UsageTrigger } from "../usage-ledger.ts";
 import { noteTypedSend } from "../typed-sends.ts";
 import { parseMentionPicks, resolveMentions } from "../../../packages/shared/bot-mentions.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
-import { PASS, type RouteHandler } from "./table.ts";
+import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 type RunningInstance = ReturnType<ProviderRegistry["get"]>;
 
@@ -105,7 +105,7 @@ export interface BotMessageRouteDeps {
   clearUnattended(threadId: string): void;
   drainQueuedSends(): void;
   answeringCardAs(auth: RequestAuth, threadId: string, requestId: string, work: () => Promise<unknown>): Promise<void>;
-  resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: Behavior, edits?: unknown): boolean;
+  resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: Behavior, edits?: unknown, revision?: unknown): boolean;
   resolveAndSendTeamSetup(res: ServerResponse, args: { botId: string; threadId: string; requestId: string; behavior: string }, ownerReview: boolean): Promise<boolean>;
   resolveAndSendMcp(res: ServerResponse, args: { botId: string; threadId: string; requestId: string; behavior: string }, ownerReview: boolean): Promise<boolean>;
   resolveAndSendRoutine(res: ServerResponse, args: CardAnswer): boolean;
@@ -159,6 +159,8 @@ const guardedSendSchema = z.object({
   }).strict().refine((who) => Boolean(who.email || who.name)).optional(),
 }).strict().refine((send) => (send.text === undefined) !== (send.reaction === undefined));
 
+const ONLY_PERSON_SENDS = "Only the person can send or change this email, on its card.";
+
 export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler {
   const {
     store, registry, handoffs, liveTurn, phoneSecretSubmissions, directTurnDispatchClaims,
@@ -177,6 +179,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
   const ownerReview = (auth: RequestAuth, req: IncomingMessage) => auth.kind === "loopback"
     ? DESKTOP_MANAGED || auth.trust !== "service" && Boolean(req.headers.origin) && !store.bots.some((bot) => bot.busy)
     : auth.scopes.includes("admin");
+  const emailWaitsForPerson = ({ auth, req }: Pick<RouteContext, "auth" | "req">, threadId: string, requestId: unknown) =>
+    !madeByPerson(auth, DESKTOP_MANAGED) && !fromBrowser(req) && store.messagesFor(threadId).some(({ card }) => card?.waits && card.requestId === requestId);
   const sendIdOfPressInFlight = new Map<string, string | undefined>();
   const appMessageRate = new AppMessageRate();
   const route: RouteHandler = async (ctx) => {
@@ -631,6 +635,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const refusal = cardAnswerRefusal(auth, selected.threadId, String(body.requestId), behavior) ??
         (selected.threadId === bot.threadId ? null : cardAnswerRefusal(auth, bot.threadId, String(body.requestId), behavior));
       if (refusal) return json(res, 403, { error: refusal });
+      if (behavior !== "deny" && emailWaitsForPerson(ctx, bot.threadId, body.requestId)) return json(res, 403, { error: ONLY_PERSON_SENDS });
       if (body.rememberCommand === true) {
         const refusal = commandRememberRefusal(auth, bot.threadId, String(body.requestId), behavior);
         if (refusal) return json(res, 403, { error: refusal });
@@ -638,7 +643,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       return await answeringCardAs(auth, bot.threadId, String(body.requestId), async () => {
         const access = deps.resolveAccessRequest?.(bot.threadId, String(body.requestId), behavior, body.message);
         if (access) return json(res, access.status, access.body);
-        if (resolveAndSendTrust(res, bot.threadId, String(body.requestId), behavior, body.edits)) return;
+        if (resolveAndSendTrust(res, bot.threadId, String(body.requestId), behavior, body.edits, body.revision)) return;
         const answer = { botId: bot.id, threadId: bot.threadId, requestId: String(body.requestId), behavior };
         if (await resolveAndSendTeamSetup(res, answer, ownerReview(auth, req))) return;
         if (await resolveAndSendMcp(res, answer, ownerReview(auth, req))) return;
@@ -702,6 +707,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const threadId = answeredIn(m[1], requestId);
       const refusal = cardAnswerRefusal(auth, m[1], requestId, behavior) ?? (threadId === m[1] ? null : cardAnswerRefusal(auth, threadId, requestId, behavior));
       if (refusal) return json(res, 403, { error: refusal });
+      if (behavior !== "deny" && emailWaitsForPerson(ctx, threadId, requestId)) return json(res, 403, { error: ONLY_PERSON_SENDS });
       if (body.rememberCommand === true) {
         const refusal = commandRememberRefusal(auth, threadId, requestId, behavior);
         if (refusal) return json(res, 403, { error: refusal });
@@ -709,7 +715,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       return await answeringCardAs(auth, threadId, requestId, async () => {
         const access = deps.resolveAccessRequest?.(threadId, requestId, behavior, body.message);
         if (access) return json(res, access.status, access.body);
-        if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits)) return;
+        if (resolveAndSendTrust(res, threadId, requestId, behavior, body.edits, body.revision)) return;
         const skillCard = store.messagesFor(threadId).find(
           (message) => message.card?.requestId === requestId && message.card.skillRequest,
         );

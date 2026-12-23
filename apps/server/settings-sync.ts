@@ -49,16 +49,15 @@ const FIELDS = [
 ] as const;
 /** An address: it follows the person unless one of their places reaches it only there (a gateway on this computer). */
 const ENDPOINTS = ["anthropic.url", "groq.url", "xai.url", "meta.url", "openaiCompat.url"] as const;
-/** The person's keys. Composio's goes with Connect apps (connector-sync.ts, cloud-connections.ts). */
 export const SYNCED_SECRETS = [
-  ...CONFIG_SECRET_PATHS.filter((path) => path !== "composio.apiKey"),
+  ...CONFIG_SECRET_PATHS,
   "tts.deepgramKey", "tts.cartesiaKey", "tts.assemblyAiKey", "opencodeGo.providerKeys",
 ] as const;
 /** What stays on one computer, for the inventory and Settings' "This computer only". */
 export const MACHINE_SETTINGS = [
   "customDomain", "cliStartup", "vps", "localVm", "browserEngine", "browserProfiles", "instances", "computerName", "helper",
   "tts.baseUrl", "threads", "decisions",
-  "onboarding.completedAt", "onboarding.version", "onboarding.firstTurnAt", "mcpServers", "composio",
+  "onboarding.completedAt", "onboarding.version", "onboarding.firstTurnAt", "mcpServers",
 ] as const;
 
 export type SettingKind = "plain" | "secret";

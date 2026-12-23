@@ -6,7 +6,7 @@ import { apiOf } from "@/lib/device-api";
 import { listOf } from "@/lib/event-of";
 import { t } from "@/lib/i18n";
 import { useStore, type api, type Bot } from "@/state/store";
-import { projectSwitchedOn, switchSet, type AppSkillList, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
+import { projectSwitchedOn, switchIsOn, type AppSkillList, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
 import { ChevronRight } from "../../icons";
 import { Card, NavRow, NoteRow, pillCls, rowCls, RowText, SwitchRow, useSubPage } from "../ListRows";
 import { OfflineText } from "../OfflineDevice";
@@ -21,18 +21,14 @@ import { skillAppName, switchesLocked, switchKey, switchLocked, useSkillSaves, u
 const ALL = "all";
 const FACES_MAX = 4;
 
-/** What the pane's pages share: one list of skills, the bots that use it, and how either is changed. */
 export interface SkillsView {
   skills: readonly AppSkillWire[];
   bots: readonly Bot[];
-  /** Asks the device that keeps this list. */
   request: typeof api;
-  /** That device, when it is another one. */
   deviceId?: string;
   saves: SkillSaves;
 }
 
-/** Settings > Skills: the app's list, as every bot has it or as one bot does. */
 export function SkillsPane({ botId, onPickBot }: { botId: string | undefined; onPickBot: (botId: string | undefined) => void }) {
   const { at } = useSubPage();
   const { state } = useStore();
@@ -136,7 +132,7 @@ function SkillRow({ skill, view }: { skill: AppSkillWire; view: SkillsView }) {
 
 function UsedBy({ skill, bots }: { skill: AppSkillWire; bots: readonly Bot[] }): ReactNode {
   if (skill.everyBot) return t("appSkills.everyBot");
-  const users = bots.filter((bot) => switchSet(bot, skill));
+  const users = bots.filter((bot) => switchIsOn(bot, skill));
   if (!users.length) return t("appSkills.off");
   const names = listOf(users.map((bot) => bot.name));
   return (
@@ -147,7 +143,6 @@ function UsedBy({ skill, bots }: { skill: AppSkillWire; bots: readonly Bot[] }):
   );
 }
 
-/** The one thing a skill asks for: that a person reads it, or takes its original's newer text. */
 export function SkillAction({ skill, saves }: { skill: AppSkillWire; saves: SkillSaves }) {
   const { open } = useSubPage();
   const { name } = skill;
@@ -157,7 +152,6 @@ export function SkillAction({ skill, saves }: { skill: AppSkillWire; saves: Skil
   return <button type="button" aria-label={t("appSkills.updateNamed", { name })} aria-busy={busy || undefined} disabled={busy} className={cn(pillCls, "relative shrink-0")} onClick={() => void saves.update(skill)}>{t("appSkills.update")}</button>;
 }
 
-/** A skill of the folder a bot works in: it is not in the app's list. */
 interface ProjectSkill { name: string; description: string; project?: true }
 
 function useFocusKeptAcrossCards() {
@@ -173,10 +167,10 @@ function useFocusKeptAcrossCards() {
 function OneBot({ bot, skills, project, saves }: { bot: Bot; skills: readonly AppSkillWire[]; project: readonly ProjectSkill[]; saves: SkillSaves }) {
   const { area, flipped } = useFocusKeptAcrossCards();
   const rows = [
-    ...skills.map((skill) => ({ key: skill.id, on: switchSet(bot, skill), row: (
-      <SwitchRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<Description of={skill} />} label={skill.name} checked={switchSet(bot, skill)}
+    ...skills.map((skill) => ({ key: skill.id, on: switchIsOn(bot, skill), row: (
+      <SwitchRow data-panel-row={`skill:${skill.name}`} title={skill.name} hint={<Description of={skill} />} label={skill.name} checked={switchIsOn(bot, skill)}
         disabled={switchLocked(bot, skill) || saves.busy(switchKey(bot, skill.id))}
-        onChange={() => { flipped.current = skill.name; void saves.setForBot(bot, skill, !switchSet(bot, skill)); }}
+        onChange={() => { flipped.current = skill.name; void saves.setForBot(bot, skill, !switchIsOn(bot, skill)); }}
         extra={<SkillAction skill={skill} saves={saves} />} />
     ) })),
     ...project.map((skill) => ({ key: skill.name, on: projectSwitchedOn(bot, skill.name), row: (

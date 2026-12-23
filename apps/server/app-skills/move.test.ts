@@ -24,7 +24,6 @@ function put(path: string, content: unknown, root = DATA_DIR) {
   writeFileSync(file, typeof content === "string" ? content : JSON.stringify(content));
 }
 
-/** The files the version before the one list left behind. */
 function oldInstallation({ library = true }: { library?: boolean } = {}) {
   const home = mkdtempSync(join(tmpdir(), "old-skills-home-"));
   const { store, skills, newBot } = botsWithSkills();

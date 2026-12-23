@@ -69,9 +69,7 @@ export function useBotSettingsDerived(bot: Bot) {
   const approvalMode = approvalModeFor(bot);
   const trustedModesAvailable = Boolean(window.duskDesktop?.approvals && capabilities.host.packaged);
   const canCoordinate = engine?.capabilities?.agentsMcp === true;
-  // Connected apps reach a bot through Composio's MCP or the native Email one; either lets the switch work.
-  const canUseConnectedApps = engine?.capabilities?.composioMcp === true || engine?.capabilities?.emailMcp === true;
-  const connectedAppsConfigured = state.config?.composio?.configured === true || state.config?.composio?.viaConnect === true;
+  const canUseConnectedApps = engine?.capabilities?.appsMcp === true || engine?.capabilities?.emailMcp === true;
   const connectedAppsEnabled = bot.composio !== false;
   const connectorGrantState: ConnectorGrantsState = connectorGrantsState(bot);
   const canUseBrowser = engine?.capabilities?.browserMcp === true;
@@ -92,7 +90,6 @@ export function useBotSettingsDerived(bot: Bot) {
     trustedModesAvailable,
     canCoordinate,
     canUseConnectedApps,
-    connectedAppsConfigured,
     connectedAppsEnabled,
     connectorGrantState,
     canUseBrowser,

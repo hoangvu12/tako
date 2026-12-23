@@ -12,7 +12,7 @@ describe("the passkey notice a bot gets", () => {
     const cloud = passkeyNotice("google", "cloud");
     const works = cloud.slice(cloud.indexOf("What works, best first"));
     expect(works.indexOf("connected apps")).toBeLessThan(works.indexOf("Try another way"));
-    expect(cloud).toContain("COMPOSIO_MANAGE_CONNECTIONS");
+    expect(cloud).toContain("connect_apps");
     expect(cloud).toContain("request_sign_in");
     expect(cloud).toContain("do not retry, wait, or press Continue or Try again");
     expect(cloud).toContain("this Google account wants a passkey");

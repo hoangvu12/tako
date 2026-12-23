@@ -2025,7 +2025,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     process.env.FAKE_CLAUDE_DUMP = dump;
     const stdio = (name: string) => ({ command: process.execPath, args: [`/fake/${name}.js`], env: {} });
     const integrations = {
-      agents: stdio("agents"), browser: stdio("browser"), composio: stdio("composio"), composioOwn: stdio("own-apps"),
+      agents: stdio("agents"), browser: stdio("browser"), apps: stdio("apps"),
       localComputer: stdio("computer"), data: stdio("data"), email: stdio("email"),
       dweb: { url: "http://127.0.0.1:1" },
       custom: {
@@ -2055,7 +2055,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(browsing.toolSearch).toBe("true");
     expect(browsing.alwaysLoaded).toEqual(["agents", "browser", "dusk"]);
     expect(browsing.agentsDefer, "agents keeps only its hot tools up front").toBe("1");
-    expect(browsing.onDemand).toEqual(["composio", "computer", "data", "docs", "dweb", "email", "own_apps", "postiz", "shop"]);
+    expect(browsing.onDemand).toEqual(["apps", "computer", "data", "docs", "dweb", "email", "postiz", "shop"]);
     const other = await mounted("t-tool-search-no-browse", false);
     expect(other.alwaysLoaded).toEqual(["agents", "dusk"]);
     expect(other.onDemand).toContain("browser");
@@ -2088,7 +2088,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const turn = async (text: string, cwd?: string) => {
       const { turnId } = await instance.adapter.sendTurn({
         threadId: "t-tool-search-off", text, ...(cwd ? { cwd } : {}),
-        integrations: { composio: { command: process.execPath, args: ["/fake/composio.js"], env: {} } },
+        integrations: { apps: { command: process.execPath, args: ["/fake/apps.js"], env: {} } },
       });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       return JSON.parse(readFileSync(dump, "utf8")) as { pid: number; settings: { env: Record<string, string> } };
@@ -2544,28 +2544,28 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
 
-    expect(instance.adapter.capabilities.composioMcp).toBe(true);
+    expect(instance.adapter.capabilities.appsMcp).toBe(true);
     await instance.adapter.sendTurn({
-      threadId: "t-composio",
+      threadId: "t-apps",
       text: "hi",
       integrations: {
-        composio: {
+        apps: {
           command: process.execPath,
-          args: ["/tmp/connector-proxy.js"],
-          env: { DUSK_CONNECTOR_UPSTREAM_URL: "https://example.test/mcp" },
+          args: ["/tmp/apps-bridge.js"],
+          env: { DUSK_FIXTURE_URL: "https://example.test/mcp" },
         },
       },
     });
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.mcpConfig.mcpServers.composio).toMatchObject({
+    expect(seen.mcpConfig.mcpServers.apps).toMatchObject({
       command: process.execPath,
-      args: ["/tmp/connector-proxy.js"],
-      env: { DUSK_CONNECTOR_UPSTREAM_URL: "https://example.test/mcp" },
+      args: ["/tmp/apps-bridge.js"],
+      env: { DUSK_FIXTURE_URL: "https://example.test/mcp" },
     });
     expect(JSON.stringify(seen.argv)).not.toContain("ak_test");
-    expect(seen.argv[seen.argv.indexOf("--allowedTools") + 1]).toContain("mcp__composio");
+    expect(seen.argv[seen.argv.indexOf("--allowedTools") + 1]).toContain("mcp__apps");
   });
 
   it.each([
@@ -2580,10 +2580,10 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       threadId: "t-cleanup",
       text: "hi",
       integrations: {
-        composio: {
+        apps: {
           command: process.execPath,
-          args: ["/tmp/connector-proxy.js"],
-          env: { DUSK_CONNECTOR_UPSTREAM_URL: "https://example.test/mcp" },
+          args: ["/tmp/apps-bridge.js"],
+          env: { DUSK_FIXTURE_URL: "https://example.test/mcp" },
         },
       },
     });

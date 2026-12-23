@@ -4,6 +4,7 @@
 // unless the bot has a rule of its own. A read-and-draft routine run never
 // reaches them: the relay refuses every send there. Shared by the harness (which
 // enforces it) and the app.
+import type { AppCallTarget } from "./connected-apps.ts";
 import { isConnectedAppsServer } from "./own-apps.ts";
 import { isPurchaseTool } from "./purchase.ts";
 
@@ -46,22 +47,6 @@ const SENT_NOUNS = new Set(["MESSAGE", "COMMENT", "POST", "EMAIL", "MAIL", "INVO
  * REDDIT_GET_POST fetches a post, it does not post. */
 const READ_VERBS = new Set(["GET", "LIST", "FETCH", "SEARCH", "READ", "FIND", "RETRIEVE", "LOOKUP", "DOWNLOAD", "VIEW", "CHECK", "COUNT"]);
 
-/** Composio reads known by slug, since some put the noun first (GOOGLECALENDAR_EVENTS_LIST lists events). */
-export const KNOWN_READ_SLUGS: ReadonlySet<string> = new Set([
-  "GMAIL_FETCH_EMAILS",
-  "GMAIL_GET_PROFILE",
-  "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
-  "GMAIL_FETCH_MESSAGE_BY_THREAD_ID",
-  "GOOGLECALENDAR_EVENTS_LIST",
-  "GOOGLECALENDAR_EVENTS_GET",
-  "GOOGLECALENDAR_FIND_EVENT",
-  "GOOGLECALENDAR_LIST_CALENDARS",
-]);
-
-/** The action part of a tool name, as upper-case word tokens. Composio's
- * TOOLKIT_ACTION drops its toolkit; an MCP server's mcp__server__action
- * drops its server, and a leading "<server>-" on the action (Notion's
- * notion-search); a bare built-in like Bash stays as it is. */
 function actionTokens(name: string): string[] {
   let action = name;
   if (name.startsWith("mcp__")) {
@@ -84,7 +69,6 @@ function actionTokens(name: string): string[] {
  * narrower than "not outbound": updates, deletes and other writes do not
  * become reads merely because they send nothing to another person. */
 export function isReadOnlyTool(name: string): boolean {
-  if (KNOWN_READ_SLUGS.has(name.replace(/^mcp__(?:composio|own_apps)__/, ""))) return true;
   const tokens = actionTokens(name);
   return tokens.length > 0 && READ_VERBS.has(tokens[0]);
 }
@@ -94,9 +78,6 @@ const AGENTS_X_READS = /^(?:mcp__agents__|agents__|agents_)?x_(?:search|user_pos
 
 /** Does this tool send something to someone, or move money? */
 export function isOutboundTool(name: string): boolean {
-  // A raw API call from the workbench can do anything an app tool can, and
-  // nothing here can read which; it is treated as a send.
-  if (name === "COMPOSIO_PROXY_EXECUTE") return true;
   if (AGENTS_X_READS.test(name)) return false;
   const tokens = actionTokens(name);
   if (tokens.length === 0) return false;
@@ -135,45 +116,9 @@ export function reviewsEmail(bot: { emailReview?: boolean; outbound?: OutboundPo
 export interface ConnectorCall {
   slug: string;
   arguments?: unknown;
-  app?: { id: string; action: string; label: string; effect: "read" | "write" | "delete"; account: string; version: string; address?: string };
+  /** Set for an action of a connected app, from the list of apps: never from what the bot sent. */
+  app?: AppCallTarget;
 }
 
 /** What became of a send the person approved. `unknown`: it may have gone out, and only the app or mailbox can tell. */
 export type SendResult = { state: "sending" | "failed" | "unknown" } | { state: "sent"; refused?: string[] };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === "object" && !Array.isArray(value);
-
-/** Composio's session exposes a handful of meta tools and runs the app
- * tools inside them: a multi-execute call carries a list of slugs with
- * arguments. Arbitrary workbench/bash code is opaque: it requires an
- * explicit unrestricted approval, never an inferred app or send count.
- * Search, schema lookup, and connection management run no app tools. */
-export function connectorCallsIn(name: string, args: unknown): ConnectorCall[] {
-  if (name === "COMPOSIO_MULTI_EXECUTE_TOOL") {
-    const tools = isRecord(args) && Array.isArray(args.tools) ? args.tools
-      : isRecord(args) && typeof args.tool_slug === "string" ? [args] : [];
-    if (!tools.length) return [{ slug: "COMPOSIO_PROXY_EXECUTE", arguments: args }];
-    const calls: ConnectorCall[] = [];
-    for (const item of tools) {
-      if (!isRecord(item)) return [{ slug: "COMPOSIO_PROXY_EXECUTE", arguments: args }];
-      const slug = [item.tool_slug, item.slug, item.name, item.tool].find((value) => typeof value === "string" && value);
-      if (typeof slug !== "string") return [{ slug: "COMPOSIO_PROXY_EXECUTE", arguments: args }];
-      calls.push({ slug, ...(item.arguments !== undefined ? { arguments: item.arguments } : {}) });
-    }
-    return calls;
-  }
-  if (name === "COMPOSIO_REMOTE_WORKBENCH" || name === "COMPOSIO_REMOTE_BASH_TOOL") {
-    // Arbitrary code can compute tool names and repeat calls. Its app and
-    // outbound count cannot be inferred from literals in the source.
-    return [{ slug: "COMPOSIO_PROXY_EXECUTE", arguments: args }];
-  }
-  if (["COMPOSIO_SEARCH_TOOLS", "COMPOSIO_GET_TOOL_SCHEMAS", "COMPOSIO_MANAGE_CONNECTIONS", "COMPOSIO_WAIT_FOR_CONNECTIONS"].includes(name)) return [];
-  if (name.startsWith("COMPOSIO_")) return [{ slug: "COMPOSIO_PROXY_EXECUTE", arguments: args }];
-  return [{ slug: name, ...(args !== undefined ? { arguments: args } : {}) }];
-}
-
-/** The subset of a request's app tools that would send something. */
-export function outboundCallsIn(name: string, args: unknown): ConnectorCall[] {
-  return connectorCallsIn(name, args).filter((call) => isOutboundTool(call.slug));
-}

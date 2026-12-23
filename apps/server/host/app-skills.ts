@@ -1,11 +1,11 @@
 import { join } from "node:path";
 
-import { projectSwitchedOn, switchedOn, switchSet, withProjectSwitch, withSwitch } from "../../../packages/shared/app-skills.ts";
+import { projectSwitchedOn, mayUse, switchIsOn, withProjectSwitch, withSwitch } from "../../../packages/shared/app-skills.ts";
 import { skillCalls, skillCommandTurnText, skillMentions, skillReadingHow, type SkillReading } from "../../../packages/shared/skill-command.ts";
 import { allowsTool } from "../../../packages/shared/tool-scope.ts";
 import { readFileNoFollow, skillFolder } from "../app-skills/files.ts";
 import type { LinkedSkill } from "../app-skills/links.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, clearWait, removeAppSkill, type AppSkill, type NewSkill } from "../app-skills/list.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, acceptFoundSkill, removeAppSkill, type AppSkill, type NewSkill } from "../app-skills/list.ts";
 import { takeInFolderSkills } from "../app-skills/folder-skills.ts";
 import { projectSkills, type ProjectSkill, type SkillEngine } from "../app-skills/project-skills.ts";
 import { editableBy } from "../app-skills/written.ts";
@@ -20,35 +20,26 @@ import { threadSkills } from "../thread-picks.ts";
 import { typedWords } from "../typed-sends.ts";
 import { supportsWorkspaceFiles, TASK_WORKSPACES_DIR } from "../workspace.ts";
 
-/** A skill as one bot has it: from the app's list, or from the project folder it works in. */
 export interface SkillListing extends ListedUsage {
-  /** Its id in the app's list; a project's skill has none. */
   id?: string;
   name: string;
   description: string;
   enabled: boolean;
-  /** The bot may improve it itself. */
   editable: boolean;
   source: string;
   warnings: string[];
-  /** Only `/name` starts it. */
   personOnly?: true;
-  /** From the project folder, not the app's list. */
   project?: true;
   license?: string;
   compatibility?: string;
 }
 
-/** The engine instance a turn runs on. */
 type TurnInstance = { instanceId: string; driverKind: string };
 
 export interface AppSkillsHostDeps {
-  /** This device's id. */
   device: string;
   store: Pick<Store, "bot" | "bots" | "patchBot" | "taskByThread" | "activePath">;
-  /** An engine instance's saved environment: it decides which project folders the engine trusts. */
   engineConfig?(instanceId: string): { config?: unknown; environment?: Record<string, string> } | undefined;
-  /** The engine instance a bot's new turns run on, for listings made outside a turn. */
   instanceOf?(instanceId: string): TurnInstance | undefined;
   bundled?(): readonly BundledSkill[];
 }
@@ -60,8 +51,7 @@ interface ReadableSkill {
   project: boolean;
   folder: string;
   text(): string | null;
-  /** Its other pages open with read_skill too. */
-  pages?: boolean;
+  pagesReadable?: boolean;
   readOnDemand?: boolean;
 }
 
@@ -71,52 +61,47 @@ const readingFor = (instance: TurnInstance | undefined): SkillReading => (instan
 
 export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   const { store } = deps;
-  /** The record a turn holds predates awaited setup work; a switch flipped meanwhile still counts. */
-  const live = (bot: BotRecord) => store.bot(bot.id) ?? bot;
+  const currentRecord = (bot: BotRecord) => store.bot(bot.id) ?? bot;
   const inUse = (bot: BotRecord): AppSkill[] => {
-    const switches = live(bot);
-    return appSkills().filter((skill) => switchedOn(switches, appSkillWire(skill)));
+    const switches = currentRecord(bot);
+    return appSkills().filter((skill) => mayUse(switches, appSkillWire(skill)));
   };
 
   const engineOf = (instance: TurnInstance | undefined): SkillEngine | undefined =>
     instance && { driverKind: instance.driverKind, ...deps.engineConfig?.(instance.instanceId) };
-  /** The folder a thread's turns run in, as the store pins it on its first turn; null for a thread pinned to none. */
   const threadFolder = (bot: BotRecord, threadId: string): string | null => {
     const task = store.taskByThread(bot.id, threadId);
     return task?.cwd !== undefined ? task.cwd : bot.cwd ?? join(TASK_WORKSPACES_DIR, bot.id, threadId);
   };
-  /** Outside a turn, what the bot's main conversation would load. */
   const projectOf = (bot: BotRecord, threadId = bot.threadId, instance = deps.instanceOf?.(bot.modelSelection.instanceId)): ProjectSkill[] => {
     const engine = engineOf(instance), folder = threadFolder(bot, threadId);
     return engine && folder ? projectSkills(engine, folder) : [];
   };
-  const projectOff = (bot: BotRecord, name: string) => !projectSwitchedOn(live(bot), name);
+  const projectOff = (bot: BotRecord, name: string) => !projectSwitchedOn(currentRecord(bot), name);
 
   const listing = (bot: BotRecord, skill: AppSkill): SkillListing => {
-    const wire = appSkillWire(skill), switches = live(bot);
+    const wire = appSkillWire(skill), switches = currentRecord(bot);
     return {
       id: skill.id, name: skill.name, description: skill.description, source: skill.source, warnings: wire.warnings,
-      enabled: switchedOn(switches, wire), editable: editableBy(switches, skill),
+      enabled: mayUse(switches, wire), editable: editableBy(switches, skill),
       ...(skill.personOnly ? { personOnly: true as const } : {}),
       ...(skill.license ? { license: skill.license } : {}),
       ...(skill.compatibility ? { compatibility: skill.compatibility } : {}),
     };
   };
   const projectListing = (bot: BotRecord, skill: ProjectSkill): SkillListing => ({
-    name: skill.name, description: skill.description, source: skill.source, warnings: [], editable: false, project: true,
+    name: skill.name, description: skill.description, source: skill.skillsFolder, warnings: [], editable: false, project: true,
     enabled: !projectOff(bot, skill.name), ...(skill.personOnly ? { personOnly: true as const } : {}),
   });
 
-  /** The app's whole list as this bot has it, and its project's skills. */
   const everySkill = (bot: BotRecord, threadId = bot.threadId): SkillListing[] => {
     const usage = skillCurator.usage(bot.id), own = appSkills().map((skill) => listing(bot, skill));
     const names = new Set(own.map((skill) => skill.name));
     return [...own, ...projectOf(bot, threadId).filter((skill) => !names.has(skill.name)).map((skill) => projectListing(bot, skill))]
       .map((skill) => withUsage(skill, usage.get(skill.name)));
   };
-  /** The skills this bot's switches are on for, and its project's. */
   const listBotSkills = (bot: BotRecord, threadId = bot.threadId): SkillListing[] => {
-    const switches = live(bot), off = new Set(appSkills().filter((skill) => !switchSet(switches, appSkillWire(skill))).map((skill) => skill.id));
+    const switches = currentRecord(bot), off = new Set(appSkills().filter((skill) => !switchIsOn(switches, appSkillWire(skill))).map((skill) => skill.id));
     return everySkill(bot, threadId).filter((skill) => !skill.id || !off.has(skill.id));
   };
 
@@ -127,9 +112,8 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     return project ? readFileNoFollow(project.file)?.toString("utf8") ?? null : null;
   };
 
-  /** A flagged skill keeps waiting for a person to read it, with its switch already set. */
   const setBotSkillEnabled = (bot: BotRecord, name: string, on: boolean): SkillListing | { error: string } => {
-    const skill = appSkill(name), switches = live(bot);
+    const skill = appSkill(name), switches = currentRecord(bot);
     if (!skill) {
       const project = projectOf(bot).find((one) => one.name === name);
       if (!project) return { error: `There is no skill "${name}" in the app.` };
@@ -137,42 +121,39 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       return projectListing(bot, project);
     }
     if (on && skill.foundBy) {
-      const cleared = clearWait(skill.id, "ask");
+      const cleared = acceptFoundSkill(skill.id);
       if ("error" in cleared) return cleared;
     }
     store.patchBot(bot.id, withSwitch(switches, skill, on));
     return listing(bot, appSkill(skill.id)!);
   };
 
-  /** Off for this bot. A skill no other bot has on leaves the app with it. */
-  const takeFromBot = (bot: BotRecord, name: string): { error: string } | null => {
+  const switchOffOrRemove = (bot: BotRecord, name: string): { error: string } | null => {
     const skill = appSkill(name);
     if (!skill) return { error: `There is no skill "${name}" in the app.` };
-    const elsewhere = skill.everyBot || store.bots.some((one) => one.id !== bot.id && switchSet(one, skill));
-    if (elsewhere) store.patchBot(bot.id, withSwitch(live(bot), skill, false));
+    const elsewhere = skill.everyBot || store.bots.some((one) => one.id !== bot.id && switchIsOn(one, skill));
+    if (elsewhere) store.patchBot(bot.id, withSwitch(currentRecord(bot), skill, false));
     const removed = elsewhere ? null : removeAppSkill(skill.id);
     return removed && "error" in removed ? removed : null;
   };
 
-  /** Into the app's list, and on for this bot when `on`. One the scan flagged waits with its switch set. */
   const addForBot = (bot: BotRecord, skill: NewSkill, on: boolean): SkillListing | { error: string } => {
     const added = addAppSkill(skill);
     if ("error" in added) return added;
-    if (on) store.patchBot(bot.id, withSwitch(live(bot), added.skill, true));
+    if (on) store.patchBot(bot.id, withSwitch(currentRecord(bot), added.skill, true));
     return listing(bot, added.skill);
   };
 
-  /** The person's newest words in this conversation called it with /name. */
   const calledNow = (threadId: string): ReadonlySet<string> => {
     const asked = store.activePath(threadId).findLast((message) => message.role === "user" && message.kind === "text");
     return new Set(asked && typedByPerson(asked) ? skillMentions(asked.text ?? "") : []);
   };
 
   const readableSkills = (bot: BotRecord, threadId = bot.threadId): ReadableSkill[] => {
-    const switches = live(bot), called = calledNow(threadId);
+    const switches = currentRecord(bot), called = calledNow(threadId);
     const fromApp = appSkills().map((skill) => ({ skill, wire: appSkillWire(skill) }))
       .filter(({ skill, wire }) => !wire.waiting && (!skill.personOnly || called.has(skill.name)))
-      .map(({ skill, wire }): ReadableSkill => ({ name: skill.name, description: skill.description, on: switchSet(switches, wire), project: false, pages: true,
+      .map(({ skill, wire }): ReadableSkill => ({ name: skill.name, description: skill.description, on: switchIsOn(switches, wire), project: false, pagesReadable: true,
         folder: skillFolder(skill), text: () => appSkillText(skill.id)?.skillMd ?? null }));
     const names = new Set(fromApp.map((skill) => skill.name));
     const fromProject = projectOf(bot, threadId).filter((skill) => !names.has(skill.name) && (!skill.personOnly || called.has(skill.name)))
@@ -181,7 +162,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     for (const skill of fromProject) names.add(skill.name);
     const bundled = (deps.bundled?.() ?? []).filter(({ manifest }) => manifest.defaultEnabled && !names.has(manifest.id))
       .map(({ manifest, instructions, directory }): ReadableSkill => ({ name: manifest.id, description: manifest.description, on: true, project: false, folder: directory,
-        text: () => instructions, pages: manifest.readOnDemand, readOnDemand: manifest.readOnDemand }));
+        text: () => instructions, pagesReadable: manifest.readOnDemand, readOnDemand: manifest.readOnDemand }));
     return [...fromApp, ...fromProject, ...bundled];
   };
 
@@ -209,8 +190,8 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     const named = new Set(threadSkills(bot.id, threadId));
     if (!named.size) return "";
     const uses = usesOf(bot.id);
-    // The engine loads its project's skills itself once the bot's switch for them is lifted.
-    const skills = readableSkills(bot, threadId).filter((skill) => named.has(skill.name) && !skill.on && !skill.project);
+    const notInItsPromptYet = (skill: ReadableSkill) => !skill.on && !skill.project;
+    const skills = readableSkills(bot, threadId).filter((skill) => named.has(skill.name) && notInItsPromptYet(skill));
     return skillIndexBlock("Skills for this thread", "This thread was opened with these skills for its job. Before a task one covers, load it with read_skill (its name) and follow it.",
       skills.map((skill) => ({ name: skill.name, description: skill.description, howToOpen: "", uses: uses(skill.name) })));
   };
@@ -230,17 +211,15 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
   return {
     everySkill,
     takeInFolderSkills: () => takeInFolderSkills(thisMachine(), deps.device, store.bots),
-    takeFromBot,
+    switchOffOrRemove,
     engineOf: (bot: BotRecord) => engineOf(deps.instanceOf?.(bot.modelSelection.instanceId)),
     listBotSkills,
     readBotSkillFile,
     setBotSkillEnabled,
     addForBot,
 
-    /** Folders a boxed turn is lent, read-only. */
     readOnlySkillFolders: (bot: BotRecord): string[] => inUse(bot).map(skillFolder),
 
-    /** The skills a turn's engine finds in its own skill folders: the ones the prompt lists. */
     turnSkills: (bot: BotRecord): LinkedSkill[] => inUse(bot).filter((skill) => !skill.personOnly).map((skill) => ({ name: skill.name, folder: skillFolder(skill) })),
 
     projectSkills(bot: BotRecord, threadId: string, instance: TurnInstance): { name: string; file: string; on: boolean }[] {
@@ -262,7 +241,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       if (request.query) return searchPool(bot, threadId, request.query);
       const skill = readableSkills(bot, threadId).find((candidate) => candidate.name === request.name);
       if (!skill) return { text: `No skill named "${request.name ?? ""}" among the ones you can read. Search for one with read_skill query.`, isError: true };
-      const pages = skill.pages ? skillPages(skill.folder) : [];
+      const pages = skill.pagesReadable ? skillPages(skill.folder) : [];
       if (request.file) {
         const found = pages.find((page) => page.path === request.file);
         return found ? { text: found.content } : { text: `"${skill.name}" has no file "${request.file}" to read here. Its files: SKILL.md${pages.map((page) => `, ${page.path}`).join("")}.`, isError: true };
@@ -274,10 +253,8 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
       return { text: `${body}${files}\n\nIts folder, with any scripts it names: ${skill.folder}${off}` };
     },
 
-    /** Each `/name` called for a skill the bot has on, or one of its project's. `lines` are the turn's own lines when it is
-     * a person's turn: only words they typed can call a skill past the start of the text. */
-    expandSkillCommand(bot: BotRecord, threadId: string, text: string, instance?: TurnInstance, lines: ReadonlyArray<{ sendId?: string; text?: string }> = [], ownStart = false): string {
-      const typed = typedWords(threadId, lines);
+    expandSkillCommand(bot: BotRecord, threadId: string, text: string, instance?: TurnInstance, personLines: ReadonlyArray<{ sendId?: string; text?: string }> = [], ownStart = false): string {
+      const typed = typedWords(threadId, personLines);
       const mentioned = skillCalls(text, typed, ownStart);
       if (!mentioned.length) return text;
       const files = new Map(inUse(bot).filter((skill) => mentioned.includes(skill.name)).map((skill) => [skill.name, fileOf(skillFolder(skill))]));

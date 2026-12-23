@@ -6,7 +6,8 @@ import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillFiles, SkillRequestPreview } from "@/components/SkillRequestPreview";
-import { composioActionPhrase, outboundSummary } from "@/lib/approval-summary";
+import { outboundSummary } from "@/lib/approval-summary";
+import { appToolWords } from "@/lib/app-tools";
 import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
 import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
@@ -100,7 +101,7 @@ export function toolLabel(tool?: string): string {
   };
   const key = nice[tool];
   if (key) return t(key);
-  return composioActionPhrase(tool.replace(/^mcp__[^_]+__/, "")) ?? bare;
+  return appToolWords(tool) ?? bare;
 }
 
 export function plainWhen(schedule: RoutineRequestSchedule): string {

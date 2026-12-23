@@ -16,6 +16,7 @@ import { applyChatWidth, readChatWidth } from "./lib/chat-width";
 import { applyMotionSpeed } from "./lib/motion-speed";
 import { applyDesktopMotion } from "./lib/desktop-motion";
 import { applyFont, readFont } from "./lib/fonts";
+import { forgetComposio } from "./lib/composio-clean-up";
 import { startSyncedPrefs } from "./lib/synced-prefs";
 import { watchKeysForElsewhere } from "./lib/keys-elsewhere";
 import { watchFocusNav } from "./lib/focus-nav";
@@ -36,6 +37,7 @@ import "./styles/desktop-motion.css";
 
 watchKeysForElsewhere();
 watchStaleChunks();
+forgetComposio();
 
 // Before first paint.
 applySkinChoice(readSkinChoice());

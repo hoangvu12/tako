@@ -6,7 +6,7 @@ import { DATA_DIR } from "../config.ts";
 import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
 import { appSkill, appSkills, appSkillText } from "./list.ts";
-import { applyStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, stageSkillWrite, undoSkillWrite, writtenFiles, type StagedSkillWrite, type WrittenFile } from "./written.ts";
+import { applyStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, stageSkillWrite, undoSkillWrite, botWritableFiles, type StagedSkillWrite, type WrittenFile } from "./written.ts";
 
 const reference = (topic: string, content = `Detail for ${topic}.\n`) => ({ path: `references/${topic}.md`, content });
 const md = (body = "Files expenses.") => ({ path: "SKILL.md", content: skillMd("file-expense", "Files expenses.", body) });
@@ -21,7 +21,7 @@ function writers() {
     if ("error" in result) throw new Error(result.error);
     return result;
   };
-  const apply = (botId: string, id: string, onApplied?: () => void) => applyStagedSkillWrite(store.bot(botId)!, id, save, onApplied);
+  const apply = (botId: string, id: string, settleCard?: () => void) => applyStagedSkillWrite(store.bot(botId)!, id, save, settleCard);
   const write = (...input: Parameters<typeof propose>) => {
     const one = staged(...input), applied = apply(input[0], one.id);
     if ("error" in applied) throw new Error(applied.error);
@@ -96,9 +96,9 @@ describe("a bot's update of a skill", () => {
     write(nova.id, "create", [md(), reference("edge-cases"), reference("approvers")]);
     skills.setBotSkillEnabled(quill, "file-expense", true);
     write(quill.id, "update", [md(), reference("edge-cases", "New rule.\n")]);
-    expect(writtenFiles("file-expense")).toEqual([md(), reference("approvers"), reference("edge-cases", "New rule.\n")]);
+    expect(botWritableFiles("file-expense")).toEqual([md(), reference("approvers"), reference("edge-cases", "New rule.\n")]);
     write(nova.id, "update", [md("Files expenses, v2."), { path: "references/approvers.md", content: "" }]);
-    expect(writtenFiles("file-expense")).toEqual([md("Files expenses, v2."), reference("edge-cases", "New rule.\n")]);
+    expect(botWritableFiles("file-expense")).toEqual([md("Files expenses, v2."), reference("edge-cases", "New rule.\n")]);
     expect([uses(nova.id), uses(quill.id)]).toEqual([["file-expense"], ["file-expense"]]);
   });
 
@@ -124,7 +124,7 @@ describe("a skill no bot wrote", () => {
     const { store, newBot, uses } = writers(), nova = newBot(), quill = newBot();
     const travel = imported();
     store.patchBot(quill.id, { skillsOn: [travel.id] });
-    const change = (asked: boolean) => stageSkillWrite(store.bot(nova.id)!, { action: "update", targetName: "travel", files: [better], asked });
+    const change = (namedByPerson: boolean) => stageSkillWrite(store.bot(nova.id)!, { action: "update", targetName: "travel", files: [better], namedByPerson });
     expect(change(false)).toMatchObject({ error: expect.any(String) });
     store.patchBot(nova.id, { skillsOn: [travel.id] });
     expect(change(false), "on for the bot, and still not its own to change").toMatchObject({ error: expect.stringContaining("only when the person asks") });
@@ -155,11 +155,11 @@ describe("Undo of a skill a bot saved", () => {
     const previous = { skillMd: md().content, source: "learn:file-expense", references: [reference("edge-cases")] };
     const update = write(nova.id, "update", [md("Moved.")]);
     expect(undoSkillWrite({ stagedId: update.id, action: "update", previous })).toMatchObject({ name: "file-expense" });
-    expect(writtenFiles("file-expense")).toEqual([md(), reference("edge-cases")]);
+    expect(botWritableFiles("file-expense")).toEqual([md(), reference("edge-cases")]);
     expect(undoSkillWrite({ stagedId: update.id, action: "update", previous })).toBeNull();
     const second = write(nova.id, "update", [md("Second.")]);
     write(nova.id, "update", [md("Third.")]);
     expect(undoSkillWrite({ stagedId: second.id, action: "update", previous })).toBeNull();
-    expect(writtenFiles("file-expense")).toMatchObject([md("Third."), {}]);
+    expect(botWritableFiles("file-expense")).toMatchObject([md("Third."), {}]);
   });
 });

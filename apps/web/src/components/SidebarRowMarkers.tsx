@@ -1,5 +1,8 @@
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import type { Bot } from "@/state/store";
 
 /** The colour behind a Simple row, which the status dot on its avatar is ring-cut against. Hover sits three quarters of
  * the way to the selected fill, and neither fades: both change at once. */
@@ -47,6 +50,7 @@ export function RowStatusText({ working = false, unread }: { working?: boolean; 
   return text ? <span className="sr-only">{text}</span> : null;
 }
 
-export function OfflineAvatarMark({ device }: { device?: { name: string } }) {
-  return <span data-testid="offline-mark" title={t("otherDevice.offline.row", { device: device?.name ?? "" })} className="absolute inset-0 rounded-full bg-[var(--row,var(--color-panel))] opacity-60" />;
+export function FadedWhenOffline({ bot, children }: { bot: Pick<Bot, "device" | "deviceOffline">; children: ReactNode }) {
+  const offline = bot.deviceOffline ? t("otherDevice.offline.row", { device: bot.device?.name ?? "" }) : undefined;
+  return <span data-testid={offline && "offline-mark"} title={offline} className={cn("flex shrink-0", offline && "opacity-40")}>{children}</span>;
 }

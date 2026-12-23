@@ -8,11 +8,11 @@ import { setWelcomingBot, stageIntro } from "@/lib/default-bot";
 import { setLocale, t } from "@/lib/i18n";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../../../packages/shared/helper-followup";
-import { rememberConnectorStatus } from "@/lib/connected-apps";
+import { noteConnectedAccounts } from "@/lib/connected-apps";
 
 const f = vi.hoisted(() => ({
   state: {} as Record<string, unknown>, dispatch: vi.fn(), local: false, reduced: false,
-  services: {} as Record<string, { connected: boolean }>, found: null as unknown, detect: vi.fn(),
+  found: null as unknown, detect: vi.fn(),
   followups: [] as unknown[], saves: true, bots: 0, routines: 0,
 }));
 vi.mock("@/state/store", () => ({
@@ -78,7 +78,6 @@ beforeEach(() => {
   f.detect.mockReset();
   f.local = false;
   f.reduced = false;
-  f.services = {};
   f.found = null;
   f.followups = [];
   f.saves = true;
@@ -120,7 +119,6 @@ describe("what Dusk says first", () => {
 
 describe("in the chat (Simple mode)", () => {
   it("says one message as the chat's own bubble, then the starter card, then chips for only what is missing", async () => {
-    f.services = { gmail: { connected: false } };
     await show();
     expect(lines()).toEqual(["Hi! I'm Dusk. Hand me one real job and I'll get it done."]);
     const first = host.querySelector<HTMLElement>('[data-helper-line="0"]')!;
@@ -197,7 +195,7 @@ describe("in the chat (Simple mode)", () => {
     expect(chips()[0]).toBe("ai");
   });
 
-  it("offers to bring in skills this computer has, looking only from its own window", async () => {
+  it("offers to bring in what this computer has, looking only from its own window", async () => {
     f.local = true;
     f.found = { tools: [{ name: "github", source: "claudeCode" }] };
     await show();
@@ -220,9 +218,9 @@ describe("in the chat (Simple mode)", () => {
   });
 
   it("fits the first jobs to a connected inbox and calendar", async () => {
-    rememberConnectorStatus({ gmail: { connected: true }, googlecalendar: { connected: true } } as Parameters<typeof rememberConnectorStatus>[0], true);
+    noteConnectedAccounts(["gmail", "googlecalendar"].map((app) => ({ id: app, app, label: "Work", way: "sign-in", connectedAt: 1 })));
     await show();
-    rememberConnectorStatus({}, true);
+    noteConnectedAccounts([]);
     expect(asks()).toEqual(["Summarize my inbox", "What's on my calendar today?", "Help me plan my week"]);
   });
 

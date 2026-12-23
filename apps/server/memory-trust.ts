@@ -38,31 +38,30 @@ export function keyedLink(text: string): string | null {
 export const BLOCKED_LINE = "[blocked: a saved line read like an instruction rather than a fact; it stays in the file for the person to review]";
 
 /** Tools whose results are outside content: whatever they return was written by someone other than the person. */
-const OUTSIDE_TOOL = /browser|web|fetch|read_pages?|research|search|crawl|scrape|download|gmail|mail|inbox|slack|composio|http|url|rss|calendar|drive|notion|github|webhook|connector|mcp__/i;
+const OUTSIDE_TOOL = /browser|web|fetch|read_pages?|research|search|crawl|scrape|download|gmail|mail|inbox|slack|app_actions?|http|url|rss|calendar|drive|notion|github|webhook|connector|mcp__/i;
 const OWN_TOOL = /^(?:session_search|memory_update|recall_memory|list_bots|list_threads|ToolSearch|tool_search)$/;
 /** dusk bot's own tools server in each engine's spelling: its tools are judged by their bare names, not as any MCP server. */
 const OWN_SERVER = /^(?:mcp__agents__|agents__|agents_)/;
 
 /** A shell tool, or a chip titled with its command line (Codex, ACP): judged by what the command reaches, not its name. */
-const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_shell|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal|container_exec|COMPOSIO_REMOTE_BASH_TOOL)$/i;
+const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_shell|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal|container_exec)$/i;
 /** A command that brings back someone else's words: a link, a network client, a remote copy or a mail or forge CLI. */
 const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|ncat|socat|telnet|ssh|scp|sftp|rsync|ftp|gh|himalaya|mutt|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|urllib|httpx)\b|\bnc\s|\bgit\s+(?:clone|pull|fetch)\b|\brequests\.(?:get|post)\b|\bfetch\(/i;
 
 type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?: string; member?: true }; peerAsk?: unknown; tool?: { name?: string; input?: unknown } };
 
-/** Brings the person's own folder up to date from where they already get it. */
-const GIT_PULL = /\bgit\s+(?:pull|fetch)\b/gi;
+const PULL_FROM_OWN_REMOTE = /\bgit\s+(?:pull|fetch)\b/gi;
 
 function readsOutside(tool: NonNullable<PathMessage["tool"]>, pullsAreOwn: boolean): boolean {
   const name = (tool.name ?? "").replace(OWN_SERVER, "");
   if (!name || OWN_TOOL.test(name)) return false;
   if (OUTSIDE_TOOL.test(name)) return true;
   const command = `${name} ${typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "")}`;
-  return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(pullsAreOwn ? command.replace(GIT_PULL, "") : command);
+  return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(pullsAreOwn ? command.replace(PULL_FROM_OWN_REMOTE, "") : command);
 }
 
 /** What the current turn has read since the person's last message (`whole`: anywhere in the conversation): outside
- * content taints what it may remember. `pullsAreOwn`: a `git pull` or `git fetch` alone does not. */
+ * content taints what it may remember. */
 export function readOutsideContent(path: readonly PathMessage[], opts: { whole?: boolean; pullsAreOwn?: boolean } = {}): boolean {
   const asked = opts.whole ? -1 : path.findLastIndex((message) => message.role === "user" && message.kind === "text");
   return path.slice(asked + 1).some((message) => message.kind === "activity" && message.tool !== undefined && readsOutside(message.tool, opts.pullsAreOwn === true));

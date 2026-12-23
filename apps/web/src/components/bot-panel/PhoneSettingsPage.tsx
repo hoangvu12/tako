@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { SheetPush } from "@/mobile/SheetPush";
 
-/** A pane of Settings on the phone, pushed over the open sheet with native UIKit physics and swipe-back. */
 export function PhoneSettingsPage({ open, pageId, onClose, children }: { open: boolean; pageId: string; onClose: () => void; children: ReactNode }) {
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [meta, setMeta] = useState({ title: "", innerBack: false });

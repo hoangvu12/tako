@@ -1,5 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renameSync } from "node:fs";
@@ -7,6 +7,7 @@ import { LEGACY } from "../desktop/legacy-names.mjs";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { sealCardSecret } from "../web/src/lib/card-seal.ts";
+import { encryptBrowserState } from "./browser-sites.ts";
 import { createCardSealer, CardSealError } from "./card-seal.ts";
 import { HeldSecrets } from "./login-store.ts";
 import { addHeldSecretScrubber, redactSecretsInText } from "./redact.ts";
@@ -24,6 +25,20 @@ function homes() {
 }
 
 describe("saved secrets at rest", () => {
+  it("drops the Composio key an earlier version kept, and does not take it from an older device", () => {
+    const { dataDir, keyFile } = homes();
+    const key = fileSavedSecretsKey(dataDir, keyFile);
+    const entry = (label: string, bots: string[]) => ({ id: randomUUID(), label, bots, value: CANARY, createdAt: 1, updatedAt: 1 });
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(join(dataDir, SAVED_SECRETS_FILE), encryptBrowserState(JSON.stringify({ version: 1, secrets: [entry("Composio key", ["composio"]), entry("Shop key", ["heron"])] }), key.get()!));
+    const labels = () => new SavedSecretStore({ dataDir, key }).list().map((secret) => secret.label);
+    expect(labels()).toEqual(["Composio key", "Shop key"]);
+    new SavedSecretStore({ dataDir, key }).removeComposioKey();
+    expect(labels()).toEqual(["Shop key"]);
+    new SavedSecretStore({ dataDir, key }).adopt({ label: "Composio key", bots: ["composio"], value: CANARY });
+    expect(labels()).toEqual(["Shop key"]);
+  });
+
   it("takes a deleted bot off only the secrets it could use when it was deleted", () => {
     const { dataDir, keyFile } = homes();
     const key = fileSavedSecretsKey(dataDir, keyFile);

@@ -66,9 +66,11 @@ it("joins two devices' lists when a home is picked, moves with it, and changes n
   expect(await switches()).toEqual(asBefore);
   expect(await api(desktop, "GET", `/app-skills/${(await named(desktop, "review-claude-code"))!.id}`)).toMatchObject({ text: skillMd("review-claude-code", "The laptop's way.", "Steps for review.") });
 
+  const mainBot = (await api<{ bots: Array<{ id: string; defaultBot?: unknown }> }>(desktop, "GET", "/bots?messages=0")).bots.find((bot) => bot.defaultBot)!.id;
   await api(desktop, "PUT", "/home", { home: laptop.id });
   await until("the laptop is home", async () => (await api<{ home: string }>(desktop, "GET", "/home")).home === laptop.id);
   await until("the same list on both", whole);
+  await until("the main bot has moved", async () => (await api(desktop, "GET", `/device-moves/${mainBot}`)).move?.state === "moved");
   expect(await switches()).toEqual(asBefore);
 
   claudeCodeSkill(laptop, "travel", skillMd("travel", "Plans trips and checks prices."));

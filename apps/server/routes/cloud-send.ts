@@ -15,7 +15,6 @@ import { PASS, type RouteHandler } from "./table.ts";
 export interface CloudSendRouteDeps extends Pick<CloudSendSources, "appVersion" | "bots"> {
   messagesTail(threadId: string, limit: number): { messages: ReadonlyArray<{ role: string; text?: string }>; hasMore: boolean };
   chats?: CloudSendChatsDeps;
-  /** What only a move carries: automations and bot fields, memory, and bot files. */
   move?: MoveKindsDeps & Omit<MoveMemoryDeps, "bot" | "owner">;
   /** A team's server: nothing of one person's computer moves in, and every send or move route answers this but to a
    * sign-in that moves one bot in (`scope`). */

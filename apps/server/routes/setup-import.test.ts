@@ -27,7 +27,6 @@ const AUTH: Record<string, RequestAuth> = {
   paired: { kind: "session", via: "bearer", scopes: ["admin", "client"], session: { id: "s1" } } as unknown as RequestAuth,
 };
 
-/** A fixture home with one MCP server; never the real one. */
 function fixtureHome() {
   const home = mkdtempSync(join(tmpdir(), "dusk-setup-route-home-"));
   homes.push(home);

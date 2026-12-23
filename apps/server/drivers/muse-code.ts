@@ -703,7 +703,7 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
         agentsMcp: true,
         customMcp: true,
         computerMcp: true,
-        composioMcp: true,
+        appsMcp: true,
         browserMcp: true,
         dataMcp: true,
         emailMcp: true,

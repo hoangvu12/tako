@@ -13,7 +13,6 @@ export interface SkillFile {
 
 export interface SkillText {
   skillMd: string;
-  /** The text files beside SKILL.md, by path inside the skill. */
   files: readonly SkillFile[];
 }
 
@@ -27,7 +26,6 @@ const revisionOfHashes = (hashes: ReadonlyArray<{ path: string; sha256: string }
 
 const hashWithoutName = (skillMd: string) => sha256(withSkillName(skillMd, ""));
 
-/** The same for a skill under any name: the list may give it another one. */
 export const revisionOf = (text: SkillText): string =>
   revisionOfHashes([{ path: "SKILL.md", sha256: hashWithoutName(text.skillMd) }, ...text.files.map((file) => ({ path: file.path, sha256: sha256(file.content) }))]);
 
@@ -69,7 +67,6 @@ export function readFileNoFollow(path: string): Buffer | null {
 
 const MAX_DEPTH = 16;
 
-/** Every file below `folder`; null when anything there is not a plain file or folder. */
 function plainFiles(folder: string): Array<{ path: string; full: string; stamp: string; executable: boolean }> | null {
   const found: Array<{ path: string; full: string; stamp: string; executable: boolean }> = [];
   const walk = (at: string, prefix: string, depth: number): boolean => readdirSync(at).every((name) => {
@@ -113,11 +110,7 @@ function revisionOnDisk(folder: string): string | null {
 /** Whether the kept files are still what the list says: a bot can reach them on a computer without a bot box. */
 export const filesIntact = (skill: { name: string; revision: string }): boolean => revisionOnDisk(skillFolder(skill)) === skill.revision;
 
-/** False while another device's skill has not brought its files here yet. */
 export const filesHere = (skill: { name: string; revision: string }): boolean => lstatSync(skillFolder(skill), { throwIfNoEntry: false }) !== undefined;
-
-/** On Windows a read-only file can stop the folder holding it from being removed. */
-const fileMode = (executable: boolean) => (process.platform === "win32" ? 0o600 : executable ? 0o500 : 0o400);
 
 export function keepSkillFiles(skill: { name: string; revision: string }, text: SkillText): void {
   if (filesIntact(skill)) return;
@@ -127,7 +120,7 @@ export function keepSkillFiles(skill: { name: string; revision: string }, text: 
     for (const file of [{ path: "SKILL.md", content: skillMd, executable: false }, ...text.files]) {
       const path = join(staged, file.path);
       mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-      writeFileSync(path, file.content, { mode: fileMode(file.executable), flag: "wx" });
+      writeFileSync(path, file.content, { mode: file.executable ? 0o500 : 0o400, flag: "wx" });
     }
     mkdirSync(dirname(folder), { recursive: true, mode: 0o700 });
     if (lstatSync(folder, { throwIfNoEntry: false })) renameSync(folder, replaced);
@@ -138,7 +131,6 @@ export function keepSkillFiles(skill: { name: string; revision: string }, text: 
   }
 }
 
-/** A plain skill folder's text, scripts keeping their executable bit. */
 export function readSkillFolder(folder: string): SkillText | null {
   let skillMd: string | null = null;
   const files: SkillFile[] = [];

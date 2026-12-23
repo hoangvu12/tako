@@ -185,7 +185,7 @@ describe("CodexDriver turns (fake app-server)", () => {
   });
 
   const startupMounts = {
-    composio: { command: process.execPath, args: ["connector-proxy.js"], env: {} },
+    apps: { command: process.execPath, args: ["apps-bridge.js"], env: {} },
     agents: { command: process.execPath, args: ["agents-proxy.js"], env: {} },
   };
 
@@ -195,7 +195,7 @@ describe("CodexDriver turns (fake app-server)", () => {
     await instance.adapter.sendTurn({ threadId: "mcp-ready", text: "Fixture", integrations: startupMounts });
     await recorder.until((event) => event.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv).toContain(`mcp_servers.duskbot_connectors.command=${JSON.stringify(process.execPath)}`);
+    expect(seen.argv).toContain(`mcp_servers.duskbot_apps.command=${JSON.stringify(process.execPath)}`);
     expect(seen.mcpReadyAtTurnStart).toBe(true);
     expect(recorder.events.find((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
   });
@@ -1329,20 +1329,19 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
 
   it("mounts connected apps without placing credential values in argv", async () => {
     await create();
-    const dump = join(scratch, "composio.json");
+    const dump = join(scratch, "apps.json");
     process.env.FAKE_CODEX_DUMP = dump;
-    expect(instance.adapter.capabilities.composioMcp).toBe(true);
+    expect(instance.adapter.capabilities.appsMcp).toBe(true);
 
     await instance.adapter.sendTurn({
-      threadId: "t-composio",
+      threadId: "t-apps",
       text: "check mail",
       integrations: {
-        composio: {
+        apps: {
           command: process.execPath,
-          args: ["/tmp/connector-proxy.js"],
+          args: ["/tmp/apps-bridge.js"],
           env: {
-            DUSK_CONNECTOR_UPSTREAM_URL: "http://127.0.0.1:8799/api/internal/connectors/mcp",
-            DUSK_CONNECTOR_TOKEN: "per-turn-connector-token",
+            DUSK_MCP_TOKEN_CONNECTORS: "per-turn-apps-token",
           },
         },
         agents: {
@@ -1354,10 +1353,10 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     });
     await recorder.until((event) => event.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv.join(" ")).toContain("mcp_servers.duskbot_connectors.command");
-    expect(seen.argv.join(" ")).toContain("DUSK_CONNECTOR_TOKEN");
-    expect(seen.argv.join(" ")).not.toContain("per-turn-connector-token");
-    expect(seen.env.DUSK_CONNECTOR_TOKEN).toBe("per-turn-connector-token");
+    expect(seen.argv.join(" ")).toContain("mcp_servers.duskbot_apps.command");
+    expect(seen.argv.join(" ")).toContain("DUSK_MCP_TOKEN_CONNECTORS");
+    expect(seen.argv.join(" ")).not.toContain("per-turn-apps-token");
+    expect(seen.env.DUSK_MCP_TOKEN_CONNECTORS).toBe("per-turn-apps-token");
     expect(seen.env.DUSK_COMMS_TOKEN).toBe("peer-comms-secret");
   });
 
@@ -1374,9 +1373,9 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
         custom: {
           notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { NOTES_TOKEN: "tok-notes" } },
         },
-        composio: {
+        apps: {
           command: process.execPath,
-          args: ["/tmp/connector-proxy.js"],
+          args: ["/tmp/apps-bridge.js"],
           env: { DUSK_COMMS_TOKEN: "per-boot-token" },
         },
       },
@@ -1388,7 +1387,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(argv).toContain("NOTES_TOKEN");
     expect(argv).not.toContain("tok-notes");
     expect(seen.env.NOTES_TOKEN).toBe("tok-notes");
-    expect(argv).toContain('mcp_servers.duskbot_connectors.default_tools_approval_mode');
+    expect(argv).toContain('mcp_servers.duskbot_apps.default_tools_approval_mode="approve"');
     expect(argv).not.toContain('mcp_servers.notes.default_tools_approval_mode');
   });
 
@@ -1659,7 +1658,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       SHARED_SETTING: "same", OVERRIDDEN: "person", ELECTRON_RUN_AS_NODE: "1" } });
     await instance.adapter.sendTurn({ threadId: "mount-env-shell", text: "go", integrations: {
       agents: { command: process.execPath, args: ["/tmp/agents-proxy.js"], env: { ELECTRON_RUN_AS_NODE: "1", DUSK_COMMS_TOKEN: "agents-capability" } },
-      composio: { command: process.execPath, args: ["/tmp/connector-proxy.js"], env: { DUSK_CONNECTORS_TOKEN: "connector-capability" } },
+      apps: { command: process.execPath, args: ["/tmp/apps-bridge.js"], env: { DUSK_MCP_TOKEN_CONNECTORS: "connector-capability" } },
       custom: {
         // TZ is a variable no shell should lose, whoever set it
         notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp-synthetic", SHARED_SETTING: "same", OVERRIDDEN: "server", TZ: "UTC" } },
@@ -1671,7 +1670,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(seen.argv).toContain("features.shell_snapshot=false");
     expect(seen.calls.find((call: { method: string }) => call.method === "thread/start").params.config["shell_environment_policy.exclude"]).toEqual([
       "USER_SECRET_*", "DUSK_REMOTE_MCP_CONFIG_*",
-      "DUSK_COMMS_TOKEN", "DUSK_CONNECTORS_TOKEN", "ELECTRON_RUN_AS_NODE", "GITHUB_PERSONAL_ACCESS_TOKEN", "OVERRIDDEN",
+      "DUSK_COMMS_TOKEN", "DUSK_MCP_TOKEN_CONNECTORS", "ELECTRON_RUN_AS_NODE", "GITHUB_PERSONAL_ACCESS_TOKEN", "OVERRIDDEN",
     ]);
   });
 

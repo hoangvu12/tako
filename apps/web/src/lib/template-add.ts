@@ -5,7 +5,6 @@ export interface AddedTemplate {
   bots: Bot[];
   routines?: Routine[];
   connections?: unknown[];
-  /** Skills that came in under another name, because the app had a different one of that name. */
   renamedSkills?: Record<string, string>;
   presets?: unknown[];
   /** The first visible bot, now selected. */

@@ -1,18 +1,24 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 30_000, interval: 200 };
+const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "testing", "fake-claude-cli.ts");
 const OLD_CHAT = "Remember the tomato seeds 4f1a.";
 
 let linked: LinkedServers;
 let home: LinkedServer;
 let laptopC: LinkedServer;
 let serverA: LinkedServer;
+let scratch: string;
+let apps: FakeApps;
 
 type Task = { threadId: string; title: string; archivedAt?: number; hostedOn?: string };
 type Listed = { id: string; name: string; threadId: string; defaultBot?: object; hidden?: boolean; color?: string; tasks?: Task[] };
@@ -38,12 +44,19 @@ const homeOutsideBefore = process.env.DUSK_VERIFY_HOME_OUTSIDE;
 
 beforeAll(async () => {
   process.env.DUSK_VERIFY_HOME_OUTSIDE = "1";
-  linked = await launchLinkedServers(["home", "laptop-c", "server-a"]);
+  scratch = mkdtempSync(join(tmpdir(), "dusk-one-bot-"));
+  writeFileSync(join(scratch, "calls.json"), JSON.stringify([{ for: "Still there?", server: "agents", name: "session_search", input: { query: "tomato" } },
+    ...[["slack", "slack_list_channels"], ["gmail", "gmail_search_email"]].map(([app, action]) => ({ for: "Still there?", server: "apps", name: "run_app_action", input: { app, action, input: {} } }))]));
+  apps = await startFakeApps();
+  linked = await launchLinkedServers(["home", "laptop-c", "server-a"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir }, instances: { claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI },
+    environment: { FAKE_CLAUDE_TOOL_CALLS_FILE: join(scratch, "calls.json"), FAKE_CLAUDE_TOOL_RESULTS: join(scratch, "results.jsonl") } } } });
   [home, laptopC, serverA] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
+  await apps?.close();
+  if (scratch) rmSync(scratch, { recursive: true, force: true });
   if (homeOutsideBefore === undefined) delete process.env.DUSK_VERIFY_HOME_OUTSIDE;
   else process.env.DUSK_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
 }, 60_000);
@@ -73,6 +86,51 @@ describe("one dusk bot, on Home", () => {
     }
     expect((await api(home, "GET", "/api/saved-secrets")).body.secrets).toMatchObject([{ label: "Shop API key", bots: [homeDusk] }]);
     expect((await api(home, "GET", "/api/logins")).body.logins).toMatchObject([{ username: "owner", bots: [homeDusk] }]);
+  }, 120_000);
+
+  const inOldChat = (text: string, botId = homeDusk) => api(serverA, "POST", `/api/bots/${botId}/messages`, { text, threadId: oldThread });
+  const results = () => existsSync(join(scratch, "results.jsonl")) ? readFileSync(join(scratch, "results.jsonl"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { name: string; input: { action?: string }; ok: boolean }) : [];
+  async function triedInOldChat(botId = homeDusk): Promise<Record<string, boolean>> {
+    const before = results().length, replies = async () => (await texts(serverA, botId, oldThread)).filter((text) => text === "hello from fake claude").length, had = await replies();
+    await expect.poll(async () => (await inOldChat("Still there?", botId)).status, POLL).toBe(202);
+    await expect.poll(replies, POLL).toBe(had + 1);
+    return Object.fromEntries(results().slice(before).map(({ name, input, ok }) => [input.action ?? name, ok]));
+  }
+  const EVERYTHING = { session_search: true, slack_list_channels: true, gmail_search_email: true };
+
+  it("gives an old chat kept on its Device the apps and tools Home's dusk bot has, as they are at each message", async () => {
+    for (const app of ["slack", "gmail"]) expect((await api(serverA, "POST", `/api/connectors/apps/${app}/key`, { values: apps.key })).status).toBe(201);
+    expect(await triedInOldChat()).toEqual(EVERYTHING);
+    expect((await api(home, "PATCH", `/api/bots/${homeDusk}`, { connectorScopes: { apps: { slack: "read" } }, toolScope: { deny: ["mcp:agents:session_search"] } })).status).toBe(200);
+    expect(await triedInOldChat()).toEqual({ session_search: false, slack_list_channels: true, gmail_search_email: false });
+    expect((await api(home, "PATCH", `/api/bots/${homeDusk}`, { connectorScopes: null, toolScope: null })).status).toBe(200);
+    expect(await triedInOldChat()).toEqual(EVERYTHING);
+  }, 120_000);
+
+  it("refuses a message in that chat while Home is offline, and says why", async () => {
+    await home.stop();
+    await expect.poll(async () => (await devices(serverA)).find((device) => device.id === home.id)?.online, POLL).toBe(false);
+    const refused = await inOldChat("Still there?");
+    await home.start();
+    expect(refused).toMatchObject({ status: 409, body: { error: expect.stringContaining("the bot's instructions and memory can't be read: home") } });
+    await expect.poll(async () => (await devices(serverA)).find((device) => device.id === home.id)?.online, POLL).toBe(true);
+  }, 90_000);
+
+  it("answers there with the engine's own tools only when Home doesn't know the chat's bot, or the bot's device is gone for good", async () => {
+    const file = join(serverA.dataDir, "remote-threads.json");
+    const kept = readFileSync(file, "utf8");
+    const keptAs = async (records: string) => {
+      await serverA.stop();
+      writeFileSync(file, records);
+      await serverA.start();
+      await expect.poll(async () => (await devices(serverA)).find((device) => device.id === home.id)?.online, POLL).toBe(true);
+    };
+    const unknownBot = kept.replaceAll(`"botId": "${homeDusk}"`, `"botId": "unknown-bot"`);
+    for (const records of [unknownBot, unknownBot.replaceAll(`"ownerDeviceId": "${home.id}"`, `"ownerDeviceId": "gone-device"`)]) {
+      await keptAs(records);
+      expect(await triedInOldChat("unknown-bot")).toEqual({});
+    }
+    await keptAs(kept);
   }, 120_000);
 
   it("leaves a fresh Device joining Home with no dusk bot of its own, also after a restart", async () => {
@@ -158,6 +216,7 @@ describe("one dusk bot, on Home", () => {
       expect(await texts(server, homeDusk, oldThread)).toContain(OLD_CHAT);
     }
     expect((await ownRecords(home)).find((bot) => bot.id === homeDusk)).toBeUndefined();
+    expect(await triedInOldChat()).toEqual(EVERYTHING);
     const { notifications } = (await api(laptopC, "GET", "/api/notifications")).body as { notifications: Array<{ botId: string; kind: string; body: string }> };
     expect(notifications.filter((one) => one.botId === homeDusk && one.kind === "notice" && one.body.includes("Garden sensor"))).toHaveLength(1);
   }, 180_000);

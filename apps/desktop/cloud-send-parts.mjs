@@ -34,7 +34,6 @@ export const EMPTY = "-";
 
 export const itemKey = Object.freeze({
   bot: (id) => `bot:${id}`,
-  /** A move's kinds: `routine`, `call`, `webhook`, `app-event` by id, `tracked-tasks` by bot. */
   moved: (kind, id) => `${kind}:${id}`,
 });
 
@@ -102,8 +101,8 @@ export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
   return { rows, baseline, removed };
 }
 
-/** What waits to go: rows a send would carry, a bot before what is its own. */
 export function pendingRows(plan) {
   const adding = new Set(plan.rows.filter((row) => row.kind === "bot" && row.state === "only-here").map((row) => row.key));
-  return plan.rows.filter((row) => (row.state === "only-here" || row.state === "to-update") && !(row.bot && adding.has(itemKey.bot(row.bot))));
+  const goesWithItsBot = (row) => Boolean(row.bot && adding.has(itemKey.bot(row.bot)));
+  return plan.rows.filter((row) => (row.state === "only-here" || row.state === "to-update") && !goesWithItsBot(row));
 }

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { MausAvatar } from "../Avatar";
 import { usePrefersReducedMotion } from "../mascot-clock";
 
-/** The tour's own tako, holding what the step is about. */
 export function TourTako({ look }: { look: "laptop" | "book" }) {
   return <MausAvatar color="plum" size={84} look={look} state="working" />;
 }
@@ -32,7 +31,6 @@ function TeamMate({ hopAt, ...tako }: (typeof LEFT | typeof RIGHT)[number]) {
   return <MausAvatar {...tako} state={hopping ? "happy" : "idle"} idleBeats />;
 }
 
-/** The hello's team: the middle one flips, then the others hop one after another. */
 export function TourTeam() {
   return (
     <span className="flex items-end gap-1">

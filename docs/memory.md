@@ -273,8 +273,8 @@ A helper model fills the gaps an engine leaves. It is one connected provider
 instance, and optionally one of its models, that writes a small background
 text a bot's own engine cannot write:
 
-- memory upkeep's updates and dream, and the automatic skill review, for an
-  engine that can make no background call;
+- memory upkeep's updates and dream, for an engine that can make no
+  background call;
 - the summary written when a long conversation is compacted, for Pi, Muse
   Code, Codex and the ACP engines. Their own background call starts
   a whole agent process, so it is kept for background work and a turn never
@@ -301,8 +301,8 @@ calls. There is no Settings screen for this yet.
 
 **What leaves the bot's provider.** With a helper set, the text those jobs
 read is sent to the helper's provider, which may not be the one the bot runs
-on: the bot's chats for its updates and dream, the history being summarised,
-and the conversation and skills under review. That is why it is opt-in. It
+on: the bot's chats for its updates and dream, and the history being
+summarised. That is why it is opt-in. It
 applies to every bot whose engine cannot write the job, including one you run
 on a local model, unless you keep that bot off the helper (below). An engine
 your organisation does not allow is never used as the helper, and on a hosted
@@ -312,8 +312,7 @@ workspace only a model assigned to it is.
 helper model: send `PATCH /api/bots/<bot id>` with `{ "helperModel": false }`
 (there is no Settings switch for it yet). From its next job on, the helper
 writes none of that bot's own jobs: not its compaction summary, not its memory
-upkeep, not its skill review. For those three the bot gets what it would get
-with no helper set.
+upkeep. For those two the bot gets what it would get with no helper set.
 
 The switch covers that bot's own jobs and nothing else. What the bot says in
 reply to a teammate becomes part of the other bot's
@@ -329,7 +328,7 @@ and does not carry this one.
 
 A helper that is missing, switched off, failing or slow breaks nothing: the
 job falls back exactly as it does with no helper (an excerpt summary, no
-upkeep model steps, no review), and the server log says once why the helper is not
+upkeep model steps), and the server log says once why the helper is not
 used. The one job a turn waits for is the compaction summary, and a helper
 that hangs holds it for at most the summary's usual 20 seconds. Helper calls
 count toward the monthly spend limit and stop at it. Each is its own row in
@@ -337,18 +336,14 @@ count toward the monthly spend limit and stop at it. Each is its own row in
 engine and model: group by **Person** to see them together as *Helper
 model*, which is also what the CSV's `triggered_by` column says.
 
-## Skills are learned in the background; memory is not
+## Skills and memory are written during a turn
 
-After a reply, never during it, the skill review (`apps/server/skill-review.ts`)
-looks back at the conversation and updates the bot's skills, once a chat has
-gathered `features.skillReviewSteps` (10 by default) successful tool steps,
-counted across turns. It makes at most one change: patch the skill used here,
-else one for the same kind of work, else create one named for the kind of
-work. How the person wants one kind of work done goes into that skill; memory
-holds facts. A routine run's steps never count toward the review, and a new
-turn for the bot drops a review in flight, which runs again once the bot is
-free. Memory is written only by the bot during a turn, and by the person in
-the panel.
+No background job looks back at a chat to write skills. A bot saves or changes
+a skill itself, in the turn where a job turns out to be worth reusing. The chat
+shows that as one line, with **Undo**, that opens to the saved text. How the
+person wants one kind of work done goes into the skill, or into the routine
+when it concerns only that routine; memory holds facts. Memory is written only
+by the bot during a turn, and by the person in the panel.
 
 ## Moving in from the older file format
 

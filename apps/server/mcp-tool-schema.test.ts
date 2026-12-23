@@ -257,7 +257,7 @@ describe("a tool list under a provider's schema profile", () => {
 
   it("compacts verbose descriptions and parameter schemas under Antigravity while leaving Moonshot untouched", () => {
     const verbose = {
-      name: "COMPOSIO_SEARCH_TOOLS",
+      name: "find_app_actions",
       description: "Discover connected app tools across Gmail, Slack, Calendar, and Notion. ".repeat(6),
       inputSchema: {
         $schema: "https://json-schema.org/draft/2020-12/schema",

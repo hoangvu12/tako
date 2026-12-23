@@ -42,6 +42,7 @@ export interface StaysBehindDeps {
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   heldTurns(botId: string): ReadonlyArray<Pick<HeldTurn, "engine" | "engineName" | "request">>;
   laterRuns(botId: string): readonly string[];
+  waitingEmails(botId: string): readonly string[];
   hasTasks(botId: string): boolean;
   spendingCap(botId: string): number | null;
   browserSession(bot: BotRecord): string;
@@ -51,10 +52,10 @@ export interface StaysBehindDeps {
 const APPS: Record<MessengerPlatform, string> = { telegram: "Telegram", discord: "Discord", sms: "SMS" };
 const ownedBy = (server: unknown, botId: string) => typeof server === "object" && server !== null && "bot" in server && server.bot === botId;
 
-const LONGEST_REQUEST_SHOWN = 80;
-const shownRequest = ({ request, engineName }: Pick<HeldTurn, "request" | "engineName">) => {
-  const text = (request ?? engineName).replace(/\s+/gu, " ").trim();
-  return text.length > LONGEST_REQUEST_SHOWN ? `${text.slice(0, LONGEST_REQUEST_SHOWN - 1).trimEnd()}…` : text;
+const LONGEST_SHOWN = 80;
+const shortened = (whole: string) => {
+  const text = whole.replace(/\s+/gu, " ").trim();
+  return text.length > LONGEST_SHOWN ? `${text.slice(0, LONGEST_SHOWN - 1).trimEnd()}…` : text;
 };
 
 type OwnSetting = "on unless turned off" | "off or empty at first" | "unset at first" | "there from the start" | "named by itself" | "not a setting";
@@ -106,8 +107,9 @@ export async function staysBehind(deps: StaysBehindDeps, bot: BotRecord, deviceI
   named("otherWait", waits.filter(({ botId, condition }) => botId !== bot.id && condition.kind === "bot_idle" && condition.botId === bot.id).map((wait) => wait.label));
   named("toolServer", Object.entries(deps.toolServers()).filter(([, server]) => ownedBy(server, bot.id)).map(([name]) => name));
   const ready = await deps.enginesReady(deviceId);
-  named("limitTurn", deps.heldTurns(bot.id).filter(({ engine }) => joinsMainBot || !ready.has(engine)).map(shownRequest));
+  named("limitTurn", deps.heldTurns(bot.id).filter(({ engine }) => joinsMainBot || !ready.has(engine)).map(({ request, engineName }) => shortened(request ?? engineName)));
   named("laterRun", deps.laterRuns(bot.id));
+  named("waitingEmail", deps.waitingEmails(bot.id).map(shortened));
   const { signIns, links } = await notCopied(deps.dataDir, joinsMainBot ? [`workspaces/${bot.id}`] : foldersOf(bot.id));
   named("signInFile", signIns);
   named("link", links);
@@ -153,6 +155,7 @@ const LINE: Record<StaysBehindKind, ServerLineKey> = {
   otherWait: "server.moves.stays.otherWait",
   limitTurn: "server.moves.stays.limitTurn",
   laterRun: "server.moves.stays.laterRun",
+  waitingEmail: "server.moves.stays.waitingEmail",
   toolServer: "server.moves.stays.toolServer",
   model: "server.moves.stays.model",
   botApi: "server.moves.stays.botApi",

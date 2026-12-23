@@ -71,7 +71,7 @@ import {
   withoutDesktopCompanionAccess,
 } from "./desktop-companion-client.mjs";
 import { isKnownSkin, skinChrome, skinIsLight } from "./skin-overlay.cjs";
-import { createCredentialFile, secureComposioConfig, secureWorkspaceConfig } from "./secure-credentials.mjs";
+import { createCredentialFile, dropRetiredCredentials, secureWorkspaceConfig } from "./secure-credentials.mjs";
 import capabilitiesModule from "./capabilities.cjs";
 import environmentsModule from "./environments.cjs";
 import localOriginModule from "./local-origin.cjs"; import { createLocalOriginAnswer } from "./local-origin-answer.mjs";
@@ -402,7 +402,7 @@ import {
 import { autoStartCompanion } from "./companion-autostart.mjs";
 import { createCompanionWakeHold } from "./companion-wake.mjs";
 import { createRoutineWakeHold, rememberRoutineWake, routineWakePatch, routineWakeSettings } from "./routine-wake.mjs"; import { createSystemAwake } from "./system-awake.mjs";
-import { CREDENTIAL_PATCH, credentialSaveError, receiveComposioKeyCleared } from "./credential-patch.mjs";
+import { CREDENTIAL_PATCH, credentialSaveError } from "./credential-patch.mjs";
 import { createCappedLog } from "./capped-log.mjs";
 import { TRAIL_CAP_BYTES, configureTrail, createTrailWriter, trail } from "./trail.mjs";
 import { installTrailMain } from "./trail-main.mjs";
@@ -693,9 +693,6 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     DUSK_APP_VERSION: app.getVersion(),
     DUSK_USER_DATA: app.getPath("userData"),
     DUSK_PREINSTALL_FREE_BACKUP: "1",
-    ...(secureCredentials.composioApiKey
-      ? { COMPOSIO_API_KEY: secureCredentials.composioApiKey }
-      : {}),
     DUSK_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
     ...workspaceCredentialEnv(secureCredentials),
   };
@@ -723,7 +720,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     try {
       if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message)) return;
       if (browsersFlush.receive(message)) return;
-      if (settingsSyncMain?.receive(message) || receiveComposioKeyCleared(message, () => saveWorkspaceCredential("composioApiKey", "").catch((error) => slog(`composio key: ${error?.message ?? error}`))) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session) || loginHandoff.receive(proc, message)) return;
+      if (settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session) || loginHandoff.receive(proc, message)) return;
     } catch (error) {
       slog(`desktop private sync rejected: ${error?.message ?? error}`);
     }
@@ -799,7 +796,7 @@ async function startDevServer() {
     entry: path.join(root, "apps", "server", "dev-server.ts"),
     env: { ...process.env, DUSK_PORT: String(SERVER_PORT), DUSK_DATA_DIR: desktopDataDir() },
     port: SERVER_PORT,
-    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); grantLocalComputer(proc, isCurrent); },
+    grant: (proc, isCurrent) => { serverProc = proc; if (!proc.__duskDevWired) { proc.__duskDevWired = true; proc.on("message", (message) => { if (serverProc !== proc) return; try { if (trustedApprovalMode.receive(proc, message) || desktopCommands.receive(proc, message) || settingsSyncMain?.receive(message) || receivePhoneSecretSave(proc, message) || receiveCompanionEndpoints(proc, message) || answerHarnessProxy(proc, message, session)) return; loginHandoff.receive(proc, message); } catch (error) { slog(`desktop private sync rejected: ${error?.message ?? error}`); } }); } syncDesktopMutationToken(proc); syncSavedSecretsKey(proc); grantLocalComputer(proc, isCurrent); },
     conflict: (port) => {
       const message = devServerConflictMessage(port);
       console.error(`[dev-server] ${message}`);
@@ -2336,19 +2333,9 @@ app.whenReady().then(async () => {
   if (app.isPackaged) for (const scheme of ["duskbot", LEGACY.protocol]) app.setAsDefaultProtocolClient(scheme);
   // a packaged app keeps its bundle icon in the Dock, which macOS 26+ redraws for the dark, tinted and clear icon styles
   if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
-  // An orphaned third-party key with no clear handler left: drop it rather than keep it at rest.
-  if (secureCredentials && Object.hasOwn(secureCredentials, "assemblyAiApiKey") && !credentialFile.unavailable()) {
-    try {
-      const { assemblyAiApiKey: _removed, ...rest } = secureCredentials;
-      await saveSecureCredentials(rest);
-      secureCredentials = rest;
-    } catch (error) {
-      slog(`orphaned AssemblyAI key not removed: ${error?.message ?? error}`);
-    }
-  }
+  if (!credentialFile.unavailable()) secureCredentials = await dropRetiredCredentials({ credentials: secureCredentials, save: saveSecureCredentials, log: slog });
   if (app.isPackaged) {
     const migration = { configPath: path.join(desktopDataDir(), "config.json"), save: saveSecureCredentials, log: slog };
-    await secureComposioConfig({ ...migration, credentials: secureCredentials });
     secureCredentials = await secureWorkspaceConfig({ ...migration, credentials: secureCredentials });
   }
   // From here on every credential writer must go through this serialized state.

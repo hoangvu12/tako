@@ -1,8 +1,3 @@
-// The welcome flow's "Bring what you already use": finds the skills, MCP servers and notes of a person's other AI tools
-// on this computer. It opens only the paths setupPaths names, plus the text files inside each skill folder; credential,
-// session and history files are never listed, opened or copied, and nothing found is uploaded. A link out of a skills
-// folder is followed only while it stays in the home folder, out of the folders macOS guards and out of the tools' own
-// logins and history. MCP servers go through the same parser as Plugins → MCP servers → Paste config, switched off.
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, statSync, type Stats } from "node:fs";
 import { homedir } from "node:os";
@@ -43,7 +38,6 @@ export interface SetupMachine {
   fs: SetupFs;
 }
 
-/** What finding and bringing in need from the server. */
 export interface SetupHost {
   mcpServers(): Record<string, unknown>;
   persistMcpServers(next: Record<string, unknown>): void;
@@ -110,8 +104,8 @@ export const INSTRUCTIONS_MAX_BYTES = 64 * 1024;
 const CLAUDE_JSON_MAX_BYTES = 256 * 1024 * 1024;
 
 /** Every path finding reads, and nothing else. */
-export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "env">) {
-  const { home, platform, env } = machine;
+export function setupPaths(machine: SetupMachine) {
+  const { home, platform, env, fs } = machine;
   const absolute = (value: string | undefined) => (value && isAbsolute(value) ? value : null);
   const codexHome = absolute(env.CODEX_HOME) ?? join(home, ".codex");
   const desktop = platform === "darwin" ? join(home, "Library", "Application Support", "Claude")
@@ -131,7 +125,7 @@ export function setupPaths(machine: Pick<SetupMachine, "home" | "platform" | "en
       // Codex's newer user skills folder, which OpenHands reads too
       { source: "codex", root: join(home, ".agents", "skills"), label: "~/.agents/skills" },
       { source: "openhands", root: join(home, ".openhands", "skills"), label: "~/.openhands/skills" },
-      ...[join(piDir, "skills"), ...piSettingsSkillFolders(piDir, home)].map((root) => ({ source: "pi" as const, root, label: root.startsWith(join(home, "")) ? join("~", relative(home, root)) : root })),
+      ...[join(piDir, "skills"), ...piSettingsSkillFolders(piDir, home, (path) => fs.read(path, CONFIG_MAX_BYTES)?.toString("utf8") ?? "")].map((root) => ({ source: "pi" as const, root, label: root.startsWith(join(home, "")) ? join("~", relative(home, root)) : root })),
     ] satisfies Array<{ source: SkillSource; root: string; label: string }>,
     /** The tools' saved commands, prompts and workflows: one file each, brought in as a skill. */
     commands: [
@@ -196,9 +190,7 @@ export interface FoundSkill {
   description: string;
   /** The folder it is read from; null for a command made into a skill, which is one file. */
   folder: string | null;
-  /** Its own folder, or a command's file, in each tool that holds this same skill. */
   origins: string[];
-  /** Where it came from, as the Skills page shows it. */
   label: string;
   skillMd: string;
 }
@@ -301,8 +293,6 @@ function skillFolderAllowed(places: Places, real: string): boolean {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-/** Skill folders with a valid SKILL.md, Claude Code's first, then the tools' commands; the same name and SKILL.md found
- * twice is listed once. */
 export function findSkills(machine: SetupMachine): FoundSkill[] {
   const places = placesFor(machine);
   const found: FoundSkill[] = [];
@@ -364,7 +354,9 @@ function findCommands(machine: SetupMachine, places: Places): FoundSkill[] {
       const info = machine.fs.lstat(join(dir.path, name));
       if (info?.isFile()) files.push(name);
       else if (info?.isDirectory() && !SKIPPED_FOLDERS.has(name.toLowerCase())) {
-        for (const inner of (machine.fs.readdir(join(dir.path, name)) ?? []).filter((one) => !one.startsWith(".")).sort()) files.push(`${name}/${inner}`);
+        const inside = (machine.fs.readdir(join(dir.path, name)) ?? []).filter((one) => !one.startsWith(".")).sort();
+        const isSkillFolder = inside.some((one) => one.toLowerCase() === "skill.md");
+        if (!isSkillFolder) files.push(...inside.map((one) => `${name}/${one}`));
       }
     }
     for (const file of files.filter((one) => (format === "toml" ? /\.toml$/i : /\.md$/i).test(one) && !secretName(one.split("/").pop()!)).slice(0, MAX_COMMANDS)) {
@@ -477,7 +469,6 @@ function skillFiles(fs: SetupFs, dir: string): { files: SkillFile[]; leftOut: nu
   return { files, leftOut };
 }
 
-/** A found skill's text: SKILL.md and the text files beside it. */
 export function foundSkillText(machine: SetupMachine, skill: Pick<FoundSkill, "folder" | "skillMd">): { text: SkillText; leftOut: number } {
   const { files, leftOut } = skill.folder ? skillFiles(machine.fs, skill.folder) : { files: [], leftOut: 0 };
   const text = withDistinctPaths({ skillMd: skill.skillMd, files });

@@ -26,7 +26,7 @@ describe("what a bot may write as a skill", () => {
   });
 
   it("refuses one that repeats a skill the bot uses, and takes an update of it", () => {
-    skillInApp("supplier-price-check");
+    skillInApp("supplier-price-check", { source: "learn:conversation" });
     const bot = newBot({}, ["supplier-price-check"]);
     const twin = "---\nname: supplier-check\ndescription: Does supplier-price-check.\n---\n\n# Supplier check\n";
     expect(learning.refusal(bot, "chat", { action: "create", skillMd: twin })).toContain('"supplier-price-check" already covers this kind of work');

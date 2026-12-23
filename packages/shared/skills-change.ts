@@ -1,4 +1,3 @@
-/** Whom a bot switched skills for: the bots' names, or every bot. */
 export type SkillsChangeBots = string[] | "everyone";
 
 /** One thing Undo puts back. `botId` and `device` name the bot whose switch it was. */

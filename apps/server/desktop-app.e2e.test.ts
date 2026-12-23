@@ -101,3 +101,11 @@ describe("settings only the desktop app holds, changed through its own server", 
     expect(await desktopD.call(OPEN_AT_LOGIN, { on: false })).toEqual({ status: 503, body: { error: "the app on Desktop D isn't running" } });
   }, 60_000);
 });
+
+describe("the key the desktop app hands over as soon as its server's process starts", () => {
+  it("still opens the connected accounts when the server was loading at that moment", async () => {
+    const { base } = await startServer({ withApp: true });
+    const response = await fetch(`${base}/api/connectors/accounts`);
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: { accounts: [] } });
+  });
+});

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { Message } from "@/state/store";
 import { setLocale, t } from "@/lib/i18n";
+import { connectAppsState } from "./connect-apps/open";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store", () => ({ api }));
@@ -75,4 +76,10 @@ it("does not watch a card that is not waiting for a sign-in", async () => {
   await render({ status: "required" });
   await act(async () => { await vi.advanceTimersByTimeAsync(60_000); window.dispatchEvent(new Event("focus")); });
   expect(statusChecks()).toBe(0);
+});
+
+it("opens the app's page as asked for by a bot", async () => {
+  await render({ status: "required" });
+  await act(async () => { Array.from(host.querySelectorAll("button")).find((one) => one.textContent === t("connectors.card.connect"))!.click(); });
+  expect(connectAppsState()).toMatchObject({ open: true, page: { kind: "detail", id: "whatsapp", forBot: true } });
 });

@@ -47,7 +47,7 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
     broadcast: (event: { kind: string }) => { events.push(event.kind); },
     defaultSelection: () => ({ instanceId: "claude", model: "default-model" }),
   };
-  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id),
+  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id), skills: list.appSkills().map((skill) => skill.name),
     routines: routines.listRoutines().map((routine) => routine.id), sections: store.sections, servers: mcp.servers });
   const skillsOf = (id: string) => skills.listBotSkills(store.bot(id)!);
   return { store, routines, list, skills, skillsOf, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
@@ -184,7 +184,7 @@ describe("importing a whole team", () => {
   it("leaves nothing behind when the last step fails", async () => {
     const app = await installation();
     const before = app.snapshot();
-    const failing = { ...app.deps, images: { save: () => { throw new Error("disk full"); } } };
+    const failing = { ...app.deps, memory: { ...app.deps.memory, writeTopic: () => { throw new Error("disk full"); } } };
     expect(() => app.importer.importPackageDocument(app.parsePackageDocument(fixture("full-team.v2.json")), { trust: "file", mode: "add" }, failing))
       .toThrow("disk full");
     expect(app.snapshot()).toBe(before);
@@ -241,7 +241,7 @@ describe("importing a whole team", () => {
   it("keeps a skill of the app whose name the package also uses for another text, and says what the package's came in as", async () => {
     const app = await installation();
     const mine = "---\nname: pricing-policy\ndescription: My own prices.\n---\n\nAsk me.\n";
-    app.list.addAppSkill({ text: { skillMd: mine, files: [] }, source: "mine", from: "mine" });
+    app.list.addAppSkill({ text: { skillMd: mine, files: [] }, source: "mine", nameSuffix: "mine" });
     const result = app.importer.importPackageDocument(app.parsePackageDocument(fixture("full-team.v2.json")), { trust: "file", mode: "add" }, app.deps);
     if (result.alreadyAdded) throw new Error("unexpected");
     expect(result.renamedSkills).toEqual({ "pricing-policy": "pricing-policy-sales-desk" });

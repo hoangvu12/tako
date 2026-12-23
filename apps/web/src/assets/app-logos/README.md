@@ -4,8 +4,7 @@ person connects.
 - `*.tile.svg` are written by `scripts/gen-app-logos.mjs`: the brand's mark from
   [simple-icons](https://simpleicons.org) (CC0-1.0, see its DISCLAIMER about trademarks) in its brand colour on a
   light tile.
-- The other `*.svg` are bare marks from Composio's logo service (logos.composio.dev), for apps simple-icons has no
-  mark for.
+- The other `*.svg` are the apps' own bare marks, for apps simple-icons has no mark for.
 
 - `1password.tile.svg`: simple-icons 16.37.0 `1password` (1Password), #145FE4
 - `atlassian.tile.svg`: simple-icons 16.37.0 `atlassian` (Atlassian), #0052CC

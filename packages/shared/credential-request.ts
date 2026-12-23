@@ -46,12 +46,6 @@ export const CREDENTIAL_TARGETS = {
     placeholder: "ops_…",
     helpUrl: "https://developer.1password.com/docs/service-accounts/get-started/",
   },
-  composioApiKey: {
-    label: "Composio API key",
-    description: "Connects apps such as Gmail, Slack and GitHub through your own Composio project.",
-    placeholder: "Paste your Composio project API key",
-    helpUrl: "https://dashboard.composio.dev",
-  },
   openaiApiKey: {
     label: "OpenAI API key",
     description: "Runs OpenAI models with your own key.",
@@ -122,7 +116,6 @@ export type CredentialConfig = {
   opencodeGo?: { apiKey?: string };
   tts?: { key?: string; fishKey?: string; geminiKey?: string };
   imageGen?: { key?: string };
-  composio?: { apiKey?: string };
   openai?: { key?: string };
   anthropic?: { key?: string; everyClaudeBot?: boolean };
   openrouter?: { key?: string };
@@ -186,8 +179,6 @@ export function credentialConfigPatch(id: ConfigCredentialTargetId, value: strin
       return { tts: { fishKey: value } };
     case "openaiImageApiKey":
       return { imageGen: { key: value } };
-    case "composioApiKey":
-      return { composio: { apiKey: value } };
     case "openaiApiKey":
       return { openai: { key: value } };
     // Settings' first Anthropic key leaves every bot signed in to Claude on its sign-in; a card appears only while none is set.
@@ -227,8 +218,6 @@ export function credentialIsConfigured(config: CredentialConfig, id: CredentialT
       return Boolean(config.imageGen?.key);
     case "onePasswordToken":
       return Boolean(config.onePassword?.connected);
-    case "composioApiKey":
-      return Boolean(config.composio?.apiKey);
     case "openaiApiKey":
       return Boolean(config.openai?.key);
     case "anthropicApiKey":

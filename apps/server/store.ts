@@ -1785,7 +1785,7 @@ export class Store {
     bot.pinnedMessageId = task.pinnedMessageId;
   }
 
-  createTask(botId: string, title?: string, activate = true, projectId?: string, openedBy?: TaskOpenedBy, approvalMode?: "ask" | "full",
+  createTask(botId: string, title?: string, activate = true, projectId?: string, openedBy?: TaskOpenedBy, approvalMode?: ApprovalMode,
     modelSelection?: ModelSelection, cwd?: string, side = false, background = false): TaskRecord | null {
     const bot = this.bot(botId);
     if (!bot) return null;
@@ -1813,7 +1813,7 @@ export class Store {
     return task;
   }
 
-  private buildTask(bot: BotRecord, title?: string, projectId?: string, openedBy?: TaskOpenedBy, approvalMode?: "ask" | "full",
+  private buildTask(bot: BotRecord, title?: string, projectId?: string, openedBy?: TaskOpenedBy, approvalMode?: ApprovalMode,
     modelSelection?: ModelSelection, cwd?: string): TaskRecord {
     const createdAt = Date.now();
     return {
@@ -1827,7 +1827,7 @@ export class Store {
       resumeCursors: {},
       ...(modelSelection && !sameModelSelection(modelSelection, bot.modelSelection) ? { modelSelection: structuredClone(modelSelection) } : {}),
       approvalMode: approvalMode ?? approvalModeFor(bot),
-      autoApprove: approvalMode ? false : Boolean(bot.autoApprove),
+      autoApprove: approvalMode ? approvalMode === "auto" : Boolean(bot.autoApprove),
       alwaysAllow: approvalMode ? [] : [...(bot.alwaysAllow ?? [])],
       unread: false,
       activity: "idle",
