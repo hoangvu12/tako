@@ -8,7 +8,7 @@ import type { PlaceInbox } from "./place-inbox.ts";
 const MESSAGE_PERSON_PATH = "/api/internal/people/message";
 const MESSAGE_PERSON_MAX = 2_000;
 
-const bodySchema = z.object({ to: z.string().trim().max(254).optional(), message: z.string().trim().min(1).max(MESSAGE_PERSON_MAX) }).strict();
+const bodySchema = z.object({ message: z.string().trim().min(1).max(MESSAGE_PERSON_MAX) }).strict();
 
 export interface MessagePersonContext {
   method: string;

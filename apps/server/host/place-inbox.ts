@@ -183,7 +183,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   const sent = new Map<string, number[]>();
   const recent = (threadId: string) => (sent.get(threadId) ?? []).filter((at) => now() - at < HOUR_MS);
 
-  /** message_person with no team: one line in the conversation that sent it, one row, and one notification. */
+  /** message_person: one line in the conversation that sent it, one row, and one notification. */
   function message(botId: string, threadId: string, text: string): { status: number; text: string } {
     const bot = store.bot(botId);
     if (!bot) return { status: 403, text: "This conversation isn't one you speak in." };
