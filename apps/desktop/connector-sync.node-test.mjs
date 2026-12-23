@@ -84,7 +84,6 @@ test("a sign-out anywhere ends every sign-in made before it, and a later sign-in
   const server = place("server", "Studio VPS", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("v1", 60) } } });
   const done = await run([mac, cloud, server]);
   assert.deepEqual(done.signedOut, [{ name: "notion", place: "This computer" }]);
-  // Studio VPS signed in after the sign-out: it stays, and lends to the others
   assert.equal(server.state.servers.notion.signIn.role, "holder");
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
   assert.equal(cloud.state.servers.notion.signIn.role, "lent");
@@ -152,13 +151,11 @@ test("a Cloud that keeps its own sign-in all the same leaves this computer's new
 });
 
 test("reconnected on this computer, then closed: Home VPS holds the new sign-in and refreshes it by itself", async () => {
-  // signed in on this computer earlier; it moved to Home VPS, which holds it, and this computer borrows
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("a1", 20) } } });
   const cloud = place("server", "Home VPS", { refreshEvery: true });
   await run([mac, cloud]);
   assert.equal(cloud.state.servers.notion.signIn.refresh, "r-a1");
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
-  // the person connects it again here: a new sign-in, which may end the one Home VPS has at the provider
   mac.state.servers.notion.signIn = madeHere("a2", 500);
   const after = await run([mac, cloud]);
   assert.deepEqual(after.failed, []);
@@ -167,7 +164,6 @@ test("reconnected on this computer, then closed: Home VPS holds the new sign-in 
   assert.equal(cloud.state.servers.notion.signIn.signedInAt, 500);
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
   assert.equal(mac.state.servers.notion.signIn.refresh, undefined);
-  // this computer closes: nothing syncs any more, and Home VPS needs nothing from it
   const listed = (await cloud.client.list()).servers[0].signIn;
   assert.deepEqual([listed.role, listed.signedInAt], ["holder", 500]);
 });
@@ -192,7 +188,6 @@ test("an app switched off in one place is switched off in the others, and an old
   assert.deepEqual(mac.calls.filter(([op]) => op === "put"), []);
   const again = await run([mac, cloud, server]);
   assert.deepEqual(again.edited, []);
-  // switched on again on Home VPS, later: that wins everywhere
   cloud.state.servers.notion.enabled = true;
   cloud.state.servers.notion.editedAt = 900;
   const later = await run([mac, cloud, server]);

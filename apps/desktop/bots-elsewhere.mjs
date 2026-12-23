@@ -1,9 +1,6 @@
-// This computer's page with no bots of its own, while the person's live somewhere else (the server they moved to, or one
-// they linked): the page says where they are and opens that place, never a blank first run.
 import { BACKGROUND_HEADERS } from "./cloud-power.mjs";
 
 /**
- * The places that hold the person's bots, the likeliest first: the server they moved to, then the others; one that went missing comes last.
  * @param {{ environments?: any[], moved?: { id: string, origin: string } | null }} where
  * @returns {{ id: string, name: string, why: "moved" | "server" }[]}
  */
@@ -23,7 +20,6 @@ export function ownBotCount(body) {
 }
 
 /**
- * How many bots each saved place has, asked as the signed-in person with main's own session. A place that can't say is left out rather than guessed.
  * @param {{ places: Array<{ id: string, origin: string }>, fetch: (url: string, init?: RequestInit) => Promise<Response>,
  *   headers?: Record<string, string>, timeoutMs?: number }} input
  * @returns {Promise<Record<string, number>>}

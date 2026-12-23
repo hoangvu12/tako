@@ -13,12 +13,6 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), { stat
 const reply = (status, body) => ({ status, ok: status < 400, body });
 const stored = (value = null) => ({ read: () => value, write(next) { value = structuredClone(next); }, get value() { return value; } });
 
-/**
- * This computer (`here`: its items, bots, connections and conversations) and a the other computer that keeps what it is sent
- * (`there`: items by key, so a bot it makes takes its defaults until its fields arrive). `takesMove`: The other computer says it
- * takes a move. `rowIds`: how many rows each of this computer's conversations has (one by default). Every call to the other computer
- * is in `calls`.
- */
 function sides({ here = [], bots = {}, there = [], connections = [], secrets = {}, takesMove = true, conversations = [], rowIds = {}, onCall = () => {} } = {}) {
   const calls = [];
   const cloud = new Map(there.map((item) => [item.key, structuredClone(item)]));
@@ -156,7 +150,6 @@ test("each item is recorded from the other computer's own answer as soon as it w
   let cutAtEnd = true;
   const move = sides({ here: [bot("juno", { team: "p2" })], bots: { juno: { peers: ["ember"] } }, there: [bot("juno", { team: "p1" })],
     onCall: (method, route, _body, cloud) => {
-      // The other computer keeps the team without the bot it lacks: its own hash for what it took.
       if (method === "PATCH" && route === "/api/bots/juno") { cloud.get(itemKey.bot("juno")).parts.team = "p3"; return reply(200, {}); }
       if (cutAtEnd && method === "GET" && route === "/api/cloud-send?move=1" && cloud.get(itemKey.bot("juno")).parts.team === "p3") throw new TypeError("fetch failed");
     } });
@@ -172,8 +165,6 @@ test("each item is recorded from the other computer's own answer as soon as it w
 });
 
 test("a bot the other computer made as this computer stopped, before the answer came, is the move's own: all its fields go when it goes on", async () => {
-  // Seen in the real app on Oct 22: killed mid-move, the other computer made "Otto" 70 ms later, and the move went on taking it for
-  // The other computer's own bot: its colour never went, and the check called it missing on every pass.
   let dying = true;
   const move = sides({ here: [bot("ember", { soul: "h:mine" })], bots: { ember: { soul: "mine" } },
     onCall: (method, route, body, cloud) => {
@@ -198,9 +189,6 @@ test("a bot the other computer made as this computer stopped, before the answer 
 });
 
 test("a move keeps the other computer's version of a part both sides hold otherwise with nothing recorded, and records it, so its check never calls it missing", async () => {
-  // The same bot on both sides with no send ever recorded (an earlier whole-workspace Copy, or a lost cloud-send.json),
-  // and its approval changed on the other computer since: §2.2 keeps the other computer's. Seen in the real app on Oct 22: the check called
-  // `access` missing on every pass, so the move froze, thawed and tried again every hour without end.
   const here = [bot("ember", { soul: "s1", access: EMPTY })], there = [bot("ember", { soul: "s1", access: "a-full" })];
   const move = sides({ here, bots: { ember: { soul: "s1" } }, there });
   const send = createCloudSend(move.deps);
@@ -310,8 +298,6 @@ test("a move sends what only it carries last, after the chats and their settings
 });
 
 test("what a move carries last is never taken for removed on the other computer, so a routine changed here before the final pass still goes", async () => {
-  // Seen in the real app on Oct 22: after a plain move, cloud-send.json had every routine and webhook it had just carried
-  // as "removed", because the pass's closing plan read the other computer before the automations went.
   const routine = (def) => ({ key: "routine:r1", kind: "routine", label: "Digest", id: "r1", bot: "ember", parts: { def } });
   const here = [bot("ember", { soul: "s" }), routine("d1")];
   const put = [];
@@ -330,8 +316,6 @@ test("what a move carries last is never taken for removed on the other computer,
 });
 
 test("a routine on both sides whose only difference is its runs goes in a move, so the runs made here reach the other computer; one changed on both keeps the other computer's", async () => {
-  // Seen in the real app on Oct 22: a computer whose workspace the other computer already held (an earlier Copy) kept running a
-  // routine; the move kept the other computer's run list, and its check found "1 runs missing" on every pass, so it never finished.
   const routine = (def, runs) => ({ key: "routine:r1", kind: "routine", label: "Digest", id: "r1", bot: "ember", parts: { def, runs } });
   const make = (here, there) => {
     const put = [];

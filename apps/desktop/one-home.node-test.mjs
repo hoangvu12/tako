@@ -8,12 +8,6 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const SERVER = "https://office.example.test";
 const reply = (status, body = {}) => ({ ok: status < 400, status, body });
 
-/**
- * One home with fakes on every side: the journal on disk (kept across "relaunches"), this computer's server (frozen or
- * not, and who is busy), the send (each pass and check, and which fail), the server's owner sessions (every call it got),
- * the clock and its timers. `relaunch()` makes a new one-home over the same journal and server, as the app does after a
- * crash.
- */
 function world({ switches = { "routine:r1": true, "routine:r2": false, "webhook:w1": true, "call:c1": true }, checks = [], moves = [], busy = [] } = {}) {
   let journal = null, clock = 1_000_000, typedAt = 0;
   const timers = [];
@@ -124,7 +118,6 @@ test("a server too old to take a move is said to be updating, never that the mov
   w.running = { reason: "move" };
   assert.deepEqual(w.home.view(), { place: "Office", phase: "copy" }, "a pass on its way is the move again");
   w.running = null;
-  // Updated, the server failed once in an ordinary way: the line is the move's own again.
   w.advance(COPY_RETRY_MS[1]);
   await w.tick();
   assert.deepEqual(w.home.view(), { place: "Office", phase: "copy" });
@@ -204,15 +197,11 @@ test("a move done while a connector stayed on this computer names it on the done
   assert.deepEqual(w.home.view().stayed, [{ name: "fetch", needs: "uvx" }, { name: "easy" }], "kept with the move, not read again");
 });
 
-/** A check that finds the same things missing on every pass: one attachment and one bot's memory note that sending again
- * never carries (a file gone from this computer, a note the server can't keep). */
 const stuckReport = (extra = {}) => ({ ok: false, gaps: { items: [], memory: [{ bot: "b1", path: "memory/notes.md" }], conversations: [] },
   chats: [{ threadId: "t1", missing: 2, unstamped: 0, path: "equal" }], attachments: ["a1.mp3"], secrets: { equal: [], differs: [], missing: [] },
   names: { b1: "Scout" }, owners: { t1: "b1" }, ...extra });
 
 test("what sending again never carries stays on this computer once two tries ended the same way, and the rest moves", async () => {
-  // Seen on a customer's PC (0.1.140): the check found the same things missing on every pass, so the move failed 94 times
-  // in a week, freezing the computer each hour, and the line only said "Some of this computer's things did not reach the server".
   const w = world({ checks: [stuckReport(), stuckReport(), stuckReport(), stuckReport(), stuckReport(), stuckReport()] });
   await w.home.kick();
   assert.equal(w.journal.phase, "copy", "the first try that ends this way still goes again: the server may have been busy");

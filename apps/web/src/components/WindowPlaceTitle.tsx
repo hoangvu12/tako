@@ -20,7 +20,6 @@ export function useWindowPlace(): WorkspaceState | null {
   return place;
 }
 
-/** What the window's top bar calls the place: This computer, else the name it was saved under. */
 export function windowPlaceMark(place: WorkspaceState, color?: unknown): { kind: "computer" | "server"; name: string; color: unknown } {
   return {
     kind: place.local ? "computer" : "server",

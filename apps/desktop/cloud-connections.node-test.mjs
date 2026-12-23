@@ -24,7 +24,6 @@ function computer({ connections, answers = {}, release = () => ({ released: true
   };
 }
 
-/** The other computer's own routes over the owner session, each call recorded; `reply` answers anything not set up here. */
 function cloud({ connections = [], engines = [], commands = ["npx", "node"], reply = () => ({ status: 200, body: {} }), readyAfter = 0 } = {}) {
   const calls = [];
   let reads = 0;

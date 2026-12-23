@@ -20,8 +20,6 @@ function ConnectAiLink() {
   </>;
 }
 
-/** In the desktop app, never in a browser: one plain line for as long as the clean workspace runs (clean-workspace.mjs),
- * that the person's bots are safe on their server. */
 export function HomeLine() {
   const bridge = !window.duskDesktop?.remoteClient?.active ? window.duskDesktop?.workspaces : undefined;
   const [line, setLine] = useState<{ place: string } | null>(null);

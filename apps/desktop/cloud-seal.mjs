@@ -39,7 +39,6 @@ export function cloudSealer(session) {
       const secrets = { password: login.password, ...(login.totp ? { totp: login.totp } : {}) };
       return send("POST", "/api/logins", "login.create", target, secrets, (sealed) => ({ site: login.site, username: login.username, ...rest, ...(sealed ? { sealed } : {}) }));
     },
-    /** A Vault secret, bound to its label; `bots`: those of its bots that are on the other computer. */
     vaultSecret(secret, bots) {
       return send("POST", "/api/cloud-send/vault/secret", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
         (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));

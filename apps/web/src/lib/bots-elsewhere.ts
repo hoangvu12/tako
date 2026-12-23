@@ -1,5 +1,3 @@
-// This computer's page with no bots of its own while the person's live somewhere else: which screen it shows instead of a
-// blank first run (apps/desktop/bots-elsewhere.mjs answers where).
 import { useSyncExternalStore } from "react";
 
 export type ElsewhereWhy = "moved" | "server";
@@ -42,9 +40,6 @@ export function emptyHere(bots: readonly { defaultBot?: unknown; hidden?: boolea
   return !bots.some((bot) => !bot.defaultBot && !bot.hidden);
 }
 
-/** Every place this person has answered with no bots of its own (a server set up and never used):
- * there is nothing to pick between, so this computer starts as it would. `counts`: main's answer by place id; a place
- * that couldn't say counts as holding bots. */
 export function nothingElsewhere(view: ElsewhereView | null, counts: Record<string, number> | undefined): boolean {
   return Boolean(view?.places.length && counts) && view!.places.every((place) => counts![place.id] === 0);
 }

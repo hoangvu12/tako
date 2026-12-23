@@ -38,26 +38,6 @@ export function frameOf(body, at) {
   return { at, bots, groups };
 }
 
-/**
- * @param {{
- *   fetch: typeof fetch,
- *   store: { read(): unknown, write(value: unknown): void },
- *   window(): { isDestroyed(): boolean, loadURL(url: string): Promise<unknown>, webContents: { getURL(): string, mainFrame: unknown } } | null,
- *   localOrigin(): string,
- *   localReady(): boolean,
- *   active(): { id: string, name: string, origin: string } | null,
- *   keeps?(entry: { id: string, origin: string }): boolean,
- *   places(): Array<{ id: string, name: string, local?: boolean }>,
- *   choose(id: string): unknown,
- *   remove?(id: string): unknown,
- *   publish?(view: unknown): void,
- *   timers?: { set(work: () => void, ms: number): unknown, clear(timer: unknown): void },
- *   now?(): number,
- *   log?(line: string): void,
- * }} deps `active()`: the chosen workspace when it is a server, else null. `keeps(entry)`: whether its frame is kept (a
- * server connected by hand). `choose(id)`:
- * the person picked another workspace on this page. `remove(id)`: the person removed the server it waits on.
- */
 export function createWorkspaceReconnect(deps) {
   const { fetch: fetchImpl, store, window, localOrigin, localReady, active, keeps = () => true, places, choose, remove = () => false, publish = () => {},
     timers = { set: (work, ms) => setTimeout(work, ms), clear: (timer) => clearTimeout(timer) }, now = Date.now, log = () => {} } = deps;

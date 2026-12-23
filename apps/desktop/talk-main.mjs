@@ -17,7 +17,6 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
   const nativeSpeech = appleSpeech || platform === "win32";
   const callPresence = createCallPresence();
   let shortcut = null, session = null, panel = null, theme = null;
-  // a place the person chose (the server this window shows): its calls listen here, whichever server runs the bot
   const localOrPlace = (channel, handler) => (event, ...args) => (placePage(event) ? handler : localOnly(channel, handler))(event, ...args);
   ipcMain.on("place:page", (event) => { try { event.returnValue = placePage(event) === true; } catch { event.returnValue = false; } });
 
@@ -53,8 +52,6 @@ export function installTalk({ ipcMain, localOnly, placePage, BrowserWindow, appl
 
   return {
     setShortcut,
-    /** `remote()`: this desktop is a remote client of another computer. `starting()`: this computer's server is on its way up. `dataDir()`: the data folder
-     * this process runs. */
     start({ globalShortcut, screen, prefs, remote, starting, localRequest, dataDir }) {
       const request = (route, init) => (packaged ? localRequest(route, init) : fetch(new URL(route, devUrl), init));
       try {

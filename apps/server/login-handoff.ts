@@ -1,5 +1,4 @@
-// "Also use on the other computer": the desktop app's main process asks this server for one login's secrets, to send them to the
-// person's own Cloud. The ask and the answer travel only over Electron's private utility-process port, which no page,
+// The ask and the answer travel only over Electron's private utility-process port, which no page,
 // bot, browser or other local process can reach (a plain Node server has no such port, so this never answers there).
 // Nothing here is an HTTP answer, a log line or a chat message, and nothing is kept.
 import type { LoginBots } from "../../packages/shared/logins.ts";
@@ -94,7 +93,6 @@ export function answerLoginHandoff(store: HandoffStore, what: Exclude<LoginHando
   if (what.kind === "1password") {
     const token = store.onePasswordToken();
     if (!token) return { ok: false, error: "1Password is not connected on this computer." };
-    // 1Password itself refused this token here: the other computer would only refuse it too, in words meant for its own page.
     const problem = onePasswordProblem();
     if (problem === ONE_PASSWORD_REFUSED || problem === ONE_PASSWORD_MALFORMED) return { ok: false, error: ONE_PASSWORD_DEAD_HERE };
     return { ok: true, onePassword: { token, grants: store.onePasswordGrants() } };

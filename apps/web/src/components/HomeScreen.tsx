@@ -6,8 +6,6 @@ export function homeScreenText(view: HomeView | null): string {
   return view?.screen === "moving" ? t("homeScreen.movingNamed", { name: view.name }) : t("reconnect.opening");
 }
 
-/** This computer's own screen in the desktop window while its server is stopped for a move. It looks again by itself (main's
- * timer), when the network comes back and when the window comes to the front. */
 export function HomeScreen({ bridge }: { bridge: HomeBridge }) {
   const [view, setView] = useState<HomeView | null>(null);
   useEffect(() => {

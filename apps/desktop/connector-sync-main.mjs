@@ -1,13 +1,8 @@
-// Main's side of connector sync (connector-sync.mjs): this computer and each server that says it is the person's alone, the
-// same places the two-places suggestion reads (two-places-main.mjs), brought level every two minutes and soon after the
-// window asks. Never a server others sign in to.
 import { localPlace, remotePlace, syncConnectors } from "./connector-sync.mjs";
 import { handSaved, serverRequests } from "./own-home-main.mjs";
 
 const EVERY_MS = 2 * 60_000;
 
-/** The person's own places other than this computer, each with `call(method, route, body?)` over this window's own
- * sign-in there. Settings sync (settings-sync-main.mjs) reads the same ones. */
 export function ownRemotePlaces({ fetch: fetchImpl, environments, ownHome }) {
   return environments().filter((entry) => handSaved(entry) && ownHome.owns(entry))
     .map((place) => ({ key: `server:${place.origin}`, kind: "server", label: place.name, call: serverRequests(place, fetchImpl).call }));

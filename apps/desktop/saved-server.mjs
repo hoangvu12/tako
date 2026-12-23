@@ -5,7 +5,6 @@
 export const SERVER_LOOK_MS = 3_000;
 const LOOK_AGAIN_MS = 1_000;
 
-/** Whether anything answers at `origin`: any HTTP status but a 5xx from a proxy in front of a stopped app. */
 export async function serverAnswers(origin, fetchImpl, timeoutMs = SERVER_LOOK_MS) {
   try {
     const response = await fetchImpl(`${origin}/.well-known/duskbot/environment`, {

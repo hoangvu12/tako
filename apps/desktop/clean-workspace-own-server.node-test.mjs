@@ -10,15 +10,11 @@ import { createDevServerChild } from "./dev-server-child.mjs";
 import { createHomeWindow, HOME_SCREEN_PATH, installHomeWindowIpc } from "./home-window.mjs";
 import { installOwnHome } from "./own-home-main.mjs";
 
-// A computer whose bots moved to a server of the person's own: its own view is a clean workspace with a fresh Takodachi, the
-// frozen copy stays exactly as it was on disk, and moving back runs that copy again.
 const SERVER = "https://garage.example.test";
 const PLACE = "instance-20261103-1451";
 const LOCAL = "http://127.0.0.1:8799";
 const ownFreeze = { frozen: true, cloud: SERVER, place: PLACE };
 
-/** The window's own view of this computer, over a server that is frozen by `marker` or not: `local`, what the window was told
- * of this computer's page each time (true: go back to it whatever is shown). */
 function desk({ marker = ownFreeze, away = true, move = null, url = `${SERVER}/`, fails = false, clean, frozen } = {}) {
   const side = { on: false, enters: 0,
     active: () => side.on,

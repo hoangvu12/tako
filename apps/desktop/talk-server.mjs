@@ -95,7 +95,6 @@ export function createReplyTracker({ threadId, sendId }) {
 
 const JSON_HEADERS = { "content-type": "application/json" };
 
-/** A server whose bots moved refuses every change with 409 `{ code: "moved" }`. */
 async function refusal(response) {
   const body = response.status === 409 ? await response.json().catch(() => null) : null;
   if (!body) void response.body?.cancel().catch(() => {});

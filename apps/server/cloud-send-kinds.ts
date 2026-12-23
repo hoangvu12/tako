@@ -43,7 +43,6 @@ export interface MoveKindsDeps {
   /** The person's Claude Code skills while this server uses them where they are; a move keeps them as imported skills. */
   claudeCodeSkills(): ImportedSkillInput[];
   instanceExists(id: string): boolean;
-  /** The other computer's owner, when the request is the owner's own session on a Cloud home; null otherwise. */
   owner(auth: RequestAuth): CloudOwner | null;
   /** A routine that arrived is the owner's, as one the owner made here. */
   ownRoutine?(routine: Routine, person: string): void;
@@ -123,7 +122,6 @@ function librarySkills(): Array<{ entry: SkillLibraryEntry; text: string }> {
   });
 }
 
-/** A bot's parts only a move compares, as Send to the other computer hashes the others (cloud-send.ts). */
 export function moveBotParts(bot: BotRecord, hash: (value: unknown) => string): Record<string, string> {
   const fields = bot as unknown as Record<string, unknown>;
   return Object.fromEntries(Object.entries(MOVE_BOT_PARTS).map(([part, names]) => [part,
@@ -195,7 +193,6 @@ export function kindRecord(deps: MoveKindsDeps, kind: Kind, id: string): { recor
   if (kind === "routine") {
     const routines = deps.routines();
     const routine = routines?.listRoutines().find((candidate) => candidate.id === id);
-    // Its switch goes along for the switch that turns on there what was on here; the other computer takes it switched off.
     return routine ? { record: { id, ...pick(routine, ROUTINE_FIELDS), enabled: routine.enabled }, runs: finishedRuns(routines!, id), changedAt: routine.updatedAt } : null;
   }
   // scheduled calls were removed; the kind stays readable for computers that still send it
@@ -248,8 +245,6 @@ const librarySkillSchema = z.object({ text: z.string().max(512 * 1024), entry: z
   source: z.string().max(2000), reviewState: z.enum(["approved", "disabled"]), license: z.string().max(400).optional(), compatibility: z.string().max(400).optional(),
   tags: z.array(z.string().max(80)).max(40).optional(), warnings: z.array(z.string().max(2000)).max(100).optional() }).passthrough() });
 
-/** The other computer sets a bot's move-only fields as they are on this computer: absent ones it clears, its own projects it keeps
- * beside the ones that arrive, and an engine, team or library skill it lacks it leaves out. */
 function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   const bot = deps.store.bot(id) ?? refuse(409, "This bot is not on the other computer yet.");
   const parsed = botFieldsSchema.safeParse(raw);
@@ -283,7 +278,6 @@ function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   retireUnusedStarter(deps.store, deps.dataDir);
 }
 
-/** A routine as it arrives: off unless the other computer switched it on, with its finished runs the other computer lacks. */
 function adoptRoutine(deps: MoveKindsDeps, raw: unknown, runs: unknown, from: string, owner: CloudOwner): void {
   const routines = deps.routines() ?? refuse(503, "The other computer's routines are not ready yet.");
   const parsed = routineSchema.safeParse(raw);

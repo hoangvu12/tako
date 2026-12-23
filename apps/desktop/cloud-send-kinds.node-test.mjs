@@ -33,7 +33,6 @@ test("each file goes new, replaces the one the move put there and only it, or go
   ]);
 });
 
-/** This computer's files and the other computer, which keeps what it takes; `free`: its free bytes. */
 function filesSides({ here, there = [], free = 1e12, conflictAt = [] }) {
   const stored = new Map(there.map((entry) => [entry.path, { ...entry }]));
   const uploads = [], failed = [];

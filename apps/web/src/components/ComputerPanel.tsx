@@ -1661,7 +1661,6 @@ export function ComputerPanel({
   );
 }
 
-/** `noComputer`: nothing drawn, as the bot has no computer here. */
 export interface InlineReport { stage: "screen" | "loading" | "asleep" | "off"; detail: string | null; noComputer: boolean }
 
 function InlineReporter({ stage, detail, noComputer, onReport }: InlineReport & { onReport: (report: InlineReport) => void }) {

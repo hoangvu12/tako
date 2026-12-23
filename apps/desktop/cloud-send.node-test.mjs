@@ -28,7 +28,6 @@ test("a part goes when it changed here and not there; the other computer's own c
   assert.equal(by["bot:juno"].state, "only-here");
   assert.equal(by[itemKey.login("example.test", "alice")].state, "removed");
   assert.deepEqual(plan.removed, [itemKey.login("example.test", "alice")]);
-  // The other computer has no value: this computer's fills it; an equal part is remembered as in step.
   assert.deepEqual(by["setting:profile"].parts, ["name"]);
   assert.deepEqual(plan.baseline["bot:ember"], { name: ["n1", "n1"] });
   // The person chooses this computer's: the differing part goes too.
@@ -263,8 +262,6 @@ test("chats by row: the cursor moves only past what the other computer took; one
   assert.deepEqual(posted.length, 2, "nothing new but in a conversation removed on the other computer: no request at all");
 });
 
-/** Bot conversations of `count` rows each, handed `page` rows at a time, and a the other computer whose chats route answers each
- * entry with `answer(entry, post)` ("accepted", "waiting" or "removed"). */
 function chatSides({ threads, page = 300, answer = () => "accepted", onPost = () => {}, onRead = () => {}, attachments = () => [], cloudSummary = null } = {}) {
   const rows = Object.fromEntries(Object.entries(threads).map(([threadId, count]) => [threadId, Array.from({ length: count }, (_, i) => ({ id: `${threadId}-${i + 1}`, at: i + 1 }))]));
   const posted = [], checked = [];

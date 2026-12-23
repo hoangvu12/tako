@@ -44,7 +44,6 @@ export interface OwnHomeFixture {
   /** Its journal, and a look at each write before it lands: throwing there is the app killed. */
   journalFile: string;
   beforeJournalWrite: ((value: any) => void) | null;
-  /** What main asked for besides: the phone link, and the place opened. */
   spies: { phoneStops: number; opened: string[] };
   /** The app quits or is killed: its main wiring stops, this computer's server is killed, and both start again. */
   relaunch(options?: { kill?: boolean }): Promise<void>;

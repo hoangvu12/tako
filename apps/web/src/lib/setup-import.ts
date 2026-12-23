@@ -15,7 +15,6 @@ export const setupImportApi: SetupImportClient = {
   apply: (request) => api<SetupImportResult>("/api/setup-import", { method: "POST", body: JSON.stringify(request), timeoutMs: 120_000 }),
 };
 
-/** The desktop app's own window on its own server: never another server it connects to, or a browser. */
 export function localSetupImport(): boolean {
   const remote = globalThis.window?.duskDesktop?.remoteClient;
   return remote !== undefined && remote.active !== true;

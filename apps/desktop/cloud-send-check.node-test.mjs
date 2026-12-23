@@ -89,8 +89,6 @@ test("a room the other computer had once and lacks now counts as removed there, 
   assert.deepEqual(gaps.conversations, ["t-new-1", "t-new-2", "t-never"], "a room removed there takes its conversations with it");
 });
 
-/** This computer's rows and path for `thread`, and a the other computer that checks them against its own `cloudPath`/`cloudRows`;
- * `unstamped`: the rows it holds of the owner's that do not carry the owner yet. */
 function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped = [] }) {
   const asked = [];
   const localJson = async (route) => {
@@ -121,12 +119,10 @@ test("each conversation's check says the rows the other computer lacks and wheth
   const woven = chatsSides({ rows: ids(4), path: ids(4), cloudRows: [...ids(4), "c1"], cloudPath: ["r0", "r1", "c1", "r2", "r3"] });
   assert.deepEqual(await checkChats({ localJson: woven.localJson, session: woven.session, threads: ["t-b"] }), [{ threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }]);
 
-  // As the hidden-chat bug left one: every row there, the first turns off the path the other computer shows.
   const hidden = chatsSides({ rows: ids(6), path: ids(6), cloudPath: ["r3", "r4", "r5"] });
   assert.deepEqual(await checkChats({ localJson: hidden.localJson, session: hidden.session, threads: ["t-c"] }), [{ threadId: "t-c", missing: 0, unstamped: 0, path: "broken" }]);
   const short = chatsSides({ rows: ids(3), path: ids(3), cloudRows: ["r0"], cloudPath: ["r0"] });
   assert.deepEqual(await checkChats({ localJson: short.localJson, session: short.session, threads: ["t-d"] }), [{ threadId: "t-d", missing: 2, unstamped: 0, path: "broken" }]);
-  // Rows the other computer held before it kept its owner's lines as theirs, counted across chunks.
   const held = chatsSides({ rows: long, path: long, unstamped: ["r3", "r7000"] });
   assert.deepEqual(await checkChats({ localJson: held.localJson, session: held.session, threads: ["t-e"] }), [{ threadId: "t-e", missing: 0, unstamped: 2, path: "equal" }]);
 });

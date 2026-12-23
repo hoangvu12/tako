@@ -1,25 +1,16 @@
-// What only the one-time move carries, as main sends it over the move's owner session (cloud-send.mjs): automations,
-// imported and library skills and the bot fields the other computer sets by its own move route (apps/server/cloud-send-kinds.ts), the
-// bots' memory and the person's learned facts and teams (apps/server/cloud-send-memory.ts), each conversation's own settings,
-// and the bots' files (apps/server/cloud-send-files.ts) once the other computer has room for them.
 import { AUTOMATION_KINDS, MOVE_BOT_PARTS } from "./cloud-send-parts.mjs";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
 const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
 const SHA = /^[a-f0-9]{64}$/u;
-/** Left free on the other computer beyond what a move brings. */
 const SPACE_MARGIN = 256 * 1024 ** 2;
 const FILE_PATH = /^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/[^\0]{1,3800}$/u;
-/** A part of a file, as the other computer takes one (apps/server/cloud-send-files.ts). */
 const FILE_PART_BYTES = 8 * 1024 * 1024;
 const SETTINGS_BATCH = 500;
 const AUTOMATIONS = new Set(AUTOMATION_KINDS);
 const ATTACHMENT_NAMES = 2000;
 
-/** A routine changed both here and on the other computer since it last went is still one routine: its runs are history the other computer
- * adds by id, so this computer's always go, and its definition is the one changed last (`newer`), which sendKind settles
- * from both sides' records. */
 export function mergeRoutines(rows) {
   for (const row of rows) {
     if (row.kind !== "routine" || !row.differs?.length) continue;
@@ -30,7 +21,6 @@ export function mergeRoutines(rows) {
   }
 }
 
-/** The name a file arriving beside the other computer's own different one takes: "notes (MacBook Air).md". */
 export function keptBoth(path, label) {
   const at = path.lastIndexOf("/");
   const folder = path.slice(0, at + 1), name = path.slice(at + 1);
@@ -40,8 +30,6 @@ export function keptBoth(path, label) {
   return `${folder}${stem} (${computer})${extension}`;
 }
 
-/** Whether the other computer holds this file of this computer's: at its path, or kept beside a different one under a name that
- * starts with its own and the same bytes. */
 export function fileArrived(file, there) {
   if (there.get(file.path)?.sha256 === file.sha256) return true;
   const at = file.path.lastIndexOf("/");
@@ -51,8 +39,6 @@ export function fileArrived(file, there) {
   return false;
 }
 
-/** Each file a move sends, and how: a new path, one the move put there and that changed only here (`replace`), or kept
- * beside the other computer's own different file (`kept`). */
 export function planFiles(here, there, sent, label) {
   const plan = [];
   for (const file of here) {
@@ -82,9 +68,6 @@ const parseFiles = (value) => list(value?.files).filter((file) => record(file) &
 export function createMoveKinds({ localJson, localBytes, entry, persist, progress, refusal, scoped = (route) => route }) {
   const failed = (ctx, key, kind, label, error, final = false) => ctx.result.failed.push({ key, kind, label, error: sentence(error) ?? "It did not move.", ...(final ? { final: true } : {}) });
 
-  /** The definition a routine goes with in the person's own move: this computer's when only it changed it or it changed it
-   * last, or else the other computer's own, sent back with this computer's runs so they arrive without undoing what changed there.
-   * Which side changed last comes from each side's record (`changedAt`); one that can't say keeps the other computer's. */
   async function routineDefinition(ctx, row, held) {
     const here = ctx.localItems.get(row.key)?.parts.def, there = ctx.cloudItems.get(row.key)?.parts.def;
     if (!there || there === here || (row.parts?.includes("def") && !row.newer)) return held.record;
@@ -138,8 +121,6 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     ctx.result.memory = merged;
   }
 
-  /** Each conversation's own settings the other computer's copy lacks: its model, approval, snooze and project; a room's time limit
-   * and audience floor. */
   async function moveSettings(ctx) {
     const here = list((await localJson(scoped("/api/cloud-send/chats")))?.conversations);
     const answer = await ctx.session.call("GET", scoped("/api/cloud-send/chats"));
@@ -156,7 +137,6 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     return changed;
   }
 
-  /** The attachments the other computer lacks of those this computer's chats name, in bytes. */
   async function missingAttachmentBytes(session) {
     const listed = list((await localJson(scoped("/api/cloud-send/chats?attachments=1")))?.attachments).filter((item) => record(item) && typeof item.name === "string" && Number.isSafeInteger(item.size));
     let bytes = 0;
@@ -169,7 +149,6 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     return bytes;
   }
 
-  /** One file in parts, from where the other computer's copy ends; on a conflict, once more beside the other computer's own file. */
   async function sendFile(ctx, file, label) {
     let to = file.to, mode = file.mode, expect = file.expect, offset = 0, kept = Boolean(file.kept);
     for (let rounds = 0; rounds < 100_000; rounds++) {
@@ -187,7 +166,6 @@ export function createMoveKinds({ localJson, localBytes, entry, persist, progres
     throw new Error("The other computer could not take this file.");
   }
 
-  /** The bots' files the other computer lacks, once it has room for them and for the attachments still to go. */
   async function moveFiles(ctx, bots, label) {
     const carried = new Set(bots.map((bot) => bot.id));
     const owner = (path) => /^(?:workspaces|task-workspaces)\/([\w-]{1,128})\//u.exec(path)?.[1];

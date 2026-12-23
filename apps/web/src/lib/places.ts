@@ -43,8 +43,6 @@ export function usePlaces(): RailState {
   return state;
 }
 
-/** Remove from list, once the person said yes: this app forgets that server, and it goes with main's next list. An older app
- * (no such channel) answers `unsupported`. */
 export type PlaceRemoveOutcome = "removed" | "unsupported" | "failed";
 
 export async function removePlace(id: string): Promise<PlaceRemoveOutcome> {

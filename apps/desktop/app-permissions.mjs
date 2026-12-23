@@ -70,14 +70,10 @@ export function remoteClipboardWriteAllowed(permission, requestingUrlOrOrigin, a
  * @param {{ rendererOrigin: () => string, mainContents: () => unknown,
  *   activeRemoteOrigin?: () => string | null,
  *   activeRemoteMicrophone?: () => boolean, askRemoteMicrophone?: (origin: string) => Promise<unknown> | null }} context
- *   Every getter is read per request, so a server switch withdraws access at once.
  */
 export function appPermissionHandlers({ rendererOrigin, mainContents, activeRemoteOrigin = () => null,
   activeRemoteMicrophone = () => false, askRemoteMicrophone = () => null }) {
-  // Notifications for the main window's main frame on `origin`: the remote server the person
-  // switched to (Settings → Notifications there has no browser site settings to fall back on).
-  // Fullscreen too, so a chat video's own fullscreen button works there (it still needs the person's click).
-  const notifiesAs = (origin, contents, permission, requesting, details) => {
+  const remotePageMayNotifyOrFullscreen = (origin, contents, permission, requesting, details) => {
     const page = webOrigin(origin);
     return (permission === "notifications" || permission === "fullscreen") && Boolean(page) && Boolean(contents) &&
       contents === mainContents() && details?.isMainFrame === true && webOrigin(requesting) === page;
@@ -91,7 +87,7 @@ export function appPermissionHandlers({ rendererOrigin, mainContents, activeRemo
     appPermissionAllowed(permission, requesting, rendererOrigin(), details) ||
     (asksAsRemote(contents, permission, requesting, details) && activeRemoteMicrophone() === true) ||
     clipboardWrite(contents, permission, requesting, details) ||
-    notifiesAs(activeRemoteOrigin(), contents, permission, requesting, details);
+    remotePageMayNotifyOrFullscreen(activeRemoteOrigin(), contents, permission, requesting, details);
   return {
     // Only a request may wait (Electron answers through the callback); the rule runs again after any wait.
     request: (contents, permission, callback, details) => {

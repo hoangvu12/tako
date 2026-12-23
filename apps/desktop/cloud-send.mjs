@@ -1,17 +1,5 @@
-// Send to the other computer: this computer's bots, their skills, logins, 1Password, settings and chats go to a server of the
-// person's own. One direction; added and updated, never deleted. Chats go by row
-// (apps/server/cloud-send-chats.ts): each conversation's rows after the last one the other computer took, so its history goes once.
-//
-// The move ("move") is the same send run to carry everything this computer has: its apps and keys first
-// (cloud-connections.mjs), then every bot and its chats whatever was once kept here, over an owner session that counts
-// as someone using the other computer so it stays awake; a sign-in that refreshes itself goes only in the final pass, and this
-// computer lets go of its own copy once the other computer has it. `check` then reads both sides to say what did not arrive
-// (cloud-send-check.mjs).
-//
-// What each side has comes from both servers' GET /api/cloud-send; what goes is decided part by part (planSend in
-// cloud-send-parts.mjs) and recorded item by item, so a send cut short goes on from the item it reached. Every write is
-// one of the other computer's own routes, over one owner session per send, signed out after. A secret reaches main only over the server's private
-// port (apps/server/login-handoff.ts) and goes only to that session.
+// Security: a secret reaches main only over the server's private port (apps/server/login-handoff.ts) and goes only to the
+// move's owner session on the other computer; none is kept or logged.
 import { createHash } from "node:crypto";
 import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE_PART, itemKey, parseSendSummary, pendingRows, planSend } from "./cloud-send-parts.mjs";
 import { collectConnections, releaseConnections, sendConnections } from "./cloud-connections.mjs";
@@ -21,12 +9,9 @@ import { cloudSealer } from "./cloud-seal.mjs";
 import { checkChats, checkPassed, checkSecrets, manifestGaps, missingAttachments, roomsRemovedThere, roomsThatGo, rowIdChunks } from "./cloud-send-check.mjs";
 
 const LOCAL_ROUTE = /^\/api\/(?:cloud-send|cloud-send\?move=1|cloud-send\/manifest|cloud-send\/chats|cloud-send\/chats\?attachments=1|cloud-send\/kind\?key=[\w%.-]{1,300}|cloud-send\/memory|cloud-send\/memory\?bot=[\w-]{1,128}|cloud-send\/files|cloud-send\/files\?path=[\w%.()~!*'-]{1,12000}&offset=\d{1,16}&length=\d{1,9}|cloud-send\/chats\/rows\?thread=[\w-]{1,200}&after=\d{1,16}&id=[\w%.-]{0,600}|cloud-send\/chats\/ids\?thread=[\w-]{1,200}&from=\d{1,9}|cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}|cloud-connections|connectors\/connected|config|bots\?messages=0|bots\/[\w-]{1,128}\/(?:skills|skills\/[a-z0-9-]{1,64}|memory|memory\/file\?path=[\w%.-]{1,200})|attachments\/[A-Za-z0-9-]{1,80}\.(?:png|jpg|gif|webp))$/u;
-/** One request's chats: a few conversations' rows, well under the other computer's body limit. */
 const CHATS_BATCH_BYTES = 4 * 1024 * 1024;
 const CHATS_BATCH_PAGES = 40;
-/** The other computer checks at most this many attachment names a request. */
 const ATTACHMENT_NAMES = 2000;
-/** The other computer takes at most this many row ids, of at most this many conversations, a request. */
 const ROW_IDS = 10_000;
 const ROW_ID_CONVERSATIONS = 200;
 const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
@@ -41,7 +26,6 @@ const sentence = (value) => (typeof value === "string" && value.trim() ? value.t
 /** A Vault secret's and a card file's check key, as apps/server/vault-move.ts names them. */
 export const vaultSecretKey = (label) => `vault-secret:${createHash("sha256").update(label.trim().toLowerCase()).digest("hex").slice(0, 32)}`;
 export const cardFileKey = (file) => `card-secret:${file.bot}:${file.thread}:${file.card}`;
-/** What a check leaves out: what was removed on the other computer or refused for good, and the card files of a bot left out so. */
 export function secretsSkipped(skipped) {
   return { has: (id) => skipped.has(id) || (id.startsWith("card-secret:") && skipped.has(`bot:${id.split(":")[1]}`)) };
 }
@@ -50,8 +34,6 @@ export class CloudSendError extends Error {
   constructor(code, message, options) { super(message, options); this.name = "CloudSendError"; this.code = code; }
 }
 
-/** Nothing answered on the way to the other computer (no network, a timeout, a gateway error), as
- * against a refusal: trying again soon may well work. */
 export function unanswered(error, depth = 0) {
   if (!error || depth > 4) return false;
   if ((error.name === "TypeError" && /fetch/iu.test(error.message ?? "")) || error.name === "TimeoutError" || error.name === "AbortError") return true;
@@ -59,15 +41,12 @@ export function unanswered(error, depth = 0) {
   return unanswered(error.cause, depth + 1);
 }
 
-/** One plain sentence for a failed write, from what the other computer answered. */
 function refusal(answer, fallback) {
   if (answer.status === 401 || answer.status === 403) return "The other computer did not let this app make the change. Connect to it again in this app, then try again.";
   if (answer.status === 409 && /limited to \d+ bots/u.test(answer.body?.error ?? "")) return sentence(answer.body.error);
   return sentence(answer.body?.error) ? `The other computer said: ${sentence(answer.body.error)}` : fallback;
 }
 
-/** The other computer's own 1Password refusal speaks to someone pasting a token on the other computer's page; here it was this computer's.
- * 1Password refusing the token is final: sending it again can't help until 1Password is connected again here. */
 function onePasswordRefusal(answer) {
   const said = sentence(answer.body?.error);
   if (answer.status === 400 && said && /did not accept the token|not a whole 1Password|service account token/iu.test(said)) {
@@ -78,8 +57,6 @@ function onePasswordRefusal(answer) {
 
 const pick = (source, names) => Object.fromEntries(names.filter((name) => source[name] !== undefined && source[name] !== null).map((name) => [name, source[name]]));
 
-/** A bot's fields for some parts, as the other computer's PATCH takes them: nothing that names this computer's other bots unless
- * The other computer has them, and never Custom approval, which only this computer's own window can grant. */
 export function botPatch(bot, parts, cloudBots) {
   const body = {};
   for (const part of parts) {
@@ -94,11 +71,6 @@ export function botPatch(bot, parts, cloudBots) {
 }
 
 const outcomeOf = (value) => record(value) && Number.isSafeInteger(value.at) && record(value.result) ? value : null;
-/** The state main keeps in its own folder: per Cloud what was sent, what the person kept here, the bots a send made
- * there whose fields still wait to be recorded (`created`), the bots a send asked the other computer to make and has not heard back
- * about (`creating`), the sign-ins the other computer took that this computer still holds
- * (`release`), the bot files a move put there (`files`, path to sha256), and whether each automation a move carried was
- * on here (`on`). */
 export function parseSendState(value) {
   const clouds = {};
   if (record(value?.clouds)) {
@@ -129,23 +101,6 @@ function emptyResult() {
 /** What a move carried beyond a send: automations and skill extras, memory merged, files, conversations' settings. */
 const movedResult = () => ({ moved: 0, memory: 0, files: { sent: 0, kept: 0 }, conversationSettings: 0 });
 
-/**
- * @param {{
- *   local: (route: string) => Promise<Response>,
- *   cloud: {
- *     origin(): string | null,
- *     open(options?: { move?: boolean }): Promise<{ call(method: string, route: string, body?: unknown): Promise<{ status: number, ok: boolean, body: any }>,
- *       upload(route: string, bytes: Uint8Array, type: string): Promise<{ status: number, ok: boolean, body: any }>, close(): Promise<void> }>,
- *   },
- *   handoff: (what: { kind: string, [key: string]: unknown }) => Promise<any>,
- *   store: { read(): unknown, write(value: unknown): void },
- *   onChange?: () => void,
- *   now?: () => number,
- *   engineWaitMs?: number,
- *   team?: { bot: string, name: string, label: string },
- *   bot?: string,
- * }} deps
- */
 export function createCloudSend({ local, cloud, handoff, store, onChange = () => {}, now = Date.now, engineWaitMs, team = null, bot = null }) {
   let saved = parseSendState(safeRead(store));
   let running = null, progress = null;
@@ -156,7 +111,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
   function safeRead(source) { try { return source.read(); } catch { return null; } }
   function persist() { try { store.write(saved); } catch {} }
   const entry = (origin) => (saved.clouds[origin] ??= { sent: {}, off: {}, last: null, whole: null, chats: {}, created: {}, creating: {}, release: [], files: {}, on: {} });
-  /** What a move ignores of what the person kept here: everything goes but what was removed on the other computer. */
   const removedOnly = (off) => Object.fromEntries(Object.entries(off).filter(([, why]) => why === "removed"));
   const connectionLocal = { json: (route) => localJson(route), handoff: (what) => handoff(what) };
 
@@ -187,8 +141,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
   const kinds = createMoveKinds({ localJson, localBytes, entry, persist, refusal, scoped,
     progress: (value) => { progress = value; publish(); } });
 
-  /** `everything`: a move's plan, which goes past what the person once kept here. A bot a send made on the other computer whose
-   * fields were not recorded yet has them all sent again. */
   function plan(origin, mine, theirs, force = [], { everything = false } = {}) {
     const kept = entry(origin);
     const planned = planSend({ local: mine, cloud: theirs, sent: kept.sent, off: everything ? removedOnly(kept.off) : kept.off, force: [...force, ...Object.keys(kept.created)] });
@@ -197,11 +149,8 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     for (const [key, parts] of Object.entries(planned.baseline)) { kept.sent[key] = { ...kept.sent[key], ...parts }; changed = true; }
     for (const key of planned.removed) { kept.off[key] = "removed"; delete kept.sent[key]; delete kept.created[key]; changed = true; }
     if (everything) {
-      // A move has nobody to ask: a part both sides hold otherwise is the other computer's (§2.2), and recorded as settled, so the
-      // move's check (manifestGaps) agrees with this plan instead of calling it missing on every pass.
       const here = new Map((mine?.items ?? []).map((item) => [item.key, item])), there = new Map((theirs?.items ?? []).map((item) => [item.key, item]));
       for (const row of planned.rows) {
-        // A routine's runs are history the other computer adds by id and never drops: when they are all that differs, it goes.
         if (row.kind === "routine" && row.differs?.includes("runs") && !row.differs.includes("def")) {
           row.differs = row.differs.filter((part) => part !== "runs");
           row.parts = [...(row.parts ?? []), "runs"];
@@ -218,9 +167,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     return planned;
   }
 
-  /** One send at a time; one asked while another runs waits for it, then runs as it was asked. A move (`reason: "move"`)
-   * carries everything; its final pass (`final`) carries the sign-ins that refresh themselves too, and this computer lets
-   * go of each once the other computer has it. */
   async function send({ keys = null, force = [], reason = "button", final = false } = {}) {
     while (running) await running.promise.catch(() => {});
     const origin = cloud.origin();
@@ -258,7 +204,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     return outcome;
   }
 
-  /** A move goes only to a server that says it takes one: an older one would lose the owner's lines and the checks. */
   async function assertTakesMove(session) {
     const described = await session.call("GET", "/.well-known/duskbot/environment");
     if (!(Number(described.body?.capabilities?.move) >= 1)) throw new CloudSendError("outdated", OUTDATED_FOR_MOVE);
@@ -325,8 +270,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
         if (!only) await moveVault(ctx);
         const last = rows.filter((entry) => automations.has(entry.kind));
         for (const row of last) await goRow(row);
-        // The pass's closing plan reads the other computer as it is now: read before the automations went, it would take each one
-        // just carried for one removed there.
         if (last.length) return parseSendSummary((await session.call("GET", summaryRoute)).body) ?? latest;
       }
       return latest;
@@ -335,15 +278,11 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     }
   }
 
-  /** The bots of this computer's that the other computer has now, with their names. */
   async function movedBots(ctx) {
     const bots = await localBots(ctx);
     return [...ctx.cloudBots].filter((id) => bots.has(id) && ctx.localItems.has(itemKey.bot(id))).map((id) => ({ id, name: bots.get(id).name }));
   }
 
-  /** This computer's apps and keys, MCP servers and connected apps, over the move's session. A sign-in that
-   * refreshes itself goes only in the final pass; this computer then lets go of its copy once the other computer has it, and one it
-   * could not let go of yet is kept and let go of on the next final pass. */
   async function moveConnections(origin, session, result, final) {
     const kept = entry(origin);
     const failed = (id, label, error, last) => result.failed.push({ key: id, kind: "connection", label, error: sentence(error) ?? "It did not move.", ...(last ? { final: true } : {}) });
@@ -366,9 +305,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     return collected.computer;
   }
 
-  /** The conversations whose newest row the other computer has not taken, not answered in now: of bots the other computer has and that are
-   * not kept here (`everything`: whatever was kept here), and of rooms, which the other computer makes once one of their bots is
-   * there. A room nobody wrote in yet goes as its active thread with no rows (`empty`), once, so the other computer makes it too. */
   async function chatsWaiting(origin, theirs, { everything = false } = {}) {
     const listed = await localJson(scoped("/api/cloud-send/chats"));
     const kept = entry(origin);
@@ -376,7 +312,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     const id = (value) => typeof value === "string" && /^[\w-]{1,128}$/u.test(value);
     const thread = (value) => typeof value === "string" && /^[\w-]{1,200}$/u.test(value);
     const keptHere = (botId) => everything ? kept.off[itemKey.bot(botId)] === "removed" : Boolean(kept.off[itemKey.bot(botId)]);
-    // The other computer makes the room once one of its bots is there, as it does from a room's rows; one with no bot never goes.
     const empty = (Array.isArray(listed?.rooms) ? listed.rooms : []).filter((room) => record(room) && id(room.room) && thread(room.threadId)
       && Array.isArray(room.members) && room.members.length > 0)
       .map((room) => ({ room: room.room, threadId: room.threadId, last: 0, lastId: "", busy: false, empty: true }));
@@ -391,10 +326,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
       owner: team && typeof listed?.owner === "string" && /^p_[\w-]{22}$/u.test(listed.owner) ? listed.owner : null };
   }
 
-  /** Each waiting conversation's new rows, page by page, a few conversations per request; the cursor moves only past
-   * what the other computer took, and once the other computer did not take a page, the conversation's later pages wait for the next send too.
-   * The attachments those rows name go first, unless the other computer has them. `result.chats.left`: the conversations that did
-   * not all go (a bot answering in one, or the other computer not taking a page), for the next send. */
   async function sendChatRows(origin, session, theirs, result, { everything = false } = {}) {
     const { dataDir, ready, busy, owner: from } = await chatsWaiting(origin, theirs, { everything });
     const kept = entry(origin);
@@ -424,7 +355,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
           if (!stored.ok) throw new CloudSendError("refused", refusal(stored, "The other computer could not take an attachment of the chats."));
         }
       }
-      // Into a team: whose lines on the other computer become the mover's there.
       const answer = await session.call("POST", "/api/cloud-send/chats", { v: 1, dataDir, ...(from ? { owner: from } : {}),
         conversations: batch.map(({ owner, threadId, task, rows, leaf, sent }) => ({ ...owner, threadId, task, rows, leaf, sent })) });
       if (!answer.ok) throw new CloudSendError("refused", refusal(answer, "The other computer could not add the chats."));
@@ -449,7 +379,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
         const page = await localJson(`/api/cloud-send/chats/rows?thread=${head.threadId}&after=${cursor?.after ?? 0}&id=${encodeURIComponent(cursor?.id ?? "")}`);
         if (!record(page) || !Array.isArray(page.rows)) break;
         if (page.restarted) delete kept.chats[head.threadId];
-        // A room nobody wrote in yet: its thread goes with no rows, which the other computer takes as the room to make.
         const room = head.empty === true && !page.rows.length && !page.lastId && record(page.roomInfo);
         if (page.rows.length || room) {
           const size = Buffer.byteLength(JSON.stringify(page.rows), "utf8");
@@ -470,8 +399,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     await flush();
   }
 
-  /** A move has the other computer make its owner's lines and answers its owner's among the rows it already held of this computer's
-   * bots and rooms, which an earlier send or a Bring left naming nobody: this computer's row ids go, never a row. */
   async function stampHeld(origin, session, theirs) {
     const listed = await localJson(scoped("/api/cloud-send/chats"));
     const kept = entry(origin);
@@ -495,8 +422,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     await flush();
   }
 
-  /** What was sent is recorded against what the other computer holds right after, a part it refused included: that part is tried
-   * again only once it changes here. `keys`: only these. */
   function remember(origin, ctx, after, keys = ctx.sentKeys) {
     const kept = entry(origin);
     const there = new Map(after.items.map((item) => [item.key, item]));
@@ -510,8 +435,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     }
   }
 
-  /** Each item is recorded as soon as it went, from the other computer's own answer for it and its skills, so a send cut short goes
-   * on from the next item instead of judging what already went as the other computer's own change. */
   async function recordItem(ctx, key) {
     const keys = [...ctx.sentKeys].filter((sent) => !ctx.recorded.has(sent));
     if (!keys.length) return;
@@ -522,8 +445,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     persist();
   }
 
-  /** A bot a send asked the other computer to make and never heard back about: one the other computer has is that send's own, so all its
-   * fields go (`created`); one it lacks was never made, and goes as new. */
   function settleCreating(origin, theirs) {
     const kept = entry(origin);
     const waiting = Object.keys(kept.creating ?? {});
@@ -537,8 +458,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
   }
 
   const done = (ctx, key, parts = null) => { ctx.sentKeys.add(key); if (parts) ctx.sentParts[key] = parts; };
-  /** A bot this send made on the other computer: its fields go whatever the other computer's defaults are, until they are recorded, and it
-   * counts as sent before, so one removed there before then stays removed. */
   function markCreated(ctx, key) {
     const kept = entry(ctx.origin);
     kept.sent[key] ??= {};
@@ -613,7 +532,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     const model = record(bot.modelSelection) ? pick(bot.modelSelection, ["instanceId", "model", "effort", "variant"]) : null;
     // A bot that moves into a team gets a main chat of the team's own there; its chats with the person arrive as theirs.
     const base = { id: bot.id, ...(team ? {} : { threadId: bot.threadId }), name: await arrivingName(ctx, bot), useDefaults: false };
-    // Kept before asking: a send cut short while the other computer makes the bot still knows the bot is its own (settleCreating).
     entry(ctx.origin).creating[row.key] = true;
     persist();
     let created = await ctx.session.call("POST", "/api/bots", { ...base, ...(model ? { modelSelection: model, requireAvailableModel: true } : {}) });
@@ -661,7 +579,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     if (entry(ctx.origin).created[row.key] && !ctx.move) await sendMemory(ctx, bot.id).catch(() => ctx.result.notes.push({ kind: "memory", bot: bot.name }));
   }
 
-  /** The bot's own skill, by its SKILL.md: the other computer's copy is replaced when the text changed here. */
   async function putSkill(ctx, botId, name, replace) {
     const skill = (await localSkills(ctx, botId)).get(name);
     if (!skill) throw new CloudSendError("gone", "This skill is no longer on this computer.");
@@ -760,9 +677,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     ctx.result.onePassword = true;
   }
 
-  /** The Vault's saved secrets and its cards' file secrets, each sealed for the other computer on its own and kept there under
-   * The other computer's own key. Their values come over the private port and go only to this session; none is kept or logged. A
-   * secret none of whose bots are on the other computer stays here, said once; a card file goes once its conversation is there. */
   async function moveVault(ctx) {
     const failed = (key, label, error, final = false) => ctx.result.failed.push({ key, kind: "vault", label, error, ...(final ? { final: true } : {}) });
     let vault;
@@ -791,13 +705,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
     }
   }
 
-  /**
-   * What did not arrive of what a move carried, from both sides' own answers, over one owner session that counts as
-   * someone using the other computer: `gaps`, the manifests compared (cloud-send-check.mjs); `chats`, each conversation's rows, its
-   * owner's lines and its visible path; `attachments`, the stored ones the other computer lacks; `secrets`, each credential by its
-   * fingerprint. Left out: what was removed on the other computer, and a 1Password token 1Password itself refused. `ok` when
-   * nothing is missing.
-   */
   async function check() {
     const origin = cloud.origin();
     if (!origin) throw new CloudSendError("no_cloud", "This computer has no other computer to move to yet.");
@@ -843,7 +750,6 @@ export function createCloudSend({ local, cloud, handoff, store, onChange = () =>
       const origin = cloud.origin();
       return origin ? { ...entry(origin).on } : {};
     },
-    /** Forgets what was sent to this address: a move there starts from nothing, as to a new install. */
     forget(origin) { if (saved.clouds[origin]) { delete saved.clouds[origin]; persist(); } },
   };
 }

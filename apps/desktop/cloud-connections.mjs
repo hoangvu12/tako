@@ -1,14 +1,3 @@
-// This computer's connections, moved once with the rest of the person's things to their own Cloud: MCP servers with
-// their secrets and sign-ins, the AI keys bots run on, connected apps and mailboxes. Secrets reach main only over the
-// server's private port (cloud-logins.mjs) and go only to the move's owner session on the other computer. A sign-in that
-// refreshes itself moves: once the other computer has it, this computer forgets its own copy, so only the other computer uses it.
-//
-//   const collected = await collectConnections(local);
-//   const result = await sendConnections(collected, target, { local });
-//
-// `local`: this computer's server, `{ json(route), handoff(what) }`: a loopback read, and the private port's answer.
-// `target`: the owner session on the other computer, `{ call(method, route, body?) }` answering `{ ok, status, body }`.
-
 import { cloudSealer } from "./cloud-seal.mjs";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -24,11 +13,9 @@ const KINDS = new Set(["mcp", "key", "composio", "email"]);
 /** Keys first, so the engines they run are ready before anything that follows them; connected apps last. */
 const ORDER = { key: 0, mcp: 1, email: 2, composio: 3 };
 const MCP_FIELDS = ["command", "args", "env", "type", "url", "headers", "oauth", "resultBudget", "enabled", "runsOn"];
-/** How long a move waits for the other computer to run the engines whose keys just went. */
 const ENGINE_WAIT_MS = 10_000;
 
 export class ConnectionMoveError extends Error {
-  /** `final`: trying again can't fix it (the other computer's policy or limits refused it). */
   constructor(code, message, final = false) {
     super(message);
     this.name = "ConnectionMoveError";
@@ -75,8 +62,6 @@ async function secrets(local, item) {
   return { connection: answer.connection, ...(typeof answer.digest === "string" && DIGEST.test(answer.digest) ? { digest: answer.digest } : {}) };
 }
 
-/** The other computer's connections once it runs every one of these engines, asked every half second; the last ones read when it
- * does not get there in time. */
 async function runningEngines(target, engines, waitMs, cloud) {
   for (const started = Date.now(); ; await new Promise((resolve) => setTimeout(resolve, 500))) {
     const answer = await target.call("GET", "/api/cloud-connections").catch(() => null);
@@ -88,7 +73,6 @@ async function runningEngines(target, engines, waitMs, cloud) {
 
 const signInRoute = (item) => `/api/cloud-connections/mcp/${item.id.slice("mcp:".length)}/sign-in`;
 
-/** This computer's newer copy of a sign-in, in place of the one the other computer took from it (`onCloud`); its digest, or null. */
 async function sendAgain(local, target, item, onCloud) {
   const fresh = await secrets(local, item).catch(() => null);
   const signIn = fresh?.connection.mcp?.signIn;
@@ -97,8 +81,6 @@ async function sendAgain(local, target, item, onCloud) {
   return answer?.ok && answer.body?.adopted === true ? fresh.digest : null;
 }
 
-/** This computer lets go of a sign-in the other computer took (`digest`: what the other computer has); one that refreshed here meanwhile
- * goes again first. True once let go of. */
 async function letGo(local, target, item, digest) {
   let onCloud = digest;
   for (let tries = 0; tries < 3 && onCloud; tries++) {
@@ -123,20 +105,6 @@ export async function adoptComposioId(target, { local, here, there }) {
   return { kept: true, missing: Array.isArray(answer.body?.missing) ? answer.body.missing.filter((slug) => typeof slug === "string" && SLUG.test(slug)) : [] };
 }
 
-/**
- * Moves each of this computer's connections to the other computer, keys first: each over the other computer's own routes, with its secrets.
- * An MCP server that needs this computer (its program, files or address are here, or the other computer lacks its program) goes
- * marked as running on this computer, which the other computer never starts. A sign-in that refreshes itself goes too, and this
- * computer lets go of its copy once the other computer has it (with `release: false`, the result lists it instead, for
- * releaseConnections). One connection failing never stops the others.
- *
- * With `signIns: false`, a sign-in that refreshes itself stays here for a later pass (`later`), and the rest goes.
- *
- * Returns { moved, runsHere, kept, missing, failed, release, later }: what the other computer has now; what went marked as
- * running here (`needs`: a program the other computer lacks; `off`: it was switched off here too); what the other computer kept of its own (its own sign-in, its own connected
- * apps); the connected apps of this computer's that the other computer then lacks; what failed (`final`: trying again can't fix
- * it); the sign-ins the other computer took that this computer still holds; and the sign-ins left for a later pass.
- */
 export async function sendConnections(collected, target, { local, release = true, signIns = true, waitMs = ENGINE_WAIT_MS, onProgress = () => {} } = {}) {
   const answer = await target.call("GET", "/api/cloud-connections").catch(() => null);
   if (answer?.status === 404) throw new ConnectionMoveError("outdated", "The other computer runs an older version of Takodachi, so it can't take this computer's apps and keys. Update it there.");
@@ -146,7 +114,6 @@ export async function sendConnections(collected, target, { local, release = true
   const done = (item) => result.moved.push({ id: item.id, label: item.label });
   const sealer = cloudSealer(target);
 
-  /** A sign-in to the other computer; one that refreshes itself (`digest`) is then let go of here. The other computer keeps one of its own. */
   async function moveSignIn(item, signIn, digest) {
     const put = await target.call("PUT", signInRoute(item), signIn);
     if (!put.ok) throw refused(put, `The other computer did not take ${item.label}'s sign-in.`);
@@ -224,8 +191,6 @@ export async function sendConnections(collected, target, { local, release = true
   return result;
 }
 
-/** Lets go of sign-ins the other computer took that this computer still holds (`release` of a move's result); the ones it could
- * not let go of yet. */
 export async function releaseConnections(pending, { local, target }) {
   const held = [];
   for (const entry of pending) {

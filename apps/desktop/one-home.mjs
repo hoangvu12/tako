@@ -1,17 +1,3 @@
-// The one-time move that makes a server of the person's own their only home. cloud-send.mjs carries everything; this runs
-// it once, in phases, and keeps where it is in one journal (own-home-main.mjs), so each launch goes on from there:
-//
-//   copy    everything goes while this computer stays home and fully usable
-//   wait    until a quiet moment: no work under way here (apps/server/move-waits.ts), and nobody typing for 30 s
-//   freeze  this computer's server stops (apps/server/move-freeze.ts): no turns, schedules, webhooks or app events
-//   final   the same pass again, for what changed since, with the sign-ins that refresh themselves
-//   check   what arrived, against what is here; anything missing goes again, three passes at most
-//   switch  the server switches on what was on here, and keeps which computer its bots came from
-//   done    home is the server: this computer stops its phone link
-//
-// Before the switch a failure lifts the freeze and tries again later; from the switch on the move only goes forward, so
-// nothing ever runs in two places.
-
 import { failureCode, failureOf, rateLimited } from "./move-failure.mjs";
 import { gapKey, gapSummary, stayedBehind } from "./move-gaps.mjs";
 
@@ -30,22 +16,17 @@ export const CHECK_PASSES = 3;
  * one that follows, up to FROZEN_RETRY_MAX_MS, so a move that keeps failing does not stop this computer every hour. */
 export const FROZEN_RETRY_MS = HOUR;
 export const FROZEN_RETRY_MAX_MS = 12 * HOUR;
-/** What the line says when the check still found things missing after its passes. */
 export const INCOMPLETE = "Some things didn't arrive yet. It tries again by itself, and if they still can't go, the rest moves without them and you'll see what stayed here.";
-/** A failure before the freeze (no network, the server updating): tried again sooner at first, then hourly. */
 export const COPY_RETRY_MS = [2 * MINUTE, 5 * MINUTE, 15 * MINUTE, 30 * MINUTE, HOUR];
 export const FAILING_LINE_MS = DAY;
 /** The failures that only say the other side didn't answer. */
 const NOT_ANSWERED = new Set(["unanswered", "unreachable"]);
-/** Refusals of the session or of the moment, which switching an automation on tries again; any other 4xx is the server's
- * word on that automation itself, which no retry changes. */
-const PASSING = new Set([401, 403, 408, 425, 429]);
-const refusedForGood = (status) => Number.isInteger(status) && status >= 400 && status < 500 && !PASSING.has(status);
+const RETRYABLE_STATUSES = new Set([401, 403, 408, 425, 429]);
+const refusedForGood = (status) => Number.isInteger(status) && status >= 400 && status < 500 && !RETRYABLE_STATUSES.has(status);
 /** At most this many of the things a move could not carry are named on its line. */
 const NAMED_MAX = 5;
 const PHASES = new Set(["copy", "wait", "freeze", "final", "check", "switch", "done"]);
 const FROZEN = new Set(["freeze", "final", "check"]);
-/** The phases in which home is the server: this computer's phone link stays off. */
 const AWAY = new Set(["switch", "done"]);
 /** The phases a restart of this app would cut into: from the wait for the quiet moment to the switch. */
 const CUT_SHORT = new Set(["wait", ...FROZEN, "switch"]);
@@ -82,7 +63,6 @@ export function parseJournal(value) {
   return value;
 }
 
-/** Home is the server by this journal: its switch happened. */
 export const awayIn = (journal) => AWAY.has(journal?.phase ?? "");
 
 /** How one automation is switched on, over the routes its own page uses. */
@@ -103,7 +83,6 @@ export function automationsOn(manifest) {
     .filter((entry) => record(entry) && typeof entry.key === "string" && AUTOMATION.test(entry.key) && typeof entry.on === "boolean").map((entry) => [entry.key, entry.on]));
 }
 
-/** What arrived, in counts a person recognises: only what both sides hold, this computer's manifest against the server's. */
 export function arrivedCounts(here, there) {
   const keys = new Set((there?.items ?? []).map((item) => item.key));
   const items = (here?.items ?? []).filter((item) => keys.has(item.key));
@@ -117,31 +96,6 @@ export function arrivedCounts(here, there) {
   };
 }
 
-/**
- * @param {{
- *   journal: { read(): unknown, write(value: unknown): void },
- *   cloud(): null | { origin: string, account: string, name: string, ended: boolean },
- *   send: { move(options?: { final?: boolean }): Promise<unknown>, check(): Promise<{ ok: boolean }>, switches(): Record<string, boolean>, snapshot(): any },
- *   local: { freeze(origin: string): Promise<{ frozen: true } | { busy: string, what?: string }>, unfreeze(): Promise<void>, frozen(): Promise<boolean>, json(route: string): Promise<any> },
- *   session(): Promise<{ call(method: string, route: string, body?: unknown): Promise<{ ok: boolean, status: number, body: any }>, close(): Promise<void> }>,
- *   phone?: { paired(): boolean, stop(): Promise<void> },
- *   openHome?(): void,
- *   lastInput?(): number,
- *   version?: string,
- *   ownCopy?(): boolean,
- *   onChange?(view: unknown): void,
- *   now?(): number,
- *   timers?: { set(work: () => void, ms: number): unknown, clear(timer: unknown): void },
- *   reach?(): Promise<void>,
- *   copyRetryMs?: number[],
- *   launchGraceMs?: number,
- *   log?(line: string): void,
- * }} deps `cloud()`: the server chosen as home; `ended`: it was forgotten in this app before anything ran there.
- * `reach()`: waits for it to answer, and throws when it doesn't, before each pass that goes there and before the freeze.
- * `copyRetryMs`: the waits after a failure before the freeze, in place of COPY_RETRY_MS. `launchGraceMs`: for this long
- * after launch a server that didn't answer is tried again at the first of those waits and counts toward no longer one, and
- * a failure of that kind left from before is tried again at once.
- */
 export function createOneHome(deps) {
   const now = deps.now ?? Date.now;
   const timers = deps.timers ?? { set: (work, ms) => { const timer = setTimeout(work, ms); timer.unref?.(); return timer; }, clear: (timer) => clearTimeout(timer) };
@@ -163,18 +117,15 @@ export function createOneHome(deps) {
     publish();
     return next;
   };
-  /** Another server is chosen than the one this journal's move goes to. */
-  const anotherAccount = (journal) => { const cloud = deps.cloud(); return Boolean(journal && cloud && cloud.account !== journal.cloud.account); };
+  const anotherServer = (journal) => { const cloud = deps.cloud(); return Boolean(journal && cloud && cloud.account !== journal.cloud.account); };
   const later = (ms) => {
     if (closed) return;
     if (timer) timers.clear(timer);
     timer = timers.set(() => { timer = null; void kick(); }, Math.min(LONGEST_WAIT_MS, Math.max(250, ms)));
   };
 
-  /** What the line on either page says: the phase, its progress, who it waits for, a day of failing, the done line
-   * until it is closed; `place`, the server's name. Null when there is nothing to say. */
   function view() {
-    if (anotherAccount(read())) return null;
+    if (anotherServer(read())) return null;
     const seen = phaseView(), place = read()?.cloud?.name;
     return seen && typeof place === "string" ? { ...seen, place } : seen;
   }
@@ -196,8 +147,6 @@ export function createOneHome(deps) {
     return { phase, ...(chats ? { chats } : {}), ...waits, ...(failing ? { failing: { ...failing, ...(items.length ? { items } : {}) } } : {}) };
   }
 
-  /** What the last whole pass could not carry, each with why: all of it while the move is failing, only what the server
-   * refused for good (`final`, which the move goes on without) once it is done. */
   function notCarried(sent, onlyFinal) {
     const failed = sent?.whole?.result?.failed;
     return (Array.isArray(failed) ? failed : []).filter((entry) => typeof entry?.label === "string" && (!onlyFinal || entry.final === true))
@@ -212,8 +161,6 @@ export function createOneHome(deps) {
     return true;
   }
 
-  /** The move fails here: a frozen server is lifted, and it all goes again later from the copy. A frozen pass waits an
-   * hour, unless the server only said "too many requests" (429), which it lifts within minutes. */
   async function failed(journal, error, frozen) {
     const said = sentence(error?.message) ?? "The server did not answer.";
     log(`one home: ${journal.phase} failed (${said})`);
@@ -237,8 +184,6 @@ export function createOneHome(deps) {
     return write({ ...journal, phase: "wait", retryAt: undefined, hourly: undefined, updating: undefined });
   }
 
-  /** The server is too old to take a move: it updates by itself, and the move starts once it has, so this is not the move
-   * failing and there is nothing to try again. */
   function updating(journal, error) {
     log(`one home: the move waits for the server to update (${sentence(error?.message) ?? "too old"})`);
     const tries = (journal.tries ?? 0) + 1;
@@ -308,9 +253,6 @@ export function createOneHome(deps) {
     return write({ ...journal, phase: "switch", passes, checkedAt: now(), ...(counts ? { counts } : {}), ...(stuck?.length ? { stuck } : {}) });
   }
 
-  /** The point of no return: the server switches on what was on here, and keeps which computer its bots came from. What was
-   * on here is read here, frozen since the freeze, over what each pass recorded as it carried it: a switch turned since is
-   * not on record. */
   async function switchOver(journal) {
     const manifest = await deps.local.json("/api/cloud-send/manifest").catch(() => null);
     const switches = { ...deps.send.switches(), ...automationsOn(manifest) };
@@ -323,8 +265,6 @@ export function createOneHome(deps) {
         const change = on && !switched[key] ? switchOn(key) : null;
         if (!change) continue;
         const answer = await session.call(change.method, change.route, change.body);
-        // One deleted there meanwhile stays deleted. One the server refuses for good stays off there and is named on the
-        // done line, so one automation never holds the whole move; the session or the moment failing is tried again.
         if (!answer.ok && answer.status !== 404) {
           if (!refusedForGood(answer.status)) throw tagged(sentence(answer.body?.error) ?? "The server did not switch on an automation.", "switch_refused", { status: answer.status });
           log(`one home: the server refused to switch on ${key} (${answer.status}); it stays off there`);
@@ -365,14 +305,11 @@ export function createOneHome(deps) {
     } catch (error) { log(`one home: the phone link stops later (${error?.message ?? error})`); return journal; }
   }
 
-  /** Home is the server: tops up what a newer app learned to move. */
   async function steady(journal, waiting) {
     const next = await settle(journal);
-    // Not while this computer's own copy isn't the server answering.
     if (waiting || !deps.version || next.version === deps.version || deps.ownCopy?.() === false) return;
     try { await deps.send.move({ final: true }); write({ ...next, version: deps.version, retryAt: undefined }); }
     catch (error) {
-      // nothing answered (this app's server still starting, the mac just awake): a minute, not the hour a refusal waits
       const soon = NOT_ANSWERED.has(failureCode(error, "final"));
       log(`one home: the top-up waits ${soon ? "a minute" : "an hour"} (${error?.message ?? error})`);
       write({ ...next, retryAt: now() + (soon ? MINUTE : HOUR) });
@@ -386,7 +323,7 @@ export function createOneHome(deps) {
     // Right after launch a place that only hadn't answered is tried again at once: it was likely this app starting.
     const relaunched = !ranOnce && launchGraceMs > 0 && NOT_ANSWERED.has(journal?.failure?.code);
     ranOnce = true;
-    if (anotherAccount(journal)) {
+    if (anotherServer(journal)) {
       if (FROZEN.has(journal.phase)) await failed(journal, tagged("Another server is chosen as home.", "other_account"), true);
       return;
     }
@@ -403,7 +340,6 @@ export function createOneHome(deps) {
     if (journal.phase === "done") return void await steady(journal, waiting);
     if (!cloud) return;
     if (journal.phase !== "switch" && cloud.ended) {
-      // The server was forgotten before the switch: a frozen server lifts.
       if (FROZEN.has(journal.phase) && !(await thaw({ ...journal, thaw: true }))) return;
       deps.journal.write(null);
       publish();
@@ -411,7 +347,7 @@ export function createOneHome(deps) {
     }
     if ((journal.phase === "copy" || journal.phase === "switch") && waiting) { later(journal.retryAt - now()); return; }
     for (let step = 0; journal && step < 12 && !closed; step++) {
-      if (anotherAccount(journal)) { if (FROZEN.has(journal.phase)) await failed(journal, tagged("Another server is chosen as home.", "other_account"), true); break; }
+      if (anotherServer(journal)) { if (FROZEN.has(journal.phase)) await failed(journal, tagged("Another server is chosen as home.", "other_account"), true); break; }
       if (journal.phase === "copy") journal = await copy(journal);
       else if (journal.phase === "wait") journal = await wait(journal);
       else if (journal.phase === "freeze") journal = await freeze(journal);
@@ -424,7 +360,6 @@ export function createOneHome(deps) {
     if (after?.phase === "copy" && after.retryAt) later(after.retryAt - now());
   }
 
-  /** Goes on from where the journal is: at launch and when a wait is over. One run at a time. */
   async function kick() {
     if (closed) return;
     if (running) { again = true; return running; }
@@ -440,7 +375,6 @@ export function createOneHome(deps) {
   return {
     kick,
     view,
-    /** Home is the server: the switch happened. */
     away: () => awayIn(read()),
     /** Settles once no run of the move is going, or after `withinMs`; true when none is. */
     async idle(withinMs) {
@@ -464,7 +398,6 @@ export function createOneHome(deps) {
       if (!journal || journal.phase !== "copy" || journal.updating || !Number.isSafeInteger(journal.retryAt) || !journal.error) return null;
       return { error: journal.error, retryAt: journal.retryAt };
     },
-    /** The done line was closed. */
     seen() {
       const journal = read();
       if (journal?.phase === "done" && !journal.told) write({ ...journal, told: true });

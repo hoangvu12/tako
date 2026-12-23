@@ -1,6 +1,3 @@
-// The list of places (Settings, the sidebar's place button, the window's own chrome rail page, chrome-rail.mjs) and its ＋:
-// main builds the list, says who may read it, and does what a circle or ＋ asks through main's own switch and dialogs.
-//
 // Security: the list carries names, colours and states, never an address, and goes only to this app's own pages. No
 // server's page reads it: a server the person connected by hand runs a page anyone may have written, and would learn the
 // names of the person's other places. A circle names a saved place by its id; main opens or removes only an id it listed itself.
@@ -9,16 +6,11 @@ import { placeLook } from "./place-look.mjs";
 
 export const RAIL_MIN_PLACES = 2;
 
-/** One place as a circle: what it is, its colour and whether it is the one on screen. */
 function circle(entry, kind, activeId) {
   const { name, color, swatch } = placeLook(entry);
   return { id: entry.id, name, color, kind, paint: { swatch }, ...(entry.id === activeId ? { active: true } : {}) };
 }
 
-/**
- * This computer (unless `home`: its bots live on a server of the person's own), then each server; none with fewer than two.
- * @param {{ saved: { environments: any[], activeId: string }, home?: string | null, offers?: (entry: any) => boolean }} input
- */
 export function railPlaces({ saved, home = null, offers = () => false }) {
   const servers = saved.environments.filter(entry => entry.kind !== "local" && entry.origin)
     .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true, ...(offers(entry) ? { makeHome: true } : {}) }));
@@ -42,8 +34,6 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
   }));
   ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places(), add: add.choices() }
     : { places: [], add: { link: false, address: false } })));
-  // This computer is the one place every page of the window may ask for, the rail's list or not: a server's
-  // page has no list (above), so without this its Settings had no way back here. It names nothing and reads nothing.
   const openPlace = id => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
     const place = places().find(entry => entry.id === plain(id));
@@ -54,7 +44,6 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     if (plain(id) !== environments.LOCAL_ID && !lists(event)) throw new Error("workspaces:open is only available in this app's window");
     return openPlace(id);
   }));
-  // Remove from list, from a circle's menu (the page asked the person first): only a server main listed.
   const removePlace = async id => {
     const place = places().find(entry => entry.id === plain(id) && entry.forget);
     if (!place) throw new Error("That place isn't here any more.");
@@ -77,8 +66,6 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
   return {
     openPlace,
     removePlace,
-    /** The places changed: the rail's page and the window's page read them again (a signal only, never
-     * the list). */
     changed() {
       const key = JSON.stringify([places(), add.choices()]);
       if (key === sent) return;

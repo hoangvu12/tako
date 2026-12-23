@@ -1,20 +1,5 @@
-// Settings follow the person: every place of their own (this computer, servers of their own) has the same
-// settings, the app's own preferences and the person's keys among them. Each pass reads every place's settings
-// (apps/server/settings-sync.ts, digests and times only) and brings them level, setting by setting:
-//
-//   the last change wins, wherever it was made; the place that has it hands its value to every place that differs
-//   a setting nobody has changed since its place first saw it: a place where it is set beats one where it is not,
-//   then this computer, then a server (so a new place takes the person's settings, never the reverse)
-//   a setting one place does not list (an address only it reaches, or a server too old to know it) is left alone there
-//   a place whose bots moved to another place (its copy frozen, refusing every change) takes no part until they come back
-//
 // Secrets travel only between this app's main process and the person's own places: this computer's over its private
 // port, a server's over this window's own sign-in there. Nothing here logs a value.
-//
-//   const result = await syncSettings(places);
-//
-// `places`: [{ key, kind: "local" | "server", label, client }], `client` from
-// localSettingsPlace or remoteSettingsPlace.
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const RANK = { local: 0, server: 1 };
@@ -45,7 +30,6 @@ function must(result, what) {
   return result.body ?? {};
 }
 
-/** A server of the person's own, over this window's own sign-in there: `call(method, route, body?)`. */
 export function remoteSettingsPlace(call) {
   return {
     list: async () => parseSettingsListing(must(await call("GET", "/api/settings-sync"), "list")),

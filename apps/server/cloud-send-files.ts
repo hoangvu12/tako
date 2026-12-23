@@ -1,8 +1,3 @@
-// A move's bot files: each bot's own folder (workspaces/<bot>/) and its conversations' folders (task-workspaces/<bot>/),
-// by path, size and sha256, leaving out what the workspace backup leaves out and what a move carries otherwise (memory,
-// skills, the engines' skill links). Both servers list theirs (GET /api/cloud-send/files, with the other computer's free space);
-// The other computer takes a file in parts (POST, owner's session only), resumable from the bytes it holds, and never writes over
-// a file it has: a file there that is not the one the move put there is a conflict, and the sender keeps both.
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, stat, unlink } from "node:fs/promises";
@@ -17,7 +12,6 @@ import type { RouteContext } from "./routes/table.ts";
 import { omittedFromWorkspaceBackup } from "./workspace-backup.ts";
 import { validRelative } from "./workspace-backup-paths.ts";
 
-/** A part of a file, well under the other computer's request limits. */
 export const FILE_PART_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 200_000;
 const PARTIAL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -150,8 +144,6 @@ async function readPart(dataDir: string, { path, offset, length }: z.infer<typeo
   } finally { await handle.close(); }
 }
 
-/** One part of a file: 200 `{ received }` until the last, then 201 `{ stored }`, or 409 `{ conflict }` when the path holds a
- * file the move may not replace; 409 `{ received }` when the part does not start where the other computer's copy ends. */
 async function takePart(deps: MoveFilesDeps, req: IncomingMessage, query: z.infer<typeof putSchema>): Promise<{ status: number; body: Record<string, unknown> }> {
   const { path, size, sha256, offset, mode, expect } = query;
   const botId = /^(?:workspaces|task-workspaces)\/([\w-]{1,128})\//u.exec(path)?.[1];

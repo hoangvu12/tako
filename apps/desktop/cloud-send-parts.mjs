@@ -1,6 +1,3 @@
-// Send to the other computer: what each server reports it has (GET /api/cloud-send), and what this computer sends. One direction,
-// this computer to the person's own Cloud. Shared by the server (which hashes its own records) and main (which plans).
-
 /** A bot, compared and sent part by part: each part is the fields PATCH /api/bots/:id takes for it. */
 export const BOT_PARTS = Object.freeze({
   name: ["name"],
@@ -16,7 +13,6 @@ export const BOT_PARTS = Object.freeze({
   team: ["section", "approvePeerComms", "peers"],
   habits: ["notifications", "parkDirectMessages", "helperModel", "cacheKeepWarm", "recordBrowserSteps"],
 });
-/** A bot's parts only a move compares and carries: the other computer sets them over its own move route, under the same ids. */
 export const MOVE_BOT_PARTS = Object.freeze({
   archived: ["hidden"],
   pinned: ["pinned"],
@@ -76,17 +72,6 @@ export function parseSendSummary(value) {
   return { v: 1, appVersion: typeof value.appVersion === "string" ? value.appVersion.slice(0, 40) : null, items, ...(value.chats === 1 ? { chats: true } : {}) };
 }
 
-/**
- * The one rule, three-way per part. `sent[key][part]` is [this computer's hash, the other computer's hash] right after the last
- * send, or when both were last seen equal. A part goes when it changed here since and is unchanged there, or when My
- * Cloud has nothing for it ("-"). Any other difference is the other computer's to keep ("differs") unless the person chooses
- * this computer's (`force`). An item sent before and gone from the other computer was removed there: it is never brought back,
- * and its switch turns off. `off[key]`: the "Also on the other computer" switch, off ("you") or off after a removal ("removed").
- *
- * @returns {{ rows: Array<{ key: string, kind: string, label: string, detail?: string, id?: string, bot?: string,
- *   state: "only-here" | "on-both" | "to-update" | "differs" | "removed" | "off", parts?: string[], differs?: string[] }>,
- *   baseline: Record<string, Record<string, [string, string]>>, removed: string[] }}
- */
 export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
   const forced = new Set(force);
   const there = new Map((cloud?.items ?? []).map((item) => [item.key, item]));

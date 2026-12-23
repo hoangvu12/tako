@@ -1,7 +1,3 @@
-// Main's side of settings sync (settings-sync.mjs): the same places connector sync keeps level (this computer
-// and servers of the person's own), brought level every two minutes, at once when
-// this computer's server says a setting changed, and soon after one changes at another place (a light look every 20
-// seconds at what each place last changed).
 import { ownRemotePlaces } from "./connector-sync-main.mjs";
 import { localSettingsPlace, remoteSettingsPlace, syncSettings } from "./settings-sync.mjs";
 

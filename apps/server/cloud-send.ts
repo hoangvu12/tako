@@ -1,6 +1,5 @@
-// GET /api/cloud-send: what this server holds that Send to the other computer compares, as a short hash per part. Read only, and
-// never a secret: a login is its site and username (as GET /api/logins shows them), 1Password is when it was connected
-// and which bots its vaults are kept to.
+// Security: never answers a secret. A login is its site and username, 1Password is when it was connected and which bots its
+// vaults are kept to.
 import { createHash } from "node:crypto";
 
 import { BOT_PARTS, EMPTY, PICTURE_PART, itemKey } from "../desktop/cloud-send-parts.mjs";
@@ -29,9 +28,7 @@ export interface CloudSendSources {
   bots(): readonly BotRecord[];
   /** The conversation holds only the greeting a new bot starts with, still under this name. */
   greetingOnly(threadId: string, name: string): boolean;
-  /** The bot is in a room, whose chats go to the other computer only with their bots. */
   inRoom?(botId: string): boolean;
-  /** The bot has routines here the person set up or changed, which a move takes to the other computer only with their bot. */
   automated?(botId: string): boolean;
   /** The bot's memory holds notes (notes brought in from other AI apps among them), which a move takes only with their bot. */
   remembers?(botId: string): boolean;
@@ -57,7 +54,6 @@ function empty(value: unknown): boolean {
   return typeof value === "object" && Object.keys(value as object).length === 0;
 }
 
-/** "-" for nothing at all, so a part the other computer has no value for is told apart from one it changed. */
 export function partHash(value: unknown): string {
   if (empty(value)) return EMPTY;
   const kept = typeof value === "object" && !Array.isArray(value)
@@ -91,8 +87,6 @@ export function botParts(bot: BotRecord, picture: (avatarUrl: string) => Uint8Ar
   return parts;
 }
 
-/** A bot nobody has touched since it was made (a fresh install's starter): left out, so it never lands beside the other computer's
- * own starter. A bot sent from another computer arrives without a greeting, so it never reads as unused. */
 export function unused(bot: BotRecord, skills: number, greetingOnly: (threadId: string, name: string) => boolean, inRoom: (botId: string) => boolean = () => false,
   automated: (botId: string) => boolean = () => false, remembers: (botId: string) => boolean = () => false): boolean {
   return !bot.soul?.trim() && !bot.title && !bot.description && !bot.avatarUrl && !bot.sidebarHidden && !bot.welcomed && skills === 0 && (bot.tasks?.length ?? 1) <= 1 && greetingOnly(bot.threadId, bot.name)

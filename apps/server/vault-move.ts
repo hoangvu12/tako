@@ -33,7 +33,6 @@ export const CARD_FILE_TARGET = (file: { bot: string; thread: string; card: stri
 
 /** A saved secret's check key: its label, which a Vault holds once whatever its case, hashed so no label shows. */
 export const vaultSecretKey = (label: string): string => `vault-secret:${createHash("sha256").update(label.trim().toLowerCase()).digest("hex").slice(0, 32)}`;
-/** A card file's check key names its bot, so a check leaves out one whose bot was removed on the other computer. */
 export const cardFileKey = (file: { bot: string; thread: string; card: string }): string => `card-secret:${file.bot}:${file.thread}:${file.card}`;
 
 /** Each Vault item, by its check key, as a fingerprint under `nonce`: never a value. */
@@ -46,7 +45,6 @@ export function vaultFingerprints(nonce: string, sources: VaultSources): Record<
   return out;
 }
 
-/** The private port's answer to `{ kind: "vault" }`: every Vault item with its value, for main to seal for the other computer. */
 export function answerVaultHandoff(sources: VaultSources): { ok: true; vault: HandedVault } | { ok: false; error: string } {
   try {
     return { ok: true, vault: { secrets: sources.secrets(), files: sources.files() } };
@@ -58,7 +56,6 @@ export function answerVaultHandoff(sources: VaultSources): { ok: true; vault: Ha
 
 export interface VaultMoveDeps {
   sealer: CardSealer;
-  /** The other computer's owner, or null: only the owner sends their Vault in. */
   owner(auth: RequestAuth): unknown;
   /** Keeps a saved secret under this server's own key: the same label replaces its value and adds the bots. */
   keepSecret(secret: { label: string; bots: string[]; value: string }): void;

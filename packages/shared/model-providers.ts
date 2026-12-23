@@ -225,8 +225,6 @@ export interface ProviderOffer {
   reason?: "not-running";
 }
 
-/** Whether a provider is offered where the bots run. A local server is offered on a computer (marked when it is not
- * running), on a server only when that server runs it. */
 export function providerOffer(def: ModelProviderDef, place: Place, running: ReadonlySet<string>): ProviderOffer {
   if (!def.local) return { offered: true };
   if (running.has(def.id)) return { offered: true };

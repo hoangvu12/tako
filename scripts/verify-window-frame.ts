@@ -1,12 +1,4 @@
-// The window's own frame in the real app, as the desktop window draws it on macOS and Windows: the top bar (the
-// traffic lights or the caption buttons and Settings), the sidebar and the chat in the app's card, the sidebar's edge
-// dragged to its avatars and back, and the same window with the frame turned off. Against a disposable fake-engine server, with
-// the desktop bridge of scripts/testing/rail-preview.tsx.
 // Run: node --experimental-strip-types scripts/verify-window-frame.ts --shots <dir> [--only <view,view>] [--skins all]
-// Each view is photographed in Daylight and Midnight (every skin with --skins all) at 1280x800, at twice that size,
-// and the views of the bar also as a strip of the bar alone. `colours` puts the frame's colour today, the colour derived from the app's and the app's
-// own side by side; `skins` shows the window's corner in every skin, and `corners` the card's three corners in
-// every skin, three times their size.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

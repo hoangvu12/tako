@@ -1,6 +1,3 @@
-// This computer's page with no bots of its own while the person's live somewhere else: a short list of every place they
-// have, how many bots each holds, the one with their bots marked, and a click on a row opens it
-// (apps/web/src/lib/bots-elsewhere.ts). Kept apart from the first run (onboarding/*), which it covers while it shows.
 import { Fragment, useCallback, useEffect, useState } from "react";
 import type { RailPlace } from "../../../desktop/cloud-rail.mjs";
 import { WindowDragStrip } from "@/components/DesktopCapabilities";
@@ -144,8 +141,6 @@ export function PlacesHub({ places, counts, lit, opening = null, failed = null, 
   );
 }
 
-/** One place, the whole row a button: its icon, its name and its bots. This computer's
- * row opens this computer's own app. */
 function PlaceRow({ place, count, lit, opening, busy, onOpen }: {
   place: RailPlace; count: number | undefined; lit: boolean; opening: boolean; busy: boolean; onOpen: () => void;
 }) {

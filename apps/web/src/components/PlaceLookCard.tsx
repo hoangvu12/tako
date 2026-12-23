@@ -8,8 +8,6 @@ import { PlacePicture } from "./PlacePicture";
 import { SettingRow } from "./SettingsPrimitives";
 import { SwatchRadios } from "./SwatchRadios";
 
-/** The sidebar's look, as two rows of Settings: its colour, in the six swatches, and its picture, kept on the place's own
- * server for everyone there. Both start plain. A browser knows no colour, only the picture. */
 export function PlaceLookRows() {
   const look = usePlaceLook();
   const { state } = useStore();

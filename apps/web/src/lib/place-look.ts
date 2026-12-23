@@ -31,8 +31,6 @@ function start() {
   void refreshPlaceLook();
 }
 
-/** The colour of the place this page is: none in a browser and on an older app.
- * The sidebar's tint and Settings read the same one. */
 export function usePlaceLook(): PlaceLook | null {
   const [look, setLook] = useState<PlaceLook | null>(current);
   useEffect(() => {
@@ -45,8 +43,6 @@ export function usePlaceLook(): PlaceLook | null {
   return look;
 }
 
-/** The person chose a swatch: main saves it and answers the place's look, which the tint and
- * the rail's circle follow at once. */
 export async function choosePlaceColor(swatch: PlaceSwatch | null): Promise<PlaceColorOutcome> {
   const workspaces = bridge();
   if (!workspaces?.color) return "failed";

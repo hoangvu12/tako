@@ -88,7 +88,6 @@ test("only this computer's page and the person's own place's page may copy, and 
   const main = wired();
   assert.deepEqual(await main.places({ page: "local" }), { here: "local", places: [{ key: "server:https://mine.example.test", kind: "server", label: "VPS" }] });
   assert.deepEqual(await main.places({ origin: "https://mine.example.test" }), { here: "server:https://mine.example.test", places: [{ key: "local", kind: "local", label: "This computer" }] });
-  // a server others sign in to too, open in this window is no place of the person's own
   assert.deepEqual(await main.places({ origin: "https://team.example.test" }), { here: null, places: [] });
   assert.deepEqual(await main.places({}), { here: null, places: [] });
   await assert.rejects(main.run({ origin: "https://team.example.test" }, { dest: "server:https://mine.example.test", logins: ["l1"] }), /place of your own/);

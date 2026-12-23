@@ -82,7 +82,6 @@ function cleanFields(fields: ProviderFields): ProviderFields {
   return Object.fromEntries(Object.entries(fields).map(([id, value]) => [id, value?.trim() ?? ""]).filter(([, value]) => value));
 }
 
-/** "Saved on this computer", "Saved on this server". */
 export function placeLine(place: Place): string {
   return t(place === "server" ? "models.place.server" : "models.place.computer");
 }

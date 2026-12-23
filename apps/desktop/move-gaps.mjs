@@ -1,13 +1,9 @@
-// What a move's check (cloud-send.mjs `check`, cloud-send-check.mjs) still found missing on the other computer, three ways:
-// `gapKey`, the same answer however often it is asked while nothing changes, so one-home.mjs can tell a gap that sending
-// again carries from one it never will; `gapSummary`, kinds and counts only, for the log; and `stayedBehind`, what the person reads on the done line for what stayed on this computer.
 import { createHash } from "node:crypto";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
 const text = (value) => (typeof value === "string" ? value : "");
 
-/** The chats the check found short on the other computer: rows it lacks, the owner's lines not yet theirs, or a path that breaks. */
 const shortChats = (report) => list(report?.chats).filter((entry) => record(entry) && (entry.missing || entry.unstamped || entry.path === "broken"));
 const secretsOf = (report) => [...list(report?.secrets?.differs), ...list(report?.secrets?.missing)];
 

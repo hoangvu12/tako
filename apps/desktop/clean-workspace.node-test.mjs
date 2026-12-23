@@ -10,8 +10,6 @@ import { WELCOME_VERSION } from "./onboarding-record.mjs";
 const SERVER = "https://garage.example.test";
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
-/** A computer's data folder on disk, frozen by a finished move, with the one server the app runs at a time: `running`, and each
- * request as [the folder it reached, method, route]. */
 function computer(t, { frozen = { v: 1, at: 1, cloud: SERVER } } = {}) {
   const parent = mkdtempSync(join(tmpdir(), "dusk-clean-"));
   t.after(() => rmSync(parent, { recursive: true, force: true }));

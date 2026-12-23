@@ -22,13 +22,10 @@ export function placeTitle(name: string, kind: string): string {
 
 export const KIND_ICON: Record<RailPlace["kind"], IconName> = { computer: "laptop", server: "server" };
 
-/** What a place is, from the window's own word for it when there is no list of places to read. */
 export function currentKind(current: { local?: boolean } | null): RailPlace["kind"] {
   return !current || current.local ? "computer" : "server";
 }
 
-/** One workspace: its icon in the row's leading slot, its name and what it is, then the remove button and "current"
- * or the switch pill, flush with the other rows' chevrons. */
 function WorkspaceRow({ place, onOpen, onRemove, busy }: { place: RailPlace; onOpen: () => void; onRemove?: () => void; busy: boolean }) {
   const current = place.active === true;
   const kind = kindWord(place.kind);
@@ -74,8 +71,6 @@ function desktopWindow(): boolean {
   return typeof window !== "undefined" && Boolean(window.duskDesktop?.workspaces?.open) && window.duskDesktop?.remoteClient?.active !== true;
 }
 
-/** The list with This computer always in it on the desktop app: a server's page gets no list from main, and
- * without this row its Settings showed only that place, with no way back here. */
 export function withThisComputer(places: RailPlace[], desktop: boolean): RailPlace[] {
   if (!desktop || places.some((place) => place.kind === "computer")) return places;
   return [{ id: LOCAL_PLACE, name: kindWord("computer"), color: null, kind: "computer" }, ...places];

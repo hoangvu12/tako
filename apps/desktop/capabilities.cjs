@@ -98,7 +98,6 @@ function desktopCapabilities({
   frame = true,
   // A remote server's page: this computer's screen, voice and local control are never on offer.
   remote = false,
-  // a place the person chose, open in this window: its page gets no microphone, so only an on-device recognizer listens
   placeSpeech = false,
 } = {}) {
   const hostPlatform = normalizedPlatform(platform);

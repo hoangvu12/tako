@@ -80,9 +80,6 @@ if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
 const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "desktopBots", "requireUserPresence", "trail"]);
-/** Any place the person chose, open as this window's server: its calls listen through this computer's speech
- * and speech services, its Settings shows this app's own update beside the server's, and its Vault copies items to the
- * person's other places. */
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
@@ -493,7 +490,6 @@ const bridge = {
     run: (items) => navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("vault-copy:run", items) : Promise.reject(new Error("Choose Copy to copy Vault items.")),
   },
-  // This computer's page and a place the person chose: this app's own update (apps/desktop/app-update.mjs).
   appUpdate: {
     state: () => ipcRenderer.invoke("app-update:state"),
     restart: () => ipcRenderer.invoke("app-update:restart"),
@@ -537,7 +533,6 @@ const bridge = {
   /** The OS's own check that a person is at this computer (Touch ID, Windows Hello, polkit), else an in-app confirm.
    * Resolves true only when they pass; never rejects for a failed check. */
   requireUserPresence: reason => ipcRenderer.invoke("presence:require", typeof reason === "string" ? reason : ""),
-  /** This computer's screen while its server is stopped for a move (home-window.mjs). */
   home: {
     state: () => ipcRenderer.invoke("home:state"),
     onState: cb => {

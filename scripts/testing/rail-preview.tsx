@@ -9,12 +9,6 @@ import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
-// Served only by scripts/verify-window-frame.ts: the real app as a page of the desktop window, with the window's bridge
-// answered here. ?skin= picks the skin, ?mode=simple Simple mode, ?density=icons collapses the sidebar to avatars.
-// The page is a server the person connected, ?name= its name; ?place=computer is this computer's own page.
-// ?platform=win32 is a Windows window, its caption buttons drawn by the app. ?framecolor=today|app paints the frame in
-// another colour to compare: the grey it had, or the app's own. ?frame=off is the window with its frame turned off
-// (macOS's traffic lights back in the sidebar's corner; Windows' own title bar, as after the app started again).
 const params = new URLSearchParams(location.search);
 setEmailGateDone("skipped");
 localStorage.setItem(GROK_MOVE_NOTICE, "1");
@@ -65,8 +59,6 @@ Object.assign(window, { duskDesktop: {
 
 createRoot(document.getElementById("root")!).render(<App />);
 
-// The macOS window's traffic lights, drawn where the system draws them (apps/desktop/window-chrome.mjs), so the picture
-// shows what sits beside them.
 if (!windows) {
   const lights = document.createElement("div");
   lights.setAttribute("aria-hidden", "true");
@@ -78,7 +70,6 @@ if (!windows) {
   }
   document.body.append(lights);
 } else if (!frameOn) {
-  // Windows' own title bar is drawn outside the page; this stands in for it, above the page.
   const bar = document.createElement("div");
   bar.setAttribute("aria-hidden", "true");
   const dark = ["midnight", "foundry", "graphite", "dusk", "halloween"].includes(params.get("skin") ?? "midnight");

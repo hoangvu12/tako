@@ -50,8 +50,6 @@ export function memoryLines(text: string): string[] {
   return [...new Set(blocks(body).map((block) => createHash("sha256").update(block.identity).digest("hex").slice(0, 12)))];
 }
 
-/** The other computer's file with each piece of this computer's it lacks added after its own, in order: the same fact, however it
- * was dated or marked since, counts once. A file the other computer lacks arrives as it is. */
 export function mergeMemoryText(theirs: string, mine: string): string {
   if (!theirs.trim()) return mine;
   const front = FRONTMATTER.exec(mine)?.[0] ?? "";
@@ -111,8 +109,6 @@ const mergeSchema = z.object({
   teams: z.array(z.unknown()).max(200).optional(),
 });
 
-/** Merges what arrived into the other computer's memory; how many files, journal rows and About me lines changed,
- * and the files it could not keep. */
 async function merge(deps: MoveMemoryDeps, body: z.infer<typeof mergeSchema>) {
   const out = { files: 0, journal: 0, about: 0, library: 0, teams: 0, failed: [] as string[] };
   if (body.bot) {

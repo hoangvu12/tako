@@ -32,8 +32,6 @@ export const ONE_PLACE = "Bots work together only within one place, so a bot on 
 
 const fold = (value: string) => value.replace(/^@/u, "").replace(/[-_]+/gu, " ").replace(/\s+/gu, " ").trim().toLowerCase();
 
-/** How the person brings these two places' bots together, told to a bot (to offer it) or to the person: on the server
- * with the one tap the app offers for it, or by hand when both places are servers or both computers. */
 function bringTogether(place: Place, self: Elsewhere["self"], to: "bot" | "person"): string {
   if (place.kind === self.kind) {
     return `To bring ${to === "bot" ? "their" : "your"} bots together by hand, export a backup in Settings → Advanced → Storage and backups on one place and import it on the other.`;

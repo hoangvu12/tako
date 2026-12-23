@@ -19,8 +19,6 @@ export type SessionState =
 
 type SessionProfile = { name?: string; email?: string; avatarUrl?: string; accountFace?: import("../../../../packages/shared/user-avatar").SyncedAccountFace };
 
-/** The sidebar's "you". The configured profile is the owner's: an admin keeps it, and a Team
- * Cloud already sends each person their own. Anyone else sees their own email, never the owner's name or picture. */
 export function profileForSession(profile: SessionProfile | undefined, sessionState: SessionState | null): SessionProfile | undefined {
   if (!sessionState) return undefined;
   if (sessionState.kind !== "session") return sessionState.kind === "loopback" ? profile : undefined;

@@ -329,8 +329,6 @@ export function ServerPairingCard({ initialSession = null, focusRequest = 0, sim
         </div>
       </div>
     );
-    // who a computer's code lets in, and who is signed in, below.
-    // while the phone flow is on screen it is the only thing there; the rest waits for the linked phones
     if (phone?.stepping) return phonePage(null, null);
     return phonePage(computerPair, <>
       {computerName !== null && (

@@ -1,8 +1,3 @@
-// The one-time move that makes a server of the person's own their only home: chosen once on that server's circle ("Make …
-// my home"), then run by one-home.mjs over cloud-send.mjs, which carry everything, stop this computer for good and switch
-// on there what was on here, so no routine ever runs in two places. Every pass goes over this window's own sign-in at that
-// server, as the person's: never a sign-in of its own, and never signed out here.
-//
 // Security: only a server that says this sign-in is its one owner's (apps/server/own-home.ts) is ever chosen or written to, and
 // the choice is bound to that server's identity, so another server behind the same address takes nothing of this
 // computer's.
@@ -28,8 +23,6 @@ export const OWN_COPY_RETRY_MS = Object.freeze([10_000, 30_000, 60_000, 5 * 60_0
 /** For this long after launch, a server that didn't answer counts toward no long wait. */
 export const LAUNCH_GRACE_MS = 3 * 60_000;
 
-/** This computer's server's answer to the move's freeze: frozen, or what still holds the move, by name ("" when it has
- * none) and what it is (apps/server/routes/move-freeze.ts). */
 export function freezeAnswer(got) {
   if (got.status === 409 && typeof got.body?.busy === "string") return { busy: got.body.busy, ...(typeof got.body.what === "string" ? { what: got.body.what } : {}) };
   if (!got.ok || got.body?.frozen !== true) throw Object.assign(new Error("Takodachi on this computer could not pause."), { status: got.status });
@@ -51,7 +44,6 @@ export function parseChoice(value) {
   return value;
 }
 
-/** A saved place that is a server the person connected: never This computer. */
 export const handSaved = (entry) => record(entry) && entry.kind === "remote" && typeof entry.origin === "string";
 
 /**
@@ -96,26 +88,6 @@ function jsonStore(store) {
   return { read: () => { try { return store.read(); } catch { return null; } }, write: (value) => store.write(value) };
 }
 
-/**
- * @param {{
- *   localRequest(route: string, init?: RequestInit): Promise<Response>,
- *   fetch: typeof fetch,
- *   environments(): any[],
- *   handoff(what: { kind: string, [key: string]: unknown }): Promise<any>,
- *   journal: { read(): unknown, write(value: unknown): void },
- *   choice: { read(): unknown, write(value: unknown): void },
- *   sendState: { read(): unknown, write(value: unknown): void },
- *   phone?: { paired(): boolean, stop(): Promise<void>, start(): Promise<void> },
- *   openHome?(place: any): void,
- *   lastInput?(): number,
- *   version?: string,
- *   onChange?(): void,
- *   now?(): number,
- *   log?(line: string): void,
- *   clean?: import("./clean-workspace.mjs").CleanWorkspace | null,
- * }} deps `localRequest`: this computer's server, as its owner, and only its own copy while `clean` (the clean workspace) runs. `fetch`: this window's own requests, with its sign-ins.
- * `handoff`: this computer's server's private port, which hands a moving secret to main alone.
- */
 export function installOwnHome({ localRequest: anyServer, clean = null, fetch: fetchImpl, environments, handoff, journal: journalStore, choice: choiceStore, sendState, phone, openHome, lastInput,
   version, onChange = () => {}, now = Date.now, log = () => {}, reachMs = REACH_MS, sleep }) {
   const localRequest = clean ? clean.realCopy(anyServer) : anyServer;
@@ -145,8 +117,6 @@ export function installOwnHome({ localRequest: anyServer, clean = null, fetch: f
     store: jsonStore(sendState),
     onChange,
   });
-  /** The chosen server as the move sees it: until home is there, a server forgotten in this app ends the move before
-   * anything runs there. */
   const target = () => {
     const picked = chosen();
     if (!picked) return null;
@@ -242,7 +212,6 @@ export function installOwnHome({ localRequest: anyServer, clean = null, fetch: f
     busy: () => home.busy(),
     /** Home is the chosen server: its switch happened. */
     away: () => home.away(),
-    /** A server of the person's own is chosen as home. */
     active: () => Boolean(chosen()),
     /** The chosen server's address while home is there: This computer is no place of its own then. */
     origin: () => (home.away() ? chosen()?.origin ?? null : null),
@@ -251,7 +220,6 @@ export function installOwnHome({ localRequest: anyServer, clean = null, fetch: f
       const kept = parseJournal(journal.read()), picked = chosen();
       return kept && picked && !awayIn(kept) ? { phase: kept.phase, name: picked.name } : null;
     },
-    /** The chosen server while home is there: this computer keeps no bots of its own then. */
     home() {
       const picked = chosen(), place = placeOf(picked);
       return picked && place && home.away() ? { id: place.id, origin: place.origin, environmentId: picked.environmentId, name: place.name } : null;
@@ -259,7 +227,6 @@ export function installOwnHome({ localRequest: anyServer, clean = null, fetch: f
     /** A server connected by hand whose own word, fresh, is that it is this person's alone (read again now and then,
      * `refresh`). */
     owns,
-    /** A server whose circle may offer "Make … my home": theirs alone, and no move under way or done. */
     offers(place) {
       return !moving() && !chosen() && owns(place);
     },
@@ -270,9 +237,6 @@ export function installOwnHome({ localRequest: anyServer, clean = null, fetch: f
         if (!known || now() - known.at >= (known.unanswered ? OWNER_RETRY_MS : OWNER_KNOWN_MS)) void owner(place);
       }
     },
-    /** The person chose this server as their home: asked once more, then the move starts. Asked again (Try again), a move
-     * to this same server goes on; one that never got past copying is let go of and starts clean when its server is a new
-     * install or was forgotten here. */
     async start(id) {
       const place = environments().find((entry) => entry.id === id && handSaved(entry));
       if (!place) throw new Error("That server isn't in this app any more.");

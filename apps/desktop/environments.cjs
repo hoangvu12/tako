@@ -77,7 +77,6 @@ function workspaceSummary(state) {
   return { local: false, name: active.name, origin: active.origin, ...(cleanColor(active.color) ? { color: active.color } : {}) };
 }
 
-/** Native identity must not depend on a hosted renderer's version/title. */
 function workspaceWindowTitle(state, companion) {
   if (companion) return `Takodachi · Connected to: ${companion.serverName} (${new URL(companion.endpoint).host})`;
   const remote = activeRemote(state);

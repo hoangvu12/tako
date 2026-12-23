@@ -15,7 +15,7 @@ async function answer(response) {
  *   lastInput(): number,
  *   local(route: string, init?: RequestInit): Promise<Response>,
  *   busy(): string | null,
- * }} deps `local`: this computer's server, as its owner.
+ * }} deps
  */
 export function quietSignals({ focused = () => false, powerMonitor, window, lastInput, local, busy }) {
   const timeout = () => AbortSignal.timeout(10_000);
@@ -30,8 +30,6 @@ export function quietSignals({ focused = () => false, powerMonitor, window, last
       return Boolean(win && !win.isDestroyed() && (win.isVisible() || win.isMinimized()));
     },
     busy,
-    /** What runs on this computer's server (what the move waits for: a bot's turn, a routine run, a room, a hand-off, a
-     * sign-in), or a Live call here. */
     async work() {
       const held = await answer(local("/api/move/freeze", { signal: timeout() }));
       if (!held) throw new Error("This computer's server did not say what it is doing.");

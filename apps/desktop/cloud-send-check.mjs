@@ -1,30 +1,20 @@
-// What a move to the person's own Cloud checks once it has run, from both servers' own answers and never a secret:
-// the two manifests (GET /api/cloud-send/manifest), each conversation's rows, its owner's lines and its visible path
-// (this computer's /api/cloud-send/chats/ids against the other computer's /chats/verify), the attachments the rows name, and each
-// credential's fingerprint under a fresh nonce (this computer's private port against the other computer's /verify-secrets).
+// Security: credentials are compared by their fingerprints under one fresh nonce on both sides, so no secret travels.
 import { randomBytes } from "node:crypto";
 import { EMPTY } from "./cloud-send-parts.mjs";
 import { fileArrived } from "./cloud-send-kinds.mjs";
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
-/** As many of a conversation's row ids, and of its path, as the other computer checks at once. */
 const IDS = 5_000;
 const ATTACHMENT_NAMES = 2_000;
 const THREAD = /^[\w-]{1,200}$/u;
 
-/** The other computer's journal shows at most this many of a bot's latest changes. */
 const JOURNAL_ROWS = 500;
 
-/** The rooms of `here` that a move carries: those with a bot that goes (`bots`). The other computer makes a room only once one of
- * its bots is there (apps/server/cloud-chat-merge.ts), so one whose bots were all deleted here, or removed on the other computer, stays. */
 export function roomsThatGo(here, bots) {
   return new Set(list(here?.rooms).filter((room) => record(room) && list(room.members).some((id) => bots.has(id))).map((room) => room.id));
 }
 
-/** The rooms of `here` the other computer had once and lacks now, as `room:<id>`: a conversation of the room went (`chats`, the
- * cursors cloud-send.mjs keeps, "removed" included) and every one of its conversations with rows here did, so nothing
- * here makes it again; the other computer answers that each was removed there. */
 export function roomsRemovedThere(here, there, chats) {
   const held = new Set(list(there?.rooms).map((room) => room.id));
   const went = (threadId) => record(chats) && chats[threadId] !== undefined;
@@ -32,15 +22,6 @@ export function roomsRemovedThere(here, there, chats) {
     && list(here?.conversations).filter((head) => head.room === room.id).every((head) => went(head.threadId))).map((room) => `room:${room.id}`);
 }
 
-/**
- * What of this computer's manifest the other computer's lacks: items, memory, rooms, connections and conversations it does not
- * have, and parts of items it holds otherwise than it took them; the pieces of a memory note, a team's context or memory,
- * a learned fact, a journal row, a bot file, a routine's finished run or a conversation's own setting it lacks. A part
- * counts as carried when it is equal on both sides, or when, since it last went (`sent`: what each side held then, as
- * cloud-send.mjs keeps it), this computer did not change it or the other computer did (then the other computer's is kept).
- * Left out: what was removed on the other computer (`removed`, by key, `room:<id>` or conversation id), what this computer never
- * sends (`skip`), and a room no bot of which goes, with its conversations (roomsThatGo).
- */
 export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip = new Set() } = {}) {
   const gaps = { items: [], parts: [], memory: [], rooms: [], connections: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] };
   if (!record(here) || !record(there)) return null;
@@ -58,7 +39,6 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
     const differs = Object.entries(item.parts ?? {}).filter(([part, hash]) => {
       const cloud = on.parts?.[part] ?? EMPTY;
       const pair = sent[item.key]?.[part];
-      // Missing only when this computer changed it since it last went, and the other computer did not: that change should have gone.
       return hash !== cloud && !(Array.isArray(pair) && (pair[0] === hash || pair[1] !== cloud));
     }).map(([part]) => part);
     if (differs.length) gaps.parts.push({ key: item.key, label: item.label, parts: differs });
@@ -118,12 +98,6 @@ export async function* rowIdChunks(localJson, threadId) {
   }
 }
 
-/**
- * Each conversation's rows and visible path checked on the other computer, a chunk at a time, ids only: `missing`, the rows My
- * Cloud lacks; `unstamped`, the lines of its owner's it holds that do not carry the owner yet; `path`: "equal" when My
- * Cloud shows exactly this computer's path, "inside" when this computer's path appears in order inside a longer one of
- * The other computer's (both sides added to it), "broken" otherwise.
- */
 export async function checkChats({ localJson, session, threads }) {
   const out = [];
   for (const threadId of threads.filter((id) => THREAD.test(id))) {
@@ -155,7 +129,6 @@ export const checkPassed = ({ gaps, chats, attachments, secrets }) => noGaps(gap
   && chats.every((thread) => !thread.missing && !thread.unstamped && thread.path !== "broken")
   && !attachments.length && !secrets.differs.length && !secrets.missing.length;
 
-/** The attachments of `names` the other computer lacks. */
 export async function missingAttachments(session, names) {
   const missing = [];
   for (let i = 0; i < names.length; i += ATTACHMENT_NAMES) {
@@ -167,8 +140,6 @@ export async function missingAttachments(session, names) {
   return missing;
 }
 
-/** Each of this computer's credentials, by id, as `equal`, `differs` (the other computer holds another value) or `missing` there:
- * their fingerprints under one fresh nonce on both sides, so nothing secret travels. */
 export async function checkSecrets({ handoff, session, skip = new Set(), nonce = randomBytes(32).toString("base64url") }) {
   const here = (await handoff({ kind: "verify-secrets", nonce }))?.secrets;
   const answer = await session.call("POST", "/api/cloud-send/verify-secrets", { nonce });

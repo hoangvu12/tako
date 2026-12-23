@@ -1,24 +1,7 @@
-// Connectors follow the person: every place of their own (this computer, servers of their own) has the same
-// MCP servers reached by address, Composio Connect among them, signed in the same. Each pass reads every place's
-// connectors (apps/server/connector-sync.ts, names and digests only) and brings them level:
-//
-//   servers    one added in a place is added in the others; one removed is removed everywhere (the later wins)
-//   settings   an app's own settings (on or off, its apps in chat, its address, its account) as last changed anywhere
-//   sign-outs  a sign-out in one place ends that sign-in in every place
-//   holder     one place keeps a sign-in's refresh token, which may rotate: a server before this computer, so a sign-in
-//              made here moves to a place that is always on (as a move does). A sign-in
-//              the person made somewhere after the one the holder has replaces it there: signing in again may have
-//              ended the older one at the provider, and the holder lends on while this computer is closed
-//   lent       every other place uses the holder's access token, topped up before it runs out
-//   frozen     a place whose bots moved to another place refuses every change: nothing is written there until they
-//              come back, though a sign-in it holds may still go to the place that is always on
+// One place keeps a sign-in's refresh token, which may rotate.
 //
 // Secrets travel only between this app's main process and the person's own places: this computer's over its private
 // port, a server's over this window's own sign-in there. Nothing here logs one.
-//
-//   const result = await syncConnectors(places);
-//
-// `places`: [{ key, kind: "local" | "server", label, client }], `client` from localPlace or remotePlace.
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const RANK = { server: 0, local: 1 };
@@ -73,7 +56,6 @@ export function writes(call) {
   };
 }
 
-/** A server of the person's own, over this window's own sign-in there. */
 export function remotePlace(call) {
   const route = (name, rest) => `/api/connector-sync/servers/${enc(name)}${rest}`;
   return {

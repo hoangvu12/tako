@@ -23,7 +23,6 @@ export function movedFrom(dataDir: string): MovedFrom | null {
   } catch { return null; }
 }
 
-/** `place`: the server of the person's own the bot moved to, by the name they know it by; the other computer without one. */
 export const webhookMovedLine = (name: string, place = "The other computer", language?: string) =>
   serverLine(language, "server.moves.webhookMoved", { name, place });
 
@@ -69,10 +68,6 @@ export async function arrivedRoute(deps: ArrivedDeps, { req, res, path, method, 
 const webhookIds = z.array(z.string().regex(/^[\w-]{1,128}$/u)).max(500);
 const homeBody = z.object({ v: z.literal(1), webhooks: webhookIds.optional() });
 
-/** POST /api/cloud-send/home, on this computer once the bots came home with what they did on the other computer: each bot that said
- * on the other computer that its webhook had a new address says once that it has an address here again; `webhooks`: only these, the
- * ones this computer brought, when the other computer goes on with other computers' bots. The record of where the bots came from
- * came home with them and goes now. False when the path is not this route. */
 export async function homeRoute(deps: Omit<ArrivedDeps, "owner">, { req, res, path, method, json, readBody }: RouteContext): Promise<boolean> {
   if (path !== "/api/cloud-send/home") return false;
   if (method !== "POST") { req.resume(); json(res, 405, { error: "method not allowed" }); return true; }

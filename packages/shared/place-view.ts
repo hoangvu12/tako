@@ -249,8 +249,6 @@ const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> =
  * way on (sourceAction). Every other state's action removes its cause. */
 const PASSING: ReadonlySet<PlaceState> = new Set(["cc-unavailable", "cc-no-start", "cc-clearing", "cc-provider", "place-failed"]);
 
-/** Actions that change a setting or a sign-in: a User can't take
- * them, so the line ends "Ask an Admin to change it." instead. */
 const ADMIN_ONLY: ReadonlySet<PlaceActionId> = new Set([
   "choose-model", "open-tools", "sign-in", "manage-computers",
   "add-vps", "turn-on-browser", "open-team-map", "open-vm-settings", "change-routine",

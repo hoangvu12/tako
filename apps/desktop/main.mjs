@@ -114,7 +114,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // vite binds IPv4; a bare "localhost" can resolve to ::1.
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
 let SERVER_PORT = !app.isPackaged && /^\d{2,5}$/.test(process.env.DUSK_PORT ?? "") ? Number(process.env.DUSK_PORT) : 8799; // dev: the DUSK_PORT server, never whatever holds 8799 (the installed app's)
-/** Origins the window was sent to besides the saved places (a server being connected). */
 const visitedPlaces = new Set();
 // DUSK_REMOTE_UI=server: every place shows its server's own page again
 const localUi = process.env.DUSK_REMOTE_UI === "server" ? null : createLocalUi({
@@ -201,8 +200,6 @@ if (!app.requestSingleInstanceLock()) {
 // window's storage is cleared once electron is ready (startedFresh), so the app opens as a brand-new install
 const startedFresh = applyPendingDesktopStartFresh({ userData: app.getPath("userData"), dataDir: dataDirFor(process.env.DUSK_DATA_DIR, app.getPath("home")), log: line => console.log(`[desktop] ${line}`) });
 
-/** To this computer's page. While the window shows another place, the person is asked first and the window moves only on
- * their yes; Not now drops what was waiting (`drop`). */
 function sendToPage(win, channel, value, drop = () => {}) {
   if (!win || win.isDestroyed() || win.webContents.isLoadingMainFrame()) return false;
   let shown = null, page = null;
@@ -2075,7 +2072,6 @@ const localWorkspaceOnly = (channel, handler) => localOnly(channel, workspaceOnl
 
 const mainContents = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null);
 const ownPageAsking = event => senderIsLocal(event) && workspaceSenderAllowed(event, mainContents(), environmentsState, rendererOrigin(), ["/home", "/reconnect"]);
-/** The saved server whose own page `event` came from, while it is the one this window shows. */
 const activePageOrigin = event => { const origin = activeEnvironment(environmentsState)?.origin; return origin && workspaceSenderAllowed(event, mainContents(), environmentsState, rendererOrigin()) ? origin : null; };
 
 const localServerRequest = async (route, init = {}) => {
@@ -2153,7 +2149,6 @@ const desktopNotifications = installDesktopNotifications({ ipcMain, Notification
 installBotsElsewhere({ ipcMain, guard: localWorkspaceOnly, places: () => placesElsewhere({ environments: environmentsState.environments, moved: ownHome?.home() ?? null }),
   open: id => workspaceMenuAction(() => switchEnvironment(id)), chosen: placesChosen, log: slog,
   counts: () => readBotCounts({ places: environmentsState.environments.filter(entry => entry.kind !== "local" && entry.origin), fetch: windowFetch }) });
-// A place's colour (place-look.mjs), changed on the place's own page or from the window's rail.
 const placeLook = installPlaceLook({ ipcMain, guard: workspaceOnly, place: () => savedPlace(environmentsState), save: (id, color) => persistEnvironments(withPlaceColor(environmentsState, id, color)),
   rail: { owns: event => chromeRail.owns(event), places: railList, saved: id => savedPlace(environmentsState, id) } });
 desktopCommands.add("workspaces/color", ({ swatch }) => placeLook.color(swatch));
@@ -2618,7 +2613,7 @@ process.once("SIGTERM", requestSignalQuit);
 // release is out
 let appUpdater = null, appUpdatedTo = null, appUpdateMode = app.isPackaged ? "notice" : "dev", windowsInstaller = null, windowsSessionEnding = false;
 const appUpdateState = () => ({ ...(appUpdater?.state() ?? { ready: null, available: null, progress: null }), mode: appUpdateMode, updated: appUpdatedTo });
-const appUpdatePage = event => Boolean(activePageOrigin(event)), localOrAppPage = (channel, handler) => (event, ...args) => (appUpdatePage(event) ? handler : localOnly(channel, handler))(event, ...args); /* the app's own update: its page, a place the person chose */ const tellAppUpdate = () => { const page = mainWindow && !mainWindow.isDestroyed() ? { sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame } : null; if (page && (senderIsLocal(page) || appUpdatePage(page))) page.sender.send("app-update:changed", appUpdateState()); };
+const appUpdatePage = event => Boolean(activePageOrigin(event)), localOrAppPage = (channel, handler) => (event, ...args) => (appUpdatePage(event) ? handler : localOnly(channel, handler))(event, ...args); const tellAppUpdate = () => { const page = mainWindow && !mainWindow.isDestroyed() ? { sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame } : null; if (page && (senderIsLocal(page) || appUpdatePage(page))) page.sender.send("app-update:changed", appUpdateState()); };
 function startDemoUpdates() {
   const flag = demoUpdateFlag(app.getPath("userData"));
   if (!fs.existsSync(flag)) return;

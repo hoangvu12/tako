@@ -3,8 +3,6 @@ import { cn } from "@/lib/cn";
 import { CLOUD_SWATCH_LABEL, CLOUD_SWATCH_ORDER, swatchFill } from "@/lib/cloud-extra";
 import { t } from "@/lib/i18n";
 
-/** The six swatches a place's colour is chosen from, as one radio group: arrow keys move the choice, Tab leaves it.
- * `value` null: none of them yet (the first one takes the focus). The plain swatch is None, an empty circle: no colour. */
 export function SwatchRadios({ value, onChange, label }: {
   value: PlaceSwatch | null; onChange: (swatch: PlaceSwatch) => void; label: string;
 }) {
