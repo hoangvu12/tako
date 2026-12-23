@@ -52,8 +52,8 @@ export function LookGrid({ color, faceColor, selected, disabled, onPick, onPoint
                 onClick={() => onPick(id)}
                 onPointerEnter={onPointerEnter}
                 onFocus={onFocus}
-                className={cn(TILE_CLASS, id === selected && PICKED_CLASS)}
-                style={{ width: TILE, height: TILE }}
+                className={cn(TILE_CLASS, "w-full overflow-hidden", id === selected && PICKED_CLASS)}
+                style={{ maxWidth: TILE, height: TILE }}
               >
                 <span className="absolute left-1/2 -translate-x-1/2" style={{ top: ROOM_ABOVE }}>
                   <MausAvatar look={id} color={color} faceColor={faceColor} size={MARK} animated={false} trackPointer={false} />
@@ -83,7 +83,7 @@ export function BodyGrid({ color, faceColor, selected, disabled, onPick, onPoint
       role="group"
       aria-label={t("botPanel.avatar.body")}
       data-body-grid=""
-      className="grid grid-cols-6 justify-items-center gap-0.5 self-center py-1.5"
+      className="mx-auto grid w-full max-w-[322px] grid-cols-6 justify-items-center gap-0.5 py-1.5"
       onPointerLeave={onPointerLeave}
       onBlur={onBlur}
     >
@@ -97,8 +97,8 @@ export function BodyGrid({ color, faceColor, selected, disabled, onPick, onPoint
           onClick={() => onPick(id)}
           onPointerEnter={onPointerEnter}
           onFocus={onFocus}
-          className={cn(TILE_CLASS, id === selected && PICKED_CLASS)}
-          style={{ width: BODY_TILE, height: BODY_TILE }}
+          className={cn(TILE_CLASS, "w-full", id === selected && PICKED_CLASS)}
+          style={{ maxWidth: BODY_TILE, height: BODY_TILE }}
         >
           <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2">
             <MausAvatar body={id} color={color} faceColor={faceColor} size={BODY_MARK} animated={false} trackPointer={false} />
