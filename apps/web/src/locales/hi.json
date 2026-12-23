@@ -1503,7 +1503,7 @@
   "appSkills.update": "अपडेट करें",
   "appSkills.updateNamed": "{name} अपडेट करें",
   "appSkills.updated": "अपडेट हुआ",
-  "appSkills.read": "पढ़ें",
+  "appSkills.instructions": "निर्देश",
   "appSkills.review": "समीक्षा करें",
   "appSkills.reviewNamed": "{name} की समीक्षा करें",
   "appSkills.reviewed": "समीक्षा हो गई",

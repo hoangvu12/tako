@@ -3519,7 +3519,7 @@
   "appSkills.update": "업데이트",
   "appSkills.updateNamed": "{name} 업데이트",
   "appSkills.updated": "업데이트됨",
-  "appSkills.read": "읽기",
+  "appSkills.instructions": "지침",
   "appSkills.review": "검토",
   "appSkills.reviewNamed": "{name} 검토",
   "appSkills.reviewed": "검토됨",

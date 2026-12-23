@@ -1503,7 +1503,7 @@
   "appSkills.update": "Mettre à jour",
   "appSkills.updateNamed": "Mettre à jour {name}",
   "appSkills.updated": "Mise à jour",
-  "appSkills.read": "La lire",
+  "appSkills.instructions": "Instructions",
   "appSkills.review": "Vérifier",
   "appSkills.reviewNamed": "Vérifier {name}",
   "appSkills.reviewed": "Vérifiée",

@@ -3259,7 +3259,7 @@
   "appSkills.update": "Обновить",
   "appSkills.updateNamed": "Обновить {name}",
   "appSkills.updated": "Обновлено",
-  "appSkills.read": "Прочитать",
+  "appSkills.instructions": "Инструкции",
   "appSkills.review": "Проверить",
   "appSkills.reviewNamed": "Проверить {name}",
   "appSkills.reviewed": "Проверено",

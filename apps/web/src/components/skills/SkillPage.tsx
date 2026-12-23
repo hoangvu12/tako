@@ -25,7 +25,7 @@ export function SkillPage({ skill, view: { bots, saves } }: { skill: AppSkillWir
   return (
     <>
       <Card>
-        <NavRow title={skill.description} value={t(skill.waiting === "read" ? "appSkills.review" : "appSkills.read")} onClick={() => open(`read:${skill.id}`, name)} />
+        <NavRow title={skill.description} value={t(skill.waiting === "read" ? "appSkills.review" : "appSkills.instructions")} onClick={() => open(`read:${skill.id}`, name)} />
         {update && (
           <ItemRow title={update.app === "folder" ? t("appSkills.changedInFolder") : t("appSkills.changedIn", { app: skillAppName(update.app) })}>
             <UpdateButton skill={skill} saves={saves} />

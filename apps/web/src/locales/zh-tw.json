@@ -2997,7 +2997,7 @@
   "appSkills.update": "更新",
   "appSkills.updateNamed": "更新 {name}",
   "appSkills.updated": "已更新",
-  "appSkills.read": "閱讀",
+  "appSkills.instructions": "指令",
   "appSkills.review": "審閱",
   "appSkills.reviewNamed": "審閱 {name}",
   "appSkills.reviewed": "已審閱",

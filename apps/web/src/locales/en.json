@@ -5032,7 +5032,7 @@
   "appSkills.update": "Update",
   "appSkills.updateNamed": "Update {name}",
   "appSkills.updated": "Updated",
-  "appSkills.read": "Read it",
+  "appSkills.instructions": "Instructions",
   "appSkills.review": "Review",
   "appSkills.reviewNamed": "Review {name}",
   "appSkills.reviewed": "Reviewed",

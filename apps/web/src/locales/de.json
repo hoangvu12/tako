@@ -4555,7 +4555,7 @@
   "appSkills.update": "Aktualisieren",
   "appSkills.updateNamed": "{name} aktualisieren",
   "appSkills.updated": "Aktualisiert",
-  "appSkills.read": "Lesen",
+  "appSkills.instructions": "Anweisungen",
   "appSkills.review": "Prüfen",
   "appSkills.reviewNamed": "{name} prüfen",
   "appSkills.reviewed": "Geprüft",

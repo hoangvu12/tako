@@ -9,7 +9,7 @@ import { appSettingsSchema, forgetAppSettingsFile, readAppSettingsFile, SAFE_APP
 export const APP_SETTINGS_PATH = "/api/app-settings";
 const ASK_MS = 3_000;
 
-const patchSchema = z.object({ claudeUserMcp: z.boolean(), claudeUserSetup: z.boolean() }).partial();
+const patchSchema = z.object({ claudeUserMcp: z.boolean(), claudeUserSetup: z.boolean() }).partial().strict();
 
 const readOnHome = linkRoute("app-settings-read", z.object({}), appSettingsSchema);
 const writeOnHome = linkRoute("app-settings-write", patchSchema, appSettingsSchema);

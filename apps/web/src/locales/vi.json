@@ -2718,7 +2718,7 @@
   "appSkills.update": "Cập nhật",
   "appSkills.updateNamed": "Cập nhật {name}",
   "appSkills.updated": "Đã cập nhật",
-  "appSkills.read": "Đọc",
+  "appSkills.instructions": "Hướng dẫn",
   "appSkills.review": "Xem lại",
   "appSkills.reviewNamed": "Xem lại {name}",
   "appSkills.reviewed": "Đã xem",

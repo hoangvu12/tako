@@ -2718,7 +2718,7 @@
   "appSkills.update": "Güncelle",
   "appSkills.updateNamed": "{name} becerisini güncelle",
   "appSkills.updated": "Güncellendi",
-  "appSkills.read": "Oku",
+  "appSkills.instructions": "Talimatlar",
   "appSkills.review": "İncele",
   "appSkills.reviewNamed": "{name} becerisini incele",
   "appSkills.reviewed": "İncelendi",

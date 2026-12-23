@@ -3231,7 +3231,7 @@
   "appSkills.update": "Aktualizuj",
   "appSkills.updateNamed": "Aktualizuj {name}",
   "appSkills.updated": "Zaktualizowano",
-  "appSkills.read": "Przeczytaj",
+  "appSkills.instructions": "Instrukcje",
   "appSkills.review": "Przejrzyj",
   "appSkills.reviewNamed": "Przejrzyj {name}",
   "appSkills.reviewed": "Przejrzano",
