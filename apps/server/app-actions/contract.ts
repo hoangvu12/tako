@@ -27,7 +27,9 @@ export interface AppSignInSpec {
   authorizeUrl: string;
   tokenUrl: string;
   scopes: string[];
+  /** Always with S256. */
   pkce: boolean;
+  /** Everything the app wants in the address besides the client, redirect, scopes, state and PKCE. Nothing is added to it. */
   parameters: Record<string, string>;
   authorizationMethod?: "HEADER" | "BODY";
 }

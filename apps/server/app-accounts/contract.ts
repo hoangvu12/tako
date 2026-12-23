@@ -27,9 +27,10 @@ export interface AppSignInStart {
 /** Every method but `onChange` asks Home and rejects with `HomeOffline` when Home can't be reached. */
 export interface AppAccounts {
   list(): Promise<ConnectedAccount[]>;
-  /** Refuses an account of another app. `refused` says the app just turned this access down, so Home renews it before
-   * answering. */
-  access(app: string, account: string, options?: { refused?: boolean }): Promise<{ access: AppAccess; connectedAt: number }>;
+  /** Rejects with `AppAccountError` when the account is gone, belongs to another app or needs a reconnect. `refused` is the access
+   * the app just turned down: Home answers with the one it holds when that is another by now, and renews it when it is the same.
+   * The same one, turned down within a minute of such a renewal or impossible to renew, means the account needs a reconnect. */
+  access(app: string, account: string, options?: { refused?: AppAccess }): Promise<{ access: AppAccess; connectedAt: number }>;
   connectWithKey(account: NewAppAccount): Promise<ConnectedAccount>;
   startSignIn(account: NewAppAccount): Promise<AppSignInStart>;
   finishSignIn(handle: string, code: string): Promise<AppSignIn>;
