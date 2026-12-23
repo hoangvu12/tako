@@ -25,7 +25,7 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
   { id: "texting", labelKey: "settings.grok.group.phone", icon: "chat-bubbles", sections: ["texting", "companion"] },
   { id: "computer", labelKey: "settings.simple.page.computer", icon: "display", sections: ["computer", "desktopWorkspaces", "remote"] },
   { id: "vault", labelKey: "settings.w6.pane.vault", icon: "vault", sections: ["logins"] },
-  { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "connections"] },
+  { id: "models", labelKey: "settings.pane.models", icon: "sparkle", sections: ["engines", "companies", "ownServer", "connections"] },
   { id: "bots", labelKey: "settings.pane.bots", icon: "robot", sections: ["bots"], rail: false },
   { id: "usage", labelKey: "settings.pane.usage", icon: "chart-bars", sections: ["usage"] },
   { id: "storage", labelKey: "settings.pane.storage", icon: "hard-drive", sections: ["storage"] },

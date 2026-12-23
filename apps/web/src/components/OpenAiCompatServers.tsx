@@ -150,9 +150,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
   return (
     <div data-api-keys-other className="flex flex-col gap-0.5">
       <div className={cn(rowCls, "flex-col items-stretch justify-center gap-0")}>
-        <div data-row-title="" className="text-[13px] leading-[18px] text-ink">{t("apiInstances.title")}</div>
         <p data-row-hint="" className="m-0 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.subtitle")}</p>
-        {servers.length === 0 && <p data-row-hint="" className="m-0 text-[12px] leading-4 text-ink-secondary">{t("apiInstances.empty")}</p>}
       </div>
       {servers.map((server) => (
         <ItemRow key={server.instanceId} title={server.displayName} hint={server.url}>

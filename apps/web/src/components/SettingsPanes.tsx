@@ -25,7 +25,7 @@ import { AdvancedSwitches } from "./AdvancedSettings";
 import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
 import { SaveLogsRow } from "./SaveLogsRow";
-import { EnginesSettings, enginePageOf } from "./EnginesSettings";
+import { EnginesSettings } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
 import { KeepAwakeGroup } from "./KeepAwakeGroup";
@@ -57,7 +57,7 @@ import { ThemeRow, useSkinChoice } from "./ThemeRow";
 import { UsageSection } from "./UsageSection";
 import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
 import { ModelDirectory } from "./models/ModelDirectory";
-import { AiCards } from "./onboarding/AiCards";
+import { OwnServerPage } from "./models/OwnServerPage";
 import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
 import {
   BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, SuggestionsRow, TalkingStyleRow,
@@ -72,6 +72,8 @@ export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; tit
   remote: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
   desktopWorkspaces: { id: "elsewhere", title: "settings.simple.computer.elsewhere" },
   connections: { id: "keys", title: "settings.section.connections" },
+  companies: { id: "companies", title: "models.directory.title" },
+  ownServer: { id: "own-server", title: "settings.simple.ai.custom" },
   skills: { id: "skills", title: "settings.section.skills" },
 };
 
@@ -404,35 +406,23 @@ function BackupsPage() {
   return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
 }
 
-/** Models' top: the same grid of popular AIs as the first run and the Connect an AI dialog; its link goes to the
- * directory just under it, and a connected AI's card to its accounts. */
-function ConnectAiCards() {
-  const { state } = useStore();
-  const { open } = useSubPage();
-  const toDirectory = () => {
-    const search = document.querySelector<HTMLInputElement>("[data-model-directory-search]");
-    const directory = search ?? document.querySelector('[data-settings-block="model-directory"]');
-    directory?.scrollIntoView({ block: "center" });
-    search?.focus({ preventScroll: true });
-  };
-  return (
-    <RowsCard label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
-      <div className="p-2"><AiCards tested={null} onMore={toDirectory}
-        onManage={(instance) => { const { page, title } = enginePageOf(state.instances, instance); open(page, title); }} /></div>
-    </RowsCard>
-  );
-}
-
 /** Model providers and their sign-ins and API keys: what every bot's model picker draws from. */
 export function ModelsPane({ has, connections }: { has: Has; connections: ReactNode }) {
   const { at } = useSubPage();
   if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly>{connections}</AdminOnly></div>;
-  if (at) return <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
+  if (at === "companies") return <div data-settings-block="companies" className="contents"><AdminOnly><ModelDirectory ownServers={false} /></AdminOnly></div>;
+  if (at === "own-server") return <div data-settings-block="ownServer" className="contents"><AdminOnly><OwnServerPage /></AdminOnly></div>;
+  const engines = has("engines") && <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
+  if (at) return engines;
   return (
     <>
-      {has("engines") && <AdminOnly><ConnectAiCards /></AdminOnly>}
-      {has("engines") && <AdminOnly><ModelDirectory /></AdminOnly>}
-      {has("engines") && <div data-settings-block="engines" className="flex scroll-mt-4 flex-col gap-5"><AdminOnly><EnginesSettings /></AdminOnly></div>}
+      {engines}
+      {has("engines") && (
+        <RowsCard data-settings-block="more-models">
+          <PageRow page="companies" title={t("models.directory.title")} hint={t("models.directory.hint")} />
+          <PageRow page="own-server" title={t("settings.simple.ai.custom")} hint={t("settings.simple.ai.custom.hint")} />
+        </RowsCard>
+      )}
       {has("connections") && (
         <RowsCard label={t("settings.rows.more")} data-settings-block="models-more">
           <PageRow page="keys" title={t("settings.section.connections")} hint={t("settings.hint.keys")} />

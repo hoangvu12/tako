@@ -9,7 +9,7 @@ import { Card as RowsCard, FormDialog, rowCls } from "../ListRows";
 import { rowButtonCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
 import { LiveProviderSettings } from "../LiveProviderSettings";
-import { BuiltInReplyWait, LmStudioServer, OtherOpenAiCompatServers } from "../OpenAiCompatServers";
+import { BuiltInReplyWait, LmStudioServer } from "../OpenAiCompatServers";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
 import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from "./key-focus";
@@ -29,7 +29,7 @@ const PANELS: Partial<Record<KeyId, () => ReactNode>> = {
 
 const EXTRAS: Partial<Record<KeyId, () => ReactNode>> = {
   anthropic: () => <AnthropicEveryClaudeBot />,
-  openaiCompat: () => <><OpenAiCompatUrl /><BuiltInReplyWait /><OtherOpenAiCompatServers /></>,
+  openaiCompat: () => <><OpenAiCompatUrl /><BuiltInReplyWait /></>,
   liveKey: () => <LiveProviderSettings />,
 };
 // rows whose dialog holds settings of their own besides the key
@@ -158,7 +158,7 @@ export function KeysPage() {
   const live = liveCallEnabled();
   const rows = KEY_CATALOG.filter((entry) => keyMatches(entry, q) && !(azureLive && entry.id === "liveCalls")
     && (live || (entry.id !== "liveCalls" && entry.id !== "liveKey")));
-  const sections = KEY_SECTIONS.flatMap((section) => {
+  const sections = KEY_SECTIONS.filter((section) => section.id !== "servers").flatMap((section) => {
     const own = rows.filter((entry) => entry.section === section.id);
     return own.length > 0 ? [{ id: section.id, rows: own }] : [];
   });

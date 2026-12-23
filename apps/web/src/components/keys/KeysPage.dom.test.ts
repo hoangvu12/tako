@@ -95,7 +95,7 @@ describe("the keys page", () => {
   it("groups the keys into plain sections, all folded to their titles", () => {
     page();
     expect([...host.querySelectorAll<HTMLElement>("[data-keys-section]")].map((element) => element.dataset.keysSection))
-      .toEqual(["ai", "servers", "voice", "computers", "apps", "helpers"]);
+      .toEqual(["ai", "voice", "computers", "apps", "helpers"]);
     expect(section("ai").querySelector("button")!.textContent).toBe("AI providers");
     expect(expanded("ai")).toBe("false");
     expect(expanded("voice")).toBe("false");
@@ -103,15 +103,15 @@ describe("the keys page", () => {
     expect(host.textContent).not.toContain("Paste a key and it saves and checks itself");
   });
 
-  it("says when a company's key was added in All models instead, and not for a key saved here", () => {
+  it("says when a company's key was added in More AI companies instead, and not for a key saved here", () => {
     fx.config = { groq: { configured: true, last4: "1234" } };
     fx.instances = [
       { instanceId: "openai-compat-1", driverKind: "openai-compat", access: "api", providerId: "openai", snapshot: { state: "available" } },
       { instanceId: "groq", driverKind: "groq", access: "api", snapshot: { state: "available" } },
     ];
     page();
-    expect(row("openai")!.textContent).toContain("Added in All models");
-    expect(row("groq")!.textContent).not.toContain("Added in All models");
+    expect(row("openai")!.textContent).toContain("Added in More AI companies");
+    expect(row("groq")!.textContent).not.toContain("Added in More AI companies");
     expect(row("mistral")!.textContent).toContain("Not connected");
   });
 
@@ -279,21 +279,6 @@ describe("the keys page", () => {
     expect(row("cartesia")!.textContent).toContain("Connected");
     expect(dialog("cartesia")).toBeNull();
     expect(fx.api).toHaveBeenCalledOnce();
-  });
-});
-
-describe("the OpenAI-compatible server row", () => {
-  it("offers the reply wait for the built-in server once its base URL is set, such as a local Ollama", () => {
-    const waitFor = () => document.querySelector('select[aria-label="How long to wait for Other (OpenAI-compatible) to reply"]');
-    fx.instances = [{ instanceId: "openaiCompat", driverKind: "openai-compat", displayName: "Other (OpenAI-compatible)", snapshot: { state: "available" } }];
-    page();
-    openDialog("openaiCompat");
-    expect(waitFor()).toBeNull();
-    flushSync(() => setConfig({ ...fx.config, openaiCompat: { url: "http://localhost:11434/v1" } }));
-    expect(row("openaiCompat")).not.toBeNull();
-    expect(waitFor()).not.toBeNull();
-    flushSync(() => setConfig({ ...fx.config, openaiCompat: { url: "" } }));
-    expect(waitFor()).toBeNull();
   });
 });
 

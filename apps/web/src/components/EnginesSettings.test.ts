@@ -232,7 +232,7 @@ describe("Settings → Models → setup cards", () => {
     expect(html).toContain("Sign in with Google");
     expect(html).not.toContain("Sign in to Claude");
     expect(html).not.toContain("Anthropic");
-    expect(html).toContain("CLI path and updates");
+    expect(html).toContain("Program and updates");
     fixture.instances[0].snapshot = { state: "available", authenticated: true, account: { email: "user@example.test" } };
     const connected = renderFirstAiPage();
     expect(connected).toContain("user@example.test");
@@ -413,31 +413,34 @@ describe("Settings → Models", () => {
   };
   const rows = (html: string) => [...html.matchAll(/data-panel-page="engine:([^"]+)"/g)].map((match) => match[1]);
 
-  it("lists each ready provider, and each one signed in by subscription, as a row with its mark and a plain status", () => {
+  const cards = (html: string) => [...html.matchAll(/data-funnel-ai="([^"]+)"/g)].map((match) => match[1]);
+
+  it("lists only the AIs that are connected, and offers a card for each one that is not", () => {
     fixture.instances = [
       engine("claude", "claudeAgent", true),
       engine("codex", "codexAgent", false, { authentication: { method: "device-code" } }),
-      engine("kimi", "kimiAgent", false),
+      engine("grok", "grokAgent", false, { authentication: { method: "device-code" } }),
     ];
     const html = simple();
     expect(html).toContain(">Your AI</h3>");
-    expect(rows(html)).toEqual(["claude", "codex"]);
-    expect(html).toMatch(/data-panel-page="engine:claude"[\s\S]*?<svg[\s\S]*?>Connected<\/span>/);
-    expect(html).toMatch(/data-panel-page="engine:codex"[\s\S]*?>Connect<\/span>/);
-    expect(html).not.toContain("Model providers and accounts");
+    expect(rows(html)).toEqual(["claude"]);
+    expect(html).toMatch(/data-panel-page="engine:claude"[\s\S]*?>Connected<\/span>/);
+    expect(cards(html)).toEqual(["chatgpt", "grok"]);
+    expect(html.indexOf(">Your AI</h3>")).toBeLessThan(html.indexOf(">Connect an AI</h3>"));
   });
 
-  it("puts every other provider behind More AI providers, with the count", () => {
+  it("shows no empty list of your AIs before the first one is connected", () => {
+    fixture.instances = [engine("claude", "claudeAgent", false)];
+    const html = simple();
+    expect(html).not.toContain("Your AI");
+    expect(cards(html)).toEqual(["claude"]);
+  });
+
+  it("puts every AI without a card behind More AI providers, with the count", () => {
     fixture.instances = [engine("claude", "claudeAgent", true), engine("kimi", "kimiAgent", false), engine("mistral", "mistral", false)];
     const html = simple();
     expect(html).toMatch(/data-panel-page="more-engines"[\s\S]*?More AI providers \(2\)/);
     expect(rows(html)).toEqual(["claude"]);
-  });
-
-  it("ends the list with adding a custom provider by its base URL, key and models", () => {
-    fixture.instances = [engine("claude", "claudeAgent", true)];
-    const html = simple();
-    expect(html).toMatch(/data-panel-page="custom-provider"[\s\S]*?Add a custom provider/);
   });
 });
 

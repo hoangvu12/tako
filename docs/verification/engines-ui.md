@@ -24,12 +24,13 @@ recreating a removed fixture directory.
 
 ## Checks
 
-1. Settings → Models lists the AIs under **Your AI**, each row opening that AI's
-   own page, with the rest behind **More AI providers**; onboarding uses one compact
+1. Settings → Models lists the connected AIs under **Your AI**, each row opening
+   that AI's own page. The others are cards under **Connect an AI**, with the ones
+   that have no card behind **More AI providers**; onboarding uses one compact
    list with status pills and collapsed setup rows. Both retain provider marks and
    the selected skin's colors. At 390px there is no horizontal page overflow, and
    onboarding Continue and Settings Close remain reachable while the list scrolls.
-2. Open Antigravity's page in Settings, expand **CLI path and updates**, choose
+2. Open Antigravity's page in Settings, expand **Program and updates**, choose
    **Set CLI…**, and enter `/preview/keep-this-draft`. Click **Toggle sample
    connection**. The page stays open and retains that unsaved path.
 3. In onboarding, toggle the sample connection. Group counts and Antigravity's

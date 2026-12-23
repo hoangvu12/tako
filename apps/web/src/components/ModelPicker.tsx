@@ -414,10 +414,9 @@ export function ModelPicker({
 
   const remote = window.duskDesktop?.remoteClient?.active === true;
   const canOpenDirectory = !remote && !phoneApp();
-  /** Settings > Models, at its directory: every provider, API keys and local models. */
   const openDirectory = () => {
     close(false);
-    dispatch({ type: "toggleAppSettings", open: true, section: "engines" });
+    dispatch({ type: "toggleAppSettings", open: true, section: "companies" });
     if (typeof document === "undefined") return;
     let tries = 0;
     const focusSearch = () => {

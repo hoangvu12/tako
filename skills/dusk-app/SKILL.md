@@ -21,7 +21,7 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 - "Phone": "Linked phones", "Link another phone", "Advanced".
 - "Computer": "Where your bots live" ("Switch", "Add your own server" > "Your own server" or "Already running Takodachi?"); "Extra computers for bots" ("Add a computer" for SSH, "Add E2B", each bot's desktop with "Restart" and "Remove"); "Advanced" > "Keep awake", "Connect from elsewhere" > "This computer's code", "Signed-in devices", "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
 - "Vault": "New item" > "Add login" / "1Password"; "Copy to…".
-- "Models": "Connect an AI"; "Your AI" (sign in, "Disconnect"); "Add a custom provider"; "More" > "API keys"; "Model for new bots".
+- "Models": "Your AI" (its accounts, "Disconnect"); "Connect an AI"; "More AI companies"; "Add your own server"; "More" > "API keys"; "Model for new bots".
 - "Usage": "Show usage as", "Usage breakdown".
 - "Storage": each bot's files > "Clean up"; "Clear attachments".
 - "Updates": "Check for updates", "Move to Applications" (web: "Reload"); "Help" > "Save logs", "Open logs folder".

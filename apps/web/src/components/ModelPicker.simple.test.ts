@@ -840,7 +840,7 @@ describe("the model picker in Simple mode", () => {
   it("opens the model directory from the footer", () => {
     const more = open(bot()).nodes.find((node) => node.type === SimpleModelMenu)!;
     (more.props.onMore as () => void)();
-    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "engines" });
+    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "companies" });
   });
 
   it("puts a quiet named-variants select beside Thinking in place of the effort steps", () => {

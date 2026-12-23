@@ -26,9 +26,7 @@ export function providerStatus(provider: ProviderInfo): { text: string; tone?: "
   return { text: t("models.status.connect") };
 }
 
-/** Settings > Models: one search over every provider and model, and a short sheet to connect any of them where the
- * bots run. */
-export function ModelDirectory() {
+export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) {
   const { state } = useStore();
   const [answer, setAnswer] = useState<ProvidersAnswer | null>(cachedProviders);
   const [failed, setFailed] = useState(false);
@@ -47,7 +45,7 @@ export function ModelDirectory() {
 
   if (!answer) {
     return (
-      <Card label={t("models.directory.title")} data-settings-block="model-directory">
+      <Card data-settings-block="model-directory">
         {failed ? <LoadFailedRow text={t("common.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : (
           <div role="status" className="flex items-center gap-2 px-2 py-2 text-[13px] text-ink-tertiary">
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("models.directory.loading")}
@@ -57,7 +55,7 @@ export function ModelDirectory() {
     );
   }
 
-  const offered = answer.providers.filter((provider) => provider.offered);
+  const offered = answer.providers.filter((provider) => provider.offered && (ownServers || provider.section !== "custom"));
   const byId = new Map<string, ProviderInfo>([...answer.providers.map((p) => [p.id, p] as const), ...answer.more.map((m) => [m.id, moreProvider(m)] as const)]);
   const open = (providerId: string, model?: string) => {
     const provider = byId.get(providerId);
@@ -66,7 +64,7 @@ export function ModelDirectory() {
 
   return (
     <>
-      <Card label={t("models.directory.title")} data-settings-block="model-directory"
+      <Card data-settings-block="model-directory"
         footnote={t("models.directory.footnote", { models: answer.catalog.models.toLocaleString(), date: new Date(answer.catalog.updatedAt).toLocaleDateString() })}>
         <div className="flex flex-col gap-1.5 px-[var(--row-x,8px)] py-[var(--row-y,6px)]">
           <SearchField data-model-directory-search value={query} onChange={setQuery} label={t("models.directory.search")} />

@@ -74,6 +74,7 @@ export function setupFor(instance: InstanceInfo) {
 
 export const inAppConnect = (instance: InstanceInfo) => connectsInApp(instance as unknown as ConnectInstance);
 const inApp = inAppConnect;
+export const aiCardTiles = (instances: readonly InstanceInfo[]) => aiTiles(instances, ready, inApp);
 
 /** The pressed AI's way in: its connect, stage by stage, or the setup for an AI without a sign-in. "Try another way"
  * after a failure shows that setup too. */
@@ -161,6 +162,8 @@ function useOpenedCard(panel: { current: HTMLElement | null }, opened: AiTileId 
   }, [opened]);
 }
 
+const QUIET_LINK = "mt-3 min-h-9 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
+
 /** The AIs that are connected here now, by their card. */
 export function connectedAiCards(instances: readonly InstanceInfo[]): AiTileId[] {
   return aiTiles(instances, ready).filter((tile) => ready(tile.instance)).map((tile) => tile.id);
@@ -169,10 +172,14 @@ export function connectedAiCards(instances: readonly InstanceInfo[]): AiTileId[]
 /** The grid of popular AIs and, under it, the pressed one's way in. `onMore`: the small link to every other provider and
  * API keys (the model directory). Nothing runs until a card is pressed. `onConnected`: called once when the AI pressed
  * here becomes connected. */
-export function AiCards({ onMore, className, onConnected, onManage, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
+export function AiCards({ onMore, className, onConnected, onManage, onDetails, leaveOut, foundFirst = false, onMissing }: { tested: WelcomeAiNow | null; onMore?: () => void; className?: string;
   onConnected?: (tile: AiTileId) => void;
   /** makes a connected card a button that opens its AI's accounts */
   onManage?: (instance: InstanceInfo) => void;
+  /** offered under a card's setup: opens its AI's own page */
+  onDetails?: (instance: InstanceInfo) => void;
+  /** cards another list on the page shows already */
+  leaveOut?: ReadonlySet<AiTileId>;
   /** the first run: the cards already connected when the grid opened lead it, tinted (the order holds while it is open) */
   foundFirst?: boolean;
   /** the first run and the Connect an AI dialog: all eight cards always show; one this server doesn't list calls this (it resolves once handled) */
@@ -181,7 +188,7 @@ export function AiCards({ onMore, className, onConnected, onManage, foundFirst =
   const [picked, setPicked] = useState<AiTileId | null>(null);
   const connectedBefore = useConnectedBefore();
   const flow = useConnectFlow();
-  const tiles = aiTiles(state.instances, ready, inApp);
+  const tiles = aiCardTiles(state.instances);
   const elsewhere = useOtherDevice() !== null;
   const [cached] = useState(() => (elsewhere ? new Set<AiTileId>() : readConnectedCache()));
   const { shown, next } = connectedCards(tiles, (tile) => ready(tile.instance), cached);
@@ -199,7 +206,7 @@ export function AiCards({ onMore, className, onConnected, onManage, foundFirst =
   const rank = (id: AiTileId) => AI_TILES.findIndex((tile) => tile.id === id);
   const lead = ordered.filter((tile) => foundFirst && firstShown.has(tile.id));
   const cards: Array<AiTile<InstanceInfo> | { id: AiTileId; label: string }> = [...lead,
-    ...[...ordered.filter((tile) => !lead.includes(tile)), ...missing].sort((x, y) => rank(x.id) - rank(y.id))];
+    ...[...ordered.filter((tile) => !lead.includes(tile)), ...missing].sort((x, y) => rank(x.id) - rank(y.id))].filter((card) => !leaveOut?.has(card.id));
   // a card brought back by its tap opens its connect as soon as the server lists it
   const [wanted, setWanted] = useState<AiTileId | null>(null);
   useEffect(() => {
@@ -234,6 +241,7 @@ export function AiCards({ onMore, className, onConnected, onManage, foundFirst =
     onConnected?.(picked);
   }, [picked, pickedReady, settled, flow.state.stage]);
 
+  const signingIn = chosen !== undefined && flow.state.stage !== "idle" && flow.state.stage !== "failed";
   return (
     <div data-ai-cards="" className={cn("@container flex w-full flex-col items-center", className)}>
       <div role="list" aria-label={t("funnel.ai.title")} className="grid w-full grid-cols-2 gap-2.5 @min-[400px]:grid-cols-4">
@@ -254,10 +262,10 @@ export function AiCards({ onMore, className, onConnected, onManage, foundFirst =
           </StageSwap>
         )}
       </Reveal>
-      {/* while a sign-in runs, nothing else to pick */}
-      {onMore && !(chosen && flow.state.stage !== "idle" && flow.state.stage !== "failed") && (
+      {chosen && onDetails && !signingIn && <button type="button" data-ai-details="" onClick={() => onDetails(chosen.instance)} className={QUIET_LINK}>{t("engines.library.advanced")}</button>}
+      {onMore && !signingIn && (
         <button type="button" data-ai-more="" onClick={onMore}
-          className="mt-3 min-h-9 rounded-full px-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+          className={QUIET_LINK}>
           {t("connectAi.more")}
         </button>
       )}

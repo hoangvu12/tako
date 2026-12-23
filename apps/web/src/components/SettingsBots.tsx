@@ -11,7 +11,6 @@ import { api, BotEditorStore, useStore, type Bot, type ModelSelection } from "@/
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
-import { DefaultBotSidebarRow } from "./DefaultBotControls";
 import { SheetInSettings, useSubPage } from "./ListRows";
 import { ModelSelectRow } from "./native/ModelSelectRow";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
@@ -41,7 +40,6 @@ export function BotDefaultsRows() {
       <SettingsRows>
         <NewBotModelRow />
         <NewBotEffortRow />
-        <DefaultBotSidebarRow simple />
       </SettingsRows>
     </SettingsGroup>
   );

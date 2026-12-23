@@ -113,7 +113,9 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(title(html)).toBe("Models");
     expect(html).not.toContain("data-settings-back");
     expect(markers(html)).toEqual(["engines"]);
-    expect(html).toContain('data-panel-page="keys"');
+    expect([...html.matchAll(/data-panel-page="(companies|own-server|keys)"/g)].map((match) => match[1])).toEqual(["companies", "own-server", "keys"]);
+    expect(title(open("companies"))).toBe("More AI companies");
+    expect(title(open("ownServer"))).toBe("Add your own server");
     expect(html).not.toContain('data-panel-page="decision"');
     expect(html).not.toContain('data-panel-page="recovery"');
     expect(markers(open("connections"))).toEqual(["apiKeys"]);
@@ -216,7 +218,7 @@ describe("Settings, drawn as Grok Bot's", () => {
 
 describe("where every section lives now", () => {
   const every: AppSettingsSection[] = [
-    "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines",
+    "general", "desktopWorkspaces", "appearance", "experimental", "connections", "engines", "companies", "ownServer",
     "companion", "remote", "computer", "logins", "usage", "backups", "skills", "import", "updates",
     "texting", "advanced", "apps", "looks", "bots", "data", "builder", "about", "voice",
   ];

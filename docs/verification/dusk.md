@@ -5,8 +5,8 @@ install's first bot and its Chief of Staff, or, for an install that already has
 bots, a helper beside them. It can be deleted or archived like any other bot
 once it is not the Chief of Staff and another bot remains, and is not made
 again after that; while it is the Chief or the only bot, the refusal says
-which. The person takes it off the sidebar with "Show Dusk in the sidebar" in
-Settings → Models, which its menu's **Hide from sidebar** also turns off.
+which. The person takes it off the sidebar with "Show Dusk in the sidebar" on
+its **Name and role** page, which its menu's **Hide from sidebar** also turns off.
 
 ## Automated checks
 

@@ -411,6 +411,8 @@ export type AppSettingsSection =
   | "appearance"
   | "experimental"
   | "connections"
+  | "companies"
+  | "ownServer"
   | "engines"
   | "companion"
   | "remote"

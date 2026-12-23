@@ -87,7 +87,7 @@ const OPENAI_MODELS: ModelCatalog = {
   ],
 };
 
-/** Google's Gemini API, added as an OpenAI-compatible server (Settings → API keys → Other). */
+/** Google's Gemini API, added as an OpenAI-compatible server (Settings → Models → Add your own server). */
 function isGeminiOrigin(url: string): boolean {
   try {
     return new URL(url).origin === "https://generativelanguage.googleapis.com";
@@ -237,7 +237,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
   install: {
     docsUrl: "https://openrouter.ai/keys",
     settings: "connections",
-    signInCommand: "Save an OpenAI-compatible API key in Settings → Models → API keys, or set OPENAI_COMPAT_API_KEY on the server.",
+    signInCommand: "Save an OpenAI-compatible API key in Settings → Models → Add your own server, or set OPENAI_COMPAT_API_KEY on the server.",
   },
   decodeConfig,
   defaultConfig: () => decodeConfig({}),

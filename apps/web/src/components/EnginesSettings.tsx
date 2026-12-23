@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
-import { Check, KeyRound, Loader2, Plus, RefreshCw } from "../icons";
+import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
 
 import { ApiError, api, useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, engineReady } from "./EngineLibrary";
@@ -21,9 +21,12 @@ import { textFieldCls } from "./ui/GrokDialog";
 import { SteadyLabel } from "./ui/SteadyLabel";
 import { useSteadyRows } from "@/lib/use-steady-rows";
 import { InstanceProviderMark } from "./ProviderIcons";
-import { OtherOpenAiCompatServers } from "./OpenAiCompatServers";
 import { friendlyError } from "@/lib/plain-error";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
+import { useOtherDevice } from "@/lib/other-device";
+import { AiCards, aiCardTiles } from "./onboarding/AiCards";
+import { connectedCards, readConnectedCache } from "./onboarding/ai-connected-cache";
+import type { AiTileId } from "./onboarding/funnel";
 
 const RowsCard = Card;
 
@@ -388,8 +391,6 @@ function simpleStatus(instance: InstanceInfo, ready: boolean, disconnected: bool
   return t(disconnected ? "model.picker.disconnectedStatus" : "settings.simple.ai.connect");
 }
 
-const CUSTOM_PROVIDER_PAGE = "custom-provider";
-
 type ModelsRefresh = { state: "running" } | { state: "done"; added: number } | { state: "failed"; reason: string };
 
 function modelIds(instances: readonly InstanceInfo[]): Set<string> {
@@ -436,18 +437,27 @@ function RefreshModels({ engines }: { engines: InstanceInfo[] }) {
   );
 }
 
+function useAiCardPlaces(instances: readonly InstanceInfo[]) {
+  const elsewhere = useOtherDevice() !== null;
+  const [cached] = useState(() => elsewhere ? new Set<AiTileId>() : readConnectedCache());
+  const cards = aiCardTiles(instances);
+  const { shown: connected } = connectedCards(cards, (card) => engineReady(card.instance), cached);
+  const [connectedAtOpen, setConnectedAtOpen] = useState<ReadonlySet<AiTileId> | null>(null);
+  if (connectedAtOpen === null && cards.length) setConnectedAtOpen(connected);
+  const listed = new Set([...connected].filter((id) => (connectedAtOpen ?? connected).has(id)));
+  return { cards, listed };
+}
+
 function EnginePages({ rows, isReady, renderEngine }: {
   rows: InstanceInfo[];
   isReady: (instance: InstanceInfo) => boolean;
   renderEngine: (instance: InstanceInfo) => ReactNode;
 }) {
+  const { state } = useStore();
   const { at, open, back } = useSubPage();
   const connectedBefore = useConnectedBefore();
-  const disconnected = (instance: InstanceInfo) => !isReady(instance) && disconnectedAi(instance, connectedBefore);
+  const { cards, listed } = useAiCardPlaces(state.instances);
   const [reconnected, setReconnected] = useState<ReadonlySet<string>>(NONE);
-  const above = rows.filter((instance) => !reconnected.has(instance.instanceId));
-  const featured = above.filter((instance) => isReady(instance) || instance.authentication !== undefined || disconnected(instance));
-  const others = above.filter((instance) => !featured.includes(instance));
   const shown = at?.startsWith("engine:") ? rows.find((instance) => `engine:${instance.instanceId}` === at) : undefined;
   const gone = Boolean(at?.startsWith("engine:")) && !shown;
   const backOnce = useRef<string | undefined>(undefined);
@@ -458,30 +468,42 @@ function EnginePages({ rows, isReady, renderEngine }: {
   }, [gone, at, back]);
   if (gone) return null;
   if (shown) return <div data-simple-engine={shown.instanceId} className="flex flex-col gap-5">{renderEngine(shown)}</div>;
-  if (at === CUSTOM_PROVIDER_PAGE) return <Card><OtherOpenAiCompatServers /></Card>;
-  // the panel's row: the provider's mark and name, its status on the right, a chevron to its page
-  const row = (instance: InstanceInfo) => (
+
+  const sameAi = (one: InstanceInfo, other: InstanceInfo) => one === other || (accountGroupOf(one) !== null && accountGroupOf(one) === accountGroupOf(other));
+  const above = rows.filter((instance) => !reconnected.has(instance.instanceId));
+  const yours = above.filter((instance) => {
+    const card = cards.find((one) => one.candidates.some((candidate) => sameAi(candidate, instance)));
+    if (!card) return isReady(instance);
+    return listed.has(card.id) && (isReady(instance) || (!engineReady(card.instance) && sameAi(card.instance, instance)));
+  });
+  const others = above.filter((instance) => !isReady(instance) && !cards.some((card) => sameAi(card.instance, instance)));
+  const leaveOut = new Set(cards.filter((card) => listed.has(card.id) || reconnected.has(card.instance.instanceId)).map((card) => card.id));
+  const openEngine = (instance: InstanceInfo) => { const { page, title } = enginePageOf(state.instances, instance); open(page, title); };
+  const row = (instance: InstanceInfo, value: string) => (
     <NavRow
       key={instance.instanceId}
       data-panel-page={`engine:${instance.instanceId}`}
       leading={<InstanceProviderMark instance={instance} size={16} />}
       title={<span className="block truncate">{instance.displayName}</span>}
-      value={simpleStatus(instance, isReady(instance), disconnected(instance))}
+      value={value}
       onClick={() => open(`engine:${instance.instanceId}`, instance.displayName)}
     />
   );
-  if (at === "more-engines") return <Card>{others.map(row)}</Card>;
+  if (at === "more-engines") return <Card>{others.map((instance) => row(instance, simpleStatus(instance, false, disconnectedAi(instance, connectedBefore))))}</Card>;
+  const moreTitle = t("settings.simple.ai.more", { count: String(others.length) });
   return (
     <>
-      <Card label={t("settings.simple.ai.yours")} action={<RefreshModels engines={featured.filter(isReady)} />}>
-        {featured.map(row)}
-        {others.length > 0 && (
-          <NavRow data-panel-page="more-engines" title={t("settings.simple.ai.more", { count: String(others.length) })}
-            onClick={() => open("more-engines", t("settings.simple.ai.more", { count: String(others.length) }))} />
-        )}
-        <NavRow data-panel-page={CUSTOM_PROVIDER_PAGE} icon={Plus} title={t("settings.simple.ai.custom")}
-          onClick={() => open(CUSTOM_PROVIDER_PAGE, t("settings.simple.ai.custom"))} />
-      </Card>
+      {yours.length > 0 && (
+        <Card label={t("settings.simple.ai.yours")} action={<RefreshModels engines={yours.filter(isReady)} />}>
+          {yours.map((instance) => row(instance, isReady(instance) ? simpleStatus(instance, true, false) : t("common.checking")))}
+        </Card>
+      )}
+      {(cards.length > leaveOut.size || others.length > 0) && (
+        <Card label={t("onboarding.meet.connectAi")} data-settings-block="connect-ai">
+          {cards.length > leaveOut.size && <div className="p-2"><AiCards tested={null} leaveOut={leaveOut} onManage={openEngine} onDetails={openEngine} /></div>}
+          {others.length > 0 && <NavRow data-panel-page="more-engines" title={moreTitle} onClick={() => open("more-engines", moreTitle)} />}
+        </Card>
+      )}
       <HiddenEngines onReconnected={setReconnected} />
     </>
   );
