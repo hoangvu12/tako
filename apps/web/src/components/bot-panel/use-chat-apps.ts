@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { Bot } from "@/state/store";
 import { MESSENGER_LABELS, type MessengerPlatform, type MessengersStatus, type MessengerStatus } from "../../../../../packages/shared/messengers";
@@ -71,5 +71,5 @@ export function useConnectedChatApps(bot: Pick<Bot, "id">): string | undefined {
   const { apps } = useChatApps(bot);
   if (!apps) return undefined;
   const names = apps.filter((app) => app.owner).map((app) => MESSENGER_LABELS[app.platform]);
-  return names.length > 0 ? new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names) : t("botPanel.none");
+  return names.length > 0 ? names.join(", ") : t("botPanel.none");
 }

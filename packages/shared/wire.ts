@@ -700,6 +700,7 @@ export const betweenBots = (task: { openedBy?: { kind?: unknown } }): boolean =>
 
 export const apartThread = (task: { routineRunId?: unknown; background?: unknown; subagent?: unknown; openedBy?: { kind?: unknown } }): boolean =>
   Boolean(task.routineRunId || task.background || task.subagent || betweenBots(task));
+export const onBotRow = (task: Parameters<typeof apartThread>[0] & { chatGroup?: unknown }): boolean => !apartThread(task) && !task.chatGroup;
 type OpenThreadCandidate = Pick<WireTask, "routineRunId" | "background" | "archivedAt" | "closedBy" | "openedBy" | "snoozedUntil" | "pinned" | "lastThreadOrderAt" | "createdAt">;
 
 /** The top row of the bot's thread list, so deleting the open thread never pulls a hidden one into view. */

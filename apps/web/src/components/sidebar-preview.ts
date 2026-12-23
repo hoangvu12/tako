@@ -3,6 +3,7 @@ import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 import { peerLine } from "@/lib/peer-message";
 import { isLineOfItsOwn } from "@/lib/activity-runs";
+import { busyOnRow, inGroupChat } from "@/lib/bot-row";
 import { eventOf } from "@/lib/event-of";
 import { isReceipt } from "@/lib/receipts"; import { hiddenChatLine } from "@/lib/hidden-chat-line";
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
@@ -27,7 +28,8 @@ function previewable(message: Message): boolean {
   return !isReceipt(message) && message.kind !== "screen" && !isAutoApprovalReceipt(message) && !hiddenChatLine(message);
 }
 
-export function sidebarPreviewMessages(owner: { messages: Message[]; previewMessages?: Message[]; transcriptLoaded?: boolean; transcriptStale?: boolean }): Message[] {
+export function sidebarPreviewMessages(owner: { threadId?: string; tasks?: Bot["tasks"]; messages: Message[]; previewMessages?: Message[]; transcriptLoaded?: boolean; transcriptStale?: boolean }): Message[] {
+  if (inGroupChat(owner)) return owner.previewMessages ?? [];
   if (!owner.previewMessages?.length) return owner.messages;
   if (owner.transcriptStale) {
     // a held transcript may predate the snapshot's preview: the newer of the two, by time, is the row's last line
@@ -53,7 +55,7 @@ export function withNewerPreview(messages: Message[], previewMessages: Message[]
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[]): string {
   if (bot.activity === "waiting-on-you") return t("sidebar.preview.waiting");
   if (bot.waitingForTeammates) return waitLabel(bot, "sidebar.preview.waitingOnTeammate");
-  if (bot.busy) return t("sidebar.preview.working");
+  if (busyOnRow(bot)) return t("sidebar.preview.working");
   return lastLine(bot, visible, instances);
 }
 

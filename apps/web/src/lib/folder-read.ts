@@ -5,7 +5,7 @@ type FolderBot = Pick<Bot, "id" | "threadId" | "unread" | "tasks">;
 export function botUnreadThreadIds(bot: FolderBot): string[] {
   if (!bot.tasks?.length) return bot.unread ? [bot.threadId] : [];
   return bot.tasks
-    .filter((task) => task.unread ?? (task.threadId === bot.threadId && bot.unread))
+    .filter((task) => !task.chatGroup && (task.unread ?? (task.threadId === bot.threadId && bot.unread)))
     .map((task) => task.threadId);
 }
 

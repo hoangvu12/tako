@@ -97,8 +97,7 @@ function ToClaim({ bot, app, change }: AppProps) {
           ? <NavRow external title={t("chatApps.telegram.start", { handle })} hint={t("chatApps.telegram.startHint")} onClick={() => void openExternalLink(pairUrl)} />
           : openUrl && <NavRow external title={t("chatApps.discord.add", { handle })} hint={t("chatApps.discord.addHint")} onClick={() => void openExternalLink(openUrl)} />}
         <CopyRow title={t(pairUrl ? "chatApps.telegram.code" : "chatApps.discord.code", { handle })} text={pairCode} />
-        <NoteRow>{t("chatApps.waitingForYou")}</NoteRow>
-        {app.error && <NoteRow tone="danger">{app.error}</NoteRow>}
+        {app.error ? <NoteRow tone="danger">{app.error}</NoteRow> : <NoteRow>{t("chatApps.waitingForYou")}</NoteRow>}
       </Card>
       <Rare bot={bot} app={app} change={change} />
     </>
@@ -110,10 +109,10 @@ function Connected({ bot, app, change }: AppProps) {
   return (
     <>
       <Card data-sheet-group="account">
-        {app.error && <NoteRow tone="danger">{app.error}</NoteRow>}
         <ItemRow title={t("chatApps.account")} value={app.handle} />
         <ItemRow title={t("chatApps.owner")} hint={t("chatApps.ownerHint")} value={app.owner?.name ?? t("chat.you")} />
         {openUrl && <NavRow external title={t(app.platform === "telegram" ? "chatApps.telegram.openChat" : "chatApps.discord.addServer")} onClick={() => void openExternalLink(openUrl)} />}
+        {app.error && <NoteRow tone="danger">{app.error}</NoteRow>}
       </Card>
       <Groups key={app.handle} bot={bot} app={app} change={change} />
       <Rare bot={bot} app={app} change={change} />

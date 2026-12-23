@@ -118,12 +118,15 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const botViews = shownBots.map((bot) => {
         const wired = wireBot(bot);
         // Narrowed first: on a Team Cloud the selected conversation may be someone else's, and its words never go out.
-        return { bot, shown: memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible) };
+        const shown = memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible);
+        const inGroup = wired.tasks?.some((task) => task.threadId === shown.threadId && task.chatGroup);
+        return { bot, shown, rowThread: inGroup && typeof shown.mainThreadId === "string" ? shown.mainThreadId : undefined };
       });
       const previews = selective
         ? store.threadPreviews(
-          botViews.flatMap(({ bot, shown }) => bot.id !== selected && typeof shown.threadId === "string" ? [shown.threadId] : []), limit ?? DEFAULT_PAGE)
+          botViews.flatMap(({ bot, shown, rowThread }) => [...(bot.id !== selected && typeof shown.threadId === "string" ? [shown.threadId] : []), ...(rowThread ? [rowThread] : [])]), limit ?? DEFAULT_PAGE)
         : new Map<string, ThreadPage>();
+      const previewOf = (threadId: string) => store.withMediaSizes(threadId, previews.get(threadId)?.messages ?? []).map(pageMessage);
       const snapshotPage = (ownerId: string, threadId: string): MessagePage & { previewMessages?: Array<Message | Record<string, unknown>> } => {
         if (!selective || ownerId === selected) {
           loadedThreads.push(threadId);
@@ -131,13 +134,14 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         }
         const preview = previews.get(threadId);
         if (!preview) throw new Error(`no preview read for ${threadId}`);
-        const previewMessages = store.withMediaSizes(threadId, preview.messages).map(pageMessage);
+        const previewMessages = previewOf(threadId);
         return { messages: previewMessages.length ? [previewMessages.at(-1)!] : [], hasMore: preview.hasMore, activeLeafId: preview.activeLeafId, previewMessages };
       };
       const queued = publicBotQueuedMessages();
       return json(res, 200, {
-        bots: botViews.map(({ bot, shown }) =>
-          ({ ...shown, ...(typeof shown.threadId === "string" ? snapshotPage(bot.id, shown.threadId) : { messages: [], hasMore: false, activeLeafId: null }) })),
+        bots: botViews.map(({ bot, shown, rowThread }) =>
+          ({ ...shown, ...(typeof shown.threadId === "string" ? snapshotPage(bot.id, shown.threadId) : { messages: [], hasMore: false, activeLeafId: null }),
+            ...(selective && rowThread ? { previewMessages: previewOf(rowThread) } : {}) })),
         botQueuedMessages: visible.everything ? queued : Object.fromEntries(Object.entries(queued).filter(([threadId]) => visible.thread(threadId))),
         sections: visible.sections(store.sections),
         computerControl: Object.fromEntries(
