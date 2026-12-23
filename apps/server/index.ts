@@ -4385,6 +4385,7 @@ resumeChatDeletions();
 expireDeletedChatMarkers();
 
 const DIGESTS_AFTER_COMPACTION = 2;
+const COMPACTION_NOTE = "[The summary above can miss things or get them wrong. Before you rely on an older detail, read the original message with session_search. Work you started may still be running: check list_threads and list_waits before you start it again or say it is done.]";
 function ingestEngineHook(capability: InternalCapability, body: unknown): { ok: boolean; ignored?: string; context?: string; hookSpecificOutput?: unknown; continue?: false } {
   const event = body && typeof body === "object" ? (body as { event?: unknown; payload?: unknown }) : {};
   const name = typeof event.event === "string" ? event.event : "";
@@ -4398,8 +4399,7 @@ function ingestEngineHook(capability: InternalCapability, body: unknown): { ok: 
     const bot = store.bot(capability.botId);
     const digests = store.activePath(threadId).filter((m) => m.kind === "digest" && m.digest).slice(-DIGESTS_AFTER_COMPACTION);
     const anchors = nativeCompactionAnchors(store.activePath(threadId));
-    if (!digests.length && !anchors) return { ok: true };
-    const context = [...digests.map((m) => digestPromptLine(m.digest!, m.from?.name ?? store.bot(m.digest!.botId)?.name ?? bot?.name ?? "the bot")), anchors].filter(Boolean).join("\n");
+    const context = [...digests.map((m) => digestPromptLine(m.digest!, m.from?.name ?? store.bot(m.digest!.botId)?.name ?? bot?.name ?? "the bot")), anchors, COMPACTION_NOTE].filter(Boolean).join("\n");
     return { ok: true, context };
   }
   if (name === "Stop") return { ok: true };
