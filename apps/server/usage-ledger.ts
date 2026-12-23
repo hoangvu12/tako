@@ -20,7 +20,6 @@ export type UsageTrigger =
   | { kind: "routine"; routineId?: string; label?: string; runId?: string; email?: string }
   | { kind: "bot"; botId?: string; email?: string }
   | { kind: "helper"; botId?: string; job?: string; email?: string }
-  /** A bot's own background work on its own engine, outside any turn: memory upkeep and the like. */
   | { kind: "upkeep"; botId?: string; job?: string; email?: string };
 
 export interface UsageRow {

@@ -127,14 +127,13 @@ const MEMORY_USE =
 
 export interface ProjectionShape {
   tools: boolean;
-  /** The turn answers someone other than the person: what their assistants share about them stays out. */
-  forOutsider?: boolean;
+  omitSharedProfile?: boolean;
   readOnlyBecause?: string;
 }
 
 export function memoryProjection(turn: Pick<MemoryTurn, "scope" | "shared">, shape: ProjectionShape): string {
   const rules = factsIn([turn.scope]).filter((fact) => fact.type === "behavior");
-  const profile = shape.forOutsider ? [] : factsIn([turn.shared]).sort((a, b) => b.learnedAt - a.learnedAt);
+  const profile = shape.omitSharedProfile ? [] : factsIn([turn.shared]).sort((a, b) => b.learnedAt - a.learnedAt);
   const recent = recentNotesWithin(turn.scope, RECENT_NOTES_CHARS);
   const head = shape.tools
     ? MEMORY_GUIDE + (shape.readOnlyBecause ? ` This conversation can't change memory: ${shape.readOnlyBecause}` : "")

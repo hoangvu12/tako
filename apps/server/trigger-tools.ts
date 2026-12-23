@@ -55,7 +55,7 @@ function agentSchedule(schedule: Routine["schedule"]) {
   return { type: "weekly" as const, time: schedule.time, weekdays: schedule.weekdays.map((day) => WEEKDAY_NAMES[day]) };
 }
 
-export function agentRoutine(routine: Routine, latestRun?: RoutineRun, tidy?: string | null, whole = false) {
+export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?: string | null, whole = false) {
   return {
     id: routine.id,
     kind: "schedule" as const,
@@ -78,7 +78,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun, tidy?: st
     ...(routine.checkTrouble ? { checkProblem: redactSecretsInText(routine.checkTrouble) } : {}),
     ...(routine.strip?.length ? { lastOutcomes: routine.strip.map((entry) => `${new Date(entry.at).toISOString()} ${entry.outcome}`) } : {}),
     ...(routine.chain ? { chain: routine.chain } : {}),
-    ...(tidy ? { tidy } : {}),
+    ...(concern ? { concern } : {}),
     latestRun: latestRun ? agentRun(latestRun) : null,
   };
 }
@@ -99,13 +99,10 @@ export function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun, wh
   };
 }
 
-/** Runs failed in a row after which a routine is worth a word to the person. */
 export const FAILING_STREAK = 3;
 const UNDER_WAY: ReadonlySet<string> = new Set(["queued", "running", "waiting"]);
 
-/** What looks wrong with one of a bot's routines, for the bot to tell the person, or null: it keeps failing, it has
- * nothing left to run, or another of its routines reads as the same job (said on the newer of the two). */
-export function tidyReason(routine: Routine, latestRun: RoutineRun | undefined, siblings: readonly Routine[]): string | null {
+export function concernAbout(routine: Routine, latestRun: RoutineRun | undefined, siblings: readonly Routine[]): string | null {
   const streak = routine.failureStreak ?? 0;
   if (streak >= FAILING_STREAK) {
     const cause = latestRun?.error ? ` (${redactSecretsInText(latestRun.error).slice(0, 160)})` : "";
@@ -158,13 +155,13 @@ export function listTriggers(input: {
     const webhook = webhooks.find((candidate) => candidate.id === input.triggerId);
     if (!routine && !webhook) return { ...header, error: "No trigger with that id belongs to this bot. Call trigger_info without trigger_id to see its ids." };
     const fires = input.runs.filter((run) => ownerOf(run) === input.triggerId).slice(0, FIRES_SHOWN).map(agentRun);
-    const shown = routine ? withAddress(agentRoutine(routine, latest.get(routine.id), tidyReason(routine, latest.get(routine.id), routines), true), linked, routine.id) : agentWebhook(webhook!, latest.get(webhook!.id), true);
+    const shown = routine ? withAddress(agentRoutine(routine, latest.get(routine.id), concernAbout(routine, latest.get(routine.id), routines), true), linked, routine.id) : agentWebhook(webhook!, latest.get(webhook!.id), true);
     return { ...header, trigger: { ...shown, recentFires: fires } };
   }
   return {
     ...header,
     triggers: [
-      ...routines.map((routine) => withAddress(agentRoutine(routine, latest.get(routine.id), tidyReason(routine, latest.get(routine.id), routines)), linked, routine.id)),
+      ...routines.map((routine) => withAddress(agentRoutine(routine, latest.get(routine.id), concernAbout(routine, latest.get(routine.id), routines)), linked, routine.id)),
       ...webhooks.map((webhook) => agentWebhook(webhook, latest.get(webhook.id))),
     ].slice(0, 100),
   };

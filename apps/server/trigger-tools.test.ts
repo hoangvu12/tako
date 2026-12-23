@@ -162,7 +162,7 @@ describe("a routine's proof of life", () => {
   });
 });
 
-describe("tidyReason", () => {
+describe("what the list says looks wrong", () => {
   const failed = (id: string, routineId: string, error: string): RoutineRun => ({ ...run(id, routineId, "bot-a"), status: "failed", error, output: undefined });
 
   it("names a routine that keeps failing with its last error, one with nothing left to run, and the newer of two that do one job", () => {
@@ -172,12 +172,12 @@ describe("tidyReason", () => {
     const newer = { ...routine("h2", "bot-a", "Every morning send me the top story from https://news.ycombinator.com."), name: "HN top story", createdAt: now + 1 };
     const other = { ...routine("i", "bot-a", "Remind me to send this week's invoices."), name: "Weekly invoices" };
     const listed = listTriggers({ botId: "bot-a", routines: [broken, spent, older, newer, other], webhooks: [], runs: [failed("f1", "x", "X API returned 401: token expired")], timeZone: "UTC", now });
-    const tidy = Object.fromEntries(listed.triggers!.map((one) => [one.id, (one as { tidy?: string }).tidy]));
-    expect(tidy.x).toBe("failed its last 5 runs (X API returned 401: token expired)");
-    expect(tidy.s).toBe("nothing left to run");
-    expect(tidy.h2).toContain('looks like the same job as "Hacker News top story" (trigger_id h1)');
-    expect(tidy.h1).toBeUndefined();
-    expect(tidy.i).toBeUndefined();
+    const concern = Object.fromEntries(listed.triggers!.map((one) => [one.id, (one as { concern?: string }).concern]));
+    expect(concern.x).toBe("failed its last 5 runs (X API returned 401: token expired)");
+    expect(concern.s).toBe("nothing left to run");
+    expect(concern.h2).toContain('looks like the same job as "Hacker News top story" (trigger_id h1)');
+    expect(concern.h1).toBeUndefined();
+    expect(concern.i).toBeUndefined();
   });
 
   it("leaves alone a paused routine, a one-time routine under way and a series of one-time posts still to run", () => {
@@ -186,6 +186,6 @@ describe("tidyReason", () => {
     const post = (id: string, at: number) => ({ ...routine(id, "bot-a", `Post tweet ${id} of the trickle on X.`), name: `Cooked video tweet, trickle run ${id}`, schedule: { type: "once" as const, at }, nextRunAt: at });
     const listed = listTriggers({ botId: "bot-a", routines: [paused, running, post("3", now + 3_600_000), post("4", now + 7_200_000)], webhooks: [],
       runs: [{ ...run("u", "r", "bot-a"), status: "running" }], timeZone: "UTC", now });
-    expect(listed.triggers!.filter((one) => "tidy" in one)).toEqual([]);
+    expect(listed.triggers!.filter((one) => "concern" in one)).toEqual([]);
   });
 });

@@ -1,5 +1,3 @@
-// A bot's automations through the real trigger tools on a scripted engine: a trickle of posts ends as one routine, a
-// change request changes the routine it has, reading the list changes nothing, and a cleanup they ask for deletes at once.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -65,7 +63,6 @@ it("keeps one job to one automation, and deletes a doubled one only when asked, 
     expect(moved).toHaveLength(1);
     expect(moved[0]).toMatchObject({ id: morning.id, schedule: { type: "daily", time: "10:00" } });
 
-    // the listing names the duplicates and changes nothing; a cleanup they ask for removes them at once, with no card to answer
     const hn = (await cli("new-bot", "--name", "Hacker")).bot;
     const seeded = [];
     for (const [name, prompt, time] of [["Hacker News top story", "Read https://news.ycombinator.com and send me the top story.", "08:00"],

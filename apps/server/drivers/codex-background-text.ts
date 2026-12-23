@@ -1,8 +1,3 @@
-// One tool-free `codex exec` call for background steps (memory upkeep): a fresh process,
-// no session saved, never a chat's thread. Isolation is all argv: `--ignore-user-config` (no MCP
-// servers, plugins, notify or profiles; still signed in from CODEX_HOME), tools off, a read-only
-// sandbox, an empty temp folder, `--ephemeral`, the prompt on stdin. Any item besides text or
-// reasoning ends the call.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -85,6 +80,7 @@ export function codexBackgroundArgs(input: CodexBackgroundArgsInput): string[] {
     "--json",
     "--ephemeral",
     "--skip-git-repo-check",
+    // Codex skips $CODEX_HOME/config.toml (MCP servers, plugins, notify, profiles) but still signs in from CODEX_HOME.
     "--ignore-user-config",
     "--sandbox", "read-only",
     "--cd", input.cwd,

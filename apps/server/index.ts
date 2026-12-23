@@ -901,7 +901,7 @@ function memoryTurn(bot: Pick<BotRecord, "id" | "name">, threadId: string): Memo
 
 function memoryParts(bot: BotRecord, threadId: string, shape: { tools: boolean }): { about: string; core: string } {
   const turn = memoryTurn(bot, threadId);
-  const core = bot.memoryEnabled === false ? "" : memoryProjection(turn, { tools: shape.tools, forOutsider: botApiThread(threadId), ...(turn.readOnlyBecause ? { readOnlyBecause: turn.readOnlyBecause } : {}) });
+  const core = bot.memoryEnabled === false ? "" : memoryProjection(turn, { tools: shape.tools, omitSharedProfile: botApiThread(threadId), ...(turn.readOnlyBecause ? { readOnlyBecause: turn.readOnlyBecause } : {}) });
   return {
     about: userProfileSystemPrompt(cfg.profile),
     core: remoteThreads.personas.of(threadId)?.memory ?? core,

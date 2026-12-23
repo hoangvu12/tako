@@ -155,8 +155,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   /** The headers and events a pending run was handed, while this process holds them: the state keeps only their ids. */
   const handed = new Map<string, { mail: EmailHeader[]; prep: Array<{ key: string; event: CalendarEvent }> }>();
 
-  /** What a test run was handed: never kept, so its items stay new to the next real check. */
-  const trials = new Map<string, Pending>();
+  const unsavedTestRuns = new Map<string, Pending>();
 
   const save = (): void => {
     try {
@@ -174,12 +173,12 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     return null;
   };
 
-  const pendingOf = (key: string): Pending | undefined => ownerOf(key)?.[1] ?? trials.get(key);
+  const pendingOf = (key: string): Pending | undefined => ownerOf(key)?.[1] ?? unsavedTestRuns.get(key);
 
   function release(key: string): void {
     const owner = ownerOf(key);
     handed.delete(key);
-    trials.delete(key);
+    unsavedTestRuns.delete(key);
     if (!owner) return;
     const entry = of(owner[0]);
     for (const meeting of owner[1].prep) if (entry.meetings?.[meeting]) delete entry.meetings[meeting]!.prepStartedAt;
@@ -347,7 +346,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     const work = brief ? items.mail.length + items.prep.length : items.mail.length + items.prep.length + items.runs.length;
     if (work > 0) {
       const key = `chk-${randomUUID()}`;
-      if (context.dryRun) trials.set(key, { at, ...pending });
+      if (context.dryRun) unsavedTestRuns.set(key, { at, ...pending });
       else entry.pending = { ...entry.pending, [key]: { at, ...pending } };
       handed.set(key, { mail: items.mail, prep: items.prep.map(({ key: meeting, event }) => ({ key: meeting, event })) });
       run = {
@@ -373,7 +372,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   function settled(run: RoutineRun): void {
     const key = run.checkKey;
     if (!key) return;
-    if (trials.has(key) || run.status !== "completed") release(key);
+    if (unsavedTestRuns.has(key) || run.status !== "completed") release(key);
     else if (run.deliver !== "brief") commit(key);
   }
 

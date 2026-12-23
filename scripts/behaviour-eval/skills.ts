@@ -1,6 +1,3 @@
-// Skills eval: does a bot save a skill only for a recurring, non-obvious method, and nothing else? Each scenario runs in a
-// fresh sandbox (../memory-eval/sandbox.ts) whose one engine talks to the gateway through the proxy. Scored by plain
-// checks on the bot's skills and tool calls; no judge.
 //   node --experimental-strip-types scripts/behaviour-eval/skills.ts [--repo <checkout>] [--model gpt-6.2-sol] [--repeat 3] [--parallel 3] [--only id,id] [--label run]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

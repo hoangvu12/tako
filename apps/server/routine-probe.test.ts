@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { createRoutineProbes, feedItems, pagePrice, withProbes } from "./routine-probe.ts";
+import { createRoutineProbes, feedItems, pagePrice, withProbes, STUCK_AFTER } from "./routine-probe.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { PublicPage } from "./wait-probes.ts";
 
@@ -95,6 +95,7 @@ describe("probe checks", () => {
     const test = { manual: true, dryRun: true } as const;
     await h.probes.check(r, { manual: false });
     h.set({ ok: false, refused: false, error: "The page answered 500." });
+    for (let n = 1; n < STUCK_AFTER; n++) await h.probes.check(r, { manual: false });
     for (let n = 0; n < 4; n++) await h.probes.check(r, test);
     expect(h.failed).toEqual([]);
     h.set(page("<p>hello world</p>"));

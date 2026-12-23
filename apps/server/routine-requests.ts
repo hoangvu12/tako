@@ -17,7 +17,7 @@ import {
 } from "./routine-request-schemas.ts";
 import { runsOnce } from "../../packages/shared/limit-reset.ts";
 import { asSchedule, inputFromDefinition } from "./routine-request-input.ts";
-import { asAdded, closeSuggestion, repeatedSuggestion } from "./routine-suggestion.ts";
+import { withDefaultWindow, closeSuggestion, suggestionRefusal } from "./routine-suggestion.ts";
 import { limitResetOccurrence } from "./routine-schedules.ts";
 import {
   intervalHasRestrictions,
@@ -128,7 +128,6 @@ export interface ProposeRoutineRequestArgs {
   /** Untrusted model output; normalized by routineProposalSchema in propose(). */
   proposal: unknown;
   from?: { botId: string; name: string; color: string };
-  /** A create the person didn't ask for: the card offers it and nothing runs until they add it. */
   suggested?: true;
   /** Caller/turn lease, checked synchronously right before the durable card append. */
   canCommit?: () => boolean;
@@ -919,7 +918,6 @@ export class RoutineRequestService {
     this.engines = options.engines;
   }
 
-  /** Writes the card without applying it: a script check, or a routine the bot suggests. */
   async propose(args: ProposeRoutineRequestArgs): Promise<RoutineProposalResult> {
     return this.prepare(args);
   }
@@ -943,9 +941,9 @@ export class RoutineRequestService {
     }
     const operation = normalizedOperation(this.routines, botId, threadId, parsedProposal.data, at, this.engines);
     if (args.suggested && operation.action === "create") {
-      const repeated = repeatedSuggestion(operation.routine, this.routines.listRoutines().filter((routine) => routine.botId === botId), this.store.messagesFor(threadId));
-      if (repeated) throw new RoutineRequestError(repeated, 409);
-      operation.routine = asAdded(operation.routine, botId, at);
+      const refusal = suggestionRefusal(operation.routine, this.routines.listRoutines().filter((routine) => routine.botId === botId), this.store.messagesFor(threadId));
+      if (refusal) throw new RoutineRequestError(refusal, 409);
+      operation.routine = withDefaultWindow(operation.routine, botId, at);
     }
     if (operation.forBot && this.validateTarget) {
       const refusal = this.validateTarget(botId, operation.forBot, threadId);

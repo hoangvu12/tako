@@ -1,8 +1,3 @@
-// Routines eval: asked for something on a schedule, does a bot make exactly one automation, change the one it has
-// instead of adding another, clean up when asked to and delete nothing when not, and never say it set something up
-// without the call? Each scenario runs in a fresh sandbox (../memory-eval/sandbox.ts) whose one engine talks to the
-// gateway through the recording proxy, so the bot gets the real system prompt and tool catalog. Scored by plain checks
-// on the bot's automations, waits and tool calls before and after; no judge.
 //   node --experimental-strip-types scripts/behaviour-eval/routines.ts [--repo <checkout>] [--models gpt-6.2-sol,claude-sonnet-5-5] [--repeat 2] [--parallel 4] [--only id,id] [--label run]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

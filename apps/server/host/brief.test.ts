@@ -253,6 +253,17 @@ describe("the brief", () => {
     expect(s.rows().length).toBe(before);
   });
 
+  it("a test run's answer posts nothing, fails nothing and gives nothing up", async () => {
+    const s = setup();
+    await s.brief.active("desktop", "UTC");
+    const before = s.rows();
+    s.items.set("chk-1", { mail: [ada], prep: [] });
+    const answer = '{"important": [{"id": "m1", "why": "Ada needs the numbers by Friday.", "needsReply": true}], "prep": []}';
+    await s.brief.consume({ ...s.watchRun("chk-1", answer), dryRun: true }, "turn-1");
+    expect([s.failed, s.kept, s.notified]).toEqual([[], [], []]);
+    expect(s.rows()).toEqual(before);
+  });
+
   it("Dismiss on today's card from before the brief was a message is still the owner's and starts no turn", async () => {
     const s = setup();
     await s.brief.active("desktop", "UTC");

@@ -1091,7 +1091,7 @@ describe("RoutineRequestService", () => {
       expect(service.resolve({ ...answer, behavior: "allow" })).toMatchObject({ state: "applied" });
       const [added] = routines.listRoutines();
       expect(added).toMatchObject({ name: shown.name, prompt: shown.instructions, enabled: true, schedule: shown.schedule });
-      expect(added!.schedule).toMatchObject({ window: { start: "07:00", end: "23:00" } });
+      expect(shown.schedule).toMatchObject({ window: { start: "07:00", end: "23:00" } });
       expect(service.undo(answer)).toMatchObject({ state: "undone" });
       expect(routines.listRoutines()).toEqual([]);
     });

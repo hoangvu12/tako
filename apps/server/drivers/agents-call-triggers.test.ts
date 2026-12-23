@@ -282,7 +282,7 @@ describe("an automation that is the bot's own idea", () => {
 describe("what looks wrong with a bot's automations", () => {
   const triggers = [
     { id: "t-1", name: "Send invoices", kind: "schedule" },
-    { id: "r-9", name: "Dentist call", kind: "schedule", tidy: "nothing left to run" },
+    { id: "r-9", name: "Dentist call", kind: "schedule", concern: "nothing left to run" },
   ];
 
   it("is named after a create, for the bot to tell the person and ask", async () => {

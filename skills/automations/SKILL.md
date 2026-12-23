@@ -69,5 +69,5 @@ posted. When the gap depends on what a run finds, make one `once` schedule whose
   app calls by link stays on.
 - Pause a watch whose goal is met or whose deadline has passed, and one that keeps failing on the same sign-in. Say so
   in one line, with the reason.
-- Anything else that looks old, broken or doubled (its `tidy` field says what) is theirs to decide: say what you see and
+- Anything else that looks old, broken or doubled (its `concern` field says what) is theirs to decide: say what you see and
   ask. Reading the list is never a reason to change or delete one.

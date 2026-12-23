@@ -504,7 +504,7 @@ async function listTriggers(args: Json, forBotId: string | undefined, context: T
   if (r.trigger) return { text: `Trigger (${clock}):\n${JSON.stringify(r.trigger, null, 2)}` };
   const triggers = Array.isArray(r.triggers) ? r.triggers : [];
   if (!triggers.length) return { text: `This bot has no triggers. Current time: ${now}. Timezone: ${timeZone}.${others}` };
-  return { text: `This bot's triggers (${clock}):\n${JSON.stringify(triggers, null, 2)}${tidyText(triggers)}${others}` };
+  return { text: `This bot's triggers (${clock}):\n${JSON.stringify(triggers, null, 2)}${concernsText(triggers)}${others}` };
 }
 
 function unreachableText(r: Json): string {
@@ -513,20 +513,18 @@ function unreachableText(r: Json): string {
   return (lines.length ? `\n\nunreachable, so its bots' automations are not listed:\n${lines.join("\n")}` : "") + (typeof r.incomplete === "string" ? `\n\nincomplete: ${r.incomplete}` : "");
 }
 
-/** What looks wrong with the bot's automations, for it to tell the person: reading a list changes nothing. */
-function tidyText(triggers: readonly unknown[]): string {
-  const due = triggers.filter((one): one is Json => jsonRecord(one) && typeof one.tidy === "string");
+function concernsText(triggers: readonly unknown[]): string {
+  const due = triggers.filter((one): one is Json => jsonRecord(one) && typeof one.concern === "string");
   if (!due.length) return "";
-  const list = due.slice(0, 8).map((one) => `"${String(one.name)}" (trigger_id ${String(one.id)}): ${String(one.tidy)}`).join("; ");
+  const list = due.slice(0, 8).map((one) => `"${String(one.name)}" (trigger_id ${String(one.id)}): ${String(one.concern)}`).join("; ");
   return `\n\nWorth a look: ${list}. Change and delete nothing because of this list: tell the person what you see in one line and ask what they want.`;
 }
 
-/** After a create, what of the bot's automations looks wrong, the new one included when it repeats an older one. */
-async function tidyAfterCreate(result: ToolCallResult, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
+async function withConcerns(result: ToolCallResult, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
   if (result.isError) return result;
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId, ...(forBotId ? { forBotId } : {}) });
   const listed = await context.client.api(`${LIST_ROUTE}?${query.toString()}`).catch(() => null);
-  const extra = listed && Array.isArray(listed.triggers) ? tidyText(listed.triggers) : "";
+  const extra = listed && Array.isArray(listed.triggers) ? concernsText(listed.triggers) : "";
   return extra ? { ...result, text: result.text + extra } : result;
 }
 
@@ -579,7 +577,7 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
     const { eventTypes: _unused, ...asked } = fields;
     const routine = typeof asked.continuity === "boolean" ? asked : { ...asked, continuity: true };
     const made = await request({ action: "create", kind: "schedule", routine, ...suggest, ...(forBotId ? { forBotId } : {}) }, context, `Created ${label}`);
-    return args.suggest === true ? made : tidyAfterCreate(withRepeatHint(made, fields), forBotId, context);
+    return args.suggest === true ? made : withConcerns(withRepeatHint(made, fields), forBotId, context);
   }
   const misplaced = SCHEDULE_ONLY.find((key) => args[key] !== undefined && args[key] !== null);
   if (misplaced) return { text: `A webhook trigger fires when its link is called, so it takes no ${misplaced}.`, isError: true };
