@@ -21,6 +21,10 @@ export const instanceSettingsSchema = z.object({
   chosen: z.boolean().optional(),
   /** null goes back to the server's default wait. */
   replyWaitMinutes: z.number().int().min(1).max(60).nullable().optional(),
+  /** A new key for a server or provider the person added; it is saved only once its provider took it. */
+  key: z.string().trim().regex(/^(?!https?:\/\/)\S{1,4096}$/i).optional(),
+  /** Save `key` although that check did not pass. */
+  saveKeyAnyway: z.literal(true).optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "No settings supplied");
 
 function rawConfig(entry: InstanceConfig): Record<string, unknown> {

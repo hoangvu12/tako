@@ -103,6 +103,22 @@ describe("a refusal a setting fixes", () => {
   });
 });
 
+describe("Update key", () => {
+  it("opens Models for a server the person added, where its key is, and API keys for the others", async () => {
+    const opened = async (patch: Partial<InstanceInfo>) => {
+      const claude = fixture.instances[0]!;
+      fixture.instances[0] = { ...claude, access: "api", ...patch };
+      fixture.dispatch.mockClear();
+      const [update] = await show(failed("The provider rejected this key.", { reason: "key_rejected" }), vi.fn());
+      await act(async () => update!.click());
+      fixture.instances[0] = claude;
+      return fixture.dispatch.mock.calls.map(([action]) => action.section);
+    };
+    expect(await opened({ connectionKey: "saved" })).toEqual(["engines"]);
+    expect(await opened({})).toEqual(["connections"]);
+  });
+});
+
 describe("the card says what really stopped the reply", () => {
   const text = () => document.querySelector("[data-chat-error]")?.textContent ?? "";
 

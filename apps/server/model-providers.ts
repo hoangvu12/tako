@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
-  MODEL_PROVIDERS, modelProvider, providerBaseUrl, requiredFields,
+  MODEL_PROVIDERS, NO_KEY, modelProvider, providerBaseUrl, requiredFields,
   type ModelProviderDef, type ProviderFieldId,
 } from "../../packages/shared/model-providers.ts";
 import type { SearchGroup, SearchModel } from "../../packages/shared/model-search.ts";
@@ -176,8 +176,6 @@ export interface ConnectInput {
 }
 
 /** What a placeholder key says to a local server that takes none. */
-const NO_KEY = "local";
-
 /** The instance a connection becomes, saved on the server that handles the request. */
 export function buildConnection(def: ModelProviderDef, input: ConnectInput): { instanceId: string; entry: InstanceConfig } | { error: string } {
   const missing = requiredFields(def).find((field) => !input.fields?.[field.id]?.trim());

@@ -1,5 +1,5 @@
 // Security: secrets are write-only; GET /api/config returns configured flags and, for admins, the last four characters.
-import { api, type ConfigStatus } from "@/state/store";
+import { api, type ConfigStatus, type InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
 import { keyEntry, type KeyId, type KeyTarget, type TestableProvider } from "./key-catalog";
@@ -58,4 +58,10 @@ export async function checkKey(provider: TestableProvider, draft?: { key: string
     ? answer.freeTier === true ? `${t("keys.testAuthenticated")}\n${t("keys.testFreeTier")}` : t("keys.testAuthenticated")
     : answer.models?.length ? t("keys.testCatalog", { models: answer.models.join(", ") }) : t("keys.testCatalogNoModels");
   return { ok: true, text: `${t("keys.testSaved")} ${outcome}`, answer };
+}
+
+/** Saves a new key for a server or provider the person added, once its provider took it; `anyway` skips that check. */
+export function changeConnectionKey(instanceId: string, key: string, anyway: boolean): Promise<{ instances: InstanceInfo[]; keyCheck?: KeyCheckAnswer }> {
+  return sendSealed("instance.key", [instanceId], { key }, (sealed) =>
+    api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ sealed, ...(anyway ? { saveKeyAnyway: true } : {}) }) }));
 }

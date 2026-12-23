@@ -540,7 +540,7 @@ import { createInstanceRoutes } from "./routes/instances.ts";
 import { deviceEngineRoutes, engineListRoutes, enginesOn } from "./device-engines.ts";
 import { createModelProviderRoutes, savedKeyNamed } from "./routes/model-providers.ts"; import { createInternalAiKeyRoutes } from "./routes/internal-ai-keys.ts";
 import { ModelCatalogStore } from "./model-catalog/catalog.ts";
-import { placeFromEnv } from "../../packages/shared/model-providers.ts";
+import { placeFromEnv } from "../../packages/shared/model-providers.ts"; import { withAddedConnections } from "./connection-key.ts";
 import { createMcpConfig } from "./host/mcp-config.ts";
 import { createMcpServerRoutes } from "./routes/mcp-servers.ts";
 import { createSetupImportRoutes } from "./routes/setup-import.ts";
@@ -10017,7 +10017,7 @@ const configRoutes = createConfigRoutes({
 });
 ROUTES.push(configRoutes);
 ROUTES.push(createInstanceRoutes({
-  store, cfg, registry, sessions, providerAuthSessions,
+  store, cfg, registry, sessions, providerAuthSessions, sealer,
   providerConfigBusy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } },
   providerInstancesChanging, describeInstances, persistProviderInstance, configStatus, broadcast, testCliBinary,
   cliProbeEnvironment, threadBusy, botForThread, checkInstance: testedAi.check,
@@ -10025,7 +10025,7 @@ ROUTES.push(createInstanceRoutes({
   chooseProvider: (instanceId) => { const instances = withProviderChosen(cfg, instanceId); if (instances) { saveConfig({ instances }, { replaceInstances: true }); cfg.instances = instances; } },
 }));
 const modelProviderRoutes = createModelProviderRoutes({
-  catalog: modelCatalog, place: placeFromEnv(process.env), describeInstances, instances: () => persistableInstanceConfigs(cfg),
+  catalog: modelCatalog, place: placeFromEnv(process.env), describeInstances: async () => withAddedConnections(await describeInstances(), cfg.instances ?? {}), instances: () => persistableInstanceConfigs(cfg),
   persistProviderInstance, busy: { get: () => providerConfigBusy, set: (busy) => { providerConfigBusy = busy; } }, sealer,
 }); ROUTES.push(modelProviderRoutes);
 const connectorSync = createConnectorSync({ dataDir: DATA_DIR, config: () => cfg, mcpConfig, mcpOAuth,
