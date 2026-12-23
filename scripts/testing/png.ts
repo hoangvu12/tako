@@ -88,7 +88,6 @@ export function zoomedCrop(file: Buffer, crop: { x: number; y: number; width: nu
 
 const COLOUR_SLACK = 32;
 
-/** The share of `one`'s pixels whose colour isn't in `other` there or right beside it. One pixel more or less at the right and bottom is no difference. */
 export function shareOfMisplacedPixels(one: DecodedPng, other: DecodedPng): number {
   if (Math.abs(other.width - one.width) > 1 || Math.abs(other.height - one.height) > 1) return 1;
   const width = Math.min(one.width, other.width), height = Math.min(one.height, other.height);

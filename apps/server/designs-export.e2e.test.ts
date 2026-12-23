@@ -143,9 +143,9 @@ it("gives the person one Screen as an SVG, and says what in it is a picture", as
   const { design } = await drawn(bot, "Rings", `for (const name of ["Ring", "Plain"]) Insert("canvas", { type: "frame", name, width: 80, height: 80, background: name === "Ring" ? "conic-gradient(#e4572e, #29335c)" : "#e4572e" });`);
   const { screens } = await api("GET", designPath(bot.id, design.id));
   const ring = await ready(design, { format: "svg", screen: screens[0] });
-  expect(ring.note).toBe("Conic gradients are pictures inside ring.svg, not shapes.");
+  expect(ring.picturesNote).toBe("Conic gradients are pictures inside ring.svg, not shapes.");
   expect(await downloaded(design, ring)).toMatchObject({ name: "ring.svg", type: "image/svg+xml" });
-  expect((await ready(design, { format: "svg", screen: screens[1] })).note).toBeUndefined();
+  expect((await ready(design, { format: "svg", screen: screens[1] })).picturesNote).toBeUndefined();
 }, 60_000);
 
 it("says why an export can't be made", async () => {

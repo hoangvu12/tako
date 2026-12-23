@@ -36,7 +36,6 @@ function isOpaque({ data }: Pixels): boolean {
   return true;
 }
 
-/** Browsers turn a photo as its camera says, other programs that open an SVG don't. */
 const isTurnedByItsCamera = (photo: Buffer): boolean => EXIF_ORIENTATION.some((entry) => {
   const at = photo.subarray(0, EXIF_BYTES).indexOf(entry);
   return at >= 0 && photo[at + entry.length]! > EXIF_UPRIGHT;

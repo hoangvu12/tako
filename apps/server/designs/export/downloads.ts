@@ -40,7 +40,7 @@ export function createDownloads(exporter: Exporter, dir: string) {
       const saved = await saveIn(folder, exporter(design, order), () => !download.cancelled, (done) => { download.shown = { ...download.shown, done }; });
       if (!saved) return forget();
       download.files = await allFilesIn(folder);
-      download.shown = { id, done: of, of, state: "ready", file: download.files.length === 1 ? download.files[0]!.name : `${fileName(design.name, "design")}.zip`, note: picturesNote(saved) };
+      download.shown = { id, done: of, of, state: "ready", file: download.files.length === 1 ? download.files[0]!.name : `${fileName(design.name, "design")}.zip`, picturesNote: picturesNote(saved) };
     } catch (error) {
       download.shown = { ...download.shown, state: "failed", error: (error as Error).message };
     }

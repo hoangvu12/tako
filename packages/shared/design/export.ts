@@ -21,6 +21,6 @@ export interface DesignExportRequest {
 /** An export the person started, while the server has it. */
 export type DesignExport = { id: string; /** Screens. */ done: number; of: number } & (
   | { state: "working" }
-  | { state: "ready"; file: string; /** A sentence for the person about what became a picture in an SVG. */ note?: string }
+  | { state: "ready"; file: string; picturesNote?: string }
   | { state: "failed"; error: string }
 );

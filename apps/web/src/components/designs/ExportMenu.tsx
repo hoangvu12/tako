@@ -72,7 +72,7 @@ export function ExportMenu({ botId, design, choice, onChoice, shown, open, motio
           <Segmented aria-label={t("design.export.size")} value={String(choice.scale)} options={SCALES} onChange={(scale) => onChoice({ ...choice, scale: Number(scale) as DesignExportScale })} />
         </div>
       </div>
-      <Reveal>{shown?.state === "saved" && shown.note && <p className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-ink-secondary">{shown.note}</p>}</Reveal>
+      <Reveal>{shown?.state === "saved" && shown.picturesNote && <p className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-ink-secondary">{shown.picturesNote}</p>}</Reveal>
       <Reveal>{hasFailed && <p role="alert" className="m-0 break-words px-2 pt-1.5 text-[13px] leading-[18px] text-danger">{shown.error}</p>}</Reveal>
       <div className="mt-1.5 flex items-center gap-2 px-2 pb-1">
         <span role="status" className="min-w-0 flex-1 truncate text-[13px] leading-[18px] tabular-nums text-ink-secondary">
