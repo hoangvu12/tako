@@ -233,7 +233,7 @@ export function LoginsSettings() {
     <>
       <section data-settings-block="logins" aria-label={t("settings.section.logins")} className="flex scroll-mt-4 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div role="tablist" aria-label={t("settings.section.logins")} className="flex items-center gap-1">
+          <div role="tablist" aria-label={t("settings.section.logins")} className="flex flex-wrap items-center gap-1">
             {tabs.map((entry) => (
               <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} data-vault-tab={entry.id} onClick={() => setTab(entry.id)}
                 className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] leading-[18px] text-ink-secondary hover:text-ink aria-selected:bg-ink/[0.06] aria-selected:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus">
