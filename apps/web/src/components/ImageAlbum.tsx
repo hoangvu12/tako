@@ -24,7 +24,7 @@ export function ImageAlbum({ names, className, tile }: {
   const more = count - shown;
   const single = count === 1;
   return (
-    <div className={cn(!single && "grid w-[390px] max-w-full grid-cols-2 gap-1.5", className)}>
+    <div className={cn("max-w-full", !single && "grid w-[390px] grid-cols-2 gap-1.5", className)}>
       {[
         ...names.slice(0, shown).map((name, index) => {
           const folds = more > 0 && index === SHOWN - 1;
