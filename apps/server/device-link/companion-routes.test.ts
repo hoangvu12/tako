@@ -44,6 +44,7 @@ describe("what the app may do", () => {
     ["PATCH", "/api/bots/bot_123/cards/msg_2"],
     ["POST", "/api/bots/bot_123/respond"],
     ["POST", "/api/bots/bot_123/interrupt"],
+    ["POST", "/api/bots/bot_123/bot-jobs/job_1/stop"],
     ["DELETE", "/api/bots/bot_123/queue/queue_1"],
     ["POST", "/api/bots/bot_123/queue/queue_1/steer"],
     ["POST", "/api/bots/bot_123/read"],
