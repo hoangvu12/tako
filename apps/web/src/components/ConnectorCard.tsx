@@ -106,7 +106,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
 
   if (gone) return null;
 
-  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug });
+  const openApp = () => openConnectApps({ kind: "detail", id: connector.slug, forBot: connector.status !== "connected" });
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 

@@ -4574,6 +4574,7 @@
   "connectApps.homeOffline.short": "Home이 오프라인이에요",
   "connectApps.needsNothing": "{name}은(는) 로그인이 필요 없어요. 봇이 바로 사용할 수 있어요.",
   "connectApps.key.onComputer": "컴퓨터에서 {name}을(를) 연결하세요. 그러면 봇이 여기서도 사용할 수 있어요.",
+  "tokenApps.gmail.work": "직장 및 학교 계정은 앱 비밀번호를 만들 수 없어요. 대신 Google로 로그인하세요.",
   "connectApps.signIn.blocked": "로그인 페이지가 차단됐어요. 다시 여세요.",
   "connectApps.signIn.expired": "로그인 시간이 끝났어요. 다시 시도하세요.",
   "connectApps.signIn.finish": "열린 페이지에서 {name} 로그인을 마치세요.",

@@ -38,6 +38,7 @@ export function AppsPage({ bot, derived }: PageContext) {
   const { dispatch } = useStore();
   const apps = useBotApps(bot);
   const { patch, canUseConnectedApps } = derived;
+  const connected = apps.apps.filter((app) => !app.included);
 
   const toggle = (app: BotApp) => {
     const next = appSwitchPatch(bot, apps.connectedSlugs, app.slug, app.scope === null);
@@ -50,14 +51,14 @@ export function AppsPage({ bot, derived }: PageContext) {
       : apps.phase === "unknown"
         ? t("botSettings.simple.appsUnknown")
         : null;
-  const none = canUseConnectedApps && apps.phase !== "loading" && apps.phase !== "unknown" && apps.apps.length === 0;
+  const none = canUseConnectedApps && apps.phase !== "loading" && apps.phase !== "unknown" && connected.length === 0;
 
   return (
     <>
       <Card>
         {note && <NoteRow>{note}</NoteRow>}
         {none && <ArtState data-art-state="apps" art="plug" title={t("empty.apps.title")} className="py-6">{t("empty.apps.hint", { name: bot.name })}</ArtState>}
-        {canUseConnectedApps && apps.apps.map((app) => (
+        {canUseConnectedApps && connected.map((app) => (
           <div key={app.slug} data-simple-app={app.slug} className={rowCls}>
             <ServiceIcon key={`${app.card.logo}:${app.card.domain}`} card={app.card} className="size-7 shrink-0" />
             <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{app.label}</div>

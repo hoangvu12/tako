@@ -27,8 +27,8 @@ import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
-import { remoteParent, remoteScope, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
-import { appsOf, botApps, createPersonas, hostedBot, NO_APPS, type BotApps, type HostedBot, type PersonasDeps } from "./persona.ts";
+import { remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
+import { appsOf, botApps, botLimits, createPersonas, hostedBot, remoteScope, UNKNOWN_LIMITS, type BotLimits, type HostedBot, type PersonasDeps } from "./persona.ts";
 import { createThreadMessages } from "./thread-messages.ts";
 import { createWorkerThreads, notYoursToMessage, type WorkerThreadsDeps } from "./worker-threads.ts";
 import type { OpenedLines } from "../host/opened-lines.ts";
@@ -70,7 +70,7 @@ const hostedSchema = z.object({
   task: taskSchema.optional(),
 });
 
-const keptSchema = z.object({ threadId: z.string(), bot: hostedBot, task: taskSchema.optional() });
+const keptSchema = z.object({ threadId: z.string(), bot: hostedBot, limits: botLimits.optional(), task: taskSchema.optional() });
 
 const savedSchema = z.object({ started: z.array(startedSchema).default([]), hosted: z.array(hostedSchema).default([]), kept: z.array(keptSchema).default([]) });
 
@@ -96,6 +96,7 @@ export interface RemoteThreadsDeps {
   link: DeviceLink;
   store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "patchTask" | "taskByThread" | "activePath" | "appendMessage" | "onChange" | "tasks">;
   movedOut: PersonasDeps["movedOut"];
+  ownerNow: PersonasDeps["ownerNow"];
   skills: PersonasDeps["skills"];
   mcp: PersonasDeps["mcp"];
   indexedTitle(threadId: string): string | undefined;
@@ -153,8 +154,6 @@ export function lastOutcome(path: readonly Message[], deliveredThrough?: string)
   if (delivered > sent) return null;
   return { messageId: last.id, ...(failure ? { ok: false, result: failure } : endedWithoutReply(after)) };
 }
-
-const ENGINE_TOOLS_ONLY = { allow: ["native:*"] };
 
 const ifGone = (error: unknown): JobFile[] => {
   if (error instanceof DeviceLinkError && error.status === 410) return [];
@@ -231,22 +230,19 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   }
 
   const deviceName = (id: string) => link.devices().find((device) => device.id === id)?.name ?? id;
-  const personas = createPersonas(deps, (threadId) => hosted.get(threadId));
+  const keptHere = (threadId: string) => saved.kept.find((record) => record.threadId === threadId && !store.ownBot(record.bot.botId));
+  const personas = createPersonas(deps, (threadId) => {
+    const record = hosted.get(threadId), kept = record ? undefined : keptHere(threadId);
+    if (record) return { ...record, learn: (limits) => { Object.assign(record, limits); save(); } };
+    return kept && { bot: kept.bot, kept: true, learn: (limits) => { kept.limits = { ...UNKNOWN_LIMITS, ...limits }; save(); } };
+  });
   rmSync(join(deps.dataDir, "remote-personas.json"), { force: true });
   const slotOwner = (threadId?: string) => threadId ? hosted.get(threadId)?.parent.botId : undefined;
-  function startedElsewhere(bot: BotRecord, threadId: string): HostedRemoteThread | undefined {
-    const openedIn = store.taskByThread(bot.id, threadId)?.openedBy?.threadId;
-    return hosted.get(threadId) ?? (openedIn ? startedElsewhere(bot, openedIn) : undefined);
-  }
-  function appLimits(bot: BotRecord, threadId: string): BotApps {
-    if (store.ownBot(bot.id)) return appsOf(bot);
-    const from = startedElsewhere(bot, threadId);
-    return (from && personas.apps(from.threadId)) ?? NO_APPS;
-  }
-  function toolLimits(bot: BotRecord, threadId: string): BotRecord["toolScope"] {
-    if (store.ownBot(bot.id)) return bot.toolScope;
-    const from = startedElsewhere(bot, threadId);
-    return from ? from.toolScope : ENGINE_TOOLS_ONLY;
+  function limitsOf(bot: BotRecord, threadId: string): BotLimits {
+    if (store.ownBot(bot.id)) return { apps: appsOf(bot), toolScope: bot.toolScope };
+    const record = hosted.get(threadId), openedIn = store.taskByThread(bot.id, threadId)?.openedBy?.threadId;
+    if (record) return { apps: record.apps ?? UNKNOWN_LIMITS.apps, toolScope: record.toolScope };
+    return keptHere(threadId)?.limits ?? (openedIn ? limitsOf(bot, openedIn) : UNKNOWN_LIMITS);
   }
 
   function liveState({ bot: { botId }, threadId }: HostedRemoteThread): "running" | "queued" | "waiting-on-you" | null {
@@ -448,7 +444,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     let opened: z.output<typeof startRemoteThread.output>;
     try {
       const approvalMode = narrowerApprovalMode(approvalModeFor(from), deps.sourceApprovalMode(from.id, fromThreadId));
-      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode, toolScope: toolLimits(from, fromThreadId), apps: appLimits(from, fromThreadId), computerAllowed: from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), worksInBotChat: deps.worksInBotChat(fromThreadId), botId: from.id, ownerDeviceId: hosted.get(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } });
+      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode, ...limitsOf(from, fromThreadId), computerAllowed: from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), worksInBotChat: deps.worksInBotChat(fromThreadId), botId: from.id, ownerDeviceId: hosted.get(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       const text = error.status === 504 ? error.message : `${device.name} refused it: ${error.message}`;
@@ -574,5 +570,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
-  return { internalRoutes, personas, routes, slotOwner, toolLimits, appLimits, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { internalRoutes, personas, routes, slotOwner, limitsOf, hostedFor, hostedDepth, hosts, hostedBots, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }
