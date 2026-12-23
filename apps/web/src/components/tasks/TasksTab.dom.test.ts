@@ -26,6 +26,8 @@ const VENUES = task("nova", "Venue shortlist", "review", { firstLine: "Three ven
 
 let onServer: { tasks: TrackedTaskView[]; missingDevices?: Array<{ id: string; name: string }> };
 let listFails: boolean;
+let holdList: Promise<void> | null;
+let heldReads: number;
 let finishRefused: { status: number; body: object } | null;
 let root: Root;
 let screen: HTMLElement;
@@ -44,6 +46,8 @@ function App() {
 
 beforeEach(() => {
   listFails = false;
+  holdList = null;
+  heldReads = 0;
   finishRefused = null;
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
@@ -54,7 +58,14 @@ beforeEach(() => {
       onServer = { ...onServer, tasks: onServer.tasks.map((one) => (one.botId === finished[1] && one.key === finished[2] ? { ...one, status: "done" as const } : one)) };
       return json({ task: onServer.tasks.find((one) => one.botId === finished[1] && one.key === finished[2])! });
     }
-    if (path.endsWith("/api/tracked-tasks")) return listFails ? json({ error: "busy" }, 503) : json(onServer);
+    if (path.endsWith("/api/tracked-tasks")) {
+      const answer = listFails ? json({ error: "busy" }, 503) : json(onServer);
+      if (holdList) {
+        heldReads++;
+        await holdList;
+      }
+      return answer;
+    }
     return json(path.endsWith("/api/devices") ? { devices: [] } : {});
   });
   screen = document.createElement("div");
@@ -140,6 +151,33 @@ describe("the list of every bot's tasks", () => {
     await press("Mark “Venue shortlist” as done");
     await until(() => shown().some(({ group }) => group === "Closed1"));
     expect(shown()[0]!.jobs).toEqual(["Send the invoiceNeeds your OKRivet"]);
+  });
+
+  it("keeps a task finished when a list asked for before the finish answers after it", async () => {
+    await openTasks({ tasks: [VENUES] });
+    await until(showsJob("Venue shortlist"));
+    let answerList = () => {};
+    holdList = new Promise((resolve) => { answerList = resolve; });
+    publishLiveFrame({ kind: "trackedTasks", botId: "quill" });
+    await until(() => heldReads === 1);
+    await press("Mark “Venue shortlist” as done");
+    await until(() => shown()[0]?.group === "Closed1");
+    holdList = null;
+    listFails = true;
+    answerList();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(shown().map(({ group }) => group)).toEqual(["Closed1"]);
+  });
+
+  it("asks for the OK of a job already up for review while its own helper waits for it, whatever its bot's chat waits for", async () => {
+    await openTasks({ tasks: [
+      task("rivet", "Send the invoice", "review", { workerThreadId: "rivet-job" }),
+      task("rivet", "Sort the receipts", "review", { firstLine: "Sorted by month", originThreadId: "rivet-job" }),
+    ] });
+    await until(showsJob("Send the invoice"));
+    expect(shown()).toEqual([{ group: "For review2", jobs: ["Send the invoiceNeeds your OKRivet", "Sort the receiptsSorted by monthRivet"] }]);
+    expect(button("Mark “Send the invoice” as done")).toBeUndefined();
+    expect(button("Mark “Sort the receipts” as done")).toBeDefined();
   });
 
   it("moves a task that was finished elsewhere to where it belongs without an error, and says why any other finish failed", async () => {
