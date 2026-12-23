@@ -15,8 +15,13 @@ describe("messageReviewOf", () => {
     expect(one("discord/discord_send_message", { channel_id: "99", content: "gg", files: [{}, {}] })).toEqual({ app: "Discord", to: "99", text: "gg", attachments: 2 });
     expect(one("twitter/create-tweet", { text: "Launch day", image_1: { $file: "a.png" } })).toEqual({ app: "X", to: "", text: "Launch day", post: true, attachments: 1 });
     expect(one("linkedin/create_member_post", { text: "Hiring!" })).toEqual({ app: "LinkedIn", to: "", text: "Hiring!", post: true });
-    expect(one("reddit/reddit_send_message", { to: "spez", subject: "Hi", text: "Hello" })).toMatchObject({ to: "u/spez", text: "Hello" });
-    expect(one("twilio/send_sms", { to: "+15550001111", body: "Running late" })).toEqual({ app: "SMS", to: "+15550001111", text: "Running late" });
+    expect(one("reddit/reddit_send_message", { to: "spez", subject: "Hi", text: "Hello" })).toEqual({ app: "Reddit", to: "u/spez", subject: "Hi", text: "Hello" });
+    expect(one("twilio/send_sms", { from: "+15550002222", to: "+15550001111", body: "Running late" })).toEqual({ app: "SMS", from: "+15550002222", to: "+15550001111", text: "Running late" });
+    expect(one("telnyx/send_sms", { from: "+15550002222", to: "+15550001111", text: "Hi" })).toMatchObject({ from: "+15550002222" });
+    expect(one("kudosity/sendSms", { sender: "Shop", recipient: "+15550001111", message: "Hi" })).toMatchObject({ from: "Shop" });
+    expect(one("facebook-pages/create_page_post", { pageId: "1029", message: "Open today" })).toEqual({ app: "Facebook", from: "1029", to: "", text: "Open today", post: true });
+    expect(one("facebook-pages/create_page_photo_post", { pageId: "1029", photoUrl: "https://example.com/a.png", caption: "Open" })).toMatchObject({ from: "1029" });
+    expect(one("microsoft_teams/microsoft_teams_post_channel_message", { teamId: "t", channelId: "c", content: "Done", subject: "Launch" })).toMatchObject({ subject: "Launch", text: "Done" });
   });
 
   it("shows HTML as plain text and marks it fixed", () => {
@@ -28,6 +33,9 @@ describe("messageReviewOf", () => {
 
   it("leaves the generic card for what it cannot show", () => {
     expect(one("slack/slack_post_message", { channel: "x", text: "Hi", blocks: [{ type: "section" }] })).toBeNull();
+    expect(one("slack/slack_post_message", { channel: "x", text: "Hi", threadTs: "1.2", replyBroadcast: true })).toBeNull();
+    expect(one("slack/slack_post_message", { channel: "x", text: "Hi", threadTs: "1.2", replyBroadcast: false })).toMatchObject({ text: "Hi" });
+    expect(one("telegram/telegram_send_message", { chat_id: "x", message: "Hi", message_thread_id: "7" })).toBeNull();
     expect(one("slack/slack_post_message", { channel: "x" })).toBeNull();
     expect(one("slack/slack_post_message", { text: "Hi" })).toBeNull();
     expect(one("linkedin/create_member_post", { text: "Read this", link: "https://example.com" })).toBeNull();

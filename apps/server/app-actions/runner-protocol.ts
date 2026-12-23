@@ -10,6 +10,10 @@ export type RunnerRequest =
   | ({ do: "choices"; field: string; search?: string } & InAction)
   | ({ do: "run"; raw: boolean; files: WireFile[] } & InAction);
 
+export interface OffLimits { closedPorts: number[]; atNetworks: [address: string, prefixLength: number][] }
+
+export type RunnerInput = RunnerRequest & { offLimits: OffLimits[] };
+
 export interface DescribedAction {
   name: string;
   label: string;

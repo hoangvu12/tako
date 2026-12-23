@@ -1,11 +1,13 @@
 import diagnostics from "node:diagnostics_channel";
 import { createRequire } from "node:module";
-import { Socket } from "node:net";
+import { lookup, type LookupAddress } from "node:dns";
+import { BlockList, isIP, Socket, type LookupFunction } from "node:net";
 import { Readable } from "node:stream";
 import tls from "node:tls";
+import { isDeepStrictEqual } from "node:util";
 
 import type { AppRunFailure } from "./contract.ts";
-import type { DescribedAuth, RunnerAnswer, RunnerRequest, WireFile } from "./runner-protocol.ts";
+import type { DescribedAuth, OffLimits, RunnerAnswer, RunnerInput, RunnerRequest, WireFile } from "./runner-protocol.ts";
 
 type Json = Record<string, unknown>;
 type Call = (...args: never[]) => unknown;
@@ -82,15 +84,54 @@ function closeProcess(): void {
   }
 }
 
-const traffic = { tried: false, reached: false, onlyHost: null as string | null, last: null as { status: number; signed: boolean } | null };
+const traffic = { tried: false, reached: false, only: null as { host: string; port: number; tls: boolean } | null, last: null as { status: number; signed: boolean } | null };
 
-function watchTraffic(secrets: string[]): void {
+interface Destination { host?: string; port?: number | string; lookup?: LookupFunction }
+
+/** `connect` takes options, or a port and a host; `net.connect` passes both forms on as one array. */
+function destinationIn(args: unknown[]): Destination {
+  const given = Array.isArray(args[0]) ? args[0] as unknown[] : args;
+  if (isRecord(given[0])) given[0] = { ...given[0] };
+  else if (Number(given[0]) > 0) given[0] = { port: given[0], host: typeof given[1] === "string" ? given.splice(1, 1)[0] : undefined };
+  return isRecord(given[0]) ? given[0] : {};
+}
+
+const family = (address: string) => (isIP(address) === 6 ? "ipv6" : "ipv4");
+
+function keepOff(offLimits: OffLimits[]): (to: Destination) => void {
+  const closed = offLimits.map(({ closedPorts, atNetworks }) => {
+    const addresses = new BlockList();
+    for (const [address, prefixLength] of atNetworks) addresses.addSubnet(address, prefixLength, family(address));
+    return { ports: new Set(closedPorts), addresses };
+  });
+  const refusal = () => new Refusal("wrong-input", "That address belongs to Tako itself. An app can't open it.");
+  return (to) => {
+    const here = closed.filter(({ ports }) => ports.has(Number(to.port)));
+    if (!here.length) return;
+    const isClosed = (found: string) => { const [address] = found.split("%") as [string]; return here.some(({ addresses }) => addresses.check(address, family(address))); };
+    const host = to.host || "localhost";
+    if (isIP(host)) {
+      if (isClosed(host)) throw refusal();
+      return;
+    }
+    const find = to.lookup ?? (lookup as LookupFunction);
+    to.lookup = (name, options, done) => find(name, options, (error, found, foundFamily) => {
+      const addresses = ([found ?? []].flat() as (string | LookupAddress)[]).map((one) => typeof one === "string" ? one : one.address);
+      if (!error && addresses.some(isClosed)) done(refusal(), found, foundFamily);
+      else done(error, found, foundFamily);
+    });
+  };
+}
+
+function watchTraffic(secrets: string[], offLimits: OffLimits[]): void {
   const connect = Socket.prototype.connect as Call;
+  const refuseTako = keepOff(offLimits);
   Socket.prototype.connect = function (this: Socket, ...args: unknown[]) {
     traffic.tried = true;
-    const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-    const host = isRecord(first) ? first.host : args[1];
-    if (traffic.onlyHost !== null && host !== traffic.onlyHost) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
+    const to = destinationIn(args);
+    const { only } = traffic;
+    if (only && (to.host !== only.host || Number(to.port) !== only.port || this instanceof tls.TLSSocket !== only.tls)) throw new Refusal("wrong-input", "This call may only reach the app's own address.");
+    refuseTako(to);
     this.once(this instanceof tls.TLSSocket ? "secureConnect" : "connect", () => { traffic.reached = true; });
     return connect.apply(this, args as never[]);
   } as typeof Socket.prototype.connect;
@@ -127,8 +168,16 @@ function hide(text: string, secrets: string[]): string {
   return secrets.reduce((shown, secret) => shown.replaceAll(JSON.stringify(secret).slice(1, -1), "•••").replaceAll(secret, "•••"), text);
 }
 
+const choicesOf = (prop: Prop) => (isRecord(prop.options) ? (prop.options as { options?: { label: string; value: unknown }[] }).options : undefined) ?? [];
+
+function chosen(prop: Prop, value: unknown): unknown {
+  const choices = choicesOf(prop);
+  if (!choices.length || value === prop.defaultValue) return value;
+  return choices.find((choice) => isDeepStrictEqual(choice.value, value) || (typeof value !== "object" && String(choice.value) === String(value)))?.value;
+}
+
 function schemaOfProp(prop: Prop, name: string): Json | null {
-  const choices = isRecord(prop.options) ? (prop.options as { options?: { label: string; value: unknown }[] }).options ?? [] : [];
+  const choices = choicesOf(prop);
   const listed = choices.length
     ? { enum: choices.map((choice) => choice.value), ...(choices.some((choice) => String(choice.value) !== choice.label) ? { labels: choices.map((choice) => choice.label) } : {}) }
     : {};
@@ -252,12 +301,14 @@ function fitted(prop: Prop, value: unknown, files: Map<string, WireFile>, where:
     case "OBJECT": case "DYNAMIC": case "DATE_RANGE": { const object = typeof value === "string" ? parsed(value) : value; return isRecord(object) ? object : undefined; }
     case "JSON": { const json = typeof value === "string" ? parsed(value) : value; return json && typeof json === "object" ? json : undefined; }
     case "FILE": return fileFrom(value, prop, files);
-    case "MULTI_SELECT_DROPDOWN": case "STATIC_MULTI_SELECT_DROPDOWN": return Array.isArray(value) ? value : [value];
+    case "STATIC_DROPDOWN": return chosen(prop, value);
+    case "STATIC_MULTI_SELECT_DROPDOWN": { const values = (Array.isArray(value) ? value : [value]).map((one) => chosen(prop, one)); return values.includes(undefined) ? undefined : values; }
+    case "MULTI_SELECT_DROPDOWN": return Array.isArray(value) ? value : [value];
     case "ARRAY": {
       if (!Array.isArray(value)) return undefined;
       return prop.properties ? value.map((item, index) => isRecord(item) ? prepared(prop.properties!, item, files, `${where}[${index}].`) : undefined) : value;
     }
-    case "DROPDOWN": case "STATIC_DROPDOWN": return value;
+    case "DROPDOWN": return value;
     default: return typeof value === "object" ? JSON.stringify(value) : String(value);
   }
 }
@@ -286,9 +337,19 @@ function prepared(props: Record<string, Prop>, input: Json, files: Map<string, W
 const RAW_HEADERS = /^(?:accept|accept-language|content-type|if-match|if-none-match|if-modified-since|idempotency-key|prefer|range|[a-z-]*version)$/iu;
 const RAW_SIGN_IN = /^(?:key|api_?-?key|auth|authorization|token|access_?-?token|secret|password|signature)$|method/iu;
 
+function climbs(path: string): boolean {
+  const [steps] = path.split("?") as [string];
+  try {
+    return decodeURIComponent(steps).split(/[/\\]/u).some((step) => step === "." || step === "..");
+  } catch {
+    return true;
+  }
+}
+
 async function preparedRaw(action: Action, input: Json, auth: unknown, context: Json): Promise<Json> {
   const { method, path, query = {}, headers = {}, body, binary, ...extras } = input;
   if (typeof path !== "string" || !/^\/(?![/\\])[^\\\s#]*$/u.test(path)) throw new Refusal("wrong-input", "\"path\" must be a path on the app's own address that starts with one /.");
+  if (climbs(path)) throw new Refusal("wrong-input", "\"path\" can't hold . or .. as a step.");
   if (typeof method !== "string" || !["GET", "POST", "PATCH", "PUT", "DELETE", "HEAD"].includes(method)) throw new Refusal("wrong-input", "\"method\" must be GET, POST, PATCH, PUT, DELETE or HEAD.");
   if (!isRecord(query) || !isRecord(headers)) throw new Refusal("wrong-input", "\"query\" and \"headers\" must be objects.");
   for (const name of Object.keys(headers)) if (!RAW_HEADERS.test(name)) throw new Refusal("wrong-input", `The header "${name}" can't be set.`);
@@ -297,7 +358,9 @@ async function preparedRaw(action: Action, input: Json, auth: unknown, context: 
   }
   const url = await action.props.url!.props!({ auth }, context).then((fields) => fields.url?.defaultValue).catch(() => undefined);
   if (typeof url !== "string" || !URL.canParse(url)) throw new Refusal("wrong-input", "This app doesn't say its own address, so calls to it by path aren't possible.");
-  traffic.onlyHost = new URL(url).hostname.replace(/^\[|\]$/gu, "");
+  const own = new URL(url);
+  const secure = own.protocol === "https:";
+  traffic.only = { host: own.hostname.replace(/^\[|\]$/gu, ""), port: Number(own.port) || (secure ? 443 : 80), tls: secure };
   return {
     ...prepared(rawExtras(action), extras, new Map()),
     url: { url: path }, method, headers, queryParams: query,
@@ -332,6 +395,7 @@ function contextOf(auth: unknown, propsValue: Json, kept: WireFile[], name: stri
 const FILE_MARK = "app-file:";
 
 function keepFile(kept: WireFile[], name: string | undefined, bytes: Buffer): string {
+  if (bytes.length > MAX_FILE_BYTES) throw new Refusal("wrong-input", "The file is larger than 25 MB.");
   const ref = `${FILE_MARK}${kept.length + 1}`;
   kept.push({ ref, name: name || "file", base64: bytes.toString("base64") });
   return ref;
@@ -463,7 +527,7 @@ async function answer(piece: Piece, request: RunnerRequest): Promise<RunnerAnswe
 async function main(): Promise<void> {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-  const request = JSON.parse(Buffer.concat(chunks).toString("utf8")) as RunnerRequest;
+  const request = JSON.parse(Buffer.concat(chunks).toString("utf8")) as RunnerInput;
   const secrets = "access" in request ? secretsOf(request.access) : [];
   let done = false;
   const finish = (result: RunnerAnswer) => {
@@ -476,7 +540,7 @@ async function main(): Promise<void> {
   process.on("unhandledRejection", (error) => finish(failureOf(error)));
   closeProcess();
   keepCertificateChecks();
-  watchTraffic(secrets);
+  watchTraffic(secrets, request.offLimits);
   try {
     const exported = Object.values(createRequire(import.meta.url)(process.argv[2]!) as Json);
     const piece = exported.find((one) => isRecord(one) && typeof one.actions === "function") as Piece | undefined;

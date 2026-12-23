@@ -19,7 +19,8 @@ const FLOW_TOOLS = new Set(["flow-helper", "http-oauth2", "json", "queue", "mcp"
 const SECOND_PACKAGES = new Set(["@activepieces/cashfree-payments"]);
 const APPS_AMONG_CORE = new Set(["smtp"]);
 const CHANGES_THOUGH_MARKED_READ = /^(?:add|create|edit|execute|remove|replace|send|start|stop)\b/iu;
-const CHANGES = new Set(["surrealdb/surrealdb_run_graphql_query"]);
+const CHANGES = new Set(["surrealdb/surrealdb_run_graphql_query", "wedof/addExecutionTag"]);
+const CALLS_ANYTHING = /custom_?\w*api_?call|^custom_action$|^(?:raw|custom)_?graphql/iu;
 
 async function getJson(url) {
   for (let attempt = 1; ; attempt++) {
@@ -52,6 +53,7 @@ async function dependencyFiles(name, record) {
 }
 
 const KINDS = { LONG_TEXT: "long-text", SECRET_TEXT: "secret", NUMBER: "number", CHECKBOX: "yes-no", STATIC_DROPDOWN: "choice" };
+const KEYS_FOR_ADMINS = new Set(["serviceAccount", "privateKey"]);
 const SECRET_NAME = /secret|password|token|api_?key|private_?key/iu;
 
 function fieldsOf(auth) {
@@ -94,7 +96,7 @@ function waysOf(described, shared) {
     if (Object.keys(signInDefaults).length) found.signInDefaults = signInDefaults;
   }
   const key = described.auth.find((auth) => ["SECRET_TEXT", "CUSTOM_AUTH", "BASIC_AUTH"].includes(auth.type));
-  if (key) {
+  if (key && !(found.signIn && key.fields.some((field) => KEYS_FOR_ADMINS.has(field.name)))) {
     const { fields, defaults } = fieldsOf(key);
     found.ways.push({ kind: "key", fields, ...(key.help ? { help: key.help } : {}) });
     found.keyAuthType = key.type;
@@ -116,7 +118,7 @@ function actionsOf(id, described, dropped) {
   const forAi = described.actions.some((action) => action.audience === "ai");
   return described.actions.flatMap((action) => {
     const raw = action.name === "custom_api_call";
-    const why = raw ? ("binary" in action.schema.properties ? null : "calls an address in a way we can't check")
+    const why = CALLS_ANYTHING.test(action.name) && !(raw && "binary" in action.schema.properties) ? "calls an address in a way we can't check"
       : action.flowOnly || /approval|request_action|wait_for/iu.test(action.name) ? "waits or needs a flow's store"
       : forAi && action.audience === "human" ? "has a twin made for AI" : null;
     if (why) { dropped[why] = (dropped[why] ?? 0) + 1; return []; }

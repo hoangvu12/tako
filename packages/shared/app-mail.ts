@@ -217,6 +217,7 @@ export function editedAppMail(call: ConnectorCall, edits: EmailEdits): Record<st
   const input = call.arguments;
   const fields = call.app && ACTIONS[`${call.app.id}/${call.app.action}`]?.fields;
   if (!fields || !isRecord(input)) return null;
+  if ((["to", "cc", "bcc", "subject"] as const).some((line) => edits[line] !== undefined && !fields[line])) return null;
   const [body] = filledBodies(fields, input);
   if (!body) return null;
   const lines = (["to", "cc", "bcc"] as const).flatMap((line) => {

@@ -162,6 +162,7 @@
   "server.moves.stays.otherWait": "Other bots waiting for it",
   "server.moves.stays.limitTurn": "Waiting for a usage limit",
   "server.moves.stays.laterRun": "Runs set for later",
+  "server.moves.stays.waitingEmail": "Emails waiting for your OK",
   "server.moves.stays.toolServer": "Tool servers",
   "server.moves.stays.model": "AI models",
   "server.moves.stays.botApi": "API, with a new key",

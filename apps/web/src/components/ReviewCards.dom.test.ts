@@ -105,6 +105,13 @@ const type = (label: string, value: string) => act(() => {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 });
 
+describe("the message card", () => {
+  it("shows who it goes out as, who gets it, its subject and its text", () => {
+    pendingView(card({ title: "Send this message?", tool: "example/send", messageReview: { app: "SMS", from: "+15550002222", to: "+15550001111", subject: "Order", text: "It's ready." }, outboundRequest: { tool: "example/send", app: "SMS" } }));
+    for (const part of ["From", "+15550002222", "To", "+15550001111", "Subject", "Order", "It's ready."]) expect(container.textContent).toContain(part);
+  });
+});
+
 describe("an email that waits in the conversation", () => {
   const waiting = (extra: Partial<NonNullable<Message["card"]>> = {}) => card({
     title: "Send this email?", tool: "EMAIL_SEND_MESSAGE", waits: true, revision: 1, requestId: "w1",

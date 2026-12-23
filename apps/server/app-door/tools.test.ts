@@ -170,4 +170,13 @@ describe("connecting apps", () => {
     expect((await connected.call("connect_apps", { apps: [{ app: "gmail" }] })).text).toBe("Already connected: Gmail.");
     expect(connected.cards()).toEqual([]);
   });
+
+  it("an app that needs no sign-in is found as connected, and needs no card", async () => {
+    const { call, cards } = world();
+    expect(JSON.parse((await call("find_app_actions", { query: "headlines" })).text)[0]).toMatchObject({ app: "headlines", connected: true });
+    expect(await call("connect_apps", { apps: [{ app: "headlines" }] })).toEqual({ text: "Ready to use without connecting: Headlines.", failed: false });
+    expect(cards()).toEqual([]);
+    expect((await call("connect_apps", { apps: [{ app: "headlines" }, { app: "slack" }] })).text).toContain("a card for Slack.");
+    expect(cards()).toHaveLength(1);
+  });
 });

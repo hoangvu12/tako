@@ -1,4 +1,4 @@
-import { buysWithApp, changesApp, type AppCall } from "../../../packages/shared/app-calls.ts";
+import { buysWithApp, changesApp, onlyGets, type AppCall } from "../../../packages/shared/app-calls.ts";
 import type { ConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import type { AppActionListing } from "../../../packages/shared/connected-apps.ts";
 import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
@@ -54,7 +54,7 @@ const takesPayments = (call: AppCall, app: LimitedApp): boolean =>
 
 function rawRefusal(bot: AppBot, call: AppCall, app: LimitedApp): AppRefusal | null {
   if (limited(bot)) return { rule: `raw:${app.id}:limited`, text: `A direct API call can't be checked against ${bot.name}'s limits. Use one of ${app.label}'s own actions.` };
-  if (changesApp(call) && takesPayments(call, app)) {
+  if (!onlyGets(call) && takesPayments(call, app)) {
     return { rule: `raw:${app.id}:payments`, text: `${app.label} takes payments, so a direct API call may only read there. Use one of its own actions.` };
   }
   return null;

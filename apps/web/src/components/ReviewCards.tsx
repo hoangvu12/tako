@@ -125,7 +125,9 @@ export function MessageReviewView({ message, requestId, editable }: { message: M
   const editing = editable && draft;
   return (
     <div data-message-review="" className="space-y-1.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
+      {message.from && <Row label={t("emailReview.from")}>{message.from}</Row>}
       {message.to ? <Row label={t("messageReview.to")}>{message.to}</Row> : <Row label={t("messageReview.on")}>{message.app}</Row>}
+      {message.subject && <Row label={t("emailReview.subject")}>{message.subject}</Row>}
       {message.reply && <p className="text-[13px] leading-5 text-ink-tertiary">{t("messageReview.reply")}</p>}
       {editing ? (
         <textarea aria-label={t("messageReview.text")} dir="auto" rows={6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />

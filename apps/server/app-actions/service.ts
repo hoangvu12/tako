@@ -8,7 +8,8 @@ import type { AppActions, AppRunResult } from "./contract.ts";
 import { findActions } from "./find.ts";
 import { askPackage, type ProcessEnd } from "./package-process.ts";
 import { createPackageStore } from "./packages.ts";
-import type { RunnerRequest } from "./runner-protocol.ts";
+import type { OffLimits, RunnerRequest } from "./runner-protocol.ts";
+import { takoItself } from "./tako-itself.ts";
 
 const ENDED = {
   stopped: { why: "unknown", message: "The action was stopped. The app may or may not have done it." },
@@ -21,7 +22,7 @@ const ACTIONS_OF = /^\/api\/connectors\/apps\/([^/]+)\/actions$/u;
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-export function createAppActions(deps: { dataDir: string; catalog?: Catalog; timeLimitMs?: number }): AppActions & { routes: RouteHandler } {
+export function createAppActions(deps: { dataDir: string; catalog?: Catalog; timeLimitMs?: number; offLimits?: () => OffLimits[] }): AppActions & { routes: RouteHandler } {
   const catalog = deps.catalog ?? builtInCatalog();
   const byId = new Map(catalog.apps.map((app) => [app.id, app]));
   const packages = createPackageStore(join(deps.dataDir, "providers", "app-packages"));
@@ -38,8 +39,9 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
     if (!action) throw new Error(`${appOf(app).label} has no action "${name}".`);
     return action;
   };
-  const ask = async (app: CatalogApp, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> =>
-    askPackage(app.main, await packages.folder(app), request, { signal, timeLimitMs: deps.timeLimitMs });
+  const start = (app: CatalogApp, folder: string, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> =>
+    askPackage(app.main, folder, request, { signal, timeLimitMs: deps.timeLimitMs, offLimits: (deps.offLimits ?? takoItself)() });
+  const ask = async (app: CatalogApp, request: RunnerRequest, signal?: AbortSignal): Promise<ProcessEnd> => start(app, await packages.folder(app), request, signal);
   const failed = (end: ProcessEnd): Error => new Error(end.do === "ended" ? ENDED[end.how].message : end.do === "failed" ? end.message : "The app's package gave no answer.");
 
   async function readSchemas(app: CatalogApp): Promise<Map<string, Record<string, unknown>>> {
@@ -72,13 +74,13 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       actionOf(app, action);
       const folder = await packages.folder(appOf(app));
       beforeStart?.();
-      const end = await askPackage(appOf(app).main, folder, { do: "choices", action, access, input, field, search }, { signal, timeLimitMs: deps.timeLimitMs });
+      const end = await start(appOf(app), folder, { do: "choices", action, access, input, field, search }, signal);
       if (end.do !== "choices") throw failed(end);
       return end.choices;
     },
 
-    async check(app, access) {
-      const end = await ask(appOf(app), { do: "check", access });
+    async check(app, access, signal) {
+      const end = await ask(appOf(app), { do: "check", access }, signal);
       if (end.do === "check") return end.ok ? { ok: true, ...(end.identity ? { identity: end.identity } : {}) } : { ok: false, message: end.message };
       return { ok: false, message: failed(end).message };
     },
@@ -95,7 +97,7 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       } catch (error) {
         return { ok: false, why: "not-started", message: messageOf(error) };
       }
-      const end = await askPackage(app.main, folder, { do: "run", action: action.name, raw: action.raw === true, access: run.access, input: run.input, files }, { signal: run.signal, timeLimitMs: deps.timeLimitMs });
+      const end = await start(app, folder, { do: "run", action: action.name, raw: action.raw === true, access: run.access, input: run.input, files }, run.signal);
       if (end.do === "run") return { ok: true, output: end.output, files: end.files.map((file) => ({ ref: file.ref, name: file.name, bytes: Buffer.from(file.base64, "base64") })) };
       if (end.do === "failed") return { ok: false, why: end.why, message: end.message, ...(end.status === undefined ? {} : { status: end.status }) };
       return { ok: false, ...ENDED[end.do === "ended" ? end.how : "crashed"] };
