@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
+import { DEVICE_THREAD_CARD } from "../../packages/shared/ask-first.ts";
+import { OUTSIDE_STAYS_HERE } from "./host/outside-lineage.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
 
@@ -13,6 +15,7 @@ let there: LinkedServer;
 const ask = (to: ScriptedBot, title: string, message: string) => ({ arguments: { bot_ids: [to.id], title, message } });
 const ended = { match: ["Read it with assignment_status"], repeat: true, reply: "Read it." };
 const states = async (bot: ScriptedBot) => Object.fromEntries((await bots.jobLines(bot)).map((line) => [line.title, line.state]));
+const start = (title: string, message: string, device?: string) => ({ tool: "start_thread", arguments: { title, message, ...(device ? { device } : {}) } });
 const jobId = async (bot: ScriptedBot, title: string) => (await bots.jobLines(bot)).find((line) => line.title === title)!.id;
 
 async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, ScriptedBot]> {
@@ -121,6 +124,82 @@ it.concurrent("takes changes, words in the working bot's own chat and a stop whi
   expect(await bots.jobLines(press)).toHaveLength(2);
   expect((await bots.api(there, "GET", `bots/${press.id}/tracked-tasks`)).body.tasks).toEqual([]);
   expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("lets work a webhook started message and stop only the threads it opened itself, here and on another device", async () => {
+  const desk = await bots.bot(here, "Gate Desk"), opened = (id: string) => ({ capture: { [id]: "\\[thread id: ([\\w-]+)\\]" } });
+  bots.script(desk,
+    { key: "gate-own", match: ["GATE-OWN"], steps: [start("Diary", "GATE-DIARY: keep it"), start("Far diary", "GATE-FAR: keep it", there.host)], reply: "Started." },
+    ...["GATE-DIARY", "GATE-FAR", "GATE-ORDER", "GATE-AWAY"].map((key) => ({ key, match: [key], reply: "Kept." })),
+    { key: "gate-more", match: ["GATE-MORE"], repeat: true, reply: "Kept more." },
+    { key: "gate-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "GATE-OWN");
+  await soon(() => [bots.ran("GATE-DIARY"), bots.ran("GATE-FAR")]).toEqual([1, 1]);
+  await bots.settled(desk);
+  const farDiary = () => (JSON.parse(readFileSync(join(here.dataDir, "remote-threads.json"), "utf8")) as { started: Array<{ threadId: string; title: string; stopOwed?: unknown }> }).started.find((one) => one.title === "Far diary")!;
+  const diaries = [(await bots.tasks(desk)).find((task) => task.title === "Diary")!.threadId, farDiary().threadId];
+  const tell = (id: string) => ({ tool: "message_thread", arguments: { thread_id: id, message: "GATE-MORE: write this" } });
+  bots.script(desk, { key: "gate-hook", match: ["GATE-HOOK"], steps: [
+    ...diaries.flatMap((id) => [{ ...tell(id), expectError: true }, { tool: "stop_thread", arguments: { thread_id: id }, expectError: true }]),
+    { ...start("Order", "GATE-ORDER: note it"), ...opened("near") }, { ...start("Far order", "GATE-AWAY: note it", there.host), ...opened("far") },
+    tell("{{near}}"), tell("{{far}}"),
+  ], reply: "Passed on." });
+  await bots.fireWebhook(desk, "GATE-HOOK: pass it on");
+
+  await soon(() => bots.ran("gate-hook")).toEqual(1);
+  expect(bots.told("gate-hook")).toEqual([...Array(4).fill(expect.stringContaining(OUTSIDE_STAYS_HERE)), ...["#Order", "#Far order", "#Order", "#Far order"].map((thread) => expect.stringContaining(thread))]);
+  expect(farDiary().stopOwed, "a stop that is sent again later").toBeUndefined();
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
+const setLevel = async (bot: ScriptedBot, approvalMode: "ask" | "full") =>
+  expect((await bots.api(bot.server, "PATCH", `bots/${bot.id}`, { approvalMode, applyToAllThreads: true })).status).toBe(200);
+const allowThreadThere = async (bot: ScriptedBot) => {
+  const asked = async () => (await bots.messages(bot.server, bot.threadId)).find(({ card }) => card?.tool === DEVICE_THREAD_CARD && !card.answered)?.card?.requestId;
+  await soon(async () => await asked() !== undefined).toEqual(true);
+  expect((await bots.api(bot.server, "POST", `threads/${bot.threadId}/respond`, { requestId: await asked(), behavior: "allow" })).status).toBe(200);
+};
+
+it.concurrent("keeps a bot's full access two devices away, there and back here, also where an earlier thread of its own had to ask", async () => {
+  const desk = await bots.bot(here, "Trip Desk", "ask");
+  bots.script(desk,
+    { key: "trip-first", match: ["TRIP-FIRST"], steps: [start("Low", "TRIP-LOW: go", there.host)], reply: "Started." },
+    { key: "trip-low", match: ["TRIP-LOW"], reply: "Low." },
+    { key: "trip-go", match: ["TRIP-GO"], steps: [start("Out", "TRIP-OUT: go", there.host)], reply: "Started." },
+    { key: "trip-out", match: ["TRIP-OUT"], steps: [start("On", "TRIP-ON: go on"), start("Back", "TRIP-BACK: come back", here.host)], reply: "Going on." },
+    { key: "trip-on", match: ["TRIP-ON"], reply: "On." }, { key: "trip-back", match: ["TRIP-BACK"], reply: "Back." },
+    { key: "trip-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "TRIP-FIRST");
+  await allowThreadThere(desk);
+  await soon(() => bots.levels("trip-low")).toEqual(["default"]);
+  await setLevel(desk, "full");
+  await bots.say(desk, "TRIP-GO");
+
+  await soon(() => bots.levels("trip-out", "trip-on", "trip-back")).toEqual(["bypassPermissions", "bypassPermissions", "bypassPermissions"]);
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
+it.concurrent("holds a thread there to its own level when the person lowers the bot's, and what it opens back here to the new one", async () => {
+  const desk = await bots.bot(here, "Lower Desk", "full");
+  bots.script(desk,
+    { key: "lower-go", match: ["LOWER-GO"], steps: [start("Out", "LOWER-OUT: go", there.host)], reply: "Started." },
+    { key: "lower-out", match: ["LOWER-OUT"], steps: [start("Wait", "LOWER-WAIT: hold on")], reply: "Waiting." },
+    { key: "lower-wait", match: ["LOWER-WAIT"], readyFile: bots.gate("lower-runs"), gateFile: bots.gate("lower"), reply: "Held." },
+    { key: "lower-next", match: ["LOWER-NEXT"], steps: [start("Low", "LOWER-LOW: go", there.host)], reply: "Started." },
+    { key: "lower-low", match: ["LOWER-LOW"], reply: "Low." },
+    { key: "lower-more", match: ["#Wait finished"], steps: [start("On", "LOWER-ON: go on"), start("Back", "LOWER-BACK: come back", here.host)], reply: "Going on." },
+    { key: "lower-on", match: ["LOWER-ON"], reply: "On." }, { key: "lower-back", match: ["LOWER-BACK"], reply: "Back." },
+    { key: "lower-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "LOWER-GO");
+  await bots.reached("lower-runs");
+  await setLevel(desk, "ask");
+  await bots.say(desk, "LOWER-NEXT");
+  await allowThreadThere(desk);
+  await soon(() => bots.levels("lower-low")).toEqual(["default"]);
+  bots.open("lower");
+
+  await soon(() => bots.levels("lower-out", "lower-on", "lower-back")).toEqual(["bypassPermissions", "bypassPermissions", "default"]);
+  expect(bots.unplanned(desk)).toEqual([]);
 }, 120_000);
 
 it.concurrent("keeps a job from each side apart when both bots ask each other at once", async () => {
@@ -263,6 +342,27 @@ it("ends a job the same way on both devices when a stop crosses the answer, and 
   expect(readFileSync(join(here.dataDir, "workspaces", desk.id, "from-bots", "Stamp", "stamp.txt"), "utf8")).toBe("A round stamp.");
   await bots.settled(desk);
   expect(bots.ran("cross-read")).toBe(0);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("stops a stopped job's subagent on another device once that device can be told, also after a restart here", async () => {
+  const desk = await bots.bot(here, "Owed Desk"), press = await bots.bot(here, "Owed Press");
+  bots.script(desk, { key: "owed-go", match: ["OWED-GO"], steps: [ask(press, "Kite", "OWED-KITE: build it")], reply: "Asked." });
+  bots.script(press,
+    { key: "owed-kite", match: ["OWED-KITE"], steps: [start("Kite tail", "OWED-TAIL: sew it", there.host)], reply: "I've started a subagent." },
+    { key: "owed-tail", match: ["OWED-TAIL"], readyFile: bots.gate("tail-runs"), gateFile: bots.gate("no-tail"), reply: "Never said." });
+  await bots.say(desk, "OWED-GO");
+  await bots.reached("tail-runs");
+  const sewing = async () => (await bots.tasks({ ...press, server: there })).some((task) => task.busy);
+  const tell = bots.wires[1]!.answerInstead((one) => one.route === "worker-thread", { status: 504, error: "Too slow." });
+  expect((await bots.api(here, "POST", `bots/${desk.id}/bot-jobs/${await jobId(desk, "Kite")}/stop`)).body).toEqual({ stopped: true });
+  await soon(() => bots.wires[1]!.passed.some((one) => one.route === "worker-thread")).toEqual(true);
+  await here.stopKeepingTailscaleOnline();
+  await here.start();
+  expect(await sewing()).toBe(true);
+  tell();
+
+  await soon(sewing).toEqual(false);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
