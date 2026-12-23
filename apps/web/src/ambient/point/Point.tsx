@@ -138,11 +138,11 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
         {isChat && (
           <div ref={content} className="point-chat" style={{ maxHeight: place.chat.height / ZOOM }}>
             <header className="point-head">
-              <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={bridge.close}><X size={14} strokeWidth={2} aria-hidden /></button>
+              <button type="button" className="point-corner" title={say(labels, "pointClose")} aria-label={say(labels, "pointClose")} onClick={() => bridge.close()}><X size={14} strokeWidth={2} aria-hidden /></button>
               <button type="button" className="point-who" title={say(labels, "pointSwitch")} onClick={() => switchBot(1)}>
                 <span ref={face}><BotMark key={bot.id} bot={bot} size={22} state={isHappy ? "happy" : "idle"} animated awake /></span>{bot.name}
               </button>
-              <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={bridge.openChat}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
+              <button type="button" className="point-corner" title={say(labels, "openShort")} aria-label={say(labels, "open", { name: bot.name })} onClick={() => bridge.openChat()}><ArrowUpRight size={14} strokeWidth={2} aria-hidden /></button>
             </header>
             <TalkList
               key={bot.id}
@@ -152,11 +152,11 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
               takeSeats={takeSeats}
               isAnswered={answered.has(bot.id)}
               onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
-              onOpen={bridge.openChat}
+              onOpen={() => bridge.openChat()}
               onLink={bridge.openLink}
             />
             <div className="point-dock">
-              <button type="button" className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={bridge.pointAgain}><Plus size={16} strokeWidth={2} aria-hidden /></button>
+              <button type="button" className="point-round point-plus" data-on={isPointing || undefined} title={say(labels, "pointAgain")} aria-label={say(labels, "pointAgain")} onClick={() => bridge.pointAgain()}><Plus size={16} strokeWidth={2} aria-hidden /></button>
               <Field {...input} hints={[message]} cycles={false} />
               {sendButton}
             </div>

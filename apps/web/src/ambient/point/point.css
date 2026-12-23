@@ -1,3 +1,4 @@
+.point, .point * { box-sizing: border-box; }
 .point {
   --base: #1c1c1c; --elevated: #fff; --chrome: #fcfcfc; --glass: #f6f6f8;
   /* white words stay readable on the light bot colours */

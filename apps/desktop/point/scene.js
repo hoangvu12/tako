@@ -1,4 +1,4 @@
-const scene = window.scene;
+const { send, on } = window.scene;
 const byId = (id) => document.getElementById(id);
 const picks = byId("picks"), hover = byId("hover"), drag = byId("drag"), nameTag = byId("name");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -96,7 +96,7 @@ function endPress() {
   drag.hidden = true;
 }
 
-scene.on("state", (next) => {
+on("state", (next) => {
   const isNew = state?.opening !== next.opening;
   state = next;
   if (isNew) {
@@ -115,12 +115,12 @@ scene.on("state", (next) => {
   showHover();
   placeName();
 });
-scene.on("pointer", (at) => {
+on("pointer", (at) => {
   pointer = at.x >= 0 && at.y >= 0 && at.x < innerWidth && at.y < innerHeight ? at : null;
-  if (pointer) scene.send("move", pointer);
+  if (pointer) send("move", pointer);
 });
-scene.on("say", say);
-scene.on("hush", hush);
+on("say", say);
+on("hush", hush);
 
 addEventListener("mousemove", (event) => {
   if (!state) return;
@@ -135,14 +135,14 @@ addEventListener("mousemove", (event) => {
     hover.hidden = true;
   } else if (cameIn) showHover();
   placeName();
-  scene.send("move", pointer);
+  send("move", pointer);
 });
 document.documentElement.addEventListener("mouseleave", () => {
   if (press) return;
   pointer = null;
   nameTag.hidden = true;
   if (state) showHover();
-  scene.send("leave");
+  send("leave");
 });
 addEventListener("mousedown", (event) => {
   event.preventDefault();
@@ -152,7 +152,7 @@ addEventListener("mouseup", (event) => {
   if (!press || event.button !== 0) return;
   const { from, box } = press, adds = event.ctrlKey || event.shiftKey;
   endPress();
-  if (box && box.width > SMALLEST_BOX && box.height > SMALLEST_BOX) scene.send("area", { ...box, adds });
-  else if (!box) scene.send("click", { ...from, adds });
+  if (box && box.width > SMALLEST_BOX && box.height > SMALLEST_BOX) send("area", { ...box, adds });
+  else if (!box) send("click", { ...from, adds });
 });
 addEventListener("contextmenu", (event) => event.preventDefault());
