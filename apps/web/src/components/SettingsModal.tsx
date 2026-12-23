@@ -253,7 +253,7 @@ export function SettingsModal() {
       case "storage": return <StoragePane />;
       case "updates": return <UpdatesPane />;
       case "advanced": return at
-        ? <AdvancedPageView page={at} has={has} />
+        ? <AdvancedPageView page={at} />
         : <AdvancedIndex pages={advancedPages} remoteActive={remoteActive} onOpen={(next) => go(ADVANCED_PAGES.find((entry) => entry.id === next)!.sections.find(has)!)} />;
     }
   };

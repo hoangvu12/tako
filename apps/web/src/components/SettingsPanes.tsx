@@ -428,7 +428,7 @@ export function ModelsPane({ has, connections }: { has: Has; connections: ReactN
   );
 }
 
-export function AdvancedPageView({ page, has }: { page: AdvancedPage; has: Has }) {
+export function AdvancedPageView({ page }: { page: AdvancedPage }) {
   switch (page) {
     case "apps": return <AppsPage />;
     case "backups": return <BackupsPage />;
