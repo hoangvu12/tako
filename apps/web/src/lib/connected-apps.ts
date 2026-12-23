@@ -1,5 +1,6 @@
 import { api } from "@/state/store";
-import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf } from "@/lib/device-api";
 import { unlessRefused } from "@/lib/admin-scope";
 import { readCachedInventory, writeCachedInventory } from "@/lib/connected-apps-cache";
 import type { ConnectorStatus } from "@/lib/connector-status";

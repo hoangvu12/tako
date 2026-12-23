@@ -1,7 +1,8 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, X } from "../icons";
-import { apiOf, readDeviceInstances, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf, readDeviceInstances } from "@/lib/device-api";
 import { switchEveryBot, type DeviceModels, type ModelPick } from "@/lib/model-for-all";
 import { useDeviceApi } from "@/lib/other-device";
 import { nudgeModelLists } from "@/lib/model-lists-fresh";

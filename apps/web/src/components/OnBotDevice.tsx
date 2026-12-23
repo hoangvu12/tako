@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { apiOf, configWithOwnChoices, noteDeviceFacts, readDeviceInstances, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
+import { configWithOwnChoices, noteDeviceFacts, THIS_DEVICE, useDeviceFacts } from "@/lib/device-facts";
+import { apiOf, readDeviceInstances } from "@/lib/device-api";
 import { t } from "@/lib/i18n";
 import { OtherDeviceContext, type OtherDevice } from "@/lib/other-device";
 import { api, StoreContext, useStore, type Action, type AppState, type Bot } from "@/state/store";

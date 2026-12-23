@@ -4,7 +4,8 @@ import type { api } from "@/state/api";
 import { lowerFirst } from "@/lib/lower-first";
 import { t } from "@/lib/i18n";
 import { placeLabelKey, type EffectivePlace } from "@/lib/place";
-import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf } from "@/lib/device-api";
 
 export interface OtherDevice {
   id: string;

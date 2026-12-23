@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 
 import { botAppScope } from "@/lib/bot-app-access";
 import { t } from "@/lib/i18n";
-import { apiOf, THIS_DEVICE } from "@/lib/device-facts";
+import { THIS_DEVICE } from "@/lib/device-facts";
+import { apiOf } from "@/lib/device-api";
 import type { Bot } from "@/state/store";
 import type { ConnectorScope } from "../../../../../packages/shared/connector-scopes";
 import { EMAIL_SLUG, type EmailStatus } from "../../../../../packages/shared/email";

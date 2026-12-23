@@ -12,10 +12,10 @@ import { usePlaceChoices } from "./use-place-choices";
 
 export function ComputerTab({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
-  const { current, currentLabel } = usePlaceChoices(bot);
+  const { current, currentLabel, liveSurface } = usePlaceChoices(bot);
   const otherServer = useOtherServerName();
   const local = !otherServer;
-  const ownScreen = hasOwnComputer(bot, state.config) || (!local && current !== "browser");
+  const ownScreen = current === "vm" || liveSurface === "vm" || hasOwnComputer(bot, state.config) || (!local && current !== "browser");
   const signInBrowser = state.signInFocus?.botId === bot.id && !state.signInFocus.consumed && state.signInFocus.place === "browser";
   const helpBrowser = state.computerControl[bot.id]?.help?.place === "browser";
   const [hasComputer, setHasComputer] = useState(true);
