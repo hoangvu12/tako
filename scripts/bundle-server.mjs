@@ -57,6 +57,7 @@ const ENTRY_POINTS = [
   "local-computer-proxy.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/dusk-hook.ts",
+  "hooks/own-hook.ts",
   "secret-run.ts",
   "tako-cli.ts",
   "container-mcp.ts",

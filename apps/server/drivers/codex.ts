@@ -580,10 +580,11 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
         // "invalid configuration" that kills the turn, so such a server mounts under its own name.
         const codexConfig = codexConfigMcp(env), declaredInCodexConfig = codexConfig.names;
-        if (turn.toolScope !== undefined) {
-          for (const name of declaredInCodexConfig) appServerArgs.push("-c", `mcp_servers.${name}.enabled=false`);
-        }
-        for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => turn.toolScope !== undefined || !codexConfigRunsServer(codexConfig, name, server))) {
+        const codexEntries = (turn.codexMcpEntries ?? []).filter((entry) => declaredInCodexConfig.has(entry.theirName));
+        const startedByCodex = new Set(codexEntries.flatMap((entry) => (entry.on && entry.standsFor ? [entry.standsFor] : [])));
+        const offInCodex = turn.toolScope === undefined ? codexEntries.filter((entry) => !entry.on).map((entry) => entry.theirName) : declaredInCodexConfig;
+        for (const name of offInCodex) appServerArgs.push("-c", `mcp_servers.${name}.enabled=false`);
+        for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => turn.toolScope !== undefined || !(startedByCodex.has(name) || codexConfigRunsServer(codexConfig, name, server)))) {
           const mountName = mountedMcpServerName(name, declaredInCodexConfig);
           if (mountName !== name) noteRenamedMcpServer(name, mountName);
           mountSelected(name, mountName, server, "prompt");

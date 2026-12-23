@@ -21,7 +21,7 @@ const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   modelChosen: "parcel", onlyPeopleAdded: "parcel", packageBase: "parcel", peers: "parcel", readsOtherChats: "parcel", reportsTo: "parcel", suggestions: "parcel", visibility: "parcel",
   alwaysAllow: "cloud-send part", approvalMode: "cloud-send part", approvePeerComms: "parcel", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
   browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "cloud-send part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "cloud-send part", description: "parcel",
-  fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", memoryEnabled: "parcel",
+  fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", mcpServersOff: "parcel", memoryEnabled: "parcel",
   memoryUpkeep: "parcel", modelSelection: "cloud-send part", name: "cloud-send part", notifications: "parcel", outbound: "parcel", emailReview: "parcel", parkDirectMessages: "parcel", pinned: "parcel", playbooks: "parcel", projects: "parcel",
   recordBrowserSteps: "parcel", replyStyle: "parcel", section: "parcel", sidebarHidden: "parcel", skillsOff: "parcel", skillsOn: "own step", soul: "cloud-send part", speakReplies: "parcel", takoBody: "parcel", title: "parcel",
   toolScope: "parcel", voice: "parcel", voiceNotes: "parcel", welcomed: "parcel", xResearch: "parcel",

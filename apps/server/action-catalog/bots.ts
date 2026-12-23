@@ -67,7 +67,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-connector-scopes", "PATCH /api/bots/:id", "Choose which apps a bot may use", { connectorScopes: z.unknown() }, { risk: "approval" }),
   action("bot.set-connector-tools", "PATCH /api/bots/:id", "Choose which app tools a bot may call", { connectorTools: z.unknown() }, { risk: "approval" }),
   action("bot.set-composio", "PATCH /api/bots/:id", "Turn connected apps on or off for a bot", { composio: z.boolean() }, { risk: "approval" }),
-  action("bot.set-mcp-servers", "PATCH /api/bots/:id", "Choose which MCP servers a bot uses", { mcpServers: z.array(z.string()) }, { risk: "approval" }),
+  action("bot.set-mcp-servers", "PATCH /api/bots/:id", "Choose which MCP servers a bot uses", { mcpServers: z.array(z.string()).optional(), mcpServersOff: z.array(z.string()).optional() }, { risk: "approval" }),
   action("bot.set-tool-scope", "PATCH /api/bots/:id", "Set a bot's tool selection", { toolScope: z.unknown() }, { risk: "approval" }),
   action("bot.set-always-allow", "PATCH /api/bots/:id", "Edit a bot's always-allowed tools", { alwaysAllow: z.unknown() }, { risk: "approval" }),
   action("bot.always-allow", "POST /api/bots/:id/always-allow", "Always allow a tool from an approval card", { allowKey: z.string() }, { risk: "approval", personOnly: "Approval card in the chat" }),

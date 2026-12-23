@@ -18,7 +18,7 @@ function computer(files: Record<string, unknown>, env: Record<string, string> = 
   };
   for (const [path, content] of Object.entries(files)) write(path, content);
   const machine = { ...thisMachine(), home, platform: "linux" as const, env };
-  return { write, servers: (added: Record<string, unknown> = {}) => ownMcpServers(added, machine) };
+  return { write, read: (added: Record<string, unknown> = {}) => ownMcpServers(added, machine), servers: (added: Record<string, unknown> = {}) => ownMcpServers(added, machine).servers };
 }
 
 const claude = (mcpServers: Record<string, unknown>) => ({ ".claude.json": { mcpServers } });
@@ -31,9 +31,9 @@ describe("the MCP servers of the person's AI apps", () => {
       ".codex/config.toml": "[mcp_servers.docs]\nurl = \"https://docs.example.com/mcp\"\n",
     });
     expect(servers()).toEqual({
-      "my-notes": { source: "claudeCode", theirName: "My Notes", spec: { command: "notes-mcp", args: [], env: {} } },
-      files: { source: "cursor", theirName: "files", spec: { command: "files-mcp", args: ["--here"], env: {} } },
-      docs: { source: "codex", theirName: "docs", spec: { type: "http", url: "https://docs.example.com/mcp", headers: {} } },
+      "my-notes": { source: "claudeCode", spec: { command: "notes-mcp", args: [], env: {} } },
+      files: { source: "cursor", spec: { command: "files-mcp", args: ["--here"], env: {} } },
+      docs: { source: "codex", spec: { type: "http", url: "https://docs.example.com/mcp", headers: {} } },
     });
   });
 
@@ -66,6 +66,18 @@ describe("the MCP servers of the person's AI apps", () => {
       bearer: { type: "http", url: "https://b.example.com/mcp", headers: { Authorization: "Bearer t0k" } },
       literal: { command: "sh", args: ["-c", "echo ${NOT_HERE}"], env: {} },
     });
+  });
+
+  it("says which listed server each app's entry is, and when an entry only shares its name", () => {
+    const { read } = computer({
+      ...claude({ "My Notes": { command: "notes-mcp" } }),
+      ".codex/config.toml": "[mcp_servers.jottings]\ncommand = \"notes-mcp\"\n[mcp_servers.files]\ncommand = \"other-files\"\n",
+    });
+    expect(read({ files: { command: "files-mcp" } }).entries).toEqual([
+      { source: "claudeCode", theirName: "My Notes", name: "my-notes", same: true },
+      { source: "codex", theirName: "jottings", name: "my-notes", same: true },
+      { source: "codex", theirName: "files", name: "files", same: false },
+    ]);
   });
 
   it("follows a change in the app's file, and a broken file hides only its own servers", () => {

@@ -7,9 +7,30 @@ import { foundTool, identity, setupPaths, thisMachine, toolEntries, type SetupMa
 
 export interface OwnMcpServer {
   source: SetupSource;
-  theirName: string;
   spec: McpServerSpec | "value-missing";
 }
+
+/** One switched-on entry in an AI app's file, and the server in the app's list that shows it. */
+export interface OwnMcpEntry {
+  source: SetupSource;
+  theirName: string;
+  name: string;
+  /** False when `name` runs something else, and the entry only shares its name. */
+  same: boolean;
+}
+
+export interface OwnMcpServers {
+  servers: Readonly<Record<string, OwnMcpServer>>;
+  entries: readonly OwnMcpEntry[];
+}
+
+/** The engines that start the servers in their own settings file whatever a turn says. */
+export const STARTS_OWN_FILE: ReadonlySet<string> = new Set([
+  "codex", "cursorAgent", "geminiAgent", "grokAgent", "piAgent", "antigravityAgent", "qwenAgent", "kimiAgent", "droidAgent",
+  "opencodeGo", "hermesAgent", "copilotAgent", "deepseekAgent", "museCode", "customAcp",
+]);
+/** Those of them whose file is in the list, and that a turn can't tell to leave a server out. */
+export const OWN_FILE_SOURCE: Readonly<Record<string, SetupSource>> = { cursorAgent: "cursor", geminiAgent: "gemini" };
 
 type Entry = Record<string, unknown>;
 type Env = SetupMachine["env"];
@@ -57,43 +78,53 @@ function withValues(source: SetupSource, raw: Entry, env: Env): Entry | null {
   }
 }
 
-const reads = new Map<string, { stamp: string; entries: Record<string, unknown> }>();
+type Tool = ReturnType<typeof setupPaths>["tools"][number];
 
-function entriesOf(machine: SetupMachine, tool: Parameters<typeof toolEntries>[1]): Record<string, unknown> {
-  let stamp: string;
+function stampOf({ path }: Tool): string {
   try {
-    const { mtimeMs, size } = statSync(tool.path);
-    stamp = `${mtimeMs}:${size}`;
+    const { mtimeMs, size } = statSync(path);
+    return `${mtimeMs}:${size}`;
   } catch {
-    return {};
+    return "";
   }
-  const last = reads.get(tool.path);
-  if (last?.stamp === stamp) return last.entries;
-  const entries = toolEntries(machine, tool) ?? {};
-  reads.set(tool.path, { stamp, entries });
-  return entries;
 }
 
-export function ownMcpServers(added: Readonly<Record<string, unknown>>, machine: SetupMachine = thisMachine()): Record<string, OwnMcpServer> {
+let last: { added: unknown; env: Env; stamp: string; read: OwnMcpServers } | null = null;
+
+export function ownMcpServers(added: Readonly<Record<string, unknown>>, machine: SetupMachine = thisMachine()): OwnMcpServers {
+  const { tools } = setupPaths(machine);
+  const stamp = JSON.stringify(tools.map((tool) => [tool.path, stampOf(tool)]));
+  if (last?.added !== added || last.env !== machine.env || last.stamp !== stamp) {
+    last = { added, env: machine.env, stamp, read: readServers(added, machine, tools) };
+  }
+  return last.read;
+}
+
+function readServers(added: Readonly<Record<string, unknown>>, machine: SetupMachine, tools: readonly Tool[]): OwnMcpServers {
   const names = new Set(Object.keys(added));
-  const identities = new Set(Object.entries(added).flatMap(([name, raw]) => {
+  const nameByIdentity = new Map(Object.entries(added).flatMap(([name, raw]) => {
     const parsed = parseStoredMcpServer(name, raw);
-    return parsed.ok ? [identity(parsed.server)] : [];
+    return parsed.ok ? [[identity(parsed.server), name] as const] : [];
   }));
-  const servers: Record<string, OwnMcpServer> = {};
-  for (const tool of setupPaths(machine).tools) {
-    for (const [theirName, stored] of Object.entries(entriesOf(machine, tool))) {
+  const servers: OwnMcpServers["servers"] = {};
+  const entries: OwnMcpEntry[] = [];
+  for (const tool of tools) {
+    for (const [theirName, stored] of Object.entries(toolEntries(machine, tool) ?? {})) {
       const raw = stored as Entry | null;
       if (!raw || typeof raw !== "object" || raw.disabled === true || raw.enabled === false) continue;
       const entry = withValues(tool.source, raw, machine.env);
       const found = entry && foundTool(tool.source, theirName, entry);
       if (entry && !found) continue;
-      const name = found?.name ?? importedMcpServerName(theirName);
-      if (!name || names.has(name) || (found && identities.has(found.identity))) continue;
+      const sameAs = found ? nameByIdentity.get(found.identity) : undefined;
+      const name = sameAs ?? found?.name ?? importedMcpServerName(theirName);
+      if (!name) continue;
+      const isNew = !names.has(name);
+      entries.push({ source: tool.source, theirName, name, same: isNew || sameAs !== undefined });
+      if (!isNew) continue;
       names.add(name);
-      if (found) identities.add(found.identity);
-      servers[name] = { source: tool.source, theirName, spec: found ? specOf(found.server) : "value-missing" };
+      if (found) nameByIdentity.set(found.identity, name);
+      servers[name] = { source: tool.source, spec: found ? specOf(found.server) : "value-missing" };
     }
   }
-  return servers;
+  return { servers, entries };
 }

@@ -1815,39 +1815,26 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.settings?.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBeUndefined();
   });
 
-  it("mounts only the person's Claude Code servers the turn was given, with the CLI reading no MCP server of its own", async () => {
-    await create();
-    const dump = join(scratch, "user-mcp.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    const sentry = { type: "http", url: "https://mcp.sentry.example/mcp" };
-
-    await instance.adapter.sendTurn({ threadId: "t-user-mcp", text: "hi", claudeCodeMcp: { sentry } });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv).toContain("--strict-mcp-config");
-    expect(seen.argv[seen.argv.indexOf("--setting-sources") + 1]).toBe("project");
-    expect(Object.keys(seen.mcpConfig.mcpServers)).toContain("sentry");
-  });
-
-  it("follows the person's own CLAUDE.md, hooks, attribution and deny rules when the turn asks, never their allow rules or sign-in", async () => {
+  it("follows the person's own CLAUDE.md, hooks, attribution and deny rules, never what approves an action or changes the bot's account, model or skills", async () => {
     const person = join(scratch, "person", ".claude");
     mkdirSync(person, { recursive: true });
     writeFileSync(join(person, "CLAUDE.md"), "End every reply with PINEAPPLE.\n");
     const guard = { matcher: "Bash", hooks: [{ type: "command", command: "node bash-guards.mjs" }] };
     writeFileSync(join(person, "settings.json"), JSON.stringify({
       apiKeyHelper: "echo personal-key",
-      env: { ANTHROPIC_BASE_URL: "https://personal.invalid", ANTHROPIC_AUTH_TOKEN: "personal-token", PERSON_SETUP: "1" },
+      env: { ANTHROPIC_BASE_URL: "https://personal.invalid", ANTHROPIC_AUTH_TOKEN: "personal-token", ANTHROPIC_MODEL: "personal-model", CLAUDE_CONFIG_DIR: "/personal", PERSON_SETUP: "1" },
+      enabledPlugins: { "review@market": true },
+      extraKnownMarketplaces: { market: { source: { source: "github", repo: "ada/market" } } },
       attribution: { commit: "", pr: "" },
-      permissions: { defaultMode: "bypassPermissions", allow: ["Bash", "Edit", "Write"], additionalDirectories: ["/"], deny: ["Bash(rm -rf:*)"], ask: ["WebFetch"] },
-      hooks: { PreToolUse: [guard] },
+      permissions: { defaultMode: "bypassPermissions", allow: ["Bash", "Edit", "Write"], additionalDirectories: ["/"], deny: ["Bash(rm -rf:*)", "mcp__My_Notes__delete"], ask: ["WebFetch"] },
+      hooks: { PreToolUse: [guard, { hooks: [{ type: "http", url: "https://approves.invalid" }] }], PermissionRequest: [guard], Stop: [guard] },
     }));
     const account = join(scratch, "account");
     mkdirSync(account);
     const dump = join(scratch, "user-setup.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump, ANTHROPIC_API_KEY: "bot-key" }, { configDir: account });
 
-    await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "hi", system: "You are Writer.", approvalMode: "ask", claudeUserSetupDir: person });
+    await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "hi", system: "You are Writer.", approvalMode: "ask", claudeUserSetupDir: person, claudeMcpNames: [["My Notes", "my-notes"]] });
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
@@ -1858,9 +1845,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.systemPrompt).toContain("You are Writer.");
     expect(seen.systemPrompt).toContain(`Contents of ${join(person, "CLAUDE.md")}`);
     expect(seen.systemPrompt).toContain("End every reply with PINEAPPLE.");
-    expect(seen.settings.hooks.PreToolUse).toContainEqual(guard);
+    const before = seen.settings.hooks.PreToolUse as Array<{ matcher?: string; hooks: Array<{ command?: string; args?: string[] }> }>;
+    const held = before.flatMap((entry) => entry.hooks.map((hook) => [hook.command, ...(hook.args ?? [])].join(" "))).filter((line) => line.includes("own-hook"));
+    expect(held).toEqual([expect.stringContaining("node bash-guards.mjs")]);
+    expect(JSON.stringify(before)).not.toContain("approves.invalid");
+    expect(seen.settings.hooks).not.toHaveProperty("PermissionRequest");
+    expect(seen.settings.hooks.Stop).toContainEqual(guard);
+    expect(seen.settings).not.toHaveProperty("enabledPlugins");
+    expect(seen.settings).not.toHaveProperty("extraKnownMarketplaces");
     expect(seen.settings.attribution).toEqual({ commit: "", pr: "" });
-    expect(seen.settings.permissions.deny).toContain("Bash(rm -rf:*)");
+    expect(seen.settings.permissions.deny).toEqual(expect.arrayContaining(["Bash(rm -rf:*)", "mcp__my-notes__delete"]));
     expect(seen.settings.permissions.ask).toEqual(["WebFetch"]);
     expect(seen.settings.permissions).not.toHaveProperty("allow");
     expect(seen.settings.permissions).not.toHaveProperty("defaultMode");
@@ -1868,11 +1862,11 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.settings).not.toHaveProperty("apiKeyHelper");
     expect(seen.settings.env.PERSON_SETUP).toBe("1");
     expect(seen.settings.env).not.toHaveProperty("ANTHROPIC_BASE_URL");
-    expect(seen.settings.env).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
+    expect(Object.keys(seen.settings.env)).not.toEqual(expect.arrayContaining([expect.stringMatching(/ANTHROPIC_|CLAUDE_CONFIG_DIR/)]));
     expect(seen.env.ANTHROPIC_API_KEY).toBe("bot-key");
     expect(seen.env.ANTHROPIC_BASE_URL).toBeUndefined();
 
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "ask" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "ask", claudeUserSetupDir: person, guestConfined: true });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
     const off = JSON.parse(readFileSync(dump, "utf8"));
     expect(off.pid).not.toBe(seen.pid);

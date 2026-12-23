@@ -51,7 +51,8 @@ async function serve(options: { botsPath?: () => BrokerPath | null; bots?: Bot[]
     cfg, bot: (id) => options.bots?.find((bot) => bot.id === id) ?? null, sessions, mcpOAuth,
     fallbackPublicUrl: null,
     mcpServerResponse,
-    readAppSettings: async () => {},
+    stored: (name) => cfg.mcpServers?.[name],
+    ownForBot: () => ({ own: [], startsOwnFile: false }),
     savedCustomDomain: () => null,
     config,
   });

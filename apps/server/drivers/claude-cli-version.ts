@@ -28,6 +28,16 @@ export function parseClaudeCliVersion(stdout: string | null | undefined): Claude
   return parseVersionTriple(stdout ?? "");
 }
 
+const CLAUDE_MCP_WAIT_FLOOR: ClaudeCliVersion = [2, 1, 274];
+
+/** How long a first message waits for MCP servers: a second for all but the `alwaysLoad` ones, which keep Claude Code's 30.
+ * One that connects later is found by ToolSearch, which waits for it. Claude Code connects three at a time unless told, and
+ * before 2.1.274 waits 30 seconds for the slowest. */
+export function claudeMcpWait(version: ClaudeCliVersion | null): Record<string, string> {
+  return version !== null && versionAtLeast(version, CLAUDE_MCP_WAIT_FLOOR)
+    ? { MCP_SERVER_CONNECTION_BATCH_SIZE: "20", CLAUDE_CODE_MCP_STARTUP_WAIT_MS: "1000", MCP_CONNECT_TIMEOUT_MS: "30000" } : {};
+}
+
 export function claudeCliSupports(version: ClaudeCliVersion | null, flag: keyof typeof CLAUDE_FLAG_FLOORS): boolean {
   return version === null || versionAtLeast(version, CLAUDE_FLAG_FLOORS[flag]);
 }

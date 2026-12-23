@@ -46,7 +46,6 @@ async function serve({ local = true, home = fixtureHome(), dataDir, connectChann
   const routes = [createSetupImportRoutes({
     local,
     cfg,
-    claudeUserMcp: async () => false,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     persistMcpServers: (next) => { cfg.mcpServers = next; },
     botExists: (id) => id === bot.id,
