@@ -19,8 +19,7 @@ export interface ProviderField {
   optional?: true;
 }
 
-/** What a server that asks for no key is saved with, because its client always sends one. */
-export const NO_KEY = "local";
+export const KEYLESS_SERVER_PLACEHOLDER_KEY = "local";
 export const LM_STUDIO_PLACEHOLDER_KEY = "lm-studio";
 
 /** Where a bot runs, which is also where its connections live. */

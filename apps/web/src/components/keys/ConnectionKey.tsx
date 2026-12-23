@@ -12,7 +12,6 @@ import { KeyInput, KeyStatusChip, MaskedKey } from "./KeyRow";
 import { keyCheckView, type KeyCheckAnswer, type KeyCheckView } from "./key-check-view";
 import { changeConnectionKey, cleanKey, looksLikeKey } from "./key-save";
 
-/** The key of a server or provider the person added, changed on its own page: its name, address, models and bots stay. */
 export function ConnectionKey({ instance, className }: { instance: InstanceInfo; className?: string }) {
   const { dispatch } = useStore();
   const [replacing, setReplacing] = useState(false);
@@ -22,7 +21,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
   const [problem, setProblem] = useState<string | null>(null);
   const [check, setCheck] = useState<KeyCheckView | null>(null);
   const label = t("apiInstances.key");
-  const works = instance.connectionKey === "saved" && !needsSignIn(instance);
+  const works = instance.addedConnection?.key === "saved" && !needsSignIn(instance);
 
   const viewOf = (answer: KeyCheckAnswer): KeyCheckView => {
     const view = keyCheckView(answer, instance.displayName);
@@ -38,7 +37,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
     setReplaced(true);
     edit("");
   };
-  const save = async (raw: string, anyway = false) => {
+  const save = async (raw: string, { saveKeyAnyway = false } = {}) => {
     const key = cleanKey(raw);
     if (busy || !key) return;
     if (!looksLikeKey(key)) {
@@ -47,9 +46,9 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
     }
     setBusy(true);
     setProblem(null);
-    if (!anyway) setCheck(null);
+    if (!saveKeyAnyway) setCheck(null);
     try {
-      const { instances, keyCheck } = await changeConnectionKey(instance.instanceId, key, anyway);
+      const { instances, keyCheck } = await changeConnectionKey(instance.instanceId, key, { saveKeyAnyway });
       dispatch({ type: "instances", instances });
       close();
       if (keyCheck) setCheck(viewOf(keyCheck));
@@ -63,7 +62,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
   };
 
   return (
-    <div data-connection-key={instance.connectionKey} role="group" aria-label={label} className={cn("flex flex-col gap-1.5", className)}>
+    <div data-connection-key={instance.addedConnection?.key} role="group" aria-label={label} className={cn("flex flex-col gap-1.5", className)}>
       {works && <KeyStatusChip status={{ tone: "ok", text: t("keys.connected") }} />}
       {works && !replacing ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -113,7 +112,7 @@ export function ConnectionKey({ instance, className }: { instance: InstanceInfo;
       )}
       {check && (
         <div className="px-2.5">
-          <KeyCheckNote view={check} keyHref={providerOfInstance(instance)?.keyUrl} busy={busy} onSaveAnyway={() => void save(draft, true)} />
+          <KeyCheckNote view={check} keyHref={providerOfInstance(instance)?.keyUrl} busy={busy} onSaveAnyway={() => void save(draft, { saveKeyAnyway: true })} />
         </div>
       )}
     </div>

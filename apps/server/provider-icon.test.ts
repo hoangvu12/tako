@@ -23,6 +23,8 @@ describe("a server's mark comes from its host", () => {
     ["https://openrouter.ai/api/v1", "openrouter"],
     ["https://api.anthropic.com/v1", "anthropic"],
     ["https://api.llama.com/compat/v1", "meta"],
+    ["https://api.groq.com/openai/v1", "groq"],
+    ["https://api.cerebras.ai/v1", "cerebras"],
   ])("%s shows %s", (url, preset) => {
     expect(serverIconPreset(url)).toBe(preset);
   });
@@ -59,7 +61,6 @@ describe("a server's mark comes from its host", () => {
     "http://localhost:1234/v1",
     "http://[::1]:8080/v1",
     "http://192.168.1.20:11434/v1",
-    "https://api.groq.com/openai/v1",
     "https://api.together.xyz/v1",
     "https://api.fireworks.ai/inference/v1",
   ])("keeps the driver's mark for %s, which has no mark of its own", (url) => {

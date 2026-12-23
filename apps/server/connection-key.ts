@@ -1,13 +1,12 @@
-import { LM_STUDIO_PLACEHOLDER_KEY, NO_KEY } from "../../packages/shared/model-providers.ts";
+import { KEYLESS_SERVER_PLACEHOLDER_KEY, LM_STUDIO_PLACEHOLDER_KEY } from "../../packages/shared/model-providers.ts";
 import type { InstanceConfig, InstanceConfigMap } from "./contracts.ts";
 import { ANTHROPIC_CONNECTION_PREFIX } from "./model-providers.ts";
 import { endpointDisplayUrl, isAddedEndpoint } from "./openai-compat-endpoints.ts";
 
-const NO_KEYS: ReadonlySet<string> = new Set([NO_KEY, LM_STUDIO_PLACEHOLDER_KEY]);
+const PLACEHOLDER_KEYS: ReadonlySet<string> = new Set([KEYLESS_SERVER_PLACEHOLDER_KEY, LM_STUDIO_PLACEHOLDER_KEY]);
 
 interface AddedConnection { provider: "openaiCompat" | "anthropic"; key?: string; url?: string; model?: string }
 
-/** A server or provider the person added with a key of its own; null for every other AI. */
 export function addedConnection(instanceId: string, entry: InstanceConfig | undefined): AddedConnection | null {
   if (isAddedEndpoint(instanceId, entry)) {
     const { key, url, model, managedModels } = (entry!.config ?? {}) as { key?: string; url?: string; model?: string; managedModels?: string[] };
@@ -23,14 +22,14 @@ export function setConnectionKey(entry: InstanceConfig, key: string): void {
   else entry.environment = { ...entry.environment, ANTHROPIC_API_KEY: key, ...(entry.environment?.ANTHROPIC_AUTH_TOKEN ? { ANTHROPIC_AUTH_TOKEN: key } : {}) };
 }
 
-/** The engine list with what the screen shows of an added connection: its address, and whether it has a key, never the key. */
-export function withAddedConnections(described: unknown, configs: InstanceConfigMap): unknown {
-  if (!Array.isArray(described)) return described;
-  return described.map((instance: { instanceId: string }) => {
+type WithAddedConnection<T> = T & { url?: string; addedConnection?: { key: "saved" | "none" } };
+
+export function withAddedConnections<T extends { instanceId: string }>(described: readonly T[], configs: InstanceConfigMap): WithAddedConnection<T>[] {
+  return described.map((instance) => {
     const entry = configs[instance.instanceId];
     const connection = addedConnection(instance.instanceId, entry);
     if (!connection) return instance;
     const url = connection.provider === "openaiCompat" && endpointDisplayUrl(entry!.config);
-    return { ...instance, ...(url ? { url } : {}), connectionKey: !connection.key || NO_KEYS.has(connection.key) ? "none" : "saved" };
+    return { ...instance, ...(url ? { url } : {}), addedConnection: { key: !connection.key || PLACEHOLDER_KEYS.has(connection.key) ? "none" : "saved" } };
   });
 }

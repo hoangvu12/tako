@@ -593,8 +593,8 @@ function ApiKeyEngineSetup({ instance, className, unframed, rows, configured = f
   const { dispatch } = useStore();
   const remote = window.duskDesktop?.remoteClient?.active === true;
   const inline = remote ? undefined : inlineKey(instance);
-  const added = !remote && instance.connectionKey !== undefined;
-  const keyless = instance.connectionKey === "none";
+  const added = !remote && instance.addedConnection !== undefined;
+  const keyless = instance.addedConnection?.key === "none";
   const copy = configured
     ? { title: keyless ? "engineSetup.apiKey.noneTitle" : "engineSetup.apiKey.configuredTitle", description: remote === keyless ? null : remote ? "engineSetup.apiKey.configuredRemote" : "engineSetup.apiKey.noneDescription" } as const
     : inline === "openaiCompat"

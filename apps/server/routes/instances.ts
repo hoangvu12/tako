@@ -43,7 +43,7 @@ export interface InstanceRouteDeps {
   sealer: CardSealer;
   providerConfigBusy: BusyFlag;
   providerInstancesChanging: Pick<Set<string>, "add" | "delete">;
-  describeInstances(): Promise<unknown>;
+  describeInstances(): Promise<ReadonlyArray<{ instanceId: string }>>;
   persistProviderInstance(instanceId: string, instances: InstanceConfigMap): Promise<void>;
   configStatus(): ConfigStatus;
   broadcast(payload: Record<string, unknown>): void;

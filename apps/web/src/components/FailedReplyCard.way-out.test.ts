@@ -114,7 +114,7 @@ describe("Update key", () => {
       fixture.instances[0] = claude;
       return fixture.dispatch.mock.calls.map(([action]) => action.section);
     };
-    expect(await opened({ connectionKey: "saved" })).toEqual(["engines"]);
+    expect(await opened({ addedConnection: { key: "saved" } })).toEqual(["engines"]);
     expect(await opened({})).toEqual(["connections"]);
   });
 });

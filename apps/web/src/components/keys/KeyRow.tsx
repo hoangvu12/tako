@@ -31,12 +31,11 @@ export function KeyMarkIcon({ entry }: { entry: KeyEntry }) {
   return <InstanceProviderMark instance={{ driverKind: mark.driverKind, ...(mark.preset ? { icon: { kind: "preset", preset: mark.preset } } : {}) }} size={16} subtle />;
 }
 
-/** A key as it is typed or pasted: hidden, with an eye that shows it. */
 export function KeyInput(input: ComponentProps<"input">) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative min-w-[min(100%,12rem)] flex-1">
-      <input {...input} data-key-input type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} className={cn(KEY_FIELD, "pr-9")} />
+      <input data-key-input type={shown ? "text" : "password"} autoComplete="off" spellCheck={false} {...input} className={cn(KEY_FIELD, "pr-9")} />
       <button
         type="button"
         onClick={() => setShown((current) => !current)}

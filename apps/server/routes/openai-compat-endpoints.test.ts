@@ -148,7 +148,7 @@ describe("changing the key of a server the person added", () => {
 
   it("saves a key its provider takes, with a bot on that server, and leaves everything else as it was", async () => {
     const { cfg, call, entry, shown } = await withServer();
-    expect(await shown()).toMatchObject({ connectionKey: "saved" });
+    expect(await shown()).toMatchObject({ addedConnection: { key: "saved" } });
     const others = structuredClone({ ...cfg.instances, [ID]: undefined });
     const changed = await call("PATCH", `/api/instances/${ID}`, { key: GOOD });
     expect(changed.status, changed.text).toBe(200);
@@ -176,9 +176,9 @@ describe("changing the key of a server the person added", () => {
   it("shows a server that asks for no key as having none, and takes one", async () => {
     for (const key of ["local", "lm-studio"]) {
       const { call, shown } = await withServer({ key });
-      expect(await shown()).toMatchObject({ connectionKey: "none" });
+      expect(await shown()).toMatchObject({ addedConnection: { key: "none" } });
       expect((await call("PATCH", `/api/instances/${ID}`, { key: GOOD })).status).toBe(200);
-      expect(await shown()).toMatchObject({ connectionKey: "saved" });
+      expect(await shown()).toMatchObject({ addedConnection: { key: "saved" } });
     }
   });
 
@@ -205,9 +205,9 @@ describe("changing the key of a server the person added", () => {
     expect(await call("PATCH", `/api/instances/${ID}`, { key: GOOD })).toMatchObject({ status: 400, body: { code: "seal_required" } });
     const seal = (target: string) => sealValues({ key: GOOD }, sealer.publicKey(), "instance.key", [target]);
     expect((await call("PATCH", `/api/instances/${ID}`, { sealed: await seal("openai-compat-other") })).status).toBeGreaterThanOrEqual(400);
-    expect((cfg.instances?.[ID]?.config as { key: string }).key).toBe(SECRET);
+    expect(cfg.instances?.[ID]?.config).toMatchObject({ key: SECRET });
     expect((await call("PATCH", `/api/instances/${ID}`, { sealed: await seal(ID) })).status).toBe(200);
-    expect((cfg.instances?.[ID]?.config as { key: string }).key).toBe(GOOD);
+    expect(cfg.instances?.[ID]?.config).toMatchObject({ key: GOOD });
   });
 });
 

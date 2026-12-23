@@ -60,8 +60,7 @@ export async function checkKey(provider: TestableProvider, draft?: { key: string
   return { ok: true, text: `${t("keys.testSaved")} ${outcome}`, answer };
 }
 
-/** Saves a new key for a server or provider the person added, once its provider took it; `anyway` skips that check. */
-export function changeConnectionKey(instanceId: string, key: string, anyway: boolean): Promise<{ instances: InstanceInfo[]; keyCheck?: KeyCheckAnswer }> {
+export function changeConnectionKey(instanceId: string, key: string, { saveKeyAnyway }: { saveKeyAnyway: boolean }): Promise<{ instances: InstanceInfo[]; keyCheck?: KeyCheckAnswer }> {
   return sendSealed("instance.key", [instanceId], { key }, (sealed) =>
-    api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ sealed, ...(anyway ? { saveKeyAnyway: true } : {}) }) }));
+    api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ sealed, ...(saveKeyAnyway ? { saveKeyAnyway } : {}) }) }));
 }
