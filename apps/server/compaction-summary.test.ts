@@ -261,4 +261,11 @@ describe("open work a checkpoint keeps", () => {
     expect(anchors).toContain("Which region?");
     expect(nativeCompactionAnchors([])).toBe("");
   });
+
+  it("never hands a routine's prompt back as the person's words", () => {
+    const routine = { ...line("user", "Check the inbox every hour."), routineStart: { name: "Inbox" } } as Message;
+    const anchors = nativeCompactionAnchors([line("user", "keep the footer"), routine, line("bot", "Nothing new.")]);
+    expect(anchors).toContain("keep the footer");
+    expect(anchors).not.toContain("Check the inbox every hour.");
+  });
 });
