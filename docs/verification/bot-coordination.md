@@ -35,7 +35,8 @@ its result.
 **Stop** on a job ends that job and its subagents. Other jobs go on, and the bot
 that asked isn't started for it. The same work isn't sent out again for the same
 request until the person asks again. **Stop** in the asking chat ends that turn
-and every job it gave.
+and every job it gave. From a chat app a bot reaches only the jobs asked in that
+same chat.
 
 **Files** a bot names in a request, and those the work made, arrive as the other
 bot's own copies in `from-bots/<job title>/`. A second job with the same title

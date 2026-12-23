@@ -62,6 +62,7 @@ export interface BotJobsDeps {
   refusal(botId: string, from: { botId: string; threadId: string }): string | undefined;
   approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, files: readonly string[], consult: boolean): Promise<{ granted: boolean } | { refused: JobAnswer }>;
   outside(threadId: string): boolean;
+  inReach(threadId: string, job: HandoffView): boolean;
   mayReach(fromThreadId: string, toThreadId: string): boolean;
   answersForPerson(turn: JobTurn, botId: string, threadId: string): boolean;
   ownFolder(cwd: string | null | undefined): string | undefined;
@@ -100,7 +101,7 @@ export function createBotJobs(deps: BotJobsDeps) {
   async function toJob(turn: JobTurn, call: JobCall, id: string, attached: BotAttachment[]): Promise<JobAnswer> {
     const job = coordinator.node(id);
     if (!job?.job) return forPerson(turn, call, id);
-    if (deps.outside(turn.threadId) && !store.taskByThread(job.botId, job.threadId)?.outside) return refuse(403, OUTSIDE_STAYS_HERE);
+    if (!deps.inReach(turn.threadId, job)) return refuse(403, OUTSIDE_STAYS_HERE);
     if (job.botId === turn.bot.id && !job.runsOnDevice) return answer(turn, job, call.message, attached);
     if (job.requester.botId !== turn.bot.id) return refuse(403, `Job ${id} is between two other bots.`);
     if (ended(job)) return request(turn, { ...call, botIds: [job.botId], title: call.title ?? jobTitle(job), consult: call.consult || job.mode === "consult" }, attached, job.id);

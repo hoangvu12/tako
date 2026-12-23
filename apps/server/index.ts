@@ -259,7 +259,7 @@ import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
 import { removedComputerInstanceIds, writeComputerEngineMoveLines } from "./computer-engine-removal.ts"; import { LOCAL_VM_REMOVED, moveOffRemovedPlaces } from "./removed-places.ts"; import { buildOffersPlace } from "../../packages/shared/removed-places.ts";
 import { cancelPeerApprovalsFor, cancelPeerApprovalsForThread, dismissStalePeerCards, peerApprovalFailure, peerReviewRequired as peerReviewNeeded, requestPeerApproval, resolvePeerComms, type ApprovalBus } from "./peer-approval.ts";
 import { createAwayJobs } from "./host/away-jobs.ts";
-import { createBotJobs, type JobTurn as RequestingTurn } from "./host/bot-jobs.ts";
+import { createBotJobs, type JobTurn as RequestingTurn } from "./host/bot-jobs.ts"; import { openedFrom } from "./host/opened-from.ts";
 import { createJobFiles } from "./host/job-files.ts"; import { threadMail } from "../web/src/lib/peer-message.ts"; import { createJobLines, type JobLines, jobTitle, receivedJobText } from "./host/job-lines.ts";
 import { createOpenedLines } from "./host/opened-lines.ts";
 import { createBotJobRoutes } from "./routes/bot-jobs.ts";
@@ -3246,7 +3246,8 @@ const questionRouting = createQuestionRouting({ store, active: () => coordinator
   answerLive: async (threadId, requestId, text) => await answerRequest(threadId, botForThread(store.botByThread(threadId)?.id ?? "", threadId)?.modelSelection.instanceId ?? "", requestId, "answer", text) === "answered",
   steer: async (threadId, text) => canSteerThread(threadId) && (await steerThread(threadId, text)) !== "refused" });
 const fromOutside = (threadId: string) => outsideDrivenThread(threadId) || outsideWorkStaysHere(threadId);
-const jobInReach = (threadId: string, job: HandoffView) => !fromOutside(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true;
+const jobInReach = (threadId: string, job: HandoffView) => (job.requester.threadId === threadId || ![...openedFrom(store, threadId)].some((task) => messengerHost.platformOf(task.threadId)))
+  && (!fromOutside(threadId) || store.taskByThread(job.botId, job.threadId)?.outside === true);
 const openedLines = createOpenedLines(store);
 function openJobOf(botId: string): { title: string; peer: string } | undefined {
   const job = coordinator.active().find((one) => one.job && (one.botId === botId || one.requester.botId === botId));
@@ -9882,7 +9883,7 @@ const threadResults = createThreadResults({ store, lines: openedLines, wentQuiet
 } });
 const teammates = createTeammates({ link: deviceLink, rows: deviceBots.botsElsewhere });
 const botJobs = createBotJobs({ store, dataDir: DATA_DIR, coordinator, lines: jobLines, files: jobFiles, questions: questionRouting, resolver: async (from) => { const resolve = await botDirectory.resolver(from, () => null); return (named) => resolve(named); },
-  away: teammateAway, outside: fromOutside, mayReach: outsideLineage.mayReach, waitingFor: queuedStatus, kickAway: () => awayJobs.kick(),
+  away: teammateAway, outside: fromOutside, inReach: jobInReach, mayReach: outsideLineage.mayReach, waitingFor: queuedStatus, kickAway: () => awayJobs.kick(),
   refusal: (botId, from) => {
     const away = teammateAway(botId), bot = store.bot(botId), asker = store.bot(from.botId)!;
     if (away) return away.hidden ? `The bot with id "${botId}" is no longer available: call list_bots for the ones you can reach` : peerAllowed(asker, away) ? undefined : reachRefusal(asker, away)!;
