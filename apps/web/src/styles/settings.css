@@ -454,13 +454,17 @@
 }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) [class*="tracking-"] { letter-spacing: -0.08px; }
 :root .settings-dialog .settings-pane [data-settings-rows] [data-settings-rows] { padding: 0; border: 0; outline: 0; border-radius: 0; }
-:root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows]) {
+:root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows]),
+:root .settings-dialog .settings-pane [data-panel-card-surface] > [role="radiogroup"] > button,
+:root .settings-dialog .settings-pane [data-panel-card-surface] > ol > li > button:first-child {
   min-height: 48px;
   padding: 9px 10px;
   border-radius: 12px;
   column-gap: 16px;
   transition: none;
 }
+:root .settings-dialog .settings-pane [data-panel-card-surface] > ol { gap: 2px; }
+:root .settings-dialog .settings-pane [data-panel-card-surface] > ol > li > button:first-child { padding-right: 0; }
 :root .settings-dialog .settings-pane [data-settings-rows] > [data-setting-row] > div:first-child { min-height: 30px; align-items: center; column-gap: 16px; flex-wrap: nowrap; }
 :root .settings-dialog .settings-pane [data-settings-rows] > div:not([data-setting-row]):has(> [data-setting-row]:only-child) { display: block; }
 :root .settings-dialog .settings-pane [data-settings-rows] > div > [data-setting-row]:only-child { padding: 0; }
@@ -558,7 +562,9 @@
   :root [data-settings-sheet] .settings-dialog .settings-pane [class*="bg-composer"][class*="rounded-[12px]"]:not([data-settings-rows]) {
     background-color: color-mix(in srgb, var(--color-ink) 2.75%, transparent);
   }
-  :root [data-settings-sheet] .settings-dialog .settings-pane :is([data-settings-rows], [data-panel-card-surface]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows]) { border-radius: 10px; }
+  :root [data-settings-sheet] .settings-dialog .settings-pane :is([data-settings-rows], [data-panel-card-surface]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows]),
+  :root [data-settings-sheet] .settings-dialog .settings-pane [data-panel-card-surface] > [role="radiogroup"] > button,
+  :root [data-settings-sheet] .settings-dialog .settings-pane [data-panel-card-surface] > ol > li > button:first-child { border-radius: 10px; }
   :root [data-settings-sheet] .settings-dialog .settings-pane [data-settings-group-head] { margin-bottom: 8px; }
   :root [data-settings-sheet] .settings-dialog .settings-pane [data-settings-rows] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], .bg-transparent), textarea:not(.bg-transparent), :is(div, label):has(> input.bg-transparent):is(.border)) {
     background-color: color-mix(in srgb, var(--color-ink) 7%, transparent);

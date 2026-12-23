@@ -20,7 +20,7 @@ export function FolderModal({ bot }: { bot: Bot; onClose: () => void }) {
 
   return (
     <SheetPane data-panel-modal="folder" title={t("botPanel.page.folder")}>
-      <Card data-sheet-group="folder">
+      <Card data-sheet-group="folder" footnote={t("botPanel.folder.chats")}>
         <div role="radiogroup" aria-label={t("botPanel.page.folder")} className="contents">
           <CheckRow
             role="radio"

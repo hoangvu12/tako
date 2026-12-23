@@ -49,9 +49,10 @@ export function usePanelLink(): PanelLink | null {
 }
 
 /** Where a named open of `section` lands: the link's page when it came with one for that section and Simple mode draws
- * that page, else the section's place, at the link's card when it named one. */
+ * that page (MCP servers and the tool selection are on Tools), else the section's place, at the link's card when it named one. */
 export function linkTarget(section: BotSettingsSection, link: PanelLink | null): PanelTarget {
   const ours = link?.section === section ? link : null;
+  if (ours?.page === "mcp" || ours?.page === "tools") return { tab: "advanced", sheet: "tools" };
   if (ours?.page && isSimplePage(ours.page)) return resolveTarget({ tab: PAGES[ours.page].home, page: ours.page });
   return ours?.anchor ? { ...sectionTarget(section), anchor: ours.anchor } : sectionTarget(section);
 }

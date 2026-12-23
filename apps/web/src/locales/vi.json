@@ -4117,5 +4117,19 @@
   "bring.lookFailed": "Không xem được hết các ứng dụng trên máy tính này.",
   "bring.failed": "Một phần chưa mang vào được. Thử lại từ cài đặt → chung → mang vào từ ứng dụng khác.",
   "settings.ambient.display.dock": "Áp dụng cho Dock bot.",
-  "settings.docs.sendKey.hint": "Phím dùng để gửi. {key} cũng luôn gửi."
+  "settings.docs.sendKey.hint": "Phím dùng để gửi. {key} cũng luôn gửi.",
+  "botAccess.cloud.server": "Máy chủ (bí danh SSH)",
+  "botAccess.cloud.serverDefault": "Để trống để dùng máy chủ mặc định {alias}.",
+  "botAccess.cloud.serverNoDefault": "Nhập một bí danh SSH trong cấu hình SSH của bạn. Chỉ bot này dùng nó.",
+  "botAccess.cloud.serverSave": "Lưu",
+  "botPanel.backups.useAutomatic": "Dùng AI dự phòng tự động",
+  "whatsNew.loadFailed": "Không tải được ghi chú",
+  "botPanel.folder.chats": "Cuộc trò chuyện mới làm việc ở đây, cả những cuộc trò chuyện chỉ có thư mục riêng. Cuộc trò chuyện đang ở thư mục khác vẫn ở đó.",
+  "botPanel.where.auto": "{name} chọn nơi phù hợp cho từng việc",
+  "botPanel.where.local": "Ứng dụng, tệp và màn hình của bạn, ngay tại đây",
+  "botPanel.where.cloud": "Một desktop trên đám mây vẫn chạy khi máy của bạn ngủ",
+  "botPanel.where.off": "{name} làm việc không cần máy tính",
+  "botPanel.instructions.tooLong": "Quá dài để lưu. {count} / {limit}",
+  "botPanel.sheet.researchOnlyX": "Không có khóa treg thì chỉ X hoạt động",
+  "botPanel.approval.newChats": "Áp dụng cho cuộc trò chuyện mới. Các cuộc trò chuyện đã có giữ thiết lập riêng."
 }

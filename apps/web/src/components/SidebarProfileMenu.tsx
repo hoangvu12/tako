@@ -32,7 +32,7 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { ShortcutHint } from "./ShortcutHint";
 import { useSidebarPhoneStatus } from "./SidebarPhoneButton";
 import { api, useStore } from "@/state/store";
-import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
+import { followServerUpdate, serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
 import type { SyncedAccountFace } from "../../../../packages/shared/user-avatar";
 import { cloudColor } from "@/lib/cloud-look";
 import { cn } from "@/lib/cn";
@@ -171,37 +171,12 @@ export function useServerUpdateItem(enabled: boolean): UpdateEntry | null {
 
   useEffect(() => {
     if (!updating || !check) return;
-    const target = check;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const deadline = Date.now() + 25 * 60_000;
-    let disconnected = 0;
-    async function refresh() {
-      try {
-        const status = await api<Pick<ServerUpdateCheck, "current" | "compose">>("/api/updates/compose", { timeoutMs: 15_000 });
-        if (!active) return;
-        if (!status.current || !status.compose || (!status.compose.supported && status.compose.phase !== "failed")) throw new Error("Reconnecting");
-        disconnected = 0;
-        if (status.compose.phase !== "updating") {
-          const next = { ...target, ...status, available: target.latest !== status.current && target.available };
-          setCheck(next);
-          setPhase(serverCheckPhase(next));
-          return;
-        }
-      } catch {
-        if (!active) return;
-        disconnected ||= Date.now();
-      }
-      if (Date.now() >= deadline || (disconnected && Date.now() - disconnected > 120_000)) {
-        setError(t("settings.updates.hostUnreachable"));
-        setPhase("error");
-        setCheck(null);
-        return;
-      }
-      timer = setTimeout(() => void refresh(), 4000);
-    }
-    timer = setTimeout(() => void refresh(), 4000);
-    return () => { active = false; clearTimeout(timer); };
+    return followServerUpdate(check, (next) => {
+      setCheck(next);
+      if (next) return setPhase(serverCheckPhase(next));
+      setError(t("settings.updates.hostUnreachable"));
+      setPhase("error");
+    });
   }, [updating, check]);
 
   if (!enabled) return null;

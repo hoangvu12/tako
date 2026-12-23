@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AnimatePresence } from "motion/react";
 
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../../../../../packages/shared/bot-profile";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
@@ -47,7 +48,7 @@ export function IdentityModal({ bot, derived }: { bot: Bot; derived: Derived; on
           <NavRow key={row.field} data-sheet-row={row.field} disabled={!editable} title={row.title} value={row.value} onClick={() => setEditing(row.field)} />
         ))}
       </Card>
-      {bot.defaultBot && !bot.sidebarHidden && (
+      {bot.defaultBot && !bot.sidebarHidden && !phoneApp() && (
         <Card>
           <NavRow drill={false} data-sheet-row="default-bot-hide" title={t("botPanel.ui.defaultBotHide")} onClick={() => showDefaultBot(dispatch, bot, false)} />
         </Card>

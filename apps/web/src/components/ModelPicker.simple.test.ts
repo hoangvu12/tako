@@ -344,7 +344,7 @@ describe("the model picker in Simple mode", () => {
     expect(html).toContain("Sign in for Claude&#x27;s own models");
     expect(html).not.toContain(">Opus 5.5<");
 
-    pane(opened)!.props.onSetUp(instance("claude"));
+    pane(opened)!.props.onSetUp!(instance("claude"));
     const handed = render(forBot);
     expect(handed.html).not.toContain("data-model-picker-content");
     expect(handed.html).toContain('data-connect-ai-dialog="claude"');
@@ -631,13 +631,13 @@ describe("the model picker in Simple mode", () => {
     expect(list(opened).groups.map((entry) => entry.label)).toEqual(["Claude"]);
     expect(list(opened).connect.map((entry) => [entry.label, entry.body.kind])).toEqual([["Cursor", "setUp"]]);
     expect(region(menu(opened.html), "data-picker-not-connected")).toContain(">Needs setup</span>");
-    pane(opened)!.props.onSetUp(missing);
+    pane(opened)!.props.onSetUp!(missing);
     expect(dialog(render(forBot))!.props.start).toBe("cursor");
 
     fixture.values = [];
     const home: InstanceInfo = { ...claude(false), instanceId: "claude-home", displayName: "Home" };
     fixture.instances = [claude(), home];
-    pane(open(bot()))!.props.onSetUp(home);
+    pane(open(bot()))!.props.onSetUp!(home);
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "engines" });
     expect(dialog(render(bot()))).toBeUndefined();
   });
@@ -770,7 +770,7 @@ describe("the model picker in Simple mode", () => {
       type: "setModel", selection: expect.objectContaining({ instanceId: "claude-work", model: "claude-sonnet-5-5" }),
     }));
     fixture.values = [];
-    pane(open(forBot))!.props.onSetUp(home);
+    pane(open(forBot))!.props.onSetUp!(home);
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "engines" });
   });
 
@@ -1002,7 +1002,7 @@ describe("every capability of the picker stays reachable", () => {
 
     props.onToggle(local);
     expect(labels(render(forBot), "pi").length).toBeGreaterThan(labels(opened, "pi").length);
-    props.onSetUp(signedOutWork);
+    props.onSetUp!(signedOutWork);
     // an account no Connect an AI card stands for is set up in the model directory
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "toggleAppSettings", open: true, section: "engines" });
 

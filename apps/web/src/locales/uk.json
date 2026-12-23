@@ -2912,5 +2912,19 @@
   "bring.lookFailed": "Не вдалося перевірити всі застосунки на цьому комп’ютері.",
   "bring.failed": "Частину не вдалося перенести. Спробуйте ще раз: Налаштування → Загальні → Перенести з інших застосунків.",
   "settings.ambient.display.dock": "Для дока ботів.",
-  "settings.docs.sendKey.hint": "Клавіша надсилання. {key} теж завжди надсилає."
+  "settings.docs.sendKey.hint": "Клавіша надсилання. {key} теж завжди надсилає.",
+  "botAccess.cloud.server": "Сервер (SSH-псевдонім)",
+  "botAccess.cloud.serverDefault": "Залиште порожнім, щоб використовувати типовий сервер {alias}.",
+  "botAccess.cloud.serverNoDefault": "Введіть SSH-псевдонім зі своєї конфігурації SSH. Його використовує лише цей бот.",
+  "botAccess.cloud.serverSave": "Зберегти",
+  "botPanel.backups.useAutomatic": "Вибирати запасні ШІ автоматично",
+  "whatsNew.loadFailed": "Не вдалося завантажити список змін",
+  "botPanel.folder.chats": "Нові чати працюють тут, як і чати, що мали лише приватну папку. Чати, які вже в іншій папці, залишаються там.",
+  "botPanel.where.auto": "{name} вибирає відповідне місце для кожного завдання",
+  "botPanel.where.local": "Ваші застосунки, файли й екран просто тут",
+  "botPanel.where.cloud": "Робочий стіл у хмарі, який працює, поки ваш спить",
+  "botPanel.where.off": "{name} працює без комп'ютера",
+  "botPanel.instructions.tooLong": "Задовго, щоб зберегти. {count} / {limit}",
+  "botPanel.sheet.researchOnlyX": "Без ключа treg працює лише X",
+  "botPanel.approval.newChats": "Діє для нових чатів. Наявні чати зберігають власне налаштування."
 }

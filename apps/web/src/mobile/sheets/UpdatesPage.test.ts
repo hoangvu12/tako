@@ -32,6 +32,16 @@ describe("the server's row", () => {
       .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out.", value: "Update now", act: "apply" });
   });
 
+  it("says why the last update of a Compose server failed, and offers it again", () => {
+    expect(serverRow({ state: "done", check: { ...docker, compose: { supported: true, automatic: false, phase: "failed", message: "The new version did not start." } } }))
+      .toEqual({ label: "Server 0.2.29", detail: "The new version did not start. 0.2.31 is out.", value: "Update now", act: "apply" });
+  });
+
+  it("says a new version is out and how, for a server inside the desktop app", () => {
+    expect(serverRow({ state: "done", check: { ...docker, install: "desktop" } }))
+      .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Updates with the Takodachi app on that computer" });
+  });
+
   it("copies the command for anyone else, and links the release when there is none", () => {
     expect(serverRow({ state: "done", check: { ...docker, command: "docker compose pull dusk && docker compose up -d" } }))
       .toEqual({ label: "Server 0.2.29", detail: "0.2.31 is out. Update with: docker compose pull dusk && docker compose up -d", value: "Copy", act: "copy" });

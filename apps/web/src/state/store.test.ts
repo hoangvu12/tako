@@ -408,6 +408,15 @@ describe("keyboard shortcuts dialog state", () => {
   });
 });
 
+describe("Settings opened again", () => {
+  it("reopens on the page it was on, but on General after a bot's page", () => {
+    const at = (section: "bots" | "usage") => reducer(reducer(initialState, { type: "toggleAppSettings", open: true, section }), { type: "toggleAppSettings", open: false });
+    expect(reducer(at("usage"), { type: "toggleAppSettings", open: true }).appSettingsSection).toBe("usage");
+    expect(reducer(at("bots"), { type: "toggleAppSettings", open: true }).appSettingsSection).toBe("general");
+    expect(reducer(at("bots"), { type: "toggleAppSettings", open: true, section: "bots" }).appSettingsSection).toBe("bots");
+  });
+});
+
 describe("Settings opened on the phone pairing", () => {
   it("counts each request, and clears on any other Settings navigation", () => {
     expect(initialState.appSettingsPhonePairing).toBe(0);

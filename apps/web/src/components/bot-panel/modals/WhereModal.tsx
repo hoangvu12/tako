@@ -1,5 +1,6 @@
 import { t } from "@/lib/i18n";
-import { openPlaceAction, placeHasIssue } from "@/lib/place-view";
+import { openPlaceAction, placeHasIssue, ACTIONS_IN_COMPUTER_SETTINGS } from "@/lib/place-view";
+import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { usePlaceViews } from "../../PlaceChip";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
@@ -9,11 +10,11 @@ import { BotServerField } from "../../bot-settings/AccessSection";
 import { usePlacePicker, type PlaceChoice } from "../use-place-choices";
 
 const PLACE_LINE: Partial<Record<PlaceChoice, (name: string) => string>> = {
-  auto: (name) => `${name} picks the right place for each task`,
-  local: () => "Your apps, files and screen, right here",
-  cloud: () => "A desktop in the cloud that runs while yours sleeps",
+  auto: (name) => t("botPanel.where.auto", { name }),
+  local: () => t("botPanel.where.local"),
+  cloud: () => t("botPanel.where.cloud"),
   vm: () => t("computer.dest.vmDesc"),
-  off: (name) => `${name} works with no computer`,
+  off: (name) => t("botPanel.where.off", { name }),
 };
 
 // steps choosing the cloud row carries out by itself
@@ -31,6 +32,7 @@ export function WhereModal({ bot, derived, onClose }: {
   const editable = bot.yourAccess !== "view";
   const rows = current === "browser" ? options : options.filter((option) => option.value !== "browser");
   const setup = cloud.offered && (!cloud.reachable || placeHasIssue(cloud.view)) && cloud.view.action && !ON_CHOOSE.has(cloud.view.action.id)
+    && !(phoneApp() && ACTIONS_IN_COMPUTER_SETTINGS.has(cloud.view.action.id))
     ? cloud.view.action : null;
 
   return (
@@ -63,7 +65,7 @@ export function WhereModal({ bot, derived, onClose }: {
           />
         )}
       </Card>
-      <BotServerField bot={bot} />
+      {(current === "cloud" || bot.vpsAlias) && <BotServerField bot={bot} />}
       {warning}
     </SheetPane>
   );

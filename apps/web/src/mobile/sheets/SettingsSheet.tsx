@@ -662,11 +662,11 @@ function PlaceRow({ place, working, disabled, onChoose, onRename, onRemove }: {
   onRemove: () => void;
 }) {
   const content = <>
-    <span aria-hidden className="flex size-5 shrink-0 items-center justify-center">
-      <span data-place-status={place.status} className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />
+    <span aria-hidden data-place-status={place.status ?? ""} className="flex size-5 shrink-0 items-center justify-center">
+      {place.status && <span className={`size-2 rounded-full transition-colors duration-200 ${DOT[place.status]}`} />}
     </span>
     <span className={`min-w-0 flex-1 truncate text-[16px] text-ink ${place.active ? "font-semibold" : "font-medium"}`}>{place.name}</span>
-    {working ? <WorkingDots size={3} /> : <span className="shrink-0 text-[15px] text-ink-secondary">{t(STATUS_LABEL[place.status])}</span>}
+    {working ? <WorkingDots size={3} /> : place.status && <span className="shrink-0 text-[15px] text-ink-secondary">{t(STATUS_LABEL[place.status])}</span>}
   </>;
   return (
     <>

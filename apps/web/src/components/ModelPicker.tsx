@@ -27,6 +27,7 @@ import { useCloseWhenOff } from "./OfflineDevice";
 import { StoreRefContext } from "@/state/store-ref-context";
 import { approvalModeFor, modelSwitchNeedsAsk } from "../../../../packages/shared/approval-mode";
 import { cn } from "@/lib/cn";
+import { phoneApp } from "@/lib/store-app";
 import { useMenuMotion } from "./MenuMotion";
 import { SimpleModelMenu, type PickerScope, type SimpleThinking } from "./SimpleModelMenu";
 import { aiTiles, type AiTileId } from "./onboarding/funnel";
@@ -412,6 +413,7 @@ export function ModelPicker({
   };
 
   const remote = window.duskDesktop?.remoteClient?.active === true;
+  const canOpenDirectory = !remote && !phoneApp();
   /** Settings > Models, at its directory: every provider, API keys and local models. */
   const openDirectory = () => {
     close(false);
@@ -680,13 +682,14 @@ export function ModelPicker({
   });
 
   // only the owner connects a provider; the rows stay out of a search, which looks through the models there are
-  const connectRows = mayChangeBot && !simpleMenu.query ? notConnectedRows(offered, simpleMenu.connect, simpleMenu.groups) : [];
+  const connectRows = mayChangeBot && !simpleMenu.query
+    ? notConnectedRows(offered, simpleMenu.connect, simpleMenu.groups).filter((row) => row.tile || !phoneApp()) : [];
   const connectInstance = (instance: InstanceInfo) => {
     if (!mayChangeBot) return;
     const [row] = notConnectedRows(offered, [{ instance, label: providerName(instance), provider: providerName(instance),
       body: needsCli(instance) ? { kind: "setUp" } : { kind: "signIn" } }]);
     if (row?.tile) connect(row);
-    else if (!remote) openDirectory();
+    else if (canOpenDirectory) openDirectory();
   };
 
   const menuBody = (
@@ -716,7 +719,7 @@ export function ModelPicker({
       onSetUp={connectInstance}
       onReconnect={mayChangeBot ? connectInstance : undefined}
       onCheckAgain={(instance) => refreshModels(instance.instanceId)}
-      onMore={mayChangeBot && !remote ? openDirectory : undefined}
+      onMore={mayChangeBot && canOpenDirectory ? openDirectory : undefined}
       onResetVariant={resetVariant}
       onDisconnect={mayChangeBot ? (instance, provider) => { close(false); setDisconnecting({ instance, provider }); } : undefined}
       scope={mayChangeBot ? { value: scope, onChange: setScope } : undefined}

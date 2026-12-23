@@ -4117,5 +4117,19 @@
   "bring.lookFailed": "Bu bilgisayardaki uygulamaların hepsine bakılamadı.",
   "bring.failed": "Bir kısmı getirilemedi. Ayarlar → Genel → Diğer uygulamalardan getir bölümünden tekrar dene.",
   "settings.ambient.display.dock": "Bot Dock’u için.",
-  "settings.docs.sendKey.hint": "Gönderen tuş. {key} da her zaman gönderir."
+  "settings.docs.sendKey.hint": "Gönderen tuş. {key} da her zaman gönderir.",
+  "botAccess.cloud.server": "Sunucu (SSH takma adı)",
+  "botAccess.cloud.serverDefault": "Varsayılan sunucu {alias} için boş bırakın.",
+  "botAccess.cloud.serverNoDefault": "SSH yapılandırmanızdaki bir SSH takma adını yazın. Bunu yalnızca bu bot kullanır.",
+  "botAccess.cloud.serverSave": "Kaydet",
+  "botPanel.backups.useAutomatic": "Otomatik yedekleri kullan",
+  "whatsNew.loadFailed": "Notlar yüklenemedi",
+  "botPanel.folder.chats": "Yeni sohbetler burada çalışır, yalnızca özel klasörü olan sohbetler de öyle. Başka bir klasördeki sohbetler orada kalır.",
+  "botPanel.where.auto": "{name} her görev için doğru yeri seçer",
+  "botPanel.where.local": "Uygulamalarınız, dosyalarınız ve ekranınız, tam burada",
+  "botPanel.where.cloud": "Sizinki uyurken çalışan, buluttaki bir masaüstü",
+  "botPanel.where.off": "{name} bilgisayarsız çalışır",
+  "botPanel.instructions.tooLong": "Kaydedilemeyecek kadar uzun. {count} / {limit}",
+  "botPanel.sheet.researchOnlyX": "Yalnızca X, treg anahtarı olmadan çalışır",
+  "botPanel.approval.newChats": "Yeni sohbetler için geçerlidir. Var olan sohbetler kendi ayarını korur."
 }

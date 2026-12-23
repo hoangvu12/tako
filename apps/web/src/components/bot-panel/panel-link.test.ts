@@ -31,9 +31,8 @@ describe("named links into a bot's settings", () => {
     // the working folder and Where it works are dialogs over the Advanced tab
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("folder");
-    // Simple mode has no MCP or tool-selection page: those links land where Access does, on Where it works.
-    expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "where" });
-    expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "where" });
+    expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "tools" });
+    expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "tools" });
     expect(resolveTarget(linkTarget("access", link({ section: "access" })))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("where");
   });

@@ -123,11 +123,10 @@ describe("named links into the bot panel", () => {
     expect([tab(), page()]).toEqual(["advanced", null]);
     expect(asked()).toBe("folder");
 
-    // Simple mode has no MCP page: the link lands where Access does, the Where it works dialog.
     flushSync(() => openBotSettings(fixture.dispatch, "access", { page: "mcp" }));
     await settle();
     expect([tab(), page()]).toEqual(["advanced", null]);
-    expect(asked()).toBe("where");
+    expect(asked()).toBe("tools");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
     await settle();

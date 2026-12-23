@@ -25,6 +25,9 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
   const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
   const [allowlistOpen, setAllowlistOpen] = useState(false);
   const driverKind = engine?.driverKind ?? "";
+  const approvalOptions = approvalModeOptionsFor(driverKind, trustedModesAvailable);
+  const shownApproval = shownApprovalMode(driverKind, approvalMode);
+  const approvalHint = approvalOptions.find((option) => option.mode === shownApproval)?.description;
   const applyFullEverywhere = () => dispatch({ type: "updateBot", botId: bot.id, patch: { approvalMode: "full", applyToAllThreads: true } });
   const setApprovalMode = (mode: ApprovalMode) => {
     if (mode === approvalMode) return;
@@ -72,14 +75,21 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
         )}
       </Card>
 
-      <Card label={t("botPanel.ui.permissionsApprovalTitle")} data-sheet-group="approval">
+      <Card
+        label={t("botPanel.ui.permissionsApprovalTitle")}
+        data-sheet-group="approval"
+        footnote={<>
+          {approvalHint && <span className="block">{approvalHint}</span>}
+          {approvalMode !== "full" && <span className="block">{t("botPanel.approval.newChats")}</span>}
+        </>}
+      >
         <SelectRow
           data-sheet-row="approval"
           title={t("botPanel.sheet.approvalRow")}
           label={t("botPanel.ui.permissionsApprovalTitle")}
           disabled={Boolean(bot.busy) || approvalModeSelectionRequiresLocalDesktop(approvalMode, trustedModesAvailable)}
-          value={shownApprovalMode(driverKind, approvalMode)}
-          options={approvalModeOptionsFor(driverKind, trustedModesAvailable).map((option) => ({ value: option.mode, label: option.label }))}
+          value={shownApproval}
+          options={approvalOptions.map((option) => ({ value: option.mode, label: option.label, title: option.description }))}
           onChange={setApprovalMode}
         />
         {approvalMode === "full" && (
