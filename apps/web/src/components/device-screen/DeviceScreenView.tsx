@@ -126,7 +126,7 @@ export function DeviceScreenView({ device }: { device: Pick<WireDevice, "id" | "
             onPointerDown={() => { if (state.control === "no" && pictureShows) screen.control(true); }}
             className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
         )}
-        {live && !pictureShows && <Over><Spinner /></Over>}
+        {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
         {!live && <AtRest state={state} device={device} onWatch={screen.watch} onImage={Boolean(still)} />}
         <textarea ref={typing} aria-label={t("deviceScreen.typing", { name: device.name })} tabIndex={-1} autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
           className="pointer-events-none absolute bottom-0 left-0 size-px resize-none opacity-0" />
@@ -143,7 +143,7 @@ const Over = ({ children, onImage = false }: { children: ReactNode; onImage?: bo
   <div className={cn("absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center", onImage && "text-white")}>{children}</div>
 );
 
-const Spinner = () => <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-ink/20 border-t-ink motion-reduce:animate-none" />;
+const Spinner = () => <span aria-hidden="true" className="size-6 animate-spin rounded-full border-2 border-current/20 border-t-current motion-reduce:animate-none" />;
 
 function AtRest({ state, device, onWatch, onImage }: { state: DeviceScreenState; device: Pick<WireDevice, "name" | "online">; onWatch: () => void; onImage: boolean }) {
   const { name } = device;
