@@ -446,7 +446,7 @@ it("waits for a device that is off, and gets the answer once it is back, also af
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 180_000);
 
-it("wakes a bot's thread there with its subagent's result once the bot's own device is back, also after a restart there, and at its own level", async () => {
+it("wakes a bot's thread there with its subagent's result once the bot's own device answers, also after a restart there or while it still counts as online, at the thread's own level, and passes on a refusal", async () => {
   const desk = await bots.bot(here, "Late Desk", "full");
   bots.script(desk,
     { key: "late-first", match: ["LATE-FIRST"], steps: [start("Map", "LATE-MAP: go", there.host)], reply: "Started." }, { key: "late-map", match: ["LATE-MAP"], reply: "Mapped." },
@@ -454,7 +454,7 @@ it("wakes a bot's thread there with its subagent's result once the bot's own dev
     { key: "late-survey", match: ["LATE-SURVEY"], steps: [start("Count", "LATE-COUNT: count them")], reply: "Counting." },
     { key: "late-count", match: ["LATE-COUNT"], readyFile: bots.gate("late-runs"), gateFile: bots.gate("late"), reply: "Forty." },
     { key: "late-answer", match: ["#Count finished", "Forty."], steps: [start("Check", "LATE-CHECK: count again")], reply: "Checking." },
-    { key: "late-check", match: ["LATE-CHECK"], reply: "Forty indeed." }, { key: "late-told", match: ["#Check finished"], reply: "There are forty." },
+    { key: "late-check", match: ["LATE-CHECK"], readyFile: bots.gate("late-checks"), gateFile: bots.gate("late-again"), reply: "Forty indeed." }, { key: "late-told", match: ["#Check finished"], reply: "There are forty." },
     { key: "late-read", match: ["There are forty."], reply: "Noted." }, { key: "late-results", match: [" finished"], repeat: true, reply: "Noted." });
   await bots.say(desk, "LATE-FIRST");
   await soon(() => bots.levels("late-map")).toEqual(["bypassPermissions"]);
@@ -473,7 +473,23 @@ it("wakes a bot's thread there with its subagent's result once the bot's own dev
   expect(await queuedThere()).toBe(1);
   reachable();
 
+  await bots.reached("late-checks");
+  let unread = 0;
+  const readable = bots.wires[0]!.answerInstead(({ route }) => route === "remote-persona-read" && unread++ === 0, { status: 503, error: "Out of reach." });
+  bots.open("late-again");
   await soon(() => bots.ran("late-read")).toEqual(1);
+  readable();
+  expect(unread).toBeGreaterThan(1);
+  const rows = await bots.messages(there, survey);
+  expect(rows.filter((row) => row.role === "user" && row.text?.includes("Forty indeed."))).toHaveLength(1);
+  expect(rows.filter((row) => row.tool?.name.startsWith("error"))).toEqual([]);
+
+  const readableAgain = bots.wires[0]!.answerInstead(({ route }) => route === "remote-persona-read", { status: 404, error: "That bot is no longer on its device." });
+  bots.script(desk, { key: "late-more", match: ["LATE-MORE"], steps: [{ tool: "message_thread", arguments: { thread_id: survey, message: "Count the lids too." } }], reply: "Passed on." },
+    { key: "late-refused", match: ["#Survey on", "failed", "That bot is no longer on its device"], reply: "Noted." });
+  await bots.say(desk, "LATE-MORE");
+  await soon(() => bots.ran("late-refused")).toEqual(1);
+  readableAgain();
   expect(bots.levels("late-survey", "late-answer", "late-check")).toEqual(["default", "default", "default"]);
   expect(bots.unplanned(desk)).toEqual([]);
 }, 180_000);
