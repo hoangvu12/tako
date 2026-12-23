@@ -2033,7 +2033,7 @@ describe("harness HTTP API", () => {
         { timeout: 5_000 }).toMatch(/Stopped waiting for the computer after /);
       const siblingMessages: Array<{ tool?: { name?: string; ok?: boolean } }> =
         (await api("GET", `/api/threads/${sibling.threadId}/messages`)).body.messages;
-      expect(siblingMessages.some((message) => (message.tool?.name ?? "").startsWith("Waiting for its turn on this computer"))).toBe(true);
+      expect(siblingMessages.some((message) => (message.tool?.name ?? "").startsWith("Waiting for its turn on this computer")), "the wait stays one line").toBe(false);
       const stoppedChip = siblingMessages.find((message) => (message.tool?.name ?? "").startsWith("Stopped waiting for the computer after "));
       expect(stoppedChip?.tool?.ok).toBe(true);
       // the thread's event log takes the wait's end a beat after the chip that says it
@@ -2071,10 +2071,10 @@ describe("harness HTTP API", () => {
       await expect.poll(async () => JSON.stringify((await api("GET", "/api/bots?messages=30")).body.bots.find(
         (bot: { id: string }) => bot.id === botIds[1],
       )), { timeout: 5_000 }).toMatch(/Computer free: continuing after waiting /);
-      const waitedMessages: Array<{ tool?: { name?: string } }> = (await api("GET", "/api/bots?messages=30")).body.bots.find(
+      const waitedMessages: Array<{ event?: unknown }> = (await api("GET", "/api/bots?messages=30")).body.bots.find(
         (bot: { id: string }) => bot.id === botIds[1],
       ).messages;
-      expect(waitedMessages.some((message) => (message.tool?.name ?? "").startsWith("Waiting for its turn on this computer"))).toBe(true);
+      expect(waitedMessages.flatMap((message) => message.event ?? []), "one line, changed in place").toEqual([expect.objectContaining({ kind: "wait", for: "computer", state: "done", ms: expect.any(Number) })]);
       const secondThread = (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === botIds[1]).threadId;
       const secondEvents = ((await api("GET", `/api/threads/${secondThread}/events`)).body.entries as Array<{ kind: string; data: any }>)
         .filter((entry) => entry.kind === "runtime").map((entry) => entry.data);

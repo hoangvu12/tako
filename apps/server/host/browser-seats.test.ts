@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { WireEvent } from "../../../packages/shared/bot-work.ts";
 import { TurnResources, type TurnOwner } from "../turn-resources.ts";
 import { BROWSER_HANDED_OVER, BROWSER_WAITED, browserBusyText, browserResource, createBrowserSeats } from "./browser-seats.ts";
 
@@ -7,13 +8,13 @@ const A: TurnOwner = { threadId: "a", generation: "g-a" }, B: TurnOwner = { thre
 const SESSION = "bot-1", RESOURCE = browserResource(SESSION);
 
 function seats(options: { working?: boolean; idleHandoverMs?: number; callWaitMs?: number } = {}) {
-  const resources = new TurnResources(), rows: Array<{ threadId: string; name: string }> = [], events: string[] = [];
+  const resources = new TurnResources(), rows: Array<{ threadId: string; name: string; event: WireEvent }> = [], events: string[] = [];
   const ended = new Set<string>();
   const state = { working: options.working ?? false, clock: 1_000 };
   const seat = createBrowserSeats({
     resources, claim: (owner, resource) => resources.claim(resource, owner), active: (owner) => !ended.has(owner.generation), working: () => state.working,
     holderOf: (owner) => ({ holder: { name: "Scout", task: `job ${owner.threadId}` } }), language: () => undefined,
-    row: (threadId, name) => { rows.push({ threadId, name }); },
+    row: (threadId, line) => { rows.push({ threadId, name: line.english, event: line.event }); },
     waitStarted: (threadId, resource, position) => { events.push(`started ${threadId} ${resource} ${position}`); },
     waitEnded: (threadId, _resource, outcome) => { events.push(`${outcome} ${threadId}`); },
     callWaitMs: options.callWaitMs ?? 20, actWithinMs: 1_000_000, idleHandoverMs: options.idleHandoverMs ?? 1_000_000, pollMs: 2, now: () => state.clock,
@@ -31,13 +32,13 @@ describe("one bot's browser between its conversations", () => {
     expect(await seat.take(A, SESSION)).toBeNull();
     expect(await seat.take(A, SESSION)).toBeNull();
     expect(await seat.take(B, SESSION)).toBe(browserBusyText(20));
-    expect(rows).toEqual([{ threadId: "b", name: "Waiting for the browser: Scout is using it for job a. This continues by itself when it is free." }]);
+    expect(rows).toEqual([{ threadId: "b", name: expect.any(String), event: { kind: "wait", for: "browser", state: "waiting", why: "Waiting for the browser: Scout is using it for job a. This continues by itself when it is free." } }]);
     expect(events).toEqual([`started b ${RESOURCE} 1`]);
     expect(await seat.take(B, SESSION), "a second call joins the wait already under way").toBe(browserBusyText(20));
     expect(rows).toHaveLength(1);
     end(A);
     await until(() => resources.owns(RESOURCE, B));
-    expect(rows.at(-1)).toEqual({ threadId: "b", name: "The browser is free. Continuing." });
+    expect(rows.at(-1)).toMatchObject({ threadId: "b", name: "The browser is free. Continuing.", event: { state: "done", ms: expect.any(Number) } });
     expect(await seat.take(B, SESSION)).toBeNull();
     end(B);
   });
@@ -61,7 +62,7 @@ describe("one bot's browser between its conversations", () => {
     await seat.take(B, SESSION);
     end(B);
     await until(() => events.includes("stopped b"));
-    expect(rows.at(-1)).toEqual({ threadId: "b", name: "Stopped waiting for the browser." });
+    expect(rows.at(-1)).toMatchObject({ threadId: "b", event: { state: "stopped" } });
     end(A);
   });
 

@@ -69,7 +69,7 @@ function harness(options: { file?: string; time?: ReturnType<typeof fakeTime>; b
     busy: () => busy,
     checklist: () => list,
     resume: async (turn, note) => { if (resumeFails) throw new Error("engine would not start"); resumed.push({ turn: { ...turn }, note }); },
-    line: (threadId, text) => lines.push({ threadId, text }),
+    line: (threadId, { localized }) => lines.push({ threadId, text: localized }),
     paused: (threadId, state) => paused.push({ threadId, state }),
     waitEnded: (threadId) => ended.push(threadId),
     ...(options.probe ? {

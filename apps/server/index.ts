@@ -1664,7 +1664,7 @@ async function bindTurnComputer(owner: TurnOwner, resource: string, exclusive = 
     waitEnded = true;
     const waitedMs = waitedSince === undefined ? 0 : Date.now() - waitedSince;
     if (outcome === "acquired") turnResources.noteWait(resource, waitedMs);
-    appLines.computerWaitEnded(owner.threadId, outcome, holder, { ms: waitedMs, maxMs: COMPUTER_WAIT_MAX_MS }, holderThreadRef);
+    appLines.computerWaitEnded(owner.threadId, outcome, holder, { ms: waitedMs, maxMs: COMPUTER_WAIT_MAX_MS });
     bus.publish({
       ...waitEventBase(owner.threadId),
       type: "turn.wait_ended",

@@ -13,6 +13,7 @@ import { BOT_STRIPPED_KEYS, botChangeLines, botListing, botMayChange, botServerT
 import type { McpAuthState } from "../mcp-oauth.ts";
 import type { McpProbeResult } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseMcpServerMutation, parseStoredMcpServer, type StoredMcpServer, type StoredRemoteMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
+import { appLine } from "../host/app-line.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -96,6 +97,8 @@ export function createInternalMcpRoutes(deps: InternalMcpDeps): RouteHandler {
   };
 }
 
+const CHANGED: Partial<Record<McpAction, "added" | "updated" | "removed">> = { add: "added", update: "updated", remove: "removed" };
+const LABEL_SEPARATOR = " · ";
 const isMcpServerTool = (name: string) => SERVER_PREFIXES.some((prefix) => name === `${prefix}mcp_server`);
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** `"key": "value"` in a call's JSON input preview, however it is spaced. */
@@ -122,10 +125,13 @@ export function showMcpActivity(
     return field("action", call.action).test(input) && (call.name === undefined || field("name", call.name).test(input));
   };
   const row = open.find(names) ?? open.at(-1);
-  if (row?.tool) store.patchMessage(at.threadId, row.id, { tool: { ...row.tool, label } });
+  const state = CHANGED[call.action];
+  const change = state && call.name ? { kind: "app", state, name: call.name } as const : undefined;
+  const event = change ? { event: label.includes(LABEL_SEPARATOR) ? appLine(change, label).event : change } : {};
+  if (row?.tool) store.patchMessage(at.threadId, row.id, { tool: { ...row.tool, label }, ...event });
   else {
     store.appendMessage(at.threadId, {
-      role: "bot", kind: "activity", tool: { name: "mcp_server", label, ok: true },
+      role: "bot", kind: "activity", tool: { name: "mcp_server", label, ok: true }, ...event,
       ...(at.turnId ? { turnId: at.turnId } : {}),
     });
   }
@@ -516,5 +522,5 @@ type Line = [ServerLineKey, Readonly<Record<string, string>>?];
 
 function say(deps: Deps, call: McpCall, ...lines: Line[]): void {
   const language = deps.language();
-  deps.activity(lines.map(([key, params]) => serverLine(language, key, params)).join(" · "), call);
+  deps.activity(lines.map(([key, params]) => serverLine(language, key, params)).join(LABEL_SEPARATOR), call);
 }
