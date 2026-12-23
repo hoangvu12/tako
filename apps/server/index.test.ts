@@ -4996,9 +4996,9 @@ describe("harness HTTP API", () => {
     expect(reserved.status).toBe(400);
 
     const removed = await api("DELETE", "/api/mcp/servers/fixture");
-    expect(removed).toEqual({ status: 200, body: { servers: [] } });
+    expect(removed).toEqual({ status: 200, body: { servers: [], own: [] } });
     const after = await api("GET", "/api/mcp/servers");
-    expect(after).toEqual({ status: 200, body: { servers: [] } });
+    expect(after).toEqual({ status: 200, body: { servers: [], own: [] } });
   });
 
   it("lets a bot below Full access file an MCP server only as a disabled row", async () => {
