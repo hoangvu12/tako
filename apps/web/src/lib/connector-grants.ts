@@ -1,25 +1,5 @@
-import { CONNECTOR_TOOL_NAME_PATTERN, type ConnectorToolGrant } from "../../../../packages/shared/wire";
-
-/** Preset hints, not a security boundary: the grant always stores the expanded explicit list. */
-export type ConnectorVerb = "read" | "draft" | "send" | "modify" | "delete";
-
-const VERB_WORDS: ReadonlyArray<readonly [ConnectorVerb, readonly string[]]> = [
-  ["delete", ["DELETE", "REMOVE", "TRASH", "PURGE", "DESTROY"]],
-  ["modify", ["UPDATE", "EDIT", "MODIFY", "PATCH", "SET", "RENAME", "MOVE", "TAG", "MARK", "UPLOAD", "ASSIGN", "APPROVE", "REJECT", "ARCHIVE", "PIN", "UNPIN", "STAR", "LABEL", "ENABLE", "DISABLE", "TOGGLE", "CANCEL", "CLOSE", "COMPLETE", "TRANSFER", "INSERT"]],
-  ["send", ["SEND", "REPLY", "FORWARD", "PUBLISH", "POST", "SHARE", "NOTIFY", "INVITE", "MENTION", "COMMENT", "MESSAGE", "TWEET", "EMAIL", "MAIL", "CALL", "SMS", "TEXT"]],
-  ["draft", ["CREATE", "ADD", "NEW", "DRAFT", "COMPOSE", "GENERATE", "WRITE", "MAKE", "BUILD"]],
-  ["read", ["READ", "LIST", "GET", "SEARCH", "FIND", "FETCH", "QUERY", "SHOW", "VIEW", "RETRIEVE", "LOOKUP", "CHECK", "DESCRIBE", "BROWSE", "DOWNLOAD", "STATS"]],
-];
-
-/** The more-privileged class wins regardless of word order (GMAIL_CREATE_AND_SEND sends). */
-export function classifyConnectorTool(name: string): ConnectorVerb | null {
-  if (!CONNECTOR_TOOL_NAME_PATTERN.test(name)) return null;
-  const words = name.split("_");
-  for (const [verb, markers] of VERB_WORDS) {
-    if (words.some((word) => markers.includes(word))) return verb;
-  }
-  return null;
-}
+import type { ConnectorToolGrant } from "../../../../packages/shared/wire";
+import type { AppActionListing } from "../../../../packages/shared/connected-apps";
 
 /** A newer server may widen the shape: render unknown grants read-only, never round-trip a guess through a PATCH. */
 export function isConnectorToolGrantShape(value: unknown): value is ConnectorToolGrant {
@@ -28,12 +8,21 @@ export function isConnectorToolGrantShape(value: unknown): value is ConnectorToo
   if (tools === "*") return true;
   return Array.isArray(tools)
     && tools.length > 0
-    && tools.every((tool): tool is string => typeof tool === "string" && CONNECTOR_TOOL_NAME_PATTERN.test(tool));
+    && tools.every((tool): tool is string => typeof tool === "string" && tool.length > 0);
 }
 
 export function isConnectorToolsRecordShape(value: unknown): value is Record<string, ConnectorToolGrant> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   return Object.values(value).every((grant) => isConnectorToolGrantShape(grant));
+}
+
+/** Saved action names this app no longer has. A list of only these gives the bot nothing until someone picks again. */
+export function unknownGrantActions(grants: unknown, slug: string, actions: readonly AppActionListing[]): string[] {
+  if (!isConnectorToolsRecordShape(grants)) return [];
+  const tools = grants[slug]?.tools;
+  if (!Array.isArray(tools)) return [];
+  const names = new Set(actions.map((action) => action.name));
+  return tools.filter((tool) => !names.has(tool));
 }
 
 export type ConnectorAccessLevel = "all" | "partial" | "none";

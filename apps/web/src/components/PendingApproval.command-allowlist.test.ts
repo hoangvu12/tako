@@ -135,8 +135,8 @@ describe("remembering exact command approvals", () => {
     expect(row.indexOf(">Always allow<")).toBeLessThan(row.indexOf(">Allow once<"));
   });
 
-  it("never offers always allow on code or a real send", () => {
-    for (const tool of ["COMPOSIO_PROXY_EXECUTE", "SLACK_SEND_MESSAGE"]) {
+  it("never offers always allow on a raw request or a real send", () => {
+    for (const tool of ["slack/custom_api_call", "slack/send_message"]) {
       const result = view({ tool, commandAllowlist: undefined, allowSession: undefined, allowKey: undefined,
         heldCode: "approval.held.outbound", outboundRequest: { tool, app: "Slack", calls: [{ app: "Slack", label: "send" }] } });
       expect(result.html).toContain("Allow once");

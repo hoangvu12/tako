@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 
-import type { ToolkitCard } from "../ServiceIcon";
+import type { ConnectedApps } from "@/lib/connected-apps";
+import type { AppCard } from "../ServiceIcon";
 
 vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -10,23 +11,23 @@ afterAll(() => vi.unstubAllGlobals());
 
 const { botAppsFrom } = await import("./useBotApps");
 
-const card = (slug: string, label: string): ToolkitCard => ({ slug, label, blurb: `${label} things`, logo: `https://logo.test/${slug}.png`, domain: `${slug}.com` });
+const card = (slug: string, label: string): AppCard => ({ slug, label, blurb: `${label} things`, logo: `https://logo.test/${slug}.png`, domain: `${slug}.com` });
 const cards = new Map([card("gmail", "Gmail"), card("slack", "Slack")].map((entry) => [entry.slug, entry]));
-const inventory = (connected: Record<string, boolean>, authoritative = true) => ({
-  authoritative,
-  services: Object.fromEntries(Object.entries(connected).map(([slug, on]) => [slug, { connected: on }])),
+const inventory = (working: Record<string, boolean>, state: ConnectedApps["state"] = "ready"): ConnectedApps => ({
+  state,
+  accounts: Object.entries(working).map(([app, works]) => ({ id: `acc_${app}`, app, label: "Work", way: "sign-in" as const, connectedAt: 1, ...(works ? {} : { needsReconnect: true as const }) })),
 });
 
 describe("the connected apps as one bot sees them", () => {
   it("is still checking until the account list has loaded", () => {
-    expect(botAppsFrom({}, null, cards)).toEqual({ phase: "loading", apps: [], connectedSlugs: [] });
+    expect(botAppsFrom({}, inventory({}, "unread"), cards)).toEqual({ phase: "loading", apps: [], connectedSlugs: [] });
   });
 
   it("says it does not know, rather than nothing is connected, when the account store could not be read", () => {
-    expect(botAppsFrom({}, inventory({ gmail: true }, false), cards)).toEqual({ phase: "unknown", apps: [], connectedSlugs: [] });
+    expect(botAppsFrom({}, inventory({ gmail: true }, "home-offline"), cards)).toEqual({ phase: "unknown", apps: [], connectedSlugs: [] });
   });
 
-  it("lists only connected apps, in name order, with the catalog's name and mark", () => {
+  it("lists only apps with an account that works, in name order, with the catalog's name and mark", () => {
     const { phase, apps, connectedSlugs } = botAppsFrom({}, inventory({ slack: true, notion: false, gmail: true }), cards);
     expect(phase).toBe("ready");
     expect(connectedSlugs).toEqual(["gmail", "slack"]);

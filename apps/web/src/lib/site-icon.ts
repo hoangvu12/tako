@@ -1,4 +1,4 @@
-// a site's own icon, fetched by the app (apps/server/site-icons.ts) so no icon service learns which sites appear here
+// a site's own icon, fetched by the app so no icon service learns which sites appear here
 const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 /** The app's address for a site's icon, or null for anything that is not a public site name. */
@@ -7,11 +7,11 @@ export function siteIconUrl(domain: string | null | undefined): string | null {
   return DOMAIN.test(name) ? `/api/site-icon?domain=${encodeURIComponent(name)}` : null;
 }
 
-const COMPOSIO_LOGO = /^https:\/\/logos\.composio\.dev\/api\/([a-z0-9][a-z0-9_-]{0,80})$/i;
+/** The logo Tako keeps for an app in its list, drawn once as a small PNG. */
+export const appLogoAddress = (app: string): string => `/api/site-icon?app=${encodeURIComponent(app.toLowerCase())}`;
 
-/** Composio's logos are SVGs, some of them hundreds of KB, that the window would draw on its main thread as each row
- * scrolls in; the app draws each once as a small PNG instead. Any other address is kept as it is. */
-export function appLogoUrl(logo: string): string {
-  const slug = COMPOSIO_LOGO.exec(logo)?.[1];
-  return slug ? `/api/site-icon?app=${slug.toLowerCase()}` : logo;
+/** The site name in an app's website address. */
+export function listingDomain(website: string | undefined): string | null {
+  if (!website) return null;
+  try { return new URL(/^https?:\/\//i.test(website) ? website : `https://${website}`).hostname.replace(/^www\./, ""); } catch { return null; }
 }

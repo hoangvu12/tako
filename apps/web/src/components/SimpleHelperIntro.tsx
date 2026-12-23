@@ -17,7 +17,7 @@ import { engineReady } from "./EngineLibrary";
 import { AskCard, AskChoices, AskReply, choiceLetter, returnFocusToComposer } from "./AskCard";
 import { IntroChips } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
-import { preloadConnectedApps } from "@/lib/connected-apps";
+import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
 
 /** How long after the part before each part arrives, when a first run has just landed here: Dusk's one message, then
  * its starter card and the chips. */
@@ -82,8 +82,8 @@ function useLookAround(deep: boolean): Look {
   useEffect(() => {
     let active = true;
     const apps = Promise.all([preloadConnectedApps(), loadAppCards()])
-      .then(([inventory, cards]) => Object.entries(inventory.services).filter(([, status]) => status.connected)
-        .map(([slug]) => ({ slug, label: cards.get(slug)?.label ?? slug })))
+      .then(([{ accounts }, cards]) => connectedAppIds(accounts)
+        .map((slug) => ({ slug, label: cards.get(slug)?.label ?? slug })))
       .catch(() => null);
     const look = deep && localSetupImport() ? detectSetupWithin(setupImportApi) : null;
     const timer = setTimeout(() => { if (active) setFound((now) => ({ ...now, settled: true })); }, LOOK_MS);

@@ -568,12 +568,12 @@ describe("ApprovalCard outbound holds", () => {
       subtitle,
       options: ["allow", "deny"],
       requestId: "req-outbound",
-      tool: "LINEAR_CREATE_LINEAR_COMMENT",
+      tool: "linear/create_comment",
       heldCode: "approval.held.outbound",
       held: "this sends something on your behalf, so it always asks first.",
       answered,
       outboundRequest: {
-        tool: "LINEAR_CREATE_LINEAR_COMMENT",
+        tool: "linear/create_comment",
         app: "Linear",
         calls: [
           { app: "Linear", label: "Create linear comment" },
@@ -589,7 +589,7 @@ describe("ApprovalCard outbound holds", () => {
     expect(html).toContain("Send to Linear?");
     expect(html).toContain("Create linear comment ×2");
     expect(html).not.toContain("LINEAR CREATE LINEAR COMMENT");
-    expect(html).not.toContain("LINEAR_CREATE_LINEAR_COMMENT");
+    expect(html).not.toContain("linear/create_comment");
     expect(html).not.toContain("issueId");
     expect(html).toContain('class="sr-only"');
     expect(html).toContain("Waiting for your answer below");
@@ -612,23 +612,23 @@ describe("ApprovalCard outbound holds", () => {
     expect(strip).toContain("Send to Linear?");
     expect(strip).toContain("Create linear comment ×2");
     expect(strip).not.toContain("approval requested");
-    expect(strip).not.toContain("LINEAR_CREATE_LINEAR_COMMENT");
+    expect(strip).not.toContain("linear/create_comment");
   });
 
   it("reads the subtitle back for a card from an older computer", () => {
     const message = outboundMessage();
-    message.card!.outboundRequest = { tool: "LINEAR_CREATE_LINEAR_COMMENT", app: "Linear" };
+    message.card!.outboundRequest = { tool: "linear/create_comment", app: "Linear" };
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message }));
     expect(html).toContain("Send to Linear?");
     expect(html).toContain("Create linear comment ×2");
   });
 
-  it("phrases a Composio slug on a plain permission card as words", () => {
+  it("names the app on a plain permission card for an app tool", () => {
     const message = outboundMessage();
     message.card!.outboundRequest = undefined;
-    message.card!.tool = "mcp__composio__LINEAR_CREATE_LINEAR_COMMENT";
+    message.card!.tool = "mcp__apps__find_app_actions";
     const html = renderToStaticMarkup(createElement(ApprovalCard, { bot, message }));
-    expect(html).toContain("Kiwi wants to create linear comment");
+    expect(html).toContain("look up what an app can do");
   });
 });
 
@@ -782,13 +782,13 @@ describe("one approval, one card", () => {
     at: 1,
     card: {
       title: "Send on your behalf?",
-      subtitle: 'Composio · Proxy execute\n{"code_to_execute":"res, err = run_composio_tool(\\"GITHUB_GET_A_COMMIT\\", {})"}',
+      subtitle: 'GitHub · Custom API Call\n{"method":"DELETE","url":"/repos/acme/site"}',
       options: ["allow", "deny"],
       requestId: "r-proxy",
-      tool: "COMPOSIO_PROXY_EXECUTE",
+      tool: "github/custom_api_call",
       heldCode: "approval.held.outbound",
       held: "this sends something on your behalf, so it always asks first.",
-      outboundRequest: { tool: "COMPOSIO_PROXY_EXECUTE", app: "Composio", calls: [{ app: "Composio", label: "Proxy execute" }] },
+      outboundRequest: { tool: "github/custom_api_call", app: "GitHub", calls: [{ app: "GitHub", label: "Custom API Call" }] },
       ...(answered ? { answered } : {}),
     },
   });
@@ -829,24 +829,24 @@ describe("one approval, one card", () => {
     expect(line).toContain(">You said no to running a command<");
   });
 
-  it("names code run on Composio plainly and keeps the code behind Details", () => {
+  it("names a raw request plainly and keeps the request behind Details", () => {
     const line = renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Ursa" }, message: proxy("allow") }));
-    expect(line).toContain("Run code on Composio</span>");
+    expect(line).toContain("Send a request straight to GitHub</span>");
     expect(line).not.toContain("· allowed");
-    expect(line).not.toContain("Proxy execute");
-    expect(line).not.toContain("code_to_execute");
+    expect(line).not.toContain("Custom API Call");
+    expect(line).not.toContain("/repos/acme/site");
     expect(line).not.toContain("always asks first");
 
     const [pending] = pendingApprovals([proxy()]);
     const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Ursa" }));
     const row = visibleRow(panel);
-    expect(row).toContain("Run code on Composio?");
-    expect(row).not.toContain("code_to_execute");
+    expect(row).toContain("Send a request straight to GitHub?");
+    expect(row).not.toContain("/repos/acme/site");
     expect(row).toContain('aria-label="Details"');
     expect(row).toMatch(/>May send<\/span>/);
-    expect(row).toContain('title="This runs code that could send or change things in your apps, so it always asks first."');
+    expect(row).toContain('title="This can read, change or delete anything your account can, so it always asks first."');
     expect(panel).not.toContain("This sends something");
-    expect(panel.slice(panel.indexOf('id="approval-details-'))).toContain("code_to_execute");
+    expect(panel.slice(panel.indexOf('id="approval-details-'))).toContain("/repos/acme/site");
   });
 
   it("keeps a real send's arguments under the composer details", () => {

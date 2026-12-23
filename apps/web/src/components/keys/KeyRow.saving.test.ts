@@ -61,7 +61,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   fixture.values = [];
   fixture.refs = [];
-  fixture.config = { anthropic: { configured: false }, composio: { configured: false } };
+  fixture.config = { anthropic: { configured: false }, opencodeGo: { configured: false } };
   fixture.ask.mockResolvedValue(true);
   vi.stubGlobal("window", {});
   vi.stubGlobal("document", { activeElement: null });
@@ -95,16 +95,16 @@ describe("a key saved in Settings → API keys", () => {
   });
 
   it("hands a provider key to the desktop bridge only, even when it refuses it", async () => {
-    const setCredential = vi.fn().mockRejectedValue(new Error(`Error invoking remote method 'credential:set': KeyRejected: That doesn't look like a Composio API key: ${KEY.slice(0, 12)}`));
+    const setCredential = vi.fn().mockRejectedValue(new Error(`Error invoking remote method 'credential:set': KeyRejected: That doesn't look like an API key: ${KEY.slice(0, 12)}`));
     vi.stubGlobal("window", { duskDesktop: { setCredential } });
-    await enterKey({ id: "composio" });
-    expect(setCredential).toHaveBeenCalledWith("composioApiKey", KEY);
+    await enterKey({ id: "opencodeGo" });
+    expect(setCredential).toHaveBeenCalledWith("opencodeGoApiKey", KEY);
     expect(fixture.api).not.toHaveBeenCalled();
   });
 
   it("saves a provider key the server checks itself without testing it first", async () => {
-    fixture.api.mockResolvedValueOnce({ composio: { configured: true } });
-    await enterKey({ id: "composio" });
+    fixture.api.mockResolvedValueOnce({ opencodeGo: { configured: true } });
+    await enterKey({ id: "opencodeGo" });
     expect(fixture.api).toHaveBeenCalledOnce();
   });
 
@@ -136,16 +136,5 @@ describe("a key saved in Settings → API keys", () => {
     await flush();
     expect(fixture.ask).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining("stops working until you paste it again") }));
     expect(fixture.api).not.toHaveBeenCalled();
-  });
-
-  it("offers Remove for a Composio project key of the person's own, and none once it is gone", async () => {
-    const remove = () => render({ id: "composio" }).find((node) => node.type === "button" && node.props["data-key-remove"]);
-    fixture.config = { composio: { configured: true, mode: "self-hosted" } };
-    fixture.api.mockResolvedValue({ composio: { configured: false, mode: "unavailable" } });
-    remove()!.props.onClick!();
-    await flush();
-    expect(fixture.api).toHaveBeenCalledOnce();
-    fixture.config = { composio: { configured: false, mode: "unavailable" } };
-    expect(remove()).toBeUndefined();
   });
 });

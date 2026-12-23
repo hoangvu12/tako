@@ -1,14 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { browserUnavailableReason } from "@/lib/feature-flags";
 import { ChevronDown, ChevronRight, FolderOpen, Plus } from "../../icons";
 
 import { THIS_DEVICE } from "@/lib/device-facts";
-import { apiOf } from "@/lib/device-api";
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import type { LocaleKey } from "@/locales";
 import { claudeCodeFor, mcpServerLabel, mcpServersForBot, mcpServersOfBot, useMcpServers } from "@/lib/mcp-servers";
 import { placeFacts, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
@@ -20,12 +18,8 @@ import { ToolSelectionCard } from "./ToolSelectionCard";
 import { BotApiCard } from "./BotApiCard";
 import { ToolBudgetLine } from "./ToolBudgetLine";
 import { useBotApps } from "./useBotApps";
-import {
-  classifyConnectorTool,
-  connectorServiceAccess,
-  withServiceGrant,
-  type ConnectorVerb,
-} from "@/lib/connector-grants";
+import { ConnectorGrantPage, grantLabel, useLostGrants } from "./ConnectorGrantRows";
+import { appLabel } from "@/lib/app-tools";
 import { inputCls } from "./field";
 import { openKeySettings } from "../keys/key-focus";
 import type { ConnectorScope, ConnectorScopes } from "../../../../../packages/shared/connector-scopes";
@@ -202,272 +196,31 @@ export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpS
   );
 }
 
-export interface ToolListing {
-  name: string;
-  description?: string;
-}
-
-interface DeviceConnectorTools { listed?: { at: number; services: Record<string, ToolListing[]> }; request?: Promise<Record<string, ToolListing[]>> }
-const connectorTools = new Map<string, DeviceConnectorTools>();
-const CONNECTOR_TOOLS_CACHE_MS = 60_000;
-
-export function preloadConnectorTools(deviceId: string, force = false): Promise<Record<string, ToolListing[]>> {
-  const known = connectorTools.get(deviceId) ?? {};
-  connectorTools.set(deviceId, known);
-  if (!force && known.listed && Date.now() - known.listed.at < CONNECTOR_TOOLS_CACHE_MS) return Promise.resolve(known.listed.services);
-  const request = known.request ?? apiOf(deviceId)<{ configured?: boolean; services?: Record<string, ToolListing[]> }>("/api/connectors/tools")
-    .then((response) => {
-      const services = response.services ?? {};
-      if (response.configured) known.listed = { at: Date.now(), services };
-      return services;
-    })
-    .finally(() => { known.request = undefined; });
-  known.request = request;
-  return request;
-}
-
-export const VERB_ORDER: ConnectorVerb[] = ["read", "draft", "send", "modify", "delete"];
-export const VERB_LABELS: Record<ConnectorVerb, LocaleKey> = {
-  read: "botAccess.grants.verb.read",
-  draft: "botAccess.grants.verb.draft",
-  send: "botAccess.grants.verb.send",
-  modify: "botAccess.grants.verb.modify",
-  delete: "botAccess.grants.verb.delete",
-};
-
-/**
- * A grants record this build cannot parse renders read-only, never a guess that could destroy fields a newer server
- * understands.
- */
-export function ConnectorToolsGrants({
-  bot,
-  patch,
-  slugs,
-}: {
-  bot: Bot;
-  patch: ReturnType<typeof useBotSettingsDerived>["patch"];
-  slugs: string[];
-}) {
-  const deviceId = bot.device?.id ?? THIS_DEVICE;
-  const [openSlug, setOpenSlug] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [tools, setTools] = useState<Record<string, ToolListing[]> | null>(null);
-  const [toolsError, setToolsError] = useState<string | null>(null);
-  const [lastExplicit, setLastExplicit] = useState<Record<string, string[]>>({});
-
-  useEffect(() => {
-    if (!openSlug || tools || toolsError) return;
-    let cancelled = false;
-    preloadConnectorTools(deviceId)
-      .then((services) => {
-        if (!cancelled) setTools(services);
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) setToolsError(friendlyError(e));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [deviceId, openSlug, tools, toolsError]);
-
-  const record = bot.connectorTools;
-  const recordExists = record !== undefined && record !== null;
-  const selectedFor = (slug: string): string[] => {
-    const grant = record?.[slug];
-    return grant && grant.tools !== "*" ? grant.tools : [];
-  };
-
-  const apply = (slug: string, next: { tools: "*" | string[] } | null) => {
-    const value = withServiceGrant(record, slug, next, slugs);
-    if (value === undefined) return;
-    patch({ connectorTools: value });
-  };
-
-  const toggleTool = (slug: string, name: string) => {
-    const selected = selectedFor(slug);
-    const next = selected.includes(name) ? selected.filter((entry) => entry !== name) : [...selected, name];
-    if (!next.length) {
-      apply(slug, null);
-      return;
-    }
-    setLastExplicit((prev) => ({ ...prev, [slug]: next }));
-    apply(slug, { tools: next });
-  };
-
-  const allForService = (slug: string) => {
-    const selected = selectedFor(slug);
-    if (selected.length) setLastExplicit((prev) => ({ ...prev, [slug]: selected }));
-    apply(slug, { tools: "*" });
-  };
-
-  const leaveAllForService = (slug: string) => {
-    const remembered = lastExplicit[slug];
-    if (remembered && remembered.length) apply(slug, { tools: remembered });
-    else apply(slug, null);
-  };
-
-  if (!slugs.length) {
-    return <div className="mt-3 text-[12px] text-ink-secondary">{t("botAccess.grants.noApps")}</div>;
-  }
-
+/** Exact actions per app, each app opening in place. */
+export function ConnectorToolsGrants({ bot, patch, slugs }: { bot: Bot; patch: ReturnType<typeof useBotSettingsDerived>["patch"]; slugs: string[] }) {
+  const [openApp, setOpenApp] = useState<string | null>(null);
+  const lost = useLostGrants(bot, slugs);
+  if (!slugs.length) return <div className="mt-3 text-[12px] text-ink-secondary">{t("botAccess.grants.noApps")}</div>;
   return (
     <div className="mt-3">
-      <div className="text-[12px] font-medium text-ink">{t("botAccess.grants.header")}</div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-[12px] font-medium text-ink">{t("botAccess.grants.header")}</div>
+        {bot.connectorTools !== undefined && bot.connectorTools !== null && (
+          <button type="button" onClick={() => patch({ connectorTools: null })} className="rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:text-ink">{t("botAccess.grants.allApps")}</button>
+        )}
+      </div>
       <div className="mt-0.5 text-[12px] text-ink-secondary">{t("botAccess.grants.hint")}</div>
-      <div className="mt-2 divide-y divide-transparent overflow-hidden rounded-lg border border-transparent">
-        {slugs.map((slug) => {
-          const access = connectorServiceAccess(record, slug);
-          const open = openSlug === slug;
-          const grant = record?.[slug];
-          const isAll = access.level === "all" && recordExists && grant?.tools === "*";
-          const serviceTools = tools?.[slug] ?? [];
-          const selected = selectedFor(slug);
-          const query = search.trim().toLowerCase();
-          const matches = query
-            ? serviceTools.filter((tool) => tool.name.toLowerCase().includes(query)
-              || (tool.description ?? "").toLowerCase().includes(query))
-            : serviceTools;
-          const verbCounts = new Map<ConnectorVerb, string[]>();
-          for (const tool of serviceTools) {
-            const verb = classifyConnectorTool(tool.name);
-            if (!verb) continue;
-            const bucket = verbCounts.get(verb) ?? [];
-            bucket.push(tool.name);
-            verbCounts.set(verb, bucket);
-          }
+      <div className="mt-2">
+        {slugs.map((app) => {
+          const open = openApp === app;
           return (
-            <div key={slug}>
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => {
-                  setOpenSlug(open ? null : slug);
-                  setSearch("");
-                }}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-control/60"
-              >
+            <div key={app}>
+              <button type="button" aria-expanded={open} onClick={() => setOpenApp(open ? null : app)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-control/60">
                 {open ? <ChevronDown size={14} className="shrink-0 text-ink-secondary" /> : <ChevronRight size={14} className="shrink-0 text-ink-secondary" />}
-                <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink">{slug}</span>
-                <span className="shrink-0 text-[12px] text-ink-secondary">
-                  {!access.editable
-                    ? t("botAccess.grants.custom")
-                    : access.level === "all"
-                      ? t("botAccess.grants.allTools")
-                      : access.level === "none"
-                        ? t("botAccess.grants.noTools")
-                        : t("botAccess.grants.toolCount", { count: access.count })}
-                </span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{appLabel(app)}</span>
+                <span className="shrink-0 text-[12px] text-ink-secondary">{grantLabel(bot.connectorTools, app, lost)}</span>
               </button>
-              {open && (
-                <div className="border-t border-transparent bg-inset/40 px-3 py-3">
-                  {!access.editable ? (
-                    <div className="text-[12px] leading-relaxed text-ink-secondary">
-                      {t("botAccess.grants.uneditable")}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => (isAll ? leaveAllForService(slug) : allForService(slug))}
-                          className={cn(
-                            "rounded-full px-2.5 py-1 text-[12px] font-medium",
-                            isAll ? "bg-accent/15 text-accent-text" : "bg-control text-ink hover:bg-raised-hover",
-                          )}
-                        >
-                          {t("botAccess.grants.allTools")}
-                        </button>
-                        {recordExists && (
-                          <button
-                            type="button"
-                            onClick={() => patch({ connectorTools: null })}
-                            className="rounded-full bg-control px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-raised-hover"
-                          >
-                            {t("botAccess.grants.allApps")}
-                          </button>
-                        )}
-                      </div>
-                      {toolsError ? (
-                        <div className="mt-2 text-[12px] text-ink-secondary">
-                          {t("botAccess.grants.loadError")}{" "}
-                          <button
-                            type="button"
-                            className="underline"
-                            onClick={() => {
-                              setToolsError(null);
-                              setTools(null);
-                              void preloadConnectorTools(deviceId, true).then(() => undefined).catch(() => undefined);
-                            }}
-                          >
-                            {t("botAccess.grants.retry")}
-                          </button>
-                        </div>
-                      ) : tools === null ? (
-                        <div className="mt-2 text-[12px] text-ink-secondary">{t("botAccess.grants.loading")}</div>
-                      ) : serviceTools.length === 0 ? (
-                        <div className="mt-2 text-[12px] text-ink-secondary">{t("botAccess.grants.noListing")}</div>
-                      ) : (
-                        <>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {VERB_ORDER.filter((verb) => verbCounts.has(verb)).map((verb) => {
-                              const names = verbCounts.get(verb) ?? [];
-                              return (
-                                <button
-                                  key={verb}
-                                  type="button"
-                                  title={t("botAccess.grants.verbHint")}
-                                  onClick={() => {
-                                    const next = [...new Set([...selected, ...names])];
-                                    setLastExplicit((prev) => ({ ...prev, [slug]: next }));
-                                    apply(slug, { tools: next });
-                                  }}
-                                  className="rounded-full bg-control px-2.5 py-1 text-[11px] text-ink hover:bg-raised-hover"
-                                >
-                                  {t(VERB_LABELS[verb])} · {names.length}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          <input
-                            className={cn(inputCls, "mt-2")}
-                            placeholder={t("botAccess.grants.search")}
-                            aria-label={t("botAccess.grants.search")}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                          />
-                          <div className="mt-2 max-h-64 space-y-0.5 overflow-y-auto">
-                            {matches.map((tool) => {
-                              const checked = isAll || selected.includes(tool.name);
-                              return (
-                                <label key={tool.name} className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 hover:bg-control/60">
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    disabled={isAll}
-                                    onChange={() => toggleTool(slug, tool.name)}
-                                    className="mt-0.5"
-                                  />
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-mono text-[12px] text-ink" title={tool.name}>{tool.name}</span>
-                                    {tool.description && (
-                                      <span className="block truncate text-[11px] text-ink-secondary" title={tool.description}>
-                                        {tool.description}
-                                      </span>
-                                    )}
-                                  </span>
-                                </label>
-                              );
-                            })}
-                            {matches.length === 0 && (
-                              <div className="px-1.5 py-2 text-[12px] text-ink-secondary">{t("botAccess.grants.noMatches")}</div>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
+              {open && <div className="pt-1 pb-3"><ConnectorGrantPage bot={bot} patch={patch} slug={app} slugs={slugs} /></div>}
             </div>
           );
         })}
@@ -644,7 +397,6 @@ export function AccessSection({
   const {
     patch,
     canUseConnectedApps,
-    connectedAppsConfigured,
     connectedAppsEnabled,
     connectorGrantState,
     canUseBrowser,
@@ -660,7 +412,6 @@ export function AccessSection({
   const worksOn = placeViewFor(placeFacts({
     bot, place: bot.computer ?? "auto", seat: placeSeat, config: state.config, instances: state.instances,
   }));
-  // The same list the Vault tab shows: Composio's connected accounts plus the native Email connection.
   const apps = useBotApps(bot);
   const inventoryReady = apps.phase === "ready";
   const connectedSlugs = apps.connectedSlugs;
@@ -695,9 +446,7 @@ export function AccessSection({
           <div>
             <div className="text-[15px] font-medium text-ink">{t("botAccess.apps.title")}</div>
             <div className="mt-0.5 text-[13px] text-ink-secondary">
-              {!connectedAppsConfigured
-                ? t("botAccess.apps.connectInSettings")
-                : !canUseConnectedApps
+              {!canUseConnectedApps
                   ? t("botAccess.apps.modelUnsupported")
                   : connectedAppsEnabled
                     ? connectorGrantState === "partial"
@@ -712,14 +461,10 @@ export function AccessSection({
           <Switch
             checked={connectedAppsEnabled}
             aria-label={t("botAccess.apps.allow")}
-            disabled={
-              !connectedAppsEnabled && (!connectedAppsConfigured || !canUseConnectedApps)
-            }
+            disabled={!connectedAppsEnabled && !canUseConnectedApps}
             onClick={() => patch({ composio: !connectedAppsEnabled })}
             title={
-              !connectedAppsEnabled && !connectedAppsConfigured
-                ? t("botAccess.apps.connectFirst")
-                : !connectedAppsEnabled && !canUseConnectedApps
+              !connectedAppsEnabled && !canUseConnectedApps
                   ? t("botAccess.apps.modelUnsupportedShort")
                   : undefined
             }
@@ -732,7 +477,7 @@ export function AccessSection({
             <ConnectorToolsGrants key={bot.device?.id ?? THIS_DEVICE} bot={bot} patch={patch} slugs={connectedSlugs} />
           </>
         )}
-        {connectedAppsEnabled && connectedAppsConfigured && (
+        {connectedAppsEnabled && (
           <button
             type="button"
             onClick={() => {

@@ -1,12 +1,13 @@
 import type { LocaleKey } from "@/locales";
+import { connectorDescription } from "@/lib/app-catalog";
 import { t } from "@/lib/i18n";
 import { HOSTED_MCP_APPS } from "@/lib/hosted-mcp-apps";
 import { TOKEN_APPS, type TokenAppId } from "../../../../../packages/shared/app-tokens";
 import { NATIVE_CONNECTORS } from "../../../../../packages/shared/native-connectors";
 import type { DirectoryApp } from "../../../../../packages/shared/connector-directory";
-import type { ToolkitCard } from "../ServiceIcon";
+import type { AppListing } from "../../../../../packages/shared/connected-apps";
 import { grokCategories, type AppEntry } from "./catalog";
-import { composioLogo } from "./composio-snapshot";
+import { appLogoAddress, listingDomain } from "@/lib/site-icon";
 import { appLogo } from "./logos";
 
 /** Any MCP server by its URL, kept with the MCP servers Settings has. */
@@ -18,11 +19,17 @@ function logoIcon(...names: string[]): AppEntry["icon"] {
   return logo ? { image: logo.src, padded: logo.padded, background: logo.background, scale: logo.scale } : {};
 }
 
-/** Grok's logo when it has one, then the catalog's own mark, then Composio's mark for the slug: never a favicon. */
-export function cardIcon(card: ToolkitCard): AppEntry["icon"] {
-  const known = logoIcon(card.slug, card.label);
-  if (known.image) return known;
-  return { logo: card.logo ?? composioLogo(card.slug), padded: true };
+/** Our bundled logo when we have one, else the app's own icon. */
+export function listingIcon(listing: Pick<AppListing, "id" | "label" | "website">): AppEntry["icon"] {
+  const known = logoIcon(listing.id, listing.label);
+  return known.image ? known : { logo: appLogoAddress(listing.id), domain: listingDomain(listing.website), padded: true };
+}
+
+export function listingEntry(listing: AppListing): AppEntry {
+  return {
+    id: listing.id, kind: "app", label: listing.label, description: connectorDescription({ label: listing.label, blurb: listing.about }),
+    categories: grokCategories(listing.categories), icon: listingIcon(listing), website: listingDomain(listing.website) ?? undefined, keywords: listing.id,
+  };
 }
 
 /** Our bundled logo when we have one, else the vendor site's own icon through /api/site-icon. */

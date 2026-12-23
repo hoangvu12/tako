@@ -213,7 +213,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   const review = pending.message.card?.purchase || pending.message.card?.email || pending.message.card?.messageReview;
   const buys = Boolean(review || pending.message.card?.outboundRequest?.purchase);
   const heldNote = buys ? undefined : outbound?.opaque && pending.heldCode === "approval.held.outbound"
-    ? t("approval.opaqueCode")
+    ? t("approval.outbound.directNote")
     : tFromServer(pending.heldCode, pending.held);
   const { line: asked, summary, inline, detail } = approvalWords(pending, botName ?? asker?.name);
   const line = questionUnderName(asked, botName ?? asker?.name);

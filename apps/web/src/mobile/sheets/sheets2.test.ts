@@ -25,7 +25,7 @@ describe("swipe row release", () => {
 });
 
 describe("merged app connections", () => {
-  const entry: AppEntry = { id: "notion", kind: "remote", label: "Notion", description: "", categories: [], icon: {}, composio: "notion_mcp", remote: "notion-remote", aliases: ["notion_io"] };
+  const entry: AppEntry = { id: "notion", kind: "remote", label: "Notion", description: "", categories: [], icon: {}, app: "notion_mcp", remote: "notion-remote", aliases: ["notion_io"] };
 
   it("recognises each provider and alias as the same connected app", () => {
     for (const id of ["notion", "notion_mcp", "notion-remote", "notion_io"]) expect(appIsAdded(entry, new Set([id]))).toBe(true);

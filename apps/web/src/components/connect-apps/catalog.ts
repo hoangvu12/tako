@@ -1,7 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { IconName } from "../Icon";
 
-/** Grok's marketplace categories, in its order, then AI for Composio's many AI tools. The first five are chips; the
+/** Grok's marketplace categories, in its order, then AI. The first five are chips; the
  * rest wait under More. */
 export const CATEGORIES = [
   "credentials", "productivity", "communication", "design", "code",
@@ -57,13 +57,13 @@ export function grokCategories(names: readonly string[] | undefined): Category[]
   return found.length ? found : ["other"];
 }
 
-/** composio: an aggregator's catalog app. remote: the vendor's own hosted MCP server, signed in with dynamic client
+/** app: one from the app list. remote: the vendor's own hosted MCP server, signed in with dynamic client
  * registration. native, hosted, logins: dusk bot's own cards. token: connected with the person's own token or a device
  * code. custom: an MCP server the person added by its URL. */
-export type AppKind = "composio" | "remote" | "native" | "hosted" | "logins" | "token" | "custom";
+export type AppKind = "app" | "remote" | "native" | "hosted" | "logins" | "token" | "custom";
 
 /** Apps from a provider's catalog, as opposed to dusk bot's own cards. */
-export const fromCatalog = (entry: Pick<AppEntry, "kind">): boolean => entry.kind === "composio" || entry.kind === "remote";
+export const fromCatalog = (entry: Pick<AppEntry, "kind">): boolean => entry.kind === "app" || entry.kind === "remote";
 
 export interface AppIcon {
   logo?: string | null;
@@ -89,14 +89,14 @@ export interface AppEntry {
   website?: string;
   /** Words besides the label that find it. */
   keywords?: string;
-  /** The same app in Composio's catalog, when this row is our own card: its second way in. */
-  composio?: string;
+  /** The same app in the app list, when this row is our own card: its second way in. */
+  app?: string;
   /** The same app's own MCP server, from the directory: another way in. */
   remote?: string;
-  /** Composio's other listings of the same app, which count toward its connected state. */
+  /** Other listings of the same app, which count toward its connected state. */
   aliases?: string[];
-  /** Our own card connects in one click: a sign-in page, then it is on. Without it, an app Composio also has leads with
-   * Composio's sign-in, and our card waits under the other ways. */
+  /** Our own card connects in one click: a sign-in page, then it is on. Without it, an app the list also has leads with
+   * the list's sign-in, and our card waits under the other ways. */
   oneClick?: boolean;
 }
 
@@ -115,8 +115,8 @@ export const POPULAR_APPS = [
 ] as const;
 
 /** Where an app stands among the popular ones, or Infinity. */
-export function popularity(entry: Pick<AppEntry, "id" | "composio" | "remote" | "aliases">): number {
-  const ids = [entry.id, entry.composio, entry.remote, ...(entry.aliases ?? [])].filter(Boolean).map((id) => id!.toLowerCase());
+export function popularity(entry: Pick<AppEntry, "id" | "app" | "remote" | "aliases">): number {
+  const ids = [entry.id, entry.app, entry.remote, ...(entry.aliases ?? [])].filter(Boolean).map((id) => id!.toLowerCase());
   const at = Math.min(...ids.map((id) => (POPULAR_APPS as readonly string[]).indexOf(id)).filter((index) => index >= 0));
   return Number.isFinite(at) ? at : Infinity;
 }
