@@ -104,7 +104,8 @@ describe("the right side", () => {
   });
 
   it("keeps a device's screen in front when the person goes to another bot, in one tab however often it is opened", () => {
-    expect(side(after(start, open(screen), go("bo"), open({ ...screen, name: "Desk" })))).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true, size: "wide" });
+    const elsewhere = after(start, open(screen), go("bo"));
+    for (const state of [elsewhere, after(elsewhere, open({ ...screen, name: "Desk" }))]) expect(side(state)).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true, size: "wide" });
   });
 
   it("shows the place a bot works in: its own computer, its browser, or the setting that says where", () => {
