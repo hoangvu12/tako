@@ -195,6 +195,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   index,
   botName,
   asker,
+  askerNamedAbove = false,
   actions,
   more,
 }: {
@@ -204,6 +205,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   botName?: string;
   /** The bot that asks, whose face leads the card. */
   asker?: Asker;
+  askerNamedAbove?: boolean;
   actions?: ReactNode;
   more?: ReactNode;
   locale?: string;
@@ -224,6 +226,8 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     ? <BotAvatar bot={asker} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" />
     : <ShieldCheck size={12} aria-hidden="true" />;
   const source = asker?.name ?? botName ?? t("approval.someone");
+  const hasMore = count > 1 || Boolean(hidden || skill || more);
+  const titled = !askerNamedAbove || hasMore;
   return (
     <div
       role="region"
@@ -238,7 +242,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       }
       data-ask-card="approval"
     >
-      <CardTitlebar icon={icon} label={<>{source}{pending.message.inbox?.origin && <> <CopyOrigin message={pending.message} /></>}</>} trailing={(count > 1 || hidden || skill || more) ? <>
+      {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : <>{source}{pending.message.inbox?.origin && <> <CopyOrigin message={pending.message} /></>}</>} trailing={hasMore ? <>
         {count > 1 && (
           <span className="shrink-0 rounded-full bg-ink/[0.06] px-2 text-[12px] leading-5 tabular-nums text-ink-secondary">
             {t("approval.position", { index: index + 1, count })}
@@ -257,9 +261,9 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
             <ChevronDown size={16} aria-hidden="true" className={cn(open && "rotate-180")} />
           </button>
         )}
-      </> : undefined} />
+      </> : undefined} />}
       <div data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="px-4 py-1" aria-live="polite">
+      <div className={cn("px-4 py-1", !titled && "pt-3.5")} aria-live="polite">
         {pending.message.card?.appAction && !outbound ? (
           <p dir="auto" className="flex items-start gap-2 break-words text-[15px] font-semibold leading-[22px] text-ink">
             <span className="mt-px flex shrink-0"><AppActionLogo card={pending.message.card} /></span>

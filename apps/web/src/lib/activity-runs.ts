@@ -31,9 +31,11 @@ export function isStatusActivity(message: Message): boolean {
   return statusActivity(message) !== null;
 }
 
+export const isLineOfItsOwn = (message: Message): boolean => Boolean(message.botJob || message.opened || message.event);
+
 export function isToolStep(message: Message): message is Message & { tool: NonNullable<Message["tool"]> } {
   const tool = message.tool;
-  if (message.kind !== "activity" || !tool) return false;
+  if (message.kind !== "activity" || !tool || isLineOfItsOwn(message)) return false;
   if (message.threadRef || message.relay || message.dataResult || message.peerResume || isStatusActivity(message)) return false;
   return failedTurnCause(tool.name) === null;
 }

@@ -401,7 +401,6 @@
   "chat.reset.title": "Réinitialiser cette conversation ?",
   "chat.reset.body": "Le bot ne voit plus les messages précédents de ce chat. Sa mémoire, ses fichiers, ses routines et ses réglages restent.",
   "chat.reset.confirm": "Réinitialiser",
-  "chat.error.signedOut": "{name} n’est pas encore connecté. Connectez-vous ci-dessous, puis renvoyez votre message.",
   "chat.error.details": "Détails",
   "chat.error.requestTooLarge": "Ce message est trop volumineux pour {model}. Commencez une nouvelle conversation ou choisissez un modèle qui en accepte davantage.",
   "chat.refused.pickModel": "Choisir un modèle",
