@@ -11,7 +11,7 @@ import { botOpensTo, openThread, useStore, type Bot } from "@/state/store";
 import { awayFromMainThread } from "@/state/thread-navigation";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { BOT_PANEL_ID } from "./bot-panel/side-panel";
+import { RIGHT_SIDE_ID } from "./bot-panel/side-panel";
 import { sharedChatAudience } from "./TeamPrivateChatsLine";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher, menuKeyDown } from "./ConversationSwitcher";
@@ -90,7 +90,7 @@ export function ChatHeadPill({ bot, avatar, privacy = null, room, onToggle }: Ch
       onClick={onToggle}
       aria-label={conversation ? `${label}, ${conversation}` : label}
       aria-expanded={open}
-      aria-controls={open && bot ? BOT_PANEL_ID : undefined}
+      aria-controls={open && bot ? RIGHT_SIDE_ID : undefined}
       className={CHAT_HEAD_PILL}
     >
       {room ? room.faces : bot && <BotAvatar bot={bot} size={24} {...avatar} />}
@@ -159,7 +159,7 @@ function ChatHeadPathPill({ bot, avatar, privacy, privacyLabel, open, label, cru
           onClick={onToggle}
           aria-label={label}
           aria-expanded={open}
-          aria-controls={open ? BOT_PANEL_ID : undefined}
+          aria-controls={open ? RIGHT_SIDE_ID : undefined}
           className={cn(HALF, "shrink-0 pl-[7.5px] pr-2")}
         >
           <BotAvatar bot={bot} size={24} {...avatar} />

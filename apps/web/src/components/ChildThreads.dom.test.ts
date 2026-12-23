@@ -59,7 +59,7 @@ describe("child threads", () => {
     const nested = host.querySelector('[data-child-threads="plan"]')!;
     expect([...nested.querySelectorAll("[data-child-thread]")].map((row) => row.textContent)).toEqual(["Release notesAda", "ChangelogBo", "Count filesdusk bot"]);
     click(nested.querySelector('[data-child-thread="count"]'));
-    expect(switched()).toContainEqual({ type: "switchTask", botId: "server-a-helper", threadId: "count" });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openTab", tab: { kind: "helper", botId: "server-a-helper", threadId: "count", name: "Count files" } });
   });
 
   it("nests them in the classic threads list too", () => {

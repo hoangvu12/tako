@@ -7,14 +7,16 @@ import { menuKeyDown } from "../ConversationSwitcher";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "../elevated";
 import { MENU_ROW, MENU_SHEET } from "../menu-recipe";
 import { useMenuMotion } from "../MenuMotion";
+import { useStore } from "@/state/store";
+import type { TabOf } from "../right-side/tab-kinds";
 import { useDesigns } from "./design-list";
-import { openCanvas, type CanvasTarget } from "./open-canvas";
 
-export function DesignSwitcher({ target, name }: { target: CanvasTarget; name: string }) {
-  const read = useDesigns(target.botId);
+export function DesignSwitcher({ tab, name }: { tab: TabOf<"design">; name: string }) {
+  const { dispatch } = useStore();
+  const read = useDesigns(tab.botId);
   const designs = Array.isArray(read) ? read : [];
-  const shown = designs.find(({ id }) => id === target.designId)?.name ?? name;
-  const canSwitch = designs.some(({ id }) => id !== target.designId);
+  const shown = designs.find(({ id }) => id === tab.designId)?.name ?? name;
+  const canSwitch = designs.some(({ id }) => id !== tab.designId);
   const [open, setOpen] = useState(false);
   const around = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -24,25 +26,25 @@ export function DesignSwitcher({ target, name }: { target: CanvasTarget; name: s
   }, []);
   const pick = ({ id, name, revision }: DesignSummary) => {
     close(true);
-    if (id !== target.designId) openCanvas({ ...target, designId: id, name, revision, screensToShowFirst: [] });
+    if (id !== tab.designId) dispatch({ type: "openTab", tab: { ...tab, designId: id, name, look: { revision, screens: [], takesFocus: true } } });
   };
+  if (!canSwitch) return null;
   return (
     <div ref={around} className="pointer-events-auto relative flex min-w-0">
       <button
         ref={button}
         type="button"
         data-canvas-name
-        disabled={!canSwitch}
         onClick={() => setOpen(!open)}
-        aria-label={canSwitch ? t("design.switcher.open", { name: shown }) : undefined}
-        aria-haspopup={canSwitch ? "menu" : undefined}
-        aria-expanded={canSwitch ? open : undefined}
-        className={cn("relative flex h-9 min-w-0 items-center rounded-full ps-4 text-[14px] font-medium leading-5 transition-[padding] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none", ELEVATED_FLOAT, canSwitch ? cn("cursor-pointer pe-9", ELEVATED_HOVER) : "pe-4")}
+        aria-label={t("design.switcher.open", { name: shown })}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={cn("relative flex h-9 min-w-0 items-center cursor-pointer rounded-full pe-9 ps-4 text-[14px] font-medium leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus", ELEVATED_FLOAT, ELEVATED_HOVER)}
       >
         <span dir="auto" data-tip-clipped={open ? "" : shown} className="min-w-0 truncate">{shown}</span>
-        <ChevronDown size={16} aria-hidden="true" className={cn("absolute end-3 text-ink-secondary transition-opacity duration-150", !canSwitch && "opacity-0")} />
+        <ChevronDown size={16} aria-hidden="true" className="absolute end-3 text-ink-secondary" />
       </button>
-      <SwitcherMenu designs={designs} current={target.designId} open={open && canSwitch} around={around} onClose={close} onPick={pick} />
+      <SwitcherMenu designs={designs} current={tab.designId} open={open} around={around} onClose={close} onPick={pick} />
     </div>
   );
 }

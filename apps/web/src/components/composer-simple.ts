@@ -31,7 +31,7 @@ export function slotColors(color: Bot["color"] | undefined, room: boolean): { fi
   return { fill: grok ? `var(--grok-cta, ${tone.fill})` : tone.fill, ink: tone.ink, button: { className: cn(BOT_BUTTON, grok && "grok-cta"), style: { ...botButtonStyle(own), ...vars } }, vars };
 }
 
-export function composerPlaceholder({ locked, approval, attaching, attached = false, listening, replying, busy, group, goal, botName, setupHint, question = false, narrow = false }: {
+export function composerPlaceholder({ locked, approval, attaching, attached = false, listening, replying, busy, group, goal, botName, invitation, setupHint, question = false, narrow = false }: {
   /** A question card waits for the person's answer: grok says the field answers it, or talks past it. */
   question?: boolean;
   /** A phone's field: too narrow for the longer hints, so it keeps to the short ones. */
@@ -46,6 +46,7 @@ export function composerPlaceholder({ locked, approval, attaching, attached = fa
   group?: Group;
   goal: boolean;
   botName: string;
+  invitation?: string;
   setupHint: string | null | undefined;
 }): string {
   if (locked) return t("composer.placeholder.lockedChat");
@@ -57,7 +58,7 @@ export function composerPlaceholder({ locked, approval, attaching, attached = fa
   if (attached && !narrow) return t("composer.placeholder.attached");
   if (!busy && goal) return t("composer.placeholder.goalSolo", { name: botName });
   if (!busy && !group && setupHint) return setupHint;
-  return t("composer.placeholder.bot", { name: group ? group.name : botName });
+  return invitation ?? t("composer.placeholder.bot", { name: group ? group.name : botName });
 }
 
 /** The round Send button's name: what pressing it does now, in the bot's terms. */

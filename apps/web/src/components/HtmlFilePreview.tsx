@@ -5,29 +5,15 @@ import { TableDialog } from "./RichTable";
 import { PdfFileContent } from "./PdfFilePreview";
 import { readTableResponse, TableFileContent } from "./TableFilePreview";
 import { tableDelimiter } from "@/lib/table-data";
+import { filePreviewKind } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
+import { useOptionalStoreRef } from "@/state/store-ref";
 
 export const HTML_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
 /** Security: the frame may draw what the file carries inline, and fetch nothing at all. */
 export const HTML_PREVIEW_CSP = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:";
-
-export function isHtmlFile(name: string): boolean {
-  return /\.html?$/i.test(name);
-}
-
-export type FilePreviewKind = "html" | "markdown" | "text" | "pdf" | "table";
-
-/** A file a bot sends that opens in a preview first, where it can still be saved; any other file saves at once. */
-export function filePreviewKind(name: string): FilePreviewKind | null {
-  if (isHtmlFile(name)) return "html";
-  if (/\.(md|markdown)$/i.test(name)) return "markdown";
-  if (/\.(txt|log|json|ya?ml)$/i.test(name)) return "text";
-  if (/\.pdf$/i.test(name)) return "pdf";
-  if (tableDelimiter(name)) return "table";
-  return null;
-}
 
 const ChatMarkdown = lazy(() => import("./ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
 
@@ -43,29 +29,37 @@ export function htmlBrowserBridge(): ((source: string, name: string) => Promise<
   return duskDesktop?.remoteClient?.active ? undefined : duskDesktop?.openHtmlInBrowser;
 }
 
-/** The preview dialog for a page, Markdown or plain text file in a message, opened by the eye button or by the file's name. */
 export function useFilePreview(path: string, name: string, message?: MessageAttachmentContext) {
+  const store = useOptionalStoreRef();
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  const kind = message === undefined ? null : filePreviewKind(name) ?? filePreviewKind(path);
-  const key = message ? `${message.threadId}:${message.messageId}:${path}` : path;
+  const kind = message === undefined ? null : previewKind(path, name);
   return {
     opens: kind !== null,
     label: t(kind === "html" ? "html.preview" : kind === "table" ? "table.preview" : "filePreview.open", { name }),
     show: (event: { currentTarget: HTMLElement }) => {
+      if (message && store?.state().rightSide) return store.dispatch({ type: "openTab", tab: { kind: "file", ...message, path, name } });
       opener.current = event.currentTarget;
       setOpen(true);
     },
     dialog: kind && open && message
       ? <TableDialog title={name} closeLabel={t(kind === "table" ? "table.close" : "filePreview.close")} returnFocus={opener.current} onClose={() => setOpen(false)}>
-        {kind === "html"
-          ? <HtmlFileContent key={key} path={path} name={name} message={message} />
-          : kind === "pdf" ? <PdfFileContent key={key} path={path} message={message} />
-          : kind === "table" ? <TableFileContent key={key} path={path} name={name} message={message} delimiter={tableDelimiter(name) ?? tableDelimiter(path) ?? ","} />
-          : <TextFileContent key={key} path={path} name={name} message={message} markdown={kind === "markdown"} />}
+        <FilePreviewContent key={`${message.threadId}:${message.messageId}:${path}`} path={path} name={name} message={message} />
       </TableDialog>
       : null,
   };
+}
+
+const previewKind = (path: string, name: string) => filePreviewKind(name) ?? filePreviewKind(path);
+
+export function FilePreviewContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
+  switch (previewKind(path, name)) {
+    case "html": return <HtmlFileContent path={path} name={name} message={message} />;
+    case "pdf": return <PdfFileContent path={path} message={message} />;
+    case "table": return <TableFileContent path={path} name={name} message={message} delimiter={tableDelimiter(name) ?? tableDelimiter(path) ?? ","} />;
+    case "markdown": return <TextFileContent path={path} name={name} message={message} markdown />;
+    default: return <TextFileContent path={path} name={name} message={message} markdown={false} />;
+  }
 }
 
 export function HtmlFileButton({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
@@ -143,7 +137,7 @@ function PreviewLoading({ page }: { page: boolean }) {
   return <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-ink-secondary"><LoaderCircle size={16} className="animate-spin" />{t(page ? "html.loading" : "filePreview.loading")}</div>;
 }
 
-const SOURCE_CLASS = "max-h-[72dvh] overflow-auto rounded-lg border border-transparent bg-inset p-3 text-[12px] leading-5 whitespace-pre-wrap break-words text-ink";
+const SOURCE_CLASS = "max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg border border-transparent bg-inset p-3 text-[12px] leading-5 whitespace-pre-wrap break-words text-ink";
 
 function HtmlFileContent({ path, name, message }: { path: string; name: string; message: MessageAttachmentContext }) {
   const { source, error, reload } = useFileText(path, message);
@@ -185,7 +179,7 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
     </div>
     {save.state === "failed" && <p role="alert" className="text-end text-[12px] text-danger">{save.reason}</p>}
     {formatted
-      ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] overflow-auto rounded-lg bg-inset px-4 py-3 text-[15px] leading-6 text-ink">
+      ? <div data-file-preview="markdown" data-selectable="" className="max-h-[72dvh] in-data-[file-tab]:max-h-none overflow-auto rounded-lg bg-inset px-4 py-3 text-[15px] leading-6 text-ink">
         <Suspense fallback={<PreviewLoading page={false} />}><ChatMarkdown text={source} /></Suspense>
       </div>
       : <pre data-file-preview="text" data-selectable="" className={`${SOURCE_CLASS} font-mono`}>{source}</pre>}
@@ -193,5 +187,5 @@ export function TextFileContent({ path, name, message, markdown }: { path: strin
 }
 
 export function HtmlPreviewFrame({ source, name }: { source: string; name: string }) {
-  return <iframe sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(source)} title={t("html.frameTitle", { name })} className="h-[72dvh] w-full rounded-lg border border-transparent bg-white" />;
+  return <iframe sandbox="" referrerPolicy="no-referrer" srcDoc={htmlPreviewDocument(source)} title={t("html.frameTitle", { name })} className="h-[72dvh] in-data-[file-tab]:h-[calc(100dvh-7.5rem)] w-full rounded-lg border border-transparent bg-white" />;
 }

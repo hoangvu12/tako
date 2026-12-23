@@ -2,7 +2,7 @@ import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
 import { FromOwner } from "@/components/FromOwner";
 import { OnBotDevice } from "@/components/OnBotDevice";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { openBot, StoreProvider, useStore } from "@/state/store";
@@ -31,8 +31,7 @@ import { usePhoneViewport } from "@/lib/phone-viewport";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import {
-  BotSettingsDialog, InboxPanel, KeyboardShortcutsModal,
-  preloadScreens, RemoteAgentSettingsPanel, RoomPanel, SettingsModal,
+  KeyboardShortcutsModal, preloadScreens, RoomPanel, SettingsModal,
 } from "@/components/lazy-screens";
 import { useRoomPanelShown } from "@/lib/room-panel";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
@@ -44,7 +43,7 @@ import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { HomeLine } from "@/components/HomeLine";
 import { useTeamChats } from "@/state/team-chats";
 import { needsYouVersion, useTeamPeopleLoader } from "@/state/team-people";
-import { inboxVersion, useInboxLoader, useInboxPanel, useInboxReady, useInboxSupport } from "@/state/inbox";
+import { inboxVersion, useInboxLoader } from "@/state/inbox";
 import { DesktopCapabilitiesProvider, useCaptionChrome, narrowPastLights, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
@@ -54,10 +53,15 @@ import { ComputerLingerHost } from "@/components/bot-panel/computer-linger";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CreateBotDialog, openCreateBot } from "@/components/CreateBotDialog";
 import { NewDeviceThreadDialog } from "@/components/DeviceMenu";
-import { PANEL_DOCKS_AT, SideColumn } from "@/components/SideColumn";
-import { CanvasStage } from "@/components/designs/CanvasStage";
-import { closeCanvas, useOpenCanvas } from "@/components/designs/open-canvas";
-import { usePanelLink } from "@/components/bot-panel/panel-link";
+import { SideColumn } from "@/components/SideColumn";
+import { RightSide } from "@/components/right-side/RightSide";
+import { useSideFit } from "@/components/right-side/use-side-fit";
+import { useSideKeys } from "@/components/right-side/use-side-keys";
+import { glideColumns } from "@/components/column-glide";
+import { minWidthBesideSidebar } from "@/lib/column-widths";
+import { readLastConversation } from "@/lib/last-conversation";
+import { setSidebarHasRoom } from "@/lib/sidebar-preferences";
+import { frontTab, sideExpanded } from "@/state/right-side";
 import { PanelPlaceholder } from "@/components/bot-panel/PanelPlaceholder";
 import { TitleTooltips } from "@/components/TitleTooltips";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
@@ -67,8 +71,6 @@ import { phonePairingSettingsAction, takePhonePairingRequest } from "@/lib/phone
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links"; import { useNotesFromDownloads, useNotesReminder } from "@/components/NotesWaiting";import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
 import { usePresence } from "@/hooks/use-presence";
 import { startDesktopPresence } from "@/lib/desktop-presence";
-import { useComputerPanelActivity } from "@/hooks/use-computer-panel-activity";
-import { useBrowserPanelReveal } from "@/hooks/use-browser-panel-reveal";
 import { AppEmptyMain } from "@/components/AppEmptyMain";
 import { BootCover } from "@/components/BootCover";
 import { t } from "@/lib/i18n";
@@ -88,10 +90,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const needsYou = needsYouVersion(state.bots, state.groups, state.notifications);
   useTeamPeopleLoader(state.config, needsYou);
   useInboxLoader(`${inboxVersion(state.bots) ?? ""}|${needsYou}`);
-  const inboxReady = useInboxReady();
-  const inboxSupported = useInboxSupport() !== "no";
-  const inbox = useInboxPanel();
-  const inboxShown = inbox.open && (inboxReady || inboxSupported);
   // A Switch AI pick lands once its stopped turn's chat is idle, wherever the person is by then.
   useAiSwitchKeeper({ bots: state.bots, dispatch });
   useWarmChatImages(state.bots);
@@ -101,8 +99,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     state.bots.filter((bot) => !bot.hidden).reduce((sum, bot) => sum + botUnreadCount(bot), 0) +
     state.groups.filter((group) => group.unread).length;
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
-  // the bot's panel docks beside the sidebar only while the chat keeps its minimum width beside it
-  const botPanelDocks = useMediaQuery(`(min-width: ${PANEL_DOCKS_AT}px)`, true);
   useEffect(() => {
     if (!window.duskDesktop?.environments) return;
     const open = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
@@ -154,15 +150,17 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useOwnerRecord("bot", bot);
   const macFrom = useMacEmpty();
   const [macPrompt, dismissMacPrompt] = useMacEmptyPrompt(macFrom);
-  const canvasOpen = useOpenCanvas()?.phase === "open";
-  const panelMayShow = state.activeView === "chat" && !canvasOpen;
-  useBrowserPanelReveal({ bot, active: panelMayShow, panel: state.settingsOpen ? state.botSettingsSection ?? null : null, dispatch });
-  useComputerPanelActivity({ bot, active: panelMayShow, settingsOpen: state.settingsOpen, targetKey: `${bot?.vpsAlias}:${bot?.section}:${state.config?.vps?.sshAlias}:${state.config?.vps?.mode}:${state.config?.vps?.independentScreens}`, dispatch });
   const roomPanelOpen = useRoomPanelShown({ group, state, simple: !remoteClient });
-  const panelLink = usePanelLink();
-  useEffect(() => {
-    if (state.settingsOpen || roomPanelOpen || inboxShown) queueMicrotask(closeCanvas);
-  }, [state.settingsOpen, roomPanelOpen, inboxShown, inbox, panelLink]);
+  const chatId = group?.id ?? bot?.id ?? readLastConversation() ?? "";
+  const { side, shown: sideFits, sidebarHasRoom } = useSideFit(chatId);
+  const front = frontTab(side, chatId);
+  const loadingBot = !bot && !group && state.hydrated !== true;
+  const sideOpen = sideFits && (Boolean(bot) || loadingBot || (front !== undefined && front.kind !== "bot"));
+  const sideCovers = sideOpen && sideExpanded(side, chatId);
+  useSideKeys({ chatId, hasBot: Boolean(bot), shown: sideOpen });
+  useLayoutEffect(() => {
+    queueMicrotask(() => glideColumns(() => setSidebarHasRoom(sidebarHasRoom), { turnsSidebar: true }));
+  }, [sidebarHasRoom]);
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   useEdgeSwipeOpen(phoneLayout && !drawerOpen, () => setDrawerOpen(true));
   usePhoneViewport(phoneLayout);
@@ -213,14 +211,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   }, [state.bots, state.groups, state.selectedId, state.shortcutsOpen, dispatch]);
 
   useReadShownChatOnFocus();
-  // Grok Bot widens its window for the panel rather than squeezing the chat; a browser tab can't, so there it overlays.
-  const settingsOpened = useRef(state.settingsOpen);
-  useEffect(() => {
-    const opened = state.settingsOpen && !settingsOpened.current;
-    settingsOpened.current = state.settingsOpen;
-    const grow = PANEL_DOCKS_AT - window.innerWidth;
-    if (opened && grow > 0) void window.duskDesktop?.windowControls?.resizeWidthBy?.(grow).catch(() => {});
-  }, [state.settingsOpen]);
   useEffect(() => {
     if (window.duskDesktop?.setUnreadCount) window.duskDesktop.setUnreadCount(unreadCount);
     else showBrowserUnread(unreadCount);
@@ -265,14 +255,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     });
   }, [dispatch]);
 
-  const settingsOverlay = !botPanelDocks;
-  const overlayBot = state.settingsOpen && bot && !remoteClient && settingsOverlay ? bot : null;
-  const overlayBefore = useRef(false);
-  const overlaySlidesIn = !overlayBefore.current;
-  useEffect(() => { overlayBefore.current = overlayBot !== null; });
-  // a reload with the panel open keeps its column from the first frame, not only once the bots arrive
-  const panelLoading = state.settingsOpen && !bot && !group && state.hydrated !== true && !remoteClient && !settingsOverlay;
-  const sidePanelOpen = Boolean(state.settingsOpen && bot && !remoteClient && !settingsOverlay) || Boolean(roomPanelOpen && group) || panelLoading;
   const framed = windowFramed(capabilities);
   const pastLights = narrowPastLights(capabilities);
   const strips = <>
@@ -283,7 +265,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     <EgressFallbackNotice />
   </>;
   return (
-    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={pastLights}>
+    <div className={cn("flex h-full flex-col", framed && "bg-frame")} style={{ ...pastLights, "--beside-sidebar": `${minWidthBesideSidebar(sideOpen ? side.size : null)}px` } as CSSProperties}>
       <WindowFrameBar />
       {!framed && <div data-notices-behind-welcome className="contents" {...behindWelcome}>{strips}</div>}
       <div className="relative flex min-h-0 flex-1">
@@ -311,7 +293,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           menuButtonRef.current?.focus();
         }}
       />
-      <CanvasStage chatId={group?.id ?? bot?.id} threadId={bot?.threadId}>
+      <div data-canvas-stage className="relative flex min-w-0 flex-1">
+        <div className="contents" inert={sideCovers}>
         {noEngines ? (
           <NoEngines />
         ) : group ? (
@@ -321,18 +304,13 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         ) : (
           <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
         )}
-      </CanvasStage>
+        </div>
+        <SideColumn glidesWithin={group?.id ?? ""} open={roomPanelOpen} size="narrow" width={side.draggedWidths.narrow}>{group && <RoomPanel key={group.id} group={group} />}</SideColumn>
+        <SideColumn glidesWithin={chatId} open={sideOpen} size={side.size} width={side.draggedWidths[side.size]} coversChat={sideCovers}>
+          {loadingBot && front?.kind === "bot" ? <PanelPlaceholder onClose={() => dispatch({ type: "closeSide", chatId })} /> : <RightSide bot={bot} chatId={chatId} />}
+        </SideColumn>
+      </div>
       <AnimatePresence>{macPrompt && macFrom && !noEngines && <MacEmptyMain key="mac-empty-main" from={macFrom} onClose={dismissMacPrompt} />}</AnimatePresence>
-      {/* Sibling panels need distinct keys: two keyed `bot.id` collide in React's keyed reconciliation. */}
-      {state.settingsOpen && bot && remoteClient && <RemoteAgentSettingsPanel bot={bot} />}
-      <AnimatePresence custom={Boolean(overlayBot)}>
-        {overlayBot && <BotSettingsDialog key={`settings:${overlayBot.id}`} bot={overlayBot} overlay slideIn={overlaySlidesIn} />}
-      </AnimatePresence>
-      <SideColumn open={sidePanelOpen} coveredByCanvas={canvasOpen} data-panel-slot={sidePanelOpen ? "open" : "closing"} className="w-[var(--side-panel-w,320px)] md:[&>aside]:animate-none!">
-        {bot ? <BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /> : group ? <RoomPanel key={`room:${group.id}`} group={group} />
-          : panelLoading ? <PanelPlaceholder onClose={() => dispatch({ type: "toggleSettings", open: false })} /> : null}
-      </SideColumn>
-      <SideColumn open={inboxShown} coveredByCanvas={canvasOpen}><InboxPanel /></SideColumn>
       </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>

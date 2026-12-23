@@ -5,21 +5,18 @@ import { cn } from "@/lib/cn";
 import { leaveCaretInComposer } from "@/lib/composer-focus";
 import { t } from "@/lib/i18n";
 import { DURATION, EASE_OUT, SPRING } from "@/lib/motion-presets";
-import { useMediaQuery } from "@/lib/use-media-query";
 import { useStore, type Bot } from "@/state/store";
 import type { DesignSummary } from "../../../../../packages/shared/design/design";
 import { Ellipsis, Pencil, Trash2 } from "../../icons";
 import { buttonCls, Card, NoteRow, PanelEmpty } from "../bot-panel/rows";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "../elevated";
-import { PANEL_DOCKS_AT } from "../SideColumn";
+import { kindOf } from "../right-side/tab-kinds";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { threadUpdatedLabel, useRelativeNow } from "../SidebarThreadRow";
 import { useMotionReduced } from "../ui/SheetMotion";
-import { DesignCanvas } from "./CanvasStage";
 import { CardPicture } from "./CardPicture";
 import { DeleteDesign, RenameDesign } from "./design-dialogs";
 import { readDesigns, useDesigns } from "./design-list";
-import { openCanvas } from "./open-canvas";
 import { whyUnread } from "./why-unread";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(130px,calc(50%-6px)),1fr))] gap-x-3 gap-y-4";
@@ -34,13 +31,11 @@ const FADE = {
 export function DesignsTab({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const read = useDesigns(bot.id);
-  const besideTheChat = useMediaQuery(`(min-width: ${PANEL_DOCKS_AT}px)`, true);
   const [renaming, setRenaming] = useState<DesignSummary | null>(null);
   const [deleting, setDeleting] = useState<DesignSummary | null>(null);
   const open = useCallback(({ id, name, revision }: DesignSummary, event: MouseEvent<HTMLElement>) => {
-    if (!besideTheChat) dispatch({ type: "toggleSettings", open: false });
-    openCanvas({ openedFromChatId: bot.id, botId: bot.id, designId: id, name, revision, screensToShowFirst: [], returnFocusTo: event.detail === 0 ? event.currentTarget : null });
-  }, [bot.id, besideTheChat, dispatch]);
+    dispatch({ type: "openTab", tab: { kind: "design", botId: bot.id, designId: id, name, look: { revision, screens: [], takesFocus: event.detail === 0 } } });
+  }, [bot.id, dispatch]);
   const shows = read === null ? "reading" : "failedBecause" in read ? "failed" : read.length ? "designs" : "empty";
   const why = read && "failedBecause" in read ? whyUnread(bot, read.failedBecause) : "";
 
@@ -107,7 +102,7 @@ const Tile = memo(function Tile({ botId, design, when, editable, onOpen, onRenam
     <>
       <button
         type="button"
-        onPointerEnter={() => void DesignCanvas.preload().catch(() => undefined)}
+        onPointerEnter={() => void kindOf({ kind: "design", botId, designId: design.id, name: design.name }).Draw.preload().catch(() => undefined)}
         onMouseDown={leaveCaretInComposer}
         onClick={(event) => onOpen(design, event)}
         className="group/open flex w-full cursor-pointer flex-col text-start focus-visible:outline-none"

@@ -72,7 +72,7 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
   const progress = async () => Number(/Exporting (\d+) of/.exec(await app.evaluate(`document.querySelector('${MENU}').innerText`))?.[1]);
   const isOpen = (selector: string) => app.evaluate(`Boolean(document.querySelector('${selector}:not([aria-hidden=true])'))`) as Promise<boolean>;
 
-  it("saves the chosen Screen in the chosen format and size, and Escape closes the menu before the Canvas", async () => {
+  it("saves the chosen Screen in the chosen format and size, and Escape closes only the menu", async () => {
     await openMenuOf((design) => design);
     await choose("Screens", "Trip");
     await press(`${MENU} [role=radio]`, "2×");
@@ -86,8 +86,6 @@ describe.skipIf(!enabled)("exporting from the Canvas", () => {
     await app.settled();
     expect([await isOpen(MENU), await isOpen(CANVAS)]).toEqual([false, true]);
     expect(await app.evaluate(`document.activeElement.matches('${BUTTON}')`)).toBe(true);
-    await app.press("Escape");
-    await app.until(`!document.querySelector("[data-canvas-column]")`, "the closed Canvas");
   }, 120_000);
 
   it("counts the Screens of a long export, goes on while the menu is closed and stops on Cancel", async () => {

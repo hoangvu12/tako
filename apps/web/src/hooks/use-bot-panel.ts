@@ -1,14 +1,9 @@
-import { closeCanvas, useOpenCanvas } from "@/components/designs/open-canvas";
+import { useSideFit } from "@/components/right-side/use-side-fit";
 import { useStore } from "@/state/store";
 
 export function useBotPanel() {
   const { state, dispatch } = useStore();
-  const covered = useOpenCanvas()?.phase === "open";
-  return {
-    shown: state.settingsOpen && !covered,
-    toggle: () => {
-      if (covered && state.settingsOpen) closeCanvas();
-      else dispatch({ type: "toggleSettings", open: !state.settingsOpen });
-    },
-  };
+  const { shown } = useSideFit(state.selectedId);
+  if (!state.rightSide) return { shown: state.settingsOpen, toggle: () => dispatch({ type: "toggleSettings", open: !state.settingsOpen }) };
+  return { shown, toggle: () => dispatch({ type: shown ? "closeSide" : "showSide" }) };
 }

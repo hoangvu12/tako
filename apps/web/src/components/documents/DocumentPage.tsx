@@ -1,10 +1,8 @@
-import { lazy, Suspense, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { panelWide, setPanelWide } from "@/lib/panel-wide";
 import { friendlyError } from "@/lib/plain-error";
-import { phoneApp } from "@/lib/store-app";
 import { ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { Download, History, MoreHorizontal, Pencil, Trash2 } from "../../icons";
@@ -13,7 +11,7 @@ import { shortAge } from "../bot-panel/LibraryTab";
 import { htmlPreviewDocument } from "../HtmlFilePreview";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { parseSheet, sheetCsv } from "../../../../../packages/shared/documents";
-import { documentApi, documentShapeLine, downloadDocument, glyphName, useOpenDocument, type DocumentWithContent } from "./document-data";
+import { documentApi, documentShapeLine, downloadDocument, glyphName, type DocumentWithContent } from "./document-data";
 import { SheetGrid } from "./SheetGrid";
 
 const ChatMarkdown = lazy(() => import("../ChatMarkdown").then((module) => ({ default: module.ChatMarkdown })));
@@ -30,15 +28,6 @@ function draftOf(doc: DocumentWithContent): Draft {
 
 function draftText(draft: Draft): string {
   return "grid" in draft ? sheetCsv(draft.grid) : draft.text;
-}
-
-/** The panel is a reading width while a file is open on a computer; it goes back when the file closes. */
-function useWidePanel() {
-  useEffect(() => {
-    if (phoneApp() || !window.matchMedia?.("(min-width: 768px)").matches) return;
-    setPanelWide(true);
-    return () => { if (panelWide()) setPanelWide(false); };
-  }, []);
 }
 
 /** A field's Escape ends nothing but the field: the panel would otherwise go back and lose the edit. */
@@ -62,7 +51,7 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
         spellCheck={doc.kind === "markdown"}
         onChange={(event) => onDraft({ text: event.target.value })}
         onKeyDown={keepEscape}
-        className="min-h-[calc(100dvh-220px)] w-full resize-none rounded-[12px] bg-(--chat-card) px-4 py-3 font-mono text-[13px] leading-[1.65] text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        className="min-h-[calc(100dvh-220px)] w-full flex-1 resize-none rounded-[12px] bg-(--chat-card) px-4 py-3 font-mono text-[13px] leading-[1.65] text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
       />
     );
   }
@@ -74,7 +63,7 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
         referrerPolicy="no-referrer"
         srcDoc={htmlPreviewDocument(doc.content)}
         title={t("html.frameTitle", { name: doc.title })}
-        className="h-[calc(100dvh-200px)] min-h-80 w-full rounded-[12px] bg-white"
+        className="min-h-[calc(100dvh-200px)] w-full flex-1 rounded-[12px] bg-white"
       />
     );
   }
@@ -106,10 +95,7 @@ function Trouble({ children, action }: { children: ReactNode; action?: ReactNode
 
 /** The file the person opened from a chat card or Files: Markdown read as the chat reads it, a sheet as a grid, a page in
  * a sealed frame. Edit turns it into fields; Save keeps it as a new version, refused if the bot changed it meanwhile. */
-export function DocumentPage({ bot }: { bot: Bot }) {
-  useWidePanel();
-  const opened = useOpenDocument();
-  const id = opened?.botId === bot.id ? opened.id : null;
+export function DocumentPage({ bot, id, onTitle }: { bot: Bot; id: string | null; onTitle?: (title: string) => void }) {
   const [doc, setDoc] = useState<DocumentWithContent | null>(null);
   const [trouble, setTrouble] = useState<"gone" | "load" | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -129,6 +115,11 @@ export function DocumentPage({ bot }: { bot: Bot }) {
       .catch((reason) => { if (live) setTrouble(reason instanceof ApiError && reason.status === 404 ? "gone" : "load"); });
     return () => { live = false; };
   }, [bot.id, id, attempt]);
+
+  const title = doc?.title;
+  const said = useRef(onTitle);
+  said.current = onTitle;
+  useEffect(() => { if (title) said.current?.(title); }, [title]);
 
   if (!id || deleted) return <Trouble>{t(deleted ? "documents.deleted" : "documents.none")}</Trouble>;
   if (trouble === "gone") return <Trouble>{t("documents.gone")}</Trouble>;
@@ -176,7 +167,7 @@ export function DocumentPage({ bot }: { bot: Bot }) {
   ];
 
   return (
-    <div data-document-page={doc.kind} className="flex min-w-0 flex-col gap-3">
+    <div data-document-page={doc.kind} className="flex min-w-0 flex-1 flex-col gap-3">
       <header className="flex min-w-0 items-start gap-3 px-1">
         <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-ink/[0.05]"><FileKindIcon name={glyphName(doc.kind)} /></span>
         <div className="min-w-0 flex-1">

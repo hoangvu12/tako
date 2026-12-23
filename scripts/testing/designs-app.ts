@@ -14,9 +14,11 @@ import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture
 
 const BOTS = { Pepper: "orange", Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral", Notes: "green", Ledger: "purple" };
 const WIDTH_WITH_BOT_LIST = 1440;
+const WAIT_MS = 15_000;
 const NO_HOT_RELOAD_IN_A_PREVIEW = "WebSocket closed without opened.";
 export const CARD = `[data-design-card="${DESIGN_ID}"]`;
-export const CANVAS = "[data-canvas-column=open]";
+export const CANVAS = "[data-design-canvas]";
+export const CLOSE = "[data-side-close]";
 export const SURFACE = "[data-canvas-surface]";
 export const COMPOSER = "[data-tour=composer] textarea";
 
@@ -128,7 +130,7 @@ export async function openDesignsApp(): Promise<DesignsApp> {
     });
 
     const until = async (expression: string, what: string) => {
-      const end = Date.now() + 60_000;
+      const end = Date.now() + WAIT_MS;
       while (!(await evaluate(`Boolean(${expression})`).catch(() => false))) {
         if (Date.now() > end) throw new Error(`${what} never came: ${await evaluate("document.body.innerText.slice(0, 400)")}`);
         await delay(50);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { filePreviewKind } from "./HtmlFilePreview";
+import { filePreviewKind } from "@/lib/file-preview-kind";
 
 describe("PDF preview", () => {
   it("opens a PDF in a preview rather than saving it at once", () => {

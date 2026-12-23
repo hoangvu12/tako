@@ -1,26 +1,22 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { Inbox, Maximize2, Minimize2, Search, X } from "../../icons";
+import { Search } from "../../icons";
 import type { InboxRow } from "../../../../../packages/shared/inbox";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
-import { closeInbox, readInboxLine, readInboxRow, refreshInbox, useInboxPanel, useInboxReadFailed, useInboxSupport, useInboxView, widenInbox } from "@/state/inbox";
+import { closeInbox, readInboxLine, readInboxRow, refreshInbox, useInboxLine, useInboxReadFailed, useInboxSupport, useInboxView } from "@/state/inbox";
+import { useStore } from "@/state/store";
 import { InboxActive } from "./InboxActive";
 import { InboxReading } from "./InboxReading";
 import { InboxRowItem } from "./InboxRow";
 import { matchesSearch, nextAfter } from "./inbox-answer";
-import { listedRows, waitingCount } from "./inbox-view";
+import { listedRows } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
-
-const BAR_BUTTON = "flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink pointer-coarse:size-9";
 
 export function InboxPanel() {
   const view = useInboxView();
   const readFailed = useInboxReadFailed();
   const unsupported = useInboxSupport() === "no";
-  const panel = useInboxPanel();
-  const phone = useMediaQuery(PHONE_LAYOUT);
+  const { dispatch } = useStore();
+  const line = useInboxLine();
   const { run } = useInboxActions(view);
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");
@@ -31,10 +27,10 @@ export function InboxPanel() {
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     event.preventDefault();
-    if (panel.reading) readInboxLine(null);
-    else closeInbox();
+    if (line) readInboxLine(null);
+    else closeInbox(dispatch);
   };
-  const reading = panel.reading ? view?.rows.find((row) => row.id === panel.reading) : undefined;
+  const reading = line ? view?.rows.find((row) => row.id === line) : undefined;
   const open = (row: InboxRow) => { readInboxRow(row); readInboxLine(row.id); };
   const rows = listedRows(view).filter((row) => matchesSearch(row, query));
   const ids = rows.map((row) => row.id);
@@ -58,33 +54,12 @@ export function InboxPanel() {
     const row = rows[at + by];
     if (row) open(row);
   };
-  const count = waitingCount(view);
   const body = (
     <>
-      <div className="flex items-center gap-1 px-2 pb-1 pt-2">
-        <div data-inbox-tab-chip className="flex h-8 min-w-0 max-w-[15rem] flex-1 items-center gap-2 rounded-lg bg-raised ps-2.5 pe-1 text-[13px]">
-          <Inbox size={15} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-          <span className="min-w-0 truncate font-medium text-ink">{t("inbox.panel.title")}</span>
-          {count > 0 && <span data-inbox-tab-count className="shrink-0 tabular-nums text-ink-tertiary">{count}</span>}
-          <span className="flex-1" />
-          <button type="button" onClick={closeInbox} aria-label={t("inbox.action.closePanel")} title={t("inbox.action.closePanel")} className={cn(BAR_BUTTON, "size-6")}>
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-        <span className="flex-1" />
-        {!phone && (
-          <button type="button" onClick={() => widenInbox(!panel.wide)} aria-pressed={Boolean(panel.wide)} aria-label={t(panel.wide ? "inbox.action.narrow" : "inbox.action.widen")}
-            title={t(panel.wide ? "inbox.action.narrow" : "inbox.action.widen")} className={BAR_BUTTON}>
-            {panel.wide ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
-          </button>
-        )}
-      </div>
-      <div className="mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-transparent bg-app/40">
         {reading && view ? (
           <InboxReading view={view} row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
         ) : (
           <>
-            <h2 className="border-b border-transparent px-3.5 py-2.5 text-[13px] font-medium text-ink">{t("inbox.panel.title")}</h2>
             <div className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">
               <label className="m-2.5 flex h-8 items-center gap-2 rounded-lg border border-transparent bg-transparent px-2.5 ">
                 <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
@@ -102,26 +77,12 @@ export function InboxPanel() {
             </div>
           </>
         )}
-      </div>
     </>
   );
-  if (phone) {
-    return createPortal(
-      <div className="fixed inset-0 z-50 flex flex-col justify-end bg-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) closeInbox(); }}>
-        <section role="dialog" aria-modal="true" aria-label={t("inbox.panel.title")} data-inbox-panel="sheet" onKeyDown={onKeyDown}
-          className="flex max-h-[85dvh] min-h-[50dvh] flex-col overflow-hidden rounded-t-2xl border-t border-transparent bg-panel pb-[env(safe-area-inset-bottom)]">
-          {body}
-        </section>
-      </div>,
-      document.body,
-    );
-  }
   return (
-    <aside aria-label={t("inbox.panel.title")} data-inbox-panel="side" data-wide={panel.wide ? "" : undefined} onKeyDown={onKeyDown}
-      className={cn("flex h-full max-w-full shrink-0 flex-col border-l border-transparent bg-panel max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30",
-        panel.wide ? "w-[min(640px,60vw)]" : "w-[380px]")}>
+    <section aria-label={t("inbox.panel.title")} data-inbox-panel onKeyDown={onKeyDown} className="flex min-h-0 min-w-0 flex-1 flex-col">
       {body}
-    </aside>
+    </section>
   );
 }
 

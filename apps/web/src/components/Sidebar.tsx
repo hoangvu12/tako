@@ -879,7 +879,7 @@ export function Sidebar({ open, onClose }: {
         "relative flex h-full shrink-0 flex-col border-r-[0.5px] border-transparent bg-panel",
         sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-[calc(500ms*var(--motion-scale,1))] ease-(--dusk-spring-soft) motion-reduce:transition-none",
         rail ? "w-[80px]" : "w-[288px] md:w-[var(--sidebar-width)]",
-        "md:max-w-[calc(100vw-320px)]",
+        "md:max-w-[calc(100vw-var(--beside-sidebar))]",
         // max-md: rather than an md: cancel: Tailwind v4 emits the native `translate`, and any value but `none` makes
         // this a containing block for its `fixed` descendants.
         "max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-full max-md:border-r-0 max-md:bg-app",
@@ -948,7 +948,10 @@ export function Sidebar({ open, onClose }: {
       </GlassBar>
 
       {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={railWidth}
-        onAvatars={(avatars) => morph(() => setSidebarDensity(avatars ? "icons" : "comfortable"))} style={windowNoDragStyle} />}
+        onAvatars={(avatars) => morph(() => {
+          if (!avatars) dispatch({ type: "openSidebar" });
+          setSidebarDensity(avatars ? "icons" : "comfortable");
+        })} style={windowNoDragStyle} />}
 
       <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
         <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}

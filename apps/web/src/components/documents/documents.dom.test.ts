@@ -15,19 +15,17 @@ class ApiError extends Error {
   constructor(message: string, status: number) { super(message); this.status = status; }
 }
 
-const storeState = { bots: [{ id: "b1", name: "Ada" }] };
+const storeState = { bots: [{ id: "b1", name: "Ada" }], rightSide: {} };
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: storeState, dispatch }), visibleMessages: () => [] }));
 vi.mock("@/state/api", () => ({
   ApiError,
   api: async (path: string, init?: RequestInit) => { calls.push({ path, init }); return answer(path, init); },
 }));
 vi.mock("../bot-panel/panel-link", () => ({ openBotSettingsPage: (...args: unknown[]) => openPage(...args) }));
-vi.mock("@/lib/panel-wide", () => ({ panelWide: () => false, setPanelWide: vi.fn() }));
 
 const { DocumentCard } = await import("./DocumentCard");
 const { DocumentPage } = await import("./DocumentPage");
 const { SheetGrid } = await import("./SheetGrid");
-const { setOpenDocument } = await import("./document-data");
 const { setPhoneBridge } = await import("@/lib/phone-bridge");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,14 +48,14 @@ const sheetCard: ChatDocumentCard = {
 };
 
 describe("the chat's file card", () => {
-  it("names the file, peeks at its rows and opens it in the bot's panel", () => {
+  it("names the file, peeks at its rows and opens it as a tab beside the chat", () => {
     const host = mount(createElement(DocumentCard, { message: { id: "m1", role: "bot", kind: "text", text: "", at: 1, document: sheetCard } as never }));
     const card = host.querySelector<HTMLButtonElement>("button[data-document-card]")!;
     expect(card.getAttribute("aria-label")).toBe("Open Leads");
     expect(card.textContent).toContain("Sheet · 12 rows · 3 columns");
     expect(host.querySelector("[data-document-peek=sheet]")!.textContent).toContain("ada@x.io");
     act(() => card.click());
-    expect(openPage).toHaveBeenCalledWith(dispatch, "b1", "document");
+    expect(dispatch).toHaveBeenCalledWith({ type: "openTab", tab: { kind: "document", botId: "b1", documentId: sheetCard.id, name: "Leads" } });
   });
 
   it("peeks at a Markdown file's first lines and says when it was updated", () => {
@@ -179,8 +177,7 @@ describe("the file page", () => {
 
   it("saves an edited sheet as CSV against the version it opened", async () => {
     answer = (_path, init) => (init?.method === "PATCH" ? { ...doc, version: 4, content: JSON.parse(String(init.body)).content } : doc);
-    setOpenDocument({ botId: "b1", id: doc.id });
-    const host = mount(createElement(DocumentPage, { bot }));
+    const host = mount(createElement(DocumentPage, { bot, id: doc.id }));
     await flush();
     expect(host.querySelector("h2")!.textContent).toBe("Leads");
     act(() => host.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
@@ -201,8 +198,7 @@ describe("the file page", () => {
 
   it("says the bot changed the file meanwhile instead of overwriting it", async () => {
     answer = (_path, init) => { if (init?.method === "PATCH") throw new ApiError("changed", 409); return doc; };
-    setOpenDocument({ botId: "b1", id: doc.id });
-    const host = mount(createElement(DocumentPage, { bot }));
+    const host = mount(createElement(DocumentPage, { bot, id: doc.id }));
     await flush();
     act(() => host.querySelector<HTMLButtonElement>("[data-document-edit]")!.click());
     const cell = host.querySelector<HTMLInputElement>('[data-cell="1:0"]')!;
@@ -218,8 +214,7 @@ describe("the file page", () => {
 
   it("says when the file is gone", async () => {
     answer = () => { throw new ApiError("gone", 404); };
-    setOpenDocument({ botId: "b1", id: doc.id });
-    const host = mount(createElement(DocumentPage, { bot }));
+    const host = mount(createElement(DocumentPage, { bot, id: doc.id }));
     await flush();
     expect(host.querySelector("[role=alert]")!.textContent).toBe("This file was deleted.");
   });

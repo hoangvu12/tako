@@ -5,11 +5,10 @@ import { phoneBridge } from "@/lib/phone-bridge";
 import { t } from "@/lib/i18n";
 import { useStore, type Message } from "@/state/store";
 import { Download, LoaderCircle, RotateCcw } from "../../icons";
-import { openBotSettingsPage } from "../bot-panel/panel-link";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
 import { MentionCardButton } from "../MentionCardButton";
 import { DocumentPage } from "./DocumentPage";
-import { documentApi, documentShapeLine, downloadDocument, glyphName, setOpenDocument, type ChatDocumentCard } from "./document-data";
+import { documentApi, documentShapeLine, downloadDocument, glyphName, type ChatDocumentCard } from "./document-data";
 
 /** The card's peek at the file: the top of the page, fading out where the card ends. Spans only, inside the button. */
 function Peek({ card }: { card: ChatDocumentCard }) {
@@ -68,8 +67,6 @@ function DownloadButton({ card }: { card: ChatDocumentCard }) {
   );
 }
 
-/** A document the bot made, in the chat: its name, what it is, a peek at the top, Open, which shows it in the bot's panel
- * to read and edit, and a download. Neither starts a turn. */
 export function DocumentCard({ message, threadId }: { message: Message; threadId?: string }) {
   const { dispatch, state } = useStore();
   const refsOffered = Boolean(state?.config?.references);
@@ -77,15 +74,14 @@ export function DocumentCard({ message, threadId }: { message: Message; threadId
   const card = message.document;
   if (!card) return null;
   const open = () => {
-    setOpenDocument({ botId: card.botId, id: card.id });
     const phone = phoneBridge();
     const bot = phone && state.bots.find((entry) => entry.id === card.botId);
     if (phone && bot) {
       phone.haptic("light");
-      phone.view({ kind: "page", title: card.title, body: <div className="px-3 pb-6"><DocumentPage bot={bot} /></div> });
+      phone.view({ kind: "page", title: card.title, body: <div className="px-3 pb-6"><DocumentPage bot={bot} id={card.id} /></div> });
       return;
     }
-    openBotSettingsPage(dispatch, card.botId, "document");
+    dispatch({ type: "openTab", tab: { kind: "document", botId: card.botId, documentId: card.id, name: card.title } });
   };
   const shape = documentShapeLine(card);
   return (

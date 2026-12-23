@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
 import { api } from "./api";
 import type { Action, AppState, Bot, Group, Message } from "./store";
 import type { TranscriptCache } from "./transcript-cache";
+import { sideBot, transcriptOwners } from "./side-thread";
 import { friendlyError } from "@/lib/plain-error";
 import { servePrefetch } from "./push-prefetch";
 import { visibleNotificationThread } from "./thread-navigation";
@@ -79,7 +80,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
   }, [invalidate]);
 
   const fence = (threadId: string) => {
-    const owner = [...current.current.bots, ...current.current.groups].find((candidate) => candidate.threadId === threadId);
+    const owner = transcriptOwners(current.current).find((candidate) => candidate.threadId === threadId);
     if (!owner || !needsPage(owner)) return null;
     return { generation: current.current.transcriptGeneration[threadId] ?? 0, heldAtStart: owner.messages,
       leafAtStart: "activeLeafId" in owner ? owner.activeLeafId : undefined };
@@ -106,11 +107,7 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     return pending.result;
   }, [deliver, pageSize]);
 
-  const selected = state.bots.find((bot) => bot.id === state.selectedId) ?? state.groups.find((group) => group.id === state.selectedId);
-  const threadId = selected?.threadId;
-  const missing = !selected?.deviceOffline && needsPage(selected);
-  useEffect(() => {
-    if (!state.hydrated || state.activeView !== "chat" || !threadId || !missing) return;
+  const loadUntilCurrent = useCallback((threadId: string) => {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
@@ -128,7 +125,21 @@ export function useSelectedTranscript(state: AppState, dispatch: Dispatch<Action
     };
     load();
     return () => { stopped = true; clearTimeout(retry); };
-  }, [state.hydrated, state.activeView, state.selectedId, state.transcriptGeneration, threadId, missing, read, dispatch]);
+  }, [read, dispatch]);
+
+  const selected = state.bots.find((bot) => bot.id === state.selectedId) ?? state.groups.find((group) => group.id === state.selectedId);
+  const threadId = selected?.threadId;
+  const missing = !selected?.deviceOffline && needsPage(selected);
+  useEffect(() => {
+    if (state.hydrated && state.activeView === "chat" && threadId && missing) return loadUntilCurrent(threadId);
+  }, [state.hydrated, state.activeView, state.selectedId, state.transcriptGeneration, threadId, missing, loadUntilCurrent]);
+
+  const side = sideBot(state);
+  const sideThreadId = side?.threadId;
+  const sideMissing = !side?.deviceOffline && needsPage(side);
+  useEffect(() => {
+    if (state.hydrated && sideThreadId && sideMissing) return loadUntilCurrent(sideThreadId);
+  }, [state.hydrated, state.transcriptGeneration, sideThreadId, sideMissing, loadUntilCurrent]);
 
   // a conversation already asked for in this snapshot's reads is not asked for again, and a failed read is tried again
   // a moment later

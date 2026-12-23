@@ -10,9 +10,10 @@ import type { Bot, BotSettingsSection } from "@/state/store";
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), settingsOpen: false }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
+  const { emptyRightSide, reduceRightSide } = await import("@/state/right-side");
   return {
     ...original,
-    useStore: () => ({ state: { ...original.initialState, settingsOpen: fixture.settingsOpen }, dispatch: fixture.dispatch, flushBotPatches: () => Promise.resolve(null) }),
+    useStore: () => ({ state: { ...original.initialState, settingsOpen: fixture.settingsOpen, rightSide: fixture.settingsOpen ? reduceRightSide(emptyRightSide, { type: "showSide" }, original.initialState.selectedId) : emptyRightSide }, dispatch: fixture.dispatch, flushBotPatches: () => Promise.resolve(null) }),
   };
 });
 vi.mock("../DesktopCapabilities", async (importOriginal) => ({
@@ -304,7 +305,7 @@ describe("the chat header's pill", () => {
     try {
       const button = header.querySelector<HTMLButtonElement>("[data-chathead-pill]")!;
       expect(button.getAttribute("aria-expanded")).toBe("true");
-      expect(button.getAttribute("aria-controls")).toBe("bot-panel");
+      expect(button.getAttribute("aria-controls")).toBe("right-side");
       expect(header.querySelector("[data-chathead-chevron]")).toBeNull();
     } finally {
       fixture.settingsOpen = false;

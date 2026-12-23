@@ -8,6 +8,7 @@ import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { openInbox, readInboxRow, useInboxView } from "@/state/inbox";
+import { useStore } from "@/state/store";
 import { pendingApprovals, PendingApprovalActions } from "../PendingApproval";
 import { ASK_CARD_RING, ASK_QUIET_ANSWER, ASK_QUIET_BUTTON, AskChoices, AskError } from "../AskCard";
 import { InboxRowItem } from "./InboxRow";
@@ -27,12 +28,13 @@ export function InboxCardSlot({ threadId, messageId }: { threadId: string; messa
 }
 
 function Answers({ row, view }: { row: InboxRow; view: InboxView }) {
+  const { dispatch } = useStore();
   const { answer, askerOf } = useInboxActions(view);
   const [sending, setSending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const ask = askOf(row);
   const choices = choicesOf(row);
-  const reading = () => { readInboxRow(row); openInbox({ reading: row.id }); };
+  const reading = () => { readInboxRow(row); openInbox(dispatch, { reading: row.id }); };
   if (ask === "approval") {
     const pending = view.threadId ? pendingApprovals([asMessage(row)])[0] : undefined;
     return pending ? (
@@ -60,6 +62,7 @@ function Answers({ row, view }: { row: InboxRow; view: InboxView }) {
 }
 
 export function InboxCard({ view }: { view: InboxView }) {
+  const { dispatch } = useStore();
   const { run } = useInboxActions(view);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -68,8 +71,8 @@ export function InboxCard({ view }: { view: InboxView }) {
   }, []);
   const counts = tabCounts(view);
   const rows = rowsIn(view, "needs-you").slice(0, CARD_ROWS);
-  const openRow = (row: InboxRow) => { readInboxRow(row); openInbox({ reading: row.id }); };
-  const openAll = () => openInbox();
+  const openRow = (row: InboxRow) => { readInboxRow(row); openInbox(dispatch, { reading: row.id }); };
+  const openAll = () => openInbox(dispatch);
   const shell = cn("my-1 w-full max-w-[560px] rounded-[24px]", ASK_CARD_RING);
   if (!rows.length) {
     return (

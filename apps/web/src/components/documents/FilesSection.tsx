@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useLongPress } from "@/mobile/ContextMenu";
-import type { Bot } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { Download, Pencil, Trash2 } from "../../icons";
 import { Card, LabelAction, NoteRow, PanelEmpty } from "../bot-panel/rows";
 import { FileKindIcon } from "../bot-panel/FileKindIcon";
@@ -206,7 +206,9 @@ function FileRowMenu({ open, anchorRef, label, items, onClose }: {
 
 export function useFiles(bot: Bot, onOpenPage: (page: SimplePageId) => void) {
   const files = useBotDocuments(bot);
+  const { state, dispatch } = useStore();
   const open = (doc: DocumentMeta) => {
+    if (state.rightSide) return dispatch({ type: "openTab", tab: { kind: "document", botId: bot.id, documentId: doc.id, name: doc.title } });
     setOpenDocument({ botId: bot.id, id: doc.id });
     onOpenPage("document");
   };

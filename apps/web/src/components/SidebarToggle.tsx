@@ -3,12 +3,17 @@ import { PanelLeft } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { setSidebarDensity, useSidebarDensity } from "@/lib/sidebar-preferences";
+import { useStore } from "@/state/store";
 import { glideColumns } from "./column-glide";
 import { shortcutInText } from "./ShortcutHint";
 
 export function useSidebarToggle() {
   const collapsed = useSidebarDensity() === "icons";
-  const toggle = () => glideColumns(() => setSidebarDensity(collapsed ? "comfortable" : "icons"), { turnsSidebar: true });
+  const { dispatch } = useStore();
+  const toggle = () => glideColumns(() => {
+    if (collapsed) dispatch({ type: "openSidebar" });
+    setSidebarDensity(collapsed ? "comfortable" : "icons");
+  }, { turnsSidebar: true });
   return { collapsed, toggle };
 }
 

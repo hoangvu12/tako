@@ -19,6 +19,7 @@ import { useOpenComputer, WherePage } from "./ComputerTab";
 import { ApiPage, BackupsPage, InstructionsPage, SettingsPage, ThreadsPage } from "./SettingsPage";
 import { LibraryPage } from "./LibraryTab";
 import { FilesPage } from "../documents/FilesSection";
+import { useOpenDocument } from "../documents/document-data";
 import { DocumentPage } from "../documents/DocumentPage";
 import type { SimplePageId } from "./page-registry";
 import { BotSwitch, buttonCls, Card, fieldCls, LinkRow, NoteRow, RadioRow, rowCls, SwitchRow, TextRow, TrashButton } from "./rows";
@@ -267,6 +268,11 @@ export function PageBody({ page, onOpen, editingInstructions: _editing, onEditIn
     case "files":
       return <FilesPage bot={context.bot} onOpen={onOpen ?? (() => {})} />;
     case "document":
-      return <DocumentPage bot={context.bot} />;
+      return <OpenedDocument bot={context.bot} />;
   }
+}
+
+function OpenedDocument({ bot }: { bot: Bot }) {
+  const opened = useOpenDocument();
+  return <DocumentPage bot={bot} id={opened?.botId === bot.id ? opened.id : null} />;
 }

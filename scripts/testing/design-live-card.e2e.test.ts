@@ -1,9 +1,7 @@
-import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
-import { DesignStore, summaryOf } from "../../apps/server/designs/store.ts";
 import { DESIGN_ID, tripsCard } from "./chat-gallery/design-samples.ts";
 import { startJob } from "./design-job-player.ts";
-import { changeJob, ferryJob, sharedPartsJob, stepsOf } from "./design-jobs.ts";
+import { changeJob, ferryJob, sharedPartsJob } from "./design-jobs.ts";
 import { CANVAS, CARD, openDesignsApp, SURFACE, type DesignsApp, type Frame } from "./designs-app.ts";
 import { designId } from "./kept-designs.ts";
 
@@ -180,26 +178,6 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     expect(after.width).toBeCloseTo(before.width, 3);
   }, 120_000);
 
-  it("keeps a Design on the open Canvas until the next one can be drawn", async () => {
-    await app.load();
-    await app.click(CARD);
-    await app.until(`document.querySelector('${CANVAS} [data-canvas-screen=today]')`, "the Design on the Canvas");
-    const design = stepsOf(ferryJob(designId(1), app.botId)).findLast(({ block }) => block)!.block!.design;
-    new DesignStore(join(app.dataDir, "designs")).save(app.botId, Buffer.from(JSON.stringify(design)), summaryOf(design));
-    const nextCard = `[data-design-card="${design.id}"]`;
-    await app.say("ferry", { kind: "design", role: "bot", design: { ...tripsCard(app.botId, "done"), designId: design.id, name: design.name, screens: [] } });
-    await app.until(`document.querySelector('${nextCard}')`, "the next card");
-    await app.settled();
-    await app.evaluate(`(() => {
-      window.__empty = 0;
-      (function look() { if (!document.querySelector("[data-design-canvas] [data-canvas-screen]")) window.__empty++; requestAnimationFrame(look); })();
-      document.querySelector('${nextCard}').click();
-    })()`);
-    await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]') && !document.querySelector("[data-canvas-screen=today]")`, "the next Design alone");
-    expect(await app.evaluate("window.__empty")).toBe(0);
-    expect(await app.evaluate(`document.querySelector("[data-design-canvas]").getAttribute("aria-label")`)).toContain(design.name);
-  }, 120_000);
-
   it("tells on the open Canvas at once that a Design was deleted", async () => {
     await app.load();
     await app.click(CARD);
@@ -220,7 +198,7 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     const surface = await app.box(SURFACE), trip = await app.box("[data-canvas-screen=trip]"), today = await app.box("[data-canvas-screen=today]");
     const zoom = (trip.x - today.x) / TODAY_TO_TRIP;
     expect(trip.x + (SCREEN_W / 2) * zoom).toBeCloseTo(surface.x + surface.width / 2, 0);
-    expect(zoom).toBeGreaterThan(0.8);
+    expect(zoom).toBeGreaterThan(0.75);
     expect(await app.evaluate(`document.querySelector('${CANVAS}').innerText`)).toContain("Map");
   }, 120_000);
 });

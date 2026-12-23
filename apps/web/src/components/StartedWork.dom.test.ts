@@ -108,7 +108,7 @@ describe("what a chat started that still runs", () => {
     show(fleet());
     openPill();
     click(host.querySelector('[data-started-row="review"] button'));
-    expect(sent).toContainEqual({ type: "switchTask", botId: "helper", threadId: "review" });
+    expect(sent).toContainEqual({ type: "openTab", tab: expect.objectContaining({ kind: "helper", botId: "helper", threadId: "review" }) });
     click(named("Stop port"));
     expect(sent).toContainEqual({ type: "interrupt", botId: "scout", threadId: "port" });
     expect(named("Stop tests")).toBeUndefined();

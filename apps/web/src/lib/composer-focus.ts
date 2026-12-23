@@ -101,8 +101,9 @@ export function emptyComposerField(target: EventTarget | null): boolean {
 }
 
 export function composerField(doc: Document = document): HTMLTextAreaElement | null {
-  const fields = [...doc.querySelectorAll<HTMLTextAreaElement>(COMPOSER_FIELD)].filter((field) => shown(field) && !field.disabled && !field.readOnly && !underPanel(field, doc));
-  return fields.at(-1) ?? null;
+  const usable = [...doc.querySelectorAll<HTMLTextAreaElement>(COMPOSER_FIELD)].filter((field) => shown(field) && !field.disabled && !field.readOnly && !underPanel(field, doc));
+  const beside = (field: Element) => field.closest("[data-panel-slot]") !== null;
+  return usable.findLast((field) => !beside(field)) ?? usable.at(-1) ?? null;
 }
 
 const touchScreen = () => Boolean(window.matchMedia?.("(hover: none) and (pointer: coarse)").matches);
