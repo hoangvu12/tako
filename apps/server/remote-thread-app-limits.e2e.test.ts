@@ -21,6 +21,7 @@ const tries = (turn: string) => [
   inApp(turn, "gmail", "gmail_search_email", { from: `mail: ${turn}` }),
   inApp(turn, "slack", "slack_list_channels", {}),
 ];
+const searches = (turn: string) => ({ for: turn, server: "agents", name: "session_search", input: { query: `search: ${turn}` } });
 const opens = (turn: string, title: string, message: string, extra: Record<string, unknown>) => ({ for: turn, server: "agents", name: "start_thread", input: { title, message, ...extra } });
 
 async function resultOf(fragment: string): Promise<string> {
@@ -50,6 +51,10 @@ beforeAll(async () => {
     opens("Do the far work.", "Below", "Do the work below.", {}),
     opens("Do the far work.", "Third", "Do the third work.", { device: "server-b", plain: true, model_selection: MODEL }),
     ...tries("Do the work below."), ...tries("Do the third work."), ...tries("Go on after the restart."), ...tries("Go on without limits."), { for: "Go on without limits.", server: "agents", name: "set_status", input: { text: "Tried them all" } },
+    opens("Start the search work.", "Search far", "Search from far.", { device: "server-a", plain: true, model_selection: MODEL }),
+    searches("Search from far."), opens("Search from far.", "Search below", "Search from below.", {}),
+    searches("Search from below."), opens("Search from below.", "Search third", "Search from the third.", { device: "server-b", plain: true, model_selection: MODEL }),
+    searches("Search from the third."),
   ]));
   apps = await startFakeApps();
   linked = await launchLinkedServers(["desktop-d", "server-a", "server-b"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir }, instances: {
@@ -88,4 +93,13 @@ it("a bot's plain threads on other devices keep its app limits, also below them,
   await resultOf("Tried them all");
   expect(readFileSync(join(scratch, "results.jsonl"), "utf8")).not.toContain("Go on without limits.");
   expect(apps.calls.map((call) => call.action)).toEqual(Array(4).fill("slack_list_channels"));
+}, 240_000);
+
+it("a tool the bot is denied stays denied in the threads opened from its thread on another device", async () => {
+  const created = await fetch(`${home.url}/api/bots`, { method: "POST", ...json({ name: "Denied", settings: { approvalMode: "full", toolScope: { deny: ["mcp:agents:session_search"] } } }) });
+  const { bot: denied } = (await created.json()) as { bot: typeof bot };
+  await runControlDusk(["send", "--bot", denied.id, "--text", "Start the search work.", "--url", home.url]);
+  const ran: Record<string, boolean> = {};
+  for (const turn of ["Search from far.", "Search from below.", "Search from the third."]) ran[turn] = (JSON.parse(await resultOf(`search: ${turn}`)) as { ok: boolean }).ok;
+  expect(ran).toEqual({ "Search from far.": false, "Search from below.": false, "Search from the third.": false });
 }, 240_000);
