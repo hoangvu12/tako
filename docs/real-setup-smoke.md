@@ -63,7 +63,7 @@ The smoke uses the real backends:
 | chat | the test bot (`DUSK_SMOKE_BOT`, default Nova) replies to one short message, or asks for an AI account |
 | computer | the bot's screen opens, then take control and hand back |
 | routines | the bot's routine list or its empty state loads |
-| connect apps | the window opens, and Gmail's connect reaches a Composio or Google page (the link is recorded, not opened) |
+| connect apps | the window opens, and Gmail's connect reaches a Google page (the link is recorded, not opened) |
 | relay | the owner's link has a direct path that answers, or uses Cloudflare. The link service and the Cloudflare relay answer. |
 
 Each step writes a screenshot. `report.md` and `report.json` go to `--out`

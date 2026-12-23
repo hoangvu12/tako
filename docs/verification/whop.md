@@ -2,7 +2,7 @@
 
 The first-party Whop card uses the existing MCP registry and OAuth flow. It
 connects to `https://mcp.whop.com/mcp`, with browser sign-in and no pasted API
-key or Composio dependency. The bundled logo is attributed in
+key. The bundled logo is attributed in
 `apps/web/src/assets/whop/README.md`.
 
 ## Isolated browser verification
@@ -26,7 +26,7 @@ has no alternate endpoint or test switch. It checks:
 - Cancellation and denied consent leave the connection disabled.
 - Repeated sign-ins reuse the configured server.
 - Whop, found through the Apps window's search, connects on its own app page
-  without a Composio key or a detour to the MCP settings. **Your plugins** and
+  without an API key or a detour to the MCP settings. **Your plugins** and
   the header's connected count include Whop; disconnect removes it there.
 - Successful consent plus tool discovery enables the connection; an OAuth
   token reaches the synthetic provider without appearing in the renderer list.

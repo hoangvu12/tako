@@ -18,7 +18,7 @@ too) into areas, and runs only the jobs some area can affect:
 | locales | `apps/web/src/locales/*.json` except `en.json`, `apps/web/src/locales/*.test.ts` | the build, the locale tests: every `apps/web/src/` test and `scripts/generate-locale.test.mjs` in two Linux shards, with the Electron node tests |
 | web | the rest of `apps/web/src/`, `apps/web/public/` | the build, the eight Linux shards, the renderer smoke |
 | script tests | `scripts/**/*.test.*` | the Linux shards (and Windows', see Windows), the renderer smoke, browser identity |
-| server | `apps/server/`, `packages/shared/`, `apps/companion/`, `evals/`, `skills/`, `deploy/`, the composio broker, the Dockerfile, and the renderer files the server or a smoke loads | the build, Linux shards (and Windows', see Windows), behavior evals, packaged server, the macOS smokes, renderer smoke, browser identity, browser driver, Linux package |
+| server | `apps/server/`, `packages/shared/`, `apps/companion/`, `evals/`, `skills/`, `deploy/`, the Dockerfile, and the renderer files the server or a smoke loads | the build, Linux shards (and Windows', see Windows), behavior evals, packaged server, the macOS smokes, renderer smoke, browser identity, browser driver, Linux package |
 | Windows computer control | the `apps/desktop/` modules that start computer control: `cua`, `cua-failure`, `cua-connection`, `capabilities`, `paced-typing` | the same as server, and Windows CUA |
 | desktop | the rest of `apps/desktop/`, `build/` (with `build/electron-builder.yml`), `index.html`, the window pages in `apps/web/src/windows/*.html` | the same as server |
 | control plane | `cloudflare/control-plane/` | the control-plane job |
