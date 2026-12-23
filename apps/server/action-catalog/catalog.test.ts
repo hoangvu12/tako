@@ -24,8 +24,11 @@ describe("the Action catalog", () => {
     const covers = (left: (typeof NOT_ACTIONS)[number], shown: string) => "prefix" in left ? shown.startsWith(left.prefix) : shown === left.route;
     const stale = NOT_ACTIONS.filter((left) => !routes.some((route) => covers(left, route.shown)));
     expect(stale, "listed as not an Action, but the server has no such route").toEqual([]);
+    const isAction = (route: (typeof routes)[number]) => ACTION_CATALOG.some((action) => route.matches.test(samplePath(action.path)));
+    const inBoth = NOT_ACTIONS.filter((left) => routes.filter((route) => covers(left, route.shown)).every(isAction));
+    expect(inBoth, "listed as not an Action, but the catalog has an entry for every route it covers").toEqual([]);
     const uncovered = routes
-      .filter((route) => !ACTION_CATALOG.some((action) => route.matches.test(samplePath(action.path))))
+      .filter((route) => !isAction(route))
       .filter((route) => !NOT_ACTIONS.some((left) => covers(left, route.shown)))
       .map((route) => route.shown)
       .sort();

@@ -255,12 +255,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "a Team Cloud person's own profile",
-    routes: [
-      "GET /api/me", "PUT /api/me",
-    ],
-  },
-  {
     because: "phones linked to this device",
     routes: [
       "PUT /api/mobile/activity", "DELETE /api/mobile/activity", "PUT /api/mobile/activity-start", "DELETE /api/mobile/activity-start", "PUT /api/mobile/desktop",
@@ -362,13 +356,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "this device's own history, which no screen shows",
     routes: [
       "GET /api/team-map",
-    ],
-  },
-  {
-    because: "a Team Cloud's people, which has no linked devices",
-    routes: [
-      "GET /api/team/people",
-      "GET /api/team/people/p_[\\w-]{22}/picture",
     ],
   },
   {
