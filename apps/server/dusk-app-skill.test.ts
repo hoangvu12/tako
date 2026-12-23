@@ -25,7 +25,7 @@ describe("the dusk-app map", () => {
     const read = await reading.readSkillTool(bot, bot.threadId, { name: "dusk-app" });
     expect(read.isError).toBeUndefined();
     expect(read.text).toContain("name: dusk-app");
-    expect(read.text).toContain(`"Where bots work"`);
+    expect(read.text).toContain(`"Extra computers for bots"`);
     for (const ask of ["How do I add a computer in dusk?", "where do I change my bot's model in the app", "how do I connect Slack in settings"]) {
       expect(selectBundledSkills(ask, [], bundled).map(({ manifest }) => manifest.id), ask).not.toContain("dusk-app");
     }

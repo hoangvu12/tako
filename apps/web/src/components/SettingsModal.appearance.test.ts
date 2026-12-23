@@ -50,7 +50,6 @@ vi.mock("@/lib/user-bubble-preference", () => ({
   useColorUserBubbles: () => fixture.colorUserBubbles,
   setColorUserBubbles: fixture.setColorUserBubbles,
 }));
-vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: () => null }));
 vi.mock("./SettingsPrimitives", async (importOriginal) => {
   const original = await importOriginal<typeof import("./SettingsPrimitives")>();
   return {

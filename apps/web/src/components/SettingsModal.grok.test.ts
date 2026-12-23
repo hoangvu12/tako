@@ -29,7 +29,6 @@ vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("remot
 vi.mock("./CompanionSection", () => ({ CompanionSection: marker("companion") }));
 vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: marker("pairing") }));
 vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
-vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("computer") }));
 vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
 vi.mock("./McpServersPanel", () => ({ McpServersPanel: marker("mcp") }));
 vi.mock("./SkillsSection", () => ({ SkillsSection: marker("skills") }));
@@ -173,7 +172,7 @@ describe("Settings, drawn as Grok Bot's", () => {
     vi.stubEnv("VITE_DUSK_PHONE_APP", "1");
     expect(markers(open("companion"))).toEqual(["pairing", "companion"]);
     expect(current(open("companion"))).toBe("texting");
-    expect(open("computer")).toContain('data-panel-page="computers"');
+    expect(open("computer")).toContain('data-panel-page="elsewhere"');
     expect(markers(open("desktopWorkspaces"))).toEqual(["pairing"]);
     expect(markers(open("logins"))).toEqual(["logins"]);
     expect(current(open("logins"))).toBe("vault");

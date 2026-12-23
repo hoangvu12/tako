@@ -143,14 +143,6 @@ export function CompanionSection({ focusRequest = 0 }: { focusRequest?: number }
               onClick={() => void c.act((companion) => (state.enabled ? companion.stop() : companion.start()))}
             />
           </SettingRow>
-          <SettingRow title={t("remote.keepAwake")}>
-            <Switch
-              checked={state.keepAwake}
-              aria-label={t("remote.keepAwakeAria")}
-              disabled={c.busy || !state.enabled}
-              onClick={() => void c.act((companion) => companion.keepAwake(!state.keepAwake))}
-            />
-          </SettingRow>
           <SettingRow title={t("settings.w6.phone.tailscale")} subtitle={<span aria-live="polite">{tailscaleStatus.title}</span>}>
             {tailscaleStatus.kind === "ready" ? (
               <button

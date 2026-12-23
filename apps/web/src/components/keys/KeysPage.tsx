@@ -92,15 +92,6 @@ export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
   );
 }
 
-export function CloudDesktopKeys() {
-  const rows = KEY_CATALOG.filter((entry) => entry.id === "vps");
-  return (
-    <RowsCard data-settings-block="cloud-desktop-keys">
-      {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} />)}
-    </RowsCard>
-  );
-}
-
 function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyEntry[]; open: boolean; onToggle: () => void }) {
   const { state } = useStore();
   const section = KEY_SECTIONS.find((candidate) => candidate.id === id)!;

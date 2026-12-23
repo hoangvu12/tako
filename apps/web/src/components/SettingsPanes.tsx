@@ -9,7 +9,7 @@ import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
 import { DESKTOP_AREAS, useReleases } from "@/lib/release-notes";
-import { builtInBrowserOffered, skillsLibraryEnabled } from "@/lib/feature-flags";
+import { builtInBrowserOffered, phoneAppEnabled, skillsLibraryEnabled } from "@/lib/feature-flags";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { resolveSkin } from "@/lib/skins";
 import { setDressUp, useDressUp } from "@/lib/halloween-dress";
@@ -30,10 +30,10 @@ import { UsageLogRow } from "./UsageLogRow";
 import { EnginesSettings, enginePageOf } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
-import { LocalComputerSection } from "./LocalComputerSection";
-import { CLOUD_SETUP_PAGE, PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE, PRIVATE_SETUP_PAGE } from "./settings-page-ids";
+import { KeepAwakeGroup } from "./KeepAwakeGroup";
+import { MacLocalControl } from "./MacLocalControl";
+import { PHONE_ADVANCED_PAGE, PLACE_SERVER_PAGE } from "./settings-page-ids";
 import { AddOwnServerPage } from "./AddPlaceSettings";
-import { CloudDesktopKeys } from "./keys/KeysPage";
 import { WorkspacesGroup } from "./WorkspacesSettings";
 import { DevicesGroup } from "./DevicesSettings";
 import { HomeGroup } from "./HomeSettings";
@@ -51,7 +51,6 @@ import { UsageDisplayRow } from "./usage/UsageDisplayRow";
 import { UsageGraph } from "./usage/UsageGraph";
 import { ProfileDialog } from "./ProfileSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
-import { RoutineWakeRow } from "./routines/RoutineWakeRow";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsSelect } from "./SettingsSelect";
 import { personFace, ProfileFace, profileInitials, useServerUpdateItem } from "./SidebarProfileMenu";
@@ -253,8 +252,6 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const { at } = sub;
   const [more, setMore] = useState(false);
   const browserOffered = builtInBrowserOffered(useStore().state.config);
-  if (at === "computers" || at === PRIVATE_SETUP_PAGE) return <div data-settings-block="computer" className="flex flex-col gap-5"><AdminOnly><LocalComputerSection /></AdminOnly></div>;
-  if (at === CLOUD_SETUP_PAGE) return <AdminOnly><CloudDesktopKeys /></AdminOnly>;
   if (at === PLACE_SERVER_PAGE) return <AddOwnServerPage />;
   if (at === "elsewhere") return <div data-settings-block="remote" className="flex flex-col gap-5">{remoteAccess.elsewhere}</div>;
   const elsewhere = has("companion") || has("desktopWorkspaces");
@@ -265,13 +262,13 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
       <HomeGroup />
       <ComputersGroup />
       <AdvancedFold open={more} onToggle={() => setMore(!more)}>
-        {has("computer") && (
+        {has("computer") && elsewhere && (
           <SettingsRows>
-            <PageRow page="computers" title={t("settings.rows.desktops")} hint={t("settings.hint.desktops")} />
-            {elsewhere && <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />}
+            <PageRow page="elsewhere" title={t("settings.simple.computer.elsewhere")} hint={t("settings.hint.elsewhere")} />
           </SettingsRows>
         )}
-        <RoutineWakeRow />
+        <KeepAwakeGroup phones={phoneAppEnabled() && !remoteAccess.client} />
+        {has("computer") && <AdminOnly><MacLocalControl /></AdminOnly>}
         {has("computer") && browserOffered && (
           <SettingsGroup label={t("settings.grok.group.browser")} block="browser">
             <SettingsRows>

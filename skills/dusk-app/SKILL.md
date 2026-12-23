@@ -16,11 +16,10 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 - Chat cards: sign-in > "Take over", then "Done"; screen access > "Allow access"; page > "Share"; document > "Download".
 
 ## Settings (avatar menu > "Settings")
-- "General": "Add account", "Sign out", "Theme", "Language", "Bot order", "Notifications on this device", "Notification sound", "Bring in from other apps" > "Start import".
+- "General": "Add account", "Sign out", "Theme", "Language", "Bot order"; "How your bots behave" ("Talking style", "Quick updates while working", "Compact idle chats", "Suggestions"); "Tell me when a bot finishes", "Notification sound"; "This computer" ("Open at login"); "Bring in from other apps" > "Open".
 - "Voice": "Speech to text".
 - "Phone": "Link another phone", "Pair another computer", "Signed-in devices".
-- "Computer": "Where your bots live" ("Switch", "Add your own server" > "Your own server" or "Already running Takodachi?"); "Computers" ("Add a computer" for SSH, "Add E2B"); "Advanced" > "Where bots work" ("Your computer": "Fast direct connection", "Route traffic through this computer", "Private desktop"), "Connect from elsewhere" > "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
-- "Permissions": "Bot access", "Activity".
+- "Computer": "Where your bots live" ("Switch", "Add your own server" > "Your own server" or "Already running Takodachi?"); "Extra computers for bots" ("Add a computer" for SSH, "Add E2B", each bot's desktop with "Restart" and "Remove"); "Advanced" > "Keep awake", "Connect from elsewhere" > "Connect to another computer", "Forget {name}", "Bring bots here from {name}", "Backups" > "Restore".
 - "Vault": "New item" > "Add login" / "1Password"; "Copy to…".
 - "Models": "Connect an AI"; "Your AI" (sign in, "Disconnect"); "Add a custom provider"; "More" > "API keys"; "Model for new bots".
 - "Usage": "Show usage as", "Usage breakdown".
@@ -29,7 +28,7 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 
 ## Desktop, web, phone
 - Desktop only: the place switcher atop the sidebar, "Diagnostics", "Copy to…", "Connect from elsewhere".
-- Web only: "People", "Activity"; no "Sign out".
+- Web only: "People"; no "Sign out".
 - Phone app: avatar ("You and settings") > "Computers" > "Add a computer or server", "Notifications", "Voice", "Routines", "Connected apps", "Vault", "Sign out"; bot settings open from its "Profile". No "Templates", archive or delete.
 
 ## Not in the app
