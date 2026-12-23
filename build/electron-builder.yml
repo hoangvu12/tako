@@ -1,13 +1,13 @@
 appId: bot.dusk.app
-productName: Takodachi
+productName: Tako
 copyright: Copyright © 2026 dusk bot
-artifactName: Takodachi-${version}-${arch}.${ext}
+artifactName: Tako-${version}-${arch}.${ext}
 
 protocols:
-  - name: Takodachi package install
+  - name: Tako package install
     schemes: [duskbot]
   # links made before the rename (chat history, notifications) still open the app; apps/desktop/legacy-names.mjs reads them
-  - name: Takodachi links from before the rename
+  - name: Tako links from before the rename
     schemes: [openmausbot]
 
 publish: null
@@ -32,7 +32,7 @@ files:
   - "!apps/desktop/resources/speech-helper"
   - "!apps/desktop/resources/speech-helper.swift"
   - "!apps/desktop/resources/speech-helper-Info.plist"
-  - "!apps/desktop/resources/Takodachi Speech.app/**"
+  - "!apps/desktop/resources/Tako Speech.app/**"
   # windows ships it in Resources (win.extraResources): powershell cannot read inside app.asar
   - "!apps/desktop/resources/windows-speech.ps1"
   # The Teach a skill recorder is gone, but a machine that once ran
@@ -111,8 +111,8 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   # the dictation helper is a signed background app — Windows and Linux never see it
   extraResources:
-    - from: apps/desktop/resources/Takodachi Speech.app
-      to: Takodachi Speech.app
+    - from: apps/desktop/resources/Tako Speech.app
+      to: Tako Speech.app
     # CUA must live outside ASAR. prepare-cua stages the signed executable and
     # a self-contained JS/native SDK bundle selected for macOS arm64.
     # ${arch} resolves per built arch — each bundle carries its own natives
@@ -138,7 +138,7 @@ mac:
     NSSpeechRecognitionUsageDescription: Your voice is transcribed on this Mac to type messages for you.
     NSAccessibilityUsageDescription: Accessibility is used when you let a bot control this Mac.
     NSScreenCaptureUsageDescription: Screen Recording lets bots see this Mac before acting.
-    NSAppleEventsUsageDescription: Automation lets Takodachi open Terminal and lets bots control the apps you allow.
+    NSAppleEventsUsageDescription: Automation lets Tako open Terminal and lets bots control the apps you allow.
     NSDownloadsFolderUsageDescription: Downloads is checked for the notes file another AI saved for you (dusk-bot-notes.json), so it comes in by itself.
   # Notarization runs manually after the build (notarytool + staple),
   # mirroring the BlueyLite ship_release.sh flow.
@@ -148,11 +148,11 @@ dmg:
   sign: true
   icon: build/icon.icns
   # the mounted volume's name in the Finder sidebar and the install window's title bar
-  title: Takodachi
+  title: Tako
   # ${arch} is load-bearing: without it the x64 dmg silently overwrites
   # the arm64 one when both arches build (this section overrides both the
   # top-level and mac-level artifactName, so it must carry the arch itself)
-  artifactName: Takodachi-${version}-${arch}.dmg
+  artifactName: Tako-${version}-${arch}.dmg
   # x/y are icon centres in points, drawn around by build/dmg/render.mjs.
   # electron-builder 26.15.3 sets the window frame (title bar included) to
   # build/background.png's size and ignores dmg.window whenever a background is
@@ -168,7 +168,7 @@ dmg:
       path: /Applications
 
 win:
-  artifactName: Takodachi-${version}-win-${arch}.${ext}
+  artifactName: Tako-${version}-win-${arch}.${ext}
   target:
     - target: nsis
       arch: x64
@@ -194,14 +194,14 @@ win:
 nsis:
   # the app archive inside the installer is packed non-solid with a 1 MB dictionary (app-builder-lib 26
   # configureDifferentialAwareArchiveOptions), so files that did not change keep their bytes and an update fetches only
-  # what changed (apps/desktop/app-update-delta.mjs). it also writes Takodachi-<version>-setup.exe.blockmap, which nothing ships.
+  # what changed.
   differentialPackage: true
   # build/installerSidebar.bmp, uninstallerSidebar.bmp and installerHeader.bmp are picked up
   # by name, but electron-builder 26 shows them only on the assisted installer's pages; oneClick never draws them
   oneClick: true
   perMachine: false
-  shortcutName: Takodachi
-  artifactName: Takodachi-${version}-setup.${ext}
+  shortcutName: Tako
+  artifactName: Tako-${version}-setup.${ext}
 
 linux:
   target:
@@ -216,8 +216,8 @@ linux:
   executableName: duskbot
   synopsis: Your own team of AI bots, in a chat app
   description: A local-first chat app for running a team of AI agents.
-  maintainer: Takodachi <hoangvu12@users.noreply.github.com>
-  vendor: Takodachi
+  maintainer: Tako <hoangvu12@users.noreply.github.com>
+  vendor: Tako
   syncDesktopName: true
   # The reviewed x64 CLI runtime is staged before packaging and remains
   # outside ASAR so executable modes and adjacent sidecars are preserved.
@@ -239,7 +239,7 @@ linux:
   # setuid sandbox's path on spaces and "/opt/Dusk Bot" crashed every launch. the name people see is this one
   desktop:
     entry:
-      Name: Takodachi
+      Name: Tako
       Comment: Your own team of AI bots, in a chat app
       Keywords: AI;Agents;Chat;Productivity;
 

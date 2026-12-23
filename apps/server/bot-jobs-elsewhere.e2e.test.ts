@@ -1,10 +1,13 @@
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
+import { DEVICE_THREAD_CARD } from "../../packages/shared/ask-first.ts";
+import { OUTSIDE_STAYS_HERE } from "./host/outside-lineage.ts";
 import type { LinkedServer } from "./testing/linked-servers.ts";
 import { launchScriptedBots, type ScriptedBot, type ScriptedBots, soon } from "./testing/scripted-bots.ts";
+import { openSse } from "./testing/sse.ts";
 
 let bots: ScriptedBots;
 let here: LinkedServer;
@@ -13,6 +16,7 @@ let there: LinkedServer;
 const ask = (to: ScriptedBot, title: string, message: string) => ({ arguments: { bot_ids: [to.id], title, message } });
 const ended = { match: ["Read it with assignment_status"], repeat: true, reply: "Read it." };
 const states = async (bot: ScriptedBot) => Object.fromEntries((await bots.jobLines(bot)).map((line) => [line.title, line.state]));
+const start = (title: string, message: string, device?: string) => ({ tool: "start_thread", arguments: { title, message, ...(device ? { device } : {}) } });
 const jobId = async (bot: ScriptedBot, title: string) => (await bots.jobLines(bot)).find((line) => line.title === title)!.id;
 
 async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, ScriptedBot]> {
@@ -119,8 +123,106 @@ it.concurrent("takes changes, words in the working bot's own chat and a stop whi
   expect(bots.prompt("tale-done")).toMatch(/Page made.*TALE-LONGER.*TALE-PICTURES/s);
   expect([(await bots.half(press, desk)).length, bots.ran("tale-read"), bots.ran("tale-page")]).toEqual([1, 1, 1]);
   expect(await bots.jobLines(press)).toHaveLength(2);
-  expect((await bots.api(there, "GET", `bots/${press.id}/tracked-tasks`)).body.tasks).toEqual([]);
+  expect((await bots.api(there, "GET", "tracked-tasks")).body.tasks.filter((task: { botId: string }) => task.botId === press.id)).toEqual([]);
   expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("brings back the files of two subagents, one of them on another device, also when both made one of the same name and the last reply repeats an earlier one, and only the asking bot tells the person", async () => {
+  const desk = await bots.bot(here, "Twin Desk"), press = await bots.bot(here, "Twin Press");
+  const drafts = [press, { ...press, server: there }].map((bot) => bots.file(bot, "draft.txt", `Drawn on ${bot.server.host}.`));
+  const events = await Promise.all([here, there].map((server) => openSse(`${server.url}/api/events`)));
+  bots.script(desk, { key: "twin-go", match: ["TWIN-GO"], steps: [ask(press, "Map", "TWIN-MAP: draw it twice")], reply: "Asked." }, { key: "twin-read", ...ended, reply: "Two maps are here." });
+  bots.script(press,
+    { key: "twin-map", match: ["TWIN-MAP"], steps: [start("North", "TWIN-NORTH: draw it"), start("South", "TWIN-SOUTH: draw it", there.host)], reply: "Both are attached." },
+    ...["NORTH", "SOUTH"].map((half, index) => ({ key: `twin-${half}`, match: [`TWIN-${half}`], steps: [{ tool: "attach_file", arguments: { path: drafts[index] } }], reply: `${half} is drawn.` })),
+    { key: "twin-done", match: [" finished"], repeat: true, reply: "Both are attached." });
+  await bots.say(desk, "TWIN-GO");
+
+  await soon(() => bots.answers(desk).length).toEqual(1);
+  expect(Object.values(bots.copies(bots.answers(desk)[0]!)).sort()).toEqual(["Drawn on desktop-d.", "Drawn on server-a."]);
+  const [half] = await bots.half(press, desk);
+  expect((await bots.messages(here, half!.threadId)).find((row) => row.jobPart?.part === "answer" && !row.forModel)!.attachments).toHaveLength(2);
+  const noticesOf = ({ id }: ScriptedBot) => events.flatMap(({ frames }) => frames).filter((frame) => frame.kind === "notify" && frame.notification.botId === id).map((frame) => frame.notification.body);
+  await soon(() => noticesOf(desk).includes("Two maps are here.")).toEqual(true);
+  expect(noticesOf(press)).toEqual([]);
+  events.forEach((one) => one.close());
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("lets work a webhook started message and stop only the threads it opened itself, here and on another device", async () => {
+  const desk = await bots.bot(here, "Gate Desk"), opened = (id: string) => ({ capture: { [id]: "\\[thread id: ([\\w-]+)\\]" } });
+  bots.script(desk,
+    { key: "gate-own", match: ["GATE-OWN"], steps: [start("Diary", "GATE-DIARY: keep it"), start("Far diary", "GATE-FAR: keep it", there.host)], reply: "Started." },
+    ...["GATE-DIARY", "GATE-FAR", "GATE-ORDER", "GATE-AWAY"].map((key) => ({ key, match: [key], reply: "Kept." })),
+    { key: "gate-more", match: ["GATE-MORE"], repeat: true, reply: "Kept more." },
+    { key: "gate-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "GATE-OWN");
+  await soon(() => [bots.ran("GATE-DIARY"), bots.ran("GATE-FAR")]).toEqual([1, 1]);
+  await bots.settled(desk);
+  const farDiary = () => (JSON.parse(readFileSync(join(here.dataDir, "remote-threads.json"), "utf8")) as { started: Array<{ threadId: string; title: string; stopOwed?: unknown }> }).started.find((one) => one.title === "Far diary")!;
+  const diaries = [(await bots.tasks(desk)).find((task) => task.title === "Diary")!.threadId, farDiary().threadId];
+  const tell = (id: string) => ({ tool: "message_thread", arguments: { thread_id: id, message: "GATE-MORE: write this" } });
+  bots.script(desk, { key: "gate-hook", match: ["GATE-HOOK"], steps: [
+    ...diaries.flatMap((id) => [{ ...tell(id), expectError: true }, { tool: "stop_thread", arguments: { thread_id: id }, expectError: true }]),
+    { ...start("Order", "GATE-ORDER: note it"), ...opened("near") }, { ...start("Far order", "GATE-AWAY: note it", there.host), ...opened("far") },
+    tell("{{near}}"), tell("{{far}}"),
+  ], reply: "Passed on." });
+  await bots.fireWebhook(desk, "GATE-HOOK: pass it on");
+
+  await soon(() => bots.ran("gate-hook")).toEqual(1);
+  expect(bots.told("gate-hook")).toEqual([...Array(4).fill(expect.stringContaining(OUTSIDE_STAYS_HERE)), ...["#Order", "#Far order", "#Order", "#Far order"].map((thread) => expect.stringContaining(thread))]);
+  expect(farDiary().stopOwed, "a stop that is sent again later").toBeUndefined();
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
+const setLevel = async (bot: ScriptedBot, approvalMode: "ask" | "full") =>
+  expect((await bots.api(bot.server, "PATCH", `bots/${bot.id}`, { approvalMode, applyToAllThreads: true })).status).toBe(200);
+const allowThreadThere = async (bot: ScriptedBot) => {
+  const asked = async () => (await bots.messages(bot.server, bot.threadId)).find(({ card }) => card?.tool === DEVICE_THREAD_CARD && !card.answered)?.card?.requestId;
+  await soon(async () => await asked() !== undefined).toEqual(true);
+  expect((await bots.api(bot.server, "POST", `threads/${bot.threadId}/respond`, { requestId: await asked(), behavior: "allow" })).status).toBe(200);
+};
+
+it.concurrent("keeps a bot's full access two devices away, there and back here, also where an earlier thread of its own had to ask", async () => {
+  const desk = await bots.bot(here, "Trip Desk", "ask");
+  bots.script(desk,
+    { key: "trip-first", match: ["TRIP-FIRST"], steps: [start("Low", "TRIP-LOW: go", there.host)], reply: "Started." },
+    { key: "trip-low", match: ["TRIP-LOW"], reply: "Low." },
+    { key: "trip-go", match: ["TRIP-GO"], steps: [start("Out", "TRIP-OUT: go", there.host)], reply: "Started." },
+    { key: "trip-out", match: ["TRIP-OUT"], steps: [start("On", "TRIP-ON: go on"), start("Back", "TRIP-BACK: come back", here.host)], reply: "Going on." },
+    { key: "trip-on", match: ["TRIP-ON"], reply: "On." }, { key: "trip-back", match: ["TRIP-BACK"], reply: "Back." },
+    { key: "trip-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "TRIP-FIRST");
+  await allowThreadThere(desk);
+  await soon(() => bots.levels("trip-low")).toEqual(["default"]);
+  await setLevel(desk, "full");
+  await bots.say(desk, "TRIP-GO");
+
+  await soon(() => bots.levels("trip-out", "trip-on", "trip-back")).toEqual(["bypassPermissions", "bypassPermissions", "bypassPermissions"]);
+  expect(bots.unplanned(desk)).toEqual([]);
+}, 120_000);
+
+it.concurrent("holds a thread there to its own level when the person lowers the bot's, and what it opens back here to the new one", async () => {
+  const desk = await bots.bot(here, "Lower Desk", "full");
+  bots.script(desk,
+    { key: "lower-go", match: ["LOWER-GO"], steps: [start("Out", "LOWER-OUT: go", there.host)], reply: "Started." },
+    { key: "lower-out", match: ["LOWER-OUT"], steps: [start("Wait", "LOWER-WAIT: hold on")], reply: "Waiting." },
+    { key: "lower-wait", match: ["LOWER-WAIT"], readyFile: bots.gate("lower-runs"), gateFile: bots.gate("lower"), reply: "Held." },
+    { key: "lower-next", match: ["LOWER-NEXT"], steps: [start("Low", "LOWER-LOW: go", there.host)], reply: "Started." },
+    { key: "lower-low", match: ["LOWER-LOW"], reply: "Low." },
+    { key: "lower-more", match: ["#Wait finished"], steps: [start("On", "LOWER-ON: go on"), start("Back", "LOWER-BACK: come back", here.host)], reply: "Going on." },
+    { key: "lower-on", match: ["LOWER-ON"], reply: "On." }, { key: "lower-back", match: ["LOWER-BACK"], reply: "Back." },
+    { key: "lower-results", match: [" finished"], repeat: true, reply: "Noted." });
+  await bots.say(desk, "LOWER-GO");
+  await bots.reached("lower-runs");
+  await setLevel(desk, "ask");
+  await bots.say(desk, "LOWER-NEXT");
+  await allowThreadThere(desk);
+  await soon(() => bots.levels("lower-low")).toEqual(["default"]);
+  bots.open("lower");
+
+  await soon(() => bots.levels("lower-out", "lower-on", "lower-back")).toEqual(["bypassPermissions", "bypassPermissions", "default"]);
+  expect(bots.unplanned(desk)).toEqual([]);
 }, 120_000);
 
 it.concurrent("keeps a job from each side apart when both bots ask each other at once", async () => {
@@ -241,6 +343,49 @@ it("gives a job, and what is added to it, once each when the other device's repl
   expect((await bots.messages(there, half!.threadId)).filter((row) => row.jobPart && !row.forModel).map((row) => row.jobPart!.part)).toEqual(["request", "change", "answer"]);
   expect([bots.ran("echo-cards"), (await bots.jobLines(press)).length]).toEqual([1, 1]);
   expect(readdirSync(join(there.dataDir, "workspaces", press.id, "from-bots"))).toEqual(["Cards"]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("ends a job the same way on both devices when a stop crosses the answer, and doesn't start the bot that asked", async () => {
+  const [desk, press] = await pair("Cross"), stamp = bots.file(press, "stamp.txt", "A round stamp.");
+  bots.script(desk, { key: "cross-go", match: ["CROSS-GO"], steps: [ask(press, "Stamp", "CROSS-STAMP: cut it")], reply: "Asked." }, { key: "cross-read", ...ended });
+  bots.script(press, { key: "cross-stamp", match: ["CROSS-STAMP"], steps: [{ tool: "attach_file", arguments: { path: stamp } }], readyFile: bots.gate("stamp-runs"), gateFile: bots.gate("stamp"), reply: "The stamp is cut." });
+  await bots.say(desk, "CROSS-GO");
+  await bots.reached("stamp-runs");
+  await soon(() => states(desk)).toEqual({ Stamp: "working" });
+  const hear = bots.wires[1]!.replaceAnswer((one) => one.route === "bot-job-state", { status: 504, error: "Too slow." });
+  bots.open("stamp");
+  await soon(() => states(press)).toEqual({ Stamp: "replied" });
+  expect((await bots.api(here, "POST", `bots/${desk.id}/bot-jobs/${await jobId(desk, "Stamp")}/stop`)).body).toEqual({ stopped: true });
+
+  await soon(() => states(desk)).toEqual({ Stamp: "replied" });
+  hear();
+  expect(await states(press)).toEqual({ Stamp: "replied" });
+  expect((await bots.messages(here, desk.threadId)).findLast((row) => row.jobPart?.part === "answer")!.text).toContain("The stamp is cut.");
+  expect(readFileSync(join(here.dataDir, "workspaces", desk.id, "from-bots", "Stamp", "stamp.txt"), "utf8")).toBe("A round stamp.");
+  await bots.settled(desk);
+  expect(bots.ran("cross-read")).toBe(0);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it("stops a stopped job's subagent on another device once that device can be told, also after a restart here", async () => {
+  const desk = await bots.bot(here, "Owed Desk"), press = await bots.bot(here, "Owed Press");
+  bots.script(desk, { key: "owed-go", match: ["OWED-GO"], steps: [ask(press, "Kite", "OWED-KITE: build it")], reply: "Asked." });
+  bots.script(press,
+    { key: "owed-kite", match: ["OWED-KITE"], steps: [start("Kite tail", "OWED-TAIL: sew it", there.host)], reply: "I've started a subagent." },
+    { key: "owed-tail", match: ["OWED-TAIL"], readyFile: bots.gate("tail-runs"), gateFile: bots.gate("no-tail"), reply: "Never said." });
+  await bots.say(desk, "OWED-GO");
+  await bots.reached("tail-runs");
+  const sewing = async () => (await bots.tasks({ ...press, server: there })).some((task) => task.busy);
+  const tell = bots.wires[1]!.answerInstead((one) => one.route === "worker-thread", { status: 504, error: "Too slow." });
+  expect((await bots.api(here, "POST", `bots/${desk.id}/bot-jobs/${await jobId(desk, "Kite")}/stop`)).body).toEqual({ stopped: true });
+  await soon(() => bots.wires[1]!.passed.some((one) => one.route === "worker-thread")).toEqual(true);
+  await here.stopKeepingTailscaleOnline();
+  await here.start();
+  expect(await sewing()).toBe(true);
+  tell();
+
+  await soon(sewing).toEqual(false);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

@@ -1,4 +1,4 @@
-import { AudioLines, Blocks, Fingerprint, Image, LockKeyhole, Phone, Search, Server, Zap, type GlyphIcon } from "../../icons";
+import { AudioLines, Fingerprint, Image, LockKeyhole, Phone, Search, Server, Zap, type GlyphIcon } from "../../icons";
 import type { AppSettingsSection, ConfigStatus } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
 import { liveCallEnabled } from "@/lib/feature-flags";
@@ -41,7 +41,7 @@ export interface KeyTarget {
 
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
-  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "vps" | "onePassword" | "composio" | "treg"
+  | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "deepgram" | "cartesia" | "assemblyAi" | "openaiVoice" | "groqWhisper" | "vps" | "onePassword" | "treg"
   | "jev" | "openrouterHelper" | "gatewayHelper" | "workersAi" | "imageOpenai" | "imageCustom";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: GlyphIcon };
@@ -168,11 +168,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
   { id: "onePassword", section: "computers", labelKey: "settings.logins.onePassword.title", purposeKey: "keys.purpose.onePassword", name: "1Password", env: [],
     words: ["1password", "one password", "logins", "passwords", "vault", "service account"], mark: { icon: LockKeyhole }, kind: "elsewhere",
     opens: "logins", whereKey: "keys.where.logins" },
-  { id: "composio", section: "apps", labelKey: "keys.composio.label", purposeKey: "keys.purpose.composio", name: "Composio", env: ["COMPOSIO_API_KEY"],
-    words: ["composio", "connected apps", "apps", "gmail", "slack", "github", "notion", "self-host"], mark: { icon: Blocks }, kind: "key",
-    target: { patch: (value) => ({ composio: { apiKey: value } }), slot: "composioApiKey", verifiedOnSave: true,
-      saved: (config) => flag((config.composio?.mode ?? "self-hosted") === "self-hosted" ? config.composio : undefined),
-      placeholder: "…", placeholderKey: "keys.composio.label", href: "https://dashboard.composio.dev", shape: /^ak_/ } },
   { id: "treg", section: "apps", labelKey: "keys.treg.label", purposeKey: "keys.purpose.treg", name: "treg", env: ["DUSK_TREG_KEY"],
     words: ["treg", "research", "x", "twitter", "companies", "people", "funding", "news"], mark: { icon: Search }, kind: "key",
     target: { ...providerKey("treg", { slot: "tregApiKey", placeholder: "…", placeholderKey: "keys.treg.placeholder", href: "https://treg.to", test: "treg" }),

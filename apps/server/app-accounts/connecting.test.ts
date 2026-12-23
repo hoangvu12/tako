@@ -63,14 +63,22 @@ describe("signing in to an app", () => {
     expect(await accounts()).toHaveLength(1);
   });
 
+  it.each(["status", "in-data", "unexplained"] as const)("connects nothing with an invented code, however that is answered: %s", async (refusals) => {
+    Object.assign(activepieces.state, { refusals, appsDown: true });
+    const started = await signIn();
+    expect((await post(`sign-ins/${started.handle}`, { code: "invented" })).body).toMatchObject({ status: "failed" });
+    expect(await accounts()).toEqual([]);
+  });
+
   it("takes a pasted address, but not one of another page or another sign-in", async () => {
     const started = await signIn();
     const code = activepieces.rawCodeAt(started.url, "ada@example.test");
     const address = (base: string, state: string) => `${base}?${new URLSearchParams({ code, state })}`;
     const state = new URL(started.url).searchParams.get("state")!;
-    for (const wrong of [address("https://evil.example/redirect", state), address(REDIRECT, "of-another"), `${REDIRECT}?error=access_denied`, "hello"]) {
+    for (const wrong of [address("https://evil.example/redirect", state), address(REDIRECT, "of-another"), "hello"]) {
       expect((await post(`sign-ins/${started.handle}`, { address: wrong })).status, wrong).toBe(400);
     }
+    expect(await post(`sign-ins/${started.handle}`, { address: REDIRECT })).toEqual({ status: 400, body: { error: "That address has no sign-in in it. Copy the whole address." } });
     expect((await post(`sign-ins/${started.handle}`, { address: address(REDIRECT, state) })).body.status).toBe("connected");
   });
 
@@ -131,6 +139,10 @@ describe("reconnecting", () => {
 
     activepieces.state.down = false;
     activepieces.revokeEverything();
+    activepieces.state.refusals = "unexplained";
+    await expect(device.accounts.access("googlecalendar", account.id)).rejects.toThrow("Try again");
+    expect((await accounts())[0]).not.toHaveProperty("needsReconnect");
+    activepieces.state.refusals = "in-data";
     await expect(device.accounts.access("googlecalendar", account.id)).rejects.toMatchObject({ reason: "needs-reconnect" });
     expect((await connect("ada@example.test", { replaces: account.id })).account).not.toHaveProperty("needsReconnect");
     expect((await device.accounts.access("googlecalendar", account.id)).connectedAt).toBe(account.connectedAt);

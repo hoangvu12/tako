@@ -144,7 +144,7 @@ export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir
   electronRunAsNode?: boolean;
 };
 
-const MAC_APP_NAMES = ["Takodachi", "Dusk Bot"];
+const MAC_APP_NAMES = ["Tako", "Takodachi", "Dusk Bot"];
 
 /** The app's executable run as Node (ELECTRON_RUN_AS_NODE) survives app updates and Node upgrades; null for an app predating Sentinel. */
 export function shippedSentinelCli(

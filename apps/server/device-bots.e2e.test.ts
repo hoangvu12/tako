@@ -150,6 +150,16 @@ describe("one bot list across Devices", () => {
     }
   }, 60_000);
 
+  it("adds a tool server meant for one bot on the Device that bot lives on, and one for every bot where it was asked", async () => {
+    const add = async (name: string, more: object = {}) => (await api(desktopD, "POST", "/api/mcp/servers", { name, command: "node", enabled: false, ...more })).status;
+    expect([await add("scout-notes", { bot: scout.id }), await add("shared-notes")]).toEqual([201, 201]);
+
+    const added = async (server: RestartableServer) => (await api(server, "GET", "/api/mcp/servers")).servers
+      .filter(({ name }: { name: string }) => name.endsWith("-notes")).map(({ name, bot }: { name: string; bot?: string }) => ({ name, bot }));
+    expect(await added(desktopD)).toEqual([{ name: "shared-notes", bot: undefined }]);
+    expect(await added(serverA)).toEqual([{ name: "scout-notes", bot: scout.id }]);
+  }, 60_000);
+
   it("keeps desktop-d answering after the app leaves a bot on the other Device while desktop-d is still asking that Device for the bot's computer", async () => {
     const computer = `/api/bots/${scout.id}/computer`;
     await askThenLeave({ host: "127.0.0.1", port: desktopD.port }, "GET", computer, {});

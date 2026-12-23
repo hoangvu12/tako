@@ -259,18 +259,12 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "tool servers run on their own device",
     routes: [
-      "GET /api/mcp/servers", "POST /api/mcp/servers", "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})", "PATCH /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
+      "GET /api/mcp/servers", "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})", "PATCH /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
       "PUT /api/mcp/servers/([a-z][a-z0-9_-]{0,31})",
       "POST /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?",
       "GET /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?",
       "DELETE /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/(sign-in|sign-out)(?:/([0-9a-f-]{36}))?", "POST /api/mcp/servers/([a-z][a-z0-9_-]{0,31})/test",
       "POST /api/mcp/servers/import",
-    ],
-  },
-  {
-    because: "a Team Cloud person's own profile",
-    routes: [
-      "GET /api/me", "PUT /api/me",
     ],
   },
   {
@@ -375,13 +369,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "this device's own history, which no screen shows",
     routes: [
       "GET /api/team-map",
-    ],
-  },
-  {
-    because: "a Team Cloud's people, which has no linked devices",
-    routes: [
-      "GET /api/team/people",
-      "GET /api/team/people/p_[\\w-]{22}/picture",
     ],
   },
   {

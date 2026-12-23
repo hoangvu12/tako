@@ -1,5 +1,5 @@
 // Every credential on the keys page, saved through a real server the way its row saves it, read back from GET
-// /api/config and shown masked. the services that check a key before it is kept (composio, elevenlabs, fish audio, deepgram, cartesia, assemblyai
+// /api/config and shown masked. the services that check a key before it is kept (elevenlabs, fish audio, deepgram, cartesia, assemblyai
 // and the decision models) answer from one loopback stand-in, so nothing leaves this machine.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -53,9 +53,6 @@ beforeAll(async () => {
     for await (const chunk of req) raw += chunk;
     stubCalls.push(`${req.method} ${url.split("?")[0]}`);
     const reply = (status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
-    if (url.startsWith("/composio/tool_router/session")) {
-      return reply(201, { session_id: "trs_readback", mcp: { type: "http", url: "https://app.composio.dev/tool_router/v3/trs_readback/mcp" }, config: { user_id: "duskbot_readback" } });
-    }
     if (url === "/gemini/interactions") {
       const input = JSON.parse(raw);
       if (req.headers["x-goog-api-key"] !== "fixture-gemini-secret" || input.generation_config.speech_config[0].voice !== "Puck") return reply(400, {});
@@ -111,7 +108,7 @@ it("saves every kind of credential, reads it back and shows it masked to its las
   setLocale("en");
   expect(saveds.map((entry) => entry.id)).toEqual([
     "openai", "anthropic", "xai", "openrouter", "mistral", "cerebras", "groq", "greenference", "meta", "deepseek", "opencodeGo", "openaiCompat",
-    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "composio", "treg", "jev", "openrouterHelper", "gatewayHelper", "workersAi", "imageOpenai", "imageCustom",
+    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "deepgram", "cartesia", "assemblyAi", "treg", "jev", "openrouterHelper", "gatewayHelper", "workersAi", "imageOpenai", "imageCustom",
   ]);
   for (const storage of ["", "?secretStorage=external"]) {
     for (const entry of saveds) {
@@ -137,7 +134,7 @@ it("saves every kind of credential, reads it back and shows it masked to its las
     }
   }
   expect(stubCalls).toEqual(expect.arrayContaining([
-    "POST /gateway/typesafe/v1/systemone", "POST /composio/tool_router/session", "GET /eleven/voices", "GET /fish/model", "POST /jev/v1/systemone", "POST /alpha/decisions",
+    "POST /gateway/typesafe/v1/systemone", "GET /eleven/voices", "GET /fish/model", "POST /jev/v1/systemone", "POST /alpha/decisions",
   ]));
 }, hostTimeout(180_000));
 

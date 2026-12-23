@@ -7,21 +7,19 @@ import { DeviceLinkError, linkRoute, type LinkCaller } from "../device-link/rout
 import { passedOnSchema } from "../passed-on.ts";
 import { reachRefusal } from "../peer-roster.ts";
 import type { OutputSchema } from "../runtime/output.ts";
-import { awayStateSchema, jobFilesSchema, originSchema } from "../runtime/store.ts";
+import { awayStateSchema, jobFilesSchema, originSchema, stoppedBySchema } from "../runtime/store.ts";
 import { unreadChanges } from "../runtime/tree.ts";
-import type { Assignment, AwayState } from "../runtime/types.ts";
+import type { Assignment, AwayState, Change } from "../runtime/types.ts";
 import type { Store } from "../store.ts";
 import type { BotJobs } from "./bot-jobs.ts";
-import { withNote, type JobFiles } from "./job-files.ts";
+import { RECEIVER_FETCHES_FILES_TIMEOUT_MS, withNote, type JobFiles } from "./job-files.ts";
 import { jobTitle, type JobLines, type JobNeeds } from "./job-lines.ts";
 
 const POLL_MS = 1_000;
 const TIMEOUT_MS = 5_000;
-const RECEIVER_FETCHES_FILES_TIMEOUT_MS = 5 * 60_000;
 const OLDER_APP = "No such device link route.";
 
 const change = z.object({ id: z.string().min(1), text: z.string().min(1), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional() });
-const by = z.union([z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]);
 const needs = z.object({ state: z.enum(["needs-answer", "needs-ok"]), at: z.object({ botId: z.string(), threadId: z.string(), messageId: z.string() }) });
 const lastStep = z.object({ step: z.string(), at: z.number() });
 const jobState = z.object({ job: awayStateSchema, needs: needs.optional(), lastStep: lastStep.optional() });
@@ -34,7 +32,7 @@ const jobOpen = linkRoute("bot-job-open", z.object({
 }), jobState);
 const jobStateOf = linkRoute("bot-job-state", z.object({ id: z.string().min(1) }), jobState);
 const jobChange = linkRoute("bot-job-change", z.object({ id: z.string().min(1), change }), jobState.extend({ taken: z.boolean() }));
-const jobStop = linkRoute("bot-job-stop", z.object({ id: z.string().min(1), by }), z.object({}));
+const jobStop = linkRoute("bot-job-stop", z.object({ id: z.string().min(1), by: stoppedBySchema }), jobState);
 
 export interface AwayJobsDeps {
   link: Pick<DeviceLink, "name" | "devices" | "call" | "handle">;
@@ -76,34 +74,29 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     }, { timeoutMs: timeout(job.files) });
   }
 
+  async function tellChange(job: Assignment, { id, text, files: along, passedOn }: Change) {
+    const told = await link.call(job.assignee.device!, jobChange, { id: job.id, change: { id, text, files: along, passedOn } }, { timeoutMs: timeout(along) });
+    if (told.taken) coordinator.changeTold(job.id, id);
+    return told;
+  }
+
   async function step(job: Assignment): Promise<void> {
     const device = job.assignee.device!;
     if (!link.devices().find((one) => one.id === device)?.online) return lines.sync(coordinator.node(job.id)!);
     const opened = job.assignee.destination.threadId !== "";
     try {
-      if (job.stopNotTold) {
-        await link.call(device, jobStop, { id: job.id, by: job.stoppedBy ?? { kind: "person" } }, { timeoutMs: TIMEOUT_MS });
-        coordinator.stopTold(job.id);
-        return;
-      }
       const next = opened ? unreadChanges(job)[0] : undefined;
-      let state: AwayState, heard: AwayStanding;
-      if (next) {
-        const { job: told, taken, ...rest } = await link.call(device, jobChange, { id: job.id, change: { id: next.id, text: next.text, files: next.files, passedOn: next.passedOn } }, { timeoutMs: timeout(next.files) });
-        coordinator.changeTold(job.id, next.id);
-        state = taken ? told : { ...told, result: `${told.result}\n\n(It had ended when "${next.text.slice(0, 120)}" reached it. Send that again with this job's id if it still matters.)`.trim() };
-        heard = rest;
-      } else {
-        const { job: told, ...rest } = opened ? await link.call(device, jobStateOf, { id: job.id }, { timeoutMs: TIMEOUT_MS }) : await open(job);
-        state = told;
-        heard = rest;
-      }
-      standing.set(job.id, heard);
+      const told = job.stopNotTold ? await link.call(device, jobStop, { id: job.id, by: job.stoppedBy ?? { kind: "person" } }, { timeoutMs: TIMEOUT_MS })
+        : next ? await tellChange(job, next)
+        : opened ? await link.call(device, jobStateOf, { id: job.id }, { timeoutMs: TIMEOUT_MS }) : await open(job);
+      let state: AwayState = told.job;
+      standing.set(job.id, { needs: told.needs, lastStep: told.lastStep });
       if (state.answerFiles && !deps.withheld(coordinator.node(job.id)!)) {
         await files.bring(device, state.answerFiles);
         state = { ...state, result: withNote(state.result, files.copyToBot(job.requester.botId!, jobTitle(coordinator.node(job.id)!), state.answerFiles)) };
       }
-      await coordinator.mirror(job.id, state);
+      if (job.stopNotTold) coordinator.stopTold(job.id, state);
+      else await coordinator.mirror(job.id, state);
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
       if (error.status >= 500) return;
@@ -155,7 +148,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
   });
   link.handle(jobStop, async ({ id, by: who }, caller) => {
     deps.jobs.stop(given(id, caller).requester.botId!, id, who);
-    return {};
+    return stateHere(id);
   });
 
   return {

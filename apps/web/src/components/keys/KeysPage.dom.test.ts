@@ -80,7 +80,7 @@ beforeEach(() => {
   fx.dispatch.mockImplementation((action: { type: string; config?: Record<string, unknown> }) => {
     if (action.type === "configStatus") setConfig(action.config!);
   });
-  fx.config = { composio: { configured: false }, vps: { configured: false, sshAlias: "" } };
+  fx.config = { vps: { configured: false, sshAlias: "" } };
   fx.instances = [];
   host = document.createElement("div");
   document.body.append(host);
@@ -256,16 +256,16 @@ describe("the keys page", () => {
   });
 
   it("confirms a key the server checked on save as Connected", async () => {
-    fx.api.mockImplementation(async () => ({ ...fx.config, composio: { configured: true, last4: "c3d4" } }));
+    fx.api.mockImplementation(async () => ({ ...fx.config, savedKeys: { cartesiaKey: { configured: true, last4: "c3d4" } } }));
     setConfig({ ...fx.config });
     page();
-    flushSync(() => section("apps").querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
-    const input = openDialog("composio").querySelector<HTMLInputElement>("[data-key-input]")!;
-    type(input, "ak_fixture_key_c3d4");
+    flushSync(() => section("voice").querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    const input = openDialog("cartesia").querySelector<HTMLInputElement>("[data-key-input]")!;
+    type(input, "sk_car_fixture_c3d4");
     flushSync(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
-    await vi.waitFor(() => expect(row("composio")!.querySelector("[data-key-masked]")?.textContent).toContain("••••••••c3d4"));
-    expect(row("composio")!.textContent).toContain("Connected");
-    expect(dialog("composio")).toBeNull();
+    await vi.waitFor(() => expect(row("cartesia")!.querySelector("[data-key-masked]")?.textContent).toContain("••••••••c3d4"));
+    expect(row("cartesia")!.textContent).toContain("Connected");
+    expect(dialog("cartesia")).toBeNull();
     expect(fx.api).toHaveBeenCalledOnce();
   });
 });
