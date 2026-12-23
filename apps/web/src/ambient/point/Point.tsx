@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { useReducedMotion } from "motion/react";
 import { ArrowUp, ArrowUpRight, Plus, X } from "../../icons";
+import { randomUuid } from "@/lib/random-uuid";
 import { useRowMoments } from "../rows";
 import { say } from "../say";
 import { usePointerRegion } from "../shared";
@@ -92,7 +93,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const send = () => {
     if (!canSend || isClosing) return;
     seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
-    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks), hasLostPicks: false, isSent: true, hasArrived: false };
+    const sent = { id: randomUuid(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks), hasLostPicks: false, isSent: true, hasArrived: false };
     setTalks((was) => {
       const talk = was[bot.id] ?? newTalk(bot);
       return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, { ...sent, belowRowId: talkRows(bot.chat ?? [], talk).at(-1)?.id }] } };
