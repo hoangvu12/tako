@@ -178,6 +178,31 @@ describe.skipIf(!enabled)("the card of a Design a bot works on", () => {
     expect(after.width).toBeCloseTo(before.width, 3);
   }, 120_000);
 
+  it("keeps the bot's name whole at the edge of the Canvas", async () => {
+    await app.load({ graphics: true, talk: "asked" });
+    const job = ferry();
+    await job.next();
+    await app.until(`document.querySelector('${CARD}')`, "the card");
+    await app.settled();
+    await app.click(CARD);
+    await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
+    for (let block = 0; block < 5; block++) await job.next();
+    await app.until(`document.querySelector('${CANVAS} [data-worker-cursor=shown]')`, "the bot's cursor");
+    await app.settled();
+    const arrow = () => app.box(`${CANVAS} [data-worker-cursor=shown] svg`), name = () => app.box(`${CANVAS} [data-worker-name]`);
+    const surface = await app.box(SURFACE), edge = surface.x + surface.width;
+    const [inTheOpen, start] = [await name(), await arrow()];
+    expect(inTheOpen.x).toBeCloseTo(start.x + start.width - 3, 0);
+
+    const middle = { x: surface.x + surface.width / 2, y: surface.y + surface.height / 2 };
+    await app.drag(middle, { x: middle.x + edge - 30 - start.x, y: middle.y });
+    await app.settled();
+    expect((await arrow()).x).toBeCloseTo(edge - 30, 0);
+    const atTheEdge = await name();
+    expect(atTheEdge.width).toBeCloseTo(inTheOpen.width, 0);
+    expect(atTheEdge.x + atTheEdge.width).toBeLessThan(edge);
+  }, 120_000);
+
   it("tells on the open Canvas at once that a Design was deleted", async () => {
     await app.load();
     await app.click(CARD);
