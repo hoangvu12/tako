@@ -29,6 +29,8 @@ const helper = bot("helper", "dusk bot", [
   task("plan", "Plan the release"),
   task("draft", "Draft the notes", { parent: { botId: "helper", threadId: "plan" }, ...running }),
   task("spelling", "Check the spelling", { parent: { botId: "helper", threadId: "plan" }, subagent: { status: "done" } }),
+  task("from-ada", "@Ada", { openedBy: { botId: "ada", name: "Ada", kind: "pair", at: 2 }, updatedAt: 4 }),
+  task("ada-asked", "Look up the date", { parent: { botId: "helper", threadId: "from-ada" }, ...running }),
 ]);
 const ada = bot("ada", "Ada", [
   task("ada-main", "Ada"),
@@ -84,11 +86,13 @@ describe("child threads", () => {
     expect(host.querySelectorAll('[data-conversation="plan"] [data-child-thread]')).toHaveLength(2);
   });
 
-  it("gives every other bot one row, newest first, whatever number of conversations the two had, and nests their subagents under it without saying the name again", () => {
+  it("gives every other bot one row, newest first, whatever number of conversations the two had, and nests only this bot's own subagents under it", () => {
     show(createElement(BotDmsCard, { bot: helper }));
     expect([...host.querySelectorAll("[data-bot-dm]")].map((row) => row.getAttribute("data-bot-dm"))).toEqual(["bo", "ada"]);
-    expect([...host.querySelectorAll('[data-fold-tree="dm:ada"] [data-child-thread]')].map((row) => row.textContent)).toEqual(["Find pictures"]);
+    expect([...host.querySelectorAll('[data-fold-tree="dm:ada"] [data-child-thread]')].map((row) => row.textContent)).toEqual(["Look up the date"]);
     expect(host.querySelector("[data-child-thread=ada-work], [data-child-thread=ada-older]")).toBeNull();
+    show(createElement(BotDmsCard, { bot: ada }));
+    expect([...host.querySelectorAll('[data-fold-tree="dm:helper"] [data-child-thread]')].map((row) => row.textContent)).toEqual(["Find pictures"]);
     show(createElement(ConversationsCard, { bot: helper }));
     expect(host.querySelector("[data-child-thread=ada-work], [data-child-thread=bo-work]")).toBeNull();
   });

@@ -7,8 +7,9 @@ import { t } from "@/lib/i18n";
 
 const STEP = 24;
 const TRUNK = 16;
-const ELBOW_REACH = 12;
-const BRANCH_LINE = "pointer-events-none absolute border-edge";
+const BEND_REACH = 12;
+const BEND_RADIUS = 6;
+const BRANCH_LINE = "pointer-events-none absolute border-ink/[0.14]";
 const FOLD_BUTTON = "-mx-1.5 flex h-6 items-center gap-1 rounded-md px-1.5 text-[12px] leading-4 text-ink-secondary outline-none hover:bg-ink/[0.06] hover:text-ink focus-visible:ring-2 focus-visible:ring-focus touch:h-9";
 
 const NO_BRANCHES: ReadonlyMap<string, boolean> = new Map();
@@ -30,11 +31,11 @@ export interface RowMotion {
 const trunkOf = (level: number) => TRUNK + (level - 1) * STEP;
 
 function BranchLines({ row }: { row: FoldRow<unknown> }) {
-  const elbow = row.kind === "node" && row.depth > 0;
+  const bend = row.kind === "node" && row.depth > 0;
   return <>
-    {row.continuingLevels.map((level) => <span key={level} aria-hidden="true" className={cn(BRANCH_LINE, "inset-y-0 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(level) }} />)}
-    {elbow && <span aria-hidden="true" className={cn(BRANCH_LINE, "top-0 h-1/2 rounded-es-md border-b-[0.5px] border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth), width: ELBOW_REACH }} />}
-    {elbow && !row.lastOfLevel && <span aria-hidden="true" className={cn(BRANCH_LINE, "bottom-0 top-1/2 border-s-[0.5px]")} style={{ insetInlineStart: trunkOf(row.depth) }} />}
+    {row.continuingLevels.map((level) => <span key={level} aria-hidden="true" className={cn(BRANCH_LINE, "inset-y-0 border-s")} style={{ insetInlineStart: trunkOf(level) }} />)}
+    {bend && <span aria-hidden="true" className={cn(BRANCH_LINE, "top-0 h-1/2 border-b border-s")} style={{ insetInlineStart: trunkOf(row.depth), width: BEND_REACH, borderEndStartRadius: BEND_RADIUS }} />}
+    {bend && !row.lastOfLevel && <span aria-hidden="true" className={cn(BRANCH_LINE, "bottom-0 border-s")} style={{ insetInlineStart: trunkOf(row.depth), top: `calc(50% - ${BEND_RADIUS}px)` }} />}
   </>;
 }
 

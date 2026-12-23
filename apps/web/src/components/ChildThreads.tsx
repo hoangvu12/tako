@@ -39,7 +39,7 @@ function ThreadRow({ node, branch, named, menu }: { node: WorkNode; branch: Tree
         }}
         className={cn(TREE_NAME, stillRunning(node.state) ? "text-ink" : "text-ink-tertiary", current && "font-medium")}>
         <span dir="auto" className="min-w-0 truncate">{title}</span>
-        {named && <span className="min-w-0 shrink-[2] truncate font-normal text-ink-tertiary">{node.botName}</span>}
+        {named && <span className="max-w-[40%] shrink-0 truncate font-normal text-ink-tertiary">{node.botName}</span>}
         {branch && <span className="shrink-0 font-normal text-ink-tertiary">{branch.count}</span>}
         {branch && mark}
       </button>

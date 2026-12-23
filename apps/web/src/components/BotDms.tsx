@@ -34,7 +34,7 @@ function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; me
           {dm.working && <Loader2 size={12} aria-label={t("ambient.status.working")} className="animate-spin text-success" />}
         </span>
       </div>
-      <ChildThreads parents={dm.threads.map((thread) => thread.threadId)} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id, dm.withBot.botId]} menu={menu} />
+      <ChildThreads parents={dm.threads.filter((thread) => thread.botId === bot.id).map((thread) => thread.threadId)} level={`dm:${dm.withBot.botId}`} unnamedBotIds={[bot.id]} menu={menu} />
     </>
   );
 }

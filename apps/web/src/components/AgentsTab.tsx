@@ -36,7 +36,7 @@ function BotJobRow({ job, botId, now }: { job: OpenBotJob; botId: string; now: n
       <button type="button" title={t("chat.openThread", { title: job.title })} onClick={() => openDm({ botId, withBotId: job.peer.botId, at: { jobId: job.id } })} className={cn(LINE, "flex-1 text-ink")}>
         <span className={ICON_SLOT}><Icon size={ICON} aria-label={label()} className={iconClass} /></span>
         <span dir="auto" className="min-w-0 truncate">{job.title}</span>
-        <span className="min-w-0 shrink-[2] truncate text-ink-tertiary">{job.peer.name}</span>
+        <span className="max-w-[40%] shrink-0 truncate text-ink-tertiary">{job.peer.name}</span>
       </button>
       <span className={cn(TIME, needsYou ? "font-medium text-warning" : "text-ink-tertiary")}>{needsYou ? label() : formatElapsed(now - job.startedAt)}</span>
       <StopButton label={t("ambient.stop", { name: job.title })} disabled={stopping} onStop={stop} />
@@ -57,7 +57,7 @@ function AgentRow({ node, branch, ownerBotId, now }: { node: WorkNode; branch: T
         className={cn(LINE, branch ? "w-auto pe-0" : "flex-1", running ? "text-ink" : "text-ink-tertiary")}>
         <span className={ICON_SLOT}><Icon size={ICON} aria-label={label()} className={iconClass} /></span>
         <span dir="auto" className="min-w-0 truncate">{title}</span>
-        {node.botId !== ownerBotId && <span className="min-w-0 shrink-[2] truncate text-ink-tertiary">{node.botName}</span>}
+        {node.botId !== ownerBotId && <span className="max-w-[40%] shrink-0 truncate text-ink-tertiary">{node.botName}</span>}
         {branch && <span className="shrink-0 text-ink-tertiary">{branch.count}</span>}
       </button>
       {branch && (
