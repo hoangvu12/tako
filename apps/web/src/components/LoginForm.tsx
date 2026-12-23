@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { fieldLabelCls, textFieldCls } from "./ui/GrokDialog";
 import type { LoginFieldsInput } from "@/lib/logins";
+import { phoneApp } from "@/lib/store-app";
 import { friendlyError } from "@/lib/plain-error";
 
 // Security: the browser is asked not to fill or remember these fields, what was typed is dropped once saved, and a
@@ -38,7 +39,8 @@ export function LoginForm({
 }) {
   const id = useId();
   const field = compact ? textFieldCls : FIELD;
-  const label = compact ? cn("flex flex-col gap-1", fieldLabelCls) : LABEL;
+  const label = compact ? cn("flex flex-col gap-1", fieldLabelCls, "px-0") : LABEL;
+  const wideButton = compact && phoneApp() && "h-11 flex-1";
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [totp, setTotp] = useState("");
@@ -63,7 +65,7 @@ export function LoginForm({
   };
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-2.5" aria-busy={pending} data-login-form>
+    <form onSubmit={(event) => void submit(event)} className={cn("flex flex-col gap-2.5", compact && "in-data-[settings-look=simple]:px-2.5")} aria-busy={pending} data-login-form>
       {site && (
         <label className={label}>
           {t("logins.site")}
@@ -101,9 +103,9 @@ export function LoginForm({
       {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && (
-          <button type="button" onClick={onCancel} disabled={pending} className={cn("ui-button", !compact && "ui-button-md")}>{t("logins.cancel")}</button>
+          <button type="button" onClick={onCancel} disabled={pending} className={cn("ui-button", !compact && "ui-button-md", wideButton)}>{t("logins.cancel")}</button>
         )}
-        <button type="submit" disabled={pending} className={cn("ui-button ui-button-primary inline-flex items-center gap-1.5", !compact && "ui-button-md")}>
+        <button type="submit" disabled={pending} className={cn("ui-button ui-button-primary inline-flex items-center gap-1.5", !compact && "ui-button-md", wideButton)}>
           {pending && <Loader2 size={13} className="animate-spin" />}{submitLabel}
         </button>
       </div>

@@ -69,7 +69,7 @@ export function DevicesGroup() {
           <FormField label={t("settings.devices.name")}>
             <input autoFocus value={name} disabled={saving} maxLength={60} onChange={(event) => setName(event.target.value)} className={textFieldCls} />
           </FormField>
-          <SwitchRow title={t("settings.devices.alwaysOn")} hint={t("settings.devices.alwaysOnHint")} checked={alwaysOn} disabled={saving} onChange={() => setAlwaysOn(!alwaysOn)} />
+          <SwitchRow title={t("settings.devices.alwaysOn")} hint={<span className="whitespace-normal">{t("settings.devices.alwaysOnHint")}</span>} checked={alwaysOn} disabled={saving} onChange={() => setAlwaysOn(!alwaysOn)} />
           {screenShared !== undefined && <SwitchRow title={t("settings.devices.screenShared")} hint={t("settings.devices.screenSharedHint")} checked={shareScreen ?? screenShared}
             disabled={saving} onChange={() => setShareScreen(!(shareScreen ?? screenShared))} />}
         </FormDialog>

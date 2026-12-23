@@ -23,7 +23,7 @@ function withOffer(offer: PairingOffer): string {
 
 beforeEach(() => { f.values = []; f.index = 0; });
 
-it("says when a server's code has no public address behind it, and where a phone links instead", () => {
+it("says when a server's code has no public address behind it, and what to open on the other computer", () => {
   const html = withOffer({ id: "p", code: "ABCD-EFGH-JKLM", expiresAt: Date.now() + 60_000, url: null, hint: "no public address" });
   expect(html).toContain("data-pairing-no-address");
   expect(html).toContain(t("settings.elsewhere.noAddress").replace(/'/g, "&#x27;"));

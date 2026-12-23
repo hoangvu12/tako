@@ -246,7 +246,7 @@ export function SettingsModal() {
   const phoneFocus = state.appSettingsPhonePairing;
   const computerPairs = currentPhonePairingTarget() === "computer";
   const remoteAccess: RemoteAccessCards = {
-    client: <RemoteComputerSection hideWhenUnavailable />,
+    client: remoteActive ? <RemoteComputerSection /> : null,
     // Security: the server decides who may pair (an owner or admin session), not this gate.
     pairing: <MobilePairingCard remote={remoteActive}>{(phone) => <ServerPairingCard phone={phone} focusRequest={computerPairs ? 0 : phoneFocus} simple />}</MobilePairingCard>,
     desktopPairing: phoneAppEnabled() || state.config?.team ? null : <ServerPairingCard phone={null} simple />,

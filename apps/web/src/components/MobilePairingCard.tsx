@@ -5,7 +5,7 @@ import { PairingQr } from "./PairingQr";
 import { pairingQrLink, type MobileDevice, type MobilePairingRequest, type MobilePairingResponse } from "../../../../packages/shared/mobile-link";
 import { companionBridge } from "@/lib/companion-bridge";
 import { desktopShowsOtherServer } from "@/lib/other-server";
-import { copyText } from "@/lib/copy-text";
+import { copyText, useCopyFeedback } from "@/lib/copy-text";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { requireUserPresence } from "@/lib/user-presence";
@@ -82,6 +82,7 @@ export function MobilePairingCard({ remote, direct, children }: {
   const [error, setError] = useState<string | null>(null);
   const [unreachable, setUnreachable] = useState<NoRoute | null>(null);
   const [commandCopied, setCommandCopied] = useState(false);
+  const link = useCopyFeedback(offer?.qr ?? "");
   const [now, setNow] = useState(() => Date.now());
   const generation = useRef(0);
   const renewals = useRef(0);
@@ -332,7 +333,12 @@ export function MobilePairingCard({ remote, direct, children }: {
     </div>
   );
 
-  const newCode = <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired} className={quietButton}>{t("settings.mobile.newCode")}</button>;
+  const codeActions = <>
+    <button type="button" data-phone-new-code="" onClick={() => void create(true)} disabled={busy || !offer || expired} className={quietButton}>{t("settings.mobile.newCode")}</button>
+    <button type="button" data-phone-copy="" onClick={link.copy} disabled={!offer || expired} className={quietButton}>
+      {t(link.state === "copied" ? "settings.mobile.copied" : link.state === "failed" ? "common.copyFailed" : "settings.mobile.copyLink")}
+    </button>
+  </>;
 
   // the wait and, under it, when the code changes; both rows stay while there is nothing to say
   const status = (waitingLine: string, countdownLine: ReactNode) => (
@@ -378,7 +384,7 @@ export function MobilePairingCard({ remote, direct, children }: {
     </div>
   );
 
-  const linkCard = () => card(qrTile(offer?.qr ?? null, t("settings.mobile.qr")), newCode, status(t("mobile.desktop.waiting"), countdown));
+  const linkCard = () => card(qrTile(offer?.qr ?? null, t("settings.mobile.qr")), codeActions, status(t("mobile.desktop.waiting"), countdown));
   const localLink = (live: boolean) => column(live, { "data-phone-link": "" }, t("settings.phone.linkAndroid"), t("settings.phone.whichSub"),
     linkCard());
 

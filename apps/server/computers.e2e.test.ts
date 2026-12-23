@@ -147,6 +147,7 @@ describe.skipIf(process.platform === "win32")("Computers added once", () => {
     expect(computer).toMatchObject({ kind: "ssh", name: "Studio box", address: "ubuntu@box.example.test:2222" });
     expect((await api(desktopD, "/api/computers", { method: "POST", body: { name: "studio box", address: "other", secret: KEY } })).status).toBe(409);
     expect(await within(() => computers(laptopC), (list) => list.length > 0)).toEqual([computer]);
+    expect(await api(desktopD, "/api/saved-secrets"), "its key is not one of the person's own secrets").toMatchObject({ status: 200, body: { secrets: [] } });
 
     const bot = await botOnBox(laptopC, "Remote worker");
     expect(container(bot.id)).toBeNull();

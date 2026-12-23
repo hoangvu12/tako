@@ -261,10 +261,10 @@ describe("Settings → General → Appearance", () => {
     vi.stubGlobal("window", { duskDesktop: { environments: {} } });
     // connect from elsewhere says what it is for; servers are added from Computer's own list
     const local = render();
-    expect(local).toContain("Use your bots from your phone or another computer.");
+    expect(local).toContain("Use your bots from another computer or a browser.");
     expect(local).not.toContain("Your servers");
     fixture.section = "computer";
-    vi.stubGlobal("window", { duskDesktop: { workspaces: {} } });
+    vi.stubGlobal("window", { location: { hostname: "localhost" }, duskDesktop: { workspaces: {} } });
     expect(render()).not.toContain('data-settings-block="desktopWorkspaces"');
   });
 });

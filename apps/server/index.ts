@@ -161,6 +161,7 @@ import {
   skillAuthoringEnabled,
   tidyHour,
   builtInBrowserEnabled,
+  builtInBrowserOffered,
   persistableInstanceConfigs, withProviderChosen,
   type AppConfig,
   vpsSshAlias, vpsIsThisServer,
@@ -9598,7 +9599,7 @@ function configStatus() {
       hintsSeen: cfg.onboarding?.hintsSeen ?? [],
       ...(cfg.onboarding?.firstTurnAt ? { firstTurnAt: cfg.onboarding.firstTurnAt } : {}),
     },
-    browserEngine: browserEngineSummary(),
+    browserEngine: { ...browserEngineSummary(), offered: builtInBrowserOffered() },
     // partitionId is read-only routing metadata: config PATCH rejects callers that try to choose it.
     browserProfiles: cfg.browserProfiles ?? [],
     membership: { authority: "local", pairingCodes: true }, workspaceBanner: workspaceBannerSummary(), references: { files: true },

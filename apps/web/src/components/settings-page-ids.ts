@@ -7,5 +7,4 @@ export const CLOUD_SETUP_PAGE = "cloud-setup";
 export const PHONE_ADVANCED_PAGE = "phone-advanced";
 /** One shared browser profile, by id after the prefix (Computer > Browser profiles). */
 export const PROFILE_PAGE = "profile:";
-export const ADD_PLACE_PAGE = "add-place";
 export const PLACE_SERVER_PAGE = "add-place:server";

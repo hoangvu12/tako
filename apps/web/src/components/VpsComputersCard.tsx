@@ -1,3 +1,4 @@
+import { useComputers } from "@/lib/computers";
 import { t } from "@/lib/i18n";
 import { ItemRow, NoteRow } from "./ListRows";
 import {
@@ -34,6 +35,8 @@ export function VpsComputersCard({
   onRemove: (instance: VpsComputerInventoryInstance) => void;
   onRestart?: (instance: VpsComputerInventoryInstance) => void;
 }) {
+  const [computers] = useComputers();
+  const computerName = (alias: string | undefined) => computers?.find((computer) => computer.alias === alias)?.name ?? alias;
   const acting = removingName !== null || restartingName !== null;
   const status = loading && instances.length === 0
     ? t("common.checking")
@@ -42,7 +45,7 @@ export function VpsComputersCard({
       : configured === false
         ? t("settings.w6a.vps.notSetUp")
         : configured === true
-          ? [aliases.join(", ") || t("vm.vps.configuredFallback"), inventoryCount(instances.length)].join(" · ")
+          ? [aliases.map(computerName).join(", ") || t("vm.vps.configuredFallback"), inventoryCount(instances.length)].join(" · ")
           : undefined;
   if (configured === false && !loading && !unavailableReason) return null;
   return (
@@ -72,7 +75,7 @@ export function VpsComputersCard({
           const state = computerStateLabel(kind);
           const removing = removingName === instance.name;
           const shortId = vpsComputerShortId(instance.name);
-          const where = aliases.length > 1 ? instance.vpsAlias : undefined;
+          const where = aliases.length > 1 ? computerName(instance.vpsAlias) : undefined;
           const hint = instance.inUse ? (where ? `${where} · ${t("vm.vps.stopFirst")}` : t("vm.vps.stopFirst")) : where;
           return (
             <ItemRow key={`${instance.vpsAlias ?? ""}:${instance.name}`} title={instance.orphaned ? t("vm.vps.orphan", { id: shortId }) : instance.ownerName} hint={hint}>

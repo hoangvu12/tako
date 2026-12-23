@@ -18,7 +18,7 @@ vi.mock("@/lib/sealed-send", () => ({
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 // the Vault's saved secrets load on their own (SavedSecretsSettings.tsx); these tests count the logins calls only
-vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, remove: async () => {} }), SavedSecretDialog: () => null }));
+vi.mock("./SavedSecretsSettings", () => ({ useSavedSecrets: () => ({ secrets: [], error: null, load: async () => {}, remove: async () => {} }), SavedSecretDialog: () => null }));
 const { LoginsSettings, VaultNewItem } = await import("./LoginsSettings");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -166,12 +166,17 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/1password", { method: "POST", body: JSON.stringify({ sealed: { keyId: "k", encapsulatedKey: "E", ciphertext: "onepassword.connect||token" } }) });
-    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with dusk bot · 1 logins with a website");
+    expect(document.body.querySelector("[data-onepassword]")!.textContent).toContain("Connected to Shared with dusk bot · 1 login with a website");
+    expect(document.body.querySelector("[data-vault]")!.textContent).toContain("1 login · All bots");
     expect(document.body.innerHTML).not.toContain("ops_fake-typed-token");
     const row = document.body.querySelector('[data-login-row="example.com"]')!;
     expect(row.getAttribute("data-login-detail")).toContain("From 1Password · All bots");
     expect(row.querySelectorAll("button")).toHaveLength(0);
     await click("Disconnect");
+    const sure = document.body.querySelector('[role="alertdialog"]')!;
+    expect(sure.textContent).toContain("Bots can't use its logins until you paste a token again.");
+    expect(fixture.api, "nothing is disconnected before the answer").toHaveBeenCalledTimes(3);
+    await act(async () => { [...sure.querySelectorAll("button")].find((candidate) => candidate.textContent === "Disconnect")!.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fixture.api).toHaveBeenNthCalledWith(4, "/api/logins/1password", { method: "DELETE" });
     await openOnePassword();
@@ -199,6 +204,15 @@ describe("Settings → Logins", () => {
     expect(document.body.querySelector('[data-login-row="example.com"]')!.getAttribute("data-login-detail")).toContain("From 1Password · Quill");
   });
 
+  it("New item › 1Password shows the connected 1Password", async () => {
+    fixture.api.mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: { connected: true, vaults: [{ id: "v1", title: "Shared with dusk bot", items: 1, bots: "all" }], items: 1 } });
+    await render();
+    const tab = () => [...document.body.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent?.startsWith("1Password"))!;
+    expect(tab().getAttribute("aria-selected")).toBe("false");
+    await openOnePassword();
+    expect(tab().getAttribute("aria-selected")).toBe("true");
+  });
+
   it("says why 1Password refused a token", async () => {
     fixture.api.mockResolvedValueOnce({ logins: [], onePassword: OFF }).mockRejectedValueOnce(new Error("1Password did not accept the token."));
     await render();
@@ -207,6 +221,17 @@ describe("Settings → Logins", () => {
     await click("Connect 1Password");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(document.body.querySelector('[data-panel-modal="onepassword"] [role=alert]')!.textContent).toBe("1Password did not accept the token.");
+  });
+
+  it("says the logins couldn't be loaded while the server doesn't answer, and shows them on Try again", async () => {
+    fixture.admin = null;
+    fixture.api.mockRejectedValueOnce(new Error("The vault is locked.")).mockResolvedValueOnce({ logins: [SHARED_LOGIN], onePassword: OFF });
+    await render();
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe("The vault is locked.");
+    await click("Try again");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(document.body.querySelector('[role="alert"]')).toBeNull();
+    expect(document.body.querySelector("[data-logins-list]")!.textContent).toContain("example.org");
   });
 
   it("is for admins only", async () => {
