@@ -31,13 +31,13 @@ const render = (component: Parameters<typeof renderToStaticMarkup>[0]) => {
 };
 afterEach(() => vi.unstubAllGlobals());
 describe("uploaded bot identity portraits", () => {
-  it("renders the uploaded portraits of every bot a usage run brought in", () => {
+  it("shows a usage run with the uploaded portrait of the bot that started it, and names every bot it brought in", () => {
     const root = { id: "thread-atlas~t1", title: "Plan the launch", source: "person" as const, startedAt: fixtureAt, endedAt: fixtureAt + 5_000,
       running: false, timed: true, usageStatus: "complete" as const, bots: [{ id: "atlas", name: "Atlas" }, { id: "juniper", name: "Juniper" }],
       durationMs: 5_000, costUsd: 0.12, tokens: 1_200, input: 1_000, cachedInput: 400, output: 200, steps: 3, tools: 2, errors: 0 };
     const html = render(createElement(RunRow, { root, onOpen: vi.fn() }));
     expect(html).toContain('<img src="/api/attachments/fixture-0.png"');
-    expect(html).toContain('<img src="/api/attachments/fixture-1.png"');
+    expect(html).toContain("Atlas, Juniper");
     expect(html).toContain("Plan the launch");
   });
 });
