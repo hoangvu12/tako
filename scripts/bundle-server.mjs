@@ -77,6 +77,7 @@ const ENTRY_POINTS = [
   // background jobs (apps/server/jobs): the notify helper and the Telegram watcher run as programs of their own
   "jobs/dusk-notify.ts",
   "jobs/telegram-watch.ts",
+  "app-actions/runner.ts",
 ];
 
 /** The values of the env names packages/shared/native-connectors.json lists, the ones this build's environment has. */
@@ -141,6 +142,11 @@ copyFileSync(join(server, "model-catalog", "models-dev.snapshot.json"), catalogS
 const pdfAssets = join(root, "dist-server", "pdf-assets");
 mkdirSync(pdfAssets, { recursive: true });
 for (const path of ["cmaps", "standard_fonts", "LICENSE"]) cpSync(join(root, "node_modules", "pdfjs-dist", path), join(pdfAssets, path), { recursive: true });
+
+const appCatalog = join(root, "dist-server", "app-actions", "catalog");
+mkdirSync(appCatalog, { recursive: true });
+for (const file of ["apps.json", "actions.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
+copyFileSync(join(root, "third_party", "activepieces", "LICENSE"), join(appCatalog, "LICENSE"));
 
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });
