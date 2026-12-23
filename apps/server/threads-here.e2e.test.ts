@@ -78,8 +78,8 @@ describe("start_thread from a bot's own chat", () => {
         open("Codex research", { model_selection: { instanceId: "codex", model: "gpt-fake-default" } }),
         open("Pi research", { device: "desktop-d", model_selection: { instanceId: "pi", model: "gpt-6.3-astra" } }),
         open("Wrong model", { model_selection: { instanceId: "pi", model: "gpt-6.3-astro" } }, true),
-      ], reply: "Started both." },
-      { key: "back", match: ["finished [thread id:"], repeat: true, reply: "Read a thread's result." },
+      ], reply: "Started both.", echoSteered: true },
+      { key: "back", match: ["finished [thread id:"], repeat: true, reply: "Read a thread's result.", echoSteered: true },
     ]);
     await expect.poll(() => turns().some((turn) => turn.planKey === "orchestrate" || turn.unplanned), { timeout: 60_000 }).toBe(true);
     await expect.poll(async () => (await lines(bot.threadId)).filter((line) => line.role === "user" && line.text?.includes("finished [thread id:")).length, { timeout: 60_000 }).toBe(2);
@@ -108,9 +108,10 @@ describe("start_thread from a bot's own chat", () => {
       `#Codex research finished [thread id: ${codexTask.threadId}]:\n\ndone from fake codex`,
       `#Pi research finished [thread id: ${piTask.threadId}]:\n\nHello from pi`,
     ]));
-    const resumed = turns().filter((turn) => turn.planKey === "back" && turn.threadId === bot.threadId).map((turn) => JSON.stringify(turn.prompt));
-    expect(resumed.some((prompt) => prompt.includes(`#Codex research finished [thread id: ${codexTask.threadId}]`))).toBe(true);
-    expect(resumed.some((prompt) => prompt.includes(`#Pi research finished [thread id: ${piTask.threadId}]`))).toBe(true);
+    const readInATurnOfItsOwn = turns().filter((turn) => turn.planKey === "back" && turn.threadId === bot.threadId).map((turn) => JSON.stringify(turn.prompt));
+    const read = [...readInATurnOfItsOwn, ...await said(bot.threadId)].join("\n");
+    expect(read).toContain(`#Codex research finished [thread id: ${codexTask.threadId}]`);
+    expect(read).toContain(`#Pi research finished [thread id: ${piTask.threadId}]`);
     expect(turns().some((turn) => turn.unplanned)).toBe(false);
   }, 180_000);
 
