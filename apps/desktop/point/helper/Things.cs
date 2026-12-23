@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Automation;
@@ -45,6 +46,8 @@ static class WebThings {
   enum Role { MenuItem = 12, Document = 15, Grouping = 20, Cell = 29, Link = 30, ListItem = 34, TreeItem = 36, Tab = 37, Picture = 40, Text = 41, Editable = 42, Button = 43, CheckBox = 44, RadioButton = 45, ComboBox = 46 }
   const int Protected = 0x20000000;
   const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80, HitsAtMost = 4, HitPauseMs = 40, SelectionAtMostMs = 400;
+  // Chromium names a cell after everything in it, with the dots of a password field.
+  static readonly Regex Dots = new Regex("\u2022{2,}");
   static readonly HashSet<Role> Whole = new HashSet<Role> {
     Role.MenuItem, Role.Cell, Role.Link, Role.ListItem, Role.TreeItem, Role.Tab, Role.Button, Role.CheckBox, Role.RadioButton, Role.ComboBox,
   };
@@ -153,7 +156,7 @@ static class WebThings {
     Node node = WholeOf(hit.Value);
     Role role = node.Role;
     if (role == Role.Document) return new Thing { IsWholeWindow = true };
-    Thing thing = new Thing { Kind = RoleName(role), Bounds = node.Bounds, Label = Try(() => node.Name) };
+    Thing thing = new Thing { Kind = RoleName(role), Bounds = node.Bounds, Label = Dots.Replace(Try(() => node.Name), "").Trim() };
     if (string.IsNullOrWhiteSpace(thing.Label)) thing.Label = TextIn(node, thing.Bounds, budget, LabelAtMost);
     if (!isPicked) return thing;
     thing.Value = Words.Cut(Try(() => node.Value));
