@@ -32,8 +32,7 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
     reason: "Done in the desktop app with the person at it: a folder picker, a pairing code, a sign-in, or a file saved or opened there",
     actions: [
       "Add your own server", "Reach the linked server over SSH", "Connect this app to another computer", "Add a workspace",
-      "Locate or open a shared folder", "Move the app to Applications", "Export diagnostics or open the logs folder",
-      "Export the usage log for support",
+      "Locate or open a shared folder", "Move the app to Applications", "Save the logs or open their folder",
     ],
   },
   {

@@ -421,9 +421,9 @@ describe("readSafeLogTail", () => {
 });
 
 describe("diagnosticsFileName", () => {
-  it("uses duskbot-diagnostics-YYYYMMDD-HHmmss.txt", () => {
+  it("uses takodachi-logs-YYYYMMDD-HHmmss.txt", () => {
     expect(diagnosticsFileName(new Date(2026, 7, 22, 16, 5, 9))).toBe(
-      "duskbot-diagnostics-20260822-160509.txt",
+      "takodachi-logs-20260822-160509.txt",
     );
   });
 });

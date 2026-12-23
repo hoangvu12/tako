@@ -17,7 +17,7 @@ import {
 } from "../icons";
 
 import { Icon, type IconName } from "./Icon";
-import { exportUsageLog, trailAvailable } from "@/lib/trail";
+import { canSaveLogs, saveLogs } from "@/lib/trail";
 import { devToolsShown } from "@/lib/bots-elsewhere";
 import { openStartFresh } from "./bot-panel/StartFresh";
 import { GROK_FOCUS } from "./SidebarSimpleTop";
@@ -374,7 +374,7 @@ export function profileMenuItems({
   onAbout: () => void;
 }): SidebarMenuItem[] {
   const local: SidebarMenuItem[] = [
-    ...(trailAvailable() ? [{ key: "usage-log", label: t("sidebar.menu.exportUsageLog"), icon: <FileText size={18} />, onSelect: () => void exportUsageLog("menu").catch(() => {}) } satisfies SidebarMenuItem] : []),
+    ...(canSaveLogs() ? [{ key: "save-logs", label: t("settings.logs.save"), icon: <FileText size={18} />, onSelect: () => void saveLogs().catch(() => {}) } satisfies SidebarMenuItem] : []),
     {
       key: "shortcuts",
       label: t("sidebar.menu.shortcuts"),
@@ -430,7 +430,7 @@ export function grokProfileMenuItems({ onGetApp, onShortcuts, onAbout, onSetting
   const menu: SidebarMenuItem[] = [
     ...(onGetApp ? [{ key: "mobile", label: t("sidebar.menu.connectPhone"), icon: icon("device-mobile"), onSelect: onGetApp } satisfies SidebarMenuItem] : []),
     { key: "shortcuts", label: t("sidebar.menu.shortcuts"), icon: icon("keyboard"), onSelect: onShortcuts },
-    ...(trailAvailable() ? [{ key: "usage-log", label: t("sidebar.menu.exportUsageLog"), icon: icon("file-list"), onSelect: () => void exportUsageLog("menu").catch(() => {}) } satisfies SidebarMenuItem] : []),
+    ...(canSaveLogs() ? [{ key: "save-logs", label: t("settings.logs.save"), icon: icon("file-list"), onSelect: () => void saveLogs().catch(() => {}) } satisfies SidebarMenuItem] : []),
     { key: "about", label: t("sidebar.menu.about"), icon: icon("info"), onSelect: onAbout },
     ...devItems(icon("code")),
     { key: "settings", label: t("sidebar.menu.settings"), icon: icon("gear"), onSelect: onSettings },

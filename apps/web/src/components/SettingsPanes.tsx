@@ -24,8 +24,7 @@ import { BotDefaultsRows } from "./SettingsBots";
 import { AdvancedSwitches } from "./AdvancedSettings";
 import { ArchivedBotsPanel } from "./ArchivedBotsPanel";
 import { BuiltInBrowserRow, ServerSitesRow } from "./BrowserSettingsRows";
-import { DiagnosticsRow } from "./DiagnosticsRow";
-import { UsageLogRow } from "./UsageLogRow";
+import { SaveLogsRow } from "./SaveLogsRow";
 import { EnginesSettings, enginePageOf } from "./EnginesSettings";
 import { ImportSettings } from "./ImportSettings";
 import { KeyboardShortcutsModal } from "./KeyboardShortcutsModal";
@@ -297,8 +296,6 @@ export function WhatsNewRow() {
 }
 
 export function UpdatesPane() {
-  const { at } = useSubPage();
-  if (at === "diagnostics") return <SettingsRows><DiagnosticsRow simple /><UsageLogRow /></SettingsRows>;
   return (
     <>
       <SettingsGroup label={t("settings.grok.group.version")} block="updates">
@@ -319,7 +316,7 @@ function HelpGroup() {
     <RowsCard label={t("settings.w6.group.help")} data-settings-block="about">
       <NavRow data-settings-open="about" title={t("settings.advanced.about.about")} onClick={() => setAbout(true)} />
       <NavRow data-settings-open="shortcuts" title={t("settings.advanced.about.shortcuts")} onClick={() => setShortcuts(true)} />
-      <PageRow data-settings-open="diagnostics" page="diagnostics" title={t("settings.diagnostics.title")} hint={t("settings.hint.diagnostics")} />
+      <SaveLogsRow />
       <AboutDialog open={about} onClose={() => setAbout(false)} />
       <KeyboardShortcutsModal open={shortcuts} onClose={() => setShortcuts(false)} />
     </RowsCard>

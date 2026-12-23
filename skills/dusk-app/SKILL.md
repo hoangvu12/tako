@@ -24,11 +24,11 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 - "Models": "Connect an AI"; "Your AI" (sign in, "Disconnect"); "Add a custom provider"; "More" > "API keys"; "Model for new bots".
 - "Usage": "Show usage as", "Usage breakdown".
 - "Storage": each bot's files > "Clean up"; "Clear attachments".
-- "Updates": "Check for updates", "Move to Applications" (web: "Reload"); "Help" > "Diagnostics" > "Export diagnostics…", "Open logs folder", "Export usage log…".
+- "Updates": "Check for updates", "Move to Applications" (web: "Reload"); "Help" > "Save logs", "Open logs folder".
 - "Advanced" > "Apps and tools" ("MCP servers", "Skills"), "Backups" ("Export full backup", "Import backup"), "Developer" ("View trace", "Turn timing", "Agent plans as steps"), "Archived bots" > "Restore".
 
 ## Desktop, web, phone
-- Desktop only: the place switcher atop the sidebar, "Diagnostics", "Copy to…", "Connect from elsewhere".
+- Desktop only: the place switcher atop the sidebar, "Save logs", "Copy to…", "Connect from elsewhere".
 - Web only: "People"; no "Sign out".
 - Phone app: avatar ("You and settings") > "Computers" > "Add a computer or server", "Notifications", "Voice", "Routines", "Connected apps", "Vault", "Sign out"; bot settings open from its "Profile". No "Templates", archive or delete.
 

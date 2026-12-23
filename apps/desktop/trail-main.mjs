@@ -2,6 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import { randomBytes } from "node:crypto";
+import { diagnosticsFileName } from "./diagnostics.mjs";
 import { TRAIL_DAYS, TRAIL_EXPORT_PREVIEW, readTrail, scrubForExport, trail, trailError, trailFrom } from "./trail.mjs";
 
 const RENDERER_PER_MINUTE = 3000;
@@ -17,13 +18,11 @@ export async function exportTrailText(dir, { now = Date.now(), days = TRAIL_DAYS
   return { text: `${lines.join("\n")}\n`, count: events.length };
 }
 
-export const usageLogFileName = (date = new Date()) => `dusk-bot-usage-log-${date.toISOString().slice(0, 10)}.jsonl`;
-
 /**
- * @param {{ ipcMain: any, app: any, dialog: any, shell: any, powerMonitor?: any, BrowserWindow: any, logDir: string,
- *   writer: { flush(): Promise<void>, flushSync(): void }, accept(event: any): boolean }} deps
+ * @param {{ ipcMain: any, app: any, dialog: any, shell: any, powerMonitor?: any, logDir: string,
+ *   writer: { flush(): Promise<void>, flushSync(): void }, report(usageLog: string): Promise<string>, accept(event: any): boolean }} deps
  */
-export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, BrowserWindow, logDir, writer, accept }) {
+export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir, writer, report, accept }) {
   let windowStart = 0, inWindow = 0;
   ipcMain.on("trail:write", (event, batch) => {
     try {
@@ -36,30 +35,24 @@ export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, Br
     } catch {}
   });
 
-  ipcMain.handle("trail:export", async (event) => {
-    if (!accept(event)) throw new Error("This page cannot export the usage log.");
-    return exportUsageLog(BrowserWindow.fromWebContents(event.sender) ?? undefined);
-  });
-
-  async function exportUsageLog(owner) {
-    trail("export.start", { what: "usage-log" });
+  async function saveLogs(owner) {
+    trail("export.start");
     try {
       await writer.flush();
       const { text, count } = await exportTrailText(logDir);
       const chosen = await dialog.showSaveDialog(owner, {
-        title: "Export usage log",
-        message: TRAIL_EXPORT_PREVIEW,
-        defaultPath: path.join(app.getPath("downloads"), usageLogFileName()),
-        filters: [{ name: "Usage log", extensions: ["jsonl"] }],
+        title: "Save logs",
+        defaultPath: path.join(app.getPath("downloads"), diagnosticsFileName()),
+        filters: [{ name: "Text", extensions: ["txt"] }],
       });
-      if (chosen.canceled || !chosen.filePath) return { saved: false };
-      await writePrivate(chosen.filePath, text);
+      if (chosen.canceled || !chosen.filePath) return null;
+      await writePrivate(chosen.filePath, await report(text));
       trail("export.saved", { events: count });
       shell.showItemInFolder(chosen.filePath);
-      return { saved: true };
+      return chosen.filePath;
     } catch (error) {
       trailError("export.failed", error);
-      throw new Error("The usage log could not be saved. Try another folder.");
+      throw new Error("The logs could not be saved. Try another folder.");
     }
   }
 
@@ -72,11 +65,11 @@ export function installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, Br
   app.on("render-process-gone", (_event, _contents, details) => trail("renderer.gone", { reason: details?.reason, exitCode: details?.exitCode }));
   app.on("child-process-gone", (_event, details) => trail("child.gone", { type: details?.type, reason: details?.reason, exitCode: details?.exitCode, service: details?.serviceName }));
 
-  return { exportUsageLog };
+  return { saveLogs };
 }
 
 async function writePrivate(file, text) {
   if (process.platform === "win32") { await fs.promises.writeFile(file, text, { mode: 0o600 }); return; }
   const handle = await fs.promises.open(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW, 0o600);
-  try { await handle.writeFile(text, "utf8"); } finally { await handle.close(); }
+  try { await handle.chmod(0o600); await handle.writeFile(text, "utf8"); } finally { await handle.close(); }
 }
