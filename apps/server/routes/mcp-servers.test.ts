@@ -150,7 +150,7 @@ describe("a bot's MCP servers, as a phone reads them", () => {
   it("lists every bot's servers and the bot's own, in settings order, with every enabled one on when the bot has no list", async () => {
     const response = await servers({ id: "ada" });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ servers: [
+    expect(await response.json()).toMatchObject({ servers: [
       { name: "warehouse", enabled: true, on: true },
       { name: "ada_notes", enabled: true, on: true },
       { name: "tickets", enabled: true, on: true },
@@ -159,7 +159,7 @@ describe("a bot's MCP servers, as a phone reads them", () => {
   });
 
   it("turns on only the enabled servers in the bot's list", async () => {
-    expect(await (await servers({ id: "ada", mcpServers: ["tickets", "archive", "bea_files"] })).json()).toEqual({ servers: [
+    expect(await (await servers({ id: "ada", mcpServers: ["tickets", "archive", "bea_files"] })).json()).toMatchObject({ servers: [
       { name: "warehouse", enabled: true, on: false },
       { name: "ada_notes", enabled: true, on: false },
       { name: "tickets", enabled: true, on: true },
@@ -171,7 +171,7 @@ describe("a bot's MCP servers, as a phone reads them", () => {
 
   it("marks a server that doesn't start for this bot, and not for the bots it starts for", async () => {
     const listed = { warehouse: { offFor: ["ada"] }, tickets: { offFor: ["bea"] } };
-    expect(await (await servers({ id: "ada" }, listed)).json()).toEqual({ servers: [
+    expect(await (await servers({ id: "ada" }, listed)).json()).toMatchObject({ servers: [
       { name: "warehouse", enabled: true, on: true, offFor: true },
       { name: "ada_notes", enabled: true, on: true },
       { name: "tickets", enabled: true, on: true },

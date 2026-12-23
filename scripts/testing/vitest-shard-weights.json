@@ -260,7 +260,6 @@
     "apps/server/chief-level-every-hop.e2e.test.ts": 8,
     "apps/server/child-threads.e2e.test.ts": 35,
     "apps/server/claude-account-api.test.ts": 10,
-    "apps/server/claude-code-switches.e2e.test.ts": 29,
     "apps/server/claude-haiku.e2e.test.ts": 3,
     "apps/server/claude-turn-failures.e2e.test.ts": 20,
     "apps/server/cli-service-trust.e2e.test.ts": 5,

@@ -13,7 +13,7 @@ import { mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { codexConfigMcp, codexConfigRunsServer, mountedMcpServerName } from "./codex-mcp-names.ts";
+import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { botBox } from "../bot-box/box.ts"; import { secretRunEnv, shellCommandFolders, takoCliEnv } from "../secret-run-command.ts";
@@ -580,11 +580,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
         // "invalid configuration" that kills the turn, so such a server mounts under its own name.
         const codexConfig = codexConfigMcp(env), declaredInCodexConfig = codexConfig.names;
-        const codexEntries = (turn.codexMcpEntries ?? []).filter((entry) => declaredInCodexConfig.has(entry.theirName));
-        const startedByCodex = new Set(codexEntries.flatMap((entry) => (entry.on && entry.standsFor ? [entry.standsFor] : [])));
-        const offInCodex = turn.toolScope === undefined ? codexEntries.filter((entry) => !entry.on).map((entry) => entry.theirName) : declaredInCodexConfig;
-        for (const name of offInCodex) appServerArgs.push("-c", `mcp_servers.${name}.enabled=false`);
-        for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => turn.toolScope !== undefined || !(startedByCodex.has(name) || codexConfigRunsServer(codexConfig, name, server)))) {
+        const { off, startedByCodex } = codexConfigChoices(codexConfig, turn);
+        for (const name of off) appServerArgs.push("-c", `mcp_servers.${name}.enabled=false`);
+        for (const [name, server] of Object.entries(turn.integrations?.custom ?? {}).filter(([name, server]) => !startedByCodex(name, server))) {
           const mountName = mountedMcpServerName(name, declaredInCodexConfig);
           if (mountName !== name) noteRenamedMcpServer(name, mountName);
           mountSelected(name, mountName, server, "prompt");

@@ -106,7 +106,7 @@ function readServers(added: Readonly<Record<string, unknown>>, machine: SetupMac
     const parsed = parseStoredMcpServer(name, raw);
     return parsed.ok ? [[identity(parsed.server), name] as const] : [];
   }));
-  const servers: OwnMcpServers["servers"] = {};
+  const servers: Record<string, OwnMcpServer> = {};
   const entries: OwnMcpEntry[] = [];
   for (const tool of tools) {
     for (const [theirName, stored] of Object.entries(toolEntries(machine, tool) ?? {})) {

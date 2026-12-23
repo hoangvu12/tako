@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import type { McpServerSpec } from "../contracts.ts";
+import type { McpServerSpec, SendTurnInput } from "../contracts.ts";
 import { parseToml } from "../toml-lite.ts";
 
 const HEADER = /^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([A-Za-z0-9_-]+))[ \t]*[.\]]/gm;
@@ -68,6 +68,17 @@ export function codexConfigRunsServer(config: CodexConfigMcp, name: string, serv
   }
   const args = Array.isArray(table.args) ? table.args.map(String) : [];
   return table.command === server.command && isDeepStrictEqual(args, server.args) && isDeepStrictEqual(texts(table.env), server.env);
+}
+
+/** What a turn does with config.toml's servers: `off` are switched off for it, and those Codex starts itself aren't mounted
+ * again. A turn with a tool selection switches them all off and mounts its own. */
+export function codexConfigChoices(config: CodexConfigMcp, turn: Pick<SendTurnInput, "toolScope" | "codexMcpEntries">): { off: Iterable<string>; startedByCodex(name: string, server: McpServerSpec): boolean } {
+  if (turn.toolScope !== undefined) return { off: config.names, startedByCodex: () => false };
+  const entries = (turn.codexMcpEntries ?? []).filter((entry) => config.names.has(entry.theirName));
+  return {
+    off: entries.filter((entry) => !entry.on).map((entry) => entry.theirName),
+    startedByCodex: (name, server) => entries.some((entry) => entry.on && entry.standsFor === name) || codexConfigRunsServer(config, name, server),
+  };
 }
 
 export function mountedMcpServerName(name: string, taken: ReadonlySet<string>): string {

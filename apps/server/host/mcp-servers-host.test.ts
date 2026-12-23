@@ -186,7 +186,7 @@ it("counts a URL server as up when it answers, even to refuse its keys, and as d
     const missing = await listen((_req, res) => { res.writeHead(404).end(); });
     const closed = await listen(() => {});
     await new Promise<void>((resolve) => servers.pop()!.close(() => resolve()));
-    expect(await urlServerAnswers({ type: "http", url: refusing, headers: { authorization: "Bearer wrong" } })).toEqual({ ok: true });
+    expect(await urlServerAnswers({ type: "http", url: refusing, headers: { authorization: "Bearer wrong" } })).toEqual({ ok: true, refused: true });
     expect(await urlServerAnswers({ type: "http", url: silent, headers: {} }, 300)).toEqual({ ok: false, error: "The server did not answer in time." });
     expect(await urlServerAnswers({ type: "http", url: closed, headers: {} })).toEqual({ ok: false, error: "Could not reach this address. Check the URL and your network." });
     expect(await urlServerAnswers({ type: "http", url: missing, headers: {} })).toEqual({ ok: false, error: "The server answered HTTP 404. Check the address and headers." });
