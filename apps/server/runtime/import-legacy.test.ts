@@ -17,8 +17,8 @@ const legacy = [
     status: "running", result: "", reported: false, executions: 1, startedAt: T0 + 2, approvalGranted: true, kind: "work", restarts: 0 },
   { id: "c-done", rootId: "gen-1", parentId: "gen-1", threadId: "tester-work", botId: "tester", key: "tester", text: "Test it", createdAt: T0 + 3,
     status: "completed", result: "All green", reported: true, executions: 1, lastProgressAt: T0 + 9, approvalGranted: false, kind: "work", restarts: 0 },
-  { id: "c-queued", rootId: "gen-1", parentId: "gen-1", groupId: "g1", threadId: "room-1", botId: "writer", key: "writer", text: "Write it", createdAt: T0 + 4,
-    status: "queued", result: "", reported: false, executions: 0, approvalGranted: false, kind: "work", requestBatchKey: "b1", restarts: 0 },
+  { id: "c-queued", rootId: "gen-1", parentId: "gen-1", threadId: "writer-w", botId: "writer", key: "writer", text: "Write it", createdAt: T0 + 4,
+    status: "queued", result: "", reported: false, executions: 0, approvalGranted: false, kind: "work", restarts: 0 },
 ];
 
 const idleRunner: TurnRunner = {
@@ -42,7 +42,7 @@ describe("importLegacyHandoffs", () => {
       requester: { kind: "bot_turn", botId: "chief", threadId: "chief-chat" }, assignee: { destination: { kind: "work_thread" } } });
     expect(store.get("c-done")).toMatchObject({ status: "completed", outcome: "done", result: "All green" });
     expect(store.get("c-done")!.reportedAt).toBeDefined();
-    expect(store.get("c-queued")).toMatchObject({ status: "queued", batchKey: "b1", assignee: { destination: { kind: "room_thread", groupId: "g1" } } });
+    expect(store.get("c-queued")).toMatchObject({ status: "queued", assignee: { destination: { kind: "work_thread", threadId: "writer-w" } } });
     expect(store.events("c-run").map((e) => e.kind)).toEqual(["enqueued", "started"]);
     expect(importLegacyHandoffs(store, file, T0 + 200)).toBe(0);
     const runtime = new Runtime(store, idleRunner, { clock: { now: () => T0 + 300, monotonic: () => 0 } });

@@ -16,12 +16,8 @@ describe("chat text follows the writer's direction", () => {
     expectDirAuto("BubbleEditor.tsx", "value={draft}");
     expectDirAuto("AskCard.tsx", "value={value}");
     expectDirAuto("ChatFindBar.tsx", "value={query}");
-    expectDirAuto("RoomBulletin.tsx", "value={bulletin.draft}");
-    expectDirAuto("RoomBulletin.tsx", "group.bulletin.split");
-    expectDirAuto("room-panel/RoomModals.tsx", "value={draft}");
     expectDirAuto("SearchResults.tsx", "line-clamp-2");
 
-    const pins = [source("ChatPinnedBanner.tsx"), source("GroupView.tsx")].map((text) => text.includes('dir="auto" className="truncate text-[13px] text-ink-secondary"'));
-    expect(pins).toEqual([true, true]);
+    expect(source("ChatPinnedBanner.tsx")).toContain('dir="auto" className="truncate text-[13px] text-ink-secondary"');
   });
 });

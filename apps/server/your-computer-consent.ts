@@ -75,14 +75,12 @@ export function askToUseYourComputer(
   const { key, params } = yourComputerQuestion(call);
   const title = yourComputerText(key, params);
   const name = bot?.name ?? "The bot";
-  const room = store.groupByThread(owner.threadId);
   const requestId = newId();
   return new Promise<void>((resolve, reject) => {
     // The card exists before the entry, so an answer or a cancellation can always settle it.
     const message = store.appendMessage(owner.threadId, {
       role: "bot",
       kind: "options",
-      ...(room && bot ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {}),
       card: {
         title,
         subtitle: yourComputerText("approval.yourComputer.detail", { name }),
@@ -101,7 +99,7 @@ export function askToUseYourComputer(
       const task = store.projectBotForTask(bot.id, owner.threadId);
       if (task?.busy) store.setTaskActivity(bot.id, owner.threadId, "waiting-on-you");
       bus.notify?.(buildNotification("approval", bot, owner.threadId, title, {
-        avatarUrl: bot.avatarUrl, ...(room && !room.dm ? { group: { id: room.id, name: room.name } } : {}),
+        avatarUrl: bot.avatarUrl,
       }));
     }
   });

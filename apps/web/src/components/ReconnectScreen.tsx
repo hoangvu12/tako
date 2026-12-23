@@ -56,7 +56,7 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
           {view.neverConnected && <button type="button" data-reconnect-remove className="ui-button"
             onClick={() => { void bridge.remove().catch(() => {}); }}>{t("reconnect.remove")}</button>}
         </div>}
-        {frame && (frame.bots.length > 0 || frame.groups.length > 0) && <section data-reconnect-frame aria-label={t("reconnect.lastSeen", { time: seen ?? "" })} className="mt-6 flex w-full flex-col gap-3">
+        {frame && frame.bots.length > 0 && <section data-reconnect-frame aria-label={t("reconnect.lastSeen", { time: seen ?? "" })} className="mt-6 flex w-full flex-col gap-3">
           <p className="text-[12px] text-ink-secondary">{t("reconnect.lastSeen", { time: seen ?? "" })}</p>
           <ul className="flex flex-col gap-3" aria-readonly="true">
             {frame.bots.map((bot) => <li key={bot.id} data-reconnect-bot className="flex flex-col gap-1">
@@ -65,12 +65,6 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
                 {bot.chats.map((chat) => <li key={chat.id} className="truncate text-[13px] text-ink-secondary">{chat.title || t("task.untitledConversation")}</li>)}
               </ul>}
             </li>)}
-            {frame.groups.length > 0 && <li data-reconnect-groups className="flex flex-col gap-1">
-              <span className="text-[13px] font-medium text-ink">{t("reconnect.groups")}</span>
-              <ul className="flex flex-col gap-0.5 pl-3">
-                {frame.groups.map((group) => <li key={group.id} className="truncate text-[13px] text-ink-secondary">{group.name}</li>)}
-              </ul>
-            </li>}
           </ul>
         </section>}
         {view && view.places.length > 0 && <section data-reconnect-places className="mt-6 flex w-full flex-col gap-2">

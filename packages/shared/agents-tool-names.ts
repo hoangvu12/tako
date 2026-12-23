@@ -21,7 +21,6 @@ export const AGENTS_ACTION_TOOLS: Readonly<Record<string, AgentsActionTool>> = {
   trigger_info: { members: ["list_triggers"], member: () => "list_triggers" },
   trigger: { members: ["create_trigger", "manage_trigger"], member: (args) => args.action === "create" ? "create_trigger" : "manage_trigger" },
   delete_trigger: { members: ["manage_trigger"], member: () => "manage_trigger" },
-  manage_room: { members: ["manage_room", "create_room"], member: (args) => args.action === "create" ? "create_room" : "manage_room" },
   session_search: { members: ["session_search", "session_read"], member: (args) => given(args, "thread_id") || given(args, "message_id") ? "session_read" : "session_search" },
   show_widget: { members: ["show_widget", "update_widget"], member: (args) => given(args, "widget_id") ? "update_widget" : "show_widget" },
   show_html: { members: ["show_html", "update_html"], member: (args) => given(args, "app_id") ? "update_html" : "show_html" },
@@ -56,7 +55,6 @@ export const AGENTS_TOOL_ALIASES: Readonly<Record<string, AgentsAlias>> = {
       return as("trigger", { ...fields, ...args, action: args.action === "create" ? undefined : args.action });
     },
   },
-  create_room: { tools: ["manage_room"], resolve: (args) => as("manage_room", { ...args, action: "create" }) },
   session_read: { tools: ["session_search"], resolve: (args) => as("session_search", required(required(args, "thread_id"), "message_id")) },
   update_widget: { tools: ["show_widget"], resolve: (args) => as("show_widget", required(args, "widget_id")) },
   update_html: { tools: ["show_html"], resolve: (args) => as("show_html", required(args, "app_id")) },

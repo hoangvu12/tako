@@ -84,13 +84,13 @@ describe("sidebar search disclosure (MOCA-293)", () => {
     expect(scout("", false)[0]).toBe(false);
   });
 
-  it("restores a selected room's explicit closed choice after search remounts it", () => {
-    const room = row("group:engineering", true);
-    expect(room("", false)[0]).toBe(true);
-    room("", false)[1](false);
+  it("restores a selected bot's explicit closed choice after search remounts it", () => {
+    const scout = row("bot:scout", true);
+    expect(scout("", false)[0]).toBe(true);
+    scout("", false)[1](false);
     runtime.slots = [];
     runtime.deps = [];
-    expect(row("group:engineering", true)("", false)[0]).toBe(false);
+    expect(row("bot:scout", true)("", false)[0]).toBe(false);
   });
 
   it("matches thread titles and folders, not routine runs", () => {

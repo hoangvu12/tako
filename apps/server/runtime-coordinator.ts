@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, LiveHandoffEdge, RoomAddress } from "./coordinator.ts";
+import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import { composeEnded, composeEnvelope, composeOpen, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
@@ -14,7 +14,7 @@ import { awaited, childrenSince, isTerminal, path } from "./runtime/tree.ts";
 import type { Answerer, Assignment, EndResult, Origin, Owner, Reply, Requester, RunInput, RunResult, StatusView, TurnRunner } from "./runtime/types.ts";
 import { sameRequest } from "./same-request.ts";
 
-const WRONG_SPEAKER = "The handoff belongs to a different room speaker";
+const WRONG_CONVERSATION = "The handoff belongs to a different conversation";
 /** A stop with no other cause is the person's own. */
 const STOPPED_BY_USER = "Stopped by user";
 /** How long a person's stop holds against the same request coming back. */
@@ -29,16 +29,10 @@ const NEEDS_INPUT = /^needs input:/i;
 const PRUNE_AFTER_MS = 30 * 24 * 60 * 60_000;
 const PRUNE_EVERY_MS = 24 * 60 * 60_000;
 
-const address = (a: Assignment): RoomAddress => {
-  const { groupId, threadId } = a.assignee.destination;
-  return { threadId, botId: a.assignee.botId, ...(groupId !== undefined ? { groupId } : {}) };
-};
+const address = (a: Assignment): ConversationAddress => ({ threadId: a.assignee.destination.threadId, botId: a.assignee.botId });
 
-const sameSpeaker = (a: Assignment, source: RoomAddress): boolean =>
-  a.assignee.destination.groupId === source.groupId && a.assignee.destination.threadId === source.threadId && a.assignee.botId === source.botId;
-
-const kindOf = (groupId: string | undefined, parent: Assignment | undefined): HandoffView["kind"] =>
-  groupId !== undefined && parent?.assignee.destination.groupId === groupId ? "assignment" : "work";
+const sameConversation = (a: Assignment, source: ConversationAddress): boolean =>
+  a.assignee.destination.threadId === source.threadId && a.assignee.botId === source.botId;
 
 function legacyOrigin(origin: Origin): WorkOrigin | undefined {
   if (origin.kind !== "person") return { kind: "outside" };
@@ -47,7 +41,7 @@ function legacyOrigin(origin: Origin): WorkOrigin | undefined {
 
 const hostFirstTurn = (a: Assignment): boolean => !a.parentId && a.status === "running" && a.executions === 1;
 
-function runtimeOrigin(origin: WorkOrigin | undefined, source: RoomAddress): Origin {
+function runtimeOrigin(origin: WorkOrigin | undefined, source: ConversationAddress): Origin {
   return origin?.kind === "user"
     ? { kind: "person", source: "chat", ref: source.threadId, quote: origin.request }
     : { kind: "outside", source: "chat", ref: source.threadId };
@@ -67,13 +61,12 @@ export function needsInputQuestion(text: string): string | undefined {
   return question || undefined;
 }
 
-export function view(a: Assignment, parent?: Assignment): HandoffView {
-  const groupId = a.assignee.destination.groupId;
+export function view(a: Assignment): HandoffView {
   const status: HandoffView["status"] = hostFirstTurn(a) ? "source" : a.status === "needs_input" ? "waiting" : a.status;
   const node: HandoffView = {
     id: a.id, rootId: a.rootId, threadId: a.assignee.destination.threadId, botId: a.assignee.botId, key: a.assignee.botId,
     text: a.brief, createdAt: a.createdAt, status, result: a.result, reported: a.reportedAt !== undefined, executions: a.executions,
-    lastProgressAt: a.lastActivityAt, approvalGranted: a.approved ?? false, kind: kindOf(groupId, parent), restarts: a.restarts,
+    lastProgressAt: a.lastActivityAt, approvalGranted: a.approved ?? false, restarts: a.restarts,
     mode: a.mode, reply: a.reply, level: a.level,
   };
   if (a.outcome !== undefined) node.outcome = a.outcome;
@@ -87,8 +80,6 @@ export function view(a: Assignment, parent?: Assignment): HandoffView {
   if (a.continuation !== undefined) node.continuation = { ...a.continuation };
   if (a.goalRunId !== undefined) node.goalRunId = a.goalRunId;
   if (a.parentId !== undefined) node.parentId = a.parentId;
-  if (groupId !== undefined) node.groupId = groupId;
-  if (a.batchKey !== undefined) node.requestBatchKey = a.batchKey;
   if (a.startedAt !== undefined) node.startedAt = a.startedAt;
   const origin = legacyOrigin(a.origin);
   if (origin) node.origin = origin;
@@ -167,14 +158,14 @@ export class RuntimeCoordinator implements Coordinator {
   node(id: string): HandoffView | undefined {
     this.ready();
     const a = this.store.get(id);
-    return a && this.project(a);
+    return a && view(a);
   }
 
   answersTo(id: string): { botId: string; threadId: string } | undefined {
     this.ready();
     const a = this.store.get(id);
     const { botId, threadId } = a?.requester ?? {};
-    return a?.reply === "none" && a.assignee.destination.groupId === undefined && botId && threadId ? { botId, threadId } : undefined;
+    return a?.reply === "none" && botId && threadId ? { botId, threadId } : undefined;
   }
 
   has(id: string): boolean {
@@ -184,43 +175,39 @@ export class RuntimeCoordinator implements Coordinator {
 
   all(): HandoffView[] {
     this.ready();
-    const rows = this.store.all();
-    const byId = new Map(rows.map(row => [row.id, row]));
-    return rows.map(row => view(row, row.parentId ? byId.get(row.parentId) : undefined));
+    return this.store.all().map(view);
   }
 
   active(): HandoffView[] {
     this.ready();
-    return this.live().map(row => this.project(row));
+    return this.live().map(row => view(row));
   }
 
   children(id: string): HandoffView[] {
     this.ready();
-    const parent = this.store.get(id);
-    return this.store.children(id).map(child => view(child, parent));
+    return this.store.children(id).map(view);
   }
 
-  enqueue(source: RoomAddress, generation: string, parentId: string | undefined, target: RoomAddress, text: string,
+  enqueue(source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress, text: string,
     options: HandoffOptions = {}): HandoffView {
     this.ready();
-    const { approvalGranted = false, rework = false, requestBatchKey, thread } = options;
+    const { approvalGranted = false, rework = false, thread } = options;
     const mode = options.mode ?? "work";
     const parent = parentId ? this.store.get(parentId) : this.store.get(generation);
     if (!parent || parent.status !== "running") throw new Error(PARENT_NOT_ACTIVE);
-    if (!sameSpeaker(parent, source)) throw new Error(WRONG_SPEAKER);
+    if (!sameConversation(parent, source)) throw new Error(WRONG_CONVERSATION);
     const root = path(this.store, parent)[0]!;
     if (this.stoppedFor(root, target.botId)) throw new Error(STOPPED_AGAIN);
     const wanted: Reply = mode === "notify" ? "none" : options.reply ?? "resume";
     const reply: Reply = wanted === "none" ? "none" : root.reply === "poll" ? "poll" : wanted;
     const requester: Requester = { kind: "bot_turn", botId: parent.assignee.botId, threadId: parent.assignee.destination.threadId,
       chief: this.host.chiefOf(address(parent)), ...(parent.id === root.id && root.requester.runId !== undefined ? { runId: root.requester.runId } : {}) };
-    const level = this.host.levelOf(target, this.project(parent));
+    const level = this.host.levelOf(target, view(parent));
     const result = this.runtime.enqueue({
       parentId: parent.id,
       origin: parent.origin,
       requester,
-      assignee: { botId: target.botId, destination: { kind: target.groupId ? "room_thread" : thread === "standing" ? "standing_thread" : "work_thread",
-        threadId: target.threadId, ...(target.groupId ? { groupId: target.groupId } : {}) } },
+      assignee: { botId: target.botId, destination: { kind: thread === "standing" ? "standing_thread" : "work_thread", threadId: target.threadId } },
       mode, reply, brief: text, rework,
       ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}),
       ...(options.expecting ? { expecting: true } : {}),
@@ -228,10 +215,9 @@ export class RuntimeCoordinator implements Coordinator {
       levels: { own: level.level, ...(level.chief !== undefined ? { chief: level.chief } : {}) },
       ...(level.driverKind !== undefined ? { driverKind: level.driverKind } : {}),
       approved: approvalGranted,
-      ...(target.groupId && requestBatchKey ? { batchKey: requestBatchKey } : {}),
     });
     if (!result.ok) throw new Error(result.reason);
-    return view(result.assignment, parent);
+    return view(result.assignment);
   }
 
   takeReport(id: string): string | undefined {
@@ -239,9 +225,9 @@ export class RuntimeCoordinator implements Coordinator {
     const a = this.store.get(id);
     const parent = a?.parentId ? this.store.get(a.parentId) : undefined;
     if (!a || !parent || !isTerminal(a)) return undefined;
-    const parentView = this.project(parent);
+    const parentView = view(parent);
     this.runtime.delivered([id]);
-    return composeReport(this.readable(a, parent, parentView), this.host.names(view(a, parent), parentView));
+    return composeReport(this.readable(a, parentView), this.host.names(view(a), parentView));
   }
 
   status(id: string): StatusView | undefined {
@@ -299,7 +285,7 @@ export class RuntimeCoordinator implements Coordinator {
   poll(owner: Owner): { items: StatusView["inbox"]; assignments: HandoffView[] } {
     this.ready();
     const polled = this.runtime.poll(owner);
-    return { items: polled.items, assignments: polled.assignments.map(a => this.project(a)) };
+    return { items: polled.items, assignments: polled.assignments.map(a => view(a)) };
   }
 
   deliveredInTurn(ids: readonly string[]): void {
@@ -311,13 +297,13 @@ export class RuntimeCoordinator implements Coordinator {
     this.ready();
     const live = this.live();
     const mine = new Set(live.filter(a => a.assignee.destination.threadId === threadId).map(a => a.id));
-    return live.filter(a => a.parentId !== undefined && mine.has(a.parentId) && a.reply !== "none").map(a => this.project(a));
+    return live.filter(a => a.parentId !== undefined && mine.has(a.parentId) && a.reply !== "none").map(a => view(a));
   }
 
   beginTurn(req: BeginTurnRequest): HandoffView {
     this.ready();
     const existing = this.store.get(req.id);
-    if (existing) return this.project(existing);
+    if (existing) return view(existing);
     const { address, opener } = req;
     const row = this.runtime.begin({
       id: req.id,
@@ -325,14 +311,13 @@ export class RuntimeCoordinator implements Coordinator {
       requester: opener
         ? { ...opener.requester, botId: opener.requester.botId ?? address.botId, threadId: opener.requester.threadId ?? address.threadId, chief: this.host.chiefOf(address) }
         : { kind: "person", threadId: address.threadId, botId: address.botId, chief: this.host.chiefOf(address) },
-      assignee: { botId: address.botId, destination: { kind: address.groupId ? "room_thread" : "standing_thread", threadId: address.threadId,
-        ...(address.groupId ? { groupId: address.groupId } : {}) } },
+      assignee: { botId: address.botId, destination: { kind: "standing_thread", threadId: address.threadId } },
       brief: req.brief.slice(0, BRIEF_MAX),
       level: req.level,
       ...(opener?.requester.kind === "external_runtime" ? { reply: "poll" as const } : {}),
       ...(req.goalRunId ? { goalRunId: req.goalRunId } : {}),
     });
-    return this.project(row);
+    return view(row);
   }
 
   endTurn(id: string, result: HostTurnResult): void {
@@ -365,7 +350,7 @@ export class RuntimeCoordinator implements Coordinator {
 
   parkedFor(botId: string): HandoffView[] {
     this.ready();
-    return this.live().filter(n => n.status === "needs_input" && n.assignee.botId === botId).map(n => this.project(n));
+    return this.live().filter(n => n.status === "needs_input" && n.assignee.botId === botId).map(n => view(n));
   }
 
   answerRoot(id: string, text: string): boolean {
@@ -374,8 +359,8 @@ export class RuntimeCoordinator implements Coordinator {
 
   parkedDirect(threadId: string): HandoffView | undefined {
     this.ready();
-    const a = this.live().find(n => n.parentId === undefined && n.status === "needs_input" && this.direct(n, threadId));
-    return a && this.project(a);
+    const a = this.live().find(n => n.parentId === undefined && n.status === "needs_input" && n.assignee.destination.threadId === threadId);
+    return a && view(a);
   }
 
   prune(before: number): number {
@@ -383,27 +368,9 @@ export class RuntimeCoordinator implements Coordinator {
     return this.runtime.prune(before);
   }
 
-  sharedRequest(node: HandoffView): { id: string; botIds: string[] } {
-    this.ready();
-    const batch = node.groupId && node.requestBatchKey && node.parentId
-      ? this.store.children(node.parentId).filter(c => c.batchKey === node.requestBatchKey && c.assignee.destination.groupId === node.groupId &&
-        c.assignee.destination.threadId === node.threadId && c.brief === node.text)
-      : [];
-    if (batch.length === 0) return { id: node.id, botIds: [node.botId] };
-    return { id: batch[0]!.id, botIds: batch.map(c => c.assignee.botId) };
-  }
-
-  cancelRoom(groupId: string, threadId?: string, reason = "Stopped by user", status: "failed" | "cancelled" = "cancelled"): void {
-    this.ready();
-    for (const n of this.live()) {
-      if (n.assignee.destination.groupId !== groupId || (threadId && n.assignee.destination.threadId !== threadId)) continue;
-      this.runtime.cancel(n.id, reason, status === "failed" ? "failed" : "stopped");
-    }
-  }
-
   cancelDirect(threadId: string, reason = "Stopped by user"): void {
     this.ready();
-    for (const n of this.live()) if (this.direct(n, threadId)) this.runtime.cancel(n.id, reason, "stopped");
+    for (const n of this.live()) if (n.assignee.destination.threadId === threadId) this.runtime.cancel(n.id, reason, "stopped");
   }
 
   cancelAssignment(id: string, reason: string, byItsRequester: boolean): void {
@@ -425,7 +392,7 @@ export class RuntimeCoordinator implements Coordinator {
   stopFromTurn(threadId: string, turnId: string): HandoffView[] {
     this.ready();
     const stopped = this.rememberingStop(threadId, () => this.runtime.stopFromTurn({ threadId }, turnId, STOPPED_BY_USER));
-    return stopped.flatMap(id => this.store.get(id) ?? []).map(a => this.project(a));
+    return stopped.flatMap(id => this.store.get(id) ?? []).map(a => view(a));
   }
 
   private rememberingStop<T>(threadId: string, stop: () => T): T {
@@ -454,15 +421,15 @@ export class RuntimeCoordinator implements Coordinator {
 
   activeDirect(threadId: string): boolean {
     this.ready();
-    return this.live().some(n => this.direct(n, threadId));
+    return this.live().some(n => n.assignee.destination.threadId === threadId);
   }
 
   assignerOf(threadId: string): HandoffView | undefined {
     this.ready();
     for (const n of this.live()) {
-      if (!n.parentId || !this.direct(n, threadId)) continue;
+      if (!n.parentId || n.assignee.destination.threadId !== threadId) continue;
       const parent = this.store.get(n.parentId);
-      if (parent && !isTerminal(parent)) return this.project(parent);
+      if (parent && !isTerminal(parent)) return view(parent);
     }
     return undefined;
   }
@@ -473,7 +440,7 @@ export class RuntimeCoordinator implements Coordinator {
     for (const n of this.live()) {
       if (!n.parentId || n.reply === "none") continue;
       const parent = this.store.get(n.parentId);
-      if (parent && !isTerminal(parent) && this.direct(parent, threadId)) out.push(view(n, parent));
+      if (parent && !isTerminal(parent) && parent.assignee.destination.threadId === threadId) out.push(view(n));
     }
     return out;
   }
@@ -483,9 +450,9 @@ export class RuntimeCoordinator implements Coordinator {
     const threads = new Set<string>();
     for (const n of this.live()) {
       const parent = n.parentId && n.reply !== "none" ? this.store.get(n.parentId) : undefined;
-      if (parent && !isTerminal(parent) && parent.assignee.destination.groupId === undefined) threads.add(parent.assignee.destination.threadId);
+      if (parent && !isTerminal(parent)) threads.add(parent.assignee.destination.threadId);
       const root = view(n);
-      if (!root.parentId && !root.groupId && (root.status === "resume" || (root.status === "waiting" && root.question === undefined && !root.cards?.length))) {
+      if (!root.parentId && (root.status === "resume" || (root.status === "waiting" && root.question === undefined && !root.cards?.length))) {
         threads.add(root.threadId);
       }
     }
@@ -496,7 +463,7 @@ export class RuntimeCoordinator implements Coordinator {
     this.ready();
     return this.runtime.liveEdges().map(edge => ({
       sourceBotId: edge.sourceBotId, targetBotId: edge.targetBotId, state: edge.state === "queued" ? "queued" : "running",
-      threadId: edge.threadId, ...(edge.groupId !== undefined ? { groupId: edge.groupId } : {}),
+      threadId: edge.threadId,
     }));
   }
 
@@ -512,7 +479,7 @@ export class RuntimeCoordinator implements Coordinator {
     const a = this.store.get(id);
     if (!a) return undefined;
     const parent = a.parentId ? this.store.get(a.parentId) : undefined;
-    return envelopeNote(composeEnvelope(a, this.host.names(this.project(a), parent && this.project(parent)), parent));
+    return envelopeNote(composeEnvelope(a, this.host.names(view(a), parent && view(parent))));
   }
 
   tick(): void {
@@ -562,26 +529,20 @@ export class RuntimeCoordinator implements Coordinator {
   private runner(): TurnRunner {
     const host = this.host;
     return {
-      validate: (a, parent) => host.validate(view(a, parent), parent && this.project(parent)),
+      validate: (a, parent) => host.validate(view(a), parent && view(parent)),
       canStart: a => {
-        const node = this.project(a);
+        const node = view(a);
         return host.busy(node) ? host.holdReason?.(node) ?? false : true;
       },
       run: (a, input, signal) => this.run(a, input, signal),
-      park: (a, question, restored) => host.park(this.project(a), question, restored),
-      report: (a, parent) => host.report(view(a, parent), parent && this.project(parent)),
+      park: (a, question, restored) => host.park(view(a), question, restored),
+      report: (a, parent) => host.report(view(a), parent && view(parent)),
       changed: rows => {
-        const groups = new Set<string>();
-        const threads = new Set<string>();
-        for (const row of rows) {
-          const groupId = row.assignee.destination.groupId;
-          if (groupId) groups.add(groupId); else threads.add(row.assignee.destination.threadId);
-        }
-        host.changed(groups, threads);
+        host.changed(new Set(rows.map(row => row.assignee.destination.threadId)));
       },
-      names: (a, parent) => host.names(view(a, parent), parent && this.project(parent)),
-      outward: a => host.outward ? host.outward(this.project(a)) : [],
-      progress: a => host.progress ? host.progress(this.project(a)) : [],
+      names: (a, parent) => host.names(view(a), parent && view(parent)),
+      outward: a => host.outward ? host.outward(view(a)) : [],
+      progress: a => host.progress ? host.progress(view(a)) : [],
     };
   }
 
@@ -597,21 +558,21 @@ export class RuntimeCoordinator implements Coordinator {
 
   private async run(a: Assignment, input: RunInput, signal: AbortSignal): Promise<RunResult> {
     const first = input.turn === "first" || input.turn === "rerun" ? this.answeredElsewhere(a) : undefined;
-    if (first && input.turn === "first") this.host.joined?.(this.project(a), this.project(first));
+    if (first && input.turn === "first") this.host.joined?.(view(a), view(first));
     const answer = first ? await this.joinAnswer(a, first.id, signal) : undefined;
     if (answer) return answer;
     const parent = a.parentId ? this.store.get(a.parentId) : undefined;
-    const node = view(a, parent);
+    const node = view(a);
     const resumed = input.turn === "resume";
     const settled = input.settled ?? [];
     const asked = input.asked ?? [];
     const root = a.parentId === undefined;
     const body = resumed
-      ? composeResume(a, this.host.names(node, parent && this.project(parent)),
-        settled.map(child => composeEnded(child, this.host.names(view(child, a), node))),
-        asked.map(child => composeQuestion(this.readable(child, a, node), this.host.names(view(child, a), node))),
+      ? composeResume(a, this.host.names(node, parent && view(parent)),
+        settled.map(child => composeEnded(child, this.host.names(view(child), node))),
+        asked.map(child => composeQuestion(this.readable(child, node), this.host.names(view(child), node))),
         awaited(this.store.children(a.id)).filter(child => !isTerminal(child) && !asked.some(one => one.id === child.id))
-          .map(child => composeOpen(child, this.host.names(view(child, a), node))))
+          .map(child => composeOpen(child, this.host.names(view(child), node))))
       : root
         ? composeRootTurn(a, { turn: input.turn === "resume" ? "first" : input.turn, restartNote: "", ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.continuation ? { continuation: input.continuation } : {}) })
@@ -642,22 +603,22 @@ export class RuntimeCoordinator implements Coordinator {
   /** The same request to the same bot from another requester (same words, mode, approval level and finish line), asked
    * earlier and still being answered when this one was asked, whose answer this one's requester may read
    * (host.shareAnswer): two teammates asking the same thing at the same time get one answer. An answer from before this
-   * request was asked is never reused, as things may have changed since. Rooms keep their own turn order, and a request
-   * still to be answered in this one's conversation could only go on after it: neither is joined. */
+   * request was asked is never reused, as things may have changed since. A request
+   * still to be answered in this one's conversation could only go on after it, so it is not joined. */
   private answeredElsewhere(a: Assignment): Assignment | undefined {
     const share = this.host.shareAnswer;
-    if (!share || !a.parentId || a.mode === "notify" || a.rework || a.outputSchema || a.assignee.destination.groupId !== undefined) return undefined;
-    const mine = this.project(a);
+    if (!share || !a.parentId || a.mode === "notify" || a.rework || a.outputSchema) return undefined;
+    const mine = view(a);
     // In the order they were asked, each still open when this one was asked.
     const rows = this.store.all({ openSince: a.createdAt });
     const at = rows.findIndex(o => o.id === a.id);
     return rows.slice(0, Math.max(at, 0))
       .filter(o => o.parentId !== undefined && o.parentId !== a.parentId && !o.rework && o.mode === a.mode
         && o.level === a.level && o.doneWhen === a.doneWhen
-        && o.assignee.botId === a.assignee.botId && o.assignee.destination.groupId === undefined
+        && o.assignee.botId === a.assignee.botId
         && (o.status === "completed" || (!isTerminal(o) && o.assignee.destination.threadId !== a.assignee.destination.threadId))
         && sameRequest(o.brief, a.brief))
-      .find(o => share(this.project(o), mine));
+      .find(o => share(view(o), mine));
   }
 
   private async joinAnswer(a: Assignment, firstId: string, signal: AbortSignal): Promise<RunResult | undefined> {
@@ -677,19 +638,12 @@ export class RuntimeCoordinator implements Coordinator {
     return this.live().find(n => n.status === "needs_input" && n.assignee.destination.threadId === threadId);
   }
 
-  private direct(a: Assignment, threadId: string): boolean {
-    return a.assignee.destination.groupId === undefined && a.assignee.destination.threadId === threadId;
-  }
-
   /** A route or membership that no longer admits the child withholds its words; only the reason travels. */
-  private readable(child: Assignment, parent: Assignment, parentView: HandoffView): Assignment {
-    const problem = this.host.validate(view(child, parent), parentView);
+  private readable(child: Assignment, parentView: HandoffView): Assignment {
+    const problem = this.host.validate(view(child), parentView);
     if (!problem) return child;
     const { question: _question, output: _output, ...rest } = child;
     return { ...rest, result: `${child.question === undefined ? "Result" : "Question"} withheld: ${problem}` };
   }
 
-  private project(a: Assignment): HandoffView {
-    return view(a, a.parentId ? this.store.get(a.parentId) : undefined);
-  }
 }

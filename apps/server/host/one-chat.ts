@@ -14,7 +14,7 @@ export interface OneChatDeps {
 }
 
 export const isWorkThread = (task: Pick<TaskRecord, "openedBy" | "routineRunId" | "background">): boolean =>
-  task.openedBy?.kind === "work" && !task.openedBy.roomLane && !apartThread(task);
+  task.openedBy?.kind === "work" && !apartThread(task);
 
 /** A page of a chat is its last rows in storage order: the visible path keeps its order, other branches fall in by time. */
 export function storageOrder(rows: readonly Message[], leaf: string | null): Message[] {

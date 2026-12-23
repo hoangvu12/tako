@@ -40,7 +40,7 @@ function harness(waits: Rec[], options: { jobRead?: () => unknown; delayMs?: num
   });
   const request = vi.fn(async (path: string, init: RequestInit = {}) => {
     requests.push({ path, method: init.method ?? "GET", ...(init.body ? { body: JSON.parse(String(init.body)) } : {}) });
-    if (path === "/api/bots?messages=0") return { bots: [{ id: "lead", name: "Room Lead", threadId: "t0", tasks: [{ threadId: "t0" }, { threadId: "t1" }] }], groups: [] };
+    if (path === "/api/bots?messages=0") return { bots: [{ id: "lead", name: "Room Lead", threadId: "t0", tasks: [{ threadId: "t0" }, { threadId: "t1" }] }] };
     if (/^\/api\/threads\/t[01]\/job/.test(path)) return options.jobRead ? options.jobRead() : job("idle", "v0", { now: 1_000 });
     if (path.endsWith("/interrupt")) return { ok: true };
     throw new Error(`unexpected path ${path}`);
@@ -61,9 +61,9 @@ describe("run", () => {
     const { code, result, progress } = await h.run(["run", "Room Lead", "Rehearse the launch\nof example.com", "--json"]);
     expect(code).toBe(0);
     expect(h.calls.map((call) => call.name)).toEqual(["create_task", "send_bot_message", "wait_for_conversation"]);
-    expect(h.calls[0]!.args).toEqual({ target_type: "bot", target_id: "lead", title: "Rehearse the launch" });
+    expect(h.calls[0]!.args).toEqual({ bot_id: "lead", title: "Rehearse the launch" });
     expect(h.calls[1]!.args).toEqual({ bot_id: "lead", task_id: "t1", text: "Rehearse the launch\nof example.com", send_id: expect.stringMatching(/^cli-[\w-]{16}$/) });
-    expect(h.calls[2]!.args).toEqual({ target_type: "bot", target_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job", since_ms: 1_000 });
+    expect(h.calls[2]!.args).toEqual({ bot_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job", since_ms: 1_000 });
     expect(h.requests.map((request) => request.path)).toEqual(["/api/bots?messages=0", "/api/threads/t1/job?"]);
     expect(result).toMatchObject({ ok: true, exitCode: 0, threadId: "t1", since: 1_000, state: "completed",
       reply: { text: expect.stringContaining("Report:"), files: ["report.md", "shots/1.png"] } });
@@ -72,7 +72,6 @@ describe("run", () => {
   });
 
   it("fails (1) when no turn ran for the message, where wait on an idle conversation is done", async () => {
-    // a room set to answer mentions, sent a message that names nobody
     const nobody = () => harness([waited("settled", "idle", job("idle", "v1", { reason: "Nothing is running in this conversation" }))]);
     const ran = await nobody().run(["run", "Room Lead", "Hello, anyone?", "--json"]);
     expect(ran.code).toBe(1);
@@ -136,9 +135,9 @@ describe("wait", () => {
     const { code } = await h.run(["wait", "--bot", "lead", "--task", "t1", "--timeout", "10m", "--json"]);
     expect(code).toBe(0);
     expect(h.calls.map((call) => call.args)).toEqual([
-      { target_type: "bot", target_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job" },
-      { target_type: "bot", target_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job", since_ms: 1_000, after_version: "v1" },
-      { target_type: "bot", target_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job", since_ms: 1_000, after_version: "v2" },
+      { bot_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job" },
+      { bot_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job", since_ms: 1_000, after_version: "v1" },
+      { bot_id: "lead", task_id: "t1", timeout_seconds: 120, scope: "job", since_ms: 1_000, after_version: "v2" },
     ]);
   });
 
@@ -146,7 +145,7 @@ describe("wait", () => {
     const needs = waited("needs-user", "needs-input", job("needs-input", "v1", { nodes: [
       { id: "root", botId: "lead", threadId: "t1", status: "waiting" },
       { id: "a1", botId: "priya", botName: "Priya", threadId: "p1", status: "needs_input" },
-      { id: "a2", botId: "marcus", botName: "Marcus", threadId: "m1", groupId: "g1", status: "running" },
+      { id: "a2", botId: "marcus", botName: "Marcus", threadId: "m1", status: "running" },
       { id: "a3", botId: "kenji", botName: "Kenji", threadId: "k1", status: "completed" },
     ], needsInput: [{ botName: "Priya", question: "Which tier?" }] }));
     expect((await harness([needs]).run(["wait", "--bot", "lead", "--json"])).code).toBe(3);
@@ -164,12 +163,12 @@ describe("wait", () => {
     const stopped = harness([needs], { jobRead: () => job("needs-input", "v1", { nodes: left }) });
     const { code, result } = await stopped.run(["wait", "--bot", "lead", "--on-input", "stop", "--json"]);
     expect(code).toBe(3);
-    expect(stopped.calls.at(-1)).toEqual({ name: "interrupt_conversation", args: { target_type: "bot", target_id: "lead", task_id: "t1" } });
+    expect(stopped.calls.at(-1)).toEqual({ name: "interrupt_conversation", args: { bot_id: "lead", task_id: "t1" } });
     expect(stopped.requests.filter((request) => request.path.startsWith("/api/threads/t1/job")).map((request) => request.path))
       .toEqual(["/api/threads/t1/job?", "/api/threads/t1/job?since=1000"]);
     expect(stopped.requests.filter((request) => request.method === "POST")).toEqual([
       { path: "/api/bots/priya/interrupt", method: "POST", body: { threadId: "p1" } },
-      { path: "/api/groups/g1/interrupt", method: "POST", body: { threadId: "m1" } },
+      { path: "/api/bots/marcus/interrupt", method: "POST", body: { threadId: "m1" } },
       { path: "/api/bots/kenji/interrupt", method: "POST", body: { threadId: "k2" } },
     ]);
     expect(result.stopped.map((node: Rec) => node.botName)).toEqual(["Priya", "Marcus", "Kenji"]);

@@ -95,7 +95,7 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     base = `http://127.0.0.1:${port}`;
     output = "";
     // Started as the desktop app starts its own server, so this computer really is on offer and must still be withheld.
-    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/group-local-vm-hooks.mjs")).href,
+    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
         DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",

@@ -55,9 +55,8 @@ function due(ready: Ready, action: PhoneAction): boolean {
 }
 
 /** The saved list on screen holds the chat a tap opens, on this place. */
-function savedListHas(state: Pick<AppState, "bots" | "groups">, action: PhoneAction, here: boolean): boolean {
-  const { botId, groupId } = action.target;
-  return here && (botId ? state.bots.some((bot) => bot.id === botId) : Boolean(groupId) && state.groups.some((group) => group.id === groupId));
+function savedListHas(state: Pick<AppState, "bots">, action: PhoneAction, here: boolean): boolean {
+  return here && state.bots.some((bot) => bot.id === action.target.botId);
 }
 
 /** Approve, Deny, Reply and Answer from a notification or a Live Activity: the app opens on the exact chat and does what
@@ -109,7 +108,7 @@ export function usePhoneActions(platform: MobilePlatform, state: AppState, dispa
   const prime = useCallback(() => {
     if (!firstRead || !loaded) return;
     const tapped = [...queue.current].reverse().find(({ action }) => here(action))?.action.target;
-    const id = tapped?.botId ?? tapped?.groupId;
+    const id = tapped?.botId;
     if (id) rememberConversation(id);
   }, [firstRead, here, loaded]);
   const primeRef = useRef(prime);

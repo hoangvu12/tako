@@ -60,8 +60,8 @@ export const TRIAL_MS = 24 * 3_600_000;
  *  input was missing), nobody answered its question, it never started (missed, held), or the person's own AI account
  *  turned it away (a usage limit, a sign-in) */
 const TASK_REASONS: ReadonlySet<UsageReason> = new Set(["bot_failed", "unanswered", "missed", "held", "rate_limit", "quota", "auth"]);
-const MISSING_TARGET: ReadonlySet<string> = new Set(["The assigned bot no longer exists", "The assigned room or coordinator no longer exists"]);
-/** a failed routine run the version on trial does not own (taskFailure's reasons, or its bot or room was deleted) */
+const MISSING_TARGET: ReadonlySet<string> = new Set(["The assigned bot no longer exists"]);
+/** a failed routine run the version on trial does not own (taskFailure's reasons, or its bot was deleted) */
 export function taskFailure(run: RunFailure): boolean {
   if (run.status === "completed") return false;
   if (run.error && MISSING_TARGET.has(run.error)) return true;

@@ -5,7 +5,7 @@ import { chiefTaken } from "../../packages/shared/bot-owner.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
 import { MAX_TEAM_BACKUP_BYTES, parseTeamBackup, type BackupTask, type TeamBackup } from "../../packages/shared/team-backup.ts";
 import { helperModelAllowed, type BotVisibility } from "../../packages/shared/wire.ts";
-import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "./store.ts";
+import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import type { Routine, RoutineManager } from "./routines.ts";
 import { adoptLibrary, libraryRows } from "./cloud-send-memory.ts";
 import { botScope, dayOf } from "./memory-library.ts";
@@ -56,8 +56,8 @@ function messageText(message: Message): string {
 /** `shown`: on a Team Cloud someone else's private chat is never in the exporting person's backup. */
 export function createTeamBackup(store: Store, routines: Routine[], name: string, shown: (threadId: string) => boolean = () => true): TeamBackup {
   const warnings: string[] = [];
-  const history = (record: BotRecord | GroupRecord): BackupTask[] => {
-    const tasks = record.tasks?.length ? record.tasks : [{ threadId: record.threadId, title: "Conversation", createdAt: record.createdAt }];
+  const history = (record: BotRecord): BackupTask[] => {
+    const tasks: Array<Pick<TaskRecord, "threadId" | "title" | "createdAt"> & Partial<TaskRecord>> = record.tasks?.length ? record.tasks : [{ threadId: record.threadId, title: "Conversation", createdAt: record.createdAt }];
     return tasks.filter((task) => shown(task.threadId)).map((task) => ({
       key: task.threadId, title: task.title, createdAt: task.createdAt,
       titleFromFirstMessage: "titleFromFirstMessage" in task && task.titleFromFirstMessage || undefined,
@@ -70,14 +70,11 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
         ? { botId: task.closedBy.botId, name: task.closedBy.name, at: task.closedBy.at }
         : undefined,
       pinned: task.pinned === true ? true : undefined,
-      turnTimeoutMinutes: "turnTimeoutMinutes" in task && typeof task.turnTimeoutMinutes === "number"
-        ? task.turnTimeoutMinutes
-        : undefined,
       activeLeafId: store.activeLeaf(task.threadId),
       messages: store.messagesFor(task.threadId).map((message) => ({
         id: message.id, role: message.role, text: messageText(message), at: message.at,
         parentId: message.parentId ?? null, replyToId: message.replyToId,
-        from: message.from, peerPost: message.peerPost, ...(message.serverCard ? { serverCard: true as const } : {}),
+        from: message.from, ...(message.serverCard ? { serverCard: true as const } : {}),
       })),
     }));
   };
@@ -85,24 +82,6 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
   const histories = new Map(store.bots.map((bot) => [bot.id, history(bot)]));
   const exported = store.bots.filter((bot) => histories.get(bot.id)!.length > 0);
   const botIds = new Set(exported.map((bot) => bot.id));
-  const groups = store.groups.map((group) => {
-    const memberIds = group.memberIds.filter((id) => botIds.has(id));
-    if (group.memberIds.some((id) => !store.bot(id))) warnings.push(`Room “${group.name}” contains deleted bots. Its conversation is included with the remaining members.`);
-    return {
-      key: group.id, name: group.name, section: group.section, dm: Boolean(group.dm) && memberIds.length === 2,
-      bulletin: group.bulletin, memberIds,
-      defaultResponder: group.defaultResponder.kind === "member" && !memberIds.includes(group.defaultResponder.botId)
-        ? { kind: "mentions" as const }
-        : group.defaultResponder.kind === "auto" && group.defaultResponder.fallbackBotId && !memberIds.includes(group.defaultResponder.fallbackBotId)
-          ? { kind: "auto" as const } : group.defaultResponder,
-      activeTask: group.threadId,
-      tasks: history(group).map((task, index) =>
-        group.dm && index === 0 && typeof group.turnTimeoutMinutes === "number"
-          ? { ...task, turnTimeoutMinutes: group.turnTimeoutMinutes }
-          : task,
-      ),
-    };
-  });
   const validRoutines = routines.filter((routine) => {
     const valid = botIds.has(routine.botId);
     if (!valid) warnings.push(`Routine “${routine.name}” is not included because its bot was deleted.`);
@@ -126,7 +105,6 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
       // Someone else's private chat selected: the backup opens on the first conversation it carries instead.
       ...((tasks) => ({ activeTask: tasks.some((task) => task.key === bot.threadId) ? bot.threadId : tasks[0]?.key ?? bot.threadId, tasks }))(histories.get(bot.id)!),
     })),
-    groups,
     routines: validRoutines.map((routine) => ({
       name: routine.name, prompt: routine.prompt, target: routine.target, botId: routine.botId,
       runOn: routine.runOn, schedule: routine.schedule,
@@ -144,16 +122,13 @@ export function createTeamBackup(store: Store, routines: Routine[], name: string
 export function importTeamBackup(store: Store, routines: RoutineManager, input: unknown, selection: ModelSelection, options: { visibility?: BotVisibility } = {}) {
   const backup = parseTeamBackup(input);
   const bots: BotRecord[] = [];
-  const groups: GroupRecord[] = [];
   const createdRoutines: Routine[] = [];
   const existingBotIds = new Set(store.bots.map((bot) => bot.id));
-  const existingGroupIds = new Set(store.groups.map((group) => group.id));
   const botIds = new Map<string, string>();
   const takenNames = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
-  const takenGroups = new Set(store.groups.map((group) => group.name.trim().toLowerCase()));
   const takenSections = new Set([
     ...store.sections.map((section) => section.toLowerCase()),
-    ...[...store.bots, ...store.groups].map((record) => record.section?.trim().toLowerCase() ?? ""),
+    ...store.bots.map((record) => record.section?.trim().toLowerCase() ?? ""),
   ]);
   const sections = new Map<string, string>();
   const sectionFor = (section?: string) => {
@@ -171,7 +146,6 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
       ...(message.from && botIds.has(message.from.botId)
         ? { from: { ...message.from, botId: botIds.get(message.from.botId)! } }
         : message.from ? { text: `${message.from.name}:\n${message.text}` } : {}),
-      peerPost: message.peerPost,
       ...(message.serverCard && message.role === "bot" ? { serverCard: true as const } : {}),
     }));
     store.importTranscript(threadId, messages, task.activeLeafId ? ids.get(task.activeLeafId)! : null);
@@ -218,44 +192,13 @@ export function importTeamBackup(store: Store, routines: RoutineManager, input: 
       store.patchBot(bot.id, { tasks, threadId: tasks[source.tasks.findIndex((task) => task.key === source.activeTask)].threadId });
       source.tasks.forEach((task, i) => restore(task, tasks[i].threadId));
     }
-    for (const source of backup.groups) {
-      const memberIds = source.memberIds.map((id) => botIds.get(id)!);
-      if (!source.dm) for (const id of memberIds) store.patchBot(id, { teamBot: true });
-      const group = store.createGroup(takeImportName(source.name, takenGroups), memberIds, source.dm, sectionFor(source.section));
-      groups.push(group);
-      store.patchGroup(group.id, {
-        bulletin: source.bulletin,
-        setupCompletedAt: Date.now(),
-        ...(source.dm && source.tasks[0]?.turnTimeoutMinutes != null
-          ? { turnTimeoutMinutes: source.tasks[0].turnTimeoutMinutes }
-          : {}) });
-      const threads = source.tasks.map((task, i) => {
-        if (i === 0) {
-          if (!source.dm) store.patchGroupTask(group.id, group.threadId, { title: task.title });
-          return group.threadId;
-        }
-        return store.createGroupTask(group.id, task.title, false)!.threadId;
-      });
-      source.tasks.forEach((task, i) => restore(task, threads[i]));
-      if (!source.dm) {
-        group.tasks = source.tasks.map((task, i) => ({
-          threadId: threads[i], title: task.title, createdAt: task.createdAt,
-          updatedAt: task.messages.reduce((max, message) => Math.max(max, message.at), task.createdAt),
-          ...(task.pinned === true ? { pinned: true as const } : {}),
-          ...(task.titleFromFirstMessage ? { titleFromFirstMessage: true } : {}),
-          ...(task.turnTimeoutMinutes != null ? { turnTimeoutMinutes: task.turnTimeoutMinutes } : {}),
-        }));
-        store.switchGroupTask(group.id, threads[source.tasks.findIndex((task) => task.key === source.activeTask)]);
-      }
-    }
     for (const source of backup.routines) {
       createdRoutines.push(routines.create({ ...source, botId: botIds.get(source.botId)!, enabled: false }));
     }
-    return { name: backup.name, bots, groups, routines: createdRoutines };
+    return { name: backup.name, bots, routines: createdRoutines };
   } catch (error) {
     for (const routine of createdRoutines) routines.remove(routine.id);
-    // createBot/createGroup can throw after persisting, so every fresh ID is swept.
-    for (const group of store.groups) if (!existingGroupIds.has(group.id)) store.deleteGroup(group.id);
+    // createBot can throw after persisting, so every fresh ID is swept.
     for (const bot of store.bots) if (!existingBotIds.has(bot.id)) store.deleteBot(bot.id);
     for (const section of sections.values()) {
       if (store.sections.includes(section)) store.changeEmptySection(section, null);

@@ -7,6 +7,6 @@ it("backs off after a failed bulk read instead of asking again every three secon
 });
 it("reads unread chats in the background before the more recent ones", () => {
   const owner = (id: string, at: number, unread = false) => ({ id, threadId: id, unread, messages: [{ id: `${id}-m`, role: "bot", kind: "text", text: "", at }] });
-  const state = { bots: [owner("old-unread", 1, true), owner("newest", 9), owner("middle", 5)], groups: [] } as unknown as Parameters<typeof recentFirst>[0];
+  const state = { bots: [owner("old-unread", 1, true), owner("newest", 9), owner("middle", 5)] } as unknown as Parameters<typeof recentFirst>[0];
   expect(recentFirst(state, ["newest", "middle", "old-unread"])).toEqual(["old-unread", "newest", "middle"]);
 });

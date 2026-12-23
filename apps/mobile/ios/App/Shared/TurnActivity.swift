@@ -29,7 +29,6 @@ struct DuskTurnAttributes: ActivityAttributes {
     var botId: String
     var botName: String
     var threadId: String
-    var groupId: String?
     var color: String
     var body: String
 }
@@ -98,20 +97,17 @@ struct ApproveAskIntent: LiveActivityIntent {
     @Parameter(title: "Ask") var requestId: String
     @Parameter(title: "Conversation") var threadId: String
     @Parameter(title: "Bot") var botId: String
-    @Parameter(title: "Room") var groupId: String
 
     init() {}
 
-    init(requestId: String, threadId: String, botId: String, groupId: String?) {
+    init(requestId: String, threadId: String, botId: String) {
         self.requestId = requestId
         self.threadId = threadId
         self.botId = botId
-        self.groupId = groupId ?? ""
     }
 
     func perform() async throws -> some IntentResult {
-        var data: [String: Any] = ["requestId": requestId, "threadId": threadId, "botId": botId]
-        if !groupId.isEmpty { data["groupId"] = groupId }
+        let data: [String: Any] = ["requestId": requestId, "threadId": threadId, "botId": botId]
         PhoneActionInbox.post(["actionId": "dusk.approve", "data": data])
         return .result()
     }

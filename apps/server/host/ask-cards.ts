@@ -1,5 +1,5 @@
 // A bot asks the person with a card in its own conversation: one it asks with its question tool, or the one a NEEDS
-// INPUT line leaves, in work handed on, in a room or in its own chat. The person answers it there, by tap or in words, or
+// INPUT line leaves, in work handed on or in its own chat. The person answers it there, by tap or in words, or
 // from the copy in their inbox; the conversation that handed the work on hears that it waits, unless that conversation is
 // the person's inbox, which has the card itself. At Full access a teammate's question goes to its requester instead: its
 // card says who decides and what was picked, and blocks nothing. A card whose work ended, or that a newer question
@@ -14,7 +14,7 @@ import type { RuntimeEvent } from "../contracts.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import { isStopCommand } from "../room-holds.ts";
+import { isStopCommand } from "../stop-command.ts";
 import { needsInputQuestion } from "../runtime-coordinator.ts";
 import { withDefault } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
@@ -25,8 +25,7 @@ const OPEN_QUESTION = "needs-input-";
 const NEEDS_INPUT_LINE = /^needs input:/i;
 
 export interface AskCardsDeps {
-  store: Pick<Store, "bot" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "taskByThread" | "patchTask" | "group"
-    | "groupTaskByThread" | "patchGroup" | "groupByThread">;
+  store: Pick<Store, "bot" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "taskByThread" | "patchTask">;
   node(id: string): HandoffView | undefined;
   /** The conversation that handed this one its work, while that work is live. */
   delegatorOf(threadId: string): { threadId: string; botId?: string } | undefined;
@@ -120,22 +119,16 @@ export function createAskCards(deps: AskCardsDeps) {
     }
   }
 
-  /** In a room only the asking member's own lines. */
-  const askersLines = (node: Pick<HandoffView, "threadId" | "botId" | "groupId">) => store.messagesFor(node.threadId)
-    .filter((message) => !node.groupId || message.from?.botId === node.botId);
-
   /** The card a parked question asks with, in place of its NEEDS INPUT line; `card` presets its state. False when it was
    * there already. */
   function questionCard(node: HandoffView, question: string, card: Partial<OptionCardData> = {}): boolean {
     const requestId = `${OPEN_QUESTION}${node.id}-${node.executions}`;
     if (store.messagesFor(node.threadId).some((message) => message.card?.requestId === requestId)) return false;
     const asked = withDefault(question);
-    const bot = store.bot(node.botId);
     const options = asked.default && !card.answeredBy ? [asked.default] : [];
     const full: OptionCardData = { title: "Your bot has a question", subtitle: asked.question, options, requestId, requestType: "question", ...card };
-    const from = node.groupId && bot ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {};
     const since = node.startedAt ?? node.createdAt;
-    const asking = askersLines(node).findLast((message) => message.role === "bot" && message.kind === "text" && message.at >= since
+    const asking = store.messagesFor(node.threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.at >= since
       && needsInputQuestion(message.text ?? "") !== undefined);
     const before = asking ? beforeQuestion(asking.text!) : "";
     if (asking && !before) {
@@ -143,13 +136,13 @@ export function createAskCards(deps: AskCardsDeps) {
       return true;
     }
     if (asking) store.patchMessage(node.threadId, asking.id, { text: before });
-    store.appendMessage(node.threadId, { role: "bot", kind: "options", text: asked.question, card: full, ...from });
+    store.appendMessage(node.threadId, { role: "bot", kind: "options", text: asked.question, card: full });
     return true;
   }
 
   /** A chip about this parked work is in the conversation that handed it on already. */
   const chipShown = (parentThreadId: string, node: HandoffView, chip: string) => store.activePath(parentThreadId).some((message) =>
-    message.kind === "activity" && (message.threadRef?.threadId ?? message.comm?.threadId) === node.threadId && message.tool?.name === chip
+    message.kind === "activity" && message.threadRef?.threadId === node.threadId && message.tool?.name === chip
     && message.at >= (node.startedAt ?? node.createdAt));
 
   /** `restored`: a restart parks it again, and nothing already shown is shown twice. */
@@ -169,10 +162,7 @@ export function createAskCards(deps: AskCardsDeps) {
     const title = store.taskByThread(bot.id, node.threadId)?.title ?? "Teammate work";
     const device = away ? { device: away.device } : {};
     const chip = `${bot.name} needs your input: ${withDefault(question).question.slice(0, 180)}`;
-    const group = parent?.groupId ? store.group(parent.groupId) : undefined;
-    let liveParent: HandoffView | undefined;
-    if (parent?.groupId) liveParent = group && store.groupTaskByThread(group.id, parent.threadId) ? parent : undefined;
-    else if (parent) liveParent = store.taskByThread(parent.botId, parent.threadId) ? parent : undefined;
+    const liveParent = parent && store.taskByThread(parent.botId, parent.threadId) ? parent : undefined;
     const asksWithCard = Boolean(node.parentId && !node.cards?.length);
     const posted = asksWithCard && !away && questionCard(node, question);
     if (restored && (asksWithCard && !away ? !posted : !liveParent || chipShown(liveParent.threadId, node, chip))) return;
@@ -181,19 +171,15 @@ export function createAskCards(deps: AskCardsDeps) {
         role: "bot", kind: "activity",
         from: { botId: bot.id, name: bot.name, color: bot.color },
         tool: { name: chip, ok: true },
-        ...(node.groupId ? { comm: { groupId: node.groupId, threadId: node.threadId, withBotId: bot.id, withName: bot.name, withColor: bot.color } }
-          : { threadRef: { botId: bot.id, threadId: node.threadId, title, ...device } }),
+        threadRef: { botId: bot.id, threadId: node.threadId, title, ...device },
       });
-      if (group) store.patchGroup(group.id, { unread: true });
-      else store.patchTask(liveParent.botId, liveParent.threadId, { unread: true });
+      store.patchTask(liveParent.botId, liveParent.threadId, { unread: true });
     }
     if (away) return;
-    if (node.groupId) store.patchGroup(node.groupId, { unread: true });
-    else store.patchTask(bot.id, node.threadId, { unread: true });
+    store.patchTask(bot.id, node.threadId, { unread: true });
     if (node.cards?.length) return;
-    const room = node.groupId ? store.group(node.groupId) : undefined;
     notify(buildNotification(asksWithCard ? "question" : "delegation-settled", bot, node.threadId, withDefault(question).question,
-      { avatarUrl: own?.avatarUrl, ...(room ? { group: { id: room.id, name: room.name } } : {}) }));
+      { avatarUrl: own?.avatarUrl }));
   }
 
   const openQuestionIn = (threadId: string): Message | undefined => openQuestion(store.messagesFor(threadId));
@@ -206,13 +192,12 @@ export function createAskCards(deps: AskCardsDeps) {
 
   /** A bot asked a new question: its earlier open questions in that conversation, which no turn waits on any more, are
    * closed. A parked teammate's own question closes with its work. */
-  function askedAgain(threadId: string, requestId: string, botId: string): void {
-    const group = store.groupByThread(threadId);
+  function askedAgain(threadId: string, requestId: string): void {
     for (const message of store.messagesFor(threadId)) {
       const card = message.card;
       if (!card?.requestId || card.requestId === requestId || card.requestId.startsWith(OPEN_QUESTION) || !ownQuestionCard(message)
         || liveCardKind(card) === null) continue;
-      if ((group && message.from?.botId !== botId) || deps.live(threadId, card.requestId)) continue;
+      if (deps.live(threadId, card.requestId)) continue;
       store.patchMessage(threadId, message.id, { card: { ...card, answered: "unavailable", dismissed: true } });
     }
   }
@@ -221,7 +206,6 @@ export function createAskCards(deps: AskCardsDeps) {
    * and the conversation stops waiting on them. A question a running turn or parked work still waits on stays open, and
    * one the person has not written past can still be answered. */
   function movedOn(threadId: string): void {
-    if (store.groupByThread(threadId)) return;
     const path = store.activePath(threadId);
     const cardRows = new Set(path.flatMap((row) => (row.card ? [row.id] : [])));
     let spoken = false;
@@ -243,7 +227,7 @@ export function createAskCards(deps: AskCardsDeps) {
    * closed), a question its requester was still deciding too. */
   function closed(node: HandoffView): void {
     if (!node.parentId) return;
-    for (const message of askersLines(node)) {
+    for (const message of store.messagesFor(node.threadId)) {
       const card = message.card;
       if (!card?.requestId || !(card.requestId.startsWith(`${OPEN_QUESTION}${node.id}-`) || (message.at >= node.createdAt && ownQuestionCard(message)))) continue;
       const deciding = card.decider !== undefined && !card.answered;
@@ -254,8 +238,7 @@ export function createAskCards(deps: AskCardsDeps) {
     }
   }
 
-  /** The person answered a parked question's card, or its copy: the work it waits on carries their answer, whether it waits
-   * in a room or a bot's conversation. False when no work waits on that card. */
+  /** The person answered a parked question's card, or its copy: the work it waits on carries their answer. False when no work waits on that card. */
   function answerParked(threadId: string, requestId: string, text: string): boolean {
     const id = parkedNodeId(requestId);
     const node = id ? deps.node(id) : undefined;
@@ -270,7 +253,7 @@ export function createAskCards(deps: AskCardsDeps) {
    * marked as possibly about something else. Null leaves the line to be sent (steered or queued) as usual. */
   async function typed(auth: RequestAuth, threadId: string, text: string, target: Message | undefined,
     line: { sendId?: string; sender?: Message["sender"] }): Promise<{ status: number; message?: Message; error?: string } | null> {
-    if (store.groupByThread(threadId) || isStopCommand(text) || carriesAttachments(text)) return null;
+    if (isStopCommand(text) || carriesAttachments(text)) return null;
     const asked = target
       ? answerableInWords(target.card) ? target : undefined
       : store.messagesFor(threadId).findLast((message) => answerableInWords(message.card) && deps.live(threadId, message.card!.requestId!));

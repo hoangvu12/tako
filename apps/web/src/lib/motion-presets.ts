@@ -3,9 +3,6 @@
 import { desktopMotion, DESKTOP_MOTION, type DesktopMotion } from "./desktop-motion";
 import { pacedOut, pacedSeconds, pacedSpring } from "./motion-speed";
 
-/** a menu, popover or panel arriving: Grok's default UI spring */
-export const SPRING_UI = { type: "spring", stiffness: 175, damping: 26, mass: 1 } as const;
-
 /** entering or leaving; the same curve as the --animate-* tokens in styles.css */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -57,7 +54,7 @@ export const SHEET_EXIT = { duration: pacedSeconds(0.12), ease: pacedOut([0.22, 
 /** pane push and pop: incoming slides 100% (pop: -30%), outgoing leaves -30% (pop: 100%), 200ms */
 export const WIPE = { duration: 0.2, ease: EASE.out, pushFrom: "100%", popFrom: "-30%" } as const;
 
-/** a side panel's page push and pop (the bot and room panels): 250ms on the out curve; the page underneath drifts 25%
+/** a side panel's page push and pop (the bot's panel): 250ms on the out curve; the page underneath drifts 25%
  * and fades as the new one covers it */
 export const PANEL_PUSH = { duration: 0.25, ease: EASE_OUT, pushFrom: "100%", under: "-25%" } as const;
 

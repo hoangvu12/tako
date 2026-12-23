@@ -19,7 +19,7 @@ it("traces a person's message to the Chief through the teammate it delegated to 
     await api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
       [chief.id]: { steps: [{ arguments: { bot_ids: [researcher.id], message: "Compare the pricing pages" } }], reply: "Assigned", resumeReply: "Pricing compared" },
-      [researcher.id]: { steps: [{ tool: "list_bots", arguments: {} }, { tool: "list_rooms", arguments: {} }], reply: "Two pages compared" },
+      [researcher.id]: { steps: [{ tool: "list_threads", arguments: {} }], reply: "Two pages compared" },
     }));
     await cli("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Launch the new pricing page by Friday");
     expect((await cli("wait", "--bot", chief.id, "--task", chief.activeTaskId, "--timeout", "30")).status).toBe("settled");
@@ -35,7 +35,7 @@ it("traces a person's message to the Chief through the teammate it delegated to 
       const turns = turnsOf(detail.turns[0]!);
       // Tool spans are written in batches, so the trace counts as settled once the teammate's last tool is in too.
       const research = turns.find((turn) => turn.botId === researcher.id);
-      return turns.length === 3 && research && toolsOf(research).length === 3 ? { list, root, detail } : null;
+      return turns.length === 3 && research && toolsOf(research).length === 2 ? { list, root, detail } : null;
     };
     await expect.poll(settled, { timeout: 20_000, interval: 250 }).toBeTruthy();
     const { list, root, detail } = (await settled())!;
@@ -53,14 +53,14 @@ it("traces a person's message to the Chief through the teammate it delegated to 
     expect(nested.map((turn) => turn.botId).sort()).toEqual([chief.id, researcher.id].sort());
     const research = nested.find((turn) => turn.botId === researcher.id)!;
     expect(research.threadId).toBe(researcher.activeTaskId);
-    expect(toolsOf(research).map((tool) => tool.name)).toEqual(["list_room_targets", "list_bots", "list_rooms"]);
+    expect(toolsOf(research).map((tool) => tool.name)).toEqual(["list_bots", "list_threads"]);
     for (const tool of toolsOf(research)) {
       expect(tool).toMatchObject({ timedBy: "dusk", status: "ok", icon: "bots" });
       expect(tool.endedAt! - tool.startedAt).toBeGreaterThanOrEqual(0);
       expect(tool.startedAt).toBeGreaterThanOrEqual(research.startedAt);
       expect(tool.endedAt!).toBeLessThanOrEqual(research.endedAt!);
     }
-    expect(toolsOf(first!).map((tool) => tool.name)).toEqual(["list_room_targets", "coordinate_bots"]);
+    expect(toolsOf(first!).map((tool) => tool.name)).toEqual(["list_bots", "coordinate_bots"]);
     const all = turnsOf(first!);
     expect(all).toHaveLength(3);
     const toolTotal = all.reduce((sum, turn) => sum + toolsOf(turn).length, 0);

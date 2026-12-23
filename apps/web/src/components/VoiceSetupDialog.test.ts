@@ -136,25 +136,6 @@ describe("voice set-up pop-up", () => {
     expect(fixture.dispatch.mock.calls).toEqual([[{ type: "toggleSettings", open: true, section: "voice" }]]);
   });
 
-  it("opens a room member's chat first, as the call help always did", () => {
-    fixture.selectedId = "room-1";
-    click(byAttribute(render(), "data-voice-setup-all-settings"));
-    expect(fixture.dispatch.mock.calls).toEqual([
-      [{ type: "select", id: "pepper" }],
-      [{ type: "toggleSettings", open: true, section: "voice" }],
-    ]);
-  });
-
-  it("opens a room member's chat as its row does with threads hidden: at its main thread", () => {
-    fixture.selectedId = "room-1";
-    const left = { ...pepper, mainThreadId: "main", tasks: [{ threadId: "t", title: "Report", createdAt: 1 }, { threadId: "main", title: "Chat", createdAt: 2 }] };
-    click(byAttribute(render({ bot: left }), "data-voice-setup-all-settings"));
-    expect(fixture.dispatch.mock.calls).toEqual([
-      [{ type: "switchTask", botId: "pepper", threadId: "main" }],
-      [{ type: "toggleSettings", open: true, section: "voice" }],
-    ]);
-  });
-
   it("closes from the close button and from a click on the scrim, not from inside", () => {
     const view = render();
     click(byAttribute(view, "aria-label", "Close voice set-up"));

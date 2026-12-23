@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import "@/testing/quiet-canceled-animations";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
@@ -12,18 +12,17 @@ vi.mock("@/state/store", async (importOriginal) => {
   return {
     ...original,
     api: vi.fn(async () => ({ hits: [] })),
-    useStore: () => ({ state: { ...original.initialState, bots: [bot], groups: [room] }, dispatch: fixture.dispatch }),
+    useStore: () => ({ state: { ...original.initialState, bots: [bot] }, dispatch: fixture.dispatch }),
   };
 });
 
 import { CommandPalette, openCommandPalette } from "./CommandPalette";
 
 const bot: Bot = {
-  id: "ime-bot", threadId: "ime-thread", name: "Shelby", title: "", description: "",
+  id: "ime-bot", threadId: "ime-thread", name: "设计评审", title: "", description: "",
   color: "blue", notifications: false, unread: false, busy: false, messages: [], section: "",
   modelSelection: { instanceId: "claude", model: "fake" },
 };
-const room = { id: "ime-room", name: "设计评审", memberIds: [bot.id] } as unknown as Group;
 
 let root: Root;
 let host: HTMLDivElement;
@@ -85,7 +84,7 @@ describe("Command palette with an input method", () => {
     const input = open();
     type(input, "设计");
     press(input, "Enter");
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "select", id: room.id });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "select", id: bot.id });
     expect(dialog()).toBeNull();
   });
 });

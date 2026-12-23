@@ -1,12 +1,12 @@
 import type { Handoffs } from "../delta-context.ts";
-import { addressesEveryone, isStopCommand } from "../room-holds.ts";
+import { addressesEveryone, isStopCommand } from "../stop-command.ts";
 import type { RoutineManager } from "../routines.ts";
 import { serverLine } from "../server-lines.ts";
 import type { Message, Store } from "../store.ts";
 import type { UsageTrigger } from "../usage-ledger.ts";
 
 export interface PersonStopDeps {
-  store: Pick<Store, "appendMessage" | "bot" | "botByThread" | "groupByThread" | "taskByThread" | "tasks">;
+  store: Pick<Store, "appendMessage" | "bot" | "botByThread" | "taskByThread" | "tasks">;
   routines(): Pick<RoutineManager, "activeBotRunForBot" | "cancelRun"> | null;
   handoffs(): Pick<Handoffs, "stoppedByPerson">;
   interruptDirectThread(botId: string, threadId: string): Promise<void>;

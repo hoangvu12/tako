@@ -41,22 +41,6 @@ describe("buildNotification", () => {
     expect(buildNotification("delegation-settled", { ...bot, notifications: false }, "thread-1", "Results in from Atlas")).toBeNull();
   });
 
-  it("says who mentioned the person, and where", () => {
-    const group = { id: "group-1", name: "Launch" };
-    expect(buildNotification("mention", bot, "room-thread", "@you three open questions\nare blocking Section 2", { group })).toEqual({
-      kind: "mention",
-      botId: "bot-1",
-      botName: "Scout",
-      threadId: "room-thread",
-      groupId: "group-1",
-      title: "Scout in Launch mentioned you",
-      body: "@you three open questions are blocking Section 2",
-    });
-    expect(buildNotification("mention", { ...bot, notifications: undefined }, "room-thread", "@you", { group })).not.toBeNull();
-    expect(buildNotification("mention", { ...bot, notifications: false }, "room-thread", "@you", { group })).toBeNull();
-    expect(buildNotification("mention", bot, "room-thread", "   ", { group })).toBeNull();
-  });
-
   it("stays silent for a bot whose notifications are off", () => {
     const quiet = { ...bot, notifications: false };
     for (const kind of ["approval", "question", "done", "mention", "routine-failed", "turn-failed"] as const) {
@@ -91,23 +75,6 @@ describe("buildNotification", () => {
   });
 });
 
-describe("sign-in requests", () => {
-  it("names the room in the title and carries its id for grouping", () => {
-    expect(buildNotification("sign-in", bot, "room-thread", "the dashboard is behind a login", {
-      group: { id: "room-1", name: "Launch" }, site: "example.com",
-    })).toMatchObject({
-      kind: "sign-in",
-      threadId: "room-thread",
-      groupId: "room-1",
-      title: "Scout in Launch needs you to sign in to example.com",
-      body: "the dashboard is behind a login",
-    });
-    const direct = buildNotification("sign-in", bot, bot.threadId, "the dashboard is behind a login", { site: "example.com" });
-    expect(direct?.title).toBe("Scout needs you to sign in to example.com");
-    expect(direct?.groupId).toBeUndefined();
-  });
-});
-
 describe("summarize", () => {
   it("flattens a model's answer into one lock-screen line", () => {
     expect(summarize("line one\n\nline two")).toBe("line one line two");
@@ -138,7 +105,7 @@ describe("a notification's title", () => {
     const bot = { id: "beaver", name: "Biber", threadId: "beaver-main" };
     expect(conversationLanguage("beaver-main")).toBe("de");
     expect(buildNotification("routine-failed", bot, "beaver-main", "Nightly report: signed out")?.title).toBe("Routine von Biber ist fehlgeschlagen");
-    expect(buildNotification("question", bot, "beaver-main", "Send it?", { group: { id: "launch", name: "Launch" } })?.title).toBe("Biber in Launch hat eine Frage");
+    expect(buildNotification("question", bot, "beaver-main", "Send it?")?.title).toBe("Biber hat eine Frage");
     expect(buildNotification("sign-in", bot, "beaver-main", "", { site: "github.com" })?.title).toBe("Biber braucht deine Anmeldung bei github.com");
     expect(buildNotification("sign-in", bot, "beaver-main", "")?.title).toBe("Biber braucht deine Anmeldung bei einer Website");
     expect(buildNotification("done", bot, "beaver-main", "Done.")?.title).toBe("Biber ist fertig");

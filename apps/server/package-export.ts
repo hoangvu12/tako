@@ -1,7 +1,7 @@
 import { parseBotPackage, type BotPackageDefinition, type BotPackagePlaybook, type BotPackageSkill, type ParsedBotPackage } from "./bot-package.ts";
 import type { DefaultsPreset, PublishedLibrary } from "./presets.ts";
 import type { Routine } from "./routines.ts";
-import type { BotRecord, GroupRecord, InstalledPlaybook } from "./store.ts";
+import type { BotRecord, InstalledPlaybook } from "./store.ts";
 import {
   AVATAR_MAX_BYTES,
   decodeBase64,
@@ -31,21 +31,6 @@ function portableKey(value: string, fallback: string, used: Set<string>): string
   for (let suffix = 2; used.has(key); suffix++) key = `${stem}-${suffix}`;
   used.add(key);
   return key;
-}
-
-/** An Auto room is written as its lead: older apps refuse a package with an `auto` kind. */
-function packageRoomResponder(
-  responder: GroupRecord["defaultResponder"],
-  keys: ReadonlyMap<string, string>,
-  members: readonly string[],
-): { kind: "agent"; agent: string } | { kind: "everyone" } | { kind: "mentions" } {
-  if (responder.kind === "member" && keys.has(responder.botId)) return { kind: "agent", agent: keys.get(responder.botId)! };
-  if (responder.kind === "everyone") return { kind: "everyone" };
-  if (responder.kind === "auto") {
-    const lead = responder.fallbackBotId ? keys.get(responder.fallbackBotId) : undefined;
-    return { kind: "agent", agent: lead ?? members[0]! };
-  }
-  return { kind: "mentions" };
 }
 
 function samePlaybook(a: InstalledPlaybook, b: BotPackagePlaybook): boolean {
@@ -144,7 +129,6 @@ export function createBotPackageExport(input: {
   name: string;
   authorName?: string;
   bots: BotRecord[];
-  groups: GroupRecord[];
   routines: Routine[];
   skillsByBot?: ReadonlyMap<string, readonly ExportablePackageSkill[]>;
 }): ParsedBotPackage {
@@ -160,21 +144,6 @@ export function createBotPackageExport(input: {
   const { playbooks, agentPlaybooks } = assignPlaybooks(bots, idToKey);
   const { packageSkills, agentSkills } = assignSkills(bots, input.skillsByBot);
   const requirements = requiredApps(bots);
-
-  const roomKeys = new Set<string>();
-  const rooms: NonNullable<BotPackageDefinition["rooms"]> = [];
-  for (const [index, group] of input.groups.filter((group) => !group.dm).entries()) {
-    const members = group.memberIds.flatMap((id) => idToKey.has(id) ? [idToKey.get(id)!] : []);
-    if (!members.length) continue;
-    const defaultResponder = packageRoomResponder(group.defaultResponder, idToKey, members);
-    rooms.push({
-      key: portableKey(group.name, `room-${index + 1}`, roomKeys),
-      name: group.name,
-      members,
-      bulletin: group.bulletin,
-      defaultResponder,
-    });
-  }
 
   const routineKeys = new Set<string>();
   const routines: NonNullable<BotPackageDefinition["routines"]> = input.routines.flatMap((routine, index) => {
@@ -221,7 +190,7 @@ export function createBotPackageExport(input: {
     release: "1.0.0",
     name: input.name,
     tagline: `A portable Takodachi setup with ${bots.length} ${bots.length === 1 ? "bot" : "bots"}.`,
-    summary: "Exported from Takodachi. Review the roles, rooms, playbooks, connector requirements, and paused routines before sharing or publishing.",
+    summary: "Exported from Takodachi. Review the roles, playbooks, connector requirements, and paused routines before sharing or publishing.",
     category: "Community",
     author: { name: input.authorName?.trim() || "Takodachi user" },
     license: "Unspecified",
@@ -232,7 +201,6 @@ export function createBotPackageExport(input: {
   };
   const chief = bots.find((bot) => bot.chiefOfStaff);
   if (chief) definition.chiefOfStaff = idToKey.get(chief.id)!;
-  if (rooms.length) definition.rooms = rooms;
   if (routines.length) definition.routines = routines;
   if (playbooks.length) definition.playbooks = playbooks;
   if (packageSkills.size) {
@@ -254,7 +222,6 @@ export type TeamExportSkipReason =
   | "stdio_server"
   | "insecure_address"
   | "files_not_shared"
-  | "lead_not_in_group_chat"
   | "notes_too_large"
   | "skill_changed"
   | "skill_conflict"

@@ -13,9 +13,9 @@ describe("computer wait wording", () => {
     expect(computerWaitingText({ name: "TCPR operator", task: "TCPR 3 hour capacity refill" })).toBe(
       "Waiting for its turn on this computer: TCPR operator is running TCPR 3 hour capacity refill. Starts automatically when that finishes.",
     );
-    // a holder with no thread title (a room, or a bot's untitled turn)
-    expect(computerWaitingText({ name: "Engineering Room" })).toBe(
-      "Waiting for its turn on this computer: Engineering Room is using it. Starts automatically when that finishes.",
+    // a holder with no thread title (a bot's untitled turn)
+    expect(computerWaitingText({ name: "Engineering" })).toBe(
+      "Waiting for its turn on this computer: Engineering is using it. Starts automatically when that finishes.",
     );
     expect(computerWaitingText(undefined)).toBe("Waiting for its turn on this computer. Starts automatically when it is free.");
     for (const text of [computerWaitingText({ name: "Ada", task: "Refill" }), computerWaitingText(null)]) {
@@ -27,8 +27,8 @@ describe("computer wait wording", () => {
     expect(computerFreeAfterText({ name: "TCPR operator", task: "TCPR 3 hour capacity refill" }, 65_000)).toBe(
       "Computer free: continuing after waiting 1 minute (TCPR operator · TCPR 3 hour capacity refill held it)",
     );
-    expect(computerFreeAfterText({ name: "Engineering Room" }, 90_000)).toBe(
-      "Computer free: continuing after waiting 2 minutes (Engineering Room held it)",
+    expect(computerFreeAfterText({ name: "Engineering" }, 90_000)).toBe(
+      "Computer free: continuing after waiting 2 minutes (Engineering held it)",
     );
     expect(computerFreeAfterText(undefined, 4_000)).toBe("Computer free: continuing after waiting 4 seconds");
     expect(computerStoppedWaitingText({ name: "Ada", task: "Refill" }, 2_500)).toBe(
@@ -41,8 +41,8 @@ describe("computer wait wording", () => {
     expect(computerWaitingText({ name: "Ada", task: "Refill" }, { position: 1 })).toBe(
       "Waiting for its turn on this computer, 1st in queue: Ada is running Refill. Starts automatically when that finishes.",
     );
-    expect(computerWaitingText({ name: "Engineering Room" }, { position: 3 })).toBe(
-      "Waiting for its turn on this computer, 3rd in queue: Engineering Room is using it. Starts automatically when the turns ahead finish.",
+    expect(computerWaitingText({ name: "Engineering" }, { position: 3 })).toBe(
+      "Waiting for its turn on this computer, 3rd in queue: Engineering is using it. Starts automatically when the turns ahead finish.",
     );
     expect(computerWaitingText(null, { position: 2, estimateMs: 90_000 })).toBe(
       "Waiting for its turn on this computer, 2nd in queue. Starts automatically when the turns ahead finish; recent waits here have taken 2 minutes.",

@@ -82,10 +82,3 @@ export function withQuotedImages(
   }
   return { text: lines.join("\n"), images };
 }
-
-/** The attachment lines for the message `replyToId` names in a conversation, set apart to follow a room's transcript. */
-export function quotedAttachmentBlock(messages: readonly Message[], replyToId: string | undefined, dir = ATTACHMENTS_DIR): string {
-  const target = replyToId ? messages.find((message) => message.id === replyToId) : undefined;
-  const lines = target?.kind === "text" ? quotedAttachmentLines(target, dir) : [];
-  return lines.length ? `\n\n${lines.join("\n")}` : "";
-}

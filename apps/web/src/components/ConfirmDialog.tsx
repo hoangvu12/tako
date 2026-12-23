@@ -11,7 +11,7 @@ import { plainDialogText, systemDialogs } from "@/lib/system-dialog";
 import { closesOnBack } from "@/mobile/Sheet";
 import { rowButtonCls, rowDangerCls, rowHintCls, rowPrimaryCls } from "./ui/GrokDialog";
 import { ScrimMotion, SheetMotion, useMotionReduced } from "./ui/SheetMotion";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { useOff, useOffReason } from "./OfflineDevice";
 
 export type ConfirmTone = "danger" | "neutral";
@@ -29,7 +29,7 @@ export interface ConfirmDialogProps {
   /** A gentler way to the same end, offered beside the confirm button ("Archive instead"). */
   alternative?: { label: string; onClick: () => void };
   pending?: boolean;
-  offWithDeviceOf?: Pick<Bot | Group, "device" | "deviceOffline">;
+  offWithDeviceOf?: Pick<Bot, "device" | "deviceOffline">;
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** Where it sits among open dialogs, when another one above the usual layer asked it. */
   layer?: string;

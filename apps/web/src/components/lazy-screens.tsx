@@ -7,7 +7,6 @@ export { BotSettingsDialog } from "./BotSettingsDialog";
 
 export const KeyboardShortcutsModal = lazyScreen("KeyboardShortcutsModal", async () => (await import("./KeyboardShortcutsModal")).KeyboardShortcutsModal);
 export const RemoteAgentSettingsPanel = lazyScreen("RemoteAgentSettingsPanel", async () => (await import("./RemoteAgentSettingsPanel")).RemoteAgentSettingsPanel);
-export const RoomPanel = lazyScreen("RoomPanel", async () => (await import("./room-panel/RoomPanel")).RoomPanel);
 export const SettingsModal = lazyScreen("SettingsModal", async () => (await import("./SettingsModal")).SettingsModal);
 export const VoiceSetupDialog = lazyScreen("VoiceSetupDialog", async () => (await import("./VoiceSetupDialog")).VoiceSetupDialog);
 export const EngineSetupCard = lazyScreen("EngineSetup", async () => (await import("./EngineSetup")).EngineSetup);
@@ -21,7 +20,7 @@ export const PlaceSetupSheet = lazyScreen("PlaceSetup", async () => (await impor
 // Most opened first: a Cloud page fetches these in this order.
 const SCREENS = [
   SettingsModal, KeyboardShortcutsModal,
-  RemoteAgentSettingsPanel, RoomPanel, kindOf({ kind: "inbox" }).Draw, EngineSetupCard,
+  RemoteAgentSettingsPanel, kindOf({ kind: "inbox" }).Draw, EngineSetupCard,
 ];
 const DEV_SCREENS = [
   ...SCREENS,

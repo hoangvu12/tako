@@ -792,16 +792,15 @@ describe("§2 admission", () => {
 
   it("S21 a child addressed to the parent's own thread waits until the parent's turn ends", async () => {
     const w = world();
-    const room = "room-1";
     const root = w.rt.begin({
-      origin: { kind: "person", source: "chat", ref: room, quote: "Team, ship it" },
-      requester: { kind: "person", threadId: room, chief: true },
-      assignee: { botId: "chief", destination: { kind: "room_thread", threadId: room, groupId: "g1" } },
+      origin: { kind: "person", source: "chat", ref: "chief-chat", quote: "Team, ship it" },
+      requester: { kind: "person", threadId: "chief-chat", chief: true },
+      assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "chief-chat" } },
       brief: "Team, ship it",
       level: "auto",
     });
     const child = ok(
-      enqueueFrom(w, root, { assignee: { botId: "dev", destination: { kind: "room_thread", threadId: room, groupId: "g1" } }, brief: "Dev, build it" }),
+      enqueueFrom(w, root, { assignee: { botId: "dev", destination: { kind: "standing_thread", threadId: "chief-chat" } }, brief: "Dev, build it" }),
     );
     for (let i = 0; i < 3; i++) {
       w.rt.tick();
@@ -811,11 +810,11 @@ describe("§2 admission", () => {
     expect(w.runner.runs(child.id)).toHaveLength(0);
     invariants(w);
 
-    w.runner.script("dev", complete("built in the room"));
+    w.runner.script("dev", complete("built"));
     w.rt.end(root.id, { ok: true, text: "" });
     await drain(w);
     expect(w.runner.runs(child.id)).toHaveLength(1);
-    expect(get(w, child.id)).toMatchObject({ status: "completed", result: "built in the room" });
+    expect(get(w, child.id)).toMatchObject({ status: "completed", result: "built" });
     expect(w.runner.runs(root.id)).toHaveLength(1);
     expect(get(w, root.id).status).toBe("completed");
     invariants(w);

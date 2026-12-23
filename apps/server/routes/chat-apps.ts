@@ -25,7 +25,7 @@ export interface McpRpcAnswer {
 }
 
 export interface ChatAppRouteDeps {
-  store: Pick<Store, "bot" | "botByThread" | "groupByThread" | "messagesFor" | "patchMessage" | "taskByThread">;
+  store: Pick<Store, "bot" | "botByThread" | "messagesFor" | "patchMessage" | "taskByThread">;
   apps: ChatApps;
   mcpRpc?(request: McpRpcRequest): Promise<McpRpcAnswer>;
 }
@@ -46,7 +46,7 @@ export function createChatAppRoutes(deps: ChatAppRouteDeps): RouteHandler {
     if (m && method === "GET") {
       const threadId = m[1]!;
       // An unknown thread answers before the store materialises it.
-      if (!store.botByThread(threadId) && !store.groupByThread(threadId)) return json(res, 404, { error: "no such conversation" });
+      if (!store.botByThread(threadId)) return json(res, 404, { error: "no such conversation" });
       if (!appRow(store, threadId, m[2]!)) return json(res, 404, { error: "no app on that message" });
       const asked = url.searchParams.get("rev");
       if (asked !== null && !/^\d{1,6}$/.test(asked)) return json(res, 400, { error: "rev must be a version number" });

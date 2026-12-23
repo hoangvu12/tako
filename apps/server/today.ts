@@ -17,7 +17,7 @@ export interface TodayViewer {
   /** Engines, plans and connected apps are an admin's to fix; anyone else sees only their bots' questions. */
   admin: boolean;
   thread(threadId: string): boolean;
-  routine(run: { botId?: unknown; groupId?: unknown }): boolean;
+  routine(run: { botId?: unknown }): boolean;
   /** A Team Cloud: whether an ask in this conversation is this viewer's. It then holds approvals too, since each one
    * waits on the one person it is for. */
   asks?(botId: string | undefined, threadId: string): boolean;
@@ -28,7 +28,6 @@ interface RunRecord {
   routineId: string;
   routineName: string;
   botId: string;
-  groupId?: string;
   status: RoutineRunStatus;
   manual: boolean;
   triggerSource?: RoutineRunTrigger;
@@ -42,8 +41,7 @@ interface RunRecord {
 
 export interface TodaySources {
   bots: ReadonlyArray<{ id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }>; modelSelection?: { instanceId: string } }>;
-  groups: ReadonlyArray<{ id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }> }>;
-  routines: { listRoutines(): ReadonlyArray<{ botId: string; groupId?: string }>; listRuns(from?: number): readonly RunRecord[] } | null;
+  routines: { listRoutines(): ReadonlyArray<{ botId: string }>; listRuns(from?: number): readonly RunRecord[] } | null;
   engines: ReadonlyArray<{ instanceId: string; snapshot?: { state: string; authenticated?: boolean } }>;
   /** Work parked on a question for the person (a NEEDS INPUT line rather than a card); one its requester decides
    * (`decide`) waits on no person. */
@@ -67,7 +65,7 @@ const RUN_SETTLES_MS = 60_000;
 /** Enough of an app's name to find its calls however a tool spells it (GOOGLEDRIVE_…, claude_ai_Google_Drive). */
 const APP_WORD_CHARS = 5;
 
-type Owner = { botId?: string; groupId?: string };
+type Owner = { botId: string };
 /** A card's fields that tell a question for the person from an approval, a receipt or an offer to switch engines. */
 type QuestionCard = NonNullable<Parameters<typeof isPersistentQuestionCard>[0]> & {
   requestId?: string; title?: string; subtitle?: string; questionRequest?: QuestionRequestCardData; outboundRequest?: unknown; quotaSwitch?: unknown;
@@ -79,10 +77,6 @@ function threadOwners(sources: TodaySources): Map<string, Owner> {
   for (const bot of sources.bots) {
     owners.set(bot.threadId, { botId: bot.id });
     for (const task of bot.tasks ?? []) owners.set(task.threadId, { botId: bot.id });
-  }
-  for (const group of sources.groups) {
-    if (!owners.has(group.threadId)) owners.set(group.threadId, { groupId: group.id });
-    for (const task of group.tasks ?? []) if (!owners.has(task.threadId)) owners.set(task.threadId, { groupId: group.id });
   }
   return owners;
 }

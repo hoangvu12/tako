@@ -53,23 +53,17 @@ export const HELP = `control-dusk — the tako headless verbs (docs/headless-cli
 read-only (every verb also takes --url URL):
   doctor
   bots
-  channels
   models
   messages --bot ID [--task ID] [--limit 30]
-  messages --channel ID [--task ID] [--limit 30]
   wait --bot ID [--task ID] [--timeout 30] [--for job|turn]
-  wait --channel ID [--task ID] [--timeout 30]
   export --thread ID --out DIR
   events --job THREAD_ID --until-settled
 
 mutating (an explicit --url or DUSK_URL/DUSK_PORT is required):
   new-bot --name NAME [--section TEAM]
-  new-channel --name NAME --members ID,ID
   send --bot ID --text TEXT [--task ID] [--dry-run]
-  send-channel --channel ID --text TEXT [--task ID] [--dry-run]
   run --bot ID --text TEXT [--wait job|turn|none] [--timeout 5m] [--export DIR]
   interrupt --bot ID [--task ID] [--tree] [--dry-run]
-  interrupt --channel ID [--task ID] [--dry-run]
   edit --bot ID --message ID --text TEXT [--task ID] [--dry-run]
   set-model --bot ID --instance ID --model ID [--task ID] [--effort LEVEL] [--dry-run]
   team apply FILE [--dry-run | --check]
@@ -227,10 +221,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(elevenApi)) childEnv.DUSK_ELEVENLABS_API = elevenApi;
   // Live calls need Pro; without it the fixture refuses a call with 402 needsPro.
   if (parentEnv.DUSK_PRO_PLAN?.trim() === "1") childEnv.DUSK_PRO_PLAN = "1";
-  // Arms the one-shot audio-append failure inside the fixture server.
-  if (parentEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE) {
-    childEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE = parentEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE;
-  }
   // The Claude broker's approval deadline fires on a marker file, not after 15 minutes.
   if (parentEnv.DUSK_TEST_APPROVAL_CLOCK === "1") childEnv.DUSK_TEST_APPROVAL_CLOCK = "1";
   // The stall watchdog fires on a marker file, not after 20 minutes of silence.
@@ -268,7 +258,6 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
   const hook = (file: string) => ["--import", pathToFileURL(join(ROOT, "apps", "server", "testing", file)).href];
   return [
     "--experimental-strip-types",
-    ...(childEnv.DUSK_TEST_FAIL_AUDIO_APPEND_ONCE === "1" ? hook("fail-audio-append-once.mjs") : []),
     ...(childEnv.DUSK_TEST_DESKTOP_OWNER_TOKEN || childEnv.DUSK_TEST_DESKTOP_CUA_CONNECTION ? hook("desktop-parent.mjs") : []),
     ...(childEnv.DUSK_TEST_APPROVAL_CLOCK === "1" ? hook("approval-clock-hooks.mjs") : []),
     ...(childEnv.DUSK_TEST_STALL_CLOCK === "1" ? hook("stall-clock-hooks.mjs") : []),

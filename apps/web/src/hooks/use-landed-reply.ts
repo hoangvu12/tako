@@ -15,9 +15,9 @@ export function resetLandedReplies(): void {
 
 /** The bot's words after the person's newest message, and how long ago this client saw them land (null: none yet). */
 /** `backAfterMs` is when the caller looks again: the line's return after a reply. */
-export function useLandedReply(scope: string, messages: readonly Message[], speakerBotId?: string, backAfterMs = LINE_BACK_AFTER_REPLY_MS): { reply: Message | undefined; sinceMs: number | null } {
+export function useLandedReply(scope: string, messages: readonly Message[], backAfterMs = LINE_BACK_AFTER_REPLY_MS): { reply: Message | undefined; sinceMs: number | null } {
   const [, wake] = useState(0);
-  const reply = landedReply(messages, speakerBotId);
+  const reply = landedReply(messages);
   const now = Date.now();
   let entry = seen.get(scope);
   if (!entry) {

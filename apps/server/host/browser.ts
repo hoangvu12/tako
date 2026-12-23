@@ -70,7 +70,7 @@ export interface BrowserHostDeps {
   PORT: number;
   /** The engine memory guard, told which browsers each thread's turn starts or holds. */
   engineMemory?: { useBrowsers(browsers: EngineBrowsers): void };
-  /** Whose browser a conversation's turns use on a Team Cloud: the member's, the group chat's or the team's. Every
+  /** Whose browser a conversation's turns use on a Team Cloud: the member's or the team's. Every
    * browser is the bot's own without it. */
   audienceOf?(threadId: string): Audience;
   /** The box every Chrome of the bots' browsers runs in (a Team Cloud's), or none. */

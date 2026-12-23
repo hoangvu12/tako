@@ -26,10 +26,9 @@ describe("who a usage row was spent for", () => {
     expect(attribute(row("payroll", { kind: "owner" }, "turn-owner")).trigger).toEqual({ kind: "owner" });
   });
 
-  it("names the person while the delegating turn is still running, and books a room member's turn it handed work to as theirs", () => {
+  it("names the person while the delegating turn is still running, and books the owner's own turn for no one else", () => {
     const attribute = world({ "t-ada": { kind: "user", email: ADA } });
     expect(attribute(row("helpdesk", { kind: "bot", botId: "payroll" }, "turn-child", "turn-ada-running", "t-ada")).trigger).toEqual({ kind: "bot", botId: "payroll", email: ADA });
-    expect(attribute(row("helpdesk", { kind: "owner" }, "turn-room", "turn-ada-running", "t-ada")).trigger).toEqual({ kind: "owner", email: ADA });
     expect(attribute(row("helpdesk", { kind: "owner" }, "turn-plain")).trigger).toEqual({ kind: "owner" });
   });
 });

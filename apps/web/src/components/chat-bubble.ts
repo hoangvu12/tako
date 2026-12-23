@@ -87,7 +87,7 @@ export function quietRow(message: Message, showToolCalls: boolean): boolean {
   // a reply that never came is said in the card above the composer, not in the chat
   if (message.tool && failedTurnCause(message.tool.name) !== null) return !message.tool.partial;
   if (showToolCalls) return false;
-  if (message.dataResult || message.comm || message.threadRef || message.relay || isStatusActivity(message)) return false;
+  if (message.dataResult || message.threadRef || message.relay || isStatusActivity(message)) return false;
   return true;
 }
 

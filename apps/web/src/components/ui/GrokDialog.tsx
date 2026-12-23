@@ -17,7 +17,6 @@ import { ScrimMotion, SheetMotion, useMotionReduced } from "./SheetMotion";
 import "../../styles/settings.css";
 
 const buttonBase = "dusk-press inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-[9999px] font-normal outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-default";
-const sizeLg = "h-9 px-4 text-[14px] leading-5 tracking-[0.01em]";
 const sizeMd = "h-8 px-3 text-[14px] leading-5 tracking-[0.01em]";
 const sizeRow = "h-[30px] px-3 text-[13px] leading-[18px] tracking-[0.195px]";
 const sizeSm = "h-6 px-2 text-[12px] leading-4 tracking-[0.01em]";
@@ -29,7 +28,6 @@ const dangerTone = "bg-danger text-danger-ink shadow-none enabled:hover:bg-[colo
 /** A kit dialog's secondary (a confirm's Cancel): the same ink/6 fill on a firmer 0.5px ink/15 inset. */
 const kitSecondaryTone = "bg-ink/6 text-ink shadow-none enabled:hover:bg-ink/10 disabled:text-ink/30";
 
-export const dialogPrimaryCls = cn(buttonBase, sizeLg, primaryTone);
 /** Grok's 32px kit buttons: a confirm's Cancel and Delete, a pane's Save. */
 export const mdPrimaryCls = cn(buttonBase, sizeMd, primaryTone);
 export const mdSecondaryCls = cn(buttonBase, sizeMd, secondaryTone);

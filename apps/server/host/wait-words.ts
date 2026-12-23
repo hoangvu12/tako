@@ -26,12 +26,12 @@ export function createWaitWords(deps: WaitWordsDeps): EngineWaits & { queued(thr
     changed: deps.changed,
     queued(threadId, reason) {
       if (!reason) return undefined;
-      return serverLine(deps.language(threadId), reason === "group-turn" ? "server.queued.groupTurn" : "server.queued.capacity");
+      return serverLine(deps.language(threadId), "server.queued.capacity");
     },
   };
 }
 
-export interface QueuedNotesDeps extends Pick<QueuedReasonDeps, "botName" | "threadBusy" | "slots" | "groupTurn" | "waitsForComputer" | "behindPerson"> {
+export interface QueuedNotesDeps extends Pick<QueuedReasonDeps, "botName" | "threadBusy" | "slots" | "waitsForComputer" | "behindPerson"> {
   now(): number;
   language(threadId: string): string | undefined;
   parent(node: HandoffView): HandoffView | undefined;
@@ -44,7 +44,7 @@ export interface QueuedNotesDeps extends Pick<QueuedReasonDeps, "botName" | "thr
 export function createQueuedNotes(deps: QueuedNotesDeps) {
   const noted = new Set<string>();
   return (node: HandoffView): void => {
-    if (noted.has(node.id) || node.groupId || deps.now() - (node.lastProgressAt ?? node.createdAt) < QUEUED_NOTE_AFTER_MS) return;
+    if (noted.has(node.id) || deps.now() - (node.lastProgressAt ?? node.createdAt) < QUEUED_NOTE_AFTER_MS) return;
     if (deps.waitsForComputer(node) || deps.behindPerson(node)) return;
     const parent = deps.parent(node);
     if (!parent) return;
@@ -52,7 +52,7 @@ export function createQueuedNotes(deps: QueuedNotesDeps) {
     const { busy, limit } = deps.slots(node.botId);
     const line = deps.threadBusy(node.botId, node.threadId) ? serverLine(language, "server.teammates.queued.thread", { bot })
       : busy.length >= limit ? serverLine(language, "server.teammates.queued.slots", { bot, busy: busy.length, limit })
-        : deps.groupTurn(node.botId) ? serverLine(language, "server.teammates.queued.room", { bot }) : undefined;
+        : undefined;
     if (!line) return;
     for (const id of noted) if (!deps.live(id)) noted.delete(id);
     noted.add(node.id);

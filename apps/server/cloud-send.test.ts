@@ -53,7 +53,6 @@ describe("what a server reports for Send to My Cloud", () => {
   it("leaves out a bot nobody has touched since it was made, so a fresh install's starter never lands beside My Cloud's own", () => {
     const starter = bot({ soul: "" });
     expect(unused(starter, 0, () => true)).toBe(true);
-    expect(unused(starter, 0, () => true, (botId) => botId === starter.id), "a starter put in a room is in use").toBe(false);
     expect(unused(starter, 0, () => false)).toBe(false);
     expect(unused(starter, 1, () => true)).toBe(false);
     expect(unused(bot({ soul: "", title: "Research" }), 0, () => true)).toBe(false);
@@ -63,7 +62,7 @@ describe("what a server reports for Send to My Cloud", () => {
   it("moves the starter once its memory holds notes, so notes brought in from other AI apps reach My Cloud", () => {
     const starter = bot({ soul: "" });
     const remembers = (botId: string) => botId === starter.id;
-    expect(unused(starter, 0, () => true, undefined, undefined, remembers)).toBe(false);
+    expect(unused(starter, 0, () => true, undefined, remembers)).toBe(false);
     const base = { bots: () => [starter], greetingOnly: () => true, skills: () => [] };
     expect(cloudSendSummary(sources({ ...base, remembers }), { move: true }).items.some((item) => item.kind === "bot" && item.id === starter.id)).toBe(true);
     expect(cloudSendSummary(sources({ ...base, remembers: () => false }), { move: true }).items.some((item) => item.kind === "bot")).toBe(false);
@@ -89,7 +88,7 @@ describe("what a server reports for Send to My Cloud", () => {
 });
 
 describe("a bot sent from the person's other computer keeps its id", () => {
-  const store = { ownBot: (id: string) => (id === "taken-0001" ? ({} as BotRecord) : null), bot: () => null, botByThread: (id: string) => (id === "thread-taken" ? ({} as BotRecord) : null), groupByThread: () => undefined };
+  const store = { ownBot: (id: string) => (id === "taken-0001" ? ({} as BotRecord) : null), bot: () => null, botByThread: (id: string) => (id === "thread-taken" ? ({} as BotRecord) : null) };
   it("takes the server's own id form, only while nothing here uses it", () => {
     expect(keptBotIds({}, store)).toEqual({});
     expect(keptBotIds({ id: "ember-0001", threadId: "thread-0001" }, store)).toEqual({ id: "ember-0001", threadId: "thread-0001" });

@@ -48,8 +48,8 @@ describe("plainErrorLine", () => {
     "Muse Code stopped unexpectedly. Send the message again to continue.",
     "The server returned HTTP 503. Wait for the scheduled maintenance to finish, then try again.",
     "Couldn't undo that change.",
-    registrySaveFailure("the thread switch", "bots.json", "EPERM"),
-    registrySaveFailure("the thread deletion", "groups.json", "ENOSPC"),
+    registrySaveFailure("the thread switch", "EPERM"),
+    registrySaveFailure("the thread deletion", "ENOSPC"),
     "",
   ])("keeps a sentence a person can read: %j", (raw) => {
     expect(isTechnicalError(raw)).toBe(false);

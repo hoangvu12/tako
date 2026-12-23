@@ -13,7 +13,7 @@ const event = (fields: Record<string, unknown>): RuntimeEvent =>
 let currentTurn = "turn-1";
 const started = (turnId = "turn-1", threadId = THREAD) => { currentTurn = turnId; return event({ type: "turn.started", turnId, threadId }); };
 
-function harness(options: { quiet?: boolean; speaker?: { botId: string; name: string; color: string }; live?: () => boolean; leftOpen?: Message[] } = {}) {
+function harness(options: { quiet?: boolean; live?: () => boolean; leftOpen?: Message[] } = {}) {
   const rows = new Map<string, Message[]>();
   const append = vi.fn((threadId: string, message: Omit<Message, "id" | "at">) => {
     const row = { ...message, id: `m-${(rows.get(threadId)?.length ?? 0) + 1}`, at: Date.now() } as Message;
@@ -33,10 +33,8 @@ function harness(options: { quiet?: boolean; speaker?: { botId: string; name: st
       patchMessage: patch,
       botByThread: (threadId) => (threadId === THREAD ? BOT : undefined) as never,
       bot: (id) => (id === BOT.id ? BOT : undefined) as never,
-      groupByThread: () => (options.speaker ? { id: "room-1" } : undefined) as never,
     },
     botForThread: (botId) => (botId === BOT.id ? BOT : null) as never,
-    speaker: () => options.speaker,
     runningEngine: () => "opencodeGo",
     engineName: (instanceId) => (instanceId === "opencodeGo" ? "OpenCode" : instanceId),
     quiet: () => options.quiet === true,
@@ -250,13 +248,5 @@ describe("first-reply rescue", () => {
     expect(patch).toHaveBeenCalledWith(THREAD, "old", {
       tool: { ...left.tool, name: "notice: Maus didn't hear back from OpenCode.", rescue: { ...left.tool!.rescue, over: true } },
     });
-  });
-
-  it("speaks from the speaking bot in a room", () => {
-    const speaker = { botId: "bot-1", name: "Maus", color: "green" };
-    const { rescue, rows } = harness({ speaker });
-    rescue.onEvent(started());
-    vi.advanceTimersByTime(20_000);
-    expect(rows()[0]).toMatchObject({ from: speaker, tool: { rescue: { botId: "bot-1", groupId: "room-1" } } });
   });
 });

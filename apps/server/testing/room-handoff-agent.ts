@@ -125,7 +125,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const system = launchNote.note && typeof launchSystem === "string" ? `${launchSystem}\n\n${launchNote.note}` : launchSystem;
   // Claude snapshots the launch-time system prompt; later instructions arrive in the user message.
   const turnContext = `${system}\n${JSON.stringify(prompt)}`;
-  const resumed = turnContext.includes(". Read it with assignment_status") || turnContext.includes("A room request you sent ended.");
+  const resumed = turnContext.includes(". Read it with assignment_status");
   // `byPrompt` [{ promptIncludes, plan }] picks a plan by what the turn was sent; first match wins.
   const botPlan = JSON.parse(readFileSync(planPath, "utf8"))[botId] ?? {};
   const basePlan = (botPlan.byPrompt as Array<{ promptIncludes: string; plan: any }> | undefined)
@@ -191,7 +191,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
     return await Promise.race([failed, (async () => {
       await call("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "room-fixture", version: "1" } });
       evidence.push(await call("tools/list"));
-      evidence.push(await call("tools/call", { name: "list_room_targets", arguments: {} }));
+      evidence.push(await call("tools/call", { name: "list_bots", arguments: {} }));
       // `server` names another server the turn mounted ("browser", or a person's own MCP server); `capture` { name: regex }
       // keeps the first group of the result for later steps' `{{name}}`; `delayMs` waits that long before the step; `anyOutcome`
       // records a step that may fail or not without ending the turn.

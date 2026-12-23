@@ -2,7 +2,7 @@ import { gzipSync } from "node:zlib";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer } from "../../scripts/control-dusk.ts";
 import type { BackupTask, TeamBackup } from "../../packages/shared/team-backup.ts";
-import type { WireBot, WireGroup, WireMessage } from "../../packages/shared/wire.ts";
+import type { WireBot, WireMessage } from "../../packages/shared/wire.ts";
 
 function history(key: string, length: number): BackupTask {
   const messages = Array.from({ length }, (_, index) => ({
@@ -31,14 +31,12 @@ it("sends every conversation's newest page in one reply, and only the ones asked
         key: `bot-${index}`, name: `Fixture ${index}`, title: "", description: "", color: "green", chiefOfStaff: false,
         hidden: false, playbooks: [], activeTask: `bot-${index}-main`, tasks: [history(`bot-${index}-main`, index % 2 ? 120 : 8)],
       })),
-      groups: [{ key: "group", name: "Fixture room", memberIds: ["bot-0", "bot-1"], dm: false, bulletin: "",
-        defaultResponder: { kind: "mentions" }, activeTask: "room-main", tasks: [history("room-main", 70)] }],
     };
-    const imported = (await request("/api/teams/import", "POST", backup)).body as { bots: WireBot[]; groups: WireGroup[] };
+    const imported = (await request("/api/teams/import", "POST", backup)).body as { bots: WireBot[] };
     const bulk = await request("/api/transcripts?limit=50");
     const threads = bulk.body.threads as Array<{ threadId: string; messages: WireMessage[]; hasMore: boolean; activeLeafId: string | null }>;
     const ids = new Set(threads.map((thread) => thread.threadId));
-    for (const owner of [...imported.bots, ...imported.groups]) expect(ids.has(owner.threadId!)).toBe(true);
+    for (const owner of imported.bots) expect(ids.has(owner.threadId!)).toBe(true);
     for (const owner of imported.bots) {
       const page = (await request(`/api/threads/${owner.threadId}/messages?limit=50`)).body;
       const thread = threads.find((candidate) => candidate.threadId === owner.threadId)!;
@@ -46,9 +44,9 @@ it("sends every conversation's newest page in one reply, and only the ones asked
       expect(thread.hasMore).toBe(page.hasMore);
       expect(thread.activeLeafId).toBe(page.activeLeafId);
     }
-    const room = threads.find((thread) => thread.threadId === imported.groups[0]!.threadId)!;
-    expect(room.messages).toHaveLength(50);
-    expect(room.hasMore).toBe(true);
+    const long = threads.find((thread) => thread.threadId === imported.bots[1]!.threadId)!;
+    expect(long.messages).toHaveLength(50);
+    expect(long.hasMore).toBe(true);
 
     // a bot on another of its threads: its main conversation, the one its chat opens to, comes too
     const moved = imported.bots[2]!;
@@ -59,7 +57,7 @@ it("sends every conversation's newest page in one reply, and only the ones asked
     expect(both.find((thread) => thread.threadId === moved.threadId)?.messages).toHaveLength(8);
     expect(both.some((thread) => thread.threadId === away.bot.threadId)).toBe(true);
 
-    const picked = [imported.bots[1]!.threadId!, imported.groups[0]!.threadId];
+    const picked = [imported.bots[1]!.threadId!, imported.bots[3]!.threadId!];
     const some = (await request(`/api/transcripts?limit=50&threads=${picked.join(",")}`)).body.threads as Array<{ threadId: string }>;
     expect(some.map((thread) => thread.threadId).sort()).toEqual([...picked].sort());
     console.info(`bulk transcripts: ${threads.length} conversations, ${bulk.bytes} bytes, ${bulk.gzipped} gzipped`);

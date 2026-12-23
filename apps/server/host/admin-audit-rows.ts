@@ -11,7 +11,7 @@ const WEBHOOK_AUDIT_FIELDS = ["name", "prompt", "botId", "runOn", "enabled", "ev
 const hookFields = (hook: WebhookTrigger, fields: readonly string[] = WEBHOOK_AUDIT_FIELDS) =>
   Object.fromEntries(fields.map((field) => [field, (hook as unknown as Record<string, unknown>)[field] ?? null]));
 
-export function createAdminAudit(deps: { store: Pick<Store, "bot" | "group">; sessions: Pick<SessionRegistry, "list" | "openPairings">; webhooks: () => WebhookTrigger[] }) {
+export function createAdminAudit(deps: { store: Pick<Store, "bot">; sessions: Pick<SessionRegistry, "list" | "openPairings">; webhooks: () => WebhookTrigger[] }) {
   const auditBot = (id: string | undefined) => (id ? botAuditSnapshot(deps.store.bot(id) as unknown as Record<string, unknown> | null) : null);
   const auditHook = (id: string | undefined) => (id ? deps.webhooks().find((one) => one.id === id) : undefined);
 
@@ -19,7 +19,7 @@ export function createAdminAudit(deps: { store: Pick<Store, "bot" | "group">; se
     plan: AuditPlan,
     req: IncomingMessage,
     path: string,
-    before: { bot: Record<string, unknown> | null; botName?: string; hook?: WebhookTrigger; session?: PublicSession; roomFloor?: unknown },
+    before: { bot: Record<string, unknown> | null; botName?: string; hook?: WebhookTrigger; session?: PublicSession },
     answered: unknown,
   ): Array<Omit<AdminActionRow, "at" | "actor">> {
     const rows: Array<Omit<AdminActionRow, "at" | "actor">> = [];
@@ -67,12 +67,6 @@ export function createAdminAudit(deps: { store: Pick<Store, "bot" | "group">; se
       if (pairing) rows.push({ category: "session", action: "pairing.create", target: { kind: "pairing", name: pairing.label }, after: { label: pairing.label, scopes: pairing.scopes } });
     }
     if (plan.engineAction) rows.push({ category: "engine", action: `engine.${plan.engineAction.action}`, target: { kind: "engine", id: plan.engineAction.id } });
-    const roomBody = plan.roomId ? parsedBodyOf(req) : undefined;
-    const room = plan.roomId ? deps.store.group(plan.roomId) : undefined;
-    if (room && roomBody && typeof roomBody === "object" && (roomBody as { resetAudience?: unknown }).resetAudience === true) {
-      rows.push({ category: "visibility", action: "room.audience-reset", target: { kind: "room", id: room.id, name: room.name },
-        changed: ["audienceFloor"], before: { audienceFloor: before.roomFloor ?? "everyone" }, after: { audienceFloor: room.audienceFloor ?? "everyone" } });
-    }
     return rows;
   }
 

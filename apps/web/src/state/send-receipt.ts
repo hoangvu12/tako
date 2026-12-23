@@ -13,5 +13,5 @@ export function applySendReceipt(
   if (!body.queued || typeof body.queueId !== "string") return;
   dispatch({ type: "optimisticMessageRemoved", threadId: body.threadId, sendId });
   dispatch({ type: "pendingQueued", threadId: body.threadId, queueId: body.queueId, text,
-    reason: body.reason === "capacity" || body.reason === "group-turn" ? body.reason : undefined });
+    reason: body.reason === "capacity" ? body.reason : undefined });
 }

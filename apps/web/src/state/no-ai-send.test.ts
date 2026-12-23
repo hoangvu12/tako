@@ -17,7 +17,7 @@ function StoreReader() { store = useStore(); return null; }
 let root: Root;
 
 const answering = (status: number, body: Record<string, unknown>) => vi.stubGlobal("fetch", async (path: unknown) =>
-  (String(path).endsWith("/messages") ? new Response(JSON.stringify(body), { status }) : new Response(JSON.stringify({ bots: [], groups: [], instances: [] }))));
+  (String(path).endsWith("/messages") ? new Response(JSON.stringify(body), { status }) : new Response(JSON.stringify({ bots: [], instances: [] }))));
 
 beforeEach(() => {
   vi.stubGlobal("EventSource", FixtureEventSource);

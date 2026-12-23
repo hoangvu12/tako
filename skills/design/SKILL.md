@@ -20,7 +20,7 @@ A Design shows how something looks. Nothing in it runs or can be clicked: a page
 - `export_design` saves one as pictures, SVG, a PDF or web pages among your files.
 
 If one isn't in your tool list, look it up by its name. If it isn't found either, this bot's tool selection leaves it
-out: tell the person. Drawing doesn't work in a group room: offer to do it in your own chat with them.
+out: tell the person.
 
 ## How to work
 

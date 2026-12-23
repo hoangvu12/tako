@@ -874,7 +874,7 @@ describe("OpenCode access to folders dusk bot owns", () => {
 
   it.each([
     ["a conversation's own folder", join(TASK_WORKSPACES_DIR, "bot-7", "thread-1")],
-    ["the bot's shared folder (a room's)", workspaceDir("bot-7")],
+    ["the bot's shared folder", workspaceDir("bot-7")],
     ["a folder inside the shared one", join(workspaceDir("bot-7"), "memory")],
     ["the attachments folder", ATTACHMENTS_DIR],
     ["dusk bot's data folder", dirname(ATTACHMENTS_DIR)],

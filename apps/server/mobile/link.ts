@@ -741,7 +741,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
 function pushMessageOf(notification: NotificationLogEntry): PushMessage {
   return {
     id: notification.id, kind: notification.kind, title: notification.title, botId: notification.botId, botName: notification.botName, threadId: notification.threadId,
-    ...(notification.groupId ? { groupId: notification.groupId } : {}), ...(notification.requestId ? { requestId: notification.requestId } : {}),
+    ...(notification.requestId ? { requestId: notification.requestId } : {}),
   };
 }
 

@@ -69,9 +69,9 @@ describe("spoilers", () => {
 
 describe("mention highlighting", () => {
   const mentionPeers = [{ name: "Atlas" }, { name: "調査担当" }];
-  it("carries bot colors into Markdown without coloring everyone as a bot", () => {
+  it("carries bot colors into Markdown", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: "@Atlas @Juniper @everyone", everyone: true,
+      text: "@Atlas @Juniper",
       mentionPeers: [{ name: "Atlas", color: "blue" }, { name: "Juniper", color: "red" }],
     }));
     expect(html).toContain('<span class="mention-highlight bot-identity mention-chip" data-bot-color="blue">');
@@ -79,11 +79,10 @@ describe("mention highlighting", () => {
     expect(html).toContain('data-colour="#286ef9"');
     expect(html).toContain('data-bot-color="red"');
     expect(html).toContain('data-colour="#ef3a3f"');
-    expect(html).toContain('<span class="mention-highlight">@everyone</span>');
   });
   it("highlights known mentions in prose, lists and tables", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: "Ask @Atlas.\n\n- @調査担当 確認\n\n| Who |\n| --- |\n| @everyone |", mentionPeers, everyone: true,
+      text: "Ask @Atlas.\n\n- @調査担当 確認\n\n| Who |\n| --- |\n| @Atlas |", mentionPeers,
     }));
     expect(html.match(/class="mention-highlight"/g)).toHaveLength(3);
     expect(html).toContain('<span class="mention-highlight">@Atlas</span>');

@@ -1,5 +1,5 @@
 // Without `model`, Hermes hits OpenRouter with HTTP 401, Qwen dies with Internal error and Grok silently runs its cloud default.
-import { isModelVariant, type EffortLevel, type ModelSelection } from "./contracts.ts";
+import { isModelVariant, type ModelSelection } from "./contracts.ts";
 
 export function assertModelVariantSupported(
   selection: Pick<ModelSelection, "variant" | "effort">,
@@ -12,16 +12,4 @@ export function assertModelVariantSupported(
       { status: 409, code: "unsupported_model_variant" },
     );
   }
-}
-
-export function memberTurnSelection(selection: ModelSelection): {
-  model: string;
-  effort?: EffortLevel;
-  variant?: string;
-} {
-  return {
-    model: selection.model,
-    ...(selection.effort ? { effort: selection.effort } : {}),
-    ...(selection.variant !== undefined ? { variant: selection.variant } : {}),
-  };
 }

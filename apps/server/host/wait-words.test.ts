@@ -25,7 +25,6 @@ describe("how a wait for memory reads", () => {
 describe("how a held send reads", () => {
   it("says why", () => {
     expect(words().waits.queued("t", "capacity")).toBe("Queued. Starts when this bot has a free thread slot.");
-    expect(words().waits.queued("t", "group-turn")).toContain("room turn");
     expect(words().waits.queued("t", undefined)).toBeUndefined();
   });
 });
@@ -35,7 +34,7 @@ describe("a hand-off held a while", () => {
   const notes = (over: Partial<QueuedNotesDeps> = {}, now = QUEUED_NOTE_AFTER_MS) => {
     const posted: string[] = [];
     const note = createQueuedNotes({ now: () => now, language: () => undefined, botName: () => "Ops", parent: () => ({ threadId: "p" }) as HandoffView, post: (_p, _n, line) => posted.push(line), live: () => true,
-      threadBusy: () => false, slots: () => ({ busy: [], limit: 16 }), groupTurn: () => false, waitsForComputer: () => false, behindPerson: () => undefined, ...over });
+      threadBusy: () => false, slots: () => ({ busy: [], limit: 16 }), waitsForComputer: () => false, behindPerson: () => undefined, ...over });
     return { note, posted };
   };
 
@@ -46,20 +45,16 @@ describe("a hand-off held a while", () => {
     expect(posted).toEqual(["Ops hasn't started this yet: it's already running 2 of 2 threads at once."]);
   });
 
-  it("names an earlier turn in its thread, and a room turn", () => {
+  it("names an earlier turn in its thread", () => {
     const thread = notes({ threadBusy: () => true });
     thread.note(node);
     expect(thread.posted).toEqual(["Ops hasn't started this yet: an earlier turn in that thread is still running."]);
-    const room = notes({ groupTurn: () => true });
-    room.note(node);
-    expect(room.posted).toEqual(["Ops hasn't started this yet: it's finishing a turn in a room."]);
   });
 
-  it("stays quiet for a short hold, a room's own hand-off, a computer's wait and a person's open card, which say so themselves", () => {
+  it("stays quiet for a short hold, a computer's wait and a person's open card, which say so themselves", () => {
     const busy = { threadBusy: () => true };
     for (const { over, at, row } of [
       { over: busy, at: QUEUED_NOTE_AFTER_MS - 1, row: node },
-      { over: busy, at: QUEUED_NOTE_AFTER_MS, row: { ...node, groupId: "g" } as HandoffView },
       { over: { ...busy, waitsForComputer: () => true }, at: QUEUED_NOTE_AFTER_MS, row: node },
       { over: { ...busy, behindPerson: () => ({ kind: "question" as const, title: "Pick" }) }, at: QUEUED_NOTE_AFTER_MS, row: node },
     ]) {

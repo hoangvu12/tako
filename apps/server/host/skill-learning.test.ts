@@ -151,7 +151,7 @@ describe("what a bot may write as a skill", () => {
     const seen = new Map<string, Set<string>>();
     const host = createSkillLearning({ enabled: () => true, botIds: () => [], withLibrary: (_botId, own) => own, automations: () => [],
       lastAsk: (threadId) => asks[threadId.split("#")[0]!] ?? "",
-      bigWorkflow: (_botId, threadId) => threadId === "big",
+      bigWorkflow: (threadId) => threadId === "big",
       noteWork: (_botId, threadId, name) => {
         const occasions = seen.get(name) ?? new Set<string>();
         occasions.add(threadId);

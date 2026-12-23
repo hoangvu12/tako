@@ -510,19 +510,3 @@ test("on an X11 session the dock opens as a floating toolbar window", async () =
   assert.equal(surface(windows, "island"), undefined);
   ambient.close();
 });
-
-test("a room shows on the island but takes no place in the dock's column", async () => {
-  const notes = [];
-  const { windows, screen, ambient, publish } = fakes({ trace: (who, event, detail) => notes.push(`${event} ${detail ?? ""}`) });
-  ambient.start(screen);
-  await tick();
-  publish([{ id: "nova", threadId: "t1", name: "Nova" }, { id: "room1", threadId: "rt1", name: "Launch crew", room: true }]);
-  await tick();
-  const last = (win, channel) => win.sent.filter(([name]) => name === channel).at(-1)?.[1];
-  assert.deepEqual(last(surface(windows, "island"), "ambient:state").bots.map((bot) => [bot.id, bot.room ?? false]), [["nova", false], ["room1", true]]);
-  // the dock's column is laid out again only for a bot coming or going
-  assert.equal(notes.filter((line) => line.startsWith("relayout bot count")).length, 0);
-  publish([{ id: "nova", threadId: "t1", name: "Nova" }, { id: "quill", threadId: "t2", name: "Quill" }, { id: "room1", threadId: "rt1", name: "Launch crew", room: true }]);
-  assert.equal(notes.filter((line) => line.startsWith("relayout bot count")).length, 1);
-  ambient.close();
-});

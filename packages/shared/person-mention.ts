@@ -45,26 +45,6 @@ export function personNameClash(name: string, people: ReadonlyArray<{ name: stri
   return people.find((person) => person.tags.some((tag) => tag.toLowerCase() === folded))?.name ?? null;
 }
 
-export interface PersonTagOptions {
-  profileName?: string | null;
-  botNames?: readonly string[];
-}
-
-export function personMentionRanges(text: string, options: PersonTagOptions = {}): { start: number; end: number }[] {
-  const personNames = personTagNames(options.profileName);
-  const botNames = options.botNames ?? [];
-  const ranges: { start: number; end: number }[] = [];
-  let at = -1;
-  while ((at = text.indexOf("@", at + 1)) !== -1) {
-    if (!isMentionBoundary(text, at)) continue;
-    const length = personTagAt(text.slice(at + 1), personNames, botNames);
-    if (length === undefined) continue;
-    ranges.push({ start: at, end: at + length + 1 });
-    at += length;
-  }
-  return ranges;
-}
-
 /** CommonMark: a fence closes only on the same character at least as long; an unclosed fence runs to the end. */
 function maskFences(text: string): string {
   let open: { char: string; length: number } | null = null;
@@ -84,11 +64,6 @@ function maskFences(text: string): string {
  * of the opening length and may cross line endings. */
 export function proseOnly(text: string): string {
   return maskFences(text).replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, (code) => code.replace(/[^\n]/g, " "));
-}
-
-export function personMentionExcerpt(text: string, options: PersonTagOptions = {}): string | null {
-  const hit = personMentionRanges(proseOnly(text), options)[0];
-  return hit ? excerptAround(text, hit) : null;
 }
 
 function excerptAround(text: string, hit: { start: number; end: number }): string {

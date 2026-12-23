@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import { useOwnerRecord, type OwnerRecord } from "@/lib/owner-record";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { OfflineText } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 
-type Shown = Pick<Bot | Group, "name" | "device" | "deviceOffline">;
+type Shown = Pick<Bot, "name" | "device" | "deviceOffline">;
 
 export function OwnerRecordNotice({ record, of }: { record: Exclude<OwnerRecord, "here">; of: Shown }) {
   if (of.deviceOffline) return <div className="px-6 pt-6"><OfflineText name={of.name} device={of.device?.name ?? ""} /></div>;
@@ -19,8 +19,7 @@ export function OwnerRecordNotice({ record, of }: { record: Exclude<OwnerRecord,
   );
 }
 
-export function FromOwner({ bot, group, children }: { bot?: Bot; group?: Group; children: ReactNode }) {
-  const record = useOwnerRecord(bot ? "bot" : "group", bot ?? group);
-  const shown = (bot ?? group)!;
-  return <OnBotDevice of={shown}>{record === "here" || shown.deviceOffline ? children : <OwnerRecordNotice record={record} of={shown} />}</OnBotDevice>;
+export function FromOwner({ bot, children }: { bot: Bot; children: ReactNode }) {
+  const record = useOwnerRecord(bot);
+  return <OnBotDevice of={bot}>{record === "here" || bot.deviceOffline ? children : <OwnerRecordNotice record={record} of={bot} />}</OnBotDevice>;
 }

@@ -22,8 +22,6 @@ const FALLBACK_LABELS: Array<[RegExp, LocaleKey]> = [
   [/\b(?:click|type|keypress|press|scroll|computer)\b/i, "chat.activity.computer"],
   [/\b(?:open_url|navigate)\b/i, "chat.activity.openPage"],
   [/\b(?:list_bots|list_agents)\b/i, "chat.activity.whosAround"],
-  [/\blist_rooms\b/i, "chat.activity.rooms"],
-  [/\bpost_to_room\b/i, "chat.activity.postRoom"],
   [/\bmessage_person\b/i, "chat.activity.messagePerson"],
   [/\bdelegate_bot\b/i, "chat.activity.handoff"],
   [/\b(?:ask_bot|send_message)\b/i, "chat.activity.askTeammate"],
@@ -86,8 +84,7 @@ export function liveActivityPhrases(message?: Message): LiveActivityPhrases {
   if (
     message?.kind !== "activity" ||
     !message.tool ||
-    message.tool.ok !== undefined ||
-    message.comm
+    message.tool.ok !== undefined
   ) {
     return phaseOf("chat.activity.thinking");
   }
@@ -125,7 +122,7 @@ export function turnNowPhrases(status: LiveStatus | null, message?: Message): Li
   if (message?.tool?.rescue) return null;
   const notice = message?.kind === "activity" && message.tool?.name.startsWith("notice:") ? noticeLabel(message.tool.name.slice("notice:".length)) : undefined;
   if (notice) return { phase: `notice:${notice}`, phrases: [notice] };
-  if (message?.kind !== "activity" || !message.tool || message.tool.ok !== undefined || message.comm) return null;
+  if (message?.kind !== "activity" || !message.tool || message.tool.ok !== undefined) return null;
   const phrases = toolActivityPhrases(message.tool);
   return phrases.phase === "chat.activity.working" ? null : phrases;
 }

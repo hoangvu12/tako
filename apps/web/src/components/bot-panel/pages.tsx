@@ -35,8 +35,6 @@ export interface PageContext {
   derived: Derived;
 }
 
-export const pageSurfaceCls = "flex flex-col gap-3";
-
 export function AppsPage({ bot, derived }: PageContext) {
   const { dispatch } = useStore();
   const apps = useBotApps(bot);

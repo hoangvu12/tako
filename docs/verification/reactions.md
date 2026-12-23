@@ -36,14 +36,8 @@ engine's permission broker and answers them with 👍 and 👎 on their cards: t
 engine receives `allow` and `deny`, and each card records
 `answeredBy: { kind: "loopback", via: "reaction" }`.
 
-The room test runs a room: a 👍 on Otter's question adds the room line
-`@Otter: 👍` and Otter answers; the room's conversation window shows the line
-as `User: [reacted 👍 to Otter: “Shall I post the launch note?”]` and, after a
-🎉, Otter's line with `(User reacted 🎉)` under it.
-
 Evidence is written beside the fixture's server log as
-`<server-log>.reactions.json`, `<server-log>.reaction-cards.json` and
-`<server-log>.reaction-room.json`.
+`<server-log>.reactions.json` and `<server-log>.reaction-cards.json`.
 
 On a workspace several people share, each person reacts as their own key:
 
@@ -67,8 +61,8 @@ The `react` tool (`apps/server/drivers/agents-react-tool.ts`, internal route
 their earlier messages by `message_id`. It is stored in the message's
 `reactions` as `{ emoji, by: "bot:<botId>", name, at }`; a new emoji replaces
 the bot's own. It only patches the line: no turn starts, no card is answered,
-and `withReactionNotes` never reads it back. A room, another bot's chat, a
-teammate's ask, a bot line and 👎 are refused; rooms do not list the tool.
+and `withReactionNotes` never reads it back. Another bot's chat, a
+teammate's ask, a bot line and 👎 are refused.
 Chips show it under the bot's current name and render it as a label, so the
 person can add their own reaction beside it but never toggle the bot's.
 

@@ -55,14 +55,14 @@ account. A user may separately sign in on the desktop to enable the optional
   app install. A computer with optional hosted access registers that token
   with the dusk bot control plane, which stores it with the installation
   ID, the APNs environment and timestamps so it can ask Apple to deliver an
-  alert. An alert carries only its kind, the bot's and room's names and
+  alert. An alert carries only its kind, the bot's name and
   opaque IDs; never message text, replies, file paths or secrets. Apple
   processes the token and alert under its own terms. The token is deleted
   when the phone is unpaired or removes the computer, when Apple reports it
   invalid, and when the computer's hosted access is revoked.
 - When a user explicitly chooses dusk bot from another app's Share sheet, or
   uses the attachment button in a chat, the selected text, link, image, or
-  supported document is sent to the bot or room the user confirms. Images and
+  supported document is sent to the bot the user confirms. Images and
   documents are stored in the attachments directory on the user's computer with
   generated names and owner-only file permissions. Individual images are
   limited to 10 MiB, documents to 25 MiB, and one message to four items and

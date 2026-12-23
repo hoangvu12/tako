@@ -36,7 +36,7 @@ const fileWords = (activity: "write" | "edit" | "read", file: string | undefined
 
 const POOL: Record<string, string> = { command: "commands", web: "web", fetch: "page", read: "files", write: "saving", edit: "editing", browser: "browsing" };
 
-const isCall = (message: Message) => message.kind === "activity" && Boolean(message.tool?.itemId) && !message.comm && !message.tool?.rescue;
+const isCall = (message: Message) => message.kind === "activity" && Boolean(message.tool?.itemId) && !message.tool?.rescue;
 
 /** The running ask's tool calls, oldest first. */
 export function turnCalls(messages: readonly Message[]): Message[] {
@@ -48,7 +48,7 @@ export function turnCalls(messages: readonly Message[]): Message[] {
  * say. `calls` are the running ask's tool calls (turnCalls), for counts ("Reading 3 pages") and whether the browser is
  * already open. */
 export function stepPhrases(status: LiveStatus | null, message: Message | undefined, calls: readonly Message[] = []): LiveActivityPhrases | null {
-  const running = message?.kind === "activity" && message.tool && message.tool.ok === undefined && !message.comm ? message.tool : undefined;
+  const running = message?.kind === "activity" && message.tool && message.tool.ok === undefined ? message.tool : undefined;
   const itemId = status?.itemId ?? running?.itemId;
   const call = (itemId ? calls.find((entry) => entry.tool?.itemId === itemId)?.tool : undefined) ?? running;
   const step = status && "target" in status || status && "file" in status

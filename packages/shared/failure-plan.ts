@@ -70,7 +70,7 @@ export type FailureAction =
 export interface FailurePlan {
   heal: readonly FailureHeal[];
   action: FailureAction;
-  /** the button when `action` can't be offered here (no message to send again, no known reset, a group chat) */
+  /** the button when `action` can't be offered here (no message to send again, no known reset) */
   instead?: FailureAction;
   /** a quiet second button beside it, for what comes right after the fix */
   after?: FailureAction;
@@ -120,7 +120,7 @@ const SLOW_WORDS = /timeout|timed out|ETIMEDOUT/i;
 const KEY_WORDS = /\brejected this key\b|\binvalid_api_key\b|\b(?:invalid|incorrect|revoked|expired|disabled)[ _-]?api[ _-]?key\b|\bapi[ _-]?key (?:is |was |has been )?(?:invalid|incorrect|revoked|expired|not valid)\b/i;
 const LOGIN_WORDS = /\/login\b|sign in again|not logged in/i;
 const PLAN_WORDS = /\bplan includes \d+\b|\bhas no room for another\b|\bWeekly limit reached\b/i;
-const FOLDER_WORDS = /\b(?:bot|room)'s folder .+ was moved or deleted\b|working folder no longer exists\b/i;
+const FOLDER_WORDS = /\bbot's folder .+ was moved or deleted\b|working folder no longer exists\b/i;
 // the last two are the Codex driver's words for a model the ChatGPT account refuses (apps/server/drivers/codex-errors.ts)
 const MODEL_GONE_WORDS = /'s model is unavailable\b|\bis unavailable: pick another model\b|\ballows only company models\b|\bdoes not allow the .+ engine\b|\bChatGPT account can't use this model\b|\bisn't available on your ChatGPT plan\b/i;
 const NO_AI_WORDS = /\bConnect an AI first\b|\bno AI is connected yet\b|\bneeds to connect an AI\b/i;

@@ -35,7 +35,7 @@ describe("the tool split", () => {
 
   it("lists the 4 hot tools, the outbound sends and the bridge on a bridged engine", () => {
     const listed = names(agentsToolList({ ...ARM_B, DUSK_AGENTS_TOOL_BRIDGE: "1" }).listed);
-    expect(listed.sort()).toEqual(["confirm_purchase", "find_tool", "post_to_room", "request_credential", "send_message", "send_voice_note", "set_status",
+    expect(listed.sort()).toEqual(["confirm_purchase", "find_tool", "request_credential", "send_message", "send_voice_note", "set_status",
       "use_secret", "use_tool"]);
   });
 });

@@ -61,7 +61,7 @@ vi.mock("./VoiceSetupDialog", () => ({
 }));
 
 await (await import("./lazy-screens")).VoiceSetupDialog.preload();
-const { CallButton, CallTargetButton } = await import("./CallView");
+const { CallButton } = await import("./CallView");
 const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 const { registerPhoneVoice } = await import("@/lib/voice-input/device");
 
@@ -72,7 +72,6 @@ const pepper: Bot = {
 };
 const basil: Bot = { ...pepper, id: "basil", threadId: "t2", name: "Basil", voice: "voice-1" };
 
-type Props = Parameters<typeof CallTargetButton>[0];
 type Node = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 function nodes(value: ReactNode): Node[] {
   return Children.toArray(value).flatMap((child) => {
@@ -82,14 +81,13 @@ function nodes(value: ReactNode): Node[] {
   });
 }
 
-function render(props?: Props) {
+function render() {
   fixture.values.length = Math.min(fixture.values.length, fixture.own);
   fixture.dialog = null;
   let tree: ReactNode = null;
   function Capture() {
     fixture.index = 0;
-    const element = CallButton({ bot: pepper, placement: "composer" }) as ReactElement<Props>;
-    tree = CallTargetButton(props ?? element.props);
+    tree = CallButton({ bot: pepper });
     fixture.own = fixture.index;
     return tree;
   }
@@ -100,12 +98,12 @@ const find = (rendered: { nodes: Node[] }, attribute: string) =>
   rendered.nodes.find((node) => node.props[attribute] !== undefined)!;
 const click = (node: Node) => (node.props.onClick as () => void)();
 
-function openVoiceSetup(props?: Props) {
-  click(find(render(props), "data-call-button"));
-  const help = render(props);
+function openVoiceSetup() {
+  click(find(render(), "data-call-button"));
+  const help = render();
   expect(help.html).toContain("Call unavailable");
   click(find(help, "data-voice-setup-open"));
-  return render(props);
+  return render();
 }
 
 beforeEach(() => {
@@ -199,44 +197,6 @@ describe("setting up a voice from the call button", () => {
     expect(after.html).not.toContain("Call unavailable");
     expect(fixture.dialog).toBeNull();
     expect(fixture.startCall).not.toHaveBeenCalled();
-  });
-
-  it("opens the member's chat first from a room on a paired desktop", () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStart: () => {}, remoteClient: { active: true } } });
-    fixture.config = { tts: { configured: true, ready: true } };
-    const room: Props = {
-      targetId: "room-1",
-      targetName: "Standup",
-      voices: ["voice-1", undefined],
-      setupBotId: "pepper",
-      requireExplicitVoices: true,
-    };
-    click(find(render(room), "data-call-button"));
-    click(find(render(room), "data-voice-setup-open"));
-    expect(fixture.dispatch.mock.calls).toEqual([
-      [{ type: "select", id: "pepper" }],
-      [{ type: "toggleSettings", open: true, section: "voice" }],
-    ]);
-    expect(render(room).html).not.toContain("data-voice-setup-stub");
-  });
-
-  it("opens the member's chat as its row does with threads hidden: at its main thread", () => {
-    vi.stubGlobal("window", { duskDesktop: { speechStart: () => {}, remoteClient: { active: true } } });
-    fixture.config = { tts: { configured: true, ready: true } };
-    fixture.bots = [{ ...pepper, mainThreadId: "main", tasks: [{ threadId: "t", title: "Report", createdAt: 1 }, { threadId: "main", title: "Chat", createdAt: 2 }] }, basil];
-    const room: Props = {
-      targetId: "room-1",
-      targetName: "Standup",
-      voices: ["voice-1", undefined],
-      setupBotId: "pepper",
-      requireExplicitVoices: true,
-    };
-    click(find(render(room), "data-call-button"));
-    click(find(render(room), "data-voice-setup-open"));
-    expect(fixture.dispatch.mock.calls).toEqual([
-      [{ type: "switchTask", botId: "pepper", threadId: "main" }],
-      [{ type: "toggleSettings", open: true, section: "voice" }],
-    ]);
   });
 
   it("starts the Live call, not voice set-up, where the device can't take turns", () => {

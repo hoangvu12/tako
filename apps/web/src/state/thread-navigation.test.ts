@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { setTeamChats } from "./team-chats";
-import { markedThread, openBotRow, openRoomThread } from "./thread-navigation";
+import { markedThread, openBotRow } from "./thread-navigation";
 
 type Task = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: string; background?: true; archivedAt?: number; createdAt?: number; updatedAt?: number };
 const chief = (tasks: Task[], threadId = "main", mainThreadId = "main") => ({ id: "cos", threadId, mainThreadId, tasks: [{ threadId: "main", createdAt: 1 }, ...tasks] });
@@ -69,23 +69,5 @@ describe("a click on a bot's row or tile", () => {
     setTeamChats({ teamId: "acme", member: true });
     const bot = { ...chief([work]), tasks: [{ threadId: "mine", private: true, createdAt: 3 }, work] };
     expect(opened(bot as ReturnType<typeof chief>)).toEqual([{ type: "switchTask", botId: "cos", threadId: "mine" }]);
-  });
-});
-
-describe("a hand-off's chip for work in a room", () => {
-  const room = { id: "room", threadId: "room-now", tasks: [{ threadId: "room-now" }, { threadId: "room-older" }] };
-  const clicked = (comm: { groupId: string; threadId?: string }) => {
-    const dispatch = vi.fn();
-    openRoomThread(dispatch, comm, [room]);
-    return dispatch.mock.calls.map(([action]) => action);
-  };
-
-  it("lands on the thread it names, not whichever the room is on", () => {
-    expect(clicked({ groupId: "room", threadId: "room-older" })).toEqual([{ type: "select", id: "room" }, { type: "switchGroupTask", groupId: "room", threadId: "room-older" }]);
-  });
-
-  it("opens the room when it names no thread, or one the room no longer has", () => {
-    expect(clicked({ groupId: "room" })).toEqual([{ type: "select", id: "room" }]);
-    expect(clicked({ groupId: "room", threadId: "deleted" })).toEqual([{ type: "select", id: "room" }]);
   });
 });

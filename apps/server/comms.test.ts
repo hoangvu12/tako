@@ -8,8 +8,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
-
-import { mentionedBots, roomDefaultResponder, roomResponders } from "./store.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { workerPort } from "./testing/worker-port.ts";
@@ -26,69 +24,6 @@ const request = (path: string, init: { method?: string; headers?: Record<string,
 const WOKE_WITH_RESULT = "woke after delegation: saw the result";
 const WOKE_WITHOUT_RESULT = "woke after delegation: no result";
 const WOKE_WITH_FAILURE = "woke after delegation failure: will tell the user";
-
-describe("mentionedBots", () => {
-  const peers = [
-    { id: "1", name: "New Bot" },
-    { id: "2", name: "New Bot 2" },
-    { id: "3", name: "Milind" },
-    { id: "4", name: "Ghost", hidden: true },
-  ];
-  it("matches a tag at a word start, case-insensitively", () => {
-    expect(mentionedBots("hey @milind, look", peers).map((b) => b.id)).toEqual(["3"]);
-    expect(mentionedBots("@Milind first thing", peers).map((b) => b.id)).toEqual(["3"]);
-  });
-  it("prefers the longest name so prefixes never half-match", () => {
-    expect(mentionedBots("ask @New Bot 2 about it", peers).map((b) => b.id)).toEqual(["2"]);
-  });
-  it("dedupes repeats and collects multiple bots", () => {
-    expect(mentionedBots("@Milind and @New Bot and @Milind", peers).map((b) => b.id)).toEqual(["3", "1"]);
-  });
-  it("ignores emails, hidden bots, and mid-word @", () => {
-    expect(mentionedBots("mail milind@milind.dev please", peers)).toEqual([]);
-    expect(mentionedBots("@Ghost around?", peers)).toEqual([]);
-  });
-  it("routes Markdown- and punctuation-wrapped mentions", () => {
-    expect(mentionedBots("**@Milind** (@New Bot 2) 【@New Bot】", peers).map((bot) => bot.id))
-      .toEqual(["3", "2", "1"]);
-    expect(mentionedBots("user@Milind /@Milind", peers)).toEqual([]);
-  });
-  it("requires a word boundary at the end of the name", () => {
-    expect(mentionedBots("ask @New Bottle about it", peers)).toEqual([]);
-    expect(mentionedBots("@Milindo is someone else", peers)).toEqual([]);
-    expect(mentionedBots("@Milind𐐀 is someone else", peers)).toEqual([]);
-  });
-});
-
-describe("roomResponders", () => {
-  const members = [
-    { id: "atlas", name: "Atlas" },
-    { id: "milind", name: "Milind" },
-  ];
-
-  it("gives every member a turn in a room, mentioned bots first, and only mentions in a bot pair", () => {
-    expect(roomResponders("hello", members, true)).toEqual(members);
-    expect(roomResponders("@Milind take this", members, true)).toEqual([members[1], members[0]]);
-    expect(roomResponders("hello", members, false)).toEqual([]);
-    expect(roomResponders("@Milind take this", members, false)).toEqual([members[1]]);
-    expect(roomResponders("@everyone hello", members, false)).toEqual(members);
-  });
-
-  it("applies the shared mention boundaries to everyone", () => {
-    const mentionsOnly = false;
-    expect(roomResponders("**@EVERYONE** hello", members, mentionsOnly)).toEqual(members);
-    expect(roomResponders("【@everyone】 hello", members, mentionsOnly)).toEqual(members);
-    expect(roomResponders("@everyone調査 hello", members, mentionsOnly)).toEqual([]);
-    expect(roomResponders("@everyone𐐀 hello", members, mentionsOnly)).toEqual([]);
-    expect(roomResponders("user@everyone /@everyone", members, mentionsOnly)).toEqual([]);
-  });
-
-  it("keeps bot-to-bot channels on their last-speaker routing", () => {
-    expect(roomDefaultResponder(true)).toEqual({
-      kind: "mentions",
-    });
-  });
-});
 
 describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   let child: ChildProcess;
@@ -440,7 +375,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       expect(replied.tool.output).toBe("hello from fake acp");
       expect(replied.roomRequest).toEqual({ id: consult.id, phase: "result" });
       expect(chip(askerBot.messages, "Resumed with Helper results, reviewing")).toBeTruthy();
-      expect((await api("GET", "/api/bots")).body.groups.filter((g: any) => g.dm)).toEqual([]);
 
       const work = await threadMessages(consult.threadId);
       const inbound = work.find((m: any) => m.roomRequest?.id === consult.id && m.roomRequest.phase === "request");
@@ -594,7 +528,6 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       expect(inbound.from?.botId).toBe(asker.id);
       expect(inbound.text).toContain("delegated task");
       expect(workMessages.some((m: any) => m.role === "bot" && m.kind === "text" && m.text?.includes("hello from fake acp"))).toBe(true);
-      expect((await api("GET", "/api/bots")).body.groups.filter((g: any) => g.dm)).toEqual([]);
       const envelope = helperPrompt();
       expect(envelope).toContain(`[From @Asker (bot) · assignment ${work.id} · `);
       expect(envelope).toContain("A routine run started this work");

@@ -9,7 +9,6 @@ function world(over: Partial<OutsideLineageDeps> = {}) {
   const tasks = new Map<string, { threadId: string; outside?: true }>();
   for (const threadId of ["chat", "hook-run", "teammate", "results", "person-work"]) tasks.set(threadId, { threadId });
   const lines = new Map<string, Array<Record<string, unknown>>>();
-  const rooms = new Set<string>();
   const nodes = new Map<string, HandoffView>();
   const runs = new Map<string, RoutineRun>();
   const store = {
@@ -17,15 +16,14 @@ function world(over: Partial<OutsideLineageDeps> = {}) {
     taskByThread: (_botId: string, threadId: string) => tasks.get(threadId),
     patchTask: (_botId: string, threadId: string, patch: { outside?: true }) => { Object.assign(tasks.get(threadId)!, patch); },
     messagesFor: (threadId: string) => lines.get(threadId) ?? [],
-    groupByThread: (threadId: string) => (rooms.has(threadId) ? { id: threadId } : undefined),
     appendMessage: (threadId: string, row: Record<string, unknown>) => { lines.set(threadId, [...(lines.get(threadId) ?? []), row]); return row; },
   } as unknown as OutsideLineageDeps["store"];
   const lineage = createOutsideLineage({
     home: true, solo: () => false, store, confinedNow: () => false,
-    activeRun: (threadId) => runs.get(threadId) ?? null, writer: () => undefined, starters: () => [], guestOpened: () => false, ownerPerson: () => false,
+    activeRun: (threadId) => runs.get(threadId) ?? null, writer: () => undefined, starter: () => undefined, guestOpened: () => false, ownerPerson: () => false,
     node: (id) => nodes.get(id), active: () => [...nodes.values()], ...over,
   });
-  return { lineage, tasks, lines, rooms, nodes, runs };
+  return { lineage, tasks, lines, nodes, runs };
 }
 const webhookRun = (threadId: string, more: Partial<RoutineRun> = {}) => ({ id: "run-1", routineId: "hook", routineName: "Inbox", botId: "bot", threadId, status: "running", triggerSource: "webhook", ...more }) as RoutineRun;
 

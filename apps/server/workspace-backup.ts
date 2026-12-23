@@ -336,7 +336,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
       const snapshotDb = new DatabaseSync(join(snapshot, snapshotName));
       try { snapshotDb.exec("PRAGMA journal_mode = DELETE"); } finally { snapshotDb.close(); }
     }
-    const teamPrivate = teamPrivateThreads({ starters: join(root, "thread-starters.json"), groups: join(root, "groups.json"), bots: join(root, "bots.json") });
+    const teamPrivate = teamPrivateThreads({ starters: join(root, "thread-starters.json"), bots: join(root, "bots.json") });
     const privacy = teamPrivate && { ...teamPrivate, attachments: teamPrivateAttachments(root, join(snapshot, SNAPSHOT_DATABASES["messages.db"]!), teamPrivate) };
     if (privacy) {
       stripTeamPrivate({ messages: join(snapshot, SNAPSHOT_DATABASES["messages.db"]!), runtime: join(snapshot, SNAPSHOT_DATABASES["runtime.db"]!) }, privacy);
@@ -427,7 +427,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
       format: "dusk.workspace-backup", version: 1, id: job.id, createdAt: new Date().toISOString(),
       appVersion: options.appVersion ?? "unknown", files: entries.filter((entry) => entry.type === "file").length,
       directories: entries.filter((entry) => entry.type === "directory").length, bytes,
-      bots: countJsonArray(join(snapshot, "data", "bots.json")), groups: countJsonArray(join(snapshot, "data", "groups.json")),
+      bots: countJsonArray(join(snapshot, "data", "bots.json")),
       ...databaseCounts(join(snapshot, "data", "messages.db")),
       exclusions: EXCLUSION_NOTES, warnings,
     };
@@ -455,7 +455,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
 }
 
 const SUMMARY_KEYS = new Set(["format", "version", "id", "createdAt", "appVersion", "files", "directories", "bytes", "bots", "groups", "threads", "messages", "exclusions", "warnings"]);
-const SUMMARY_COUNTS = ["files", "directories", "bytes", "bots", "groups", "threads", "messages"] as const;
+const SUMMARY_COUNTS = ["files", "directories", "bytes", "bots", "threads", "messages"] as const;
 const CLIENT_KEYS = new Set<string>(WORKSPACE_BACKUP_CLIENT_KEYS);
 function validSummaryHeader(value: unknown): value is Record<string, unknown> {
   return record(value) && withCurrentFormat(value).format === "dusk.workspace-backup" && value.version === 1
@@ -597,11 +597,7 @@ function validateStaged(directory: string, expected?: Map<string, { type: string
     chmodSync(path, entry.mode);
   }
   const data = join(directory, "data");
-  if (countJsonArray(join(data, "bots.json")) !== manifest.summary.bots || countJsonArray(join(data, "groups.json")) !== manifest.summary.groups) throw new Error("The backup roster does not match its summary.");
-  if (existsSync(join(data, "config.json"))) {
-    const config = privateJson(join(data, "config.json"));
-    if (JSON.stringify(config) !== JSON.stringify(portableWorkspaceConfig(config))) throw new Error("Workspace backup contains non-portable connection settings.");
-  }
+  if (countJsonArray(join(data, "bots.json")) !== manifest.summary.bots) throw new Error("The backup roster does not match its summary.");
   if (existsSync(join(data, "webhooks.json"))) {
     const value = privateJson(join(data, "webhooks.json"));
     const carries = (webhook: unknown, fields: string[]) => record(webhook) && fields.some((field) => Object.hasOwn(webhook, field));
@@ -746,10 +742,6 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       if (typeof bot.soul === "string") bot.soul = paths.text(bot.soul);
       delete bot.voice;
     }
-  });
-  changeJson("groups.json", (value) => {
-    paths.definitions(value);
-    if (Array.isArray(value)) for (const group of value) if (record(group) && typeof group.bulletin === "string") group.bulletin = paths.text(group.bulletin);
   });
   for (const name of ["config.json", "routines.json"]) changeJson(name, (value) => paths.definitions(value));
   for (const entry of installed) {

@@ -25,13 +25,13 @@ export function phoneActionFrom(action: NativeAction): PhoneAction | null {
   const ids = idsOf(action.data);
   const threadId = id(ids.threadId);
   if (!threadId) return null;
-  const botId = id(ids.botId), groupId = id(ids.groupId), requestId = id(ids.requestId), environmentId = id(ids.environmentId);
-  const target: MobileOpenTarget = { threadId, ...(botId ? { botId } : {}), ...(groupId ? { groupId } : {}), ...(environmentId ? { environmentId } : {}) };
-  if (!botId && !groupId) return null;
+  const botId = id(ids.botId), requestId = id(ids.requestId), environmentId = id(ids.environmentId);
+  if (!botId) return null;
+  const target: MobileOpenTarget = { threadId, botId, ...(environmentId ? { environmentId } : {}) };
   if ((action.actionId === PHONE_ACTION.approve || action.actionId === PHONE_ACTION.deny) && requestId) {
     return { kind: "decide", target, requestId, behavior: action.actionId === PHONE_ACTION.approve ? "allow" : "deny" };
   }
   const text = action.inputValue?.trim();
-  if (action.actionId === PHONE_ACTION.reply && text && botId && !groupId) return { kind: "reply", target, text: text.slice(0, 8000) };
+  if (action.actionId === PHONE_ACTION.reply && text) return { kind: "reply", target, text: text.slice(0, 8000) };
   return { kind: "open", target };
 }

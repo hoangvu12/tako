@@ -308,7 +308,6 @@ describe("PhoneSecretSubmissionRegistry", () => {
       cardKey: "thread:message:request",
       botId: "bot-1",
       threadId: "thread-1",
-      groupId: "group-1",
     };
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => { release = resolve; });
@@ -320,10 +319,8 @@ describe("PhoneSecretSubmissionRegistry", () => {
     expect(registry.has("thread:message:request")).toBe(true);
     expect(registry.hasBot("bot-1")).toBe(true);
     expect(registry.hasThread("thread-1")).toBe(true);
-    expect(registry.hasGroup("group-1")).toBe(true);
     expect(registry.claimMutation({ botId: "bot-1" })).toBeNull();
     expect(registry.claimMutation({ threadId: "thread-1" })).toBeNull();
-    expect(registry.claimMutation({ groupId: "group-1" })).toBeNull();
     const exactRetry = registry.run(scope, "operation-1", duplicateWork);
     await expect(registry.run(
       scope,
@@ -337,7 +334,6 @@ describe("PhoneSecretSubmissionRegistry", () => {
     expect(registry.has("thread:message:request")).toBe(false);
     expect(registry.hasBot("bot-1")).toBe(false);
     expect(registry.hasThread("thread-1")).toBe(false);
-    expect(registry.hasGroup("group-1")).toBe(false);
   });
 
   it("refuses a submission while an overlapping structural mutation is claimed", async () => {

@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { Bell, CalendarClock, Check, FileText, Globe, KeyRound, Lock, Mic, MonitorX, MoreHorizontal, Palette, Pencil, Plug, Plus, RefreshCw, ShieldCheck, Trash2, UserRound, Hand, SlidersHorizontal, Sparkles, X, ZoomIn } from "../../icons";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "@/components/MenuMotion";
-import { useGroupYou } from "@/components/GroupAvatar";
+import { useYou } from "@/components/use-you";
 import { UserFace } from "@/components/UserAvatar";
 import { t } from "@/lib/i18n";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
@@ -165,7 +165,7 @@ export const SettingsSheet: ComponentType<SheetPageProps<"settings">> = ({ sheet
 function SettingsList({ onClose, push, placesState }: { onClose: () => void; push: (page: SettingsPage) => void; placesState: PlacesState }) {
   const { state } = useStore();
   const { connections, activeId } = useConnections();
-  const you = useGroupYou();
+  const you = useYou();
   const platform = usePlatform();
   const hapticsEnabled = useHapticsEnabled();
   const textSize = useSyncExternalStore(subscribeTextSize, readTextSize, () => "system" as const);

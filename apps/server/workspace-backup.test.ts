@@ -51,7 +51,6 @@ function fixture(root: string): DatabaseSync {
   writeFileSync(join(root, "task-workspaces", "bot", "thread", "binary.bin"), Buffer.alloc(2 * 1024 * 1024, 0xa5));
   json(join(root, "config.json"), { language: "ja", instances: { custom: { driver: "claudeAgent", config: { configDir: join(root, "providers", "account") } } }, apiKey: "private-key-in-config" });
   json(join(root, "bots.json"), [{ id: "bot", threadId: "thread", cwd: join(root, "task-workspaces", "bot", "thread"), soul: `Each morning read ${root}/notes.md.`, avatarUrl: "/api/attachments/avatar.png", avatarCrop: "circle", voice: "source-provider-voice", tasks: [{ threadId: "thread", cwd: join(root, "task-workspaces", "bot", "thread") }] }]);
-  json(join(root, "groups.json"), [{ id: "room", memberIds: ["bot"], cwd: "/external/project" }]);
   json(join(root, "routines.json"), { version: 1, routines: [{ id: "routine", enabled: true }], runs: [{ id: "waiting", status: "queued" }, { id: "historical", status: "completed" }] });
   json(join(root, "webhooks.json"), { version: 1, webhooks: [{ id: "hook", endpointId: "endpoint", enabled: true, secretHash: "a".repeat(64), sealedSecret: "sealed-webhook-secret" }], deliveries: [{ id: "delivery" }],
     deleted: [{ at: 1, webhook: { id: "gone", endpointId: "gone-endpoint", secretHash: "c".repeat(64), sealedSecret: "sealed-deleted-secret" } }] });
@@ -69,7 +68,7 @@ function fixture(root: string): DatabaseSync {
   mkdirSync(join(root, "tools"));
   writeFileSync(join(root, "tools", "downloaded"), "reinstallable");
   mkdirSync(join(root, "decider-log"));
-  writeFileSync(join(root, "decider-log", "2026-09.ndjson"), '{"seam":"roomRouting"}\n');
+  writeFileSync(join(root, "decider-log", "2026-09.ndjson"), '{"seam":"inboxTriage"}\n');
   mkdirSync(join(root, "evidence", "thread", "turn-0001"), { recursive: true });
   writeFileSync(join(root, "evidence", "thread", "turn-0001", "step-000001.jpg"), "a page screenshot");
   const db = new DatabaseSync(join(root, "messages.db"));
@@ -120,7 +119,7 @@ describe("encrypted full workspace backups", () => {
   it("leaves waits out of backups and Cloud sends", () => expect(omittedFromWorkspaceBackup("waits.json")).toBe(true));
   it("leaves safety copies out: the bot list's hold a team member's private bots, config's hold keys", () => {
     expect(omittedFromWorkspaceBackup("bots.json.last-good")).toBe(true);
-    expect(omittedFromWorkspaceBackup("groups.json.unreadable-1799999999999")).toBe(true);
+    expect(omittedFromWorkspaceBackup("bots.json.unreadable-1799999999999")).toBe(true);
     expect(omittedFromWorkspaceBackup("config.json.unreadable-1799999999999")).toBe(true);
     expect(omittedFromWorkspaceBackup("models")).toBe(true);
     expect(omittedFromWorkspaceBackup("models/embed.gguf.part")).toBe(true);
@@ -176,7 +175,7 @@ describe("encrypted full workspace backups", () => {
         password: PASSWORD, appVersion: "test",
         clientState: { "dusk-drafts": '{"thread":"unsent"}', "dusk-draft-attachments": JSON.stringify({ thread: [{ kind: "file", path: join(source, "attachments", "image.png") }] }) },
       });
-      expect(exported.summary).toMatchObject({ bots: 1, groups: 1, threads: 1, messages: 1 });
+      expect(exported.summary).toMatchObject({ bots: 1, threads: 1, messages: 1 });
       expect(exported.summary).not.toHaveProperty("includesCredentials");
       const encrypted = readFileSync(exported.path);
       expect(encrypted.includes(Buffer.from("private-secret"))).toBe(false);
@@ -215,7 +214,6 @@ describe("encrypted full workspace backups", () => {
       expect(restoredBot).toMatchObject({ id: "bot", cwd: join(target, "task-workspaces", "bot", "thread"), soul: `Each morning read ${join(target, "notes.md")}.`, avatarUrl: "/api/attachments/avatar.png", avatarCrop: "circle" });
       expect(restoredBot).not.toHaveProperty("voice");
       expect(readFileSync(join(target, restoredBot.avatarUrl.slice("/api/".length)))).toEqual(AVATAR_BYTES);
-      expect(readJson(join(target, "groups.json"))[0].cwd).toBe("/external/project");
       expect(readJson(join(target, "config.json"))).toEqual({ ...connections, language: "ja" });
       expect(readFileSync(join(target, "task-workspaces", "bot", "thread", "binary.bin"))).toEqual(Buffer.alloc(2 * 1024 * 1024, 0xa5));
       expect(readJson(join(target, "sessions.json"))).toEqual({ identity: "target-session" });
@@ -303,7 +301,6 @@ describe("encrypted full workspace backups", () => {
       ] },
       { id: "helper", threadId: "helper-thread", soul: "No paths here.", tasks: [{ threadId: "helper-thread", cwd: null }] },
     ]);
-    json(join(source, "groups.json"), [{ id: "room", memberIds: ["bot"], cwd: "C:\\Users\\Ada\\Shared", bulletin: `Shared notes live in ${windows}\\files.` }]);
     const prompt = `Each morning read ${windows}\\files\\brief.md, compare it with C:\\Users\\Ada\\Desktop\\x.docx, and save ${windows}\\files\\out\\report.md.`;
     json(join(source, "routines.json"), { version: 1, routines: [{ id: "routine", botId: "bot", enabled: true, prompt }], runs: [] });
     mkdirSync(join(source, "workspaces", "bot", "memory"), { recursive: true });
@@ -328,14 +325,13 @@ describe("encrypted full workspace backups", () => {
       { threadId: "other", resumeCursors: {} },
     ]);
     expect(helper).toEqual({ id: "helper", threadId: "helper-thread", soul: "No paths here.", tasks: [{ threadId: "helper-thread", cwd: null }] });
-    expect(readJson(join(target, "groups.json"))).toEqual([{ id: "room", memberIds: ["bot"], bulletin: `Shared notes live in ${target}/files.` }]);
     expect(readJson(join(target, "routines.json")).routines[0].prompt)
       .toBe(`Each morning read ${target}/files/brief.md, compare it with C:\\Users\\Ada\\Desktop\\x.docx, and save ${target}/files/out/report.md.`);
     expect(readFileSync(join(target, "workspaces", "bot", "MEMORY.md"), "utf8"))
       .toBe(`- The brief: ${target}/files/brief.md\n- Drafts go to ${target}/files/drafts/\n- C:\\Users\\Ada\\.duskbot-old\\notes.md is an old copy\n`);
     expect(readFileSync(join(target, "workspaces", "bot", "memory", "people.md"), "utf8")).toBe("Ada prefers short replies.\n");
     expect(readFileSync(join(target, "bots", "bot", "SOUL.md"), "utf8")).toBe(bot.soul);
-    const leftBehind = { bots: 1, paths: [site, "C:\\Users\\Ada\\Shared", "C:\\Users\\Ada\\.duskbot-old\\notes.md", "C:\\Users\\Ada\\Desktop\\x.docx"] };
+    const leftBehind = { bots: 1, paths: [site, "C:\\Users\\Ada\\.duskbot-old\\notes.md", "C:\\Users\\Ada\\Desktop\\x.docx"] };
     expect(result.leftBehind).toEqual(leftBehind);
     expect(readLastWorkspaceRestore(target)!.leftBehind).toEqual(leftBehind);
     expect(readLastWorkspaceRestore(target)!.pathsRewritten).toBe(true);
@@ -349,7 +345,6 @@ describe("encrypted full workspace backups", () => {
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
     commitPendingWorkspaceRestore(target, staged.id);
     expect(applyPendingWorkspaceRestore(target)).not.toHaveProperty("leftBehind");
-    expect(readJson(join(target, "groups.json"))[0].cwd).toBe("/external/project");
   });
 
   it("authenticates before extraction and leaves the existing workspace unchanged for wrong passwords or damaged ciphertext", async () => {
@@ -521,7 +516,7 @@ describe("encrypted full workspace backups", () => {
     expect(existsSync(join(target, "hook-tokens"))).toBe(false);
   });
 
-  it("rejects authenticated credential metadata, saved auth paths, and connection-bearing config", async () => {
+  it("rejects authenticated credential metadata, saved auth paths, and webhook credentials", async () => {
     const source = directory();
     const exported = await createWorkspaceBackup(source, { password: PASSWORD });
     const staged = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
@@ -547,8 +542,6 @@ describe("encrypted full workspace backups", () => {
       ["Config.json", '{"xai":{"key":"secret"}}'],
       ["Webhooks.json", '{"webhooks":[{"secretHash":"secret"}]}'],
       ["browser-engine-key", "secret"],
-      ["config.json", '{"xai":{"key":"secret","url":"https://source.example"}}'],
-      ["config.json", '{"futureAuth":{"field":"secret"}}'],
       ["webhooks.json", '{"webhooks":[{"secretHash":"secret"}]}'],
       ["webhooks.json", '{"webhooks":[{"sealedSecret":"secret"}]}'],
       ["webhooks.json", '{"webhooks":[],"deleted":[{"at":1,"webhook":{"sealedSecret":"secret"}}]}'],
@@ -557,8 +550,29 @@ describe("encrypted full workspace backups", () => {
       const parents = name.split("/").slice(0, -1).map((_part, index) => name.split("/").slice(0, index + 1).join("/"));
       const manifest = { ...base, entries: [...parents.map((path) => ({ path, type: "directory", size: 0, mode: 0o700 })), entry], summary: { ...base.summary, directories: parents.length, files: 1, bytes: entry.size } };
       const path = encryptedPayload(source, Buffer.concat([tarEntry("manifest.json", "File", JSON.stringify(manifest)), tarEntry("data", "Directory"), ...parents.map((parent) => tarEntry(`data/${parent}`, "Directory")), tarEntry(`data/${name}`, "File", content), Buffer.alloc(1024)]));
-      await expect(stageWorkspaceBackup(directory(), path, { password: PASSWORD })).rejects.toThrow(/Unsafe|connection settings|webhook credentials/);
+      await expect(stageWorkspaceBackup(directory(), path, { password: PASSWORD })).rejects.toThrow(/Unsafe|webhook credentials/);
     }
+  });
+
+  it("restores the settings this version knows from an older backup, and never its connections", async () => {
+    const source = directory();
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    const probe = await stageWorkspaceBackup(source, exported.path, { password: PASSWORD });
+    const base = readJson(join(source, ".backups", probe.id, "staged", "manifest.json"));
+    const content = JSON.stringify({
+      language: "ja", features: { browser: true, parallelRoomJobs: true }, rooms: { turnTimeoutMinutes: 30 },
+      xai: { key: "SOURCE_SECRET", url: "https://source.example" }, futureAuth: { field: "SOURCE_SECRET" },
+    });
+    const entry = { path: "config.json", type: "file", size: Buffer.byteLength(content), mode: 0o600, sha256: createHash("sha256").update(content).digest("hex") };
+    const manifest = { ...base, entries: [entry], summary: { ...base.summary, directories: 0, files: 1, bytes: entry.size } };
+    const path = encryptedPayload(source, Buffer.concat([tarEntry("manifest.json", "File", JSON.stringify(manifest)), tarEntry("data", "Directory"), tarEntry("data/config.json", "File", content), Buffer.alloc(1024)]));
+    const target = directory();
+    const xai = { key: "destination-key", url: "https://destination.example" };
+    json(join(target, "config.json"), { xai, language: "en" });
+    const staged = await stageWorkspaceBackup(target, path, { password: PASSWORD });
+    commitPendingWorkspaceRestore(target, staged.id);
+    applyPendingWorkspaceRestore(target);
+    expect(readJson(join(target, "config.json"))).toEqual({ xai, language: "ja", features: { browser: true } });
   });
 
   it("retains differently cased destination auth roots and refuses them in recovery journals", async () => {

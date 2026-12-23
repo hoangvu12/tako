@@ -14,7 +14,7 @@ export interface SignInCardRouteDeps {
   settle(botId: string, threadId: string, messageId: string, outcome: SignInOutcome): Answer;
   saveLogin(botId: string, threadId: string, messageId: string, body: Record<string, unknown>, auth: RequestAuth): Promise<Answer>;
   saveTarget(botId: string, threadId: string, messageId: string): Promise<Answer>;
-  /** A member reaches a card only in a thread shown to them, which in a room can be narrower than the bot. */
+  /** A member reaches a card only in a thread shown to them. */
   threadVisible(auth: RequestAuth, threadId: string): boolean;
   sealer: CardSealer;
 }

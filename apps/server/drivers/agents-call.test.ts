@@ -257,8 +257,8 @@ describe("session_search", () => {
     expect(parseThreadRefUrl(/\]\((duskbot:\/\/thread\/[^)]+)\)/.exec(text)![1]!)).toEqual({ threadId: hit.threadId });
   });
 
-  it("links neither this conversation, a room, nor a conversation private to the person", async () => {
-    const { text } = await search([{ ...hit, current: true }, { ...hit, room: "Studio" }, { ...hit, crossed: true }]);
+  it("does not link this conversation", async () => {
+    const { text } = await search([{ ...hit, current: true }]);
     expect(text).not.toContain("duskbot://thread/");
   });
 });

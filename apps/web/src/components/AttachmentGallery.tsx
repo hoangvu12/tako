@@ -119,22 +119,6 @@ export function replyAttachmentGroup(text: string, attachments: readonly Message
   return { images: attached.images, pictures: attached.pictures, files, delivered };
 }
 
-export function MessageAttachmentGallery({ text, attachments = NO_GENERATED_ATTACHMENTS, message, media, eager, className }: {
-  text: string;
-  attachments?: readonly MessageAttachmentEntry[];
-  message: MessageAttachmentContext;
-  media?: Readonly<Record<string, MediaSize>>;
-  eager?: boolean;
-  className?: string;
-}) {
-  const attached = useMemo(() => splitMessageAttachments(attachments), [attachments]);
-  const files = useMemo(
-    () => [...attached.files, ...collectMessageFiles(text, [...attached.images, ...attached.files.map((file) => file.path)])],
-    [text, attached],
-  );
-  return <AttachmentGallery images={attached.pictures} files={files} message={message} media={media} eager={eager} className={className} />;
-}
-
 const MEDIA_STALL_MS = 15_000;
 const MEDIA_STALL_RETRIES = 2;
 

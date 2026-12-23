@@ -1,13 +1,12 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
-import { FromOwner } from "@/components/FromOwner";
 import { OnBotDevice } from "@/components/OnBotDevice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { openBot, StoreProvider, useStore } from "@/state/store";
 
-import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds, shownRowIds } from "@/lib/sidebar-shortcut-order";
+import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useWelcomeIncoming, useWelcomeViewer, WelcomeGate, welcomeSettledHere } from "@/components/onboarding/WelcomeGate";
 import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
 import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
@@ -24,16 +23,14 @@ import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { Sidebar } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
-import { GroupView } from "@/components/GroupView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEdgeSwipeOpen } from "@/components/SidebarDrawer";
 import { usePhoneViewport } from "@/lib/phone-viewport";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import {
-  KeyboardShortcutsModal, preloadScreens, RoomPanel, SettingsModal,
+  KeyboardShortcutsModal, preloadScreens, SettingsModal,
 } from "@/components/lazy-screens";
-import { useRoomPanelShown } from "@/lib/room-panel";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
@@ -88,7 +85,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   useDesktopOutbox();
   useTeamChats(state.config);
-  const needsYou = needsYouVersion(state.bots, state.groups, state.notifications);
+  const needsYou = needsYouVersion(state.bots, state.notifications);
   useTeamPeopleLoader(state.config, needsYou);
   useInboxLoader(`${inboxVersion(state.bots) ?? ""}|${needsYou}`);
   // A Switch AI pick lands once its stopped turn's chat is idle, wherever the person is by then.
@@ -96,10 +93,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useWarmChatImages(state.bots);
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
-  const unreadCount =
-    state.bots.filter((bot) => !bot.hidden).reduce((sum, bot) => sum + botUnreadCount(bot), 0) +
-    state.groups.filter((group) => group.unread).length;
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true;
+  const unreadCount = state.bots.filter((bot) => !bot.hidden).reduce((sum, bot) => sum + botUnreadCount(bot), 0);
   useEffect(() => {
     if (!window.duskDesktop?.environments) return;
     const open = () => dispatch({ type: "toggleAppSettings", open: true, section: "desktopWorkspaces" });
@@ -146,16 +140,14 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const wakingLine = useWakingLine(state.loadWaking === true);
   useNoteConnectedAis(state.instances);
   const loading = loadingLine({ connected: state.connected, hydrated: state.hydrated === true, developer: import.meta.env.DEV, unreachable });
-  const group = state.groups.find((g) => g.id === state.selectedId);
-  const bot = group ? undefined : (state.bots.find((b) => b.id === state.selectedId) ?? state.bots.find((b) => !b.hidden));
-  useOwnerRecord("bot", bot);
+  const bot = state.bots.find((b) => b.id === state.selectedId) ?? state.bots.find((b) => !b.hidden);
+  useOwnerRecord(bot);
   const macFrom = useMacEmpty();
   const [macPrompt, dismissMacPrompt] = useMacEmptyPrompt(macFrom);
-  const roomPanelOpen = useRoomPanelShown({ group, state, simple: !remoteClient });
-  const chatId = group?.id ?? bot?.id ?? readLastConversation() ?? "";
+  const chatId = bot?.id ?? readLastConversation() ?? "";
   const { side, shown: sideFits, sidebarHasRoom } = useSideFit(chatId);
   const front = frontTab(side, chatId);
-  const loadingBot = !bot && !group && state.hydrated !== true;
+  const loadingBot = !bot && state.hydrated !== true;
   const sideOpen = sideFits && (Boolean(bot) || loadingBot || (front !== undefined && front.kind !== "bot"));
   const sideCovers = useSideCover({ side, chatId, open: sideOpen });
   useSideKeys({ chatId, hasBot: Boolean(bot), shown: sideOpen });
@@ -193,11 +185,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         e.preventDefault();
         openCreateBot();
       } else if (/^[1-9]$/.test(e.key)) {
-        const target = shortcutTargets(state.bots.filter((b) => !b.hidden), state.groups, shownRowIds(document.querySelector("[data-sidebar-root]")))[Number(e.key) - 1];
+        const target = shortcutTargets(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")))[Number(e.key) - 1];
         if (target) {
           e.preventDefault();
-          if (target.kind === "bot") openBot(dispatch, target.bot);
-          else dispatch({ type: "select", id: target.group.id });
+          openBot(dispatch, target);
         }
       } else if (step !== null) {
         const next = nextShortcutBot(bots, state.selectedId, step);
@@ -209,7 +200,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.bots, state.groups, state.selectedId, state.shortcutsOpen, dispatch]);
+  }, [state.bots, state.selectedId, state.shortcutsOpen, dispatch]);
 
   useReadShownChatOnFocus();
   useEffect(() => {
@@ -226,7 +217,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useEffect(() => {
     setDrawerOpen(false);
-  }, [state.selectedId, bot?.threadId, group?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
+  }, [state.selectedId, bot?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
 
   useEffect(() => {
     return window.duskDesktop?.onOpenAppSettings?.(() => {
@@ -298,15 +289,12 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <div className="contents" inert={sideCovers}>
         {noEngines ? (
           <NoEngines />
-        ) : group ? (
-          <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner>
         ) : bot ? (
           <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>
         ) : (
           <AppEmptyMain loading={loading} notice={state.notice} say={wakingLine && t(wakingLine)} />
         )}
         </div>
-        <SideColumn glidesWithin={group?.id ?? ""} open={roomPanelOpen} size="narrow" width={side.draggedWidths.narrow}>{group && <RoomPanel key={group.id} group={group} />}</SideColumn>
         <SideColumn glidesWithin={chatId} open={sideOpen} size={side.size} width={side.draggedWidths[side.size]} coversChat={sideCovers}>
           {loadingBot && front?.kind === "bot" ? <PanelPlaceholder onClose={() => dispatch({ type: "closeSide", chatId })} /> : <RightSide bot={bot} chatId={chatId} />}
         </SideColumn>
@@ -315,7 +303,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
-      <BootCover busy={loading.busy && !bot && !group && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
+      <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
       <FailedAnswerToast />
       <ConnectAppsHost />
       <PlaceSetupHost />

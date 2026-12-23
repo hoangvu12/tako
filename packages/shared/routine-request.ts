@@ -66,7 +66,7 @@ export interface RoutineRequestDefinition {
   runOnStartup?: boolean;
   /** A plain check before each run: the bot runs only when it found something new. */
   probe?: RoutineProbe;
-  /** Other routines it reads from or runs after, and the bot or room its reports also go to. */
+  /** Other routines it reads from or runs after, and the bot its reports also go to. */
   chain?: RoutineChain;
 }
 
@@ -111,12 +111,11 @@ export function routineSetsScript(operation: RoutineRequestOperation): boolean {
 }
 
 /** A routine as it stood before a change applied without a person, so Undo
- * can put it back. Room goals keep their room; attachments are not kept, so
+ * can put it back. Attachments are not kept, so
  * a routine that has any is not offered an Undo for its update or delete. */
 export interface RoutineRequestSnapshot extends RoutineRequestDefinition {
   enabled: boolean;
   target?: "room-goal";
-  groupId?: string;
   resultsThreadId?: string;
 }
 

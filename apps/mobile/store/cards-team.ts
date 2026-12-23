@@ -68,10 +68,4 @@ const LAST_MADE = {
 
 export const TEAM = [...CARD_BOTS, LAST_MADE];
 
-export const ROOM = {
-  name: "Dinner plans",
-  members: ["Nova", "Pip"],
-  chat: [["me", "who is coming on Friday?", 22], ["Nova", "Pip and I have it covered.", 21]],
-};
-
 export const ROUTINES: Array<{ name: string; prompt: string; bot: string; schedule: unknown }> = [];

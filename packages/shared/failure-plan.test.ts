@@ -59,7 +59,6 @@ describe("dusk bot's own refusals", () => {
       ["This Cloud's Starter plan includes 12 bots and has no room for another", "plan_limit"],
       ["Weekly limit reached, so new tasks wait until Monday (3 days). Turn on saver mode in usage to keep chatting on a cheaper model.", "plan_limit"],
       ["queued message could not start: This bot's folder launch was moved or deleted. Pick a folder in the bot's settings.", "folder_gone"],
-      ["This room's folder notes was moved or deleted. Pick a folder in the room's settings.", "folder_gone"],
       ["Echo's model is unavailable", "model_not_found"],
       ["provider instance \"x\" is unavailable: pick another model in settings", "model_not_found"],
       ["Acme allows only company models on this computer. Choose a Company model for this bot.", "model_not_found"],

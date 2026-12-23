@@ -19,7 +19,7 @@ export interface SkillLearningDeps {
   lastAsk?: (threadId: string) => string;
   routineRun?: (threadId: string) => boolean;
   /** Whether one of the bot's latest turns in the conversation was a big workflow. */
-  bigWorkflow?: (botId: string, threadId: string) => boolean;
+  bigWorkflow?: (threadId: string) => boolean;
   /** Notes the kind of work a skill was wanted for; says on how many separate occasions it has come up. */
   noteWork?: (botId: string, threadId: string, name: string, description: string) => number;
 }
@@ -33,7 +33,7 @@ export function createSkillLearning(deps: SkillLearningDeps) {
 
   /** A skill the bot makes on its own initiative must be earned: big work, or the same kind of work seen enough times. */
   const earned = (botId: string, threadId: string, skillMd: string) => {
-    if (deps.bigWorkflow?.(botId, threadId)) return true;
+    if (deps.bigWorkflow?.(threadId)) return true;
     const parsed = parseSkillMd(skillMd);
     if ("error" in parsed) return true;
     return (deps.noteWork?.(botId, threadId, parsed.name, parsed.description) ?? 1) >= REPEATS_FOR_SKILL;

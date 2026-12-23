@@ -80,7 +80,7 @@ function ParentThreadLink({ bot }: { bot: Bot }) {
   const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
   const parent = task && threadParent(task);
   if (!parent) return null;
-  const title = threadName(state.bots, state.groups, parent.threadId);
+  const title = threadName(state.bots, parent.threadId);
   const label = title ? t("threads.parent", { title: localizedTaskTitle(title) }) : t("threads.parentUnknown");
   return (
     <button type="button" data-parent-thread={parent.threadId} onClick={() => openThread(dispatch, parent, state)} title={label}

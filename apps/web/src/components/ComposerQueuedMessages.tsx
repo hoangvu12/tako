@@ -44,7 +44,6 @@ export function composerCanSteerQueuedMessages(
 export function QueuedComposerMessages({
   items,
   onSteer,
-  steerMode = "all",
   steering = false,
   steerInterrupts = false,
   onCancel,
@@ -52,7 +51,6 @@ export function QueuedComposerMessages({
 }: {
   items: Array<{ queueId: string; text: string; reason?: SteerQueueReason }>;
   onSteer?: () => void;
-  steerMode?: "all" | "next";
   steering?: boolean;
   steerInterrupts?: boolean;
   onCancel: (queueId: string) => void;
@@ -64,20 +62,14 @@ export function QueuedComposerMessages({
   const steerLabel = steering
     ? t("composer.queued.steering")
     : multiple
-      ? steerMode === "all"
-        ? t("composer.queued.steerAll")
-        : t("composer.queued.steerNext")
+      ? t("composer.queued.steerAll")
       : t("composer.queued.steer");
   const steerDescription = steerInterrupts
     ? multiple
-      ? steerMode === "all"
-        ? t("composer.queued.steerAllInterruptHint", { count: items.length })
-        : t("composer.queued.steerNextInterruptHint")
+      ? t("composer.queued.steerAllInterruptHint", { count: items.length })
       : t("composer.queued.steerInterruptHint")
     : multiple
-      ? steerMode === "all"
-        ? t("composer.queued.steerAllHint", { count: items.length })
-        : t("composer.queued.steerNextHint")
+      ? t("composer.queued.steerAllHint", { count: items.length })
       : t("composer.queued.steerHint");
 
   return (
@@ -90,9 +82,6 @@ export function QueuedComposerMessages({
       }
       aria-live="polite"
     >
-      {items.some((item) => item.reason === "group-turn") && (
-        <p className="px-3 pt-2 text-[12px] text-ink-secondary">{t("composer.queued.groupTurn")}</p>
-      )}
       {items.some((item) => item.reason === "capacity") && (
         <p className="px-3 pt-2 text-[12px] text-ink-secondary">
           {t("composer.queued.capacity")}

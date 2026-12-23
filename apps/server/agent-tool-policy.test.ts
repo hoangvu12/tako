@@ -7,7 +7,6 @@ describe("built-in agent tool read policy", () => {
       "list_bots",
       "get_bot",
       "list_team_setup",
-      "list_rooms",
       "list_threads",
       "list_engines",
       "list_models",
@@ -21,13 +20,12 @@ describe("built-in agent tool read policy", () => {
       "list_unread_notifications",
       "usage_limits",
       "list_documents",
-      "read_design",
-      "list_room_targets",
       "list_team_library",
       "set_status",
       "send_message",
       "submit_output",
       "read_thread",
+      "read_design",
     ]);
     for (const name of READ_ONLY_AGENT_TOOL_NAMES) {
       expect(isReadOnlyAgentTool(name)).toBe(true);
@@ -50,11 +48,11 @@ describe("built-in agent tool read policy", () => {
 
   it.each([
     "research_call",
-    "ask_bot", "delegate_bot", "check_delegation", "wait_delegation", "start_thread", "close_thread", "post_to_room",
+    "ask_bot", "delegate_bot", "check_delegation", "wait_delegation", "start_thread", "close_thread",
     // These post into the chat: never read-only.
     "attach_file", "show_widget", "update_widget", "show_html", "update_html",
     "create_bot", "request_credential", "request_sign_in", "memory_update", "trigger", "delete_trigger", "create_trigger",
-    "manage_trigger", "manage_room", "create_room", "wait_until", "cancel_wait", "propose_profile", "skill_manage",
+    "manage_trigger", "wait_until", "cancel_wait", "propose_profile", "skill_manage",
     // Read through their action tools, never as read-only names of their own.
     "list_triggers", "list_trigger_events", "session_read",
     "propose_team_setup", "propose_bot_deletion",

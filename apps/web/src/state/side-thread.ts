@@ -1,5 +1,5 @@
 import { botShowsUnread } from "@/lib/bot-unread";
-import type { Action, AppState, Bot, Group } from "./store";
+import type { Action, AppState, Bot } from "./store";
 
 type Transcript = Pick<Bot, "threadId" | "messages" | "hasMore" | "activeLeafId" | "transcriptLoaded" | "transcriptStale">;
 export type SideThread = Transcript & { botId: string };
@@ -23,9 +23,9 @@ export function botInThread(state: Pick<AppState, "bots" | "sideThread">, botId:
   return side?.id === botId && side.threadId === threadId ? side : state.bots.find((bot) => bot.id === botId);
 }
 
-export function transcriptOwners(state: Pick<AppState, "bots" | "groups" | "sideThread">): Array<Bot | Group> {
+export function transcriptOwners(state: Pick<AppState, "bots" | "sideThread">): Bot[] {
   const side = sideBot(state);
-  return [...state.bots, ...state.groups, ...(side && !state.bots.includes(side) ? [side] : [])];
+  return [...state.bots, ...(side && !state.bots.includes(side) ? [side] : [])];
 }
 
 const LIVE_FRAMES: ReadonlySet<Action["type"]> = new Set(["messageAdded", "messagePatched", "threadActive", "optimisticMessageRemoved"]);

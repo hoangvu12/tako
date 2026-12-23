@@ -75,7 +75,6 @@ function bot(raw) {
     chat: Array.isArray(raw.chat) ? raw.chat.slice(-MAX_CHAT).map(chatLine).filter(Boolean) : [],
     ...(typeof raw.streaming === "string" && raw.streaming.trim() ? { streaming: lines(raw.streaming, MAX_STREAMING) } : {}),
     ...(raw.hasMore === true ? { hasMore: true } : {}),
-    ...(raw.room === true ? { room: true } : {}),
   };
 }
 

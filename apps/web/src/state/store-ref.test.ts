@@ -25,7 +25,7 @@ beforeEach(() => {
   storeRenders = 0;
   refRenders = 0;
   vi.stubGlobal("EventSource", FixtureEventSource);
-  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ bots: [], groups: [], instances: [] })));
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ bots: [], instances: [] })));
   root = createRoot(document.createElement("div"));
 });
 afterEach(() => {

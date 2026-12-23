@@ -123,7 +123,6 @@ if (!process.versions.electron) {
     const thread = (id) => rows.get(id) ?? rows.set(id, []).get(id);
     let next = 1;
     const store = {
-      groupByThread: () => undefined,
       messagesFor: thread,
       appendMessage: (threadId, message) => { const row = { ...message, id: `m${next++}`, at: Date.now() }; thread(threadId).push(row); return row; },
       patchMessage: (threadId, messageId, patch) => {

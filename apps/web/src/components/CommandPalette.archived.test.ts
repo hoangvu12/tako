@@ -12,7 +12,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return {
     ...original,
     api: fixture.api,
-    useStore: () => ({ state: { ...original.initialState, bots: [shown, hidden], groups: [] }, dispatch: fixture.dispatch }),
+    useStore: () => ({ state: { ...original.initialState, bots: [shown, hidden] }, dispatch: fixture.dispatch }),
   };
 });
 

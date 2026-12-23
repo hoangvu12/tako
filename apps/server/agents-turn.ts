@@ -10,8 +10,6 @@ import { TAKO_CLI_ENV } from "./drivers/tako-commands.ts";
 export interface AgentsConversation {
   threadId: string;
   bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; readsOtherChats?: boolean };
-  /** A room's thread: rooms refuse widgets, pages and a computer pick. */
-  room: boolean;
   opened?: boolean;
   /** The bot works on its team's cloud computer, so it has no computer of its own to pick. */
   teamComputer: boolean;
@@ -33,9 +31,8 @@ export const engineHasNativeWeb = (driverKind: string | undefined): boolean => d
 export interface AgentsTurn {
   generation: string;
   depth: number;
-  /** In a room only the first answer to a person's message may list or write skills. */
   skillAuthoring: boolean;
-  roomHandoffId?: string;
+  handoffId?: string;
   deliversSavedFiles?: boolean;
 }
 
@@ -52,8 +49,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     DUSK_TURN_DEPTH: String(turn.depth),
     DUSK_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
     DUSK_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),
-    DUSK_READS_OTHER_CHATS: flag(bot.readsOtherChats !== false && !conversation.room),
-    DUSK_ROOM: flag(conversation.room), ...(conversation.opened ? { DUSK_OPENED_THREAD: "1" } : {}),
+    DUSK_READS_OTHER_CHATS: flag(bot.readsOtherChats !== false),
+    ...(conversation.opened ? { DUSK_OPENED_THREAD: "1" } : {}),
     DUSK_VOICE_NOTES: flag(host.voiceNotes),
     ...(host.devices ? { DUSK_DEVICES: "1" } : {}), ...(host.browser ? { DUSK_BUILT_IN_BROWSER: "1" } : {}),
     DUSK_X_RESEARCH: flag(host.x && bot.xResearch !== false),
@@ -61,8 +58,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     DUSK_NATIVE_WEB: flag(engineHasNativeWeb(conversation.engine)),
     DUSK_PAGE_READER: flag(conversation.engine !== undefined && !engineHasNativeWeb(conversation.engine)),
     ...roleToolEnv(bot),
-    DUSK_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer),
-    DUSK_SCREEN_ACCESS: flag(!conversation.room && conversation.screenAccessMissing === true),
+    DUSK_COMPUTER_SELECTION: flag(bot.computer !== "off" && !conversation.teamComputer),
+    DUSK_SCREEN_ACCESS: flag(conversation.screenAccessMissing === true),
     ...(conversation.takoCli ? { [TAKO_CLI_ENV]: "tools" } : {}),
   };
 }
@@ -96,9 +93,4 @@ export const COMPUTER_OFF_REFUSAL = "This bot's Works on setting is Off, so it h
 export function computerPickRefusal(kind: TurnKind | undefined): string {
   if (kind === undefined || kind === "person") return "Picking a computer works only once per request, on a person's own message. Carry on with the computer already in use.";
   return `Picking a computer works only on a person's own message. ${THIS_TURN[kind]}, so carry on with the computer already in use.`;
-}
-
-/** skills_list or skill_manage on a room turn that is not the first answer to a person's message. */
-export function roomSkillsRefusal(handoff: boolean): string {
-  return `In a room, only the first bot answering a person's message can list or write skills. ${handoff ? THIS_TURN.handoff : "This turn is a follow-up"}, so carry on without changing skills.`;
 }

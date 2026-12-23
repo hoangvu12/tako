@@ -6,11 +6,11 @@ This is the legacy partial team-copy format. The sidebar no longer offers it;
 use **Settings → Backups** for a [full workspace backup](workspace-backups.md).
 Existing `.mausbackup.json` files remain importable through
 Teams → Import → choose the file → review → **Import backup**.
-Import always adds independent copies; existing bots, Chiefs, rooms and chats
+Import always adds independent copies; existing bots, Chiefs and chats
 are never archived, overwritten or merged. Repeated imports number copies.
 
 The private portable backup includes active and archived bot profiles,
-instructions (SOUL.md), sections, room membership, Chiefs, playbooks, paused
+instructions (SOUL.md), sections, Chiefs, playbooks, paused
 routine definitions, each bot's memory (`MEMORY.md`, `memory/<topic>.md` and
 the `memory/log/` daily logs, with secrets removed on the way out), and
 conversation text from every task and branch. Action cards become inert
@@ -21,14 +21,13 @@ files). This is not a whole-computer backup. Store the file privately: chat text
 contain sensitive information. The size limit is 50 MB; export fails clearly
 instead of producing a truncated or unimportable file.
 
-Rooms referencing previously deleted bots retain their conversation and
-remaining members; orphaned direct messages become ordinary rooms. Routines
-whose bot/room/coordinator was deleted are omitted. These cases produce
+Rooms in an older backup are left out. Routines
+whose bot was deleted are omitted. These cases produce
 explicit notes in the backup, download confirmation and import preview.
 
 Existing `.mausteam.json` and BotMRR Markdown templates remain importable;
 they contain setup only, not conversation history. Every template import adds
-a new section named after the team, with its new bots and any imported rooms
+a new section named after the team, with its new bots
 inside. Existing sections are left alone; importing again numbers the new
 section (for example, "Sales 2"). Project imports use the same grouping.
 Old clients attempting
@@ -50,7 +49,7 @@ The output records doctor, new-bot, send, wait and messages; the export/import
 counts; exact original-record and transcript comparisons; rejection of old
 replace mode and malformed files; and settled turns on imported bots. It also
 imports legacy v1/v2 templates, a project and repeated Markdown packages into
-unique sections, checking that existing bots, section Chiefs, rooms and the
+unique sections, checking that existing bots, section Chiefs and the
 original conversation remain unchanged after each import.
 Keep that JSON output and the printed persistent server log as evidence.
 
@@ -61,7 +60,7 @@ is applied: a file that says a bot may use the helper imports like one that
 says nothing, so a file cannot put a bot on the helper.
 
 `apps/server/team-backup.test.ts` additionally covers all-task/branch restoration,
-multi-section Chiefs, room-goal routines, repeat imports, restart persistence,
+multi-section Chiefs, repeat imports, restart persistence,
 malformed reference graphs, permission injection and rollback on failure.
 The scripted fixture does not by itself prove the native file picker or
 download UI; verify those separately in a renderer connected to a fixture.

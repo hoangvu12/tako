@@ -112,7 +112,7 @@ describe("haptics", () => {
   it("an open chat taps as a message leaves, softly as the reply lands, warns on an error, and ticks taps on choices", () => {
     const user = { id: "optimistic-1", role: "user", kind: "text", text: "hi" };
     const reply = { id: "r1", role: "assistant", kind: "text", text: "hello" };
-    const stateWith = (messages: object[], error: string | null = null) => ({ bots: [{ id: "nova", messages }], groups: [], error }) as unknown as AppState;
+    const stateWith = (messages: object[], error: string | null = null) => ({ bots: [{ id: "nova", messages }], error }) as unknown as AppState;
     const Probe = ({ state }: { state: AppState }) => { useChatHaptics(state, "nova"); return null; };
     mount(createElement(Probe, { state: stateWith([]) }));
     flushSync(() => root!.render(createElement(Probe, { state: stateWith([user]) })));

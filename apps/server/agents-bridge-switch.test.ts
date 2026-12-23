@@ -700,7 +700,7 @@ describe("the name a bridged call is given", () => {
 
   it("is the tool it ran on a turn that was bridged, for any tool of today's catalog, and its own for anything else", () => {
     bridgedAgents("thread-bridged", agents(), ON, bot, CLAUDE, {}, HOST);
-    for (const tool of ["list_triggers", "vm_exec", "create_bot", "create_options_card", "post_to_room"]) {
+    for (const tool of ["list_triggers", "vm_exec", "create_bot", "create_options_card", "confirm_purchase"]) {
       expect(bridgedToolTitle("thread-bridged", "mcp__agents__use_tool", JSON.stringify({ name: tool, arguments: {} }, null, 2)), tool).toBe(`mcp__agents__${tool}`);
       expect(bridgedToolTitle("thread-bridged", "agents_use_tool", { name: tool }), tool).toBe(`agents_${tool}`);
       expect(bridgedToolTitle("thread-bridged", "use_tool", { name: tool }), tool).toBe(tool);
@@ -833,8 +833,8 @@ describe("the prompt of a bridged turn", () => {
     }
   });
 
-  it("names in its map only tools that turn's catalog offers, rooms included", () => {
-    for (const env of [{}, { DUSK_CHIEF_OF_STAFF: "1" }, { DUSK_ROOM: "1" }, { DUSK_MEMORY_ENABLED: "0" }, { DUSK_DEVICES: "1" }]) {
+  it("names in its map only tools that turn's catalog offers", () => {
+    for (const env of [{}, { DUSK_CHIEF_OF_STAFF: "1" }, { DUSK_MEMORY_ENABLED: "0" }, { DUSK_DEVICES: "1" }]) {
       const map = buildSystemPrompt("You are Kiwi.", "", parts, { env }).sections.find((section) => section.id === "tool-map")!.text;
       const named = map.match(/\b[a-z]+(?:_[a-z]+)+\b/g)!;
       const offered = new Set(availableTools(catalogProfileFromEnv(env)).map((tool) => tool.name));

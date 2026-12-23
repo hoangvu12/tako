@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vite-plus/test";
 
-import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds, shownRowIds } from "./sidebar-shortcut-order";
+import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds } from "./sidebar-shortcut-order";
 
 const bot = (id: string) => ({ id });
 
@@ -75,20 +75,18 @@ describe("nextShortcutBot", () => {
 });
 
 describe("shortcutTargets", () => {
-  it("numbers bots and group chats together in the order the sidebar shows them, nine at most", () => {
+  it("numbers bots in the order the sidebar shows them, nine at most", () => {
     const root = sidebar(`
       <div data-sidebar-bot-row="a"></div><div data-sidebar-bot-row="b"></div>
-      <div data-sidebar-section-id="builtin:groups"><div data-sidebar-group-row="room"></div></div>
       <div data-sidebar-bot-row="c"></div>
     `);
-    expect(shownRowIds(root)).toEqual(["a", "b", "room", "c"]);
-    const targets = shortcutTargets([bot("a"), bot("b"), bot("c")], [bot("room")], shownRowIds(root));
-    expect(targets.map((target) => target.kind === "bot" ? `bot:${target.bot.id}` : `group:${target.group.id}`)).toEqual(["bot:a", "bot:b", "group:room", "bot:c"]);
+    expect(shownBotIds(root)).toEqual(["a", "b", "c"]);
+    expect(shortcutTargets([bot("c"), bot("b"), bot("a")], shownBotIds(root)).map((each) => each.id)).toEqual(["a", "b", "c"]);
     const many = Array.from({ length: 12 }, (_, index) => bot(`b${index}`));
-    expect(shortcutTargets(many, [], many.map((each) => each.id))).toHaveLength(9);
+    expect(shortcutTargets(many, many.map((each) => each.id))).toHaveLength(9);
   });
 
-  it("with no sidebar on screen, takes the bots first and the group chats after them", () => {
-    expect(shortcutTargets([bot("a")], [bot("room")], []).map((target) => target.kind)).toEqual(["bot", "group"]);
+  it("with no sidebar on screen, takes the bots as they are", () => {
+    expect(shortcutTargets([bot("a"), bot("b")], []).map((each) => each.id)).toEqual(["a", "b"]);
   });
 });

@@ -33,7 +33,7 @@ beforeEach(() => {
   setLocale("en");
   current = { local: true, name: "This computer" };
   rail = { places: [], add: { link: false, address: false } };
-  store.state = { config: {}, hydrated: true, connected: true, bots: [], groups: [], selectedId: null };
+  store.state = { config: {}, hydrated: true, connected: true, bots: [], selectedId: null };
   Object.assign(window, { duskDesktop: { workspaces } });
   vi.clearAllMocks();
   try { localStorage.removeItem("dusk-place-dot-seen"); } catch { /* no storage */ }

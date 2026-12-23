@@ -66,20 +66,13 @@ describe("carrying an unfinished list on", () => {
     }
   });
 
-  it("leaves a finished list, a room and a held thread alone", () => {
+  it("leaves a finished list and a held thread alone", () => {
     const done = harness();
     done.set(tick(startChecklist(null, { title: "DMs", items: ["@a"] }), ["@a"], "done").list);
     done.guard.onEvent(started());
     done.guard.onEvent(completed(true));
     expect(done.timers).toEqual([]);
     expect(done.guard.active("t1")).toBe(false);
-
-    const room = harness({ botOf: () => null });
-    room.set(startChecklist(null, { title: "DMs", items: people(3) }));
-    room.guard.onEvent(started());
-    room.sendNext(1);
-    room.guard.onEvent(completed(true));
-    expect(room.timers).toEqual([]);
 
     const held = harness({ held: () => true });
     held.set(startChecklist(null, { title: "DMs", items: people(3) }));

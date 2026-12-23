@@ -1,8 +1,7 @@
 // Who a turn acts for on a Team Cloud: the person whose own words provably began its work, so it may use that person's
 // own apps and MCP servers (apps/server/host/team-connections-host.ts decides with it). Read only from the harness's records,
 // never from model text:
-//   - their own line started this turn in a one-on-one conversation, or began the run a room member answers (a run that
-//     joined several queued lines, only when every one of them is theirs);
+//   - their own line started this turn in a one-on-one conversation;
 //   - work handed on (delegated, assigned or consulted work, or a thread a bot opened for it) acts for whoever the turn
 //     that handed it on acted for at that moment, kept with the handed-on work so a restart keeps it.
 // A turn acts for nobody once another person's words joined it after it began: a line of theirs in the conversation, or
@@ -30,11 +29,6 @@ export type ActingLine = {
 export type DirectRequest = {
   generation: string; generations: ReadonlySet<string>; messageId?: string; stopped?: boolean; automation?: unknown; origin?: WorkOrigin;
 };
-/** Handed-on work a room member does: whom it acts for, and since when the room's words count against it. */
-export type HandedRun = { person: string; since: number };
-/** A room run (index.ts GroupTurnOperation, apps/server/host/cloud-owner-turns.ts): the person's line it answers, the queued
- * lines it joined, or the handed-on work it does. */
-export type RoomRun = { requestMessageId?: string; cancelled: boolean; queuedQueueIds?: readonly string[]; handedFor?: HandedRun };
 
 const fileSchema = z.object({
   v: z.literal(1),
@@ -98,9 +92,8 @@ export function withPerson(origin: WorkOrigin, person: string | null | undefined
 }
 
 export interface ActingPeopleDeps {
-  store: { groupByThread(threadId: string): unknown; messagesFor(threadId: string): readonly ActingLine[] };
+  store: { messagesFor(threadId: string): readonly ActingLine[] };
   direct(threadId: string): DirectRequest | undefined;
-  roomRun(generation: string): RoomRun | undefined;
   handed: HandedPeople;
 }
 
@@ -108,20 +101,6 @@ export function createActingPeople(deps: ActingPeopleDeps) {
   /** The person this turn generation acts for (the conversation's latest when none is named), or null. */
   const requester = (threadId: string, generation?: string): string | null => {
     const thread = deps.store.messagesFor(threadId);
-    if (deps.store.groupByThread(threadId)) {
-      const run = generation === undefined ? undefined : deps.roomRun(generation);
-      if (!run || run.cancelled) return null;
-      if (run.requestMessageId) {
-        const line = thread.find((message) => message.id === run.requestMessageId);
-        const person = linePerson(line);
-        if (!line || !person) return null;
-        const joined = new Set(run.queuedQueueIds ?? []);
-        const since = thread.reduce((first, message) => (message.queueId !== undefined && joined.has(message.queueId) ? Math.min(first, message.at) : first), line.at);
-        return onlyTheirs(thread, person, since) ? person : null;
-      }
-      const handed = run.handedFor;
-      return handed && onlyTheirs(thread, handed.person, handed.since) ? handed.person : null;
-    }
     const request = deps.direct(threadId);
     const turn = generation ?? request?.generation;
     if (!request || !turn || request.stopped || !request.generations.has(turn) || request.automation !== undefined) return null;
@@ -147,11 +126,6 @@ export function createActingPeople(deps: ActingPeopleDeps) {
     handedOrigin(origin: WorkOrigin, workId: string): WorkOrigin {
       return withPerson(origin, deps.handed.get(workId)?.person);
     },
-    /** What a room member doing handed-on work acts for: the room's words since it was handed on count against it. */
-    handedRun(workId: string): HandedRun | undefined {
-      const entry = deps.handed.get(workId);
-      return entry ? { person: entry.person, since: entry.at } : undefined;
-    },
   };
 }
 
@@ -163,8 +137,8 @@ export const keptPrivate = (place: Place): boolean => Boolean(place.child) && pl
 const lastLineAsks = (text: string) => /^needs input:/i.test(text.trimEnd().split(/\r?\n/).at(-1)?.trim() ?? "");
 
 /** What work that ran in one person's private chat hands back to a place others read: where its result is, never the
- * result, which may hold what their own apps brought back or their private notes (a private chat never reaches a room:
- * apps/server/host/room-access.ts). A question it ends on stays a question, with its words left in their chat. Work handed
+ * result, which may hold what their own apps brought back or their private notes (a private chat never
+ * reaches others). A question it ends on stays a question, with its words left in their chat. Work handed
  * back into the same person's private chat keeps everything. */
 export function privateHandBack<T extends HandedBack>(outcome: T, place: Place & { bot: string; person: string }): T {
   if (!keptPrivate(place)) return outcome;

@@ -11,19 +11,8 @@ const THREAD = /^[\w-]{1,200}$/u;
 
 const JOURNAL_ROWS = 500;
 
-export function roomsThatGo(here, bots) {
-  return new Set(list(here?.rooms).filter((room) => record(room) && list(room.members).some((id) => bots.has(id))).map((room) => room.id));
-}
-
-export function roomsRemovedThere(here, there, chats) {
-  const held = new Set(list(there?.rooms).map((room) => room.id));
-  const went = (threadId) => record(chats) && chats[threadId] !== undefined;
-  return list(here?.rooms).filter((room) => record(room) && !held.has(room.id) && list(room.threads).some(went)
-    && list(here?.conversations).filter((head) => head.room === room.id).every((head) => went(head.threadId))).map((room) => `room:${room.id}`);
-}
-
 export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip = new Set() } = {}) {
-  const gaps = { items: [], parts: [], memory: [], rooms: [], connections: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] };
+  const gaps = { items: [], parts: [], memory: [], connections: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] };
   if (!record(here) || !record(there)) return null;
   const theirs = new Map(list(there.items).map((item) => [item.key, item]));
   const bots = new Set();
@@ -64,14 +53,11 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
     const context = new Set(list(held?.context)), memory = new Set(list(held?.memory));
     if (list(team.context).some((line) => !context.has(line)) || list(team.memory).some((key) => !memory.has(key))) gaps.teams.push(team.section);
   }
-  const going = roomsThatGo(here, bots);
-  const rooms = new Set(list(there.rooms).map((room) => room.id));
-  for (const room of list(here.rooms)) if (going.has(room.id) && !removed.has(`room:${room.id}`) && !rooms.has(room.id)) gaps.rooms.push({ id: room.id, name: room.name });
   const connections = new Set(list(there.connections));
   for (const id of list(here.connections)) if (!skip.has(id) && !connections.has(id)) gaps.connections.push(id);
   const conversations = new Map(list(there.conversations).map((head) => [head.threadId, head]));
   for (const head of list(here.conversations)) {
-    if (removed.has(head.threadId) || (head.bot && !bots.has(head.bot)) || (head.room && (!going.has(head.room) || removed.has(`room:${head.room}`)))) continue;
+    if (removed.has(head.threadId) || !bots.has(head.bot)) continue;
     const held = conversations.get(head.threadId);
     if (!held) { gaps.conversations.push(head.threadId); continue; }
     if (Object.keys(record(head.settings) ? head.settings : {}).some((key) => !record(held.settings) || held.settings[key] === undefined)) gaps.settings.push(head.threadId);

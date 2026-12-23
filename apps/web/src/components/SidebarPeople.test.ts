@@ -83,8 +83,8 @@ describe("the team's people in the sidebar", () => {
 
   it("refreshes Needs you as soon as an ask in the inbox is answered or closed", () => {
     const tasks = (openAsks?: number) => [bot({ id: "mc", tasks: [{ threadId: "inbox", title: "Inbox", createdAt: 1, inbox: true, ...(openAsks ? { openAsks } : {}) }] })];
-    expect(needsYouVersion(tasks(1), [], [])).not.toBe(needsYouVersion(tasks(), [], []));
-    expect(needsYouVersion(tasks(2), [], [])).toBe(needsYouVersion(tasks(2), [], []));
+    expect(needsYouVersion(tasks(1), [])).not.toBe(needsYouVersion(tasks(), []));
+    expect(needsYouVersion(tasks(2), [])).toBe(needsYouVersion(tasks(2), []));
   });
 
   it("finds the person's inbox with their own Chief, else their own Dusk", () => {

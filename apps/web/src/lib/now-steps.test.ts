@@ -28,12 +28,11 @@ describe("the Now card's steps", () => {
     ]);
   });
 
-  it("keeps the last few, leaves out notices and team chips, and adds the live call the chat has no row for yet", () => {
+  it("keeps the last few, leaves out notices, and adds the live call the chat has no row for yet", () => {
     const messages = [
       ask("Build the report"),
       ...Array.from({ length: 5 }, (_, n) => call("Read", { ok: true, step: { activity: "read", target: `notes-${n}.md` } })),
       { id: "notice", role: "bot", kind: "activity", at: 99, tool: { name: "approve for me: …", ok: true } } as Message,
-      { ...call("ask_bot", { ok: true }), comm: { groupId: "g", withBotId: "b", withName: "Kai", withColor: "blue" } } as Message,
     ];
     const steps = nowSteps(messages, { activity: "write", itemId: "w1", file: "report.md", bytes: 9_000 });
     expect(steps.map((step) => step.label)).toEqual(["Read notes-2.md", "Read notes-3.md", "Read notes-4.md", "Writing report.md"]);

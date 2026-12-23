@@ -4,12 +4,6 @@ export type SidebarAttentionBot = {
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
 };
 
-export type SidebarAttentionGroup = {
-  unread?: boolean;
-  busyBotId?: string | null;
-  tasks?: Array<{ busyBotId?: string | null }>;
-};
-
 export type SidebarSectionAttention = {
   unread: number;
   waiting: number;
@@ -18,19 +12,17 @@ export type SidebarSectionAttention = {
 
 export function sidebarSectionAttention(
   bots: SidebarAttentionBot[],
-  groups: SidebarAttentionGroup[],
 ): SidebarSectionAttention {
   return {
     unread:
-      bots.filter((bot) => Boolean(bot.unread)).length +
-      groups.filter((group) => Boolean(group.unread)).length,
+      bots.filter((bot) => Boolean(bot.unread)).length,
     waiting: bots.filter((bot) => bot.activity === "waiting-on-you").length,
     working:
       bots.filter(
         (bot) =>
           bot.activity === "working" ||
           (Boolean(bot.busy) && bot.activity !== "waiting-on-you"),
-      ).length + groups.filter((group) => Boolean(group.busyBotId) || Boolean(group.tasks?.some((task) => task.busyBotId))).length,
+      ).length,
   };
 }
 

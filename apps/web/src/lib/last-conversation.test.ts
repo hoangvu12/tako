@@ -29,9 +29,9 @@ describe("last conversation", () => {
   it("rememberConversation round-trips through storage", () => {
     const store = surface();
     vi.stubGlobal("localStorage", store);
-    rememberConversation("room-7");
-    expect(store.stored.get(LAST_CONVERSATION_KEY)).toBe("room-7");
-    expect(readLastConversation()).toBe("room-7");
+    rememberConversation("bot-7");
+    expect(store.stored.get(LAST_CONVERSATION_KEY)).toBe("bot-7");
+    expect(readLastConversation()).toBe("bot-7");
   });
 
   it("a throwing storage surface never breaks reads or writes", () => {

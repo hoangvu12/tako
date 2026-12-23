@@ -20,15 +20,13 @@ type Entry = OutboxSend & { tries: number };
 
 function valid(value: unknown): value is Entry {
   const one = value as Partial<Entry> | null;
-  return Boolean(one) && (one!.kind === "bot" || one!.kind === "group") && [one!.ownerId, one!.threadId, one!.sendId, one!.text].every((field) => typeof field === "string" && field)
+  return Boolean(one) && [one!.ownerId, one!.threadId, one!.sendId, one!.text].every((field) => typeof field === "string" && field)
     && typeof one!.at === "number" && typeof one!.tries === "number";
 }
 
 export function replayAction(send: OutboxSend): Action {
   const extra = { ...(send.replyToId ? { replyToId: send.replyToId } : {}), ...(send.mode ? { mode: send.mode } : {}), ...(send.mentions?.length ? { mentions: send.mentions } : {}) };
-  return send.kind === "bot"
-    ? { type: "send", botId: send.ownerId, threadId: send.threadId, text: send.text, sendId: send.sendId, ...extra }
-    : { type: "sendGroup", groupId: send.ownerId, threadId: send.threadId, text: send.text, sendId: send.sendId, ...extra };
+  return { type: "send", botId: send.ownerId, threadId: send.threadId, text: send.text, sendId: send.sendId, ...extra };
 }
 
 /** A client's copy of its unsent messages, one list per workspace, kept in `prefs`. */

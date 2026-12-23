@@ -1,8 +1,8 @@
 // Seeds the test bots into a running dusk bot with only the requests the app itself makes: a team backup import
-// (bots, looks, instructions, memory, room, conversation text), then section moves, approval level, skills, routines,
+// (bots, looks, instructions, memory, conversation text), then section moves, approval level, skills, routines,
 // webhooks, reactions and unread marks. Idempotent: anything already there by name in the "Test bots" section is kept
 // as it is and skipped. Never reads, changes or deletes anything outside what it creates.
-import { BOTS, D, MEMORY, ROOMS, ROUTINES, SECTION, SKILLS, WEBHOOKS, threads } from "./content.mjs";
+import { BOTS, D, MEMORY, ROUTINES, SECTION, SKILLS, WEBHOOKS, threads } from "./content.mjs";
 import { backupProjection, buildThread } from "./transcripts.mjs";
 
 // the dev app's server takes changes only from the desktop window; its seeding child is handed the same capability
@@ -45,8 +45,8 @@ const day = (now, daysAgo) => new Date(now - daysAgo * D).toISOString().slice(0,
 const inSection = (record) => (record.section ?? "").trim() === SECTION;
 const lower = (value) => value.trim().toLowerCase();
 
-/** A dusk.backup with the given bots and rooms; every room member must be among the bots. */
-export function teamBackup(now, bots = BOTS, rooms = ROOMS) {
+/** A dusk.backup with the given bots. */
+export function teamBackup(now, bots = BOTS) {
   const conversations = threads();
   const backupBots = bots.map((bot) => {
     const tasks = conversations[bot.key].map((thread) => {
@@ -62,48 +62,27 @@ export function teamBackup(now, bots = BOTS, rooms = ROOMS) {
       ...(memory ? { memory: { file: memory.file, topics: memory.topics, logs: memory.logs.map((log) => ({ name: `${day(now, log.day)}.md`, text: log.text })) } } : {}),
     };
   });
-  const byKey = new Map(BOTS.map((bot) => [bot.key, bot]));
-  const groups = rooms.map((room) => {
-    let at = now - room.ago;
-    const messages = room.lines.map((line, i) => {
-      const speaker = line.from ? byKey.get(line.from) : null;
-      at += 50e3;
-      return {
-        id: `test-room-${room.key}-${i + 1}`, role: speaker ? "bot" : "user", text: line.text, at,
-        parentId: i === 0 ? null : `test-room-${room.key}-${i}`,
-        ...(speaker ? { from: { botId: speaker.key, name: speaker.name, color: speaker.color } } : {}),
-      };
-    });
-    return {
-      key: room.key, name: room.name, section: SECTION, memberIds: room.members, dm: false,
-      bulletin: room.bulletin, defaultResponder: room.responder, activeTask: "main",
-      tasks: [{ key: "main", title: room.name, createdAt: now - room.ago, activeLeafId: messages.at(-1).id, messages }],
-    };
-  });
-  return { format: "dusk.backup", version: 1, name: "dusk bot test bots", exportedAt: now, warnings: [], bots: backupBots, groups, routines: [] };
+  return { format: "dusk.backup", version: 1, name: "dusk bot test bots", exportedAt: now, warnings: [], bots: backupBots, routines: [] };
 }
 
 /**
- * @returns {{ created: { bots: Array<{ id, name }>, rooms: Array<{ id, name }>, routines: Array<{ id, name }>, webhooks: Array<{ id, name }>, sections: string[] },
+ * @returns {{ created: { bots: Array<{ id, name }>, routines: Array<{ id, name }>, webhooks: Array<{ id, name }>, sections: string[] },
  *   state: { now, bots: Record<string, { id, threads: Record<string, string> }>, routines: Record<string, { id, botId }> },
  *   credentials: Record<string, unknown>, skipped: string[] }}
  */
 export async function seedBots(base, now, log = console.log) {
-  const created = { bots: [], rooms: [], routines: [], webhooks: [], sections: [] };
+  const created = { bots: [], routines: [], webhooks: [], sections: [] };
   const skipped = [];
   const before = await call(base, "GET", "/api/bots?messages=0");
   const sectionsBefore = new Set(before.sections ?? []);
   const existingBots = new Map(before.bots.filter(inSection).map((bot) => [lower(bot.name), bot]));
-  const existingRooms = new Map((before.groups ?? []).filter(inSection).map((group) => [lower(group.name), group]));
   const missingBots = BOTS.filter((bot) => !existingBots.has(lower(bot.name)));
-  const missingRooms = ROOMS.filter((room) => !existingRooms.has(lower(room.name)));
-  const roomsInImport = missingRooms.filter((room) => room.members.every((key) => missingBots.some((bot) => bot.key === key)));
   skipped.push(...BOTS.filter((bot) => existingBots.has(lower(bot.name))).map((bot) => bot.name));
 
   const ids = new Map([...existingBots.values()].map((bot) => [BOTS.find((entry) => lower(entry.name) === lower(bot.name)).key, bot.id]));
   const fresh = new Set();
   if (missingBots.length) {
-    const imported = await call(base, "POST", "/api/teams/import?mode=add", teamBackup(now, missingBots, roomsInImport));
+    const imported = await call(base, "POST", "/api/teams/import?mode=add", teamBackup(now, missingBots));
     // The import names its own section ("Test bots 2" when "Test bots" exists): move what it made into "Test bots".
     const importSections = new Set();
     for (const bot of missingBots) {
@@ -115,30 +94,15 @@ export async function seedBots(base, now, log = console.log) {
       created.bots.push({ id: record.id, name: record.name });
       if (record.section !== SECTION) importSections.add(record.section);
     }
-    for (const group of imported.groups) {
-      created.rooms.push({ id: group.id, name: group.name });
-      if (group.section !== SECTION) importSections.add(group.section);
-    }
-    await Promise.all([
-      ...created.bots.map((bot) => call(base, "PATCH", `/api/bots/${bot.id}`, { section: SECTION, approvalMode: "ask" })),
-      ...created.rooms.map((room) => call(base, "PATCH", `/api/groups/${room.id}`, { section: SECTION })),
-    ]);
+    await Promise.all(created.bots.map((bot) => call(base, "PATCH", `/api/bots/${bot.id}`, { section: SECTION, approvalMode: "ask" })));
     const after = await call(base, "GET", "/api/bots?messages=0");
     for (const section of importSections) {
-      const empty = section && !sectionsBefore.has(section) && !after.bots.some((bot) => bot.section === section) && !(after.groups ?? []).some((group) => group.section === section);
+      const empty = section && !sectionsBefore.has(section) && !after.bots.some((bot) => bot.section === section);
       if (empty) await call(base, "DELETE", `/api/sidebar-sections?section=${encodeURIComponent(section)}`);
     }
     if (!sectionsBefore.has(SECTION)) created.sections.push(SECTION);
     log(`  bots: ${missingBots.map((bot) => bot.name).join(", ")} (Ask me first, in "${SECTION}")`);
   }
-  for (const room of missingRooms.filter((candidate) => !roomsInImport.includes(candidate))) {
-    const made = await call(base, "POST", "/api/groups", {
-      name: room.name, memberIds: room.members.map((key) => ids.get(key)), section: SECTION,
-      setup: { bulletin: room.bulletin, defaultResponder: { kind: "member", botId: ids.get(room.responder.botId) } },
-    });
-    created.rooms.push({ id: made.group.id, name: made.group.name });
-  }
-  if (created.rooms.length) log(`  rooms: ${created.rooms.map((room) => room.name).join(", ")}`);
 
   await Promise.all(Object.entries(SKILLS).filter(([key]) => fresh.has(key)).flatMap(([key, skills]) => skills.map((skill) =>
     call(base, "POST", `/api/bots/${ids.get(key)}/skill-template`, {

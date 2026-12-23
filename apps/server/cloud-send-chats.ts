@@ -4,15 +4,14 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
-import type { BotVisibility, ModelSelection } from "../../packages/shared/wire.ts";
+import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { ATTACHMENTS_DIR, FILE_MAX_BYTES, saveNamedAttachment } from "./attachments.ts";
-import { audienceEquals, narrowestAudience } from "./bot-visibility.ts";
-import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, type ChatStore, type SentConversation, type SentRoom } from "./cloud-chat-merge.ts";
+import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, type ChatStore, type SentConversation } from "./cloud-chat-merge.ts";
 import { threadHeads, threadRowNumbers, threadRowsFrom } from "./message-db.ts";
 import { ownerStamp, unstamped, type CloudOwner } from "./cloud-owner-lines.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { RouteContext } from "./routes/table.ts";
-import type { BotRecord, GroupRecord, GroupTaskRecord, Message, Store, TaskPatch, TaskRecord } from "./store.ts";
+import type { BotRecord, Message, Store, TaskPatch, TaskRecord } from "./store.ts";
 
 export const CHAT_ROWS_PAGE = 300;
 /** A page's rows past its first, by their stored size: main sends a few pages per request, under CHATS_BODY_MAX. */
@@ -23,37 +22,24 @@ export const CHATS_BODY_MAX = 64 * 1024 * 1024;
 export const VERIFY_IDS = 5_000;
 const PREFIX = "/api/cloud-send/chats";
 export const CHAT_ATTACHMENT = `${PREFIX}/attachment/`;
-const ROOM_NAME_MAX = 100, ROOM_MEMBERS_MAX = 200, ROOM_BULLETIN_MAX = 12_000;
 
-/** A bot's conversation (`bot`) or a room's (`room`). */
-export type ChatHead = ({ bot: string; room?: never } | { room: string; bot?: never }) & { threadId: string; last: number; lastId: string; busy: boolean };
-type Room = Pick<GroupRecord, "id" | "threadId" | "tasks" | "dm" | "busyBotId" | "memberIds">;
+export type ChatHead = { bot: string; threadId: string; last: number; lastId: string; busy: boolean };
 
-/** A room's conversations: its threads, or its one conversation when it has none. Bot-to-bot channels are not rooms. */
-const roomThreads = (room: Room): string[] => room.dm ? [] : room.tasks?.length ? room.tasks.map((task) => task.threadId) : [room.threadId];
-
-/** Every bot and room conversation with stored rows: its newest row, and whether a bot is answering in it now. */
-export function chatHeads(bots: readonly BotRecord[], rooms: readonly Room[] = [], heads = threadHeads()): ChatHead[] {
+/** Every conversation with stored rows: its newest row, and whether a bot is answering in it now. */
+export function chatHeads(bots: readonly BotRecord[], heads = threadHeads()): ChatHead[] {
   const out: ChatHead[] = [];
   const seen = new Set<string>();
-  const add = (owner: { bot: string } | { room: string }, threadId: string, busy: boolean) => {
+  const add = (bot: string, threadId: string, busy: boolean) => {
     const head = heads.get(threadId);
     if (!head || seen.has(threadId)) return;
     seen.add(threadId);
-    out.push({ ...owner, threadId, last: head.last, lastId: head.lastId, busy });
+    out.push({ bot, threadId, last: head.last, lastId: head.lastId, busy });
   };
   for (const bot of bots) {
-    add({ bot: bot.id }, bot.threadId, Boolean(bot.busy));
-    for (const task of bot.tasks ?? []) add({ bot: bot.id }, task.threadId, Boolean(task.busy));
+    add(bot.id, bot.threadId, Boolean(bot.busy));
+    for (const task of bot.tasks ?? []) add(bot.id, task.threadId, Boolean(task.busy));
   }
-  for (const room of rooms) for (const threadId of roomThreads(room)) add({ room: room.id }, threadId, Boolean(room.busyBotId));
   return out;
-}
-
-export function emptyRooms(rooms: readonly Room[], heads: readonly ChatHead[]): Array<{ room: string; threadId: string; members: string[] }> {
-  const listed = new Set(heads.map((head) => head.threadId));
-  return rooms.filter((room) => !room.dm && roomThreads(room).every((threadId) => !listed.has(threadId)))
-    .map((room) => ({ room: room.id, threadId: room.threadId, members: [...room.memberIds] }));
 }
 
 /**
@@ -116,24 +102,14 @@ function sentTask(task: TaskRecord): TaskRecord {
 }
 const pick = <T extends object>(source: T, keys: readonly string[]) => Object.fromEntries(keys.filter((key) => (source as Record<string, unknown>)[key] !== undefined)
   .map((key) => [key, (source as Record<string, unknown>)[key]]));
-const sentRoomTask = (task: GroupTaskRecord) => pick(task, ["threadId", "title", "createdAt", "titleFromFirstMessage", "pinned", "pinnedMessageId", "turnTimeoutMinutes"]) as unknown as GroupTaskRecord;
-const sentRoom = (room: GroupRecord) => ({ ...pick(room, ["section", "setupCompletedAt", "setupSkippedAt", "audienceFloor"]),
-  name: room.name.slice(0, ROOM_NAME_MAX) || "Room", memberIds: room.memberIds.slice(0, ROOM_MEMBERS_MAX), bulletin: (room.bulletin ?? "").slice(0, ROOM_BULLETIN_MAX) }) as unknown as SentRoom;
-
-/** A conversation's own settings a move carries: its model, approval, snooze and project; a room conversation's time
- * limit and its room's audience floor. Custom approval never leaves the computer that granted it. */
+/** A conversation's own settings a move carries: its model, approval, snooze and project. Custom approval never leaves the computer that granted it. */
 const BOT_SETTINGS = ["modelSelection", "approvalMode", "autoApprove", "snoozedUntil", "projectId"] as const;
-export function conversationSettings(store: Pick<ChatStore, "bot" | "group">, head: Pick<ChatHead, "bot" | "room" | "threadId">): Record<string, unknown> {
-  if (head.bot) {
-    const bot = store.bot(head.bot);
-    const task = bot ? taskOf(bot, head.threadId) : null;
-    const out = task ? pick(task, BOT_SETTINGS) : {};
-    if (out.approvalMode === "custom") { delete out.approvalMode; delete out.autoApprove; }
-    return out;
-  }
-  const room = store.group(head.room!);
-  const task = room?.tasks?.find((candidate) => candidate.threadId === head.threadId);
-  return { ...(task?.turnTimeoutMinutes !== undefined ? { turnTimeoutMinutes: task.turnTimeoutMinutes } : {}), ...(room?.audienceFloor ? { audienceFloor: room.audienceFloor } : {}) };
+export function conversationSettings(store: Pick<ChatStore, "bot">, head: Pick<ChatHead, "bot" | "threadId">): Record<string, unknown> {
+  const bot = store.bot(head.bot);
+  const task = bot ? taskOf(bot, head.threadId) : null;
+  const out = task ? pick(task, BOT_SETTINGS) : {};
+  if (out.approvalMode === "custom") { delete out.approvalMode; delete out.autoApprove; }
+  return out;
 }
 
 /** Each stored attachment the conversations' rows name, with its size. */
@@ -156,8 +132,6 @@ const settingsSchema = z.object({
     autoApprove: z.boolean().optional(),
     snoozedUntil: z.number().finite().min(0).optional(),
     projectId: z.string().max(128).optional(),
-    turnTimeoutMinutes: z.number().int().min(1).max(24 * 60).optional(),
-    audienceFloor: z.unknown().optional(),
   }) })).max(500),
 });
 
@@ -165,31 +139,19 @@ export function adoptConversationSettings(store: CloudSendChatsDeps["store"], co
   allowed: { instance(id: string): boolean; approval(selection: ModelSelection, mode: ApprovalMode): boolean }): number {
   let changed = 0;
   for (const { threadId, settings } of conversations) {
-    const { bot, room } = ownerOf(store, threadId);
-    if (bot) {
-      const task = store.taskByThread(bot.id, threadId);
-      if (!task) continue;
-      const patch: TaskPatch = {};
-      if (task.modelSelection === undefined && settings.modelSelection && allowed.instance(settings.modelSelection.instanceId)) patch.modelSelection = settings.modelSelection as ModelSelection;
-      const selection = patch.modelSelection ?? task.modelSelection ?? bot.modelSelection;
-      if (task.approvalMode === undefined && settings.approvalMode && allowed.approval(selection, settings.approvalMode)) {
-        patch.approvalMode = settings.approvalMode;
-        patch.autoApprove = settings.approvalMode === "auto";
-      }
-      if (task.snoozedUntil === undefined && settings.snoozedUntil !== undefined) patch.snoozedUntil = settings.snoozedUntil;
-      if (task.projectId === undefined && settings.projectId && bot.projects?.some((project) => project.id === settings.projectId)) patch.projectId = settings.projectId;
-      if (Object.keys(patch).length && store.patchTask(bot.id, threadId, patch)) changed++;
-      continue;
+    const bot = botOf(store, threadId);
+    const task = bot && store.taskByThread(bot.id, threadId);
+    if (!task) continue;
+    const patch: TaskPatch = {};
+    if (task.modelSelection === undefined && settings.modelSelection && allowed.instance(settings.modelSelection.instanceId)) patch.modelSelection = settings.modelSelection as ModelSelection;
+    const selection = patch.modelSelection ?? task.modelSelection ?? bot.modelSelection;
+    if (task.approvalMode === undefined && settings.approvalMode && allowed.approval(selection, settings.approvalMode)) {
+      patch.approvalMode = settings.approvalMode;
+      patch.autoApprove = settings.approvalMode === "auto";
     }
-    if (!room) continue;
-    let touched = false;
-    const task = room.tasks?.find((candidate) => candidate.threadId === threadId);
-    if (task && task.turnTimeoutMinutes === undefined && settings.turnTimeoutMinutes !== undefined) touched = Boolean(store.patchGroupTask(room.id, threadId, { turnTimeoutMinutes: settings.turnTimeoutMinutes })) || touched;
-    if (settings.audienceFloor !== undefined) {
-      const floor = narrowestAudience([room.audienceFloor, settings.audienceFloor]);
-      if (!audienceEquals(floor, room.audienceFloor ?? "everyone")) touched = Boolean(store.patchGroup(room.id, { audienceFloor: floor === "everyone" ? undefined : floor as BotVisibility })) || touched;
-    }
-    if (touched) changed++;
+    if (task.snoozedUntil === undefined && settings.snoozedUntil !== undefined) patch.snoozedUntil = settings.snoozedUntil;
+    if (task.projectId === undefined && settings.projectId && bot.projects?.some((project) => project.id === settings.projectId)) patch.projectId = settings.projectId;
+    if (Object.keys(patch).length && store.patchTask(bot.id, threadId, patch)) changed++;
   }
   return changed;
 }
@@ -199,19 +161,17 @@ const sentSchema = z.object({
   v: z.literal(1),
   dataDir: z.string().min(1).max(4096),
   conversations: z.array(z.object({
-    bot: z.string().regex(/^[\w-]{1,128}$/u).optional(),
-    room: z.string().regex(/^[\w-]{1,128}$/u).optional(),
-    roomInfo: z.object({ name: z.string().min(1).max(ROOM_NAME_MAX), memberIds: z.array(z.string().max(128)).max(ROOM_MEMBERS_MAX), bulletin: z.string().max(ROOM_BULLETIN_MAX) }).passthrough().optional(),
+    bot: z.string().regex(/^[\w-]{1,128}$/u),
     threadId: z.string().regex(/^[\w-]{1,200}$/u),
     task: z.object({ threadId: z.string(), createdAt: z.number().finite() }).passthrough().nullable(),
     rows: z.array(messageSchema).max(CHAT_ROWS_PAGE * 4),
     leaf: z.string().max(200).nullable(),
     sent: z.boolean(),
-  }).refine((entry) => (entry.bot === undefined) !== (entry.room === undefined))).max(200),
+  })).max(200),
 });
 
 export interface CloudSendChatsDeps {
-  store: ChatStore & Pick<Store, "patchMessage" | "taskByThread" | "patchTask" | "patchGroupTask"> & { bots: BotRecord[] };
+  store: ChatStore & Pick<Store, "patchMessage" | "taskByThread" | "patchTask"> & { bots: BotRecord[] };
   dataDir: string;
   owner?(auth: RequestAuth): CloudOwner | null;
   /** Lines of a conversation it held became its owner's: whatever remembers who wrote in it looks again. */
@@ -226,27 +186,23 @@ export interface CloudSendChatsDeps {
   ownerKey?: string;
 }
 
-const ownerOf = (store: Pick<ChatStore, "bots" | "groups">, threadId: string) => {
-  const bot = store.bots.find((candidate) => candidate.threadId === threadId || (candidate.tasks ?? []).some((task) => task.threadId === threadId));
-  return { bot, room: bot ? undefined : store.groups.find((candidate) => roomThreads(candidate).includes(threadId)) };
-};
+const botOf = (store: Pick<ChatStore, "bots">, threadId: string) =>
+  store.bots.find((candidate) => candidate.threadId === threadId || (candidate.tasks ?? []).some((task) => task.threadId === threadId));
 
-/** A conversation's rows after a point, a page at a time, as main sends them on; null when no bot or room here has it. */
+/** A conversation's rows after a point, a page at a time, as main sends them on; null when no bot here has it. */
 export function chatPage({ store, dataDir }: CloudSendChatsDeps, threadId: string, after: number, afterId: string | null) {
-  const { bot, room } = ownerOf(store, threadId);
-  if ((!bot && !room) || !Number.isSafeInteger(after) || after < 0) return null;
+  const bot = botOf(store, threadId);
+  if (!bot || !Number.isSafeInteger(after) || after < 0) return null;
   const path = activePath(store.messagesFor(threadId), store.activeLeaf(threadId)).map((row) => row.id);
   const page = threadRowsAfter(threadId, after, afterId, CHAT_ROWS_PAGE, CHAT_PAGE_BYTES, path);
-  const task = bot ? taskOf(bot, threadId) : room!.tasks?.find((candidate) => candidate.threadId === threadId) ?? null;
-  const owner = bot ? { bot: bot.id, task: task ? sentTask(task as TaskRecord) : null }
-    : { room: room!.id, roomInfo: sentRoom(room!), task: task ? sentRoomTask(task as GroupTaskRecord) : null };
-  return { v: 1, ...owner, threadId, ...page,
+  const task = taskOf(bot, threadId);
+  return { v: 1, bot: bot.id, task: task ? sentTask(task) : null, threadId, ...page,
     attachments: [...new Set(page.rows.flatMap((row) => attachmentNames(row as Message, dataDir)))] };
 }
 
 export function chatIds({ store }: CloudSendChatsDeps, threadId: string, from: number) {
-  const { bot, room } = ownerOf(store, threadId);
-  if ((!bot && !room) || !Number.isSafeInteger(from) || from < 0) return null;
+  const bot = botOf(store, threadId);
+  if (!bot || !Number.isSafeInteger(from) || from < 0) return null;
   const rows = store.messagesFor(threadId);
   const path = activePath(rows, store.activeLeaf(threadId)).map((row) => row.id);
   return { v: 1, ids: rows.slice(from, from + VERIFY_IDS).map((row) => row.id), path: path.slice(from, from + VERIFY_IDS), leaf: path.at(-1) ?? null,
@@ -277,8 +233,7 @@ export function stampHeld(store: CloudSendChatsDeps["store"], conversations: Rea
   let stamped = 0;
   const threads = new Set<string>();
   for (const { threadId, ids } of conversations) {
-    const where = ownerOf(store, threadId);
-    if (!where.bot && !where.room) continue;
+    if (!botOf(store, threadId)) continue;
     const named = new Set(ids);
     for (const row of store.messagesFor(threadId)) {
       const stamp = named.has(row.id) ? ownerStamp(row, owner) : null;
@@ -303,7 +258,7 @@ export function verifyChats(store: ChatStore, conversations: z.infer<typeof veri
   return conversations.map(({ threadId, ids, path }) => {
     const rows = store.messagesFor(threadId);
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const bot = Boolean(ownerOf(store, threadId).bot);
+    const bot = Boolean(botOf(store, threadId));
     const visible = path ? activePath(rows, store.activeLeaf(threadId)).map((row) => row.id) : [];
     return { threadId, missing: (ids ?? []).filter((id) => !byId.has(id)),
       unstamped: bot ? (ids ?? []).filter((id) => { const row = byId.get(id); return row !== undefined && unstamped(row); }).length : 0,
@@ -318,9 +273,8 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
   const { store } = deps;
   // This computer's side: what each conversation has, and its rows after a point.
   if (path === PREFIX && method === "GET") {
-    const heads = deps.bot ? chatHeads(store.bots.filter((bot) => bot.id === deps.bot), []) : chatHeads(store.bots, store.groups);
+    const heads = deps.bot ? chatHeads(store.bots.filter((bot) => bot.id === deps.bot)) : chatHeads(store.bots);
     json(res, 200, { v: 1, dataDir: deps.dataDir, ...(deps.bot && deps.ownerKey ? { owner: deps.ownerKey } : {}), conversations: heads.map((head) => ({ ...head, settings: conversationSettings(store, head) })),
-      rooms: deps.bot ? [] : emptyRooms(store.groups, heads),
       ...(url.searchParams.get("attachments") === "1" ? { attachments: await attachmentSizes(store, deps.dataDir, heads) } : {}) });
     return true;
   }
@@ -407,7 +361,6 @@ export async function cloudSendChatsRoute(deps: CloudSendChatsDeps, { req, res, 
       if (bot.busy) busy.add(bot.threadId);
       for (const task of bot.tasks ?? []) if (task.busy) busy.add(task.threadId);
     }
-    for (const room of store.groups) if (room.busyBotId) for (const threadId of [room.threadId, ...(room.tasks ?? []).map((task) => task.threadId)]) busy.add(threadId);
     const result = addSentChats(store, deps.dataDir, parsed.data.dataDir, parsed.data.conversations as unknown as SentConversation[],
       { busy: (threadId) => busy.has(threadId), owner: deps.owner?.(auth) ?? null });
     json(res, 200, result);

@@ -10,10 +10,10 @@ export function takoSurfaceFromEnv(env: NodeJS.ProcessEnv): TakoSurface | undefi
 }
 
 export const TAKO_COMMAND_TOOL_NAMES: ReadonlySet<string> = new Set([
-  "read_file", "list_room_targets", "assignment_status", "assignment_control", "list_bots", "get_bot", "usage_limits",
-  "create_document", "update_document", "list_documents", "list_rooms", "list_threads", "close_thread", "start_thread",
+  "read_file", "assignment_status", "assignment_control", "list_bots", "get_bot", "usage_limits",
+  "create_document", "update_document", "list_documents", "list_threads", "close_thread", "start_thread",
   "message_thread", "read_thread", "stop_thread", "list_engines", "list_models", "create_tracked_tasks", "list_tracked_tasks",
-  "update_tracked_tasks", "create_bot", "list_team_setup", "list_team_library", "manage_room", "web_search_many", "x_search",
+  "update_tracked_tasks", "create_bot", "list_team_setup", "list_team_library", "web_search_many", "x_search",
   "research_search", "research_endpoint", "research_call", "decide", "extract", "tell_me_about", "commitment",
   "manage_bot_skills", "list_devices", "memory_update", "retry_thread", "recall_memory", "session_search",
   "trigger_info", "trigger", "delete_trigger", "wait_until", "list_waits", "cancel_wait", "background_job", "read_skill",

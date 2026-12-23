@@ -34,10 +34,10 @@ it("keeps the description on its own direction and the kind tag at the logical e
 it("omits the description line when a bot has no title", () => {
   const html = renderToStaticMarkup(createElement(ComposerMenuRow, {
     icon: null,
-    name: "everyone",
-    kind: "Group chat",
+    name: "Quill",
+    kind: "Agent",
   }));
   expect(html).not.toContain('dir="auto"');
-  expect(html).toContain("everyone");
-  expect(html).toContain("Group chat");
+  expect(html).toContain("Quill");
+  expect(html).toContain("Agent");
 });

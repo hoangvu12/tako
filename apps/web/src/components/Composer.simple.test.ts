@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { setCallMode } from "@/lib/call-mode";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
@@ -46,11 +46,6 @@ const bot: Bot = {
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
 const peer: Bot = { ...bot, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch planning", memberIds: [bot.id, peer.id],
-  defaultResponder: { kind: "member", botId: bot.id }, bulletin: "", unread: false,
-  createdAt: 1, setupCompletedAt: 1, messages: [],
-};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -81,7 +76,7 @@ beforeEach(() => {
   fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-  for (const id of [`bot:${bot.id}:${bot.threadId}`, `group:${room.id}:${room.threadId}`]) restoreComposerDraft(id, { text: "", attachments: [] });
+  restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "", attachments: [] });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -100,7 +95,7 @@ describe("the Simple composer in a bot chat", () => {
     vi.stubEnv("VITE_DUSK_LIVE_CALL", "");
     try {
       render({ bot });
-      expect(fixture.call).toMatchObject({ placement: "composer", live: false });
+      expect(fixture.call).toMatchObject({ live: false });
     } finally {
       vi.stubEnv("VITE_DUSK_LIVE_CALL", "1");
     }
@@ -138,7 +133,7 @@ describe("the Simple composer in a bot chat", () => {
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
     const tone = botButtonTone("purple");
-    expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", fill: `var(--grok-cta, ${tone.fill})`, ink: tone.ink });
+    expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, fill: `var(--grok-cta, ${tone.fill})`, ink: tone.ink });
   });
 
   it("keeps the + to uploads: Teach a task and Work until done stay out of it, /learn and /goal stay typed commands", () => {
@@ -156,7 +151,7 @@ describe("the Simple composer in a bot chat", () => {
   it("opens the file picker straight from the + when attaching is its only row", () => {
     fixture.config = { features: { skillAuthoring: false } };
     const picker = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
-    render({ group: { ...room, dm: true }, members: [bot, peer] });
+    render({ bot });
     const attach = container.querySelector<HTMLButtonElement>('button[aria-label="Attach files"]')!;
     expect(attach.getAttribute("aria-haspopup")).toBeNull();
     click(attach);
@@ -324,23 +319,6 @@ describe("the composer after Set me up", () => {
     render({ bot: { ...bot, tasks: [{ threadId: bot.threadId, title: "new thread", createdAt: 1 }] } });
     expect(container.querySelector("textarea")!.getAttribute("placeholder")).toBe("Message Atlas");
     expect(container.querySelector("[data-setup-request]")).toBeNull();
-  });
-});
-
-describe("the Simple composer in a group chat", () => {
-  it("names the room, sends in the accent colour, and keeps the + to attaching files", () => {
-    render({ group: room, members: [bot, peer] });
-    expect(container.querySelector("[data-goal-chip]")).toBeNull();
-    expect(container.querySelector("textarea")!.getAttribute("placeholder")).toBe("Message Launch planning");
-    restoreComposerDraft(`group:${room.id}:${room.threadId}`, { text: "hello room", attachments: [] });
-    render({ group: room, members: [bot, peer] });
-    const send = sendButton()!;
-    expect(send.className.split(" ")).not.toContain(BOT_BUTTON);
-    expect(send.style.backgroundColor).toBe("var(--color-accent)");
-    expect(send.style.color).toBe("var(--color-accent-ink)");
-    restoreComposerDraft(`group:${room.id}:${room.threadId}`, { text: "", attachments: [] });
-    render({ group: room, members: [bot, peer] });
-    expect(plus()?.getAttribute("aria-label")).toBe("Attach files");
   });
 });
 

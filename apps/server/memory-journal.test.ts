@@ -293,19 +293,6 @@ describe("turn boundary", () => {
     expect(row).toMatchObject({ path: "memory/doomed.md", kind: "deleted", before: "x\n", actor: "bot" });
   });
 
-  it("diffs every member that spoke on a room thread", () => {
-    const a = freshBot();
-    const b = freshBot();
-    ensureWorkspace(a);
-    ensureWorkspace(b);
-    beginMemoryTurn(a, "room-1");
-    beginMemoryTurn(b, "room-1");
-    writeFileSync(join(workspaceDir(a), "MEMORY.md"), "a learned\n");
-    writeFileSync(join(workspaceDir(b), "MEMORY.md"), "b learned\n");
-    const rows = endMemoryTurn("room-1");
-    expect(rows.map((r) => r.botId).sort()).toEqual([a, b].sort());
-  });
-
   it("does not re-read memory files whose size and mtime are unchanged", async () => {
     const bot = freshBot();
     ensureWorkspace(bot);

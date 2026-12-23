@@ -39,7 +39,7 @@ export function resolveRoutineResultsThread(
 }
 
 export function routineRunDefinition(routine: Routine): Pick<RoutineRun,
-  "routineName" | "prompt" | "durationMinutes" | "timeoutMinutes" | "attachments" | "target" | "groupId" | "botId" | "runOn" | "access" | "deliver"> {
+  "routineName" | "prompt" | "durationMinutes" | "timeoutMinutes" | "attachments" | "target" | "botId" | "runOn" | "access" | "deliver"> {
   return {
     routineName: routine.name,
     prompt: routine.prompt,
@@ -47,7 +47,6 @@ export function routineRunDefinition(routine: Routine): Pick<RoutineRun,
     ...(routine.timeoutMinutes === undefined ? {} : { timeoutMinutes: routine.timeoutMinutes }),
     attachments: cloneAttachments(routine.attachments),
     target: routine.target,
-    groupId: routine.groupId,
     botId: routine.botId,
     runOn: routine.runOn ?? "maus",
     access: routine.access,
@@ -55,7 +54,7 @@ export function routineRunDefinition(routine: Routine): Pick<RoutineRun,
   };
 }
 
-/** A bot's run works in its starred chat, as any message there would. A room goal, a run whose answer goes to the brief, a
+/** A bot's run works in its starred chat, as any message there would. A goal, a run whose answer goes to the brief, a
  * read-and-draft run and a run of words from outside (a webhook, an app's event) keep a conversation of their own and
  * report into that chat. A wait's follow-up and another routine's hand-on are the bot's own work and join it.
  * Security invariant: a read-and-draft run is confined by its conversation (apps/server/read-and-draft.ts), and outside words
@@ -74,10 +73,10 @@ export function missingTargetMessage(target: RoutineTarget): string {
   return target === "room-goal" ? "The goal's bot no longer exists" : "The assigned bot no longer exists";
 }
 
-/** An edit that points a routine at a bot or room, or turns it on, needs that target to exist; pausing or rewording one
+/** An edit that points a routine at a bot, or turns it on, needs that target to exist; pausing or rewording one
  * whose target is gone does not, so a deleted bot's leftover routine never blocks the edits that tidy it up. */
-export function editNeedsTarget(before: Pick<Routine, "target" | "botId" | "groupId" | "enabled">, after: Pick<Routine, "target" | "botId" | "groupId" | "enabled">): boolean {
-  return after.target !== before.target || after.botId !== before.botId || after.groupId !== before.groupId || (after.enabled && !before.enabled);
+export function editNeedsTarget(before: Pick<Routine, "target" | "botId" | "enabled">, after: Pick<Routine, "target" | "botId" | "enabled">): boolean {
+  return after.target !== before.target || after.botId !== before.botId || (after.enabled && !before.enabled);
 }
 
 /** The routine runs when a usage limit resets: a continuation of the person's own work, not an automation. */

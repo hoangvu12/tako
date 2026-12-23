@@ -145,7 +145,7 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
   const botNames = new Map<string, string>();
   for (const node of nodes) {
     if (!threads.has(node.threadId)) threads.set(node.threadId, `${node.botName}${node.threadTitle ? `-${node.threadTitle}` : ""}`);
-    if (!node.groupId && !botNames.has(node.threadId)) botNames.set(node.threadId, String(node.botName));
+    if (!botNames.has(node.threadId)) botNames.set(node.threadId, String(node.botName));
   }
   const transcripts: Rec[] = [];
   const files: Rec[] = [];
@@ -270,7 +270,7 @@ export async function exportVerb(ctx: VerbContext): Promise<VerbOutcome> {
   let threadId = target.taskId;
   if (!threadId) {
     const fleet = await client.json<Rec>("/api/bots?messages=0");
-    threadId = (target.type === "bot" ? fleet.bots : fleet.groups)?.find((record: Rec) => record.id === target.id)?.threadId;
+    threadId = fleet.bots?.find((record: Rec) => record.id === target.id)?.threadId;
     if (!threadId) throw new HeadlessError(`no conversation found for ${target.name ?? target.id}`, EXIT.usage);
   }
   const manifest = await exportJob(client, { ...options, threadId }, ctx.output);

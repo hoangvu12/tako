@@ -65,7 +65,7 @@ A future bounded cleanup may delete only files recorded as avatar-owned at
 creation time. Before deleting one candidate it must still verify that:
 
 1. no bot has that `avatarUrl`;
-2. no active or archived task/room message references its stored path; and
+2. no active or archived task message references its stored path; and
 3. the filename belongs to the avatar-owned registry, not the legacy shared
    attachment pool.
 

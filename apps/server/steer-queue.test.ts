@@ -115,7 +115,7 @@ describe("steer-queue module", () => {
     expect(store.messages.filter((message) => message.role === "user")).toHaveLength(1);
   });
 
-  it.each([undefined, "capacity", "group-turn"] as const)("detects an exact owner's queued correction with reason %s", (reason) => {
+  it.each([undefined, "capacity"] as const)("detects an exact owner's queued correction with reason %s", (reason) => {
     const botId = `correction-${reason ?? "busy"}`;
     const threadId = `${botId}-thread`;
     expect(hasQueuedSteeredMessages(botId, threadId)).toBe(false);
@@ -127,12 +127,12 @@ describe("steer-queue module", () => {
     expect(hasQueuedSteeredMessages(botId, threadId)).toBe(false);
   });
 
-  it("places a thread in line whether it waits on a slot or a room turn, not on its own turn", () => {
+  it("places a thread in line whether it waits on a slot, not on its own turn", () => {
     const botId = "bot-position-reasons";
     queueSteeredMessage(botId, "thread-slot", "waiting for a slot", { reason: "capacity" });
-    queueSteeredMessage(botId, "thread-room", "waiting for the room", { reason: "group-turn" });
+    queueSteeredMessage(botId, "thread-later", "waiting for a slot too", { reason: "capacity" });
     expect(queuedThreadPosition(botId, "thread-slot")).toBe(1);
-    expect(queuedThreadPosition(botId, "thread-room")).toBe(2);
+    expect(queuedThreadPosition(botId, "thread-later")).toBe(2);
     queueSteeredMessage(botId, "thread-own", "waiting on its own turn");
     expect(queuedThreadPosition(botId, "thread-own")).toBeNull();
     expect(queuedThreadPosition("other-bot", "thread-slot")).toBeNull();
@@ -781,8 +781,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
   let earlyGate: string;
   let receiptGate: string;
   let dispatchGate: string;
-  let roomGate: string;
-  let roomRpcAppend: string;
   const evidence: unknown[] = [];
   let evidencePath: string;
 
@@ -792,7 +790,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     | boolean
     | string[]
     | { instanceId: string; model: string }
-    | { bulletin: string }
   >;
 
   const api = async (method: string, path: string, body?: ApiBody): Promise<{ status: number; body: any }> => {
@@ -808,9 +805,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
 
   const botById = async (id: string) =>
     (await api("GET", "/api/bots")).body.bots.find((b: any) => b.id === id);
-
-  const groupById = async (id: string) =>
-    (await api("GET", "/api/bots?messages=0")).body.groups.find((g: any) => g.id === id);
 
   const echoes = (bot: any): any[] =>
     bot.messages.filter((m: any) => m.role === "bot" && m.kind === "text" && m.text?.startsWith("echo: "));
@@ -839,8 +833,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     earlyGate = join(home, "gates", "early-provider.gate");
     receiptGate = join(home, "gates", "receipt-provider.gate");
     dispatchGate = join(home, "gates", "early-dispatch.gate");
-    roomGate = join(home, "gates", "room.gate");
-    roomRpcAppend = join(home, "gates", "room.rpc-append");
     evidencePath = join(tmpdir(), `dusk-steer-evidence-${Date.now()}-${process.pid}.json`);
     // Delay only the adapter's returned acknowledgment, reproducing completion before sendTurn resolves.
     const prelude = join(home, "delayed-dispatch.mjs");
@@ -916,12 +908,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
               FAKE_ACP_RPC_DUMP: stopRpcDump,
               FAKE_ACP_ECHO_QUOTED: "1",
             },
-            config: { cli: FAKE_CLI, fullAuto: true },
-          },
-          // One gate holds the room's turn open while a 1:1 message arrives.
-          steerRoom: {
-            driver: "grokAgent",
-            environment: { FAKE_ACP_MODE: "echo-gated", FAKE_ACP_GATE_FILE: roomGate, FAKE_ACP_RPC_APPEND_FILE: roomRpcAppend, FAKE_ACP_ECHO_QUOTED: "1" },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
         },
@@ -1102,56 +1088,6 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
       const replies = echoes(snapshot);
       expect(replies).toHaveLength(1);
       expect(replies[0].text).toContain("after stop please");
-    },
-    60_000,
-  );
-
-  it(
-    "starts a person's 1:1 turn while the bot's room turn is still open",
-    async () => {
-      const bot = await newBot("steerRoom", "RoomBusy");
-      const roomPrompts = () => {
-        try {
-          return readFileSync(roomRpcAppend, "utf8").trim().split("\n")
-            .map((line) => JSON.parse(line))
-            .filter((entry: any) => entry.method === "session/prompt");
-        } catch {
-          return [];
-        }
-      };
-
-      // The room turn stays open until the gate exists, so the room holds the bot.
-      const room = (await api("POST", "/api/groups", {
-        name: "Ops Room",
-        memberIds: [bot.id],
-        setup: { bulletin: "" },
-      })).body.group;
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "room work" })).status).toBe(202);
-      await until(async () => (await groupById(room.id))?.working === true, "the room turn to start");
-      await until(() => Promise.resolve(roomPrompts().length === 1), "the room prompt in flight");
-
-      const direct = await api("POST", `/api/bots/${bot.id}/messages`, { text: "meanwhile, direct words" });
-      expect(direct.status).toBe(202);
-      expect(direct.body.queued).toBeUndefined();
-      // A second prompt is in flight on the same provider while the room turn is still open.
-      await until(() => Promise.resolve(roomPrompts().length === 2), "the 1:1 prompt in flight beside the room turn");
-      expect((await groupById(room.id))?.working).toBe(true);
-      const during = await botById(bot.id);
-      expect(during.tasks.find((task: any) => task.threadId === bot.threadId)?.busy).toBe(true);
-
-      writeFileSync(roomGate, "open");
-      await until(async () => (await groupById(room.id))?.working === false, "the room turn to finish");
-      await until(async () => {
-        const after = await botById(bot.id);
-        return !after.busy && echoes(after).some((reply) => reply.text.includes("meanwhile, direct words"));
-      }, "the 1:1 turn");
-
-      const after = await botById(bot.id);
-      const directEchoes = echoes(after).filter((reply) => reply.text.includes("meanwhile, direct words"));
-      expect(directEchoes).toHaveLength(1);
-      expect(after.messages.filter((message: any) => message.role === "user").map((message: any) => message.text))
-        .toEqual(["meanwhile, direct words"]);
-      evidence.push({ roomTurnOverlap: { direct, during, after } });
     },
     60_000,
   );

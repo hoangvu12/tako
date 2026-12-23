@@ -1,7 +1,7 @@
 import { Children, createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { AppState, Bot, Group } from "@/state/store";
+import type { AppState, Bot } from "@/state/store";
 import type { Routine, RoutineRun } from "@/lib/routines";
 
 const fixture = vi.hoisted(() => {
@@ -30,14 +30,6 @@ const bot: Bot = {
     { threadId: "execution", title: "run details", createdAt: 1, routineRunId: "run", busy: false },
     { threadId: "new-results", title: "New destination", createdAt: 2 },
     { threadId: "original-source", title: "Original conversation", createdAt: 0 },
-  ],
-};
-const group: Group = {
-  id: "room", threadId: "current-room-thread", name: "Team", memberIds: [bot.id],
-  createdAt: 0, messages: [], unread: false, defaultResponder: { kind: "mentions" }, bulletin: "",
-  tasks: [
-    { threadId: "current-room-thread", title: "Current", createdAt: 2 },
-    { threadId: "original-room-source", title: "Original request", createdAt: 0 },
   ],
 };
 const routine: Routine = {
@@ -75,14 +67,14 @@ function buttonsFrom(render: () => ReactNode): Map<string, Button> {
 
 beforeEach(() => {
   fixture.dispatch.mockClear();
-  fixture.state = { ...initialState, bots: [bot], groups: [group], routines: [routine], routineRuns: [run] };
+  fixture.state = { ...initialState, bots: [bot], routines: [routine], routineRuns: [run] };
 });
 afterAll(() => vi.unstubAllGlobals());
 
 describe("a routine run's conversation", () => {
   it("shows no run banner: no Run details, no Back to results, no Open routine", () => {
     fixture.state = { ...fixture.state!, routinesLoadState: "ready", webhookIngress: { available: true, baseUrl: "http://127.0.0.1:1" } };
-    for (const runs of [[run], [{ ...run, sourceThreadId: "original-room-source" }], [{ ...run, resultsThreadId: "execution" }]]) {
+    for (const runs of [[run], [{ ...run, sourceThreadId: "execution" }], [{ ...run, resultsThreadId: "execution" }]]) {
       fixture.state.routineRuns = runs;
       const buttons = buttonsFrom(() => ChatView({ bot }));
       expect(buttons.has("Back to results")).toBe(false);

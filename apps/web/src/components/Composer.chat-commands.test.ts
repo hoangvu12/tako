@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
@@ -185,26 +185,5 @@ describe("chat commands in the composer", () => {
     expect(input().value).toBe("/goal ");
     expect(command()?.textContent).toBe("/goal");
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
-  });
-
-  it("in a room, /new opens a new room conversation and no reset is offered", () => {
-    const room: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], defaultResponder: { kind: "member", botId: bot.id },
-      bulletin: "", unread: false, createdAt: 1, setupCompletedAt: 1, messages: [] };
-    flushSync(() => root.render(createElement(Composer, { group: room, members: [bot] })));
-    flushSync(() => restoreComposerDraft("group:room:room-thread", { text: "/", attachments: [] }));
-    input().setSelectionRange(1, 1);
-    flushSync(() => input().dispatchEvent(new KeyboardEvent("keyup", { key: "/", bubbles: true })));
-    const labels = options().map((option) => option.querySelector(".truncate")?.textContent);
-    expect(labels).toContain("/new");
-    expect(labels).not.toContain("/clear");
-    flushSync(() => restoreComposerDraft("group:room:room-thread", { text: "/new", attachments: [] }));
-    input().setSelectionRange(4, 4);
-    flushSync(() => input().dispatchEvent(new KeyboardEvent("keyup", { key: "w", bubbles: true })));
-    enter();
-    expect(actions()).toContainEqual({ type: "newGroupTask", groupId: "room" });
-    expect(actions().some((action) => action.type === "sendGroup")).toBe(false);
-    expect(dialog()).toBeNull();
-    expect(spies.api).not.toHaveBeenCalled();
-    restoreComposerDraft("group:room:room-thread", { text: "", attachments: [] });
   });
 });

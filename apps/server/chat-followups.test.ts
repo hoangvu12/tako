@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as journal from "./message-db.ts";
-import { cancelChannelMessage, drainChannelMessages, queuedChannelMessage, queueChannelMessage, restoreChannelMessages } from "./channel-queue.ts";
 import { cancelSteeredMessage, drainSteeredMessages, queuedSteerSnapshot, queueSteeredMessage, restoreSteeredMessages, type SteerStore } from "./steer-queue.ts";
 import type { BotRecord, Message } from "./store.ts";
 
@@ -9,7 +8,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   journal.settleChatFollowups(journal.chatFollowups().map((row) => row.id), null);
   restoreSteeredMessages();
-  restoreChannelMessages();
 });
 
 function storeFor(botId: string, threadId: string): SteerStore & { messages: Message[] } {
@@ -83,35 +81,6 @@ describe("durable accepted follow-ups", () => {
     expect(journal.chatFollowups()[0].payload).toEqual({ text: "" });
   });
 
-  it("restores a channel message's target, reply and trigger without reviving cancelled messages", async () => {
-    const first = queueChannelMessage("group", "old-thread", "continue goal", {
-      replyToId: "reply", sendId: "first", trigger: { kind: "user", label: "Ada's phone" },
-    });
-    const second = queueChannelMessage("group", "old-thread", "next", { sendId: "second", sender: { name: "Priya", id: "p_priya" } });
-    const cancelled = queueChannelMessage("group", "old-thread", "drop", { sendId: "cancelled" });
-    expect(cancelChannelMessage("group", cancelled.id)).toBe(true);
-    journal.closeMessageDb();
-    restoreChannelMessages();
-    const run = vi.fn();
-    drainChannelMessages(() => false, run);
-    expect(run).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      groupId: "group", threadId: "old-thread",
-      items: [expect.objectContaining({
-        id: first.id, text: "continue goal",
-        replyToId: "reply", sendId: "first", trigger: { kind: "user", label: "Ada's phone" },
-        queuedAt: expect.any(Number),
-      })],
-    }));
-    expect(journal.chatFollowups().find((row) => row.id === first.id)?.status).toBe("dispatching");
-    drainChannelMessages(() => false, run);
-    expect(run.mock.calls[1][0]).toMatchObject({
-      groupId: "group", threadId: "old-thread",
-      items: [expect.objectContaining({ id: second.id, text: "next", queuedAt: expect.any(Number) })],
-    });
-    await Promise.resolve();
-    expect(journal.cancelledChatFollowup("channel", "group", "old-thread", "cancelled")).toBe(true);
-  });
-
   it("runs the person's messages ahead of a teammate's, a steered row stopped before it was read as itself, and never shows that row as queued", async () => {
     const store = storeFor("bot", "thread");
     const handOn = queueSteeredMessage("bot", "thread", "Nightly note", { peerAsk: { botId: "chief", name: "Chief" } });
@@ -150,18 +119,13 @@ describe("durable accepted follow-ups", () => {
     const saved = queueSteeredMessage("bot", "thread", "keep");
     const save = vi.spyOn(journal, "saveChatFollowup").mockImplementation(() => { throw new Error("disk full"); });
     expect(() => queueSteeredMessage("bot", "thread", "not accepted")).toThrow("disk full");
-    expect(() => queueChannelMessage("group", "channel", "not accepted")).toThrow("disk full");
     save.mockRestore();
-    const channel = queueChannelMessage("group", "channel", "keep channel", { sendId: "channel-send" });
     const settle = vi.spyOn(journal, "settleChatFollowups").mockImplementation(() => { throw new Error("disk full"); });
     expect(() => cancelSteeredMessage("bot", saved.id)).toThrow("disk full");
-    expect(() => cancelChannelMessage("group", channel.id)).toThrow("disk full");
     expect(queuedSteerSnapshot(() => true)).toEqual({ thread: [{ queueId: saved.id, text: "keep" }] });
     const store = storeFor("bot", "thread");
     const run = vi.fn();
     expect(() => drainSteeredMessages(store, run)).toThrow("disk full");
-    expect(() => drainChannelMessages(() => false, run)).toThrow("disk full");
-    expect(queuedChannelMessage("group", "channel", "channel-send")?.id).toBe(channel.id);
     expect(store.messages).toEqual([]);
     expect(run).not.toHaveBeenCalled();
     settle.mockRestore();
@@ -169,35 +133,24 @@ describe("durable accepted follow-ups", () => {
 
   it("never restores a claim whose dispatch may have started", async () => {
     const bot = queueSteeredMessage("bot", "thread", "possibly executed");
-    const channel = queueChannelMessage("group", "channel", "possibly executed");
     expect(() => drainSteeredMessages(storeFor("bot", "thread"), () => { throw new Error("lost dispatch"); })).toThrow();
-    drainChannelMessages(() => false, () => Promise.reject(new Error("lost channel dispatch")));
     await Promise.resolve();
     journal.closeMessageDb();
     restoreSteeredMessages();
-    restoreChannelMessages();
     const run = vi.fn();
     drainSteeredMessages(storeFor("bot", "thread"), run);
-    drainChannelMessages(() => false, run);
     expect(run).not.toHaveBeenCalled();
-    expect(journal.chatFollowups()).toEqual([
-      expect.objectContaining({ id: bot.id, status: "dispatching" }),
-      expect.objectContaining({ id: channel.id, status: "interrupted" }),
-    ]);
+    expect(journal.chatFollowups()).toEqual([expect.objectContaining({ id: bot.id, status: "dispatching" })]);
   });
 
   it("deleting a thread deletes pending work and cancellation tombstones", () => {
     queueSteeredMessage("bot", "thread", "pending");
-    const cancelled = queueChannelMessage("group", "thread", "cancelled", { sendId: "old-id" });
-    cancelChannelMessage("group", cancelled.id);
+    const cancelled = queueSteeredMessage("bot", "thread", "cancelled", { sendId: "old-id" });
+    cancelSteeredMessage("bot", cancelled.id);
     journal.deleteThread("thread");
     journal.closeMessageDb();
     restoreSteeredMessages();
-    restoreChannelMessages();
     expect(journal.chatFollowups()).toEqual([]);
     expect(queuedSteerSnapshot(() => true)).toEqual({});
-    const run = vi.fn();
-    drainChannelMessages(() => false, run);
-    expect(run).not.toHaveBeenCalled();
   });
 });

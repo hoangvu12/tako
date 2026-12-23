@@ -48,7 +48,7 @@ vi.mock("./MenuMotion", async (importOriginal) => ({
   useMenuMotion: (open: boolean) => ({ shown: open || fixture.helpShown, closing: false, className: "", exitProps: {} }),
 }));
 
-const { CallButton, CallTargetButton } = await import("./CallView");
+const { CallButton } = await import("./CallView");
 const { configureLiveMedia, liveMedia, resetLiveMedia } = await import("@/lib/live-call-media");
 
 const bot: Bot = {
@@ -67,11 +67,10 @@ function findButton(tree: ReactNode): ReactElement<Props> | undefined {
   }
 }
 
-function render(placement: "composer" | "header" = "composer") {
+function render() {
   let tree: ReactNode = null;
   function Capture() {
-    const element = CallButton({ bot, placement }) as ReactElement<Parameters<typeof CallTargetButton>[0]>;
-    tree = CallTargetButton(element.props);
+    tree = CallButton({ bot });
     return tree;
   }
   const html = renderToStaticMarkup(createElement(Capture));
@@ -164,8 +163,7 @@ describe("composer call button", () => {
   it("is a 28px circle filled with the bot's tone, its glyph in the tone's ink, in the Simple composer, the call mode left to the bot panel", () => {
     let tree: ReactNode = null;
     function Capture() {
-      const element = CallButton({ bot, placement: "composer", fill: "#8057c8", ink: "#ffffff" }) as ReactElement<Parameters<typeof CallTargetButton>[0]>;
-      tree = CallTargetButton(element.props);
+      tree = CallButton({ bot, fill: "#8057c8", ink: "#ffffff" });
       return tree;
     }
     const html = renderToStaticMarkup(createElement(Capture));
@@ -178,29 +176,19 @@ describe("composer call button", () => {
     expect(button.props.style).toEqual({ backgroundColor: "#8057c8", color: "#ffffff" });
     expect(html).toContain('data-icon-name="waveform"');
     expect(html).not.toContain('aria-label="Call mode"');
-    expect(renderToStaticMarkup(createElement(() => CallButton({ bot, placement: "composer" })))).toContain('aria-label="Call mode"');
+    expect(renderToStaticMarkup(createElement(() => CallButton({ bot })))).toContain('aria-label="Call mode"');
   });
 
   it("drops the bot's colour for the red hang-up during a call", () => {
     fixture.onCall = "pepper";
     let tree: ReactNode = null;
     function Capture() {
-      const element = CallButton({ bot, placement: "composer", fill: "#8057C8" }) as ReactElement<Parameters<typeof CallTargetButton>[0]>;
-      tree = CallTargetButton(element.props);
+      tree = CallButton({ bot, fill: "#8057C8" });
       return tree;
     }
     renderToStaticMarkup(createElement(Capture));
     const button = findButton(tree)!;
     expect(String(button.props.className)).toContain("bg-danger");
     expect(button.props.style).toBeUndefined();
-  });
-
-  it("leaves the header placement (rooms) as it was", () => {
-    fixture.helpShown = true;
-    fixture.config = { tts: { configured: false } };
-    const { html, button } = render("header");
-    expect(String(button.props.className).split(" ")).toContain("size-9");
-    expect(html).toContain("gi-phone");
-    expect(html).not.toMatch(/role="group" data-call-popover="" aria-label="Call unavailable" class="[^"]*\bbottom-full\b/);
   });
 });

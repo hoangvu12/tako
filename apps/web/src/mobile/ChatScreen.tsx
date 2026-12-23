@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Monitor } from "../icons";
-import { useStore, type Bot, type Group } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { ChatView } from "@/components/ChatView";
-import { GroupView } from "@/components/GroupView";
 import { BotAvatar } from "@/components/Avatar";
-import { GroupAvatar } from "@/components/GroupAvatar";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher } from "@/components/ConversationSwitcher";
 import { t } from "@/lib/i18n";
 import { useOwnerRecord } from "@/lib/owner-record";
-import { FromOwner } from "@/components/FromOwner";
 import { OnBotDevice } from "@/components/OnBotDevice";
 import { BackGlyph, RoundButton } from "./RoundButton";
 import { ConnectionPill, useLiveConnection } from "./connection/ConnectionProblem";
@@ -25,10 +22,8 @@ const PRESS_CLICK_MS = 1000;
 
 /** The shared chat, with floating glass nav in place of its header row: back, the bot's pill (its profile) centred,
  * and the computer. The shared header keeps its height under the nav, so the transcript starts where it always does. */
-export function ChatScreen({ bot, group, members, onBack, onProfile, onComputer, split = false }: {
-  bot?: Bot;
-  group?: Group;
-  members: Bot[];
+export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }: {
+  bot: Bot;
   onBack: () => void;
   onProfile: () => void;
   onComputer: () => void;
@@ -36,10 +31,10 @@ export function ChatScreen({ bot, group, members, onBack, onProfile, onComputer,
   split?: boolean;
 }) {
   const { state } = useStore();
-  useOwnerRecord("bot", group ? undefined : bot);
-  const name = group?.name ?? bot?.name ?? "";
+  useOwnerRecord(bot);
+  const name = bot.name;
   // a bot with a second conversation names the one on screen beside its name, the main chat included
-  const conversations = bot && !group ? botConversations(bot) : [];
+  const conversations = botConversations(bot);
   const crumb = conversations.length > 1 ? conversationLabel(conversations.find((entry) => entry.current) ?? { main: true, title: "" }) : null;
   const [switching, setSwitching] = useState(false);
   const pillAnchor = useRef<HTMLDivElement>(null);
@@ -56,7 +51,7 @@ export function ChatScreen({ bot, group, members, onBack, onProfile, onComputer,
   const pressedAt = useRef(-Infinity);
   // the native glass header draws back, title and computer only, from where these sit on the page
   const glass = usePlatform().glass;
-  const more = Boolean(bot && !group && !glass);
+  const more = !glass;
   const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const chat = chatRef.current;
@@ -67,7 +62,7 @@ export function ChatScreen({ bot, group, members, onBack, onProfile, onComputer,
   }, [glass]);
   return (
     <div ref={chatRef} data-mobile-chat className="relative flex h-full flex-col">
-      {group ? <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner> : bot ? <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice> : null}
+      <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>
       <div aria-hidden className="m-edge-top z-[29] h-[calc(var(--m-safe-top)+16px)]" />
       <nav
         aria-label={t("mobile.chat.nav", { name })}
@@ -114,13 +109,11 @@ export function ChatScreen({ bot, group, members, onBack, onProfile, onComputer,
             onPointerDown={(event) => { if (event.button === 0) { pressedAt.current = performance.now(); onProfile(); } }}
             onClick={() => { if (performance.now() - pressedAt.current > PRESS_CLICK_MS) onProfile(); }}
             data-glass="title"
-            aria-label={group ? t("room.panel.openAria", { name }) : t("mobile.chat.openProfile", { name })}
+            aria-label={t("mobile.chat.openProfile", { name })}
             className="mobile-press m-glass pointer-events-auto flex h-11 min-w-0 max-w-[calc(100vw-136px)] items-center gap-2 rounded-full pl-2.5 pr-4 text-ink"
           >
             <span data-glass-avatar="" className="flex shrink-0">
-              {group
-                ? <GroupAvatar members={members} size={24} />
-                : bot && <BotAvatar bot={bot} size={24} state="idle" animated={false} />}
+              <BotAvatar bot={bot} size={24} state="idle" animated={false} />
             </span>
             <span data-glass-name="" className="min-w-0 truncate text-[17px] font-medium">{crumb ? `${name} \u203a ${crumb}` : name}</span>
           </button>

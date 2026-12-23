@@ -24,7 +24,7 @@ type BotMayDiffer =
   | "cwd" | "browserProfile" | "macControl" | "computer" | "vpsAlias"
   | "resumeCursors" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift"
   | "waitingForTeammates" | "mainThreadId" | "yourAccess"
-  | "defaultBot" | "teamBot" | "teamCopyOf";
+  | "defaultBot";
 type ChatMayDiffer =
   | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "cacheExpiresAt" | "cacheKeepWarm"
   | "busy" | "activity" | "turnStartedAt" | "jobs" | "hostedOn"
@@ -114,7 +114,7 @@ function messagesWithEverything(picture: string, file: string, friend: string): 
     { role: "bot", kind: "options", card: { title: "Water it?", subtitle: "Every morning", options: ["Yes", "No"], requestType: "question", requestId: "ask-1", answered: "Yes", answeredText: "Yes, but not on Sundays" } },
     { role: "user", kind: "text", text: "👍", reaction: "👍", replyToId: "m1", via: "api", relayed: true },
     { role: "bot", kind: "activity", text: "", tool: { name: "read_file", ok: true, input: "{}", output: "tulips", ms: 12, itemId: "item-1", label: "Read a file", summary: "tulips" } },
-    { role: "bot", kind: "activity", tool: { name: "Messaged @Finch", ok: true }, comm: { groupId: "pair-1", withBotId: friend, withName: "Finch", withColor: "blue" } },
+    { role: "bot", kind: "activity", tool: { name: "Messaged @Finch", ok: true } },
     { role: "user", kind: "text", text: "Never mind", requestCancelled: true, steered: true, sender: { name: "Alex", id: "person-2", member: true } },
     { role: "bot", kind: "text", text: "Fine.", from: { botId: friend, name: "Finch", color: "blue" }, webhookPost: true },
   ];

@@ -11,7 +11,7 @@ import type { BoxRequest } from "../bot-box/plan.ts";
 import type { WrappedSpawn } from "../bot-box/box.ts";
 import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host.ts";
 
-export const PERSON_TURN: JobTurn = { owned: true, room: false, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
+export const PERSON_TURN: JobTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
 
 export async function jobsFixture(options: { root?: string; dataDir?: string; wrap?: (request: BoxRequest) => WrappedSpawn | null; secrets?: Record<string, string>; port?: number } = {}) {
   const root = options.root ?? mkdtempSync(join(tmpdir(), "dusk-jobs-host-"));

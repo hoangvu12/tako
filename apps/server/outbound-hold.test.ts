@@ -62,8 +62,6 @@ function setup(bot: HoldBot) {
     outboundRequests,
     outboundCounts,
     holdMs: 1_000,
-    connectorThread: () => ({ group: undefined }),
-    activeGroupTurnForBot: () => null,
     notify: (notification) => notified.push(notification),
   };
   const input = { bot, threadId: "t1", tool: "GMAIL_SEND_EMAIL", calls, opaque: false, fullAccess: false };

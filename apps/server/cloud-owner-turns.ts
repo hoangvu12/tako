@@ -1,5 +1,5 @@
 // Which turns on a dusk bot Cloud home provably act for its owner: a conversation they started from their own admin-scoped
-// device, a room member answering their own line there, or a routine they wrote or started by hand, in a conversation they
+// device, or a routine they wrote or started by hand, in a conversation they
 // opened that has never held anybody else's words, since a resumed session carries everything said in it. Webhooks,
 // guests, work handed in from elsewhere and anything unprovable never do. Only such turns write the bot's memory.
 import { createHash } from "node:crypto";
@@ -17,7 +17,7 @@ export interface CloudOwnerTurn {
   generation: string;
   thread: readonly Line[];
   /** Whoever opened the conversation chose its title, so they must be the owner too. */
-  starters?: readonly (string | undefined)[];
+  starter?: string;
   /** Words someone else chose: a "post" webhook's payload, or a report of a routine the owner did not write. */
   reportsFromOthers?: boolean;
   /** A bot opened the conversation: with work another bot handed in, or with its own words from wherever it was. Those
@@ -47,7 +47,7 @@ export function ownerTurnRefusal(turn: CloudOwnerTurn): CloudOwnerRefusal | null
   }
   if (!owner) return "not-owner";
   // A conversation someone else opened (and named) is theirs, whoever writes in it.
-  if (turn.starters?.some((person) => person !== undefined && !turn.ownerPerson(person))) return "someone-else";
+  if (turn.starter !== undefined && !turn.ownerPerson(turn.starter)) return "someone-else";
   if (turn.botOpened || turn.reportsFromOthers) return "someone-else";
   // No line (sent, queued, steered or handed in) and no card answer by anyone else, ever; a routine's own prompt names nobody.
   const clean = ownerOnlyConversation(turn.thread, turn.ownerPerson, turn.cardAnswerer,
@@ -75,7 +75,7 @@ export function answeredByPerson(card: Card | undefined): boolean {
 }
 
 type RoutineShape = {
-  prompt?: string; target?: unknown; botId?: string; groupId?: string; attachments?: { id: string; path: string }[];
+  prompt?: string; target?: unknown; botId?: string; attachments?: { id: string; path: string }[];
   schedule?: unknown; runOn?: string;
 };
 
@@ -83,7 +83,7 @@ type RoutineShape = {
 export function routineFingerprint(routine: RoutineShape): string {
   const attachments = (routine.attachments ?? []).map(attachment => [attachment.id, attachment.path]);
   return createHash("sha256").update(JSON.stringify([
-    routine.prompt ?? "", routine.target ?? null, routine.botId ?? "", routine.groupId ?? null, attachments,
+    routine.prompt ?? "", routine.target ?? null, routine.botId ?? "", null, attachments,
     routine.schedule ?? null, routine.runOn ?? null,
   ])).digest("hex");
 }

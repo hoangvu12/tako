@@ -4,8 +4,8 @@
 // of the agents server that server is started unbridged, whatever the turn
 // decided when it built the integration. These are the mounts, each given an
 // integration that WAS asked to bridge: the case of a selection saved between
-// a turn's bridge decision and its dispatch (a room turn reads the selection
-// last), which nothing but the mount can catch.
+// a turn's bridge decision and its dispatch, which nothing but the mount can
+// catch.
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -177,7 +177,7 @@ describe("the gate and the proxy as processes", () => {
     await withServer(gateServer({ name: "agents", server: BRIDGED, threadId: "thread-gated", budget: 0, toolScope: DENY_VM })!, async (ask) => {
       const names = namesOf(await ask("tools/list"));
       for (const absent of ["find_tool", "use_tool", "vm_exec"]) expect(names, absent).not.toContain(absent);
-      expect(names).toEqual(expect.arrayContaining(["coordinate_bots", "trigger", "trigger_info", "post_to_room"]));
+      expect(names).toEqual(expect.arrayContaining(["coordinate_bots", "trigger", "trigger_info", "confirm_purchase"]));
       expect(names.length).toBeGreaterThan(20);
       expect((await call(ask, "vm_exec", { command: "true" })).error).toEqual(EXCLUDED);
       // through use_tool the gate refuses it by the tool it names, and for any

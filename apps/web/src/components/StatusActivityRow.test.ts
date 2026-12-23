@@ -27,7 +27,7 @@ const engine = { instanceId: "opencodeGo", displayName: "OpenCode", driverKind: 
 let host: HTMLDivElement;
 let root: Root;
 function render(message: Message, options: { busy?: boolean; dispatch?: (action: unknown) => void } = {}) {
-  const value = { state: { bots: [bot(options.busy ?? true)], instances: [engine], groups: [] }, dispatch: options.dispatch ?? (() => {}) } as never;
+  const value = { state: { bots: [bot(options.busy ?? true)], instances: [engine] }, dispatch: options.dispatch ?? (() => {}) } as never;
   act(() => root.render(createElement(StoreContext.Provider, { value }, createElement(StatusActivityRow, { message }))));
 }
 const button = (label: string) => Array.from(host.querySelectorAll("button")).find((candidate) => candidate.textContent === label);

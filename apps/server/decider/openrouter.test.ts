@@ -7,8 +7,8 @@ import { OPENROUTER_DEFAULT_MODEL, openrouterEndpoint, openrouterRequestBody } f
 const KEY = "sk-or-v1-unit-secret-key-0123456789abcdef";
 const CHAT_MODEL = "openai/gpt-4.1-nano";
 // A chat model, so most of this file exercises chat completions; the default model is a decisions one.
-const ON: AppConfig = { decider: { enabled: true, provider: "openrouter", openrouterKey: KEY, openrouterModel: CHAT_MODEL, openrouterApi: "chat", jobs: { roomRouting: true } } };
-const NO_MODEL: AppConfig = { decider: { enabled: true, provider: "openrouter", openrouterKey: KEY, jobs: { roomRouting: true } } };
+const ON: AppConfig = { decider: { enabled: true, provider: "openrouter", openrouterKey: KEY, openrouterModel: CHAT_MODEL, openrouterApi: "chat", jobs: { inboxTriage: true } } };
+const NO_MODEL: AppConfig = { decider: { enabled: true, provider: "openrouter", openrouterKey: KEY, jobs: { inboxTriage: true } } };
 const OPTIONS = { maya: "Maya, Product Designer bot.", theo: "Theo, Frontend Engineer bot." };
 const QUESTION = { instructions: "Which bot should answer `new_message`?", options: OPTIONS };
 const STATE = { new_message: { from: "Milind", text: "PRIVATE-MESSAGE-TEXT the navbar overlaps on Safari" } };
@@ -36,7 +36,7 @@ describe("the OpenRouter request on the wire", () => {
   it("POSTs strict JSON-schema chat completions with the key, the model and no reasoning", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(completion(choiceAnswers("theo", { theo: 0.97, maya: 0.03 })));
     const result = await decider({ decider: { ...ON.decider, openrouterModel: "meta-llama/llama-3.3-70b-instruct" } }, fetchImpl)
-      .choose("roomRouting", STATE, QUESTION);
+      .choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: true, provider: "openrouter", inputTokens: 431, model: "openai/gpt-4.1-nano-2025-04-14" });
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
@@ -70,7 +70,7 @@ describe("the OpenRouter request on the wire", () => {
       id: "gen-dec-1", model: "typesafe/jev-1.13-20260917", provider: "TypeSafe", usage: { input_tokens: 476, output_tokens: 70 },
     }), { status: 200 }));
     const config: AppConfig = { decider: { ...ON.decider, openrouterModel: "typesafe/jev-1.13", openrouterApi: "decisions" } };
-    const result = await decider(config, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(config, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: true, provider: "openrouter", inputTokens: 476, model: "typesafe/jev-1.13-20260917" });
     if (result.ok) expect(result.answers).toMatchObject({ choice: "theo", pTop: 0.84 });
     const [url, init] = fetchImpl.mock.calls[0]!;
@@ -85,18 +85,18 @@ describe("the OpenRouter request on the wire", () => {
 
   it("a saved model's own API wins over a stale one, and a malformed Decisions answer → malformed", async () => {
     const chat = vi.fn<typeof fetch>().mockResolvedValue(completion(choiceAnswers("theo", { theo: 0.97, maya: 0.03 })));
-    await decider({ decider: { ...ON.decider, openrouterApi: undefined } }, chat).choose("roomRouting", STATE, QUESTION);
+    await decider({ decider: { ...ON.decider, openrouterApi: undefined } }, chat).choose("inboxTriage", STATE, QUESTION);
     expect(String(chat.mock.calls[0]![0])).toBe("https://openrouter.ai/api/v1/chat/completions");
     const bad = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ answers: { answer: { type: "choice", choice: "ghost", probabilities: {} } } }), { status: 200 }));
     const config: AppConfig = { decider: { ...ON.decider, openrouterModel: "typesafe/jev-1.13", openrouterApi: "decisions" } };
-    expect(await decider(config, bad).choose("roomRouting", STATE, QUESTION)).toMatchObject({ ok: false, reason: "malformed" });
+    expect(await decider(config, bad).choose("inboxTriage", STATE, QUESTION)).toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("asks the default model, through the Decisions API, when none is saved", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({
       answers: { answer: { type: "choice", choice: "theo", probabilities: { maya: 0.1, theo: 0.9 } } }, model: OPENROUTER_DEFAULT_MODEL, usage: { input_tokens: 9, output_tokens: 1 },
     }), { status: 200 }));
-    await expect(decider(NO_MODEL, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: true });
+    await expect(decider(NO_MODEL, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: true });
     expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://openrouter.ai/api/alpha/decisions");
     expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)).model).toBe("typesafe/jev-1.13");
     expect(OPENROUTER_DEFAULT_MODEL).toBe("typesafe/jev-1.13");
@@ -129,8 +129,8 @@ describe("the OpenRouter request on the wire", () => {
       .mockResolvedValueOnce(completion({ answers: { answer: { noul: 0.81 } } }))
       .mockResolvedValueOnce(completion({ answers: { answer: { score: 1.2, probabilities: { 0: 0.1, 1: 0.6, 2: 0.3 } } } }));
     const d = decider(ON, fetchImpl);
-    await expect(d.yesNo("roomRouting", STATE, "Is this about the navbar?")).resolves.toMatchObject({ ok: true, answers: { type: "yesno", p: 0.81 } });
-    await expect(d.score("roomRouting", STATE, { instructions: "How hard?", levels: ["easy", "medium", "hard"] }))
+    await expect(d.yesNo("inboxTriage", STATE, "Is this about the navbar?")).resolves.toMatchObject({ ok: true, answers: { type: "yesno", p: 0.81 } });
+    await expect(d.score("inboxTriage", STATE, { instructions: "How hard?", levels: ["easy", "medium", "hard"] }))
       .resolves.toMatchObject({ ok: true, answers: { type: "score", score: 1.2, level: 1 } });
   });
 
@@ -142,7 +142,7 @@ describe("the OpenRouter request on the wire", () => {
     expect(openrouterEndpoint("https://user:pw@gateway.example.com")).toBeNull();
     const fetchImpl = vi.fn<typeof fetch>();
     const remote = { decider: { ...ON.decider, openrouterBaseUrl: "http://gateway.example.com" } };
-    await expect(decider(remote, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "misconfigured" });
+    await expect(decider(remote, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "misconfigured" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });
@@ -159,7 +159,7 @@ describe("OpenRouter answers are validated like Jev's", () => {
     ["content that is not JSON", "Sure! The answer is theo."],
   ])("%s → malformed", async (_name, content) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(completion(content));
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it.each([
@@ -169,12 +169,12 @@ describe("OpenRouter answers are validated like Jev's", () => {
     ["content that is not text", { choices: [{ message: { content: { answers: {} } } }] }],
   ])("%s → malformed", async (_name, body) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("a body that is not JSON → malformed", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("<html>gateway</html>", { status: 200 }));
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("never takes tokens or a model name from the model's own JSON", async () => {
@@ -182,7 +182,7 @@ describe("OpenRouter answers are validated like Jev's", () => {
       { ...choiceAnswers("theo", { theo: 0.9, maya: 0.1 }), model: "attacker", usage: { input_tokens: 1 } },
       { model: undefined, usage: undefined },
     ));
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result.ok).toBe(true);
     expect(result).not.toHaveProperty("model");
     expect(result).not.toHaveProperty("inputTokens");
@@ -201,21 +201,21 @@ describe("OpenRouter failures come back as reasons", () => {
   ])("HTTP %i → %s", async (status, reason) => {
     // an error body that echoes the key must never surface anywhere
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(`bad key ${KEY}`, { status }));
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: false, provider: "openrouter", reason, status });
     expect(JSON.stringify(result)).not.toContain(KEY);
   });
 
   it("a network failure → unreachable, and a slow answer → timeout within the budget", async () => {
     const dead = vi.fn<typeof fetch>().mockRejectedValue(new TypeError(`fetch failed for ${KEY}`));
-    const unreachable = await decider(ON, dead).choose("roomRouting", STATE, QUESTION);
+    const unreachable = await decider(ON, dead).choose("inboxTriage", STATE, QUESTION);
     expect(unreachable).toMatchObject({ ok: false, reason: "unreachable" });
     expect(JSON.stringify(unreachable)).not.toContain(KEY);
 
     const stalled = { ok: true, status: 200, json: () => new Promise(() => undefined), body: null } as unknown as Response;
     const slow = vi.fn<typeof fetch>().mockResolvedValue(stalled);
     const started = Date.now();
-    await expect(decider(ON, slow).choose("roomRouting", STATE, QUESTION, { timeoutMs: 80 })).resolves.toMatchObject({ ok: false, reason: "timeout" });
+    await expect(decider(ON, slow).choose("inboxTriage", STATE, QUESTION, { timeoutMs: 80 })).resolves.toMatchObject({ ok: false, reason: "timeout" });
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 });

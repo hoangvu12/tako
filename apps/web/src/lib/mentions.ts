@@ -1,4 +1,3 @@
-import { t } from "./i18n";
 import { MAUS_COLORS, type MausColor } from "./mascot";
 import type { BotAvatarProps } from "@/components/Avatar";
 import { isMentionBoundary, isMentionNameContinuation } from "../../../../packages/shared/mention-boundary";
@@ -31,29 +30,7 @@ export function mentionChoicesForQuery<T extends { name: string }>(pool: readonl
   return pool.filter((choice) => !normalized || choice.name.toLowerCase().includes(normalized));
 }
 
-export type MentionRowDetail =
-  | { kind: "bot"; title: string }
-  | { kind: "everyone"; count: number }
-  | { kind: "all"; count: number };
-
-export function mentionRowDescription(detail: MentionRowDetail): string {
-  switch (detail.kind) {
-    case "bot":
-      return detail.title.trim();
-    case "everyone":
-      return detail.count === 1
-        ? t("composer.mention.everyoneOne")
-        : t("composer.mention.everyoneMany", { count: detail.count });
-    case "all":
-      return detail.count === 1 ? t("composer.mention.allOne") : t("composer.mention.allMany", { count: detail.count });
-    default: {
-      const unreachable: never = detail;
-      return unreachable;
-    }
-  }
-}
-
-export function mentionRanges(text: string, peers: readonly MentionPeer[], everyone = false, person?: MentionPerson): MentionRange[] {
+export function mentionRanges(text: string, peers: readonly MentionPeer[], person?: MentionPerson): MentionRange[] {
   // The longest name wins; a teammate wins a tie with a bot of the same name, as the server reads it.
   const candidates = peers.filter((p) => !p.hidden && p.name.trim())
     .sort((a, b) => b.name.length - a.name.length || Number(Boolean(b.person)) - Number(Boolean(a.person)));
@@ -66,19 +43,17 @@ export function mentionRanges(text: string, peers: readonly MentionPeer[], every
     const rest = text.slice(at + 1);
     const peer = candidates.find(({ name }) => rest.slice(0, name.length).toLowerCase() === name.toLowerCase()
       && !isMentionNameContinuation(rest.slice(name.length)));
-    const all = everyone && rest.slice(0, 8).toLowerCase() === "everyone"
-      && !isMentionNameContinuation(rest.slice(8));
-    const you = !all && personNames.length ? personTagAt(rest, personNames, botNames) : undefined;
+    const you = personNames.length ? personTagAt(rest, personNames, botNames) : undefined;
     if (you !== undefined) {
       ranges.push({ start: at, end: at + you + 1, you: true });
       at += you;
       continue;
     }
-    const length = all ? 8 : peer?.name.length;
+    const length = peer?.name.length;
     if (length === undefined) continue;
     // Only palette names reach the data-bot-color attribute.
-    const bot = !all && peer && !peer.person && isMentionBot(peer) ? peer : undefined;
-    ranges.push({ start: at, end: at + length + 1, ...(bot ? { bot } : {}), ...(!all && peer?.person ? { person: true as const } : {}) });
+    const bot = peer && !peer.person && isMentionBot(peer) ? peer : undefined;
+    ranges.push({ start: at, end: at + length + 1, ...(bot ? { bot } : {}), ...(peer?.person ? { person: true as const } : {}) });
     at += length;
   }
   return ranges;
@@ -100,14 +75,14 @@ type MarkdownNode = {
   data?: { hName: string; hProperties: { className: string; dataBotColor?: string; dataMentionBot?: string } };
 };
 
-export function remarkMentions({ peers, everyone = false, person }: { peers: readonly MentionPeer[]; everyone?: boolean; person?: MentionPerson }) {
+export function remarkMentions({ peers, person }: { peers: readonly MentionPeer[]; person?: MentionPerson }) {
   return (tree: MarkdownNode) => {
     const visit = (node: MarkdownNode) => {
       if (!node.children || ["link", "linkReference", "code", "inlineCode"].includes(node.type)) return;
       node.children = node.children.flatMap((child) => {
         if (child.type !== "text" || !child.value) { visit(child); return [child]; }
         const text = child.value;
-        const ranges = mentionRanges(text, peers, everyone, person);
+        const ranges = mentionRanges(text, peers, person);
         if (!ranges.length) return [child];
         const result: MarkdownNode[] = [];
         let end = 0;

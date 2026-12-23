@@ -31,28 +31,21 @@ async function loadThroughMessage(
 
 export async function landOnSearchHit(
   hit: SearchHit,
-  state: Pick<AppState, "bots" | "groups" | "transcriptGeneration">,
+  state: Pick<AppState, "bots" | "transcriptGeneration">,
   dispatch: React.Dispatch<Action>,
   threadsShown = false,
 ): Promise<void> {
-  const ownerId = hit.botId ?? hit.groupId;
-  const bot = hit.botId ? state.bots.find((candidate) => candidate.id === hit.botId) : undefined;
-  const group = hit.groupId ? state.groups.find((candidate) => candidate.id === hit.groupId) : undefined;
-  if (!ownerId || (!bot && !group)) throw new Error("That conversation is no longer available.");
+  const bot = state.bots.find((candidate) => candidate.id === hit.botId);
+  if (!bot) throw new Error("That conversation is no longer available.");
 
-  const switchAlone = bot && bot.threadId !== hit.threadId && !threadsShown ? bot : undefined;
-  if (!switchAlone) dispatch({ type: "select", id: ownerId });
-  if (bot && bot.threadId !== hit.threadId && !switchAlone) {
+  const switchAlone = bot.threadId !== hit.threadId && !threadsShown ? bot : undefined;
+  if (!switchAlone) dispatch({ type: "select", id: bot.id });
+  if (bot.threadId !== hit.threadId && !switchAlone) {
     const result = await api(`/api/bots/${bot.id}/tasks/${hit.threadId}`, { method: "POST" });
     if (result?.bot) dispatch({ type: "taskSwitched", bot: result.bot });
   }
-  if (group && group.threadId !== hit.threadId) {
-    const result = await api(`/api/groups/${group.id}/tasks/${hit.threadId}`, { method: "POST" });
-    if (result?.group) dispatch({ type: "groupPatched", group: result.group });
-  }
-  const open = bot?.threadId === hit.threadId ? bot : group?.threadId === hit.threadId ? group : undefined;
-  if (open) await loadThroughMessage(open, hit.messageId, state.transcriptGeneration[hit.threadId] ?? 0, dispatch);
-  if (bot && !hit.onActivePath) {
+  if (bot.threadId === hit.threadId) await loadThroughMessage(bot, hit.messageId, state.transcriptGeneration[hit.threadId] ?? 0, dispatch);
+  if (!hit.onActivePath) {
     const branch = await api(`/api/bots/${bot.id}/active-branch`, {
       method: "POST",
       body: JSON.stringify({ messageId: hit.messageId, threadId: hit.threadId }),
@@ -146,7 +139,7 @@ export function useFocusMessage(threadId: string, ready: boolean) {
       dispatch({ type: "focusMessageConsumed", nonce: focus.nonce });
       flashTimer = setTimeout(() => target?.classList.remove(...FLASH_CLASSES), 1800);
     };
-    const owner = [...state.bots, ...state.groups].find((candidate) => candidate.threadId === threadId);
+    const owner = state.bots.find((candidate) => candidate.threadId === threadId);
     if (owner?.hasMore && !owner.messages.some((message) => message.id === focus.messageId)) {
       void loadThroughMessage(owner, focus.messageId, state.transcriptGeneration[threadId] ?? 0, dispatch).catch(() => undefined).then(attempt);
     } else attempt();

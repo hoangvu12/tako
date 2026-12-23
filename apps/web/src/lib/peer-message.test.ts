@@ -112,17 +112,10 @@ describe("threadMail", () => {
     expect(threadMail({ role: "user", peerAsk, text: "From your child thread #Docs on Mac on Desk [thread id: c-1]:\n\nHalfway." })).toMatchObject({ kind: "message", from: "#Docs", body: "Halfway." });
   });
 
-  it("folds a relayed line only in a room and only when no person sent it", () => {
-    expect(threadMail({ role: "user", relayed: true, text: pasted }, { room: true })).toMatchObject({ kind: "result", title: "README check" });
-    expect(threadMail({ role: "user", relayed: true, sender: { name: "Alex", member: true }, text: pasted }, { room: true })).toBeNull();
-    expect(threadMail({ role: "user", relayed: true, text: pasted })).toBeNull();
-  });
-
   it("never folds a row that carries a person's words, whatever it says", () => {
     expect(threadMail({ role: "user", peerAsk, relay: { kind: "reply", email: "other@example.org", name: "Other" }, text: pasted })).toBeNull();
     expect(threadMail({ role: "user", peerAsk, sender: { name: "Alex", member: true }, text: pasted })).toBeNull();
     expect(threadMail({ role: "user", peerAsk, via: "api", text: pasted })).toBeNull();
-    expect(threadMail({ role: "user", relayed: true, via: "api", text: pasted }, { room: true })).toBeNull();
   });
 
   it("leaves the person's own lines, bot lines, unframed first lines and teammates' asks alone", () => {

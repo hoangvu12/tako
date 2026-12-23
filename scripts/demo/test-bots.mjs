@@ -26,7 +26,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/.test(base)) {
 }
 
 const readJson = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; } };
-const empty = () => ({ bots: [], rooms: [], routines: [], webhooks: [], sections: [] });
+const empty = () => ({ bots: [], routines: [], webhooks: [], sections: [] });
 
 async function target() {
   const health = await call(base, "GET", "/api/health").catch(() => null);
@@ -47,7 +47,7 @@ function merge(manifest, created) {
 async function seed(manifestFile) {
   console.log(`Adding test bots to ${base}`);
   const { created, skipped, credentials } = await seedBots(base, Date.now(), (line) => console.log(line));
-  const made = created.bots.length + created.rooms.length + created.routines.length + created.webhooks.length;
+  const made = created.bots.length + created.routines.length + created.webhooks.length;
   if (made) {
     const manifest = merge({ ...empty(), ...readJson(manifestFile), url: base }, created);
     mkdirSync(MANIFESTS, { recursive: true, mode: 0o700 });
@@ -58,7 +58,7 @@ async function seed(manifestFile) {
     writeFileSync(hooksFile, `${JSON.stringify({ ...readJson(hooksFile), ...credentials }, null, 2)}\n`, { mode: 0o600 });
   }
   if (skipped.length) console.log(`  already there, left as they are: ${skipped.join(", ")}`);
-  console.log(made ? `Done. Remove them with: pnpm test-bots --remove\n  manifest: ${manifestFile}` : "Nothing to add: every test bot, room, routine and webhook is already there.");
+  console.log(made ? `Done. Remove them with: pnpm test-bots --remove\n  manifest: ${manifestFile}` : "Nothing to add: every test bot, routine and webhook is already there.");
 }
 
 async function removeAll(manifestFile) {
@@ -87,7 +87,6 @@ async function removeAll(manifestFile) {
   const has = (items) => (id) => items.some((item) => item.id === id);
   await drop("webhooks", has(webhookList.webhooks), (id) => `/api/webhooks/${id}`, "webhook");
   await drop("routines", has(routineList.routines), (id) => `/api/routines/${id}`, "routine");
-  await drop("rooms", has(roster.groups ?? []), (id) => `/api/groups/${id}`, "room");
   for (const entry of manifest.bots) {
     const bot = roster.bots.find((candidate) => candidate.id === entry.id);
     if (bot && (bot.section ?? "").trim() !== SECTION) {
@@ -98,7 +97,7 @@ async function removeAll(manifestFile) {
   await drop("bots", (id) => roster.bots.some((bot) => bot.id === id && (bot.section ?? "").trim() === SECTION), (id) => `/api/bots/${id}`, "bot");
   if (manifest.sections.includes(SECTION)) {
     const after = await call(base, "GET", "/api/bots?messages=0");
-    const stillUsed = after.bots.some((bot) => bot.section === SECTION) || (after.groups ?? []).some((group) => group.section === SECTION);
+    const stillUsed = after.bots.some((bot) => bot.section === SECTION);
     if ((after.sections ?? []).includes(SECTION) && !stillUsed) {
       await call(base, "DELETE", `/api/sidebar-sections?section=${encodeURIComponent(SECTION)}`);
       removed.push(`section ${SECTION}`);
@@ -110,13 +109,13 @@ async function removeAll(manifestFile) {
   else rmSync(manifestFile, { force: true });
 }
 
-/** A workspace gets the test bots by itself only while it is new: nothing but its starting bot and no rooms. The marker
+/** A workspace gets the test bots by itself only while it is new: nothing but its starting bot. The marker
  * is written either way, so a person who removes them, or already had bots, is never seeded behind their back. */
 async function seedIfNew(manifestFile) {
   const marker = manifestFile.replace(/manifest-/, "first-run-");
   if (existsSync(marker) || existsSync(manifestFile)) return;
   const roster = await call(base, "GET", "/api/bots?messages=0");
-  const fresh = (roster.bots ?? []).length <= 1 && !(roster.groups ?? []).length;
+  const fresh = (roster.bots ?? []).length <= 1;
   mkdirSync(MANIFESTS, { recursive: true, mode: 0o700 });
   writeFileSync(marker, `${new Date().toISOString()}\n`, { mode: 0o600 });
   if (fresh) await seed(manifestFile);

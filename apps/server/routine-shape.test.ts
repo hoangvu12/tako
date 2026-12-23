@@ -36,13 +36,13 @@ describe("shaping a new routine", () => {
     expect(shapeNewRoutine(allDay, morning)).toEqual(allDay);
   });
 
-  it("leaves rarer intervals, price probes, room goals and unknown waking hours alone", () => {
+  it("leaves rarer intervals, price probes, goals and unknown waking hours alone", () => {
     const rare = frequent("Check the shared inbox", { schedule: { type: "interval", everyMinutes: 480, anchorAt: 0 } });
     expect(shapeNewRoutine(rare, morning)).toEqual(rare);
     const price = frequent("Watch this jacket", { probe: { kind: "price", url: "https://shop.example/j" } });
     expect(shapeNewRoutine(price, morning)).toEqual(price);
-    const room = frequent("Standup notes", { target: "room-goal" });
-    expect(shapeNewRoutine(room, morning)).toEqual(room);
+    const goal = frequent("Standup notes", { target: "room-goal" });
+    expect(shapeNewRoutine(goal, morning)).toEqual(goal);
     expect(shapeNewRoutine(frequent("Check the shared inbox"), null)).toEqual(frequent("Check the shared inbox"));
   });
 

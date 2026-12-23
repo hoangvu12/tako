@@ -9,7 +9,6 @@ export interface WorkspaceBackupSummary {
   directories: number;
   bytes: number;
   bots: number;
-  groups: number;
   threads: number;
   messages: number;
   exclusions: string[];

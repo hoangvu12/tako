@@ -28,7 +28,7 @@ node --experimental-strip-types scripts/mobile-two-client-e2e.ts
 
 It starts its own fixture and two dev servers on free ports. The phone page reaches the fixture as a same-origin client,
 so the bearer and companion routes stay with `apps/companion/test/mobile.test.ts` and the tests beside
-`apps/web/src/mobile/transport`. Permission asks, group chats, attachments, a workspace restart and push are not driven here.
+`apps/web/src/mobile/transport`. Permission asks, attachments, a workspace restart and push are not driven here.
 
 ## A notification seen on one device
 

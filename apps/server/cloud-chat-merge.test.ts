@@ -15,8 +15,8 @@ const chain = (...rows: Array<[string, number, ("user" | "bot")?]>): Message[] =
 const thread = (rows: Message[], leaf = rows.at(-1)?.id ?? null): ThreadRows => ({ rows, leaf });
 const order = (rows: Message[], leaf: string | null) => activePath(rows, leaf).map((row) => row.id);
 const task = (threadId: string, extra: Partial<TaskRecord> = {}): TaskRecord => ({ threadId, title: threadId, createdAt: 1, resumeCursors: {}, ...extra });
-function side(bots: ChatsSide["bots"], groups: ChatsSide["groups"], threads: Record<string, Message[]>, leaves: Record<string, string> = {}): ChatsSide {
-  return { bots, groups, thread: (id) => thread(threads[id] ?? [], leaves[id] ?? threads[id]?.at(-1)?.id ?? null) };
+function side(bots: ChatsSide["bots"], threads: Record<string, Message[]>, leaves: Record<string, string> = {}): ChatsSide {
+  return { bots, thread: (id) => thread(threads[id] ?? [], leaves[id] ?? threads[id]?.at(-1)?.id ?? null) };
 }
 /** What the Cloud holds after a plan's rows land, as the store would read it back. */
 function landed(before: Message[], merge: ReturnType<typeof mergeThread>): Message[] {
@@ -77,38 +77,35 @@ describe("one conversation both have", () => {
   });
 });
 
-describe("planning across bots and rooms", () => {
+describe("planning across bots", () => {
   const bots = [{ id: "ava", threadId: "main", tasks: [task("main")], projects: [{ id: "p1", name: "One" }] }];
   const cloudSide = (threads: Record<string, Message[]>, extraTasks: TaskRecord[] = []) =>
-    side([{ ...bots[0]!, tasks: [task("main"), ...extraTasks] }], [{ id: "room", threadId: "r1", tasks: [{ threadId: "r1", title: "Room", createdAt: 1 }] }], threads);
+    side([{ ...bots[0]!, tasks: [task("main"), ...extraTasks] }], threads);
 
-  it("adds a conversation My Cloud never had with only what a conversation is, and skips chats of bots and rooms it lacks", () => {
+  it("adds a conversation My Cloud never had with only what a conversation is, and skips chats of bots it lacks", () => {
     const carried = task("new", { title: "Plan", createdAt: 100, projectId: "p1", approvalMode: "full", autoApprove: true, alwaysAllow: ["Bash"], cwd: "/Users/me/work",
       modelSelection: { instanceId: "local-llm", model: "m" }, resumeCursors: { claude: "session" }, lastInstanceId: "claude", unread: true, pinned: true,
       surface: { kind: "this-computer" } as never, handedMessages: {}, appliedCompactionId: "x" });
     const desktop = side(
       [{ ...bots[0]!, tasks: [task("main"), carried, task("in-gone-project", { createdAt: 100, projectId: "gone" })] }, { id: "only-here", threadId: "solo", tasks: [task("solo")] }],
-      [{ id: "room", threadId: "r1", tasks: [{ threadId: "r1", title: "Room", createdAt: 1 }, { threadId: "r2", title: "Second", createdAt: 100 }] },
-        { id: "room-here", threadId: "r9", tasks: [{ threadId: "r9", title: "Here", createdAt: 1 }] }, { id: "dm-here", threadId: "dm", dm: true }],
-      { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), "in-gone-project": chain(["g1", 100]), solo: chain(["s1", 5]), r2: chain(["q1", 100]),
-        r9: chain(["h1", 5]), dm: chain(["dm1", 5]), r1: chain(["x1", 1]) });
-    const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1]), r1: chain(["x1", 1]) }));
-    expect(plan).toMatchObject({ conversations: 3, messages: 4, intoExisting: 0, skippedBots: 1, skippedRooms: 1, deleted: 0 });
+      { main: chain(["m1", 1]), new: chain(["n1", 100], ["n2", 101]), "in-gone-project": chain(["g1", 100]), solo: chain(["s1", 5]),
+        r9: chain(["h1", 5]), dm: chain(["dm1", 5]) });
+    const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1]) }));
+    expect(plan).toMatchObject({ conversations: 2, messages: 3, intoExisting: 0, skippedBots: 1, deleted: 0 });
     const added = plan.threads.find((entry) => entry.threadId === "new")!;
     expect(added.task).toEqual({ threadId: "new", title: "Plan", createdAt: 100, projectId: "p1", pinned: true, updatedAt: 101, lastThreadOrderAt: 101, resumeCursors: {}, unread: false });
     expect(plan.threads.find((entry) => entry.threadId === "in-gone-project")!.task).not.toHaveProperty("projectId");
-    expect(plan.threads.find((entry) => entry.threadId === "r2")).toMatchObject({ owner: { kind: "group", id: "room" }, task: { threadId: "r2", title: "Second", updatedAt: 100 } });
-    expect(plan.threads.map((entry) => entry.threadId).sort()).toEqual(["in-gone-project", "new", "r2"]);
+    expect(plan.threads.map((entry) => entry.threadId).sort()).toEqual(["in-gone-project", "new"]);
   });
 
   it("leaves out a conversation My Cloud deleted: it has a message from before the two were last in step", () => {
-    const desktop = side([{ ...bots[0]!, tasks: [task("main"), task("deleted-there", { createdAt: 1 }), task("since", { createdAt: 50 })] }], [],
+    const desktop = side([{ ...bots[0]!, tasks: [task("main"), task("deleted-there", { createdAt: 1 }), task("since", { createdAt: 50 })] }],
       { main: chain(["m1", 1], ["m2", 40]), "deleted-there": chain(["old", 3], ["later", 60]), since: chain(["s1", 50]) });
     const plan = planChatMerge(desktop, cloudSide({ main: chain(["m1", 1], ["m2", 40]) }));
     expect(plan).toMatchObject({ conversations: 1, deleted: 1 });
     expect(plan.threads.map((entry) => entry.threadId)).toEqual(["since"]);
     // The newest conversation at the copy, deleted there: only the copy's own time says it was there.
-    const newest = side([{ ...bots[0]!, tasks: [task("main"), task("last-before-copy", { createdAt: 45 }), task("after-copy", { createdAt: 70 })] }], [],
+    const newest = side([{ ...bots[0]!, tasks: [task("main"), task("last-before-copy", { createdAt: 45 }), task("after-copy", { createdAt: 70 })] }],
       { main: chain(["m1", 1], ["m2", 40]), "last-before-copy": chain(["l1", 45]), "after-copy": chain(["a1", 70]) });
     expect(planChatMerge(newest, cloudSide({ main: chain(["m1", 1], ["m2", 40]) })).deleted).toBe(0);
     const known = planChatMerge(newest, cloudSide({ main: chain(["m1", 1], ["m2", 40]) }), 60);
@@ -117,9 +114,9 @@ describe("planning across bots and rooms", () => {
   });
 
   it("never adds a conversation My Cloud files under another bot, or over rows it already has", () => {
-    const desktop = side([{ ...bots[0]!, tasks: [task("main"), task("elsewhere", { createdAt: 50 }), task("orphan", { createdAt: 50 })] }], [],
+    const desktop = side([{ ...bots[0]!, tasks: [task("main"), task("elsewhere", { createdAt: 50 }), task("orphan", { createdAt: 50 })] }],
       { main: chain(["m1", 1]), elsewhere: chain(["e1", 50]), orphan: chain(["o1", 50]) });
-    const cloud = side([{ ...bots[0]!, tasks: [task("main")] }, { id: "ben", threadId: "ben-main", tasks: [task("ben-main"), task("elsewhere")] }], [],
+    const cloud = side([{ ...bots[0]!, tasks: [task("main")] }, { id: "ben", threadId: "ben-main", tasks: [task("ben-main"), task("elsewhere")] }],
       { main: chain(["m1", 1]), elsewhere: chain(["theirs", 5]), orphan: chain(["stray", 5]) });
     expect(planChatMerge(desktop, cloud)).toMatchObject({ threads: [], conversations: 0, messages: 0 });
   });
@@ -127,10 +124,9 @@ describe("planning across bots and rooms", () => {
 
 describe("applied to a live store", () => {
   /** This computer's copy as a backup stages it: rosters, its message database and its uploads. */
-  function staged(bots: unknown[], groups: unknown[], threads: Record<string, Message[]>, files: Record<string, string> = {}) {
+  function staged(bots: unknown[], threads: Record<string, Message[]>, files: Record<string, string> = {}) {
     const data = mkdtempSync(join(tmpdir(), "dusk-staged-chats-"));
     writeFileSync(join(data, "bots.json"), JSON.stringify(bots));
-    writeFileSync(join(data, "groups.json"), JSON.stringify(groups));
     const db = new DatabaseSync(join(data, "messages.db"));
     db.exec("CREATE TABLE messages (thread_id TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, role TEXT NOT NULL, kind TEXT NOT NULL, text TEXT, json TEXT NOT NULL, PRIMARY KEY (thread_id, id)); CREATE TABLE thread_state (thread_id TEXT PRIMARY KEY, active_leaf_id TEXT);");
     const insert = db.prepare("INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?)");
@@ -151,14 +147,14 @@ describe("applied to a live store", () => {
     const source = "/Users/someone/.duskbot", image = "0f1e2d3c-4b5a-4968-8776-655443322110.png";
     const desktopBot = { ...JSON.parse(JSON.stringify(store.bot(bot.id))), description: "Desktop's words", approvalMode: "full",
       tasks: [...store.bot(bot.id)!.tasks!.map((entry) => ({ ...entry })), { threadId: "desk-new", title: "From the desk", createdAt: 3000, resumeCursors: { claude: "s" } }] };
-    const data = staged([desktopBot], [], {
+    const data = staged([desktopBot], {
       [bot.threadId]: [{ ...first }, line("d1", 4000, first.id), line("d2", 4001, "d1", "bot")],
       "desk-new": [line("n1", 3000, null, "user", { text: `Look\n\n<attached-image path="${source}/attachments/${image}" name="a.png" />` }),
         line("n2", 3001, "n1", "bot", { attachments: [{ kind: "image", path: `${source}/attachments/${image}`, mime: "image/png" }] })],
     }, { [image]: "picture bytes" });
 
     const result = mergeStagedChats(store, DATA_DIR, { data, sourceDataDir: source });
-    expect(result).toEqual({ conversations: 1, messages: 4, intoExisting: 2, skippedBots: 0, skippedRooms: 0, deleted: 0 });
+    expect(result).toEqual({ conversations: 1, messages: 4, intoExisting: 2, skippedBots: 0, deleted: 0 });
     expect(order(store.messagesFor(bot.threadId), store.activeLeaf(bot.threadId))).toEqual([first.id, "d1", "d2", cloudLine.id]);
     expect(store.messagesFor(bot.threadId).find((row) => row.id === cloudLine.id)).toEqual({ ...cloudLine, parentId: "d2" });
     const added = store.bot(bot.id)!.tasks!.find((entry) => entry.threadId === "desk-new")!;
@@ -174,7 +170,7 @@ describe("applied to a live store", () => {
     const reopened = new Store(() => ({ instanceId: "fixture", model: "fixture-model" }));
     expect(order(reopened.messagesFor(bot.threadId), reopened.activeLeaf(bot.threadId))).toEqual([first.id, "d1", "d2", cloudLine.id]);
     writeFileSync(join(data, "attachments", image), "changed on the desk");
-    expect(mergeStagedChats(reopened, DATA_DIR, { data, sourceDataDir: source })).toEqual({ conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, skippedRooms: 0, deleted: 0 });
+    expect(mergeStagedChats(reopened, DATA_DIR, { data, sourceDataDir: source })).toEqual({ conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, deleted: 0 });
     expect(readFileSync(join(DATA_DIR, "attachments", image), "utf8")).toBe("picture bytes");
     expect(reopened.messagesFor("desk-new")).toHaveLength(2);
     expect(existsSync(join(DATA_DIR, "routines.json"))).toBe(false);
@@ -185,10 +181,10 @@ describe("work from outside", () => {
   it("keeps the record when its lines merge into a conversation the other side already has", () => {
     const own = (more: Partial<TaskRecord> = {}) => ({ threadId: "chat", title: "Chat", createdAt: 1, resumeCursors: {}, ...more }) as TaskRecord;
     const bot = { id: "bot", threadId: "chat", tasks: [own()] };
-    const plan = planChatMerge(side([{ id: "bot", threadId: "chat", tasks: [own({ outside: true })] }], [], { chat: [line("a", 1, null), line("b", 2, "a", "bot")] }),
-      side([{ id: "bot", threadId: "chat", tasks: [own()] }], [], { chat: [line("a", 1, null)] }));
+    const plan = planChatMerge(side([{ id: "bot", threadId: "chat", tasks: [own({ outside: true })] }], { chat: [line("a", 1, null), line("b", 2, "a", "bot")] }),
+      side([{ id: "bot", threadId: "chat", tasks: [own()] }], { chat: [line("a", 1, null)] }));
     expect(plan.threads).toEqual([expect.objectContaining({ threadId: "chat", outside: true })]);
-    const store = { bots: [bot], groups: [], bot: () => bot, importTranscript: () => {}, patchBot: () => null, patchGroup: () => null } as unknown as ChatStore;
+    const store = { bots: [bot], bot: () => bot, importTranscript: () => {}, patchBot: () => null } as unknown as ChatStore;
     applyChatMerge(store, plan);
     expect(bot.tasks[0]!.outside).toBe(true);
   });

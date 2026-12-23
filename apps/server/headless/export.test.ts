@@ -37,7 +37,7 @@ function answer(req: IncomingMessage, res: ServerResponse, raw: string) {
     res.writeHead(status, { "content-type": "application/json", ...headers });
     res.end(JSON.stringify(body));
   };
-  if (url.pathname === "/api/bots") return send(200, { bots: [{ id: "lead", name: "Room Lead", threadId: LEAD, tasks: [{ threadId: LEAD }] }], groups: [] });
+  if (url.pathname === "/api/bots") return send(200, { bots: [{ id: "lead", name: "Room Lead", threadId: LEAD, tasks: [{ threadId: LEAD }] }] });
   if (url.pathname === `/api/threads/${LEAD}/job`) {
     return send(200, { threadId: LEAD, state: "completed", reason: "Room Lead finished", since: 0, version: "v1", nodes: [
       { id: "r1", rootId: "r1", botName: "Room Lead", threadId: LEAD, status: "completed", result: "Report" },

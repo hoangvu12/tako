@@ -33,12 +33,6 @@ export const SHOTS = [
     art: { prop: ["p-laptop", 0.7], bots: [["cheep", "sun", 0.26], ["bruin", "mint", 0.42]] },
   },
   {
-    id: "06-rooms", screen: "room", bg: "white", dark: false,
-    headline: "group chats,\nwith bots in them.",
-    line: "put a few bots in one room and they split the work.",
-    art: { prop: ["p-bubbles", 0.72], bots: [["kit", "violet", 0.24], ["pip", "blue", 0.38], ["cheep", "sun", 0.52]] },
-  },
-  {
     id: "07-apps", screen: "apps", bg: "white", dark: false,
     headline: "plugged into\nyour apps.",
     line: "gmail, calendar, notion, github and lots more. they use them like you do.",
@@ -66,7 +60,7 @@ export const SHOTS = [
 
 /** the App Store set leaves out what iOS v1 does not offer or must not advertise: dusk cloud (sold on the web, 3.1.1),
  * other companies' apps and AI models (5.2.1, 2.3.7), and the pairing screen, which names dusk cloud */
-export const IOS_SHOTS = ["01-team", "02-text", "03-work", "04-approve", "05-sleep", "06-rooms"];
+export const IOS_SHOTS = ["01-team", "02-text", "03-work", "04-approve", "05-sleep"];
 
 /** Google Play takes eight phone screenshots at most */
 export const PLAY_SHOTS = ["01-team", "02-text", "03-work", "04-approve", "05-sleep", "07-apps", "08-cloud", "09-private"];

@@ -31,17 +31,12 @@ const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter(rec
 const ownBot = (bot: Row): boolean => record(bot.defaultBot) && typeof bot.defaultBot.person === "string" && bot.defaultBot.person.trim() !== "";
 
 /** What a Team Cloud's export must leave out; null anywhere else, where nothing is left out. */
-export function teamPrivateThreads(files: { starters: string; groups: string; bots: string }, env: NodeJS.ProcessEnv = process.env): TeamPrivacy | null {
+export function teamPrivateThreads(files: { starters: string; bots: string }, env: NodeJS.ProcessEnv = process.env): TeamPrivacy | null {
   if (env.DUSK_CLOUD_ROLE !== "team") return null;
-  const rooms = new Set<string>();
-  for (const group of rows(readJson(files.groups))) {
-    if (typeof group.threadId === "string") rooms.add(group.threadId);
-    for (const task of rows(group.tasks)) if (typeof task.threadId === "string") rooms.add(task.threadId);
-  }
   const threads = new Set<string>();
   const starters = readJson(files.starters);
   for (const [threadId, person] of Object.entries(record(starters) ? starters : {})) {
-    if (typeof person === "string" && PERSON.test(person) && !MARKERS.has(person) && !rooms.has(threadId)) threads.add(threadId);
+    if (typeof person === "string" && PERSON.test(person) && !MARKERS.has(person)) threads.add(threadId);
   }
   const bots = new Set<string>();
   for (const bot of rows(readJson(files.bots))) {
@@ -139,13 +134,11 @@ function uploadedByMembers(root: string): string[] {
   return readdirSync(people).flatMap((person) => uploadNames(readJson(join(people, person, "uploads.json"))));
 }
 
-/** A member's file stays only if something the team keeps uses it: a line left in the snapshot, or a bot's or room's picture. */
+/** A member's file stays only if something the team keeps uses it: a line left in the snapshot, or a bot's picture. */
 export function teamPrivateAttachments(root: string, messages: string, privacy: TeamPrivacy): ReadonlySet<string> {
   const candidates = new Set(uploadedByMembers(root));
   const kept = new Set<string>();
-  for (const file of ["bots.json", "groups.json"]) {
-    try { for (const name of attachmentsIn(readFileSync(join(root, file), "utf8"))) kept.add(name); } catch { /* none yet */ }
-  }
+  try { for (const name of attachmentsIn(readFileSync(join(root, "bots.json"), "utf8"))) kept.add(name); } catch { /* none yet */ }
   if (existsSync(messages)) {
     const db = new DatabaseSync(messages, { readOnly: true });
     try {

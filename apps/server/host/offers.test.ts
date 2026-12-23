@@ -41,7 +41,6 @@ function setup(over: Partial<OffersDeps> = {}, answers: { spot?: string; judge?:
     bot: (id: string) => bots.find((bot) => bot.id === id),
     tasks: (botId: string) => bots.find((bot) => bot.id === botId)?.tasks ?? [],
     taskByThread: (botId: string, threadId: string) => bots.find((bot) => bot.id === botId)?.tasks.find((task) => task.threadId === threadId),
-    groupByThread: () => undefined,
     messagesFor: (threadId: string) => messages.get(threadId) ?? [],
     appendMessage: (threadId: string, message: Omit<Row, "id">) => {
       const row = { ...message, id: `m${++next}` } as Row;

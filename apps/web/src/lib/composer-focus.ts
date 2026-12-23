@@ -86,7 +86,7 @@ export function openOverlays(doc: Document = document, blocking = false): number
   return count;
 }
 
-/** The bot or room panel lies over this element, as it does over the whole chat in a window too narrow to dock it. */
+/** The bot's panel lies over this element, as it does over the whole chat in a window too narrow to dock it. */
 export function underPanel(element: Element, doc: Document = element.ownerDocument): boolean {
   if (typeof doc.elementFromPoint !== "function") return false;
   const box = element.getBoundingClientRect();

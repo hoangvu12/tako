@@ -38,7 +38,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
     wakeSystemControls();
     setPhonePage(page);
   };
-  const openPage = (page: SheetPage) => phoneApp() ? openOnPhone(page) : dispatch(openBotSettings({ kind: "bot", id: bot.id, row: page }));
+  const openPage = (page: SheetPage) => phoneApp() ? openOnPhone(page) : dispatch(openBotSettings({ id: bot.id, row: page }));
 
   useEffect(() => {
     if (!request) return;
@@ -47,7 +47,7 @@ export function AdvancedTab({ bot, derived, onOpen }: {
     if (linkNonce !== 0 && linkNonce === openedForLink) return;
     openedForLink = linkNonce;
     if (phoneApp()) openOnPhone(request.page);
-    else dispatch(openBotSettings({ kind: "bot", id: bot.id, row: request.page }));
+    else dispatch(openBotSettings({ id: bot.id, row: request.page }));
   }, [request, link, bot.id, dispatch]);
 
   const shownPage = phonePage ?? lastPhonePage.current;

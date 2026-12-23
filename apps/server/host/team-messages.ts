@@ -19,7 +19,7 @@ import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS } from "../routes/table.ts";
 import type { PresenceAnswer } from "./brief.ts";
-import type { BotRecord, GroupRecord, Message, Store, StoreChange } from "../store.ts";
+import type { BotRecord, Message, Store, StoreChange } from "../store.ts";
 import type { TeamPeople } from "../team-people.ts";
 import { currentTimeZone } from "../time-zone.ts";
 import { botScope } from "../memory-library.ts";
@@ -44,12 +44,11 @@ const bodySchema = z.object({ to: z.string().trim().min(1).max(254), message: z.
 const placeBodySchema = z.object({ to: z.string().trim().max(254).optional(), message: z.string().trim().min(1).max(MESSAGE_PERSON_MAX) }).strict();
 
 type Person = { email: string; role: TeamRole; key: string; name: string; left: boolean };
-type Where = { bot: BotRecord; group?: GroupRecord };
 
 export interface TeamMessagesDeps {
   team: CloudTeam | null;
   dataDir: string;
-  store: Pick<Store, "bot" | "bots" | "botByThread" | "groupByThread" | "taskByThread" | "tasks" | "createTask" | "appendMessage" | "patchTask" | "patchGroup"
+  store: Pick<Store, "bot" | "bots" | "botByThread" | "taskByThread" | "tasks" | "createTask" | "appendMessage" | "patchTask"
     | "patchMessage" | "messagesFor" | "activePath" | "onChange">;
   people: Pick<TeamPeople, "everyone"> | null;
   /** The name a member chose on this team, by their person key; their address or nothing when they chose none. */
@@ -106,13 +105,11 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
     ...(representative ? { representative: createRepresentative({ now, timeZone: () => currentTimeZone(), ...representative }) } : {}),
   });
 
-  /** The bot speaks in this conversation: its own chat, one of its threads, or a group chat it is in. */
-  function where(botId: string, threadId: string): Where | null {
+  /** The bot speaks in this conversation: its own chat or one of its threads. */
+  function where(botId: string, threadId: string): BotRecord | null {
     const bot = store.bot(botId);
     if (!bot) return null;
-    if (bot.threadId === threadId || store.taskByThread(botId, threadId)) return { bot };
-    const group = store.groupByThread(threadId);
-    return group?.memberIds.includes(botId) ? { bot, group } : null;
+    return bot.threadId === threadId || store.taskByThread(botId, threadId) ? bot : null;
   }
 
   /** Who a turn here speaks for: a private chat's own person, else whoever wrote in it last. */
@@ -149,28 +146,27 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
   const spend = (threadId: string) => passes.set(threadId, [...recent(threadId), now()]);
   const tooMany = (): Passed => ({ status: 429, text: `You have passed ${MESSAGE_PERSON_HOURLY} messages from this conversation in the last hour, the most allowed. Don't retry: tell the person it can go later.` });
 
-  const from = (bot: BotRecord) => ({ botId: bot.id, name: bot.name, color: bot.color });
-  const originOf = (at: Where, threadId: string, messageId?: string): NonNullable<Delivery["origin"]> =>
-    ({ botId: at.bot.id, threadId, ...(at.group ? { groupId: at.group.id } : {}), ...(messageId ? { messageId } : {}) });
+  const originOf = (at: BotRecord, threadId: string, messageId?: string): NonNullable<Delivery["origin"]> =>
+    ({ botId: at.id, threadId, ...(messageId ? { messageId } : {}) });
 
   /** The persons told during the turn now running in a conversation: its settled reply does not tell them again. */
   const toldThisTurn = new Map<string, Set<string>>();
 
   /** "Told Bob" in the conversation that passed it on, with what was passed under it. */
-  function chip(threadId: string, at: Where | null, to: { name: string; email?: string }, message: string) {
+  function chip(threadId: string, to: { name: string; email?: string }, message: string) {
     store.appendMessage(threadId, {
       role: "bot", kind: "activity", tool: { name: serverLine(conversationLanguage(threadId), "server.teammates.told", { name: to.name }), ok: true, output: message },
-      ...(to.email ? { relay: { kind: "told" as const, email: to.email, name: to.name } } : {}), ...(at?.group ? { from: from(at.bot) } : {}),
+      ...(to.email ? { relay: { kind: "told" as const, email: to.email, name: to.name } } : {}),
     });
   }
 
   /** The person of this inbox answers one of its lines: back where it came from, with a chip saying where. */
-  function answerFromInbox(threadId: string, at: Where | null, item: Item, message: string): Passed {
+  function answerFromInbox(threadId: string, item: Item, message: string): Passed {
     if (recent(threadId).length >= MESSAGE_PERSON_HOURLY) return tooMany();
     const back = inbox.answer(item, message, "person");
     if (back.status !== 200) return back;
     spend(threadId);
-    chip(threadId, at, { name: item.from, ...(item.fromEmail ? { email: item.fromEmail } : {}) }, message);
+    chip(threadId, { name: item.from, ...(item.fromEmail ? { email: item.fromEmail } : {}) }, message);
     return back;
   }
 
@@ -179,7 +175,7 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
     const at = where(botId, threadId);
     if (!at) return { status: 403, text: "This conversation isn't one you speak in." };
     const answering = inbox.personOf(threadId) ? inbox.waitingFrom(threadId, rawTo) : undefined;
-    if (answering) return answerFromInbox(threadId, at, answering, message);
+    if (answering) return answerFromInbox(threadId, answering, message);
     const found = resolve(rawTo);
     if ("error" in found) return { status: found.status, text: found.error };
     const to = found.person;
@@ -190,38 +186,27 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
       return { status: 200, text: `${asker!.name}'s line tagged ${to.name}, so it is already in ${to.name}'s inbox. Don't pass it on again.` };
     }
     if (recent(threadId).length >= MESSAGE_PERSON_HOURLY) return tooMany();
-    if (!deps.sees(to).bot(botId)) return { status: 403, text: `${to.name} can't use ${at.bot.name}, so this can't reach them from here. Tell the person to reach ${to.name} another way.` };
+    if (!deps.sees(to).bot(botId)) return { status: 403, text: `${to.name} can't use ${at.name}, so this can't reach them from here. Tell the person to reach ${to.name} another way.` };
     const delivered = inbox.deliver(to.key, {
-      kind: "message", from: asker ? { name: asker.name, email: asker.email } : { name: at.bot.name, botId: at.bot.id },
-      ...(asker ? { via: { botId: at.bot.id, name: at.bot.name } } : {}), to: "bot", origin: originOf(at, threadId), text: message,
-      title: asker ? `Message from ${asker.name} via ${at.bot.name}` : `Message from ${at.bot.name}`, notify: "mention", representable: true,
+      kind: "message", from: asker ? { name: asker.name, email: asker.email } : { name: at.name, botId: at.id },
+      ...(asker ? { via: { botId: at.id, name: at.name } } : {}), to: "bot", origin: originOf(at, threadId), text: message,
+      title: asker ? `Message from ${asker.name} via ${at.name}` : `Message from ${at.name}`, notify: "mention", representable: true,
     });
     if (!delivered) return { status: 409, text: `${to.name} has no inbox here yet, so this can't reach them. Tell the person to reach ${to.name} another way.` };
     spend(threadId);
     toldThisTurn.set(threadId, (toldThisTurn.get(threadId) ?? new Set<string>()).add(to.key));
-    chip(threadId, at, to, message);
+    chip(threadId, to, message);
     return { status: 200, text: `Passed on to ${to.name}'s inbox; they were notified. Only your message went, nothing else from here. Their answer comes back here, and you carry on from it.` };
   }
 
   const handledTurns = new Set<string>();
   const mentionable = () => mentionablePeople(current().map((one) => ({ key: one.key, name: one.name })));
   const botNames = () => store.bots.filter((bot) => !bot.hidden).map((bot) => bot.name);
-  /** Who a group chat's or a bot's conversation speaks as. */
-  function owner(threadId: string): Where | null {
-    const group = store.groupByThread(threadId);
-    if (group) {
-      const bot = group.memberIds.map((member) => store.bot(member)).find((member): member is BotRecord => Boolean(member && !member.hidden));
-      return bot ? { bot, group } : null;
-    }
-    const bot = store.botByThread(threadId);
-    return bot ? { bot } : null;
-  }
-
   /** A teammate's line tags @Bob: their words reach Bob's inbox, wherever they wrote them; Bob's answer reaches theirs. */
   function personWrote(threadId: string, line: Message) {
     const writer = byKey(line.sender?.id);
     if (writer) { inbox.seen(writer.key, threadId); inbox.wrote(writer.key, threadId); }
-    const at = owner(threadId);
+    const at = store.botByThread(threadId);
     if (!at || !line.text) return;
     const writerName = writer?.name ?? line.sender?.name ?? "Someone";
     for (const hit of teammateMentions(line.text, mentionable(), botNames())) {
@@ -231,7 +216,7 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
       inbox.deliver(to.key, {
         kind: "message", from: writer ? { name: writer.name, email: writer.email } : { name: writerName },
         ...(writer ? { to: "person" as const, asker: writer.key } : {}), origin: originOf(at, threadId, line.id), text: hit.excerpt,
-        title: shown ? `${writerName} mentioned you in ${at.group?.name ?? at.bot.name}` : `Message from ${writerName}`, notify: "mention", representable: Boolean(writer),
+        title: shown ? `${writerName} mentioned you in ${at.name}` : `Message from ${writerName}`, notify: "mention", representable: Boolean(writer),
       });
     }
   }
@@ -245,20 +230,18 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
     const told = toldThisTurn.get(threadId) ?? new Set<string>();
     toldThisTurn.delete(threadId);
     if (line.turnSucceeded !== true || deps.confined?.(threadId)) return;
-    const group = store.groupByThread(threadId);
-    const speaker = line.from?.botId ? store.bot(line.from.botId) : store.botByThread(threadId);
+    const speaker = store.botByThread(threadId);
     if (!speaker) return;
-    const at: Where = group ? { bot: speaker, group } : { bot: speaker };
     const texts = store.activePath(threadId).filter((message) => message.role === "bot" && message.kind === "text" && message.turnId === line.turnId
-      && !message.inbox && (!group || message.from?.botId === speaker.id));
+      && !message.inbox);
     for (const text of texts) {
       for (const hit of teammateMentions(text.text ?? "", mentionable(), botNames())) {
         const to = byKey(hit.key);
         if (!to || told.has(to.key) || !deps.sees(to).thread(threadId)) continue;
         told.add(to.key);
         inbox.deliver(to.key, {
-          kind: "message", from: { name: speaker.name, botId: speaker.id }, to: "bot", origin: originOf(at, threadId, text.id), text: hit.excerpt,
-          title: group ? `${speaker.name} mentioned you in ${group.name}` : `${speaker.name} mentioned you`, notify: "mention", representable: true,
+          kind: "message", from: { name: speaker.name, botId: speaker.id }, to: "bot", origin: originOf(speaker, threadId, text.id), text: hit.excerpt,
+          title: `${speaker.name} mentioned you`, notify: "mention", representable: true,
         });
       }
     }
@@ -289,7 +272,7 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
     if (recent(threadId).length >= MESSAGE_PERSON_HOURLY) return { status: 429, error: tooMany().text };
     const posted = store.appendMessage(threadId, { role: "user", kind: "text", text, replyToId, ...(line.sendId ? { sendId: line.sendId } : {}),
       ...(line.sender ? { sender: line.sender } : {}), ...(line.reaction ? { reaction: line.reaction } : {}) });
-    const back = answerFromInbox(threadId, null, item, text);
+    const back = answerFromInbox(threadId, item, text);
     if (back.status !== 200) store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: serverLine(conversationLanguage(threadId), "server.teammates.notPassed", { name: item.from }), ok: false, output: back.text } });
     return { status: 202, message: posted };
   }

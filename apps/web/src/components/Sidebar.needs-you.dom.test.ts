@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Action, AppState, Bot, Group, InstanceInfo, Message, Task } from "@/state/store";
+import type { Action, AppState, Bot, InstanceInfo, Message, Task } from "@/state/store";
 import { failedTurnTool } from "../../../../packages/shared/failed-turn";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,10 +26,6 @@ const bot = (id: string, section: string | undefined, minutesAgo: number, extra:
   notifications: true, unread: false, busy: false, section, modelSelection: { instanceId: "test", model: "m" },
   messages: [said(`${id}-1`, `Hello from ${id}`)], tasks: [task(`${id}-thread`, minutesAgo, taskExtra)], ...extra,
 });
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch room", memberIds: ["scout"], messages: [], section: "Work",
-  defaultResponder: { kind: "mentions" }, bulletin: "", unread: true, createdAt: 1,
-};
 
 const fleet = (): Bot[] => [
   bot("dusk", undefined, 1, { chiefOfStaff: true }, { unread: true }),
@@ -85,7 +81,7 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === PHONE_LAYOUT, media: query, addEventListener() {}, removeEventListener() {} }));
   setLocale("en");
   state = {
-    ...initialState, connected: true, hydrated: true, sections: ["Home", "Work", "Side"], bots: fleet(), groups: [room],
+    ...initialState, connected: true, hydrated: true, sections: ["Home", "Work", "Side"], bots: fleet(),
     instances: [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" }, models: { default: "m", options: [{ id: "m", label: "M" }] } } as unknown as InstanceInfo],
   };
   host = document.createElement("div");
@@ -168,13 +164,12 @@ describe("Needs you in the sidebar", () => {
     expect(allRows()).toEqual(before);
   });
 
-  it("keeps the main bot, pinned bots and group chats where they are, and hides a group's heading while its only bot is away", () => {
+  it("keeps the main bot and pinned bots where they are, and hides a group's heading while its only bot is away", () => {
     change(patchTask("solo", { activity: "waiting-on-you" }));
     expect(ids(needsYou())).toEqual(["solo"]);
     expect(group("Side")).toBeNull();
     expect(document.querySelector("[data-sidebar-tiles] [data-sidebar-bot-row=pinny]")).not.toBeNull();
     expect(ids(needsYou())).not.toContain("dusk");
-    expect(group("Work")!.querySelector("[data-sidebar-group-row=room]")).not.toBeNull();
 
     change(patchTask("solo", { activity: "idle" }));
     expect(ids(group("Side"))).toEqual(["solo"]);

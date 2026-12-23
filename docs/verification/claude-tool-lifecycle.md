@@ -61,12 +61,12 @@ provider reload gives the next turn a new bearer. The computer gets a new
 bearer every turn: its tools bridge into a machine that can stop between
 turns (an idle Local VM, a VPS that Auto starts), and a warm engine would not
 restart a bridge whose machine went away. The per-turn limits (bots
-created, threads opened, room posts, and not checking a delegation in the
+created, threads opened, and not checking a delegation in the
 turn that made it) are counted by the harness for each turn, not by the
 proxy, which a warm engine keeps across turns.
 
 ```sh
-pnpm exec vp test run apps/server/session-credentials.e2e.test.ts apps/server/post-to-room.test.ts apps/server/vps-routing.test.ts
+pnpm exec vp test run apps/server/session-credentials.e2e.test.ts apps/server/vps-routing.test.ts
 ```
 
 A message steered into a running Claude turn is folded in only before a

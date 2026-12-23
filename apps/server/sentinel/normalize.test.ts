@@ -65,6 +65,6 @@ describe("sentinel signatures", () => {
   it("tells a tool identifier from a sentence the harness wrote", () => {
     expect(isToolIdentifier("mcp__agents__send")).toBe(true);
     expect(isToolIdentifier("Bash")).toBe(true);
-    expect(isToolIdentifier("Probe's room turn exceeded 20 minutes and was stopped")).toBe(false);
+    expect(isToolIdentifier("Probe's work couldn't start: the engine is not signed in")).toBe(false);
   });
 });

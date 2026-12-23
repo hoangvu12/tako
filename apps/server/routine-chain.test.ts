@@ -5,7 +5,15 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { MAX_CHAIN_HOPS } from "../../packages/shared/routines.ts";
 import {
-  afterRuns, chainReads, chainRefusal, cleanChain, handPrompt, makesLoop, nextHop, requestedChain, routineChainHost, wokenBy,
+  afterRuns,
+  chainReads,
+  chainRefusal,
+  cleanChain,
+  makesLoop,
+  nextHop,
+  requestedChain,
+  routineChainHost,
+  wokenBy,
 } from "./routine-chain.ts";
 import { composeExecutionPrompt } from "./routine-execution.ts";
 import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
@@ -31,7 +39,7 @@ describe("chain links as asked for", () => {
     expect(cleanChain({ readFrom: ["a", "a", "b"], after: [], handTo: { botId: "b2" } })).toEqual({ readFrom: ["a", "b"], handTo: { botId: "b2" } });
     expect(cleanChain({})).toBeUndefined();
     expect(() => cleanChain({ after: ["a", "b", "c", "d", "e", "f"] })).toThrow(/at most 5/);
-    expect(() => cleanChain({ handTo: { botId: "b2", groupId: "g" } })).toThrow(/one bot/);
+    expect(() => cleanChain({ handTo: {} })).toThrow(/one bot/);
     expect(() => cleanChain({ readFrom: ["../x"] })).toThrow(/ids/);
   });
 });
@@ -98,13 +106,12 @@ describe("the trigger request gate", () => {
   const routines = [routine({ id: "own" }), routine({ id: "theirs", botId: "b2", name: "Scout's scrape" }), routine({ id: "loopy", chain: { after: ["edit"] } }), routine({ id: "edit" })];
   const gate = (chain: unknown, over: Partial<Parameters<typeof chainRefusal>[1]> = {}) => chainRefusal(chain, {
     from: bots.b1 as never, owner: "b1", routines, bot: (id) => bots[id] as never, confined: false,
-    group: (id) => (id === "room" ? { memberIds: ["b1", "b2"] } : id === "elsewhere" ? { memberIds: ["b2"] } : null), ...over,
+    ...over,
   });
 
-  it("lets the person link their own routines and hand to a reachable bot or a room the bot is in", () => {
+  it("lets the person link their own routines and hand to a reachable bot", () => {
     expect(gate(undefined)).toBeNull();
     expect(gate({ readFrom: ["own"], after: ["own"], handTo: { botId: "b2" } })).toBeNull();
-    expect(gate({ handTo: { groupId: "room" } })).toBeNull();
   });
 
   it("refuses confined turns, unknown ids, other bots' routines, loops and unreachable targets", () => {
@@ -114,7 +121,6 @@ describe("the trigger request gate", () => {
     expect(gate({ after: ["loopy"] }, { routineId: "edit" })).toMatch(/loop/);
     expect(gate({ handTo: { botId: "b3" } })).toMatch(/can't be reached/);
     expect(gate({ handTo: { botId: "b1" } })).toMatch(/another bot/);
-    expect(gate({ handTo: { groupId: "elsewhere" } })).toMatch(/not in that room/);
   });
 
   it("reads the links from a create or an update", () => {
@@ -128,7 +134,6 @@ describe("a chain in the routine manager", () => {
   function setup() {
     const dir = mkdtempSync(join(tmpdir(), "dusk-chain-")); dirs.push(dir);
     let now = START;
-    const posted: Array<{ group: string; bot: string; text: string }> = [];
     const checked: string[] = [];
     const checks: RoutineChecks = {
       check: async (one) => { checked.push(one.name); return one.name === "Scraper" ? { run: { key: "prb-k", prompt: "p", post: "Found 3 new listings" } } : {}; },
@@ -137,9 +142,9 @@ describe("a chain in the routine manager", () => {
     const routines = new RoutineManager({
       file: join(dir, "routines.json"), now: () => now, botState: () => "ready", createTask: () => ({ threadId: "t-1" }), startTurn: async () => {},
       postReply: () => {}, checks,
-      chainHost: { botName: () => "Pepper", handThread: (botId) => `main-${botId}`, postToRoom: (group, bot, text) => posted.push({ group, bot, text }) },
+      chainHost: { botName: () => "Pepper", handThread: (botId) => `main-${botId}` },
     });
-    return { routines, posted, checked, later: async () => { now += CHECK_BOOT_HOLD_MS + HOUR; await routines.tick(); await settle(); }, now: () => now };
+    return { routines, checked, later: async () => { now += CHECK_BOOT_HOLD_MS + HOUR; await routines.tick(); await settle(); }, now: () => now };
   }
   const every = { type: "interval" as const, everyMinutes: 60, anchorAt: START + HOUR };
 
@@ -158,25 +163,21 @@ describe("a chain in the routine manager", () => {
     expect(handed.prompt).toContain("not the person");
   });
 
-  it("posts into a room once, from a run that answered in its own chat", async () => {
-    const { routines, posted, later } = setup();
-    routines.create({ name: "Scraper", prompt: "p", botId: "b1", schedule: every, probe: { kind: "script", url: "", command: "scrape" }, chain: { handTo: { groupId: "g1" } } });
-    await later();
-    expect(posted).toEqual([{ group: "g1", bot: "b1", text: "Scraper:\nFound 3 new listings" }]);
-  });
-
   it("carries on an AI run's reply when its turn completes, but not a run that sent nothing", async () => {
-    const { routines, posted } = setup();
-    const ai = routines.create({ name: "Watcher", prompt: "p", botId: "b1", schedule: every, chain: { handTo: { groupId: "g1" } } });
+    const { routines } = setup();
+    const handed = () => routines.listRuns().filter((one) => one.eventSource === "routine");
+    const ai = routines.create({ name: "Watcher", prompt: "p", botId: "b1", schedule: every, chain: { handTo: { botId: "b2" } } });
     for (const [index, text] of [undefined, "Price dropped to 90"].entries()) {
       const run = routines.runNow(ai.id)!;
       await settle();
       const threadId = routines.listRuns().find((one) => one.id === run.id)!.threadId!;
       if (text) routines.handleRuntimeEvent({ type: "item.completed", itemType: "assistant_text", threadId, text } as never);
       routines.handleRuntimeEvent({ type: "turn.completed", threadId, ok: true } as never);
-      expect(posted).toHaveLength(index);
+      await settle();
+      expect(handed()).toHaveLength(index);
     }
-    expect(posted.at(-1)!.text).toBe("Watcher:\nPrice dropped to 90");
+    expect(handed()[0]).toMatchObject({ botId: "b2", resultsThreadId: "main-b2" });
+    expect(handed()[0]!.prompt).toContain("Price dropped to 90");
   });
 
   it("drops the runs check with the after links, and keeps routines without links as they were", () => {
@@ -193,22 +194,7 @@ describe("a chain in the routine manager", () => {
 });
 
 describe("where handed reports land", () => {
-  const store = {
-    bot: (id: string) => (id === "b1" ? { name: "Pepper", color: "#f00" } : null),
-    group: (id: string) => (id === "g1" ? { threadId: "room-t", memberIds: ["b1"] } : null),
-    lines: [] as unknown[],
-    appendMessage(threadId: string, message: unknown) { this.lines.push({ threadId, message }); },
-  };
-
   it("uses the bot's main chat", () => {
-    expect(routineChainHost({ store, mainThread: (id) => `main-${id}` }).handThread("b2")).toBe("main-b2");
-  });
-
-  it("posts into a room only for a member bot", () => {
-    const host = routineChainHost({ store, mainThread: () => undefined });
-    host.postToRoom("g1", "b1", "hi");
-    expect(store.lines).toEqual([{ threadId: "room-t", message: { role: "bot", kind: "text", text: "hi", from: { botId: "b1", name: "Pepper", color: "#f00" } } }]);
-    expect(() => host.postToRoom("g1", "b2", "hi")).toThrow(/no longer in that room/);
-    expect(handPrompt({ routine: "Scraper", bot: "Pepper", finishedAt: START, output: "x" })).toContain('<routine-report from="Scraper"');
+    expect(routineChainHost({ store: { bot: () => null }, mainThread: (id) => `main-${id}` }).handThread("b2")).toBe("main-b2");
   });
 });

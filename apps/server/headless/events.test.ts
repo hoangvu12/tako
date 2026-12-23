@@ -15,7 +15,6 @@ describe("which frames are printed", () => {
     expect(frameThreads({ kind: "message", threadId: "t1" })).toEqual(["t1"]);
     expect(frameThreads({ kind: "runtime", event: { threadId: "t2" } })).toEqual(["t2"]);
     expect(frameThreads({ kind: "bot", bot: { threadId: "t3", tasks: [{ threadId: "t4" }] } })).toEqual(["t3", "t4"]);
-    expect(frameThreads({ kind: "group", group: { threadId: "r1", tasks: [{ threadId: "r2" }] } })).toEqual(["r1", "r2"]);
     expect(frameThreads({ kind: "config" })).toEqual([]);
   });
 

@@ -150,7 +150,7 @@ describe("notification actions before the live stream is open", () => {
 });
 
 describe("a tap before the server answers", () => {
-  const saved = { source: "saved", connected: false, bots: [{ id: "nova", threadId: "nova-thread" }], groups: [] } as unknown as AppState;
+  const saved = { source: "saved", connected: false, bots: [{ id: "nova", threadId: "nova-thread" }] } as unknown as AppState;
 
   it("opens its chat straight from the saved list, and a reply pressed with it still waits for the live stream", () => {
     const app = mount("home", saved);

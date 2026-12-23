@@ -23,13 +23,12 @@ describe("phone actions", () => {
   it("opens the chat when the ask id is missing, for Answer, and for a plain tap", () => {
     expect(phoneActionFrom({ actionId: "dusk.approve", data: { dusk: { botId: "b1", threadId: "t1" } } })).toEqual({ kind: "open", target: { botId: "b1", threadId: "t1" } });
     expect(phoneActionFrom({ actionId: "dusk.answer", data: dusk })?.kind).toBe("open");
-    expect(phoneActionFrom({ actionId: "tap", data: { dusk: { groupId: "g1", threadId: "t2" } } })).toEqual({ kind: "open", target: { groupId: "g1", threadId: "t2" } });
+    expect(phoneActionFrom({ actionId: "tap", data: { dusk: { botId: "b1", threadId: "t2" } } })).toEqual({ kind: "open", target: { botId: "b1", threadId: "t2" } });
   });
 
-  it("replies with the typed text in a bot's own chat, never into a room", () => {
+  it("replies with the typed text in the bot's chat", () => {
     expect(phoneActionFrom({ actionId: "dusk.reply", inputValue: "  thanks  ", data: dusk })).toEqual({ kind: "reply", target: { botId: "b1", threadId: "t1" }, text: "thanks" });
     expect(phoneActionFrom({ actionId: "dusk.reply", inputValue: "   ", data: dusk })?.kind).toBe("open");
-    expect(phoneActionFrom({ actionId: "dusk.reply", inputValue: "hi", data: { dusk: { botId: "b1", groupId: "g1", threadId: "t1" } } })?.kind).toBe("open");
   });
 
   it("ignores data it cannot route", () => {

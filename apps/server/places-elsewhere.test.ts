@@ -20,7 +20,6 @@ describe("where the person's other bots live", () => {
     const here = createPlacesElsewhere({ dataDir: dataDir() });
     expect(here.explain("Scout")).toEqual({ hint: ONE_PLACE });
     expect(here.mentioned("ask @Scout", [])).toBe("");
-    expect(here.missed("ask @Scout", [])).toEqual([]);
   });
 
   it("on a server of theirs: a bot on their computer lives there, and the way to bring them together is this server's one tap", () => {
@@ -41,15 +40,11 @@ describe("where the person's other bots live", () => {
     expect((here.explain("Chief") as { where: string }).where).toContain("Offer to bring their bots together on Attic server: in the app on their computer, choose \"Bring them together\".");
   });
 
-  it("an @mention of a bot that lives elsewhere: told to the bot answering it, and said once to the person in a room; never for a bot named like one here", () => {
+  it("an @mention of a bot that lives elsewhere: told to the bot answering it; never for a bot named like one here", () => {
     const here = createPlacesElsewhere({ dataDir: dataDir() });
     here.write({ v: 1, self: { name: "Garage server", kind: "server" }, places: [LAPTOP] });
     expect(here.mentioned("@Scout can you check the ledger?", [{ name: "Ledger" }])).toMatch(/^ The user named @Scout, a bot of theirs that is not here: Scout lives on Work laptop/u);
     expect(here.mentioned("@Scout can you check?", [{ name: "scout" }]), "a bot here has that name").toBe("");
-    expect(here.missed("@Scout and @Ledger, look", [{ name: "Ledger" }])).toEqual([
-      "Scout lives on Work laptop, so that mention didn't reach it: bots work together only within one place. To bring your bots together on Garage server, in the app on your computer, choose \"Bring them together\".",
-    ]);
-    expect(here.missed("no mention of Scout here", [])).toEqual([]);
   });
 
   it("keeps the app's last word across a restart, names only", () => {

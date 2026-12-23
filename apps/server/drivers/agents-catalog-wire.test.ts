@@ -47,49 +47,45 @@ function profiles(): Record<string, Profile> {
   all["skills+voice+x"] = { env: { ...all["skills+voice"]!.env, DUSK_X_RESEARCH: "1", DUSK_RESEARCH: "1" } };
   all["skills+voice+x+team"] = { env: { ...all["skills+voice+x"]!.env, DUSK_TEAM_PEOPLE: "1" } };
   all["default+legacy-switches"] = {
-    env: { ...all.default!.env, DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" },
+    env: { ...all.default!.env, DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" },
   };
   // The person's Dusk holds a Chief's powers and adds its notification pair; DUSK_ADDS bounds what that costs.
   for (const name of ["default", "skills+voice"]) all[`${name}+dusk`] = { env: { ...all[name]!.env, DUSK_DEFAULT_BOT: "1" } };
-  // A chat that can never pick its computer: its Works on is Off, or it works on its team's computer. A room is one too.
+  // A chat that can never pick its computer: its Works on is Off, or it works on its team's computer.
   all["default+no-computer-pick"] = { env: { ...all.default!.env, DUSK_COMPUTER_SELECTION: "0" } };
-  for (const name of ["default", "non-chief"]) all[`${name}+room`] = { env: { ...all[name]!.env, DUSK_COMPUTER_SELECTION: "0", DUSK_ROOM: "1" } };
   all["default+opened"] = { env: { ...all.default!.env, DUSK_OPENED_THREAD: "1" } };
   return all;
 }
 
 const PROFILES = profiles();
-const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread"];
+const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 const CHIEF_TARGET_TOOLS = ["propose_profile", "propose_model"];
 const CHIEF_PROFILE_TARGET = " A Chief of Staff may pass for_bot_id (from list_bots) for a requested change to another bot.";
-const TEAMWORK_TOOLS = ["list_room_targets", "coordinate_bots", "assignment_status", "list_bots", "list_rooms", "list_threads", "close_thread", "start_thread", "post_to_room"];
+const TEAMWORK_TOOLS = ["coordinate_bots", "assignment_status", "list_bots", "list_threads", "close_thread", "start_thread"];
 const DUSK_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** Dusk's tools may make its list at most this much longer than the same Chief's without them. */
 const DUSK_ADDS = 0.02;
-const TRACKED_TASK_TOOLS = ["create_tracked_tasks", "list_tracked_tasks", "update_tracked_tasks"];
 const RESEARCH_TOOLS = ["web_search_many", "x_search", "research_search", "research_endpoint", "research_call"];
 /** The fullest profile, checked in whole; every other one is pinned by tool names, bytes and sha256. */
 const FULL = "skills+voice+x+team";
 
 /** Bytes when the budget was last set; a profile may move at most 2% either way (lower it to lock in a win). */
 const BUDGET_BASELINE: Record<string, number> = {
-  "default": 92176,
-  "voice": 92972,
-  "skills": 95143,
-  "skills+voice": 95939,
-  "non-chief": 84694,
-  "voice+non-chief": 85490,
-  "skills+non-chief": 87661,
-  "skills+voice+non-chief": 88457,
-  "skills+voice+x": 101381,
-  "skills+voice+x+team": 101381,
-  "default+legacy-switches": 92176,
-  "default+dusk": 92827,
-  "skills+voice+dusk": 96590,
-  "default+no-computer-pick": 90554,
-  "default+room": 62587,
-  "non-chief+room": 55105,
-  "default+opened": 70766,
+  "default": 88365,
+  "voice": 89121,
+  "skills": 91332,
+  "skills+voice": 92088,
+  "non-chief": 82990,
+  "voice+non-chief": 83746,
+  "skills+non-chief": 85957,
+  "skills+voice+non-chief": 86713,
+  "skills+voice+x": 97502,
+  "skills+voice+x+team": 97502,
+  "default+legacy-switches": 88365,
+  "default+dusk": 89016,
+  "skills+voice+dusk": 92739,
+  "default+no-computer-pick": 86743,
+  "default+opened": 67012,
 };
 
 const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
@@ -172,12 +168,12 @@ describe("agents proxy tools/list golden", () => {
     expect(wire).toBe(JSON.stringify(golden));
   });
 
-  it("offers the three wait tools right after the trigger tools in every chat, with or without a wait, and none in a room", () => {
+  it("offers the three wait tools right after the trigger tools in every chat, with or without a wait", () => {
     for (const [name, wire] of Object.entries(withTriggers())) {
       const names = toolsOf(wire).map((tool) => tool.name);
       const at = names.indexOf("delete_trigger");
       expect(at, name).toBeGreaterThan(-1);
-      const waits = PROFILES[name]!.env.DUSK_ROOM === "1" ? [] : ["wait_until", "list_waits", "cancel_wait"];
+      const waits = ["wait_until", "list_waits", "cancel_wait"];
       expect(names.slice(at + 1, at + 1 + waits.length), name).toEqual(waits);
       expect(names.filter((tool) => /wait/.test(tool) && tool !== "assignment_status"), name).toEqual(waits);
     }
@@ -188,7 +184,7 @@ describe("agents proxy tools/list golden", () => {
   });
 
   it("every profile is a by-name subset of the full golden, tool bytes included", () => {
-    const full = new Map([...toolsOf(wires["default+room"]!), ...toolsOf(wires[FULL]!)].map((tool) => [tool.name, JSON.stringify(tool)]));
+    const full = new Map(toolsOf(wires[FULL]!).map((tool) => [tool.name, JSON.stringify(tool)]));
     for (const [name, profile] of Object.entries(PROFILES)) {
       for (const tool of toolsOf(wires[name]!)) {
         if (profile.env.DUSK_CHIEF_OF_STAFF === "0" && CHIEF_TARGET_TOOLS.includes(tool.name)) continue;
@@ -206,7 +202,7 @@ describe("agents proxy tools/list golden", () => {
       for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(tools.has(alias), `${name}: ${alias}`).toBe(false);
       expect(JSON.stringify([...tools.values()])).not.toMatch(/Deprecated alias|works for this release/);
       const coordinate = tools.get("coordinate_bots")!.inputSchema.properties;
-      expect(Object.keys(coordinate)).toEqual(["group_id", "bot_ids", "message", "reason", "rework", "thread", "title", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "answers", "mode", "output_schema"]);
+      expect(Object.keys(coordinate)).toEqual(["bot_ids", "message", "reason", "rework", "thread", "title", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "answers", "mode", "output_schema"]);
       expect(coordinate.thread).toMatchObject({ type: "string", description: expect.stringContaining("threadId") });
       expect(coordinate.thread!.enum).toBeUndefined();
       expect(coordinate.reply!.enum).toEqual(["resume", "none"]);
@@ -232,7 +228,7 @@ describe("agents proxy tools/list golden", () => {
 
   it("ignores the switches that once picked a catalog profile", () => {
     expect(wires["default+legacy-switches"]).toBe(wires.default);
-    const profile = catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1", DUSK_ROOM_TURN: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" });
+    const profile = catalogProfileFromEnv({ DUSK_BOT_ID: "bot-golden", DUSK_CHIEF_OF_STAFF: "1", DUSK_COMPUTER_SELECTION: "1", DUSK_OWN_THREAD_CREATION: "1", DUSK_EXTERNAL_RUNTIME: "1", DUSK_ACTIVE_WAITS: "0" });
     expect(JSON.stringify({ tools: availableTools(profile) })).toBe(wires.default);
     expect(profile).not.toHaveProperty("activeWaits");
     expect(profile).not.toHaveProperty("coordinating");
@@ -243,7 +239,7 @@ describe("agents proxy tools/list golden", () => {
   it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
     type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
     const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.DUSK_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(5);
+    expect(nonChief).toHaveLength(4);
     for (const name of nonChief) {
       const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
       const tools = new Map((toolsOf(wires[name]!) as SchemaTool[]).map((tool) => [tool.name, tool]));
@@ -266,21 +262,12 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("leaves out only what a room, a thread working for its opener, and a chat that can never pick its computer, would be refused", () => {
+  it("leaves out only what a thread working for its opener, and a chat that can never pick its computer, would be refused", () => {
     const names = (name: string) => toolsOf(wires[name]!).map((tool) => tool.name);
     expect(names("default+no-computer-pick")).toEqual(names("default").filter((tool) => tool !== "select_computer"));
-    for (const name of ["default", "non-chief"]) {
-      const groupTools = ["list_group_bots", "read_group_chat"];
-      expect(names(`${name}+room`).filter((tool) => !groupTools.includes(tool)), name).toEqual(names(name).filter((tool) => !["select_computer", "connect_ai_key", "manage_tako", "get_bot", "tako_action", "manage_bot_skills", "show_widget", "show_html", "show_products", "show_ui", "draw_design", "delete_design", "react", "wait_until", "list_waits", "cancel_wait", "background_job", "request_credential", "use_secret", "request_sign_in", "fill_login", "request_screen_access", "mcp_server", ...TRACKED_TASK_TOOLS].includes(tool)));
-      expect(names(`${name}+room`), name).toEqual(expect.arrayContaining(groupTools));
-      expect(names(name), name).not.toEqual(expect.arrayContaining(groupTools));
-      expect(names(`${name}+room`), name).toContain("start_thread");
-    }
     expect(names("default+opened")).toEqual(names("default").filter((tool) => !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool)));
     for (const [name, profile] of Object.entries(PROFILES)) {
       expect(names(name).includes("select_computer"), name).toBe(profile.env.DUSK_COMPUTER_SELECTION === "1");
-      expect(names(name).includes("show_widget"), name).toBe(profile.env.DUSK_ROOM !== "1");
-      expect(names(name).includes("wait_until"), name).toBe(profile.env.DUSK_ROOM !== "1");
     }
   });
 

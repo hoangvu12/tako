@@ -152,11 +152,10 @@ starts at the level of the Chief conversation it came from: Auto-accept edits,
 Approve for me, or Full access. The teammate's thread is switched to that
 level, keeps it, and opens with a line saying so ("Approve for me — delegated
 by Clive, a Chief of Staff on Approve for me"); you can still change it in
-that thread. Work a Chief hands out inside a room runs at the Chief's level
-for that turn. It flows down every hop, not just the first: when Ada, working
+that thread. It flows down every hop, not just the first: when Ada, working
 for Clive, hands part of it to Bea, Bea's work runs at Clive's level too
 ("Approve for me — delegated by Ada, from Clive, a Chief of Staff on Approve
-for me"), in threads and rooms alike. Each hand-off looks up its chain to the
+for me"). Each hand-off looks up its chain to the
 nearest Chief conversation (`apps/server/host/delegated-level.ts`). The level is
 computed once when the assignment is written and recorded on it
 (docs/runtime-contract.md §3); the turn runs with exactly that level.
@@ -182,8 +181,7 @@ ends. API models (OpenAI-compatible, MiniMax, Mistral, Grok API) have no
 native session, so their driver keeps the allow for that bot, that exact tool
 and that exact server (as launched: a changed command, URL or credential is
 another server, and a bridge into a VM or a cloud desktop is new each turn) for the
-rest of the conversation, in memory until the server restarts. Another bot in
-the same room asks again.
+rest of the conversation, in memory until the server restarts.
 
 For a read-shaped tool from a configured custom MCP server, the card also
 offers **Always allow**. This is an explicit standing grant for that exact bot,
@@ -303,10 +301,9 @@ silently substitute unrestricted access when a mode is rejected.
 
 dusk bot's built-in agents MCP server describes its scoped reads with
 explicit read-only, non-destructive, idempotent, closed-world metadata:
-`list_bots`, `list_rooms`, `list_threads`, `assignment_status`,
+`list_bots`, `list_threads`, `assignment_status`,
 `session_search`, `trigger_info`, and `skills_list`.
-Session recall still enforces own-bot access and records its existing room
-disclosure audit. These hints do not grant access to another bot's conversations.
+Session recall still enforces own-bot access. These hints do not grant access to another bot's conversations.
 Writes, credential requests, proposals, and third-party tools do not inherit
 these hints. The metadata is available to every engine using this integration;
 whether an engine consumes it remains that engine's behavior. Arbitrary MCP

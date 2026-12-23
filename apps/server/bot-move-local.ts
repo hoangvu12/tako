@@ -662,7 +662,7 @@ function ownOldBot(reader: Reader, root: string, record: Record<string, unknown>
   }
   bot.memoryFiles = files;
   bot.skills = readSkills(reader, join(workspace, "skills"));
-  bot.routines = routines.filter((one) => one.botId === id && !one.groupId).flatMap((one) => {
+  bot.routines = routines.filter((one) => one.botId === id).flatMap((one) => {
     const prompt = text(one.prompt);
     const schedule = isRecord(one.schedule) ? one.schedule as PackageRoutineSchedule : undefined;
     return prompt ? [routine({ name: text(one.name) || "Routine", instruction: prompt, paused: one.enabled === false, ...(schedule ? { schedule } : {}) })] : [];

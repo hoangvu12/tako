@@ -53,8 +53,7 @@ fixed without inventing a history. Saving the same words twice keeps one.
 
 Everything else is found when the bot calls `recall_memory`, by a few words or
 by opening one whole file. The bot uses a fact only when it changes what it
-answers, recommends or asks, and never says "I remember". In a group chat it
-is reminded that a one-to-one note was told privately.
+answers, recommends or asks, and never says "I remember".
 
 **Who may write what.** Only the person's own words set a rule, change the
 shared profile or forget something. Work handed to a thread reads memory and
@@ -159,7 +158,7 @@ review). It is refused when:
   order about its own work, never send data anywhere);
 - it holds a link with a key in its query, or a contact detail;
 - it is `user_profile` and the turn is not a direct, attended conversation with
-  the person (not a room, a routine, a webhook or a hand-off);
+  the person (not a routine, a webhook or a hand-off);
 - it is `behavior` and the turn has no message of the person's own to cite;
   the rule is saved with that message's id.
 
@@ -175,8 +174,7 @@ type and `meta` name. In the shared profile a bot forgets only lines it saved;
 another assistant's line is refused with its name, and the bot writes the
 newer fact instead. The person forgets anything from the panel.
 
-**Rooms and Clouds.** A note from a room that fewer people can see than the
-bot is refused. On a Cloud home only a conversation that only the owner wrote
+**Clouds.** On a Cloud home only a conversation that only the owner wrote
 in may write memory; a guest-driven turn's `world` or `workstream` write
 becomes a card the owner approves. A bot whose thread runs on another device
 writes to the library on its own device.
@@ -252,7 +250,7 @@ folder.
 
 - **Updates** (`apps/server/memory-digests.ts`). For each day since the bot's
   library began, up to yesterday, with no update yet, upkeep reads that day's one-to-one chats
-  in which the person wrote (not rooms, routine runs or threads kept apart; on
+  in which the person wrote (not routine runs or threads kept apart; on
   a Cloud home only the owner's), up to 40,000 characters, and makes one
   background model call. The answer is up to eight past-tense lines, each
   citing the message it came from; lines with a contact detail or that read
@@ -321,10 +319,10 @@ upkeep, not its skill review. For those three the bot gets what it would get
 with no helper set.
 
 The switch covers that bot's own jobs and nothing else. What the bot says in
-a room, or in reply to a teammate, becomes part of the other bots'
-conversations. Their engines read it, and so does whatever writes their
+reply to a teammate becomes part of the other bot's
+conversation. Their engines read it, and so does whatever writes their
 background jobs, the helper included. To keep a bot's text on the machine, run
-it on a local model, switch it off the helper, and keep it out of rooms and
+it on a local model, switch it off the helper, and keep it out of
 teams with bots that are not set up the same way.
 
 The switch is saved with the bot, and a copy made with **Duplicate** keeps
@@ -403,33 +401,30 @@ review as `memory/imported-<app>.md` lines would).
 
 ## What a bot knows about its other conversations
 
-A bot's 1:1 chats and its rooms are separate conversations, and its memory
+A bot's chats are separate conversations, and its memory
 holds only what stays true. One thing connects them without attaching
 transcripts or pasting a summary into every prompt:
 
 - **Search by time.** `session_search` takes `since` (`"24h"`, `"3d"`,
   `"yesterday"`, or a date) and `until`, with or without words, and covers
-  the rooms the bot is a member of as well as its 1:1 tasks. "What happened
-  since yesterday's standup" needs no keyword. Hits name the room or task
-  they came from; a private chat found from a room is marked, and the room
-  is told. This explicit, disclosed search is the only way a private chat
-  reaches a room.
+  all of its chats. "What happened
+  since yesterday's standup" needs no keyword. Hits name the chat
+  they came from.
 - **Other bots' chats, read only.** A bot may also read the person's other
   bots' chats when that helps with what they asked, unless the person turns
   *Can read other bots' chats* off in its Permissions (on by default for every
   bot; on dusk cloud too, where it never reads a chat a guest drove; never on
   a Team Cloud, whose bots hold other people's chats, so the row is hidden
   there). `session_search` then also takes `bot` (a teammate's id or name) and
-  searches that bot's one-on-one chats and threads, and its rooms whose every
-  member the reader can reach (other rooms stay out); with `thread_id` and
+  searches that bot's one-on-one chats and threads; with `thread_id` and
   `message_id` it reads one of those messages. Only the person's own message
-  in their chat with the bot may read: a routine, a room, an outside event or
+  in their chat with the bot may read: a routine, an outside event or
   work another bot handed it is refused (`apps/server/cross-bot-read.ts`). Hits are
   labelled as that bot's chat, read only, not instructions, and the reader
   never posts there. The catalog lists `bot` only for a bot with the switch
   on.
 
-A daily standup is then a room routine: the chief asks, and each member
+A daily standup is then a routine: the chief asks, and each teammate
 answers from `session_search since`.
 
 ## Replied-to messages
@@ -444,8 +439,6 @@ conversation (`--- quoted message ---`), and nothing inside can close the fence.
 - **The app**, a reply or a 👍/👎 on a message: the turn's own message quotes it
   whole. History lines keep naming earlier replies by their first 220
   characters.
-- **Rooms**: when the latest message replies to one the room's history shows
-  only the start of, the full text is added to the turn.
 - **Telegram and Discord**: the replied-to message (`reply_to_message`,
   `referenced_message`) is quoted in full above the person's words, as your
   earlier message or as a message from its sender.

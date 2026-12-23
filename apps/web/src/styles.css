@@ -3569,7 +3569,7 @@ button:disabled.bg-danger {
   margin-top: -34px;
 }
 
-/* Room speaker names. Each skin sets a tone of the bot's palette that clears
+/* A bot's name in its own colour. Each skin sets a tone of the bot's palette that clears
    4.5:1 on the thread (--color-app). The class below only picks the token. */
 .bot-identity[data-bot-color="green"] { color: var(--identity-green); }
 .bot-identity[data-bot-color="blue"] { color: var(--identity-blue); }

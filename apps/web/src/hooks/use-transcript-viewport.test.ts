@@ -912,7 +912,7 @@ describe("transcript viewport", () => {
     expect(view.current.following).toBe(false);
   });
 
-  it("re-arms following when another bot or room opens", () => {
+  it("re-arms following when another bot opens", () => {
     const view = mount({ messages: rows(30) });
     view.act(() => press("PageUp"));
     expect(view.current.following).toBe(false);

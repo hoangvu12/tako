@@ -14,7 +14,7 @@ import { serverLine } from "./server-lines.ts";
 import type { OutboundCounts } from "./outbound-counts.ts";
 import type { CardEdits, OutboundRequestService } from "./outbound-requests.ts";
 import { outboundCard } from "./outbound-requests.ts";
-import type { BotRecord, GroupRecord, Store } from "./store.ts";
+import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
@@ -31,8 +31,6 @@ export interface OutboundHoldDeps {
   outboundCounts: OutboundCounts;
   /** How long a "Send on your behalf?" card waits before it times out. */
   holdMs: number;
-  connectorThread: (botId: string, threadId: string) => { group?: GroupRecord } | null;
-  activeGroupTurnForBot: (botId: string) => { threadId: string } | null;
   notify: (notification: Notification | null) => void;
 }
 
@@ -107,30 +105,24 @@ export interface OutboundHold {
 }
 
 export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
-  const { store, outboundRequests, outboundCounts, connectorThread, activeGroupTurnForBot, notify } = deps;
+  const { store, outboundRequests, outboundCounts, notify } = deps;
   const DATA_DIR = deps.dataDir;
   const { holdMs } = deps;
   /** Per conversation, until when a confirmed purchase lets one app call that buys go ahead. */
   const purchasePasses = new Map<string, number>();
-  const from = (bot: OutboundHoldBot, threadId: string) =>
-    connectorThread(bot.id, threadId)?.group ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {};
 
   async function askOnCard(bot: OutboundHoldBot, threadId: string, tool: string, summary: string, active: () => boolean, input: CardInput): Promise<Asked> {
-    const owner = connectorThread(bot.id, threadId);
     const held = outboundRequests.open({ botId: bot.id, threadId, tool, timeoutMs: holdMs, reviews: input.messageReview ? "message" : "email" });
     const card = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      ...from(bot, threadId),
       card: { ...input, requestId: held.requestId, tool, held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound" },
     });
     appendDecision(DATA_DIR, {
       threadId, requestId: held.requestId, botId: bot.id, botName: bot.name,
       tool, summary, decision: "card-shown", source: "outbound",
     });
-    if (owner?.group) {
-      if (activeGroupTurnForBot(bot.id)?.threadId === threadId) store.setActivity(bot.id, "waiting-on-you");
-    } else if (store.taskByThread(bot.id, threadId)?.busy) {
+    if (store.taskByThread(bot.id, threadId)?.busy) {
       store.setTaskActivity(bot.id, threadId, "waiting-on-you");
     }
     notify(buildNotification("approval", bot, threadId, input.title === SEND_TITLE ? summary : `${input.title}\n${input.subtitle}`, { avatarUrl: bot.avatarUrl }));
@@ -138,10 +130,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
     const edits = outboundRequests.edits(held.requestId);
     outboundRequests.forget(held.requestId);
     if (active()) {
-      const waiting = store.bot(bot.id);
-      if (owner?.group) {
-        if (activeGroupTurnForBot(bot.id)?.threadId === threadId && turnWaitedOnPerson(waiting)) store.setActivity(waiting.id, "working");
-      } else if (turnWaitedOnPerson(store.taskByThread(bot.id, threadId))) {
+      if (turnWaitedOnPerson(store.taskByThread(bot.id, threadId))) {
         store.setTaskActivity(bot.id, threadId, "working");
       }
     }

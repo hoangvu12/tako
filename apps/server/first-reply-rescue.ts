@@ -24,10 +24,8 @@ const AI_OUTPUT = new Set<RuntimeEvent["type"]>([
 ]);
 
 export interface FirstReplyRescueDeps {
-  store: Pick<Store, "appendMessage" | "patchMessage" | "botByThread" | "bot" | "groupByThread">;
+  store: Pick<Store, "appendMessage" | "patchMessage" | "botByThread" | "bot">;
   botForThread(botId: string, threadId: string): BotRecord | null;
-  /** The bot speaking in a room thread right now. */
-  speaker(threadId: string): { botId: string; name: string; color: string } | undefined;
   /** The instance actually running the thread's turn, when known. */
   runningEngine(threadId: string): string | undefined;
   engineName(instanceId: string): string;
@@ -75,23 +73,19 @@ export function createFirstReplyRescue(deps: FirstReplyRescueDeps): { onEvent(ev
     if (watch.phase !== "waiting" || watches.get(threadId) !== watch) return;
     watch.phase = "over";
     if (deps.quiet(threadId) || !deps.live(threadId, watch.turnId)) return;
-    const speaker = deps.speaker(threadId);
-    const group = speaker ? deps.store.groupByThread(threadId) : undefined;
-    const owner = speaker ? deps.store.bot(speaker.botId) : deps.store.botByThread(threadId);
-    const bot = owner && !group ? deps.botForThread(owner.id, threadId) ?? owner : owner;
-    if (!bot) return;
+    const owner = deps.store.botByThread(threadId);
+    if (!owner) return;
+    const bot = deps.botForThread(owner.id, threadId) ?? owner;
     const instanceId = deps.runningEngine(threadId) ?? bot.modelSelection.instanceId;
     const ai = deps.engineName(instanceId);
-    const request = group ? undefined : deps.requests.get(threadId);
+    const request = deps.requests.get(threadId);
     const requestMessageId = request && !request.stopped && request.turnId === watch.turnId ? request.messageId : undefined;
     const rescue: FirstReplyRescue = {
       botId: bot.id, threadId, turnId: watch.turnId, ...(requestMessageId ? { requestMessageId } : {}), instanceId, ai,
-      ...(group ? { groupId: group.id } : {}),
     };
     const name = firstReplyWaitingName(bot.name, ai);
     const row = deps.store.appendMessage(threadId, {
       role: "bot", kind: "activity", turnId: watch.turnId,
-      ...(speaker && group ? { from: { botId: speaker.botId, name: speaker.name, color: speaker.color } } : {}),
       tool: { name, ok: true, rescue },
     });
     watch.row = { messageId: row.id, botName: bot.name, rescue };

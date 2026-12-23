@@ -7,25 +7,20 @@ import { useOwnConfigSaver } from "@/lib/config-saver";
 import { setLocale } from "@/lib/i18n";
 import type { Routine } from "@/lib/routines";
 import { RoutinesSheet } from "@/mobile/sheets/RoutinesSheet";
-import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type Group, type Message } from "@/state/store";
+import { BotEditorStore, initialState, StoreProvider, useStore, type Action, type AppState, type Bot, type Message } from "@/state/store";
 import { configSecrets, sealKeySigningInput, type CardSealKey } from "../../../../packages/shared/saved-secrets";
 import { CREDENTIAL_TARGETS, credentialSaveRequest, desktopCredentialSlot, type CredentialTargetId } from "../../../../packages/shared/credential-request";
 import { ArchivedBotsPanel, botConfirmProps } from "./ArchivedBotsPanel";
 import { useAskOnBotDevice } from "./AskConfirm";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { FromOwner } from "./FromOwner";
-import { GroupView } from "./GroupView";
-import { ManageMembersPanel } from "./ManageMembersPanel";
 import { OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { AvatarImageGenerator } from "./AvatarImageGenerator";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { SignInRequestCard } from "./SignInRequestCard";
 import { BotContextMenu } from "./SidebarBotMenu";
-import { NewRoomPanel } from "./SidebarNewRoomPanel";
 import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
-import { RoomContextMenu } from "./SidebarRoomMenu";
 import { SidebarThreadRow } from "./SidebarThreadRow";
 import { VoicePicker } from "./VoicePicker";
 import { PanelHero } from "./bot-panel/PanelHero";
@@ -177,15 +172,6 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(document.querySelector("form")).toBeNull();
   });
 
-  it("a group's members can be left but not saved", async () => {
-    const room = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], device: LAPTOP } as unknown as Group;
-    const onClose = vi.fn();
-    await show(inScreen(away, createElement(ManageMembersPanel, { group: room, onClose })), { bots: [away] });
-    expect(usable(button("Save"))).toBe(false);
-    await press("Cancel");
-    expect(onClose).toHaveBeenCalled();
-  });
-
   it("an automation's editor can be left but not saved", async () => {
     const onClose = vi.fn();
     await show(inScreen(away, createElement(WebhookEditor, { bots: [away], onClose, onCredential() {} })), { bots: [away] });
@@ -321,18 +307,6 @@ describe("what was open in a bot's screen when its device went offline", () => {
     expect(text()).toContain("laptop-c is offline");
   });
 
-  it("a group chat's sidebar menu says why, and still copies its ID", async () => {
-    const room = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], device: LAPTOP } as unknown as Group;
-    const menu = createElement(RoomContextMenu, { menu: { groupId: room.id, x: 0, y: 0 }, onClose() {}, onMoveToSection() {}, onDelete() {} });
-    const works = () => [...document.querySelectorAll("[data-room-menu] button")].filter(usable).length;
-    await show(menu, { groups: [room] });
-    expect(works()).toBe(5);
-    await show(menu, { groups: [{ ...room, deviceOffline: true }] });
-    expect(works()).toBe(1);
-    expect(usable(button("Copy conversation ID"))).toBe(true);
-    expect(text()).toContain("laptop-c is offline");
-  });
-
   it("a routine on the phone can't be run or copied", async () => {
     const sheet = createElement(RoutinesSheet, { sheet: { kind: "routines" }, open: true, onClose() {}, onOpenChat() {}, onOpenSheet() {} } as unknown as Parameters<typeof RoutinesSheet>[0]);
     await show(sheet, { routines: [routine] });
@@ -361,48 +335,6 @@ it("turns off the weekly cap of an offline device's bot only", async () => {
   const cap = async (name: RegExp, id: string) => { await press(name); return usable(document.querySelector(`[data-spend-cap="${id}"] button`)!); };
   expect(await cap(/Juniper/, juniper.id)).toBe(false);
   expect(await cap(/Atlas/, atlas.id)).toBe(true);
-});
-
-it("the first setup of a group on another device has no folder window of this computer", async () => {
-  window.duskDesktop = { pickFolder: async () => "/this/computer" } as unknown as typeof window.duskDesktop;
-  const room: Group = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: [juniper.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1, setupCompletedAt: null, setupSkippedAt: null };
-  const names = () => [...document.querySelectorAll("button")].map((one) => one.textContent?.trim());
-  await show(createElement(FromOwner, { group: room, children: createElement(GroupView, { group: room }) }), { groups: [room] });
-  expect(names()).toContain("Choose");
-  const there = { ...room, device: LAPTOP, deviceOffline: false };
-  answers["GET /api/groups/desk"] = { group: there };
-  await show(createElement(FromOwner, { group: there, children: createElement(GroupView, { group: there }) }), { groups: [there] });
-  await vi.waitFor(async () => { await settle(); expect(text()).toContain("Set up"); });
-  expect(names()).not.toContain("Choose");
-});
-
-describe("a bot that moves to another device while it is ticked", () => {
-  const tick = async (name: string) => { await click(document.querySelector<HTMLElement>(`[data-bot-id="${name}"]`)!); };
-  const gone = { ...sage, device: LAPTOP, deviceOffline: false };
-
-  it("is not put in a new group", async () => {
-    const panel = createElement(NewRoomPanel, { onClose() {} });
-    await show(panel);
-    await tick("atlas");
-    await tick("sage");
-    await show(panel, { bots: [atlas, gone, moss] });
-    expect(usable(button("Create group chat"))).toBe(false);
-    expect(text()).toContain("Pick at least two bots.");
-    await tick("moss");
-    await press("Create group chat");
-    expect(dispatched).toEqual([expect.objectContaining({ type: "createGroup", memberIds: ["atlas", "moss"] })]);
-  });
-
-  it("is not added to a group, and members stay", async () => {
-    const room = { id: "desk", threadId: "desk-thread", name: "Desk", memberIds: ["atlas"], messages: [] } as unknown as Group;
-    const panel = createElement(ManageMembersPanel, { group: room, onClose() {} });
-    await show(panel);
-    await tick("sage");
-    await tick("moss");
-    await show(panel, { bots: [{ ...atlas, device: LAPTOP }, gone, moss] });
-    await press("Save");
-    expect(dispatched).toEqual([{ type: "patchGroup", groupId: "desk", patch: { memberIds: ["atlas", "moss"] } }]);
-  });
 });
 
 it("lists only the apps of the device a bot moved to, also when that device's email can't be read", async () => {
@@ -633,7 +565,7 @@ describe("deleting all archived bots", () => {
     await hydrate(bots);
     await press("Delete all");
   }
-  const hydrate = async (bots: Bot[]) => { await act(async () => { seen.store!.dispatch({ type: "hydrate", bots, groups: [], computerControl: {} }); }); await settle(); };
+  const hydrate = async (bots: Bot[]) => { await act(async () => { seen.store!.dispatch({ type: "hydrate", bots, computerControl: {} }); }); await settle(); };
   const question = () => document.querySelector("[role=alertdialog]")!;
   const confirm = () => click([...question().querySelectorAll("button")].at(-1)!);
 

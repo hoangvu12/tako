@@ -15,7 +15,6 @@ export function gapKey(report) {
     if (kind === "items") return text(entry.key);
     if (kind === "parts") return `${text(entry.key)}:${list(entry.parts).join(",")}`;
     if (kind === "memory") return `${text(entry.bot)}/${text(entry.path)}`;
-    if (kind === "rooms") return text(entry.id);
     return JSON.stringify(entry);
   };
   const shape = {
@@ -50,8 +49,8 @@ export const STAYED_MAX = 8;
 
 /**
  * What stayed on this computer, in the person's words, one line per thing they know: a bot's name for its memory, chats
- * and files, a room's name, an app or a key. `report.names`: bot ids and `room:<id>` to their names; `report.owners`: each
- * short chat's bot id or `room:<id>`. Never a path, a secret or anything written in a chat.
+ * and files, an app or a key. `report.names`: bot ids to their names; `report.owners`: each short chat's bot id.
+ * Never a path, a secret or anything written in a chat.
  */
 export function stayedBehind(report) {
   const gaps = record(report?.gaps) ? report.gaps : {};
@@ -69,13 +68,12 @@ export function stayedBehind(report) {
 
   for (const item of list(gaps.items)) add(text(item?.label) || "Something", "It didn't reach the other computer.");
   for (const item of list(gaps.parts)) add(text(item?.label) || "Something", "Some of its settings didn't reach the other computer.");
-  for (const room of list(gaps.rooms)) add(text(room?.name) || "A room", "This room didn't reach My Cloud.");
   for (const [bot, count] of byBot(list(gaps.memory), (entry) => entry?.bot)) add(nameOf(bot) ?? "A bot", plural(count, "One of its memory notes didn't reach the other computer.", "{n} of its memory notes didn't reach the other computer."));
   for (const bot of new Set(list(gaps.journal))) add(nameOf(bot) ?? "A bot", "Some of its memory history didn't reach the other computer.");
   const files = byBot(list(gaps.files), (path) => /^(?:workspaces|task-workspaces)\/([\w-]{1,128})\//u.exec(text(path))?.[1]);
   for (const [bot, count] of files) add(nameOf(bot) ?? "A bot", plural(count, "One of its files didn't reach the other computer.", "{n} of its files didn't reach the other computer."));
   const chats = byBot([...list(gaps.conversations), ...list(gaps.settings), ...shortChats(report).map((entry) => entry.threadId)], (threadId) => owners[threadId]);
-  for (const [owner, count] of chats) add(nameOf(owner) ?? "Chats", plural(count, "Part of one chat didn't reach the other computer.", "Parts of {n} chats didn't reach the other computer."));
+  for (const [bot, count] of chats) add(nameOf(bot) ?? "Chats", plural(count, "Part of one chat didn't reach the other computer.", "Parts of {n} chats didn't reach the other computer."));
   if (list(gaps.runs).length) add("Routine history", plural(gaps.runs.length, "One past run didn't reach the other computer.", "{n} past runs didn't reach the other computer."));
   if (list(gaps.learned).length) add("What your bots learned about you", "Some of it didn't reach the other computer.");
   if (list(gaps.teams).length) add("Team notes", "Some of them didn't reach the other computer.");

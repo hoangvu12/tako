@@ -21,12 +21,12 @@ export interface OutsideLineageDeps {
   home: boolean;
   /** A Cloud only its owner has ever used. */
   solo(): boolean;
-  store: Pick<Store, "botByThread" | "taskByThread" | "patchTask" | "messagesFor" | "groupByThread">;
+  store: Pick<Store, "botByThread" | "taskByThread" | "patchTask" | "messagesFor">;
   /** This conversation's running turn was started confined. */
   confinedNow(threadId: string): boolean;
   activeRun(threadId: string): RoutineRun | null;
   writer(routineId: string): string | undefined;
-  starters(threadId: string): (string | undefined)[];
+  starter(threadId: string): string | undefined;
   /** Someone but the owner opened it, on a personal Cloud. */
   guestOpened(threadId: string): boolean;
   ownerPerson(person: string | undefined): boolean;
@@ -42,7 +42,7 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
     const bot = store.botByThread(threadId);
     return Boolean(bot && store.taskByThread(bot.id, threadId)?.outside);
   };
-  /** Once only, and for good: nothing clears it. A room's thread has no record of its own: a payload posted into it is. */
+  /** Once only, and for good: nothing clears it. */
   const mark = (threadId: string): void => {
     const bot = store.botByThread(threadId);
     if (bot && !store.taskByThread(bot.id, threadId)?.outside) store.patchTask(bot.id, threadId, { outside: true });
@@ -74,13 +74,10 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
     if (deps.confinedNow(threadId)) return true;
     const run = deps.activeRun(threadId);
     const writer = run ? deps.writer(run.routineId) : undefined;
-    const madeFromOutside = writer === CLOUD_OUTSIDE_KEY || deps.starters(threadId).includes(CLOUD_OUTSIDE_KEY);
+    const madeFromOutside = writer === CLOUD_OUTSIDE_KEY || deps.starter(threadId) === CLOUD_OUTSIDE_KEY;
     if (deps.solo()) return madeFromOutside;
     if (deps.guestOpened(threadId)) return true;
-    if (writer && !deps.ownerPerson(writer)) return true;
-    if (!store.groupByThread(threadId)) return false;
-    const person = store.messagesFor(threadId).findLast((line) => line.role === "user" && !line.peerAsk && line.sender?.id)?.sender?.id;
-    return person !== undefined && !deps.ownerPerson(person);
+    return Boolean(writer && !deps.ownerPerson(writer));
   }
 
   /** Work a guest's turn hands a teammate is the guest's too, however deep. */

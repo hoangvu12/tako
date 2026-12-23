@@ -81,19 +81,17 @@ it.each(["explicit", "inherited"] as const)("persists the %s tool selection befo
   });
 }, 60_000);
 
-it.each(["direct", "preview", "room"] as const)("keeps a corrupt persisted selection fail-closed while reporting the %s result", async (surface) => {
+it.each(["direct", "preview"] as const)("keeps a corrupt persisted selection fail-closed while reporting the %s result", async (surface) => {
   const fixture = await launchVerificationServer();
   let restarted: ReturnType<typeof spawn> | undefined;
   const log = openSync(fixture.info.logPath, "a", 0o600);
   try {
     const control = (args: string[]) => runControlDusk([...args, "--url", fixture.info.url]);
     const { bot } = await control(["new-bot", "--name", "Corrupt scope fixture"]) as any;
-    const { channel } = await control(["new-channel", "--name", "Corrupt scope room", "--members", bot.id]) as any;
     const stopped = once(fixture.child, "close"); fixture.child.kill(); await stopped;
     const file = join(fixture.info.dataDir, "bots.json");
     const bots = JSON.parse(readFileSync(file, "utf8"));
-    const scopedId = surface === "room" ? channel.memberIds[0] : bot.id;
-    const storedBot = bots.find((row: { id: string }) => row.id === scopedId);
+    const storedBot = bots.find((row: { id: string }) => row.id === bot.id);
     storedBot.toolScope = { allow: "all" };
     writeFileSync(file, JSON.stringify(bots));
     restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
@@ -105,24 +103,19 @@ it.each(["direct", "preview", "room"] as const)("keeps a corrupt persisted selec
       try { return (await fetch(`${fixture.info.url}/api/health`)).ok; } catch { return false; }
     }, { timeout: 15_000 }).toBe(true);
     const loaded = await fetch(`${fixture.info.url}/api/bots?messages=0`).then((response) => response.json()) as { bots: Array<{ id: string; toolScope?: unknown }> };
-    expect(loaded.bots.find((row) => row.id === scopedId)?.toolScope).toEqual({ allow: "all" });
+    expect(loaded.bots.find((row) => row.id === bot.id)?.toolScope).toEqual({ allow: "all" });
     if (surface === "preview") {
       const preview = await fetch(`${fixture.info.url}/api/bots/${bot.id}/local-computer?threadId=${storedBot.threadId}`);
       expect(preview.status).toBe(200);
       expect(await preview.json()).not.toHaveProperty("error");
       expect((await fetch(`${fixture.info.url}/api/bots/${bot.id}/local-computer?threadId=not-a-task`)).status).toBe(404);
-    } else if (surface === "direct") {
+    } else {
       const before = await control(["messages", "--bot", bot.id, "--limit", "10"]);
       const sent = await fetch(`${fixture.info.url}/api/bots/${bot.id}/messages`, { method: "POST",
         headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Must not run." }) });
       expect(sent.status).toBe(409);
       expect(await sent.json()).toMatchObject({ error: expect.stringMatching(/tool selection is invalid/i) });
       expect(await control(["messages", "--bot", bot.id, "--limit", "10"])).toEqual(before);
-    } else {
-      await control(["send-channel", "--channel", channel.id, "--text", "Must not run."]);
-      await control(["wait", "--channel", channel.id, "--timeout", "30"]);
-      const messages = await control(["messages", "--channel", channel.id, "--limit", "10"]);
-      expect(JSON.stringify(messages)).toMatch(/tool selection is invalid/i);
     }
     expect(existsSync(fixture.fixtureDumpPath)).toBe(false);
   } finally {
@@ -134,7 +127,7 @@ it.each(["direct", "preview", "room"] as const)("keeps a corrupt persisted selec
   }
 }, 60_000);
 
-it("refuses selection changes during direct and room turns, and widens an idle bot while another works", async () => {
+it("refuses selection changes during a turn, and widens an idle bot while another works", async () => {
   await withFixture("hang", async ({ api, control, dump, url }) => {
     const { bot } = await control(["new-bot", "--name", "Active scope fixture"]);
     const { bot: idle } = await control(["new-bot", "--name", "Idle scope fixture"]);
@@ -148,10 +141,6 @@ it("refuses selection changes during direct and room turns, and widens an idle b
     expect((await api("PATCH", `/api/bots/${idle.id}`, { toolScope: { allow: ["native:read"] } }, { origin: url })).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${idle.id}`, { toolScope: { allow: [] } })).status).toBe(200);
     await control(["interrupt", "--bot", bot.id]); await control(["wait", "--bot", bot.id, "--timeout", "30"]);
-    const { channel } = await control(["new-channel", "--name", "Selected tools room", "--members", bot.id]);
-    await control(["send-channel", "--channel", channel.id, "--text", "Stay active in this room."]); await dump();
-    expect((await api("PATCH", `/api/bots/${channel.memberIds[0]}`, { toolScope: { deny: ["native:bash"] } }, { origin: url })).status).toBe(409);
-    await control(["interrupt", "--channel", channel.id]); await control(["wait", "--channel", channel.id, "--timeout", "30"]);
   });
 }, 60_000);
 

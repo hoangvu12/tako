@@ -47,9 +47,9 @@ const threadIdIn = (text: string) => /thread id: ([\w-]+)/.exec(text)![1]!;
 async function quiet(): Promise<void> {
   await expect.poll(async () => {
     const views = await Promise.all(Object.values(servers).map(async (server) => (await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as {
-      bots: Bot[]; groups: Array<{ busyBotId?: string }>; botQueuedMessages: Record<string, unknown>;
+      bots: Bot[]; botQueuedMessages: Record<string, unknown>;
     }));
-    return views.every((view) => !Object.keys(view.botQueuedMessages).length && !view.groups.some((room) => room.busyBotId)
+    return views.every((view) => !Object.keys(view.botQueuedMessages).length
       && !view.bots.some((bot) => bot.busy || bot.tasks.some((task) => task.busy)));
   }, { timeout: 60_000, interval: 250 }).toBe(true);
 }
@@ -163,16 +163,6 @@ describe("messages between threads on different devices", () => {
     await expect.poll(() => userLines("desktopD", parent.id, parent.threadId), { timeout: 30_000 }).toContain(`From your child thread #Right on server-b [thread id: ${right}]:\n\nWe split the files.`);
     expect(await activities("serverB", helpers.desktopD.id, right)).toEqual(expect.arrayContaining(["Sent a message to #Left on server-a", `Sent a message to ${await threadLabel("desktopD", parent.threadId)} on desktop-d`]));
   }, 240_000);
-
-  it("a child messages its parent in a room and reports its result there", async () => {
-    await quiet();
-    const { channel } = await runControlDusk(["new-channel", "--name", "Planning", "--members", helpers.desktopD.id, "--url", servers.desktopD.url]) as { channel: { id: string; activeTaskId: string } };
-    const [sent] = await scripted("serverA", [{ ...message(channel.activeTaskId, "The outline is ready."), for: "Do Outline." }], () => scripted("desktopD", [{ ...startOn("server-a", "Outline"), for: "Start planning." }], () =>
-      runControlDusk(["send-channel", "--channel", channel.id, "--text", "Start planning.", "--url", servers.desktopD.url])));
-    expect(sent).toContain("Sent to #Planning on desktop-d.");
-    const lines = async () => ((await (await fetch(`${servers.desktopD.url}/api/threads/${channel.activeTaskId}/messages`)).json()) as { messages: Line[] }).messages.map((line) => line.text);
-    await expect.poll(lines, { timeout: 30_000 }).toEqual(expect.arrayContaining([expect.stringContaining("The outline is ready."), expect.stringContaining("#Outline on server-a finished")]));
-  }, 120_000);
 
   it("refuses messages to threads outside the sender's family, from a parent and from a child", async () => {
     const parent = helpers.desktopD;

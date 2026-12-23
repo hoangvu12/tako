@@ -224,11 +224,10 @@ test("an app or key that could not move is said with the other computer's reason
   assert.deepEqual(outcome.result.failed, [{ key: "key:openrouter", kind: "connection", label: "OpenRouter", error: "The other computer said: this key is not for this Cloud", final: true }]);
 });
 
-test("a move has the other computer keep as its owner's the lines it already held of this computer's bots and rooms, by row id only, and Send everything never asks", async () => {
+test("a move has the other computer keep as its owner's the lines it already held of this computer's bots, by row id only, and Send everything never asks", async () => {
   const conversations = [
     { bot: "ember", threadId: "t-ember", last: 1, lastId: "t-ember-1", busy: false },
     { bot: "juno", threadId: "t-juno", last: 1, lastId: "t-juno-1", busy: false },
-    { room: "r1", threadId: "t-room", last: 1, lastId: "t-room-1", busy: false },
   ];
   const asked = [];
   const make = () => sides({ here: [bot("ember", { soul: "s" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations, rowIds: { "t-ember": 12_001 },
@@ -239,8 +238,8 @@ test("a move has the other computer keep as its owner's the lines it already hel
     } });
   const outcome = await createCloudSend(make().deps).send({ reason: "move" });
   assert.deepEqual(outcome.result.failed, []);
-  assert.deepEqual(asked, [[["t-ember", 5_000, "t-ember-1"], ["t-ember", 5_000, "t-ember-5001"]], [["t-ember", 2_001, "t-ember-10001"], ["t-room", 1, "t-room-1"]]],
-    "Ember's and the room's row ids, at most 10,000 a request; Juno is not on the other computer");
+  assert.deepEqual(asked, [[["t-ember", 5_000, "t-ember-1"], ["t-ember", 5_000, "t-ember-5001"]], [["t-ember", 2_001, "t-ember-10001"]]],
+    "Ember's row ids, at most 10,000 a request; Juno is not on the other computer");
   asked.length = 0;
   await createCloudSend(make().deps).send();
   assert.deepEqual(asked, [], "only the move asks");
@@ -368,14 +367,14 @@ test("while the chats go, the move's progress counts chats only: the automations
   assert.deepEqual(counted.at(-1), { done: 2, total: 2 });
 });
 
-test("a check that finds things missing names, for what may stay behind, each short chat's bot and every bot and room by name", async () => {
+test("a check that finds things missing names, for what may stay behind, each short chat's bot and every bot by name", async () => {
   // Seen on a customer's PC: the check found things missing pass after pass, and only this computer's log said what.
   const manifest = (side) => ({ v: 1, appVersion: "0.1.140", items: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], memory: [], journal: [], learned: [], forgotten: [], teams: [],
-    rooms: [{ id: "r1", name: "Launch room", members: ["b1"], threads: ["t-r1"] }], connections: [],
+    connections: [],
     conversations: [{ threadId: "t-b1", bot: "b1", rows: 1, newest: "t-b1-1", settings: {} }, { threadId: "t-b2", bot: "b2", rows: 1, newest: "t-b2-1", settings: {} }],
     attachments: side === "here" ? ["0b6c9f2e-1d4a.mp3"] : [], files: [], automations: [], runs: [] });
   const s = sides({ here: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], there: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], onCall: (method, route, body) => {
-    if (route === "/api/cloud-send/manifest") return reply(200, { ...manifest("there"), rooms: [{ id: "r1", name: "Launch room", members: ["b1"], threads: ["t-r1"] }] });
+    if (route === "/api/cloud-send/manifest") return reply(200, manifest("there"));
     if (route === "/api/cloud-send/chats/verify") {
       const threadId = body.conversations[0].threadId;
       return reply(200, { v: 1, conversations: [{ threadId, missing: threadId === "t-b1" ? body.conversations[0].ids : [], unstamped: 0, path: { holds: true, at: null, leaf: `${threadId}-1`, length: 1 } }] });
@@ -390,6 +389,6 @@ test("a check that finds things missing names, for what may stay behind, each sh
   const report = await createCloudSend(s.deps).check();
   assert.equal(report.ok, false);
   assert.deepEqual(report.attachments, ["0b6c9f2e-1d4a.mp3"], "one this computer no longer has is missing pass after pass");
-  assert.deepEqual(report.names, { b1: "b1", b2: "b2", "room:r1": "Launch room" });
+  assert.deepEqual(report.names, { b1: "b1", b2: "b2" });
   assert.deepEqual(report.owners, { "t-b1": "b1" }, "only the chats found short");
 });

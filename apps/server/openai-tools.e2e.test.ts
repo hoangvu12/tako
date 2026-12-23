@@ -3,7 +3,6 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
-import { roomTurnVoiceNote } from "./group-voice.ts";
 import { UNDELIVERED_NOTE } from "./host/turn-sends.ts";
 
 // The fixture can only write one fixed file in the launcher's disposable home: provider arguments cannot select a path.
@@ -231,22 +230,9 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
         const preview = await api("GET", `/api/bots/${bot.id}/system-prompt`);
         const previewText = JSON.stringify(preview.sections);
         expect(previewText).not.toContain("update it with your file tools");
-        const { group } = await api("POST", "/api/groups", {
-          name: "API memory room", memberIds: [bot.id],
-          setup: { bulletin: "" },
-        });
-        await control(["send-channel", "--channel", group.id, "--text", "Greet this room."]);
-        expect((await control(["wait", "--channel", group.id, "--timeout", "20"])).status).toBe("settled");
-        const room = delivered(requests.at(-1)!);
-        expectTurnEndsWith(requests.at(-1)!, `\nUser: Greet this room.\n\n(Reply to the conversation above as API tool ${mode}. ${roomTurnVoiceNote({})})`);
-        expect(room.turn).not.toContain("through the API");
-        expect(room.all).not.toContain("File locations for this bot");
-        expect(room.all).not.toContain("update it with your file tools");
-        await control(["messages", "--channel", group.id, "--limit", "10"]);
         if (mode === "tools-off") {
           expect(requests.at(-1)).not.toHaveProperty("tools");
           expect(existsSync(startupMarker)).toBe(false);
-          expect(room.all).not.toContain("Save a fact worth keeping with memory_update");
           expect(previewText).not.toContain("Save a fact worth keeping with memory_update");
         }
       }

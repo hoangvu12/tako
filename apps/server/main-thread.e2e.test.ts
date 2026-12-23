@@ -36,8 +36,7 @@ async function launch() {
     await expect.poll(async () => (await api("GET", "/api/routines")).runs.find(find)?.status, { timeout: 20_000 }).toBe("completed");
     return (await api("GET", "/api/routines")).runs.find(find).threadId as string;
   };
-  const seatOf = async (room: { memberIds: string[] }) => (await cli("bots")).bots.find((bot: any) => bot.id === room.memberIds[0]);
-  return { fixture, url, dataDir, api, cli, wire, tasks, stamps, thread, idle, said, replied, finished, seatOf };
+  return { fixture, url, dataDir, api, cli, wire, tasks, stamps, thread, idle, said, replied, finished };
 }
 
 it("stamps askedAt where a person writes, never for a routine, a webhook, start_thread, a teammate's hand-off or a Slack relay", async () => {
@@ -108,12 +107,11 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
 }, 120_000);
 
 it("moves no main thread for a teammate's work or results; results are news where they land", async () => {
-  const { fixture, dataDir, api, cli, wire, tasks, stamps, thread, idle, said, replied, seatOf } = await launch();
+  const { fixture, dataDir, api, cli, wire, tasks, stamps, thread, idle, said, replied } = await launch();
   try {
     await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
-    const { channel: room } = await cli("new-channel", "--name", "Desk", "--members", (await cli("new-bot", "--name", "Asker", "--section", "Ops")).bot.id, "--section", "Ops");
-    const { channel: bench } = await cli("new-channel", "--name", "Bench", "--members", (await cli("new-bot", "--name", "Teammate", "--section", "Ops")).bot.id, "--section", "Ops");
-    const [asker, teammate] = await Promise.all([room, bench].map(seatOf));
+    const asker = (await cli("new-bot", "--name", "Asker", "--section", "Ops")).bot;
+    const teammate = (await cli("new-bot", "--name", "Teammate", "--section", "Ops")).bot;
     const chief = (await cli("new-bot", "--name", "Chief", "--section", "Ops")).bot;
     await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true });
     writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({
@@ -130,7 +128,7 @@ it("moves no main thread for a teammate's work or results; results are news wher
       ] },
     }));
 
-    await cli("send-channel", "--channel", room.id, "--text", "Open a side job that asks Teammate.");
+    await cli("send", "--bot", asker.id, "--task", asker.activeTaskId, "--text", "Open a side job that asks Teammate.");
     const side = await thread(asker.id, "Side job");
     await replied(asker.id, side.threadId, "Side job done: the books balance.");
     expect(await said(teammate.activeTaskId)).toContain("The books balance.");
@@ -139,15 +137,15 @@ it("moves no main thread for a teammate's work or results; results are news wher
     await cli("send", "--bot", teammate.id, "--task", teammate.activeTaskId, "--text", "Reconcile the invoices.");
     await idle(teammate.id);
 
-    expect(stamps(asker.id)).toEqual({});
+    expect(Object.keys(stamps(asker.id))).toEqual([asker.activeTaskId]);
     expect(Object.keys(stamps(teammate.id))).toEqual([teammate.activeTaskId]);
     expect(stamps(chief.id)).toEqual({});
     expect((await wire(asker.id)).mainThreadId).toBe(asker.activeTaskId);
     expect((await wire(teammate.id)).mainThreadId).toBe(teammate.activeTaskId);
     expect((await wire(chief.id)).mainThreadId).toBe(chief.activeTaskId);
     expect((await tasks(asker.id)).find((task) => task.threadId === side.threadId)).toMatchObject({ background: true, unread: false });
-    await expect.poll(async () => said(room.activeTaskId), { timeout: 20_000 })
-      .toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`^relayed: #Side job finished \\[thread id: ${side.threadId}\\]:\\n\\n[\\s\\S]*Side job done: the books balance\\.$`)), "Read the side job's result."]));
+    await expect.poll(async () => said(asker.activeTaskId), { timeout: 20_000 })
+      .toEqual(expect.arrayContaining([expect.stringMatching(new RegExp(`#Side job finished \\[thread id: ${side.threadId}\\]:\\n\\n[\\s\\S]*Side job done: the books balance\\.$`)), "Read the side job's result."]));
   } finally {
     await fixture.close();
   }
@@ -188,12 +186,11 @@ it("marks a job's review answer and a webhook post unread where they land", asyn
   }
 }, 120_000);
 
-it("keeps the person's own chat main after they open and write in a thread the bot opened for itself from a room", async () => {
-  const { fixture, dataDir, api, cli, wire, thread, replied, seatOf } = await launch();
+it("keeps the person's own chat main after they open and write in a thread the bot opened for itself", async () => {
+  const { fixture, dataDir, api, cli, wire, thread, replied } = await launch();
   try {
     await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
-    const { channel: room } = await cli("new-channel", "--name", "Desk", "--members", (await cli("new-bot", "--name", "Starter")).bot.id);
-    const bot = await seatOf(room);
+    const bot = (await cli("new-bot", "--name", "Starter")).bot;
     writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({
       [bot.id]: { turns: [
         { steps: [{ tool: "start_thread", arguments: { title: "Fix the login bug", message: "Fix the login bug." } }], reply: "Opened a new session for it." },
@@ -205,17 +202,17 @@ it("keeps the person's own chat main after they open and write in a thread the b
       ] },
     }));
     const main = bot.activeTaskId as string;
-    await cli("send-channel", "--channel", room.id, "--text", "Open a new local session for the login bug.");
+    await cli("send", "--bot", bot.id, "--task", main, "--text", "Open a new local session for the login bug.");
     const side = await thread(bot.id, "Fix the login bug");
     await replied(bot.id, side.threadId, "Looking into the login bug.");
-    await replied(bot.id, room.activeTaskId, "Read the thread's result.");
-    await cli("wait", "--channel", room.id, "--timeout", "30");
+    await replied(bot.id, main, "Read the thread's result.");
+    await cli("wait", "--bot", bot.id, "--task", main, "--timeout", "30");
     // the person opens the new session and writes in it
     await api("POST", `/api/bots/${bot.id}/tasks/${side.threadId}?messages=50`, {});
     await cli("send", "--bot", bot.id, "--task", side.threadId, "--text", "Also check the logout button.");
     await replied(bot.id, side.threadId, "Done with the login bug.");
-    await replied(bot.id, room.activeTaskId, "Read the thread's new result.");
-    await cli("wait", "--channel", room.id, "--timeout", "30");
+    await replied(bot.id, main, "Read the thread's new result.");
+    await cli("wait", "--bot", bot.id, "--task", main, "--timeout", "30");
     const after = await wire(bot.id);
     expect(after.threadId).toBe(side.threadId);
     // the bot's row still leads back to the chat the person started in

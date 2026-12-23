@@ -4,7 +4,7 @@ export interface ReplayFrame {
   frame: string | null;
   clientFrame: string | null;
   payload: Record<string, unknown> | null;
-  /** Only this person's streams get it (a Team Cloud's room as they read it). */
+  /** Only this person's streams get it. */
   person?: string;
 }
 

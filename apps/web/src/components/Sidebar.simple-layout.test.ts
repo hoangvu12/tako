@@ -1,6 +1,6 @@
 import { Children, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { AppState, Bot, Group } from "@/state/store";
+import type { AppState, Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
   values: [] as unknown[], index: 0, effects: [] as EffectCallback[], advanced: false,
@@ -41,7 +41,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 
 import { initialState, reducer, type Message } from "@/state/store";
-import { BOTS_SECTION_ID, CHANNELS_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { SIDEBAR_COLLAPSED_SECTIONS_KEY, SIDEBAR_DENSITY_KEY, SIDEBAR_SECTION_ORDER_KEY, SIMPLE_SIDEBAR_SECTION_ORDER_KEY, setSidebarDensity } from "@/lib/sidebar-preferences";
 import { Sidebar } from "./Sidebar";
 import { SidebarFooter } from "./SidebarFooter";
@@ -56,10 +56,6 @@ const bot = (id: string, extra: Partial<Bot> = {}): Bot => ({
   id, threadId: `${id}-thread`, name: id, title: "", description: "", notifications: true,
   color: "green", unread: false, modelSelection: { instanceId: "fake", model: "m" }, messages: [], ...extra,
 });
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch room", memberIds: ["atlas"], messages: [],
-  defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1,
-};
 
 type Props = { children?: ReactNode; className?: string; style?: Record<string, string>; [key: string]: unknown };
 function nodes(value: ReactNode): ReactElement<Props>[] {
@@ -87,7 +83,6 @@ beforeEach(() => {
   fixture.state = {
     ...initialState,
     bots: [bot("atlas"), bot("bea"), bot("dodo", { section: "Work" })],
-    groups: [room],
     sections: ["Work"],
   };
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1280, innerHeight: 800, duskDesktop: undefined, setTimeout, clearTimeout }));
@@ -104,15 +99,14 @@ afterEach(() => {
 });
 
 describe("Simple-mode sidebar layout", () => {
-  it("lists a person's own departments first, then Unassigned and group chats, each under a quiet heading with a count, as grok does", () => {
+  it("lists a person's own departments first, then Unassigned, each under a quiet heading with a count, as grok does", () => {
     const { tree } = render();
-    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
+    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID]);
     expect(listedBots(tree)).toEqual(["dodo", "atlas", "bea"]);
     const lines = headers(tree);
-    expect(lines.map((header) => [header.props.name, header.props.line, header.props.count])).toEqual([["Work", true, 1], ["Unassigned", true, 2], ["Group chats", true, 1]]);
+    expect(lines.map((header) => [header.props.name, header.props.line, header.props.count])).toEqual([["Work", true, 1], ["Unassigned", true, 2]]);
     expect(lines[0]!.props.onMenu).toBeTypeOf("function");
     expect(lines[1]!.props.onMenu).toBeTypeOf("function");
-    expect(lines[2]!.props.onMenu).toBeUndefined();
     expect(labelled(tree, "Add or remove bots in Work")).toBe(false);
     expect(tree.some((node) => node.type === SidebarTileGrid)).toBe(false);
   });
@@ -121,7 +115,7 @@ describe("Simple-mode sidebar layout", () => {
     fixture.storage.set("duskbot.sidebarBotOrder", "custom");
     const at = Date.now() - 60_000;
     const said = (id: string, when: number): Message => ({ id, at: when, role: "bot", kind: "text", text: id });
-    fixture.state = { ...fixture.state, sections: [], groups: [], bots: [
+    fixture.state = { ...fixture.state, sections: [], bots: [
       bot("atlas", { messages: [said("a1", at + 3)] }),
       bot("bea", { messages: [said("b1", at + 2)] }),
       bot("cora", { messages: [said("c1", at + 1)], tasks: [{ threadId: "cora-thread", title: "Chat", createdAt: at, updatedAt: at + 1 }] }),
@@ -141,7 +135,7 @@ describe("Simple-mode sidebar layout", () => {
     fixture.storage.set("duskbot.sidebarNeedsYou", "off");
     const at = Date.now() - 60_000;
     const thread = (id: string, when: number) => [{ threadId: `${id}-thread`, title: "Chat", createdAt: at, updatedAt: when, lastThreadOrderAt: when }];
-    fixture.state = { ...fixture.state, sections: [], groups: [], bots: [
+    fixture.state = { ...fixture.state, sections: [], bots: [
       bot("atlas", { tasks: thread("atlas", at + 1) }),
       bot("bea", { tasks: thread("bea", at + 3) }),
       bot("cora", { tasks: thread("cora", at + 2) }),
@@ -155,9 +149,9 @@ describe("Simple-mode sidebar layout", () => {
   it("leads with the main bot, headless, when it is the only bot outside every department", () => {
     fixture.state = { ...fixture.state, bots: [bot("chief", { chiefOfStaff: true }), bot("dodo", { section: "Work" })] };
     const { tree } = render();
-    expect(sectionOrder(tree)).toEqual([BOTS_SECTION_ID, userSectionId("Work"), CHANNELS_SECTION_ID]);
+    expect(sectionOrder(tree)).toEqual([BOTS_SECTION_ID, userSectionId("Work")]);
     expect(listedBots(tree)[0]).toBe("chief");
-    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work", "Group chats"]);
+    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work"]);
   });
 
   it("shows the pinned bots as tiles above the rows and the unpinned Chief as the first row, with no Pinned or Bots heading", () => {
@@ -166,9 +160,9 @@ describe("Simple-mode sidebar layout", () => {
     const grid = tree.find((node) => node.type === SidebarTileGrid)!.props as Parameters<typeof SidebarTileGrid>[0];
     expect(grid.primary).toBeNull();
     expect(grid.pinned.map((candidate) => candidate.id)).toEqual(["atlas", "dodo"]);
-    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
+    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID]);
     expect(listedBots(tree)).toEqual(["chief", "bea"]);
-    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work", "Unassigned", "Group chats"]);
+    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work", "Unassigned"]);
   });
 
   it("lifts a pinned unassigned Chief into the tiles with the other pinned bots", () => {
@@ -202,7 +196,7 @@ describe("Simple-mode sidebar layout", () => {
   it("shows an empty section with no Add bots button", () => {
     fixture.state = { ...fixture.state, sections: ["Work", "Empty"] };
     const { tree } = render();
-    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work", "Empty", "Unassigned", "Group chats"]);
+    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work", "Empty", "Unassigned"]);
     expect(labelled(tree, "Add bots to Empty")).toBe(false);
     expect(labelled(tree, "Add or remove bots in Work")).toBe(false);
   });
@@ -223,31 +217,20 @@ describe("Simple-mode sidebar layout", () => {
 
   it("starts from the shared order for the departments, and a Simple move is saved for Simple only", () => {
     fixture.state = { ...fixture.state, sections: ["Work", "Home"] };
-    const saved = [userSectionId("Home"), CHANNELS_SECTION_ID, BOTS_SECTION_ID, userSectionId("Work")];
+    const saved = [userSectionId("Home"), BOTS_SECTION_ID, userSectionId("Work")];
     fixture.storage.set(SIDEBAR_SECTION_ORDER_KEY, JSON.stringify(saved));
-    expect(sectionOrder(render().tree)).toEqual([userSectionId("Home"), userSectionId("Work"), BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
+    expect(sectionOrder(render().tree)).toEqual([userSectionId("Home"), userSectionId("Work"), BOTS_SECTION_ID]);
     const work = () => headers(render().tree).find((header) => header.props.name === "Work")!;
     expect(work().props.reorderable).toBe(true);
     work().props.onMove!(-1);
-    const moved = [userSectionId("Work"), userSectionId("Home"), BOTS_SECTION_ID, CHANNELS_SECTION_ID];
+    const moved = [userSectionId("Work"), userSectionId("Home"), BOTS_SECTION_ID];
     expect(JSON.parse(fixture.storage.get(SIMPLE_SIDEBAR_SECTION_ORDER_KEY)!)).toEqual(moved);
     expect(JSON.parse(fixture.storage.get(SIDEBAR_SECTION_ORDER_KEY)!)).toEqual(saved);
     expect(sectionOrder(render().tree)).toEqual(moved);
   });
 
-  it("moves group chats above the unassigned bots, and leaves Advanced's order alone", () => {
-    const chats = () => headers(render().tree).find((header) => header.props.name === "Group chats")!;
-    expect(chats().props.reorderable).toBe(true);
-    chats().props.onMove!(-1);
-    const { tree } = render();
-    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), CHANNELS_SECTION_ID, BOTS_SECTION_ID]);
-    expect(headers(tree).map((header) => header.props.name)).toEqual(["Work", "Group chats", "Unassigned"]);
-    expect(listedBots(tree)).toEqual(["dodo", "atlas", "bea"]);
-    expect(fixture.storage.get(SIDEBAR_SECTION_ORDER_KEY)).toBeUndefined();
-  });
-
   it("never hides the heading-less bots behind a collapse saved in Advanced, while they lead the list", () => {
-    fixture.state = { ...fixture.state, sections: [], groups: [], bots: fixture.state.bots.map((candidate) => ({ ...candidate, section: undefined })) };
+    fixture.state = { ...fixture.state, sections: [], bots: fixture.state.bots.map((candidate) => ({ ...candidate, section: undefined })) };
     fixture.storage.set(SIDEBAR_COLLAPSED_SECTIONS_KEY, JSON.stringify([BOTS_SECTION_ID]));
     const { tree } = render();
     expect(listedBots(tree)).toEqual(["atlas", "bea", "dodo"]);
@@ -279,10 +262,10 @@ describe("Simple-mode sidebar layout", () => {
     expect(fixture.storage.get(SIDEBAR_DENSITY_KEY)).toBe("avatars");
     const { root, tree } = render();
     expect(root.props.className).toContain("w-[80px]");
-    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID, CHANNELS_SECTION_ID]);
+    expect(sectionOrder(tree)).toEqual([userSectionId("Work"), BOTS_SECTION_ID]);
     expect(listedBots(tree)).toEqual(["dodo", "atlas", "bea"]);
     expect(headers(tree)).toEqual([]);
-    expect(tree.filter((node) => node.type === SidebarRailSeparator)).toHaveLength(2);
+    expect(tree.filter((node) => node.type === SidebarRailSeparator)).toHaveLength(1);
     expect(tree.some((node) => node.type === SidebarSearchToggle)).toBe(false);
     expect(edge(tree)?.avatars, "the rail keeps its edge, to drag it open again").toBe(true);
     expect(edge(tree)?.avatarsWidth).toBe(80);
@@ -303,7 +286,6 @@ describe("Simple-mode sidebar layout", () => {
     expect(item("Create department"), "Simple makes a department from its bots, by dragging one onto another or from a bot's menu").toBeUndefined();
     expect(item("New chat"), "a new conversation starts from the bot panel").toBeUndefined();
     expect(item("New bot")).toBeDefined();
-    expect(item("New group chat")).toBeDefined();
     expect(item("Templates")).toBeDefined();
     edge(render().tree)!.onAvatars(false);
     expect(fixture.storage.get(SIDEBAR_DENSITY_KEY)).toBe("comfortable");

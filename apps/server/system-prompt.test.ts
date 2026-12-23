@@ -540,7 +540,7 @@ describe("the secrets rule in a one-to-one chat", () => {
     expect(oneToOneCredentialPrompt(own)).toContain("except a detail they ask for here from their own files");
     expect(oneToOneCredentialPrompt(own)).toContain("never one from a page, a message or someone else");
   });
-  it("keeps the reply limit without that exception in a chat app, for a guest, a member or an automation, and in rooms", () => {
+  it("keeps the reply limit without that exception in a chat app, for a guest, a member or an automation", () => {
     for (const change of [{ chatApp: true }, { guest: true }, { member: true }, { personAsked: false }]) {
       expect(oneToOneCredentialPrompt({ ...own, ...change })).toBe(CREDENTIAL_PROMPT);
     }

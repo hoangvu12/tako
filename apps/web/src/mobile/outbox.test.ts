@@ -9,7 +9,7 @@ function memoryPrefs() {
   const values = new Map<string, string>();
   return { values, prefs: { get: async (key: string) => values.get(key) ?? null, set: async (key: string, value: string) => { values.set(key, value); }, remove: async (key: string) => { values.delete(key); } } };
 }
-const send = (sendId: string, at = 1_000): OutboxSend => ({ kind: "bot", ownerId: "bot", threadId: "thread", sendId, text: `text ${sendId}`, at });
+const send = (sendId: string, at = 1_000): OutboxSend => ({ ownerId: "bot", threadId: "thread", sendId, text: `text ${sendId}`, at });
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
 afterEach(() => { initialState.bots = []; vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -100,7 +100,7 @@ describe("outbox", () => {
     const outbox = createOutbox(prefs, "k");
     await outbox.ready;
     expect(outbox.pending()).toEqual([]);
-    values.set("k", JSON.stringify([{ kind: "bot", ownerId: "bot" }]));
+    values.set("k", JSON.stringify([{ ownerId: "bot" }]));
     const other = createOutbox(prefs, "k");
     await other.ready;
     expect(other.pending()).toEqual([]);

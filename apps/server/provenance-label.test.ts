@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { eventBlock } from "./app-events.ts";
-import { escapeNotes, labelledLine, peerLineText, peerProvenanceNote, reportNote, webhookPostNote, withoutDeliveredNote } from "./peer-provenance.ts";
+import { escapeNotes, labelledLine, peerLineText, peerProvenanceNote, reportNote, withoutDeliveredNote } from "./peer-provenance.ts";
 import { defuse } from "./records-block.ts";
 import { AUTHORITY, fromNote, fromNoteWith, lineNote, personWho, PRIVATE_CHAT, PROVENANCE_PROMPT, relayedWho, type LineLabels } from "./provenance-label.ts";
 import { composeEnvelope, composeReport } from "./runtime/envelope.ts";
@@ -32,7 +32,6 @@ describe("fromNote: one grammar, three authorities", () => {
       peerProvenanceNote({ botName: "Scout", delivery: "ask_bot" }),
       peerProvenanceNote({ botName: "Lead", delivery: "coordinate_bots", origin: { kind: "user", request: "ship it" } }),
       reportNote("Scout"),
-      webhookPostNote("Writer"),
       peerLineText("Scout", "hello", "delivered").split("\n")[0]!,
     ]) expect(note).toMatch(NOTE);
   });

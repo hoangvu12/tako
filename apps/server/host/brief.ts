@@ -57,7 +57,7 @@ type BriefState = z.infer<typeof stateSchema>;
 type Important = BriefState["important"][number];
 
 export interface BriefDeps {
-  store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask" | "groupByThread">;
+  store: Pick<Store, "bots" | "bot" | "tasks" | "taskByThread" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask">;
   dataDir: string;
   now?: () => number;
   /** The proactive bot's briefing routine is on; with it paused or deleted there is no brief. */

@@ -26,4 +26,4 @@ The assertions cover:
   conversation deletes it.
 - Unit checks cover the threshold byte, Unicode boundaries, secrets masked
   before preview and file, forced files, the file size limit, long lines,
-  storage failure and deletion of every bot's files in a room.
+  storage failure and deletion of a bot's files.

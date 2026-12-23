@@ -1,7 +1,7 @@
 import { botAccentScope } from "@/lib/bot-accent";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore, type Action } from "@/state/store";
-import { BotSettingsDialog, RoomPanel } from "@/components/lazy-screens";
+import { BotSettingsDialog } from "@/components/lazy-screens";
 import { t } from "@/lib/i18n";
 import { ModelRowSlot } from "@/components/bot-panel/model-row-slot";
 import { PhoneModelRow } from "./PhoneModelRow";
@@ -11,7 +11,7 @@ import { SHEET_PAGES } from "./sheets/registry";
 import "./sheets/sheets.css";
 
 /** What opening a bot's sheet tells the store, dispatched with the open itself so the panel and the sheet arrive in one
- * render instead of a second one landing in the sheet's first frames. A room has no store panel: the store ignores it. */
+ * render instead of a second one landing in the sheet's first frames. */
 export function panelOpenAction(sheet: MobileSheet): Action | null {
   if (sheet.kind === "computer") return { type: "toggleComputer", open: true, botId: sheet.botId };
   if (sheet.kind === "profile") return { type: "toggleSettings", open: true, botId: sheet.id };
@@ -48,7 +48,6 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
   const { state, dispatch } = useStore();
   const id = sheet.kind === "profile" ? sheet.id : sheet.botId;
   const bot = state.bots.find((b) => b.id === id);
-  const group = bot ? undefined : state.groups.find((g) => g.id === id);
   const wasOpen = useRef(false);
 
   useEffect(() => {
@@ -66,14 +65,14 @@ function PanelSheet({ sheet, open, onClose }: { sheet: Extract<MobileSheet, { ki
   const { setRoot, bar, press } = usePanelBar();
   return (
     <Sheet
-      open={open} onClose={onClose} full flush systemBar label={bot?.name ?? group?.name ?? t("mobile.sheet.profile")} bodyClassName="mobile-panel-sheet"
+      open={open} onClose={onClose} full flush systemBar label={bot?.name ?? t("mobile.sheet.profile")} bodyClassName="mobile-panel-sheet"
       title={bar.title || undefined} back={bar.back ? () => press("[data-panel-back]") : undefined}
       actions={bar.share ? [{ key: "share", label: bar.share, symbol: "square.and.arrow.up", onPress: () => press("[data-panel-share]") }] : undefined}
     >
       <div ref={setRoot} className="contents">
         <ModelRowSlot.Provider value={PhoneModelRow}>
           <Suspense fallback={null}>
-            {bot ? <div {...botAccentScope(bot.color)} className="contents"><BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /></div> : group ? <RoomPanel key={`room:${group.id}`} group={group} initialTab={sheet.kind === "computer" ? "computer" : "details"} /> : null}
+            {bot ? <div {...botAccentScope(bot.color)} className="contents"><BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /></div> : null}
           </Suspense>
         </ModelRowSlot.Provider>
       </div>
@@ -91,7 +90,7 @@ export function SheetHost({ sheet, open, onClose, onOwnerGone, onOpenSheet, onOp
 }) {
   const { state } = useStore();
   const ownerId = sheet?.kind === "profile" ? sheet.id : sheet && "botId" in sheet ? sheet.botId : undefined;
-  const goneOwner = state.hydrated && ![...state.bots, ...state.groups].some((owner) => owner.id === ownerId) ? ownerId : undefined;
+  const goneOwner = state.hydrated && !state.bots.some((owner) => owner.id === ownerId) ? ownerId : undefined;
   useEffect(() => { if (open && goneOwner) { onClose(); onOwnerGone(goneOwner); } }, [open, goneOwner, onClose, onOwnerGone]);
   if (!sheet) return null;
   if (sheet.kind === "profile" || sheet.kind === "computer") return <PanelSheet sheet={sheet} open={open} onClose={onClose} />;

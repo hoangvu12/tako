@@ -2,19 +2,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
-import { HandoffChip } from "./HandoffReply";
+import { HandoffReply } from "./HandoffReply";
 
 const row = (phase: "request" | "result", output?: string): Message => ({
   id: `h1-${phase}`, role: "bot", kind: "activity", at: 1,
   roomRequest: { id: "h1", phase },
-  comm: { groupId: "room-1", threadId: "room-1-main", withBotId: "mira", withName: "Mira", withColor: "teal" },
   tool: { name: phase === "result" ? "Mira replied" : "Sent to Mira", ok: true, ...(output === undefined ? {} : { output }) },
 });
 
 const render = (message: Message) =>
-  renderToStaticMarkup(createElement(HandoffChip, { message, bots: [], title: "open Mira", onClick: () => {} }));
+  renderToStaticMarkup(createElement(HandoffReply, { message, children: message.tool?.name }));
 
-describe("HandoffChip", () => {
+describe("HandoffReply", () => {
   it("shows the teammate's reply under the chip, with the rest behind a disclosure", () => {
     const markup = render(row("result", "Tests pass on main.\n\nDetails: 412 passed."));
     expect(markup).toContain("Mira replied");
@@ -33,7 +32,7 @@ describe("HandoffChip", () => {
   it("keeps the plain chip for the request row and for a reply with no text", () => {
     for (const message of [row("request", "why"), row("result")]) {
       const markup = render(message);
-      expect(markup).toContain('title="open Mira"');
+      expect(markup).toContain(message.tool!.name);
       expect(markup).not.toContain("data-handoff-reply");
     }
   });
@@ -49,13 +48,5 @@ describe("HandoffChip", () => {
   it("adds no done-when line when the hand-off set none", () => {
     const sent: Message = { ...row("request"), roomRequest: undefined, tool: { name: "Sent to Mira", ok: true } };
     expect(render(sent)).not.toContain("data-handoff-done-when");
-  });
-
-  it("marks the chip when the teammate's hand-off failed", () => {
-    const failed: Message = { ...row("result"), tool: { name: "Mira · failed: the build broke", ok: false } };
-    const markup = render(failed);
-    expect(markup).toContain("Mira · failed: the build broke");
-    expect(markup).toMatch(/<button[^>]*class="[^"]*text-danger/);
-    expect(render(row("result", "Done."))).not.toContain("text-danger");
   });
 });

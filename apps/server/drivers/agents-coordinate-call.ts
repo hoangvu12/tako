@@ -12,10 +12,8 @@ export interface CoordinateCall {
 export function coordinateCall(args: Json): CoordinateCall | ToolCallResult {
   const canonical: Json = { ...args };
   delete canonical.botIds;
-  delete canonical.groupId;
   delete canonical.doneWhen;
   if (canonical.bot_ids === undefined) canonical.bot_ids = args.botIds;
-  if (canonical.group_id === undefined) canonical.group_id = args.groupId;
   if (canonical.done_when === undefined) canonical.done_when = args.doneWhen;
   const ids = canonical.bot_ids;
   const optional = (key: string, type: "boolean" | "string") => canonical[key] === undefined || typeof canonical[key] === type;
@@ -30,7 +28,7 @@ export function coordinateCall(args: Json): CoordinateCall | ToolCallResult {
     && (canonical.output_schema === undefined || (typeof canonical.output_schema === "object" && canonical.output_schema !== null && !Array.isArray(canonical.output_schema)));
   if (!usable) {
     return {
-      text: `coordinate_bots takes snake_case arguments: bot_ids (an array of 1-4 teammate ids) and message are required; group_id, reason, rework, title, thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), isolation ("shared" or "worktree"), mode ("async" or "wait"), expecting, context, done_when, answers and output_schema (a JSON Schema object) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
+      text: `coordinate_bots takes snake_case arguments: bot_ids (an array of 1-4 teammate ids) and message are required; reason, rework, title, thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), isolation ("shared" or "worktree"), mode ("async" or "wait"), expecting, context, done_when, answers and output_schema (a JSON Schema object) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
       isError: true,
     };
   }

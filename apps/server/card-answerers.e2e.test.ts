@@ -131,11 +131,6 @@ posixOnly("who may answer a card", () => {
     expect(task.status).toBe(201);
     const threadId = task.body.task.threadId as string;
     expect(JSON.stringify(task.body)).not.toContain("startedBy");
-    const room = await api("POST", "/api/groups", { memberIds: [bot.id], name: "Bob's room" }, BOB);
-    expect(room.status, JSON.stringify(room.body)).toBe(201);
-    const roomTask = await api("POST", `/api/groups/${room.body.group.id}/tasks`, { title: "Bob's room thread" }, BOB);
-    expect(roomTask.status, JSON.stringify(roomTask.body)).toBe(201);
-    expect(JSON.stringify(roomTask.body)).not.toContain("startedBy");
     expect(JSON.stringify((await api("GET", "/api/bots?messages=0", undefined, BOB)).body)).not.toContain("startedBy");
     const requestId = await cardFrom(bot, threadId, ADA);
     const answered = await api("POST", `/api/bots/${bot.id}/respond`, { requestId, behavior: "deny", threadId }, BOB);

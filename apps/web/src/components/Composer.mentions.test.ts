@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
@@ -31,11 +31,7 @@ const scout: Bot = {
 };
 const analyst: Bot = { ...scout, id: "quill-analyst", threadId: "analyst-thread", name: "Quill", title: "Analyst", color: "teal" };
 const chief: Bot = { ...scout, id: "quill-chief", threadId: "chief-thread", name: "Quill", title: "", color: "purple", chiefOfStaff: true };
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch", memberIds: [scout.id, analyst.id, chief.id],
-  defaultResponder: { kind: "member", botId: scout.id }, bulletin: "", unread: false, createdAt: 1, setupCompletedAt: 1, messages: [],
-};
-const drafts = [`group:${room.id}:${room.threadId}`, `bot:${scout.id}:${scout.threadId}`];
+const draft = `bot:${scout.id}:${scout.threadId}`;
 
 let root: Root;
 let container: HTMLDivElement;
@@ -43,7 +39,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-  for (const id of drafts) restoreComposerDraft(id, { text: "", attachments: [] });
+  restoreComposerDraft(draft, { text: "", attachments: [] });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -52,7 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   container.remove();
-  for (const id of drafts) restoreComposerDraft(id, { text: "", attachments: [] });
+  restoreComposerDraft(draft, { text: "", attachments: [] });
   vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -73,46 +69,36 @@ function pick(name: string, role: string) {
 function send() {
   flushSync(() => input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
 }
-const sent = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "sendGroup" || action.type === "send");
+const sent = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "send");
 
-describe("a room's @ list", () => {
-  beforeEach(() => flushSync(() => root.render(createElement(Composer, { group: room, members: [scout, analyst, chief] }))));
+describe("a chat's @ list", () => {
+  beforeEach(() => flushSync(() => root.render(createElement(Composer, { bot: scout }))));
 
   it("shows each Quill by its role, and sends the picked one's id", () => {
-    type(drafts[0]!, "@Qu");
+    type(draft, "@Qu");
     expect(options().map((one) => one.textContent)).toEqual([expect.stringContaining("Analyst"), expect.stringContaining("Chief of staff")]);
     pick("Quill", "Chief of staff");
     expect(input().value).toBe("@Quill ");
     send();
-    expect(sent()).toEqual([expect.objectContaining({ type: "sendGroup", groupId: room.id, text: "@Quill", mentions: [chief.id] })]);
+    expect(sent()).toEqual([expect.objectContaining({ type: "send", botId: scout.id, text: "@Quill", mentions: [chief.id] })]);
   });
 
   it("sends a typed name with no ids, and forgets a pick once its line is sent", () => {
-    type(drafts[0]!, "@Qu");
+    type(draft, "@Qu");
     pick("Quill", "Analyst");
     send();
-    type(drafts[0]!, "@Quill check the numbers");
+    type(draft, "@Quill check the numbers");
     send();
     expect(sent().map((action) => action.mentions)).toEqual([[analyst.id], []]);
   });
 
   it("keeps the pick with words a failed send hands back", () => {
-    type(drafts[0]!, "@Qu");
+    type(draft, "@Qu");
     pick("Quill", "Chief of staff");
     send();
     flushSync(() => sent()[0]!.onError());
     expect(input().value).toBe("@Quill ");
     send();
     expect(sent().map((action) => action.mentions)).toEqual([[chief.id], [chief.id]]);
-  });
-});
-
-describe("a one-to-one chat's @ list", () => {
-  it("sends the picked teammate's id too", () => {
-    flushSync(() => root.render(createElement(Composer, { bot: scout })));
-    type(drafts[1]!, "ask @Qu");
-    pick("Quill", "Analyst");
-    send();
-    expect(sent()).toEqual([expect.objectContaining({ type: "send", botId: scout.id, text: "ask @Quill", mentions: [analyst.id] })]);
   });
 });

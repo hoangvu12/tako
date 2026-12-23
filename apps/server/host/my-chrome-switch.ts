@@ -1,6 +1,6 @@
 // A turn whose sign-in a site refuses in the bot's automated browser (Google's "this browser may not be secure") moves
 // to the person's own Chrome (My Chrome) for the rest of the turn. Security: only the person's own request at this
-// computer may move, never a guest's, a room's, the Bot API's, a routine's or another bot's; below Full access it
+// computer may move, never a guest's, the Bot API's, a routine's or another bot's; below Full access it
 // waits on the same once-per-request card as any use of their computer. The move is recorded on the turn's own
 // server-side capability, so nothing an engine sends can choose the profile or session it lands on.
 import { settledWithin } from "../auto-vm-claims.ts";
@@ -23,7 +23,7 @@ type Result = Record<string, unknown> & { content?: unknown[] };
 export interface MyChromeSwitchDeps {
   /** The My Chrome profile this computer can use now, or null. */
   profile(): string | null;
-  /** The person's own request at this computer: not a guest, a room, the Bot API, a routine or another bot. */
+  /** The person's own request at this computer: not a guest, the Bot API, a routine or another bot. */
   ownRequest(turn: SwitchTurn): boolean;
   /** Below Full access the person is asked first. */
   asks(turn: SwitchTurn): boolean;

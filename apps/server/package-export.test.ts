@@ -8,7 +8,7 @@ describe("package export", () => {
   it("preserves the exact cron and timezone through export and import", () => {
     const schedule = { type: "cron" as const, expression: "0 9 L * *", timeZone: "America/New_York" };
     const exported = createBotPackageExport({
-      name: "Monthly team", authorName: "Tester", groups: [],
+      name: "Monthly team", authorName: "Tester",
       bots: [{ id: "b1", threadId: "t1", name: "Lead", color: "green", createdAt: 1 } as BotRecord],
       routines: [{ id: "r1", name: "Close the month", prompt: "Prepare a report", target: "bot", botId: "b1",
         runOn: "maus", enabled: true, schedule, durationMinutes: 30, nextRunAt: 1, createdAt: 1, updatedAt: 1,
@@ -57,16 +57,6 @@ describe("package export", () => {
           createdAt: 1,
         },
       ],
-      groups: [{
-        id: "private-room-id",
-        threadId: "private-room-thread",
-        name: "Launch Room",
-        memberIds: ["private-id"],
-        defaultResponder: { kind: "member", botId: "private-id" },
-        bulletin: "Ship carefully.",
-        unread: false,
-        createdAt: 1,
-      }],
       routines: [
         {
           id: "private-routine-id",
@@ -90,11 +80,10 @@ describe("package export", () => {
           updatedAt: 1,
         },
         {
-          id: "private-room-routine-id",
+          id: "private-goal-routine-id",
           name: "Team release review",
           prompt: "Review the release together.",
           target: "room-goal",
-          groupId: "private-room-id",
           botId: "private-id",
           runOn: "maus",
           enabled: true,
@@ -154,7 +143,6 @@ describe("package export", () => {
       package: {
         chiefOfStaff: "lead",
         requirements: { apps: [{ slug: "github" }] },
-        rooms: [{ members: ["lead"], defaultResponder: { kind: "agent", agent: "lead" } }],
         routines: [
           { agent: "lead", enabledAfterInstall: false },
           { agent: "lead", enabledAfterInstall: false },
@@ -187,7 +175,6 @@ describe("package export", () => {
     expect(() => createBotPackageExport({
       name: "Conflicting Skills",
       bots: [bot("one"), bot("two")],
-      groups: [],
       routines: [],
       skillsByBot: new Map([
         ["one", [{ name: "shared", description: "Shared", instructions: "---\nname: shared\ndescription: Shared\n---\none" }]],
@@ -222,7 +209,6 @@ describe("package export", () => {
     const exported = createBotPackageExport({
       name: "Lead Crew",
       bots: [bot("one", "Scout"), bot("two", "Reviewer")],
-      groups: [],
       routines: [],
     });
 
