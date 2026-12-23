@@ -25,6 +25,8 @@ export interface JobLinesDeps {
 
 const onceTurnParked = setImmediate;
 
+const withoutLabel = ({ botId, threadId, messageId }: NonNullable<WireBotJob["at"]>): NonNullable<WireBotJob["at"]> => ({ botId, threadId, messageId });
+
 type Part = Extract<NonNullable<Message["jobPart"]>["part"], "request" | "change">;
 
 const ENDED: ReadonlySet<WireBotJob["state"]> = new Set(["replied", "failed", "withheld", "stopped"]);
@@ -62,7 +64,7 @@ export function createJobLines(deps: JobLinesDeps) {
     for (const threadId of [...(job.status === "waiting" && (job.question !== undefined || job.cards?.length) ? [job.threadId] : []), ...threadsOf(job)]) {
       const rows = store.activePath(threadId).filter((row) => !row.jobPart || row.jobPart.id === job.id || job.cards?.includes(row.id));
       const wait = openPersonWait(rows);
-      if (wait) return { state: wait.kind === "approval" || wait.kind === "review" ? "needs-ok" : "needs-answer", at: { botId: job.botId, threadId, messageId: wait.messageId } };
+      if (wait) return { state: wait.kind === "approval" || wait.kind === "review" ? "needs-ok" : "needs-answer", at: { botId: job.botId, threadId, messageId: wait.messageId, label: redactSecretsInText(wait.label).slice(0, WHY_MAX) } };
     }
     return undefined;
   }
@@ -96,7 +98,7 @@ export function createJobLines(deps: JobLinesDeps) {
     }
     const { botId, threadId, device } = job.requester;
     if (!device && store.taskByThread(botId!, threadId!)) {
-      const news = put(threadId!, { ...line, side: "asked", peer: worker(job) });
+      const news = put(threadId!, { ...line, ...(state.at ? { at: withoutLabel(state.at) } : {}), side: "asked", peer: worker(job) });
       if (news && state.at) store.patchTask(botId!, threadId!, { unread: true });
     }
     const main = job.runsOnDevice || outside(job) ? undefined : deps.mainThread(job.botId);
