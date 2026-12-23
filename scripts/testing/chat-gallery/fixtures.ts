@@ -23,8 +23,8 @@ export interface GalleryScenario {
   title: string;
   messages: (botId: string, threadId: string) => Message[];
   busy?: boolean;
-  /** Open every folded bot-to-bot line before the screenshot. */
-  openExchanges?: boolean;
+  /** Unfold every line before the screenshot. */
+  unfolded?: boolean;
   /** The turn is running: its live status and context frames are played in (advanced-fixtures.ts liveEvents). */
   live?: true;
   /** The rows land one by one (?arriveMs=, default 900) with the bot busy until the last, the newest step still running. */
@@ -145,12 +145,10 @@ const threadMail = (botId: string): Message[] => [
 
 const RAW_SCENARIOS: GalleryScenario[] = [
   { id: "thread-mail", title: "What a bot passes between its own threads: a brief, a message, results", messages: threadMail },
-  { id: "thread-mail-open", title: "The same lines, opened", messages: threadMail, openExchanges: true },
+  { id: "thread-mail-open", title: "The same lines, opened", messages: threadMail, unfolded: true },
   { id: "system-notes", title: "The chat's own notes: compaction, takeovers, model and routine notices", messages: systemNotes },
   { id: "exchange-asker", title: "A bot asking another bot, from the asker's chat", messages: askerExchange },
-  { id: "exchange-asker-open", title: "The same exchange, opened", messages: askerExchange, openExchanges: true },
   { id: "exchange-asked", title: "The same exchange, from the asked bot's chat", messages: askedExchange },
-  { id: "exchange-asked-open", title: "The asked bot's side, opened", messages: askedExchange, openExchanges: true },
   { id: "event-lines", title: "Changes a bot made, as plain event lines", messages: eventLines },
   {
     id: "cards-pending",

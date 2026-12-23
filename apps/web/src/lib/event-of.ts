@@ -106,7 +106,7 @@ const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.lin
 const APP = { "not-connected": "chat.line.appOffline", added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
 const ROUTINE = { paused: "chat.line.routinePaused", stopped: "chat.line.routineStopped", done: "chat.line.routineDone", "could-not-check": "chat.line.routineCouldntCheck" } as const;
 
-function appLine(event: WireEvent): EventLine | null {
+export function appLine(event: WireEvent): EventLine | null {
   const why = "why" in event && event.why ? { opens: { kind: "text" as const, text: event.why } } : {};
   switch (event.kind) {
     case "wait": {
