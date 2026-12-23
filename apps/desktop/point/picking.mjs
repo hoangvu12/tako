@@ -80,7 +80,7 @@ export function createPicking({ helper, areaLabel, onChange, onPick, onMiss }) {
     again = setTimeout(look, LOOK_AGAIN_MS);
   }
 
-  const picks = () => fromLastPlain(clicks.filter(({ box }) => box)).slice(-MOST_PICKS);
+  const picks = () => clicks.filter(({ box }) => box).slice(-MOST_PICKS);
   const drop = (click) => { clicks = clicks.filter((each) => each !== click); };
   function changed() {
     onChange();

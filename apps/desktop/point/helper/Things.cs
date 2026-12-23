@@ -171,19 +171,19 @@ static class WebThings {
     }
     if (thing.Value == thing.Link) thing.Value = "";
     thing.Text = TextIn(node, thing.Bounds, budget, Words.Longest);
-    if (page != IntPtr.Zero) thing.Selection = SelectionIn(page);
+    if (page != IntPtr.Zero) thing.Selection = SelectionIn(window.Handle);
     thing.BoundsNow = () => node.Bounds;
     thing.PasswordsNow = () => PasswordsIn(window, thing.Bounds, budget);
     return thing;
   }
 
-  static string SelectionIn(IntPtr page) {
+  static string SelectionIn(IntPtr window) {
     Task<string> reading = Task.Run(() => {
-      AutomationElement root = AutomationElement.FromHandle(page);
-      string selected = AppThings.SelectionIn(root);
-      if (selected.Length > 0) return selected;
-      AutomationElement document = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
-      return document == null ? "" : AppThings.SelectionIn(document);
+      foreach (AutomationElement document in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document))) {
+        string selected = AppThings.SelectionIn(document);
+        if (selected.Length > 0) return selected;
+      }
+      return "";
     });
     try { return reading.Wait(SelectionAtMostMs) ? reading.Result : ""; }
     catch (AggregateException) { return ""; }
