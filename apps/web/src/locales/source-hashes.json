@@ -6556,7 +6556,6 @@
       "settings.docs.talkingStyle.hint": "5439c62df27b6560a50d47129e7f63f7be7357f8daad551c053c3370c4d7cc58",
       "settings.docs.language.hint": "f2e61041dea3a9c09552957dafaace9c755e2a25fbb8a688c2fdfd6610fc55d5",
       "settings.docs.quickUpdates.hint": "a06e2d59ee12d98115d1db292b9b7e1a4d3283d4c370f491e4262c740c0e7a8d",
-      "settings.docs.sendKey.hint": "d62bfbf4871dc9302010d3eff2c8e95519cb63fc15d0d39879fd8a9c3ee664f6",
       "settings.docs.followUp.hint": "fb5fc3111c72393324e2839842ca73e661e0bf2889475f4940e8dc4b1bc8c9d0",
       "settings.docs.openAtLogin.hint": "852b754b1c3057e92e4f55b6cce7fb7e6d42d68a1f2dd856bf49a646021c831c",
       "settings.docs.shortcuts.hint": "a2a6168274cdd32f7c42ce364a7819ed4124727858fb498db88d060c588c30a8",
@@ -7632,7 +7631,9 @@
       "settings.voice.botVoice.fix": "7942dae75e532483a81588e0c15d290398ca3557dd9dc29637b8cf7abea298f1",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -14228,7 +14229,6 @@
       "settings.docs.talkingStyle.hint": "5439c62df27b6560a50d47129e7f63f7be7357f8daad551c053c3370c4d7cc58",
       "settings.docs.language.hint": "f2e61041dea3a9c09552957dafaace9c755e2a25fbb8a688c2fdfd6610fc55d5",
       "settings.docs.quickUpdates.hint": "a06e2d59ee12d98115d1db292b9b7e1a4d3283d4c370f491e4262c740c0e7a8d",
-      "settings.docs.sendKey.hint": "d62bfbf4871dc9302010d3eff2c8e95519cb63fc15d0d39879fd8a9c3ee664f6",
       "settings.docs.followUp.hint": "fb5fc3111c72393324e2839842ca73e661e0bf2889475f4940e8dc4b1bc8c9d0",
       "settings.docs.openAtLogin.hint": "852b754b1c3057e92e4f55b6cce7fb7e6d42d68a1f2dd856bf49a646021c831c",
       "settings.docs.shortcuts.hint": "a2a6168274cdd32f7c42ce364a7819ed4124727858fb498db88d060c588c30a8",
@@ -15163,7 +15163,9 @@
       "settings.voice.botVoice.fix": "7942dae75e532483a81588e0c15d290398ca3557dd9dc29637b8cf7abea298f1",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17782,7 +17784,9 @@
       "common.tryAgain": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -20400,7 +20404,9 @@
       "common.tryAgain": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -25120,7 +25126,9 @@
       "settings.import.rowTitle": "44b76fb27b10e2200d6db692bc2abfaf878984bb23f4514d92049e844d4eff3f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -29990,7 +29998,9 @@
       "settings.import.rowTitle": "44b76fb27b10e2200d6db692bc2abfaf878984bb23f4514d92049e844d4eff3f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -35216,7 +35226,9 @@
       "settings.import.rowTitle": "44b76fb27b10e2200d6db692bc2abfaf878984bb23f4514d92049e844d4eff3f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -40062,7 +40074,9 @@
       "settings.import.rowTitle": "44b76fb27b10e2200d6db692bc2abfaf878984bb23f4514d92049e844d4eff3f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -44805,7 +44819,9 @@
       "settings.import.rowTitle": "44b76fb27b10e2200d6db692bc2abfaf878984bb23f4514d92049e844d4eff3f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -49658,7 +49674,9 @@
       "settings.import.rowTitle": "44b76fb27b10e2200d6db692bc2abfaf878984bb23f4514d92049e844d4eff3f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -53750,7 +53768,9 @@
       "common.tryAgain": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -56635,7 +56655,9 @@
       "common.tryAgain": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -60727,7 +60749,9 @@
       "common.tryAgain": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -66156,7 +66180,6 @@
       "settings.docs.phone.signInSteps": "3314d1571b5bbc48d57b1b25c93b3484e649b13480e6208c047edd199f2990e4",
       "settings.docs.phone.ways": "38f65d4d79c7d29bdbea5467df645575c5c0da60a33b911b09a59ff08b66a9d1",
       "settings.docs.quickUpdates.hint": "a06e2d59ee12d98115d1db292b9b7e1a4d3283d4c370f491e4262c740c0e7a8d",
-      "settings.docs.sendKey.hint": "d62bfbf4871dc9302010d3eff2c8e95519cb63fc15d0d39879fd8a9c3ee664f6",
       "settings.docs.shortcuts.hint": "a2a6168274cdd32f7c42ce364a7819ed4124727858fb498db88d060c588c30a8",
       "settings.docs.talkingStyle.hint": "5439c62df27b6560a50d47129e7f63f7be7357f8daad551c053c3370c4d7cc58",
       "settings.docs.theme.hint": "cd429f9b2c9cc39921181ddd60217d1acaaa550b34d884e823cdea020fea58a3",
@@ -66769,7 +66792,9 @@
       "settings.voice.botVoice.fix": "7942dae75e532483a81588e0c15d290398ca3557dd9dc29637b8cf7abea298f1",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -70832,7 +70857,6 @@
       "settings.docs.phone.signInSteps": "3314d1571b5bbc48d57b1b25c93b3484e649b13480e6208c047edd199f2990e4",
       "settings.docs.phone.ways": "38f65d4d79c7d29bdbea5467df645575c5c0da60a33b911b09a59ff08b66a9d1",
       "settings.docs.quickUpdates.hint": "a06e2d59ee12d98115d1db292b9b7e1a4d3283d4c370f491e4262c740c0e7a8d",
-      "settings.docs.sendKey.hint": "d62bfbf4871dc9302010d3eff2c8e95519cb63fc15d0d39879fd8a9c3ee664f6",
       "settings.docs.shortcuts.hint": "a2a6168274cdd32f7c42ce364a7819ed4124727858fb498db88d060c588c30a8",
       "settings.docs.talkingStyle.hint": "5439c62df27b6560a50d47129e7f63f7be7357f8daad551c053c3370c4d7cc58",
       "settings.docs.theme.hint": "cd429f9b2c9cc39921181ddd60217d1acaaa550b34d884e823cdea020fea58a3",
@@ -71642,7 +71666,9 @@
       "settings.voice.botVoice.fix": "7942dae75e532483a81588e0c15d290398ca3557dd9dc29637b8cf7abea298f1",
       "server.importNote.failed": "1ba70b27f9612a0a863b063e99bdb56de3efd0efd107301c32c90dd6fe07059d",
       "bring.lookFailed": "2e169ddb342a7df64a0a56f65c5e6200180555174246da493decfea8ec661298",
-      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2"
+      "bring.failed": "bf19d53f2b28bbfcdebb5859a1508e6852971c8cfdd65fe32b6eac150b493df2",
+      "settings.ambient.display.dock": "642e69f23bc57fbfdb4622df67eef5eac83444e80727c5799ce671fe487e9cdd",
+      "settings.docs.sendKey.hint": "0523ac5c0e8363544fe545ea2f11c68bd7ee8ec83c3707372e14d8de07d5bdc3"
     }
   }
 }
