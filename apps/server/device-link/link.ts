@@ -10,7 +10,7 @@ import { json, readBody } from "../harness/http.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import { DeviceLinkError, deviceIdentity, deviceSettings, linkRoute, type LinkCaller, type LinkRoute } from "./route.ts";
 import { createOwnerGate } from "./owner-gate.ts";
-import { readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
+import { NO_ANSWER, readTailnet, tailnetUserOf, tailscaleCli, type Tailnet, type TailnetNode } from "./tailnet.ts";
 import { tailnetListener } from "./tailnet-listener.ts";
 
 const DEFAULT_LINK_PORT = 8797;
@@ -98,6 +98,7 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   const rawHandlers = new Map<string, RawHandler>();
   const gate = createOwnerGate({ userOf: async (address) => (cli ? await tailnetUserOf(cli, address) : null) });
   let tailnet: Tailnet | null = null;
+  let tailscaleMissedOne = false;
   let online = new Set<string>();
   let unreachable = new Set<string>();
   const missedOne = new Set<string>();
@@ -302,7 +303,10 @@ export function startDeviceLink(deps: { dataDir: string; id: string; headless: b
   }
 
   async function refresh(): Promise<void> {
-    const next = cli ? await readTailnet(cli) : null;
+    const answer = cli ? await readTailnet(cli) : null;
+    tailscaleMissedOne = answer === NO_ANSWER && !tailscaleMissedOne;
+    if (tailscaleMissedOne) return;
+    const next = answer === NO_ANSWER ? null : answer;
     tailnet = next;
     await gate.read(next);
     if (!next) {

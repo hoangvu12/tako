@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string; missing?: boolean; signedOut?: boolean }
+export interface FakeNode { ip: string; user: number; host: string; online?: boolean; dataDirRoot?: string; peersReachItAt?: string; missing?: boolean; signedOut?: boolean; statusFails?: { times: number; log: string } }
 
 const [command, ...rest] = process.argv.slice(2);
 const nodes = (JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "tailnet.json"), "utf8")) as { nodes: FakeNode[] }).nodes;
@@ -12,6 +12,13 @@ const view = (node: FakeNode, ip = node.ip) => ({ HostName: node.host, UserID: n
 
 if (command === "status" && rest.includes("--json")) {
   const self = nodes.find((node) => node.dataDirRoot && dataDir.startsWith(node.dataDirRoot));
+  if (self?.statusFails) {
+    const { times, log } = self.statusFails;
+    if (!existsSync(log) || readFileSync(log, "utf8").length < times) {
+      appendFileSync(log, "x");
+      process.exit(1);
+    }
+  }
   if (!self || self.signedOut) {
     console.log(JSON.stringify({ BackendState: "NeedsLogin" }));
     process.exit(0);
