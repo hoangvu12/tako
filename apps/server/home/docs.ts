@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { APP_ACCOUNTS_FILE, type AppAccountStore } from "../app-accounts/store.ts";
 import type { TokenApps } from "../app-tokens/service.ts";
 import type { TokenAccount } from "../app-tokens/store.ts";
 import type { AppConfig } from "../config.ts";
@@ -84,6 +85,7 @@ export interface SharedDocsDeps {
   logins: Pick<LoginStore, "exportAll" | "importAll" | "clearHere">;
   connectors: Pick<ConnectorSync, "list" | "definition" | "put" | "remove">;
   tokenApps: Pick<TokenApps, "store" | "keep" | "remove">;
+  appAccounts: Pick<AppAccountStore, "exportAll" | "importAll" | "heldHere" | "clearHere">;
   newBotDefaults: { here(): Pick<AppConfig, "newBotDefaults" | "defaultModelSelection">; save(value: NewBotDefaults): void };
   now?(): number;
 }
@@ -156,6 +158,16 @@ export function sharedDocs(deps: SharedDocsDeps): SharedDoc[] {
     ...keyed(tokenAccounts.parse, (file) => file.accounts.map((account) => [account.id, account] as [string, typeof account]), (_, kept) => ({ accounts: kept.map(([, account]) => account) }), byConnect),
   };
 
+  const appAccountsFile = z.object({ version: z.literal(1), accounts: z.array(dated.extend({ id: z.string() })) });
+  const appAccounts: SharedDoc = {
+    name: "appAccounts",
+    stamp: () => fileStamp(join(deps.dataDir, APP_ACCOUNTS_FILE)),
+    read: () => deps.appAccounts.exportAll(),
+    write: (value) => deps.appAccounts.importAll(value),
+    handToHome: { heldHere: () => deps.appAccounts.heldHere(), clearHere: () => deps.appAccounts.clearHere() },
+    ...keyed(appAccountsFile.parse, (file) => file.accounts.map((account) => [account.id, account] as [string, typeof account]), (ours, kept) => ({ ...ours, accounts: kept.map(([, account]) => account) }), byUpdate),
+  };
+
   const sharedDefaults = (value: unknown) => (value === null ? null : newBotDefaultsSchema.parse(value));
   const newBotDefaults = plain({
     name: "newBotDefaults",
@@ -167,5 +179,5 @@ export function sharedDocs(deps: SharedDocsDeps): SharedDoc[] {
     ...keyed(sharedDefaults, (value) => (value ? [["newBotDefaults", value] as [string, NewBotDefaults]] : []), (_, kept) => kept[0]?.[1] ?? null, byValue),
   });
 
-  return [vault, logins, connectors, appTokens, newBotDefaults];
+  return [vault, logins, connectors, appTokens, appAccounts, newBotDefaults];
 }

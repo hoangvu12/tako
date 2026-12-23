@@ -1,0 +1,26 @@
+{
+  "id": "m-1",
+  "threadId": "t-1",
+  "labelIds": [
+    "UNREAD",
+    "INBOX"
+  ],
+  "snippet": "Can you send Ada&#39;s Q3 numbers &lt;today&gt;?",
+  "sizeEstimate": 5120,
+  "historyId": "2",
+  "internalDate": "1792548000000",
+  "payload": {
+    "partId": "",
+    "mimeType": "multipart/alternative",
+    "headers": [
+      {
+        "name": "Subject",
+        "value": "Q3 numbers"
+      },
+      {
+        "name": "From",
+        "value": "Ada <ada@pin.example>"
+      }
+    ]
+  }
+}

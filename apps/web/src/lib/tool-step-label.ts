@@ -1,4 +1,4 @@
-import { composioActionPhrase } from "@/lib/approval-summary";
+import { appToolWords } from "@/lib/app-tools";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { Message } from "@/state/store";
@@ -116,12 +116,12 @@ function stepWords(tool: StepTool): string {
   // Claude names a call mcp__agents__tool; the chat runtime names it agents_tool.
   const bare = id.replace(/^mcp__.+?__(?=.)/, "").replace(/^agents_(?=.)/, "");
   if (bare.toLowerCase() === "vault_contact") return t(contactAction(tool.input) === "save" ? "toolStep.saveContact" : "toolStep.lookUpContact");
+  const inApp = appToolWords(id, tool.input);
+  if (inApp) return inApp;
   const key = STEP_KEYS[bare.toLowerCase()];
   if (key) return t(key);
   if (/\s/.test(id)) return id;
   if (/(?:^|_)browser_/i.test(bare)) return t("toolStep.useBrowser");
-  const composio = composioActionPhrase(bare);
-  if (composio) return sentence(composio);
   const words = bare
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/[_\-.:]+/g, " ")

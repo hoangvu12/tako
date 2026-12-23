@@ -45,4 +45,12 @@ describe("trailed requests", () => {
     trailApiCall("/api/bots/b/messages", "POST", 0, 0, "{}", "c3", new DOMException("timed out", "TimeoutError"));
     expect(events().filter((event) => event.ev === "error").map((event) => event.code)).toEqual(["api.unreachable", "api.unreachable"]);
   });
+
+  it("connecting an app is recorded with the app, and disconnecting an account as that", () => {
+    const events = written();
+    trailApiCall("/api/connectors/apps/notion/sign-in", "POST", 201, 0, "{}");
+    trailApiCall("/api/connectors/apps/stripe/key", "POST", 201, 0, "{}");
+    trailApiCall("/api/connectors/accounts/0123456789abcdef", "DELETE", 200, 0, undefined);
+    expect(events()).toMatchObject([{ ev: "apps.connect", app: "notion" }, { ev: "apps.connect", app: "stripe" }, { ev: "apps.disconnect" }]);
+  });
 });

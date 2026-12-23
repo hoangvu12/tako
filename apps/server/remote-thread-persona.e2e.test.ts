@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { DevicesView } from "../../packages/shared/device-link.ts";
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
+import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { startFakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { agentsEnv, type McpMount } from "./testing/mounted-mcp.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
@@ -22,6 +23,7 @@ const CHANGED = "Sign every reply with the word Marigold.";
 const RUN_CALLS = "Run the scripted calls.";
 
 let linked: LinkedServers;
+let apps: FakeApps;
 let desktopD: LinkedServer;
 let serverA: LinkedServer;
 let scratch: string;
@@ -121,7 +123,8 @@ beforeAll(async () => {
   const { tools, results, serverADumps, serverAResults, release } = files();
   writeFileSync(join(scratch, "server-a-tools.json"), "[]");
   mkdirSync(serverADumps);
-  linked = await launchLinkedServers(["desktop-d", "server-a"]);
+  apps = await startFakeApps();
+  linked = await launchLinkedServers(["desktop-d", "server-a"], { env: { DUSK_APP_CATALOG_DIR: apps.catalogDir } });
   [desktopD, serverA] = linked.servers as [LinkedServer, LinkedServer];
   const fake = (environment: Record<string, string>) => ({ driver: "claudeAgent", displayName: "Fixture", config: { cli: FAKE_CLI }, environment });
   const remember = (text: string, name: string) => ({ server: "agents", name: "memory_update", input: { action: "write", type: "workstream", fact: text, meta: { name } } });
@@ -155,6 +158,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await linked?.close();
+  await apps?.close();
   if (scratch) rmSync(scratch, { recursive: true, force: true });
 }, 60_000);
 
@@ -260,6 +264,18 @@ describe("a bot's thread on another device", () => {
     await startAs("Limited", { toolScope: { deny: ["mcp:agents:message_person"] } }, [{ server: "agents", name: "message_person", input: { text: "Forbidden note" } }]);
     expect(await serverAResult("Forbidden note")).toContain('"ok":false');
   }, 90_000);
+
+  it("uses the connected apps as far as the bot may at home, whatever the other device's own bots may", async () => {
+    expect((await fetch(`${serverA.url}/api/connectors/apps/gmail/key`, { method: "POST", ...json({ values: apps.key }) })).status).toBe(201);
+    const search = { app: "gmail", action: "gmail_search_email", input: { from: "ada@example.test" } };
+    const asking = (input: Record<string, unknown>) => ({ server: "apps", name: "run_app_action", input });
+    await startAs("Searcher", {}, [asking({ app: "gmail", action: "gmail_get_message", input: { message_id: "beyond-the-list" } }), asking(search)], { connectorTools: { gmail: { tools: ["gmail_search_email"] } } });
+    expect(await serverAResult("ada@example.test")).toContain('"ok":true');
+    expect(await serverAResult("beyond-the-list")).toContain('"ok":false');
+    await startAs("Outsider", {}, [], { composio: false });
+    expect(Object.keys((JSON.parse(await dumpOf("Outsider")) as { mcpConfig: { mcpServers: Record<string, unknown> } }).mcpConfig.mcpServers)).not.toContain("apps");
+    expect(apps.calls).toEqual([search]);
+  }, 120_000);
 
   it("gets the bot's own link MCP servers from its device, not the other device's, and no command or other bot's server", async () => {
     const almanac = await startFakeHttpMcp({ tools: [{ name: "read_notes", inputSchema: { type: "object", properties: {} } }], requireHeader: { name: "x-almanac-key", value: ALMANAC_KEY } });

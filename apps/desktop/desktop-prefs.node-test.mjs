@@ -119,7 +119,7 @@ test("a first run's default name for the profile goes to this computer's own pag
 });
 
 test("This computer's own record counts on every page before its page loads on this build: an earlier close; any other hint does not", async () => {
-  const record = (onboarding) => () => ({ composio: { apiKey: "" }, onboarding });
+  const record = (onboarding) => () => ({ xai: { key: "" }, onboarding });
   for (const [hint, seen] of [[POPUP, [POPUP]], ["onboarding-cloud-v1", []]]) {
     const main = desktopMain({ config: record({ completedAt: "2026-10-01", version: 1, hintsSeen: ["tour-finished", hint] }) });
     for (const page of ["local", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen }, `${hint} ${page}`);
@@ -130,7 +130,7 @@ test("This computer's own record counts on every page before its page loads on t
 
 test("every desktop has What's new still to show, whatever This computer's welcome record says or lacks", async () => {
   // An install from before the welcome kept a record, a welcome never finished, no config.json, or one main cannot read.
-  const records = [() => ({ onboarding: { completedAt: "", version: 0, hintsSeen: [] } }), () => ({ composio: {} }), () => null, () => "nonsense",
+  const records = [() => ({ onboarding: { completedAt: "", version: 0, hintsSeen: [] } }), () => ({ xai: {} }), () => null, () => "nonsense",
     () => { throw new Error("ENOENT"); }, () => { throw new SyntaxError("Unexpected token"); }, () => ({ onboarding: { hintsSeen: POPUP } }), () => ({ onboarding: { hintsSeen: [{ id: POPUP }] } })];
   for (const config of records) {
     for (const page of ["local", "server"]) {

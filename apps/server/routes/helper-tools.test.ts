@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { Decider } from "../decider/index.ts";
+import { WORKER_START_MS } from "../document-worker.ts";
 import type { Extractor } from "../extractor/index.ts";
 import { createHelperToolRoutes, HELPER_MESSAGES, type HelperToolContext } from "./helper-tools.ts";
 import { openMessageFile } from "../message-file.ts";
@@ -135,9 +136,7 @@ describe("extract", () => {
       expect(result.status, `${file}: ${JSON.stringify(result.payload)}`).toBe(200);
       expect(result.payload?.text).toContain(expected);
     }
-    // the first PDF starts a worker thread that loads pdf.js, which the product itself allows 60 s (PDF_TEXT_LIMITS.startMs):
-    // the test's cap sits above that, so a worker that never starts ends as the product's own "took too long" answer
-  }, 75_000);
+  }, WORKER_START_MS + 15_000);
 
   it("reads text as botExtract and answers with typed values", async () => {
     const { status, payload, extract } = await call("/api/internal/helpers/extract", { fields: FIELDS, text: "Total $1,080" }, { extract: answered });

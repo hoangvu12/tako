@@ -13,7 +13,7 @@ chat; a photo the shop will not serve falls back to the shop mark.
 ## Run
 
 ```sh
-DUSK_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/gmail-draft-read.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
+DUSK_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts apps/server/purchase-gate.test.ts apps/server/computer-purchase.test.ts apps/server/app-door/door.test.ts apps/server/routes/purchases.test.ts apps/server/outbound-hold.test.ts apps/server/email/host.test.ts apps/web/src/components/ReviewCards.dom.test.ts
 ```
 
 ## What it checks
@@ -58,27 +58,26 @@ DUSK_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts app
 - `apps/server/email/host.test.ts`: a send from a mailbox connected by address and
   password reaches the mail server only after the review answers, with the
   person's edits; a declined one never does.
-- `apps/server/gmail-draft-read.test.ts`: a Gmail draft sent by id is read first, so
+- `apps/server/app-door/door.test.ts`: a Gmail draft sent by id is read first, so
   its card shows the recipients, subject and text that go out.
 - A purchase card is reviewed on screen: a spoken yes on a voice call and a 👍
   reaction never confirm one (`packages/shared/purchase.test.ts`).
 
 ## In the real renderer
 
-Start `apps/server/testing/fake-connected-apps.ts` from a small script (set
-`connected.shopify = true`), then launch with `DUSK_COMPOSIO_BROKER_URL`,
-`DUSK_COMPOSIO_BROKER_TOKEN` and `FAKE_CLAUDE_MCP_TOOLS_FILE` pointing at a JSON
+Start `apps/server/testing/fake-apps.ts` from a small script, then launch with
+`DUSK_APP_CATALOG_DIR` set to its `catalogDir` and `FAKE_CLAUDE_MCP_TOOLS_FILE` pointing at a JSON
 list the fake engine calls each turn (`node --experimental-strip-types
 scripts/control-dusk.ts ui launch --tool-calls '[]'`). Rewrite the file before
 each `send`:
 
-1. `SHOPIFY_CREATE_ORDER` through `composio` `COMPOSIO_MULTI_EXECUTE_TOOL`, then
+1. An action that buys (add one, such as a shop's `create_order`, to the fake's list) through `apps` `run_app_action`, then
    `confirm_purchase` with a summary, then the same order again. The first order
    is refused with no card; the card shows the order; after **Confirm purchase**
-   exactly one `SHOPIFY_CREATE_ORDER` reaches the fake service.
+   exactly one order reaches the fake service.
 2. `show_products` with five products: a row of cards; **Show photos** loads
    them, and an address that fails shows the shop mark.
-3. `GMAIL_SEND_EMAIL`: **Edit**, change the text, **Send email**: the fake
+3. `gmail_send_email`: **Edit**, change the text, **Send email**: the fake
    service gets the edited body. Again with **Don't send**: nothing reaches it.
 
 Last exercised 2026-12-03 at 1440 and 390 wide; screenshots in the owner's review
@@ -86,7 +85,7 @@ folder.
 
 ## Limits
 
-No real shop, checkout page, mail server, Gmail or Outlook send is exercised: Composio, the
+No real shop, checkout page, mail server, Gmail or Outlook send is exercised: the apps, the
 browser and the computer drivers are stand-ins. A click by point in the bot's
 browser is named by the element the page has there; a point inside a payment
 frame cannot be named and counts as the last step on a checkout page. On a

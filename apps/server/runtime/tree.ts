@@ -54,7 +54,7 @@ export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h =
 export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.inTurn && !c.read);
 export const asRead = ({ id }: Change): Change => ({ id, text: "", read: true });
 export const endedBefore = (changes: readonly Change[]): string =>
-  `(It had ended when ${changes.map(c => `"${c.text.slice(0, 120)}"`).join(" and ")} reached it. Send that again with this job's id if it still matters.)`;
+  `(It had ended when ${changes.map(c => `"${c.text.slice(0, 120)}"${c.files?.length ? ` with ${c.files.map(f => f.name).join(", ")}` : ""}`).join(" and ")} reached it. Send that again with this job's id if it still matters.)`;
 export const hasNews = (n: Assignment): boolean => unreadHelperResults(n).length > 0 || unreadChanges(n).length > 0;
 
 export function takeBackNews(n: Assignment): void {

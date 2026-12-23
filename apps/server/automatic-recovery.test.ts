@@ -4,18 +4,18 @@ import type { SelectableInstance } from "./default-model-selection.ts";
 
 describe("automatic recovery capabilities", () => {
   const engine = { driverKind: "qwenAgent", capabilities: {
-    sessionModelSwitch: "unsupported" as const, agentsMcp: true, browserMcp: true,
+    sessionModelSwitch: "unsupported" as const, agentsMcp: true, appsMcp: true, browserMcp: true,
     customMcp: true, dataMcp: true, emailMcp: true, images: true,
   } };
   it("keeps a compatible local workspace and rejects losing a tool or attachment", () => {
     expect(recoveryCapabilityError(engine, { ...engine, driverKind: "claudeAgent" })).toBeUndefined();
-    for (const key of ["agentsMcp", "browserMcp", "customMcp", "dataMcp", "emailMcp", "images"] as const) {
+    for (const key of ["agentsMcp", "appsMcp", "browserMcp", "customMcp", "dataMcp", "emailMcp", "images"] as const) {
       expect(recoveryCapabilityError(engine, { ...engine, capabilities: { ...engine.capabilities, [key]: false } })).toMatch(/tools and attachments/);
     }
   });
   it("lets a limited Claude bot carry on with an engine that has every tool", () => {
     const claude = { driverKind: "claudeAgent", capabilities: { sessionModelSwitch: "in-session" as const, agentsMcp: true, customMcp: true,
-      computerMcp: true, composioMcp: true, browserMcp: true, dataMcp: true, emailMcp: true, images: true } };
+      computerMcp: true, appsMcp: true, browserMcp: true, dataMcp: true, emailMcp: true, images: true } };
     const opencode = { driverKind: "opencodeAgent", capabilities: { ...claude.capabilities, sessionModelSwitch: "unsupported" as const, localComputerMcp: true } };
     expect(recoveryCapabilityError(claude, opencode)).toBeUndefined();
     expect(recoveryCapabilityError(claude, { ...opencode, capabilities: { ...opencode.capabilities, browserMcp: false } })).toMatch(/tools and attachments/);

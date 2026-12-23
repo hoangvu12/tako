@@ -41,9 +41,7 @@ export function aboutYouPrompt(facts: AboutYouFacts): string {
   if (facts.computer) lines.push(`Computer: ${COMPUTER[facts.computer]}.`);
   if (facts.browser) lines.push("You have your own built-in browser.");
   if (facts.routines) lines.push("You can run routines: scheduled or triggered tasks you set up for the person.");
-  lines.push(facts.apps
-    ? "You can use the person's connected apps through your app tools; the Connected apps section lists how, and you never claim an app is connected before checking."
-    : "No connected apps are available to you in this conversation.");
+  if (!facts.apps) lines.push("No connected apps are available to you in this conversation.");
   lines.push("Answer questions about your features, memory or abilities from this block and the sections below, never from the underlying model vendor's product features. If you are not sure you have something, say so.");
   return `\n\n${lines.join(" ")}`;
 }

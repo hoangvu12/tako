@@ -63,11 +63,17 @@ describe("whether a turn read outside content", () => {
     expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: "mcp__github__get_repo" } }])).toBe(true);
   });
 
+  it("counts whatever a connected app answered, under any engine's spelling", () => {
+    for (const name of ["run_app_action", "mcp__apps__run_app_action", "duskbot_apps.run_app_action", "apps_run_app_action", "mcp__apps__find_app_actions", "googlecalendar_list_events"]) {
+      expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name } }]), name).toBe(true);
+    }
+  });
+
   it("does not count an engine loading its own tool schemas, and still counts a real search", () => {
     for (const loader of ["ToolSearch", "tool_search", "mcp__agents__find_tool"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: loader } }]), loader).toBe(false);
     }
-    for (const search of ["web_search", "WebSearch", "web_search_many", "mcp__agents__web_search_many", "x_search", "research_search", "gmail_search_emails", "mcp__composio__COMPOSIO_SEARCH_TOOLS"]) {
+    for (const search of ["web_search", "WebSearch", "web_search_many", "mcp__agents__web_search_many", "x_search", "research_search", "gmail_search_emails", "mcp__apps__find_app_actions"]) {
       expect(readOutsideContent([ask, { role: "bot", kind: "activity", tool: { name: search } }]), search).toBe(true);
     }
   });

@@ -10,10 +10,9 @@ import {
 } from "./connector-scopes.ts";
 
 describe("toolkitOf", () => {
-  it("takes the toolkit from a Composio slug, lower-cased", () => {
+  it("takes the app from a saved action name, lower-cased", () => {
     expect(toolkitOf("GMAIL_SEND_EMAIL")).toBe("gmail");
     expect(toolkitOf("GOOGLESHEETS_BATCH_UPDATE")).toBe("googlesheets");
-    expect(toolkitOf("COMPOSIO_PROXY_EXECUTE")).toBe("composio");
   });
 });
 
@@ -25,7 +24,6 @@ describe("isReadOnlyAction", () => {
     expect(isReadOnlyAction("GMAIL_SEND_EMAIL")).toBe(false);
     expect(isReadOnlyAction("GOOGLESHEETS_BATCH_UPDATE")).toBe(false);
     expect(isReadOnlyAction("GMAIL_CREATE_EMAIL_DRAFT")).toBe(false);
-    expect(isReadOnlyAction("COMPOSIO_PROXY_EXECUTE")).toBe(false);
   });
 
   it("treats a read verb followed by a write word as writing", () => {
@@ -87,10 +85,6 @@ describe("connectorAccessDecision", () => {
       toolkit: "gmail",
       reason: "write",
     });
-  });
-
-  it("never lets a raw API proxy through a scoped bot", () => {
-    expect(connectorAccessDecision({ apps: { gmail: "write" } }, calls("COMPOSIO_PROXY_EXECUTE"))).toMatchObject({ ok: false, reason: "app" });
   });
 });
 

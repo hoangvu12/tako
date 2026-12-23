@@ -38,13 +38,13 @@ export function keyedLink(text: string): string | null {
 export const BLOCKED_LINE = "[blocked: a saved line read like an instruction rather than a fact; it stays in the file for the person to review]";
 
 /** Tools whose results are outside content: whatever they return was written by someone other than the person. */
-const OUTSIDE_TOOL = /browser|web|fetch|read_pages?|research|search|crawl|scrape|download|gmail|mail|inbox|slack|composio|http|url|rss|calendar|drive|notion|github|webhook|connector|mcp__/i;
+const OUTSIDE_TOOL = /browser|web|fetch|read_pages?|research|search|crawl|scrape|download|gmail|mail|inbox|slack|app_actions?|http|url|rss|calendar|drive|notion|github|webhook|connector|mcp__/i;
 const OWN_TOOL = /^(?:session_search|memory_update|recall_memory|list_bots|list_threads|ToolSearch|tool_search)$/;
 /** dusk bot's own tools server in each engine's spelling: its tools are judged by their bare names, not as any MCP server. */
 const OWN_SERVER = /^(?:mcp__agents__|agents__|agents_)/;
 
 /** A shell tool, or a chip titled with its command line (Codex, ACP): judged by what the command reaches, not its name. */
-const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_shell|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal|container_exec|COMPOSIO_REMOTE_BASH_TOOL)$/i;
+const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_shell|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal|container_exec)$/i;
 /** A command that brings back someone else's words: a link, a network client, a remote copy or a mail or forge CLI. */
 const NETWORK_COMMAND = /https?:\/\/|\b(?:curl|wget|xh|aria2c|lynx|w3m|yt-dlp|ncat|socat|telnet|ssh|scp|sftp|rsync|ftp|gh|himalaya|mutt|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|urllib|httpx)\b|\bnc\s|\bgit\s+(?:clone|pull|fetch)\b|\brequests\.(?:get|post)\b|\bfetch\(/i;
 

@@ -32,7 +32,7 @@ export interface InstanceInfo {
   capabilities?: {
     computerMcp?: boolean;
     agentsMcp?: boolean;
-    composioMcp?: boolean;
+    appsMcp?: boolean;
     emailMcp?: boolean; dataMcp?: boolean;
     browserMcp?: boolean;
     images?: boolean;

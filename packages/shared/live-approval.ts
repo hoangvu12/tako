@@ -15,7 +15,7 @@ export type LiveCardKind = "approval" | "review" | "question";
 export function liveCardKind(card: OptionCardData | undefined): LiveCardKind | null {
   if (!card?.requestId || card.answered || card.decider || card.dismissed || card.expired) return null;
   if (card.skillRequest || card.routineRequest || card.profileRequest || card.modelRequest || card.teamSetupRequest || card.mcpRequest || card.quotaSwitch ||
-    card.purchase || card.outboundRequest?.purchase || (card.tool && isPurchaseTool(card.tool))) {
+    card.waits || card.email || card.purchase || card.outboundRequest?.purchase || (card.tool && isPurchaseTool(card.tool))) {
     return "review";
   }
   return card.tool ? "approval" : "question";

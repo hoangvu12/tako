@@ -117,7 +117,7 @@ describe("skills an engine loads from the project it works in", () => {
     expect(listed(project.host.listBotSkills(project.bot))).toEqual(["repo-skill:project"]);
     const pinned = hostFor("claudeAgent");
     const inRepo = pinned.store.createTask(pinned.bot.id, "Work in the repo", false, undefined, undefined, undefined, undefined, repo)!.threadId;
-    expect(pinned.host.expandSkillCommand(pinned.bot, inRepo, "/repo-skill", undefined, [], true)).toContain("repo-skill/SKILL.md");
+    expect(pinned.host.expandSkillCommand(pinned.bot, inRepo, "/repo-skill", undefined, [], true)).toContain(JSON.stringify(join(repo, ".claude", "skills", "repo-skill", "SKILL.md")));
     expect(listed(pinned.host.listBotSkills(pinned.bot, inRepo))).toEqual(["repo-skill:project"]);
     expect(listed(pinned.host.listBotSkills(pinned.bot))).toEqual(["task-folder-skill:project"]);
     expect(pinned.host.expandSkillCommand(pinned.bot, "main", "/repo-skill", undefined, [], true)).toBe("/repo-skill");

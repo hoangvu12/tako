@@ -51,7 +51,7 @@ export const VITEST_SUBSETS = {
       "apps/server/routine-run-card.test.ts", "apps/server/connector-card-text.test.ts", "apps/server/host/secret-cards.test.ts",
       "apps/server/notify.test.ts", "apps/server/room-lines.test.ts", "apps/server/post-to-room.test.ts",
       "apps/server/teammate-lines.test.ts", "scripts/ci-workflow.test.ts", "scripts/pre-push-check.test.ts",
-      "apps/server/host/wait-words.test.ts", "scripts/testing/send-confirmation.e2e.test.ts",
+      "apps/server/host/wait-words.test.ts", "apps/server/app-door/door.test.ts", "scripts/testing/send-confirmation.e2e.test.ts",
       "packages/shared/app-prefs.test.ts", "packages/shared/failure-plan.test.ts", "scripts/manual-chunks.test.ts"],
     shards: 2,
     nodeTests: true,

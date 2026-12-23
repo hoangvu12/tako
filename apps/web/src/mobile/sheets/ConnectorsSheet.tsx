@@ -4,9 +4,8 @@ import { motion, useReducedMotion } from "motion/react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { api } from "@/state/store";
-import { connectorDescription } from "@/lib/app-catalog";
-import { preloadConnectedApps } from "@/lib/connected-apps";
-import { hasActiveConnection } from "@/lib/connector-status";
+import { loadAppListings } from "@/lib/app-listings";
+import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
 import { listLogins } from "@/lib/logins";
 import { HOSTED_MCP_APPS, hostedConnections } from "@/lib/hosted-mcp-apps";
 import { ServiceTile } from "@/components/ServiceIcon";
@@ -15,8 +14,8 @@ import { type McpServerListing, isRemoteMcpListing } from "@/components/mcp-draf
 import { CATEGORY_LABEL, grokCategories, popularity, presentCategories, searchApps, type AppEntry, type Category } from "@/components/connect-apps/catalog";
 import { mergeEntries, idsOf } from "@/components/connect-apps/merge";
 import { appLogo } from "@/components/connect-apps/logos";
-import { loadConnectorCatalog } from "@/components/connect-apps/use-connectors";
-import { loadComposioSnapshot, mergeCatalog } from "@/components/connect-apps/composio-snapshot";
+import { listingEntry } from "@/components/connect-apps/native-entries";
+import { needsNothing } from "@/components/connect-apps/use-app-connections";
 import { remoteConnection, sameEndpoint } from "@/components/connect-apps/use-remote-apps";
 import { connectAppsState, openConnectApps, subscribeConnectApps } from "@/components/connect-apps/open";
 import { preloadConnectApps } from "@/components/connect-apps/ConnectAppsHost";
@@ -27,7 +26,7 @@ import { dur, ease } from "../motion";
 import { EmptyState } from "../Illustration";
 import type { SheetPageProps } from "./registry";
 
-interface AppsSnapshot { entries: AppEntry[]; added: Set<string>; incomplete: boolean }
+interface AppsSnapshot { entries: AppEntry[]; added: Set<string>; included: Set<string>; incomplete: boolean }
 
 export function appIsAdded(entry: AppEntry, added: ReadonlySet<string>): boolean {
   return idsOf(entry).some((id) => added.has(id));
@@ -39,23 +38,21 @@ function logoIcon(id: string, name: string, fallback: AppEntry["icon"] = {}): Ap
 }
 
 async function readApps(): Promise<AppsSnapshot> {
-  const [catalog, inventory, directory, servers, logins, email, x, bundled] = await Promise.allSettled([
-    loadConnectorCatalog(),
+  const [listings, inventory, directory, servers, logins, email, x] = await Promise.allSettled([
+    loadAppListings(),
     preloadConnectedApps(true),
     api<DirectoryAnswer>("/api/connectors/directory"),
     api<{ servers: McpServerListing[] }>("/api/mcp/servers"),
     listLogins(),
     api<{ state: string }>("/api/email"),
-    api<{ using: string | null }>("/api/x/status"),
-    loadComposioSnapshot(),
+    api<{ treg?: { configured?: boolean } }>("/api/config"),
   ]);
   const added = new Set<string>();
-  const services = inventory.status === "fulfilled" ? inventory.value.services : {};
-  for (const [id, status] of Object.entries(services)) if (hasActiveConnection(status)) added.add(id);
-  if (inventory.status === "fulfilled") for (const id of inventory.value.composioConnect ?? []) added.add(id);
+  const included = new Set(listings.status === "fulfilled" ? listings.value.filter(needsNothing).map((listing) => listing.id) : []);
+  if (inventory.status === "fulfilled") for (const id of connectedAppIds(inventory.value.accounts)) added.add(id);
   if (logins.status === "fulfilled" && logins.value.onePassword?.connected) added.add("1password");
   if (email.status === "fulfilled" && email.value.state === "connected") added.add("email");
-  if (x.status === "fulfilled" && x.value.using != null) added.add("x");
+  if (x.status === "fulfilled" && x.value.treg?.configured) added.add("x");
   const mcp = servers.status === "fulfilled" ? servers.value.servers.filter((server) => !server.bot) : [];
   for (const [id, connected] of Object.entries(hostedConnections(mcp))) if (connected) added.add(id);
   const own: AppEntry[] = [
@@ -65,11 +62,7 @@ async function readApps(): Promise<AppsSnapshot> {
     { id: "custom-mcp", kind: "native", label: t("mobile.connectors.customName"), description: t("mobile.connectors.customDescription"), categories: ["code"], icon: { glyph: "plug" } },
     ...HOSTED_MCP_APPS.map((app): AppEntry => ({ id: app.id, kind: "hosted", label: app.label, description: t(app.id === "whop" ? "mobile.connectors.whopDescription" : "mobile.connectors.agentcardDescription"), categories: ["finance"], icon: "image" in app.icon ? { image: app.icon.image } : { glyph: "credit-card" } })),
   ];
-  const listed = mergeCatalog(catalog.status === "fulfilled" ? catalog.value.cards ?? [] : null, catalog.status === "fulfilled" ? catalog.value.source : undefined, bundled.status === "fulfilled" ? bundled.value : null) ?? [];
-  const cards = listed.map((card): AppEntry => ({
-    id: card.slug, kind: "composio", label: card.label, description: connectorDescription(card), categories: grokCategories(card.categories), website: card.domain ?? undefined,
-    icon: logoIcon(card.slug, card.label, { logo: card.logo, padded: true }),
-  }));
+  const cards = listings.status === "fulfilled" ? listings.value.map(listingEntry) : [];
   const remote = directory.status === "fulfilled" ? directory.value.apps.filter((app) => app.source === "remote-mcp" && app.url) : [];
   const ownedServers = new Set<string>();
   for (const app of remote) {
@@ -84,8 +77,8 @@ async function readApps(): Promise<AppsSnapshot> {
     return { id, kind: "custom", label: server.name, description: t("mobile.connectors.serverDescription"), categories: ["code"], icon: { glyph: "server" } };
   });
   return {
-    entries: [...mergeEntries([...own, ...cards, ...vendors]), ...custom], added,
-    incomplete: [catalog, inventory, directory, servers, logins, email, x].some((answer) => answer.status === "rejected") || inventory.status === "fulfilled" && (!inventory.value.authoritative || inventory.value.refused === true) || directory.status === "fulfilled" && directory.value.providers.some((provider) => provider.available && !provider.ok),
+    entries: [...mergeEntries([...own, ...cards, ...vendors]), ...custom], added, included,
+    incomplete: [listings, inventory, directory, servers, logins, email, x].some((answer) => answer.status === "rejected") || inventory.status === "fulfilled" && inventory.value.state !== "ready",
   };
 }
 
@@ -191,6 +184,7 @@ export function ConnectorsSheet({ open, onClose }: SheetPageProps<"connectors">)
                     <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold text-ink">{entry.label}</span><span className="mt-0.5 line-clamp-1 text-[14px] leading-5 text-ink-secondary">{entry.description}</span></span>
                     {added
                       ? <span className="flex shrink-0 items-center gap-1 text-[14px] font-semibold text-success"><Check aria-hidden size={15} />{t("mobile.connectors.added")}</span>
+                      : snapshot.included.has(entry.id) ? <span className="shrink-0 text-[14px] text-ink-secondary">{t("connectors.action.included")}</span>
                       : <span className="flex min-h-8 shrink-0 items-center rounded-full bg-ink/[0.06] px-3 text-[14px] font-semibold text-ink">{t("mobile.connectors.add")}</span>}
                   </button></li>;
                 })}

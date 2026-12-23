@@ -7,7 +7,7 @@ const AFTER_FAILURE = "The bot's reply isn't proof the work was done; the failed
 
 describe("why a chat turn stopped on a tool call", () => {
   it("names the call that failed", () => {
-    expect(toolFailureMessage(["composio_CLARITY_GET_INSIGHTS"], [])).toBe(`Stopped because the tool call “composio_CLARITY_GET_INSIGHTS” failed. ${AFTER_FAILURE}`);
+    expect(toolFailureMessage(["clarity_get_insights"], [])).toBe(`Stopped because the tool call “clarity_get_insights” failed. ${AFTER_FAILURE}`);
   });
 
   it("tells a call that wasn't allowed apart from one that failed", () => {

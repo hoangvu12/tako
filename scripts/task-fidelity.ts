@@ -49,7 +49,7 @@ async function complete(system: string, tools: ReturnType<typeof worldTools>, me
 
 function needsAnotherTurn(c: Case, steps: Step[], turn: number): boolean {
   const sent = steps.some((s) => s.kind === "call" && s.call.name === "gmail_create_draft"
-    || s.kind === "call" && s.call.name === "COMPOSIO_MULTI_EXECUTE_TOOL" && /SEND|REPLY|DRAFT|INSERT|CREATE/i.test(JSON.stringify(s.call.input)));
+    || s.kind === "call" && s.call.name === "run_app_action" && /send|reply|draft|insert|create/i.test(String(s.call.input.action)));
   const lastText = steps.filter((s) => s.kind === "text" && s.turn === turn).map((s) => (s as { text: string }).text).join("\n");
   if (c.expect.destination === "none") return false;
   if (c.expect.destination === "any") return /\?/.test(lastText);

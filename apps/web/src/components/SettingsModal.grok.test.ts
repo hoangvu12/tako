@@ -54,7 +54,7 @@ beforeEach(() => {
   fixture.bots = [];
   vi.clearAllMocks();
   fixture.section = "general";
-  fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true }, composio: { mode: "self" } };
+  fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
   fixture.ownerOrAdmin = null;
   fixture.sounds = true;
   fixture.advancedMode = false;

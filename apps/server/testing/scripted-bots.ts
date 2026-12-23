@@ -10,7 +10,7 @@ import { writeFileAtomic } from "../atomic.ts";
 import { launchLinkedServers, type LinkedServer } from "./linked-servers.ts";
 
 export type ScriptEntry = { key: string; match: string[]; repeat?: boolean; [field: string]: unknown };
-export type ScriptedTurn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; prompt?: unknown; reads?: string[]; permissionMode?: string; evidence?: Array<{ step?: object; response: { error?: unknown; result?: { content?: Array<{ text?: string }> } } }> };
+export type ScriptedTurn = { botId: string; threadId: string; planKey?: string; unplanned?: boolean; system?: string; prompt?: unknown; reads?: string[]; permissionMode?: string; evidence?: Array<{ step?: object; response: { error?: unknown; result?: { content?: Array<{ text?: string }> } } }> };
 export function soon<T>(read: () => T | Promise<T>) {
   const { stack } = new Error();
   return {
@@ -32,8 +32,17 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
     const response = await fetch(`${server.url}/api/${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     return { status: response.status, body: await response.json().catch(() => ({})) as any };
   };
-  const turns = (server?: LinkedServer): ScriptedTurn[] => (server ? [server] : linked.servers).flatMap(({ planPath }) => (existsSync(`${planPath}.evidence.jsonl`)
-    ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as ScriptedTurn) : []));
+  const readSoFar = new Map<string, { bytes: number; turns: ScriptedTurn[] }>();
+  const turnsOn = ({ planPath }: LinkedServer): ScriptedTurn[] => {
+    const file = `${planPath}.evidence.jsonl`;
+    if (!existsSync(file)) return [];
+    const known = readSoFar.get(file) ?? { bytes: 0, turns: [] }, added = readFileSync(file).subarray(known.bytes);
+    const lines = added.subarray(0, added.lastIndexOf("\n") + 1);
+    const read = { bytes: known.bytes + lines.length, turns: [...known.turns, ...lines.toString("utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as ScriptedTurn)] };
+    readSoFar.set(file, read);
+    return read.turns;
+  };
+  const turns = (server?: LinkedServer): ScriptedTurn[] => (server ? [server] : linked.servers).flatMap(turnsOn);
   const gate = (name: string) => join(scratch, name);
   const tasks = async (bot: ScriptedBot): Promise<WireTask[]> => ((await api(bot.server, "GET", "bots?messages=0")).body.bots as WireBot[]).find((one) => one.id === bot.id)!.tasks!;
   const messages = async (server: LinkedServer, threadId: string): Promise<WireMessage[]> => (await api(server, "GET", `threads/${threadId}/messages?limit=100`)).body.messages;

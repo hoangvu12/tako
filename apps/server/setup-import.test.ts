@@ -642,8 +642,7 @@ describe("bringing MCP servers in", () => {
     const { tools } = applySetupImport(machine, hostFor({ saveFails: true }).host, { tools: true });
     expect(tools?.added).toEqual([]);
     expect(tools?.skipped.map((entry) => entry.reason)).toEqual(Array(9).fill("failed"));
-    rmSync(APP_SKILLS_DIR, { recursive: true, force: true });
-    put(dirname(APP_SKILLS_DIR), "app-skills", "not a folder");
+    put(APP_SKILLS_DIR, "skills.json", "not a list");
     expect(await bringAll(machine)).toEqual({ added: [], failed: ["pdf"], filesLeftOut: 0 });
   });
 

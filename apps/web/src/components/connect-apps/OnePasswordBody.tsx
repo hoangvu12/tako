@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { connectOnePassword, disconnectOnePassword, refreshOnePassword } from "@/lib/logins";
+import { phoneApp } from "@/lib/store-app";
 import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
 import { KitActions, KitBody, KitButton, KitField, KitLink, KitStatus, KitText } from "./detail-kit";
 import { friendlyError } from "@/lib/plain-error";
@@ -44,8 +45,10 @@ export function OnePasswordBody({ status, onChange, onManage }: {
               {t("settings.logins.onePassword.disconnect")}
             </KitButton>
           </KitActions>
-          <KitLink onClick={onManage}>{t("connectApps.onePassword.manage")}</KitLink>
+          {!phoneApp() && <KitLink onClick={onManage}>{t("connectApps.onePassword.manage")}</KitLink>}
         </>
+      ) : phoneApp() ? (
+        <KitText>{t("connectApps.key.onComputer", { name: "1Password" })}</KitText>
       ) : (
         <form className="ca-kit" style={{ alignSelf: "stretch" }} onSubmit={(event) => {
           event.preventDefault();

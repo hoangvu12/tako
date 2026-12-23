@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { api } from "@/state/store";
 import type { MissingDevices } from "../../../../../packages/shared/device-link";
-import type { ConnectorAccount, ConnectorStatus } from "@/lib/connector-status";
+import type { ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
 /** Which account each app uses: a default per app, and a bot's own pick over it (apps/server/connector-account-choice.ts). */
 export interface AccountChoices extends MissingDevices { defaults: Record<string, string>; bots: Record<string, Record<string, string>> }
@@ -31,20 +31,10 @@ export function useAccountChoices() {
   return { choices, choose };
 }
 
-export const activeAccounts = (status: ConnectorStatus | undefined): ConnectorAccount[] =>
-  (status?.accounts ?? []).filter((account) => /^active$/i.test(account.status));
+export const workingAccounts = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
+  accounts.filter((account) => !account.needsReconnect);
 
-/** The account an app uses when a bot has no pick: the one set as default, else the earliest one still active. */
-export function defaultAccount(status: ConnectorStatus | undefined, stored: string | undefined): ConnectorAccount | undefined {
-  const active = activeAccounts(status);
-  return active.find((account) => account.id === stored) ?? active.at(-1);
-}
-
-/** A name for the next account that no account of the app has: "account 2", "account 3", ... */
-export function nextAccountName(accounts: readonly ConnectorAccount[], word: string): string {
-  const taken = new Set(accounts.map((account) => account.alias?.trim().toLowerCase()));
-  for (let n = Math.max(2, accounts.length + 1); ; n += 1) {
-    const name = `${word} ${n}`;
-    if (!taken.has(name)) return name;
-  }
+export function defaultAccount(accounts: readonly ConnectedAccount[], stored: string | undefined): ConnectedAccount | undefined {
+  const working = workingAccounts(accounts);
+  return working.find((account) => account.id === stored) ?? [...working].sort((a, b) => a.connectedAt - b.connectedAt)[0];
 }

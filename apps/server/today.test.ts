@@ -52,23 +52,23 @@ const ADMIN: TodayViewer = { admin: true, thread: () => true, routine: () => tru
 function seededDay() {
   const w = world();
   const briefing = w.store.createTask(w.atlas.id, "Morning briefing · Oct 17", false)!;
-  w.tool(briefing.threadId, at(9, 0, 10), "mcp__composio__GMAIL_FETCH_EMAILS", true, { turnId: "t1" });
-  w.tool(briefing.threadId, at(9, 0, 40), "mcp__composio__GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID", true, { turnId: "t1" });
-  w.tool(briefing.threadId, at(9, 1), "mcp__composio__GMAIL_CREATE_EMAIL_DRAFT", true, { turnId: "t1" });
+  w.tool(briefing.threadId, at(9, 0, 10), "mcp__apps__gmail_search_emails", true, { turnId: "t1" });
+  w.tool(briefing.threadId, at(9, 0, 40), "mcp__apps__gmail_read_email", true, { turnId: "t1" });
+  w.tool(briefing.threadId, at(9, 1), "mcp__apps__gmail_create_draft", true, { turnId: "t1" });
   w.digest(briefing.threadId, w.atlas.id, at(9, 2), "t1", "Here is your morning briefing for Oct 17.", true);
   w.runs.push({ id: "run-brief", routineId: "r-brief", routineName: "Morning briefing", botId: w.atlas.id, status: "completed", manual: false,
     triggerSource: "schedule", threadId: briefing.threadId, scheduledFor: at(9), startedAt: at(9), finishedAt: at(9, 2, 30) });
 
   const asked = w.say(w.atlas.threadId, { role: "user", kind: "text", text: "Reply to Sam about the refund", at: at(10) });
-  w.tool(w.atlas.threadId, at(10, 1), "mcp__composio__GMAIL_SEND_EMAIL", true, { turnId: "t2" });
+  w.tool(w.atlas.threadId, at(10, 1), "mcp__apps__gmail_send_email", true, { turnId: "t2" });
   w.tool(w.atlas.threadId, at(10, 1, 10), "Bash", true, { turnId: "t2" });
-  w.tool(w.atlas.threadId, at(10, 1, 20), "mcp__composio__GMAIL_SEND_EMAIL", false, { turnId: "t2", output: "Error: invalid recipient" });
+  w.tool(w.atlas.threadId, at(10, 1, 20), "mcp__apps__gmail_send_email", false, { turnId: "t2", output: "Error: invalid recipient" });
   w.digest(w.atlas.threadId, w.atlas.id, at(10, 2), "t2", "**Sent** the refund reply to Sam. It went out at 10:01.", true, asked.id);
 
   const sweep = w.store.createTask(w.pepper.id, "Lead list", false)!;
   const peer = w.say(sweep.threadId, { role: "user", kind: "text", text: "Post the lead list", at: at(11), peerAsk: { botId: w.atlas.id, name: "Atlas" } });
-  w.tool(sweep.threadId, at(11, 2), "COMPOSIO_MULTI_EXECUTE_TOOL", true, { turnId: "t3",
-    input: JSON.stringify({ tools: [{ tool_slug: "SLACK_SEND_MESSAGE", arguments: {} }, { tool_slug: "HUBSPOT_CREATE_CONTACT", arguments: {} }] }) });
+  w.tool(sweep.threadId, at(11, 2), "mcp__apps__run_app_action", true, { turnId: "t3", input: JSON.stringify({ app: "slack", action: "send_channel_message", input: {} }) });
+  w.tool(sweep.threadId, at(11, 3), "run_app_action", true, { turnId: "t3", input: JSON.stringify({ app: "hubspot", action: "create-contact", input: {} }) });
   w.digest(sweep.threadId, w.pepper.id, at(11, 5), "t3", "Posted the lead list to #sales.", true, peer.id);
 
   const api = w.say(w.pepper.threadId, { role: "user", kind: "text", text: "Refresh the orders sheet", at: at(12), via: "api" });
@@ -88,7 +88,7 @@ function seededDay() {
   w.routineList.push({ botId: w.atlas.id }, { botId: w.pepper.id });
 
   const yesterday = MIDNIGHT - 8 * HOUR;
-  w.tool(w.atlas.threadId, yesterday, "mcp__composio__NOTION_CREATE_PAGE", true, { turnId: "t0" });
+  w.tool(w.atlas.threadId, yesterday, "mcp__apps__run_app_action", true, { input: JSON.stringify({ app: "notion", action: "create_page", input: {} }), turnId: "t0" });
   w.digest(w.atlas.threadId, w.atlas.id, yesterday + 60_000, "t0", "Filed the weekly notes in Notion.", true);
   return { ...w, briefing, sweep, digestTask };
 }
@@ -182,8 +182,8 @@ describe("needs you", () => {
     w.fail(rex.threadId, at(10, 5), "This month's cloud desktop hours are used up.", { place: { state: "cc-no-hours", params: { bot: "Rex" }, source: "works-on" } });
     w.fail(zed.threadId, at(10, 6), "Cloud computers can't start right now.", { place: { state: "cc-unavailable", params: { bot: "Zed" }, source: "works-on" } });
     w.fail(zed.threadId, at(10, 7), "turn interrupted: Takodachi restarted");
-    w.tool(w.atlas.threadId, at(11), "mcp__composio__GMAIL_SEND_EMAIL", false, { output: "Error: 401 Unauthorized. The connected account's token has expired; reconnect Gmail." });
-    w.tool(w.atlas.threadId, at(11, 1), "mcp__composio__SLACK_SEND_MESSAGE", false, { output: "channel_not_found" });
+    w.tool(w.atlas.threadId, at(11), "mcp__apps__gmail_send_email", false, { output: "Error: 401 Unauthorized. The connected account's token has expired; reconnect Gmail." });
+    w.tool(w.atlas.threadId, at(11, 1), "mcp__apps__run_app_action", false, { input: JSON.stringify({ app: "slack", action: "send_channel_message", input: {} }), output: "channel_not_found" });
     const zedTask = w.store.createTask(zed.id, "Newsletter", false)!;
     w.say(zedTask.threadId, { role: "bot", kind: "options", at: at(12), card: { title: "Which list should I send the newsletter to?", subtitle: "", options: ["Customers", "Everyone"], requestType: "question", requestId: "q1" } });
     w.say(w.atlas.threadId, { role: "bot", kind: "options", at: at(12, 1), card: { title: "Run a command?", subtitle: "rm -rf build", options: ["Allow", "Deny"], requestType: "permission", requestId: "p1", tool: "Bash" } });
@@ -220,7 +220,7 @@ describe("needs you", () => {
     w.digest(w.pepper.threadId, w.pepper.id, at(14), "after", "Done.", true);
     w.digest(w.rex.threadId, w.rex.id, at(14), "after-rex", "Done.", true);
     w.engines.splice(0, 2, { instanceId: "grok", snapshot: { state: "available", authenticated: true } }, { instanceId: "claude", snapshot: { state: "available", authenticated: true } });
-    w.tool(w.atlas.threadId, at(14, 1), "mcp__composio__GMAIL_FETCH_EMAILS", true);
+    w.tool(w.atlas.threadId, at(14, 1), "mcp__apps__gmail_search_emails", true);
     expect(kinds(todayReport(w.sources(), ADMIN, MIDNIGHT, NOW).needsYou)).toEqual([
       ["question", "Should I email the whole list or only last month's buyers?"],
       ["question", "Which draft should go out?"],

@@ -1062,9 +1062,9 @@ describe("tree.ts: the outward wording", () => {
   it("outwardDetail dedupes, trims and clips the labels, names at most four as verb phrases, and keeps the exact prefix and close", () => {
     expect(outwardDetail(["git push", "git push", "  GMAIL_SEND_EMAIL  "]))
       .toBe("Interrupted by a Takodachi restart after it already pushed (git push), sent an email (GMAIL_SEND_EMAIL); not resumed, so nothing is done twice.");
-    expect(outwardDetail(["git commit", "STRIPE_CREATE_REFUND", "SLACK_SEND_MESSAGE", "TWITTER_CREATION_OF_A_POST", "COMPOSIO_PROXY_EXECUTE", "x"]))
+    expect(outwardDetail(["git commit", "STRIPE_CREATE_REFUND", "SLACK_SEND_MESSAGE", "TWITTER_CREATION_OF_A_POST", "notes/share_note", "x"]))
       .toBe(`${INTERRUPTED_OUTWARD} committed (git commit), made a payment (STRIPE_CREATE_REFUND), sent a message (SLACK_SEND_MESSAGE), posted (TWITTER_CREATION_OF_A_POST) and 2 more; not resumed, so nothing is done twice.`);
-    expect(outwardDetail(["COMPOSIO_PROXY_EXECUTE"])).toContain("completed an outward action (COMPOSIO_PROXY_EXECUTE)");
+    expect(outwardDetail(["notes/share_note"])).toContain("completed an outward action (notes/share_note)");
     const long = outwardDetail([`git push ${"origin/".repeat(20)}`, "", "   "]);
     expect(long).toMatch(/^Interrupted by a Takodachi restart after it already pushed \(git push [^)]{0,40}\); not resumed, so nothing is done twice\.$/);
     expect(long.length).toBeLessThan(200);
@@ -1465,15 +1465,15 @@ describe("Runtime: a job and the threads its turns opened", () => {
     invariants(w);
   });
 
-  it("a job that ends on another device names every change that didn't reach it, and its requester reads that however short the answer", async () => {
+  it("a job that ends on another device names every change that didn't reach it, with its files, and its requester reads that however short the answer", async () => {
     const w = world();
     const root = w.runtime.begin(beginReq());
     const job = ok(w.runtime.enqueue(toBot("builder", root.id, "Print it", { assignee: { botId: "builder", device: "studio", destination: { kind: "work_thread", threadId: "builder-work" } } })));
-    for (const [id, text] of [["c1", "In blue"], ["c2", "In gold"], ["c3", "Twice the size"]] as const) w.runtime.change(job.id, { id, text });
+    for (const change of [{ id: "c1", text: "In blue" }, { id: "c2", text: "In gold" }, { id: "c3", text: "Twice the size", files: [{ stored: "s1.pdf", name: "sizes.pdf" }] }]) w.runtime.change(job.id, change);
     w.runtime.changeTold(job.id, "c1");
     w.runtime.mirror(job.id, { status: "completed", outcome: "done", threadId: "builder-work", level: "ask", result: "Got it." }, true);
 
-    expect(w.store.get(job.id)!.result).toBe(`Got it.\n\n(It had ended when "In gold" and "Twice the size" reached it. Send that again with this job's id if it still matters.)`);
+    expect(w.store.get(job.id)!.result).toBe(`Got it.\n\n(It had ended when "In gold" and "Twice the size" with sizes.pdf reached it. Send that again with this job's id if it still matters.)`);
     w.runtime.end(root.id, { ok: true, text: "Asked." });
     w.runtime.tick();
     expect(w.runner.runs.at(-1)?.input.settled?.map(s => s.id)).toEqual([job.id]);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { grokCategories, grokCategory, inCategory, matchRank, presentCategories, recommended, searchApps, type AppEntry, type Category } from "./catalog";
 
-const app = (id: string, categories: Category[], kind: AppEntry["kind"] = "composio", description = `${id} for your bots`): AppEntry =>
+const app = (id: string, categories: Category[], kind: AppEntry["kind"] = "app", description = `${id} for your bots`): AppEntry =>
   ({ id, kind, label: id[0]!.toUpperCase() + id.slice(1), description, categories, icon: {} });
 
 describe("Grok's categories over our catalog", () => {
@@ -62,7 +62,7 @@ describe("search", () => {
     expect(matchRank("Airtable", "rta")).toBe(2);
     expect(matchRank("Granola", "go")).toBe(3);
     expect(matchRank("Slack", "zz")).toBeNull();
-    const entries = [app("figma", ["design"], "composio", "Design files for go-getters"), app("granola", ["productivity"]), app("google", ["productivity"])];
+    const entries = [app("figma", ["design"], "app", "Design files for go-getters"), app("granola", ["productivity"]), app("google", ["productivity"])];
     expect(searchApps(entries, "go").map((entry) => entry.id)).toEqual(["google", "granola", "figma"]);
     expect(searchApps(entries, "   ")).toEqual([]);
   });
@@ -70,7 +70,7 @@ describe("search", () => {
   it("finds an app by a whole word of what it does, never by letters scattered through it", () => {
     expect(matchRank("Store and autofill passwords with your vault", "whop", false)).toBeNull();
     expect(matchRank("Store and autofill passwords with your vault", "vault", false)).toBe(1);
-    const entries = [app("whop", ["finance"]), app("_1password", ["credentials"], "composio", "Store passwords with your vault, which helps on the go")];
+    const entries = [app("whop", ["finance"]), app("_1password", ["credentials"], "app", "Store passwords with your vault, which helps on the go")];
     expect(searchApps(entries, "whop").map((entry) => entry.id)).toEqual(["whop"]);
     expect(searchApps(entries, "vault").map((entry) => entry.id)).toEqual(["_1password"]);
   });

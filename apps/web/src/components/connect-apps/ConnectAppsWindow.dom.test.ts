@@ -3,111 +3,173 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import type { AppActionListing, AppListing, AppSignIn, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
+import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
+
 const fixture = vi.hoisted(() => ({
   api: vi.fn(),
-  opened: [] as string[],
-  closed: false,
-  /** how the last key or broker sign-in's poll ends, when a test says so */
-  pollEnd: null as ((result: "connected" | "timed_out" | "expired" | "failed") => void) | null,
-  connected: { slack: { connected: true, accounts: [{ id: "ca_1", status: "ACTIVE" }] } } as Record<string, unknown>,
   dispatch: vi.fn(),
-  memory: null as { services: Record<string, unknown>; authoritative: boolean } | null,
-  inventory: null as Promise<{ services: Record<string, unknown>; authoritative: boolean }> | null,
-  bundled: {
-    source: "test", count: 3,
-    toolkits: [
-      { slug: "_1password", name: "1password", description: "Password manager and digital vault", category: "password manager", auth: ["API_KEY"], tools: 6 },
-      { slug: "asana", name: "Asana", description: "Tasks and projects for teams", category: "project management", auth: ["OAUTH2"], managed: true as const, tools: 12, triggers: 1 },
-      { slug: "attio", name: "Attio", description: "A CRM built for you", category: "crm", auth: ["OAUTH2", "API_KEY"], tools: 40 },
-    ],
-  },
-  actions: { attio: { actions: ["Create record", "Find person"] } } as Record<string, { actions: string[]; triggers?: string[] }>,
+  bots: [] as Array<Record<string, unknown>>,
+  accounts: [] as unknown[],
+  onePassword: { connected: false } as OnePasswordStatus,
   mcpServers: [] as Array<{ name: string; enabled: boolean; type?: string; url?: string; headerKeys?: string[] }> | null,
 }));
 
 vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
-  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
+  return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
 });
-vi.mock("./composio-snapshot", async (original) => ({
-  ...await original<typeof import("./composio-snapshot")>(),
-  loadComposioSnapshot: async () => fixture.bundled,
-  cachedComposioSnapshot: () => null,
-  snapshotToolkit: (slug: string) => fixture.bundled.toolkits.find((toolkit) => toolkit.slug === slug),
-  loadToolkitActions: async (slug: string) => fixture.actions[slug] ?? null,
-}));
-vi.mock("@/lib/connected-apps", () => ({
-  connectorStatusMemory: () => fixture.memory,
-  rememberConnectorStatus: () => {},
-  preloadConnectedApps: () => fixture.inventory ?? Promise.resolve({ services: fixture.connected, authoritative: true }),
-}));
-vi.mock("@/lib/connector-oauth", async (original) => ({
-  ...await original<typeof import("@/lib/connector-oauth")>(),
-  reserveConnectionPage: () => ({ open: async (url: string) => { fixture.opened.push(url); return true; }, cancel: () => {}, closed: () => fixture.closed }),
-}));
-vi.mock("@/lib/connector-poll", () => ({ pollConnector: (_before: unknown, _read: unknown, onEnd: NonNullable<typeof fixture.pollEnd>) => { fixture.pollEnd = onEnd; return () => {}; } }));
-// sealing has its own tests (apps/web/src/lib/sealed-send.test.ts): here the patch the key step asked to save is what the server gets
-vi.mock("@/lib/sealed-send", () => ({ putConfig: (patch: unknown) => fixture.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }) }));
-vi.mock("@/lib/logins", () => ({ listLogins: async () => ({ logins: [], onePassword: { connected: false } }) }));
+vi.mock("@/lib/logins", () => ({ listLogins: async () => ({ logins: [], onePassword: fixture.onePassword }) }));
 vi.mock("@/lib/mcp-servers", () => ({ useMcpServers: () => ({ servers: fixture.mcpServers, error: false, refresh: async () => fixture.mcpServers ?? [] }) }));
 vi.mock("../McpServersPanel", () => ({ McpServersPanel: () => null }));
 vi.mock("../XCard", () => ({ XCard: () => null }));
 vi.mock("../EmailCard", () => ({ EmailCard: () => null }));
-vi.mock("./connector-helpers", () => ({ botsUsingService: () => [], connectorSetupNotice: () => null }));
 
 import { ConnectAppsWindow } from "./ConnectAppsWindow";
 import { markConnectAppsReturn } from "../SidebarTemplates";
 import { ApiError } from "@/state/api";
-import { customAuthReason } from "../../../../../packages/shared/connector-availability";
-
-// apps/server/composio-project.ts noAuthConfigReason, as an app with its own Composio key hears it
-const noAuthConfigReason = 'attio has no Composio-managed sign-in. In your Composio project, create an auth config for "attio" '
-  + "(Auth Configs → Create) with your own app credentials, then click Connect again.";
+import { cancelAppSignIn } from "@/lib/app-sign-in";
+import { noteConnectedAccounts } from "@/lib/connected-apps";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const card = (slug: string, label: string, category: string) => ({ slug, label, blurb: `${label} things`, logo: null, domain: null, categories: [category] });
-const CARDS = [
-  card("slack", "Slack", "communication"), card("outlook", "Outlook", "communication"), card("asana", "Asana", "productivity"),
-  card("linear", "Linear", "developer tools"), card("figma", "Figma", "design"), card("stripe", "Stripe", "finance"), card("posthog", "PostHog", "analytics"),
+const listing = (id: string, label: string, category: string, patch: Partial<AppListing> = {}): AppListing =>
+  ({ id, label, about: `${label} things`, categories: [category], ways: [{ kind: "sign-in", fields: [] }], actions: 2, ...patch });
+const APPS: AppListing[] = [
+  listing("slack", "Slack", "communication"), listing("outlook", "Outlook", "communication"), listing("asana", "Asana", "productivity"),
+  listing("linear", "Linear", "developer tools"), listing("figma", "Figma", "design"), listing("stripe", "Stripe", "finance"),
+  listing("attio", "Attio", "sales and crm", { about: "A CRM built for you", actions: 16, ways: [{ kind: "key", help: "Open [your keys](https://app.attio.com/keys).", fields: [
+    { name: "workspace", label: "Workspace", kind: "text", required: true },
+    { name: "token", label: "Access token", kind: "secret", required: true },
+    { name: "limit", label: "Page size", kind: "number", required: false },
+  ] }] }),
+  listing("hackernews", "Hacker News", "other", { ways: [{ kind: "none" }] }),
+  listing("jira", "Jira", "productivity", { ways: [{ kind: "key", fields: [{ name: "token", label: "API token", kind: "secret", required: true }] }] }),
 ];
-
-const STRIPE_SERVER = {
-  id: "stripe", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null,
-  url: "https://mcp.stripe.com", auth: "oauth",
+const ACTIONS: Record<string, AppActionListing[]> = {
+  slack: [
+    { name: "send_message", label: "Send a message", about: "", effect: "write" },
+    { name: "find_user", label: "Find a person", about: "", effect: "read" },
+    { name: "delete_message", label: "Delete a message", about: "", effect: "delete" },
+  ],
+  attio: Array.from({ length: 16 }, (_, index) => ({ name: `find_${index + 1}`, label: `Find thing ${index + 1}`, about: "", effect: "read" })),
 };
+const account = (id: string, app: string, patch: Partial<ConnectedAccount> = {}): ConnectedAccount => ({ id, app, label: "Work", way: "sign-in", connectedAt: 1, ...patch });
+const SLACK = account("acc_1", "slack", { label: "Acme", identity: "ada@acme.test" });
+const STRIPE_SERVER = { id: "stripe", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null, url: "https://mcp.stripe.com", auth: "oauth" };
+const RETURN_PAGE = "https://secrets.activepieces.com";
+
+const home = {
+  answer: { status: "waiting" } as AppSignIn,
+  offline: false,
+  choices: { defaults: {} as Record<string, string>, bots: {} as Record<string, Record<string, string>> },
+  sent: [] as Array<{ path: string; body: Record<string, unknown> }>,
+  connect(app: string, patch: Partial<ConnectedAccount> = {}) {
+    const next = account(`acc_${app}`, app, patch);
+    fixture.accounts = [...(fixture.accounts as ConnectedAccount[]).filter((one) => one.id !== next.id), next];
+    return next;
+  },
+};
+async function serve(path: string, init?: RequestInit): Promise<unknown> {
+  const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {};
+  if (init?.method && init.method !== "GET") home.sent.push({ path: `${init.method} ${path}`, body });
+  const signIn = /^\/api\/connectors\/apps\/(\w+)\/sign-in$/.exec(path)?.[1];
+  if (signIn) return { handle: "h1", url: `https://login.example/${signIn}`, page: "/api/connectors/sign-in-page/s1" };
+  if (path === "/api/app-skills") return { skills: [{ id: "0123456789abcdef", name: "invoice-chaser", description: "Chase unpaid invoices" }] };
+  if (path === "/api/connectors/sign-ins/h1") {
+    if (typeof body.address === "string" && !body.address.includes("code=")) throw new ApiError("That address has no sign-in in it.", 400, { error: "That address has no sign-in in it." });
+    if (body.code || body.address) home.answer = { status: "connected", account: home.connect("asana") };
+    return home.answer;
+  }
+  const key = /^\/api\/connectors\/apps\/(\w+)\/key$/.exec(path)?.[1];
+  if (key) {
+    if ((body.values as Record<string, unknown>).token === "wrong") throw new ApiError("Attio didn't accept that key.", 400, { error: "Attio didn't accept that key." });
+    return { account: home.connect(key, { way: "key" }) };
+  }
+  const actions = /^\/api\/connectors\/apps\/(\w+)\/actions$/.exec(path)?.[1];
+  if (actions) return ACTIONS[actions] ?? [];
+  if (path === "/api/connectors/apps") return APPS;
+  if (path === "/api/connectors/accounts") {
+    if (home.offline) throw new ApiError("Home is offline", 503, { error: "Home is offline", code: "home_offline" });
+    return { accounts: fixture.accounts };
+  }
+  if (path.startsWith("/api/connectors/accounts/")) {
+    fixture.accounts = (fixture.accounts as ConnectedAccount[]).filter((one) => !path.endsWith(one.id));
+    return { accounts: fixture.accounts };
+  }
+  if (path === "/api/connectors/account-choices") return home.choices;
+  const choice = /^\/api\/connectors\/(\w+)\/account-choice$/.exec(path)?.[1];
+  if (choice) {
+    if (body.botId) home.choices = { ...home.choices, bots: { ...home.choices.bots, [String(body.botId)]: { [choice]: String(body.accountId) } } };
+    else home.choices = { ...home.choices, defaults: { [choice]: String(body.accountId) } };
+    return home.choices;
+  }
+  if (path === "/api/app-tokens") return { accounts: [], native: { github: false, notion: false, linear: false, googledrive: false, dropbox: false } };
+  if (path === "/api/connectors/directory") return { apps: [STRIPE_SERVER] };
+  if (path === "/api/mcp/servers") return { servers: fixture.mcpServers ?? [] };
+  return {};
+}
+
+const popup = { closed: false, at: [] as string[], close() { popup.closed = true; }, location: { replace: (url: string) => { popup.at.push(url); } } };
 
 let root: Root;
 let onClose: ReturnType<typeof vi.fn<() => void>>;
+let nonce = 0;
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
-const button = (name: string) => [...dialog().querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === name || element.getAttribute("aria-label") === name);
+const shownText = (element: Element) => [...element.querySelectorAll("span:not([aria-hidden])")].map((span) => span.textContent).join("") || element.textContent;
+const button = (name: string, within: ParentNode = dialog()) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((element) => element.textContent?.trim() === name || element.getAttribute("aria-label") === name || shownText(element) === name);
 const titles = () => [...dialog().querySelectorAll("section h3")].map((heading) => heading.textContent);
+const appRow = (id: string) => dialog().querySelector<HTMLElement>(`[data-app-row="${id}"]`)!;
 const flush = () => act(async () => { if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0); else await new Promise((resolve) => setTimeout(resolve, 0)); });
+const press = async (name: string, within?: ParentNode) => {
+  const found = button(name, within);
+  if (!found) throw new Error(`no "${name}" button in: ${dialog().textContent}`);
+  await act(async () => { found.click(); });
+  await flush();
+};
+const type = async (field: HTMLInputElement, value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const labelled = (name: string) => {
+  const label = [...dialog().querySelectorAll("label")].find((one) => one.textContent === name);
+  if (!label) throw new Error(`no field "${name}" in: ${dialog().textContent}`);
+  return document.getElementById(label.htmlFor) as HTMLInputElement;
+};
+const alerts = () => [...dialog().querySelectorAll('[role="alert"]')].map((line) => line.textContent).filter(Boolean);
+const open = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
+  act(() => root.unmount());
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: ++nonce, onClose, onTemplates: vi.fn() })); });
+  await flush();
+};
+const comeBackWith = (code: string, from: { origin?: string; source?: unknown } = {}) => act(async () => {
+  const event = new MessageEvent("message", { data: { code } });
+  Object.defineProperties(event, { origin: { value: from.origin ?? RETURN_PAGE }, source: { value: from.source ?? popup } });
+  window.dispatchEvent(event);
+});
 
 beforeEach(async () => {
-  fixture.opened = [];
-  fixture.closed = false;
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
-  fixture.api.mockImplementation(async (path: string) => {
-    if (path === "/api/connectors/catalog") return { configured: true, mode: "self-hosted", setup: "ready", source: "api", cards: CARDS };
-    if (path.endsWith("/authorize")) return { url: "https://connect.example/asana" };
-    if (path === "/api/connectors/directory") return { apps: [STRIPE_SERVER] };
-    if (path === "/api/app-skills") return { skills: [{ id: "0123456789abcdef", name: "invoice-chaser", description: "Chase unpaid invoices" }] };
-    if (path === "/api/mcp/servers") return { servers: fixture.mcpServers ?? [] };
-    return { services: {} };
-  });
+  fixture.api.mockImplementation(serve);
+  fixture.accounts = [SLACK];
+  fixture.bots = [];
+  fixture.onePassword = { connected: false };
+  Object.assign(home, { answer: { status: "waiting" }, offline: false, choices: { defaults: {}, bots: {} }, sent: [] });
+  Object.assign(popup, { closed: false, at: [] });
+  noteConnectedAccounts([SLACK]);
+  vi.stubGlobal("open", () => popup);
   onClose = vi.fn<() => void>();
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 1, onClose, onTemplates: vi.fn() })); });
-  await flush();
+  await open({ kind: "home" });
 });
 
 afterEach(() => {
+  act(() => cancelAppSignIn());
   fixture.mcpServers = [];
-  fixture.memory = null;
-  fixture.inventory = null;
   act(() => root.unmount());
+  delete document.documentElement.dataset.mobileApp;
   document.body.innerHTML = "";
 });
 
@@ -134,35 +196,68 @@ describe("the Connect Apps window", () => {
     expect(scrim().hasAttribute("data-handoff")).toBe(true);
   });
 
-  it("opens on Grok's home: the title, what is connected, search, chips and the sections, recommendations first", () => {
+  it("opens on what is connected, then every app once, each row saying what its app does", () => {
     expect(dialog().getAttribute("aria-label")).toBe("Connect apps");
     expect(button("Your plugins")?.textContent).toContain("1 connected");
-    expect(dialog().querySelector('[role="combobox"]')?.getAttribute("placeholder")).toBe("Search across apps and skills");
-    expect(dialog().querySelector("[data-bot-templates-link]")?.textContent).toContain("Bot templates");
-    const chips = [...dialog().querySelectorAll('[data-marketplace-chips] button')].map((chip) => chip.textContent?.replace(/[\uE000-\uF8FF]/gu, ""));
-    expect(chips).toEqual(["All", "Password managers", "Productivity", "Communication", "Design", "Code", "More"]);
-    expect(titles().slice(0, 2), "what is Connected leads, then every app in one list").toEqual(["Connected", "Apps"]);
-    expect(dialog().querySelector('[data-app-row="asana"] .ca-pill span:not([aria-hidden])')?.textContent, "a Composio app's row reads like any other").toBe("Connect");
-    expect(dialog().textContent, "no separate sign-in buttons").not.toContain("Sign in with Composio");
-    expect(dialog().querySelector('#ca-section-connected')?.closest("section")?.querySelector('[data-app-row="slack"]')?.textContent).toContain("Connected");
-    expect(dialog().querySelectorAll('[data-app-row="slack"]'), "a connected app is not listed twice").toHaveLength(1);
-    expect(dialog().querySelector('[data-app-row="outlook"] .ca-pill')?.getAttribute("aria-label")).toBe("Connect Outlook");
-    expect(dialog().querySelector('[data-app-row="outlook"] .ca-row-subtitle')?.textContent, "each row says what its app does, as grok's do").toBeTruthy();
+    expect(titles().slice(0, 2)).toEqual(["Connected", "Apps"]);
+    expect(dialog().querySelector("#ca-section-connected")?.closest("section")?.querySelector('[data-app-row="slack"]')?.textContent).toContain("Connected");
+    expect(dialog().querySelectorAll('[data-app-row="slack"]')).toHaveLength(1);
+    expect(dialog().querySelectorAll('[data-app-row="stripe"]'), "a vendor's own server and the list share a row").toHaveLength(1);
+    expect(button("Connect Outlook", appRow("outlook"))).toBeDefined();
+    expect(appRow("attio").textContent).toContain("A CRM built for you");
   });
 
-  it("asks for a token only for an app nothing else connects: one Composio covers is a normal Composio row", async () => {
-    const open = async (id: string) => {
-      act(() => root.unmount());
-      root = createRoot(document.body.appendChild(document.createElement("div")));
-      await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id }, nonce: 9, onClose, onTemplates: vi.fn() })); });
-      await flush();
-    };
-    await open("linear");
-    expect(dialog().querySelector("[data-token-app]"), "Linear is in Composio: no token to paste").toBeNull();
-    expect(dialog().querySelector("[data-app-page]")?.getAttribute("data-app-page")).toBe("linear");
-    await open("trello");
-    expect(dialog().querySelector("[data-token-app='trello']"), "Trello is in no catalog here: its token guide").not.toBeNull();
+  it("offers no Connect for an app that needs no sign-in", async () => {
+    expect(appRow("hackernews").textContent).toContain("Included");
+    expect(button("Connect Hacker News", appRow("hackernews"))).toBeUndefined();
+    await open({ kind: "detail", id: "hackernews" });
+    expect(dialog().textContent).toContain("Hacker News needs no sign-in. Your bots can use it right away.");
+  });
+
+  it("asks for a pasted token only for an app the list does not have", async () => {
+    await open({ kind: "detail", id: "linear" });
+    expect(button("Connect Linear")).toBeDefined();
+    expect(dialog().querySelector("[data-token-app]")).toBeNull();
+    await open({ kind: "detail", id: "trello" });
     expect(dialog().querySelector("[data-token-app='trello'] [data-guide-step='paste'] input")).not.toBeNull();
+  });
+
+  const withTokenApps = (status: { accounts: unknown[]; native: Record<string, boolean> }) =>
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path === "/api/app-tokens" ? status : serve(path, init));
+
+  it("connects a pasted key where the bots' actions look for it, not to the older token card", async () => {
+    await open({ kind: "detail", id: "jira" });
+    expect(dialog().querySelector("[data-token-app]")).toBeNull();
+    expect(button("Other ways to connect"), "the key is the one way").toBeUndefined();
+    await type(labelled("API token"), "right");
+    await press("Connect Jira");
+    expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/jira/key"]);
+  });
+
+  it("keeps a token connected before to disconnect, with the list's way beside it and no second token", async () => {
+    withTokenApps({ accounts: [{ id: "a1a1a1a1a1a1a1a1", app: "jira", label: "Old board", server: "jira", via: "token", connectedAt: "2026-11-13T00:00:00Z" }], native: {} });
+    await open({ kind: "detail", id: "jira" });
+    expect(button("Disconnect Old board")).toBeDefined();
+    expect(button("Add another account")).toBeUndefined();
+    await press("Other ways to connect");
+    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-way='key'] button")!.click(); });
+    expect(labelled("API token")).not.toBeNull();
+  });
+
+  it("offers an app's own one-click sign-in after the list's way, once this build has it", async () => {
+    withTokenApps({ accounts: [], native: { linear: true } });
+    await open({ kind: "detail", id: "linear" });
+    expect(button("Connect Linear")).toBeDefined();
+    await press("Other ways to connect");
+    expect([...dialog().querySelectorAll("[data-way]")].map((way) => way.getAttribute("data-way"))).toEqual(["own"]);
+  });
+
+  it("leads with the maker's own server, but with the list's way for a person who comes from a bot's card", async () => {
+    await open({ kind: "detail", id: "stripe" });
+    expect(button("Connect Stripe")).toBeUndefined();
+    await open({ kind: "detail", id: "stripe", forBot: true });
+    await press("Connect Stripe");
+    expect(home.sent.map((one) => one.path)).toEqual(["POST /api/connectors/apps/stripe/sign-in"]);
   });
 
   it("shows one category from its chip and goes back to All from it again", async () => {
@@ -188,6 +283,34 @@ describe("the Connect Apps window", () => {
     expect(pane.hasAttribute("data-nav"), "no slide or page fade between tabs").toBe(false);
   });
 
+  it("offers nothing on the phone that only opens the computer's settings: 1Password's vault choices, its token, and skills", async () => {
+    const manage = "Choose which bots use each vault in settings";
+    const search = async () => {
+      await open({ kind: "home" });
+      await type(dialog().querySelector<HTMLInputElement>('[role="combobox"]')!, "in");
+      return [...dialog().querySelectorAll('[role="listbox"] [role="group"]')].map((group) => group.getAttribute("aria-label"));
+    };
+    const onePassword = async (status: OnePasswordStatus) => { fixture.onePassword = status; await open({ kind: "detail", id: "1password" }); };
+    const vaults: OnePasswordStatus = { connected: true, vaults: [{ id: "v1", title: "Shared", items: 3, bots: "all" }], items: 3 };
+
+    await onePassword(vaults);
+    expect(button(manage), "the computer keeps it").toBeDefined();
+    document.documentElement.dataset.mobileApp = "ios";
+    await onePassword(vaults);
+    expect(button(manage)).toBeUndefined();
+    expect(button("Disconnect")).toBeDefined();
+    await onePassword({ connected: false });
+    expect(dialog().textContent).toContain("Connect 1Password on your computer. Then your bots can use it here too.");
+    expect(dialog().querySelector('input[type="password"]')).toBeNull();
+
+    expect(await search()).toEqual(["Plugins", "Categories"]);
+    await open({ kind: "yours" });
+    expect(dialog().textContent).not.toContain("invoice-chaser");
+    delete document.documentElement.dataset.mobileApp;
+    await open({ kind: "yours" });
+    expect(button("Open invoice-chaser"), "the computer keeps it").toBeDefined();
+  });
+
   it("finds apps, skills and categories as you type, and opens the one Enter picks", async () => {
     const input = dialog().querySelector<HTMLInputElement>('[role="combobox"]')!;
     await act(async () => {
@@ -198,601 +321,13 @@ describe("the Connect Apps window", () => {
     });
     const groups = [...dialog().querySelectorAll('[role="listbox"] [role="group"]')].map((group) => group.getAttribute("aria-label"));
     expect(groups).toEqual(["Plugins", "Skills", "Categories"]);
-    expect(dialog().querySelector('[role="option"]')?.textContent).toContain("JoinBot");
+    expect(dialog().querySelector('[role="option"]')?.textContent).toContain("Linear");
     await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
     expect(input.getAttribute("aria-activedescendant")).toBe("ca-option-0");
     await act(async () => { input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
-    expect(dialog().querySelector("[data-app-page]")?.getAttribute("data-app-page")).toBe("joinbot");
+    expect(dialog().querySelector("[data-app-page]")?.getAttribute("data-app-page")).toBe("linear");
     await act(async () => { button("Back")!.click(); });
     expect(dialog().querySelector("[data-app-page]")).toBeNull();
-  });
-
-  it("connects an app from its row: Connecting… while it asks, then the sign-in page opens", async () => {
-    let finish: (value: unknown) => void = () => {};
-    fixture.api.mockImplementation(async (path: string) => path.endsWith("/authorize") ? new Promise((resolve) => { finish = resolve; }) : { services: {} });
-    const pill = () => dialog().querySelector<HTMLButtonElement>('[data-app-row="asana"] .ca-pill')!;
-    await act(async () => { pill().click(); });
-    expect(fixture.api).toHaveBeenCalledWith("/api/connectors/asana/authorize", { method: "POST" });
-    expect(pill().disabled).toBe(true);
-    expect(pill().querySelector("span:not([aria-hidden])")?.textContent).toBe("Connecting…");
-    await act(async () => { finish({ url: "https://connect.example/asana" }); });
-    await flush();
-    expect(fixture.opened).toEqual(["https://connect.example/asana"]);
-  });
-
-  // regression: with a key the page showed only Open page again, no word that it was waiting or that it updates by itself
-  it("says a key's sign-in is waiting on the page that opened, and Cancel ends the wait", async () => {
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id: "asana" }, nonce: 3, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    const primary = () => dialog().querySelector<HTMLButtonElement>(".ca-primary")!;
-    const shown = () => primary().querySelector("span:not([aria-hidden])")?.textContent;
-    expect(shown()).toBe("Connect Asana");
-    await act(async () => { primary().click(); });
-    await flush();
-    expect(fixture.opened).toEqual(["https://connect.example/asana"]);
-    const line = dialog().querySelector("[data-connect-line]");
-    expect(line?.getAttribute("role")).toBe("status");
-    expect(line?.textContent).toBe("Finish signing in on the page that opened. This updates by itself.");
-    expect(shown(), "the line sits beside the button that reopens the page").toBe("Open page again");
-    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-cancel]")!.click(); });
-    expect(dialog().querySelector("[data-connect-line]")).toBeNull();
-    expect(shown()).toBe("Connect Asana");
-  });
-
-  it("a key's sign-in cancelled on the app's page says so here, with Retry", async () => {
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id: "asana" }, nonce: 5, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    const primary = () => dialog().querySelector<HTMLButtonElement>(".ca-primary")!;
-    await act(async () => { primary().click(); });
-    await flush();
-    await act(async () => { fixture.pollEnd!("failed"); });
-    expect(dialog().querySelector("[data-connect-line]")?.textContent).toBe("The sign-in page closed before Asana connected.");
-    expect(primary().querySelector("span:not([aria-hidden])")?.textContent).toBe("Retry");
-  });
-
-  // regression: with a key, the link running out put the card back on connect with no word of what happened
-  it("a key's sign-in link that runs out says so, with Retry that starts a new one", async () => {
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id: "asana" }, nonce: 4, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    const primary = () => dialog().querySelector<HTMLButtonElement>(".ca-primary")!;
-    const shown = () => primary().querySelector("span:not([aria-hidden])")?.textContent;
-    await act(async () => { primary().click(); });
-    await flush();
-    expect(shown()).toBe("Open page again");
-    await act(async () => { fixture.pollEnd!("timed_out"); });
-    const line = dialog().querySelector("[data-connect-line]");
-    expect(line?.textContent).toBe("Asana didn't connect in time, so the sign-in link expired.");
-    expect(line?.getAttribute("role")).toBe("alert");
-    expect(shown()).toBe("Retry");
-    await act(async () => { primary().click(); });
-    await flush();
-    expect(fixture.opened).toEqual(["https://connect.example/asana", "https://connect.example/asana"]);
-    expect(shown(), "a new try waits again").toBe("Open page again");
-    expect(dialog().querySelector("[data-connect-line]")?.textContent).toBe("Finish signing in on the page that opened. This updates by itself.");
-  });
-
-  it("one app stuck connecting never holds the others, and Cancel puts it back", async () => {
-    fixture.api.mockImplementation(async (path: string) => {
-      if (path === "/api/connectors/asana/authorize") return new Promise(() => {});
-      if (path.endsWith("/authorize")) return { url: "https://connect.example/figma" };
-      return { services: {} };
-    });
-    const row = (slug: string) => dialog().querySelector<HTMLElement>(`[data-app-row="${slug}"]`)!;
-    const pill = (slug: string) => row(slug).querySelector<HTMLButtonElement>(".ca-pill")!;
-    await act(async () => { pill("asana").click(); });
-    expect(pill("asana").disabled).toBe(true);
-    expect(row("asana").querySelector("[data-cancel]")?.textContent).toBe("Cancel");
-    await act(async () => { pill("figma").click(); });
-    await flush();
-    expect(fixture.api).toHaveBeenCalledWith("/api/connectors/figma/authorize", { method: "POST" });
-    expect(fixture.opened).toEqual(["https://connect.example/figma"]);
-    await act(async () => { row("asana").querySelector<HTMLButtonElement>("[data-cancel]")!.click(); });
-    expect(pill("asana").disabled).toBe(false);
-    expect(pill("asana").getAttribute("aria-label")).toBe("Connect Asana");
-    expect(row("asana").querySelector("[data-cancel]")).toBeNull();
-  });
-
-  it("lists every Composio app the live catalog lacks, with what it can do on its page", async () => {
-    expect(dialog().querySelector('[data-app-row="attio"] .ca-row-subtitle')?.textContent).toBe("A CRM built for you");
-    await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="attio"] .ca-row-open')!.click(); });
-    await flush();
-    const page = dialog().querySelector("[data-app-page]")!;
-    expect(page.getAttribute("data-app-page")).toBe("attio");
-    const toggle = page.querySelector<HTMLButtonElement>('[data-toolkit-group="actions"] .ca-abilities-toggle')!;
-    expect(toggle.textContent, "one quiet row with its count").toBe("What Attio can do40");
-    expect(toggle.getAttribute("aria-expanded"), "open from the start").toBe("true");
-    const abilities = () => [...page.querySelectorAll("[data-ability]")].map((row) => row.textContent);
-    expect(abilities()).toEqual(["Create record", "Find person"]);
-    const fold = page.querySelector<HTMLElement>(".ca-abilities-fold")!;
-    await act(async () => { toggle.click(); });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.inert, "folded: out of the tab order while it slides shut").toBe(true);
-    await act(async () => { toggle.click(); });
-    expect(fold.inert).toBe(false);
-    expect(page.querySelector<HTMLAnchorElement>('[data-toolkit-group="actions"] a')?.href, "Composio lists more than these two").toBe("https://docs.composio.dev/toolkits/attio");
-    expect(page.querySelector('[data-toolkit-group="actions"] input[type=search]'), "two abilities need no search").toBeNull();
-    expect(page.textContent, "no category or sign-in facts, they are noise").not.toContain("Your account, API key");
-  });
-
-  it("opens a long list of abilities on its first twelve with a search and Show more, and a complete one with no Composio link", async () => {
-    const saved = fixture.actions.attio;
-    fixture.actions.attio = { actions: Array.from({ length: 16 }, (_, index) => `Find thing ${index + 1}`) };
-    try {
-      await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="attio"] .ca-row-open')!.click(); });
-      await flush();
-      const page = dialog().querySelector("[data-app-page]")!;
-      const abilities = () => [...page.querySelectorAll("[data-ability]")].map((row) => row.textContent);
-      expect(abilities()).toHaveLength(12);
-      const search = page.querySelector<HTMLInputElement>('[data-toolkit-group="actions"] input[type=search]')!;
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "thing 1");
-        search.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      expect(abilities(), "a search looks through every one, not only the first twelve").toEqual(["Find thing 1", "Find thing 10", "Find thing 11", "Find thing 12", "Find thing 13", "Find thing 14", "Find thing 15", "Find thing 16"]);
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "");
-        search.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      const more = [...page.querySelectorAll<HTMLButtonElement>('[data-toolkit-group="actions"] button.ca-link')].find((button) => button.textContent === "Show 4 more")!;
-      await act(async () => { more.click(); });
-      expect(abilities()).toHaveLength(16);
-    } finally {
-      fixture.actions.attio = saved;
-    }
-  });
-
-  it("sends an app Composio has no managed sign-in for to Composio to set up, then Check again connects it", async () => {
-    let made = false;
-    fixture.api.mockImplementation(async (path: string) => {
-      if (path !== "/api/connectors/attio/authorize") return { services: {} };
-      if (made) return { url: "https://connect.example/attio" };
-      throw new ApiError(noAuthConfigReason, 400, { error: noAuthConfigReason });
-    });
-    await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="attio"] .ca-pill')!.click(); });
-    await flush();
-    expect(fixture.opened).toEqual(["https://dashboard.composio.dev/~/project/auth-configs"]);
-    const page = dialog().querySelector("[data-app-page]")!;
-    expect(page.getAttribute("data-app-page"), "a row's Connect lands on the page that says what to do").toBe("attio");
-    const line = page.querySelector("[data-composio-setup]")!;
-    expect(line.textContent).toContain("Attio is set up on Composio: click create auth config there, pick Attio, then check again.");
-    expect(line.querySelector("a")?.getAttribute("href")).toBe("https://dashboard.composio.dev/~/project/auth-configs");
-    expect(line.textContent).not.toContain("Open settings");
-    expect(dialog().textContent, "no dead-end toast").not.toContain("has no Composio-managed sign-in");
-    const again = page.querySelector<HTMLButtonElement>(".ca-primary")!;
-    expect(again.textContent).toContain("Check again");
-    made = true;
-    await act(async () => { again.click(); });
-    await flush();
-    expect(fixture.opened.at(-1)).toBe("https://connect.example/attio");
-    expect(dialog().querySelector("[data-composio-setup]")).toBeNull();
-  });
-
-  describe("connect asks for a Composio key right here", () => {
-    let keySaved = false;
-    let connectedAfterKey: Record<string, unknown> = {};
-    const remount = async (page: Parameters<typeof ConnectAppsWindow>[0]["page"]) => {
-      act(() => root.unmount());
-      keySaved = false;
-      fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
-        if (path === "/api/connectors/catalog") {
-          return keySaved
-            ? { configured: true, mode: "self-hosted", setup: "ready", source: "api", cards: CARDS }
-            : { configured: false, mode: "unavailable", setup: "needs-setup", source: "curated", cards: CARDS };
-        }
-        if (path === "/api/config" && init?.method === "PUT") {
-          const sent = JSON.parse(String(init.body)) as { composio?: { apiKey?: string } };
-          if (!["ak_good", "fixture-project-token"].includes(sent.composio?.apiKey ?? "")) throw new ApiError("Composio rejected this key (HTTP 401)", 400, { error: "Composio rejected this key (HTTP 401)" });
-          keySaved = true;
-          return { composio: { mode: "self-hosted", configured: true } };
-        }
-        if (path === "/api/connectors/attio/authorize") {
-          if (!keySaved) throw new ApiError(customAuthReason("attio"), 409, { error: customAuthReason("attio") });
-          return { url: "https://connect.example/attio" };
-        }
-        return { services: {} };
-      });
-      const original = fixture.connected;
-      fixture.connected = new Proxy({}, { get: (_target, key: string) => (keySaved ? connectedAfterKey : original)[key], ownKeys: () => Reflect.ownKeys(keySaved ? connectedAfterKey : original), getOwnPropertyDescriptor: (_target, key) => ({ enumerable: true, configurable: true, value: (keySaved ? connectedAfterKey : original)[key as string] }) });
-      const { loadConnectorCatalog } = await import("./use-connectors");
-      await loadConnectorCatalog();
-      root = createRoot(document.body.appendChild(document.createElement("div")));
-      await act(async () => { root.render(createElement(ConnectAppsWindow, { page, nonce: 4, onClose, onTemplates: vi.fn() })); });
-      await flush();
-    };
-    const paste = async (value: string) => {
-      const own = [...dialog().querySelectorAll<HTMLButtonElement>("[data-composio-key] button")].find((element) => element.textContent === "Use an API key instead");
-      if (own) await act(async () => { own.click(); });
-      const input = dialog().querySelector<HTMLInputElement>("[data-composio-key] input")!;
-      await act(async () => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-        setter.call(input, value);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      await act(async () => { input.form!.requestSubmit(); });
-      await flush();
-    };
-    afterEach(() => { connectedAfterKey = {}; fixture.connected = { slack: { connected: true, accounts: [{ id: "ca_1", status: "ACTIVE" }] } }; });
-
-    it("without a broker or a key: a row's Connect opens the key step, and the key verifies, saves and connects the app", async () => {
-      await remount({ kind: "home" });
-      expect(dialog().querySelector('[data-app-row="attio"]')).not.toBeNull();
-      await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="attio"] .ca-pill')!.click(); });
-      await flush();
-      expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/attio/authorize", expect.anything());
-      expect(onClose, "no trip to Settings").not.toHaveBeenCalled();
-      const step = dialog().querySelector("[data-app-page='attio'] [data-composio-key]")!;
-      expect(step.textContent).toContain("Attio connects through your own free Composio account. You only do this once.");
-      expect(step.querySelectorAll("[data-guide-step]"), "one button, no numbered steps").toHaveLength(0);
-      expect(step.querySelector("[data-composio-sign-in]")?.textContent, "the one button signs in to Composio").toContain("Sign in to Composio");
-      expect(dialog().querySelectorAll("[data-app-page] .ca-primary").length, "one main action on the page").toBe(1);
-      await act(async () => { [...step.querySelectorAll("button")].find((element) => element.textContent === "Use an API key instead")!.click(); });
-      expect([...step.querySelectorAll(".ca-guide-text")].map((item) => item.textContent), "one short line per step").toEqual([
-        "Open Composio's website.", "Copy your key from the keys page.", "Paste it here. We check it right away.",
-      ]);
-      expect([...step.querySelectorAll("a")].map((link) => link.getAttribute("href")))
-        .toEqual(["https://dashboard.composio.dev", "https://dashboard.composio.dev/~/project/settings/api-keys"]);
-      await paste("fixture-project-token");
-      expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ composio: { apiKey: "fixture-project-token" } }) });
-      expect(fixture.dispatch).toHaveBeenCalledWith({ type: "configStatus", config: { composio: { mode: "self-hosted", configured: true } } });
-      expect(fixture.api).toHaveBeenCalledWith("/api/connectors/attio/authorize", { method: "POST" });
-      expect(fixture.opened).toEqual(["https://connect.example/attio"]);
-      expect(dialog().querySelector("[data-composio-key]")).toBeNull();
-    });
-
-    // composio connect, signed in or not; `apps` answers the app's GET (status) and POST (connect)
-    const viaApi = (state: { signedIn: boolean; enabled?: boolean }, apps: (method: string) => unknown) => {
-      const base = fixture.api.getMockImplementation()!;
-      fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
-        if (path === "/api/connectors/composio-connect") return { added: state.signedIn, name: state.signedIn ? "composio-connect" : null, signedIn: state.signedIn, enabled: state.enabled ?? state.signedIn };
-        if (path === "/api/mcp/servers" && init?.method === "POST") return { servers: [] };
-        if (path === "/api/mcp/servers/composio-connect/sign-in") { state.signedIn = true; return { auth: { phase: "succeeded", flowId: null, authorizationUrl: null } }; }
-        if (path === "/api/mcp/servers/composio-connect" && init?.method === "PATCH") { state.enabled = true; return { servers: [] }; }
-        if (path === "/api/connectors/composio-connect/apps/attio") return apps(init?.method ?? "GET");
-        return base(path, init);
-      });
-    };
-    const primary = () => dialog().querySelector<HTMLButtonElement>("[data-app-page] [data-connect] .ca-primary");
-    const shownLabel = () => primary()?.querySelector("span:not([aria-hidden])")?.textContent;
-    const keyCard = () => dialog().querySelector("[data-app-page] [data-composio-key]");
-    const line = () => dialog().querySelector("[data-via-line] > span:last-child")?.textContent;
-    const remountAt = async (nonce: number) => {
-      act(() => root.unmount());
-      root = createRoot(document.body.appendChild(document.createElement("div")));
-      await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "detail", id: "attio" }, nonce, onClose, onTemplates: vi.fn() })); });
-      await flush();
-    };
-    const keep = () => {
-      const kept = new Map<string, string>();
-      vi.stubGlobal("localStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); }, removeItem: (key: string) => { kept.delete(key); } });
-      return kept;
-    };
-
-    it("Composio once, then the app: the one-time step shows until Composio is saved, then Attio is just its own sign-in", async () => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        keep();
-        await remount({ kind: "detail", id: "attio" });
-        let connected = false;
-        const state = { signedIn: false, enabled: false as boolean | undefined };
-        viaApi(state, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : { status: connected ? "connected" : "waiting" });
-        expect(shownLabel(), "the first time, the one button signs in to Composio").toBe("Sign in to Composio");
-        expect(keyCard()?.querySelector("[data-dusk-mark]"), "no art on the one-time step").toBeNull();
-        await act(async () => { primary()!.click(); });
-        await flush();
-        expect(fixture.api).toHaveBeenCalledWith("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: "composio-connect", type: "http", url: "https://connect.composio.dev/mcp", enabled: false }) });
-        expect(fixture.api).not.toHaveBeenCalledWith("/api/config", expect.anything());
-        expect(fixture.opened, "step two waits for its own click").toEqual([]);
-        expect(keyCard(), "Composio is saved: its card never shows again").toBeNull();
-        expect(shownLabel()).toBe("Connect Attio");
-        await act(async () => { primary()!.click(); });
-        await flush();
-        expect(fixture.api).toHaveBeenCalledWith("/api/connectors/composio-connect/apps/attio", expect.objectContaining({ method: "POST" }));
-        expect(fixture.opened).toEqual(["https://connect.composio.dev/link/ln_attio"]);
-        expect(shownLabel()).toBe("Open page again");
-        expect(line()).toBe("Finish signing in on Composio's page. This updates by itself.");
-        await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
-        expect(fixture.api, "waiting only reads").toHaveBeenCalledWith("/api/connectors/composio-connect/apps/attio", expect.objectContaining({ method: "GET" }));
-        expect(fixture.api.mock.calls.filter(([path, init]) => path === "/api/connectors/composio-connect/apps/attio" && init?.method === "POST")).toHaveLength(1);
-        connected = true;
-        await act(async () => { window.dispatchEvent(new Event("focus")); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(line()).toBe("Connected. Your bots can use Attio now.");
-        expect(primary(), "Connected: nothing left to click").toBeNull();
-        expect(dialog().querySelector("[data-app-page] .ca-detail-header .ca-added")?.textContent).toContain("Connected");
-        expect(fixture.api, "on for bots").toHaveBeenCalledWith("/api/mcp/servers/composio-connect", { method: "PATCH", body: JSON.stringify({ enabled: true }) });
-        expect(dialog().textContent, "a short confirmation").toContain("Added Attio");
-        await act(async () => { button("Back")!.click(); });
-        expect(dialog().querySelector('#ca-section-connected')?.closest("section")?.querySelector('[data-app-row="attio"]')?.textContent, "in the Connected group").toContain("Connected");
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("an app Composio Connect already has shows connected on opening, without starting a sign-in, and turns the server on for bots", async () => {
-      const kept = keep();
-      await remount({ kind: "detail", id: "attio" });
-      // the live harness on 2026-11-07: signed in, the server left off
-      viaApi({ signedIn: true, enabled: false }, () => ({ status: "connected" }));
-      await remountAt(5);
-      expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/composio-connect/apps/attio", expect.objectContaining({ method: "POST" }));
-      expect(fixture.opened).toEqual([]);
-      expect(JSON.parse(kept.get("dusk.composioConnect.apps") ?? "{}")).toEqual({ attio: true });
-      expect(primary(), "Connected: nothing left to click").toBeNull();
-      expect(fixture.api).toHaveBeenCalledWith("/api/mcp/servers/composio-connect", { method: "PATCH", body: JSON.stringify({ enabled: true }) });
-    });
-
-    it("Composio saved once: any Composio app is then a normal connect, with no key and no Composio step", async () => {
-      await remount({ kind: "home" });
-      viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_asana" } : { status: "none" });
-      await remountAt(7);
-      for (const slug of ["attio"]) {
-        expect(dialog().querySelector(`[data-app-page='${slug}'] [data-composio-key]`), "no one-time step once Composio is saved").toBeNull();
-        expect(dialog().querySelector(`[data-app-page='${slug}'] input:not([type=search])`), "no key or token to type").toBeNull();
-        expect(shownLabel()).toBe("Connect Attio");
-      }
-    });
-
-    it("a row's Connect clicked before Composio Connect is read still opens the app's sign-in, never the app's page", async () => {
-      await remount({ kind: "home" });
-      viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : { status: "none" });
-      // the window's own read of Composio Connect is still out when the row is clicked
-      const answered = fixture.api.getMockImplementation()!;
-      let reads = 0;
-      fixture.api.mockImplementation((path: string, init?: RequestInit) => path === "/api/connectors/composio-connect" && reads++ === 0 ? new Promise(() => {}) : answered(path, init));
-      act(() => root.unmount());
-      root = createRoot(document.body.appendChild(document.createElement("div")));
-      await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 8, onClose, onTemplates: vi.fn() })); });
-      await flush();
-      await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="attio"] .ca-pill')!.click(); });
-      await flush();
-      await flush();
-      expect(dialog().querySelector("[data-app-page]"), "no detour to the app's page").toBeNull();
-      expect(fixture.api).toHaveBeenCalledWith("/api/connectors/composio-connect/apps/attio", expect.objectContaining({ method: "POST" }));
-      expect(fixture.opened).toEqual(["https://connect.composio.dev/link/ln_attio"]);
-    });
-
-    it("the first time, the one-time Composio step runs inline and goes straight on to the app's own sign-in on the desktop app", async () => {
-      const opened: string[] = [];
-      vi.stubGlobal("duskDesktop", { openExternal: async (url: string) => { opened.push(url); } });
-      (window as unknown as { duskDesktop?: unknown }).duskDesktop = { openExternal: async (url: string) => { opened.push(url); } };
-      try {
-        keep();
-        await remount({ kind: "detail", id: "attio" });
-        const state = { signedIn: false, enabled: false as boolean | undefined };
-        viaApi(state, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : { status: "waiting" });
-        expect(dialog().querySelector("[data-composio-key]"), "the one-time step shows right here").not.toBeNull();
-        await act(async () => { primary()!.click(); });
-        await flush();
-        await flush();
-        expect(fixture.api, "one click: Composio, then the app").toHaveBeenCalledWith("/api/connectors/composio-connect/apps/attio", expect.objectContaining({ method: "POST" }));
-        expect([...opened, ...fixture.opened], "the app's sign-in opens with no second click").toContain("https://connect.composio.dev/link/ln_attio");
-      } finally {
-        delete (window as unknown as { duskDesktop?: unknown }).duskDesktop;
-      }
-    });
-
-    describe("failures say what happened and how to go on", () => {
-      const waitingThen = async (answer: () => unknown, advance: number) => {
-        keep();
-        await remount({ kind: "detail", id: "attio" });
-        viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "started", url: "https://connect.composio.dev/link/ln_attio" } : answer());
-        await remountAt(6);
-        await act(async () => { primary()!.click(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(advance); });
-      };
-      beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }); });
-      afterEach(() => { vi.useRealTimers(); });
-
-      it("the link expires: timeout, Retry", async () => {
-        await waitingThen(() => ({ status: "waiting" }), 10 * 60_000 + 20_000);
-        expect(line()).toBe("Attio didn't connect in time, so the sign-in link expired.");
-        expect(dialog().querySelector("[data-via-line]")?.getAttribute("role")).toBe("alert");
-        expect(shownLabel()).toBe("Retry");
-      });
-
-      it("the sign-in page is closed before the app connects: Cancelled, Retry", async () => {
-        await waitingThen(() => ({ status: "waiting" }), 0);
-        fixture.closed = true;
-        await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
-        expect(line()).toBe("The sign-in page closed before Attio connected.");
-        expect(shownLabel()).toBe("Retry");
-      });
-
-      it("coming back without finishing says so and keeps waiting", async () => {
-        await waitingThen(() => ({ status: "waiting" }), 0);
-        await act(async () => { window.dispatchEvent(new Event("focus")); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(line()).toBe("Not connected yet. If you closed Composio's page, open it again.");
-        expect(shownLabel()).toBe("Open page again");
-      });
-
-      it("the Composio sign-in expired: Authorize again", async () => {
-        await waitingThen(() => { throw new ApiError("Composio sign-in expired. Authorize Composio again.", 409, { code: "composio_connect_signed_out" }); }, 2_100);
-        expect(line()).toBe("Your Composio sign-in expired. Authorize Composio again.");
-        expect(shownLabel()).toBe("Authorize again");
-        expect(keyCard(), "back to the one-time card").not.toBeNull();
-      });
-
-      it("Dusk restarting or the network down: says so and keeps trying, then connects", async () => {
-        let down = true;
-        await waitingThen(() => { if (down) throw new TypeError("Failed to fetch"); return { status: "connected" }; }, 2_100);
-        expect(line()).toBe("Can't reach Composio right now. Trying again…");
-        down = false;
-        await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
-        expect(line()).toBe("Connected. Your bots can use Attio now.");
-      });
-
-      it("never reachable until the link expires: Offline, Retry", async () => {
-        await waitingThen(() => { throw new ApiError("Couldn't reach Composio.", 502, { code: "composio_unreachable" }); }, 10 * 60_000 + 20_000);
-        expect(line()).toBe("Couldn't reach Composio for a while. Check your connection and retry.");
-        expect(shownLabel()).toBe("Retry");
-      });
-
-      it("cancelled on Composio's page: the wait here ends too, with Retry", async () => {
-        let answer = "waiting";
-        await waitingThen(() => ({ status: answer }), 2_100);
-        expect(shownLabel()).toBe("Open page again");
-        answer = "none";
-        await act(async () => { window.dispatchEvent(new Event("focus")); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(line()).toBe("The sign-in page closed before Attio connected.");
-        expect(shownLabel()).toBe("Retry");
-      });
-
-      // regression: back here 75 s ended the wait as "page closed" though the page was still open in the browser
-      it("staying back here a while without finishing keeps waiting for the link's life", async () => {
-        await waitingThen(() => ({ status: "waiting" }), 0);
-        await act(async () => { window.dispatchEvent(new Event("focus")); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
-        expect(line()).toBe("Not connected yet. If you closed Composio's page, open it again.");
-        expect(shownLabel()).toBe("Open page again");
-      });
-
-      it("Composio refuses: its own words, Retry", async () => {
-        keep();
-        await remount({ kind: "detail", id: "attio" });
-        viaApi({ signedIn: true }, (method) => method === "POST" ? { status: "failed", message: "Toolkit attio is not enabled" } : { status: "none" });
-        await remountAt(7);
-        await act(async () => { primary()!.click(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(line()).toBe("Composio couldn't connect Attio: Toolkit attio is not enabled");
-        expect(shownLabel()).toBe("Retry");
-      });
-
-      it("authorizing does not finish: one line, Retry", async () => {
-        await remount({ kind: "detail", id: "attio" });
-        const base = fixture.api.getMockImplementation()!;
-        fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
-          if (path === "/api/connectors/composio-connect") return { added: false, name: null, signedIn: false, enabled: false };
-          if (path === "/api/mcp/servers" && init?.method === "POST") return { servers: [] };
-          if (path === "/api/mcp/servers/composio-connect/sign-in") return { auth: { phase: "failed", flowId: null, authorizationUrl: null, message: "denied" } };
-          return base(path, init);
-        });
-        await act(async () => { primary()!.click(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(line()).toBe("Composio wasn't authorized. Try again.");
-        expect(shownLabel()).toBe("Retry");
-      });
-
-      // regression: after a cancelled authorize, Retry posted the server again, got 409, and never opened the page
-      it("Retry after an authorize that did not finish reuses the server it added, and opens the page", async () => {
-        await remount({ kind: "detail", id: "attio" });
-        const base = fixture.api.getMockImplementation()!;
-        let added = false;
-        let phase = "failed";
-        fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
-          if (path === "/api/connectors/composio-connect") return { added, name: added ? "composio-connect" : null, signedIn: false, enabled: false };
-          if (path === "/api/mcp/servers" && init?.method === "POST") {
-            if (added) throw new ApiError("An MCP server with that name already exists", 409, { error: "An MCP server with that name already exists" });
-            added = true;
-            return { servers: [] };
-          }
-          if (path === "/api/mcp/servers/composio-connect/sign-in") return { auth: phase === "failed" ? { phase, flowId: null, authorizationUrl: null, message: "cancelled" } : { phase, flowId: "f2", authorizationUrl: "https://connect.composio.dev/oauth/f2" } };
-          if (path === "/api/mcp/servers/composio-connect/sign-in/f2") return { auth: { phase: "waiting", flowId: "f2", authorizationUrl: null } };
-          return base(path, init);
-        });
-        await act(async () => { primary()!.click(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(line()).toBe("Composio wasn't authorized. Try again.");
-        phase = "waiting";
-        const posts = () => fixture.api.mock.calls.filter(([path, init]) => path === "/api/mcp/servers" && (init as RequestInit | undefined)?.method === "POST").length;
-        await act(async () => { primary()!.click(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(posts(), "the server is added once").toBe(1);
-        expect(fixture.opened, "the Composio page opens").toContain("https://connect.composio.dev/oauth/f2");
-        expect(shownLabel()).toBe("Waiting for sign-in…");
-      });
-
-      it("a reload mid sign-in picks the wait up again", async () => {
-        const kept = keep();
-        kept.set("dusk.composioConnect.pending", JSON.stringify({ attio: { url: "https://connect.composio.dev/link/ln_attio", since: Date.now() - 60_000 } }));
-        await remount({ kind: "detail", id: "attio" });
-        viaApi({ signedIn: true }, () => ({ status: "waiting" }));
-        await remountAt(8);
-        expect(shownLabel()).toBe("Open page again");
-        expect(line()).toBe("Finish signing in on Composio's page. This updates by itself.");
-      });
-
-      it("a saved wait is checked before it shows: one Composio no longer has, or one past its deadline, is dropped", async () => {
-        const kept = keep();
-        kept.set("dusk.composioConnect.pending", JSON.stringify({
-          attio: { url: "https://connect.composio.dev/link/ln_attio", since: Date.now() - 60_000 },
-          asana: { url: "https://connect.composio.dev/link/ln_asana", since: Date.now() - 11 * 60_000 },
-        }));
-        await remount({ kind: "detail", id: "attio" });
-        viaApi({ signedIn: true }, () => ({ status: "none" }));
-        await remountAt(9);
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(fixture.api, "only read").not.toHaveBeenCalledWith("/api/connectors/composio-connect/apps/attio", expect.objectContaining({ method: "POST" }));
-        expect(fixture.api, "past its deadline: not even asked").not.toHaveBeenCalledWith("/api/connectors/composio-connect/apps/asana", expect.anything());
-        expect(shownLabel()).toBe("Connect Attio");
-        expect(line()).toBeUndefined();
-        expect(JSON.parse(kept.get("dusk.composioConnect.pending") ?? "{}")).toEqual({});
-      });
-
-      it("Cancel stops the wait at once and says Connect again", async () => {
-        await waitingThen(() => ({ status: "waiting" }), 0);
-        expect(shownLabel()).toBe("Open page again");
-        const cancel = dialog().querySelector<HTMLButtonElement>("[data-app-page] [data-connect] [data-cancel]")!;
-        expect(cancel.textContent).toBe("Cancel");
-        await act(async () => { cancel.click(); });
-        expect(shownLabel()).toBe("Connect Attio");
-        expect(line()).toBeUndefined();
-        expect(dialog().querySelector("[data-cancel]")).toBeNull();
-        const reads = fixture.api.mock.calls.length;
-        await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
-        expect(fixture.api.mock.calls.length, "no more polling").toBe(reads);
-      });
-
-      it("an authorize left unfinished: back here a while without it, it fails with Retry instead of spinning", async () => {
-        await remount({ kind: "detail", id: "attio" });
-        const base = fixture.api.getMockImplementation()!;
-        fixture.api.mockImplementation(async (path: string, init?: RequestInit) => {
-          if (path === "/api/connectors/composio-connect") return { added: false, name: null, signedIn: false, enabled: false };
-          if (path === "/api/mcp/servers" && init?.method === "POST") return { servers: [] };
-          if (path === "/api/mcp/servers/composio-connect/sign-in") return { auth: { phase: "waiting", flowId: "f1", authorizationUrl: "https://connect.composio.dev/oauth/f1" } };
-          if (path === "/api/mcp/servers/composio-connect/sign-in/f1") return init?.method === "DELETE" ? {} : { auth: { phase: "waiting", flowId: "f1", authorizationUrl: null } };
-          return base(path, init);
-        });
-        await act(async () => { primary()!.click(); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-        expect(shownLabel()).toBe("Waiting for sign-in…");
-        await act(async () => { window.dispatchEvent(new Event("blur")); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
-        expect(shownLabel(), "away on the sign-in page: still waiting").toBe("Waiting for sign-in…");
-        await act(async () => { window.dispatchEvent(new Event("focus")); });
-        await act(async () => { await vi.advanceTimersByTimeAsync(76_000); });
-        expect(line()).toBe("Composio wasn't authorized. Try again.");
-        expect(shownLabel()).toBe("Retry");
-        expect(fixture.api, "the sign-in is called off").toHaveBeenCalledWith("/api/mcp/servers/composio-connect/sign-in/f1", { method: "DELETE" });
-      });
-    });
-
-    it("a key Composio refuses says so in one line and connects nothing", async () => {
-      await remount({ kind: "detail", id: "attio" });
-      await paste("fixture-refused-key");
-      expect(dialog().querySelector("[data-composio-key] [role=alert] > span")?.textContent).toBe("Composio didn't accept that key. Copy it again from API keys.");
-      expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/attio/authorize", expect.anything());
-      fixture.api.mockClear();
-      await paste("not a key");
-      expect(fixture.api).not.toHaveBeenCalledWith("/api/config", expect.anything());
-      expect(dialog().querySelector("[data-composio-key] [role=alert] > span")?.textContent).toBe("That doesn't look like an API key: keys have no spaces. Copy the key again and paste it here.");
-    });
-
-    it("an app the key's project already has shows connected without signing in again", async () => {
-      connectedAfterKey = { attio: { connected: true, accounts: [{ id: "ca_attio_dash", status: "ACTIVE" }] } };
-      await remount({ kind: "detail", id: "attio" });
-      await paste("ak_good");
-      expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/attio/authorize", expect.anything());
-      expect(fixture.opened).toEqual([]);
-      expect(dialog().querySelector("[data-app-page='attio'] [data-account='ca_attio_dash']")).not.toBeNull();
-    });
   });
 
   it("says Reconnect, not Connect, for a token app whose sign-in was refused, and opens its page ready to sign in in its place", async () => {
@@ -834,73 +369,10 @@ describe("the Connect Apps window", () => {
     expect(dialog().querySelector("[data-ways] [data-way='token'] span")?.textContent, "and the sign-in waits behind the toggle").toBe("Sign in with Trello");
   });
 
-  it("lists accounts as grok does: disconnect asks again in place, then removes it", async () => {
-    await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="slack"] .ca-row-open')!.click(); });
-    await flush();
-    const row = () => dialog().querySelector("[data-account='ca_1']")!;
-    expect(row().textContent).toContain("Linked account");
-    expect(dialog().querySelector("[data-accounts]")?.textContent).toContain("Add account");
-    await act(async () => { row().querySelector<HTMLButtonElement>('[aria-label^="Disconnect"]')!.click(); });
-    expect(fixture.api).not.toHaveBeenCalledWith("/api/connectors/slack/accounts/ca_1", expect.anything());
-    const confirm = row().querySelector<HTMLButtonElement>('[aria-label="Confirm disconnecting linked account"]')!;
-    expect(confirm.textContent).toBe("Confirm disconnect");
-    await act(async () => { confirm.click(); });
-    await flush();
-    expect(fixture.api).toHaveBeenCalledWith("/api/connectors/slack/accounts/ca_1", { method: "DELETE" });
-  });
-
-  it("lists our 1Password and Composio's as one row, and its page leads with Composio since ours is not one click", async () => {
-    expect(dialog().querySelectorAll('[data-app-row="1password"]')).toHaveLength(1);
-    expect(dialog().querySelector('[data-app-row="_1password"]'), "composio's listing folds into ours").toBeNull();
-    await act(async () => { dialog().querySelector<HTMLButtonElement>('[data-app-row="1password"] .ca-row-open')!.click(); });
-    await flush();
-    expect(dialog().querySelector("[data-native-host]")?.className, "our vault card waits under the other ways").toBe("hidden");
-    const toggle = dialog().querySelector<HTMLButtonElement>("[data-other-ways] > button")!;
-    expect(toggle.textContent).toBe("Other ways to connect");
-    await act(async () => { toggle.click(); });
-    const ways = [...dialog().querySelectorAll("[data-ways] [data-way]")];
-    expect(ways.map((way) => [way.getAttribute("data-way"), way.querySelector("span")?.textContent])).toEqual([
-      ["own", "Share a vault (built in)"],
-    ]);
-    await act(async () => { ways[0]!.querySelector<HTMLButtonElement>(".ca-pill")!.click(); });
-    expect(dialog().querySelector("[data-native-host]")?.className, "picking it opens our card").toBe("ca-native-host");
-    await act(async () => { dialog().querySelector<HTMLButtonElement>("[data-connect] .ca-primary")!.click(); });
-    await flush();
-    expect(fixture.api).toHaveBeenCalledWith("/api/connectors/_1password/authorize", { method: "POST" });
-    expect(dialog().querySelector("[data-app-page]")?.getAttribute("data-app-page"), "it stays on our page").toBe("1password");
-  });
-
-  it("keeps every row in place when live answers come after the first frame: only a row's button changes", async () => {
-    act(() => root.unmount());
-    let answerCatalog: (value: unknown) => void = () => {};
-    let answerStatus: (value: { services: Record<string, unknown>; authoritative: boolean }) => void = () => {};
-    fixture.memory = { services: fixture.connected, authoritative: true };
-    fixture.inventory = new Promise((resolve) => { answerStatus = resolve; });
-    fixture.api.mockImplementation(async (path: string) => {
-      if (path === "/api/connectors/catalog") return new Promise((resolve) => { answerCatalog = resolve; });
-      return { services: {} };
-    });
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 6, onClose, onTemplates: vi.fn() })); });
-    await flush();
-    const rows = () => [...dialog().querySelectorAll("[data-app-row]")].map((row) => row.getAttribute("data-app-row"));
-    const first = rows();
-    const sections = titles();
-    expect(first, "the first frame already has the cached catalog").toEqual(expect.arrayContaining(["slack", "asana", "linear", "attio"]));
-    expect(dialog().querySelector('[data-app-row="asana"]')?.textContent).not.toContain("Connected");
-    await act(async () => { answerCatalog({ configured: true, mode: "self-hosted", setup: "ready", source: "api", cards: [...CARDS].reverse() }); });
-    await act(async () => { answerStatus({ services: { ...fixture.connected, asana: { connected: true, accounts: [{ id: "ca_2", status: "ACTIVE" }] } }, authoritative: true }); });
-    await flush();
-    expect(rows(), "no row moves or appears").toEqual(first);
-    expect(titles()).toEqual(sections);
-    expect(dialog().querySelector('[data-app-row="asana"]')?.textContent, "the badge updates in place").toContain("Connected");
-  });
-
   it("waits for the MCP server list before it draws home, so connected servers lead from the first frame", async () => {
     act(() => root.unmount());
     fixture.mcpServers = null;
-    fixture.memory = { services: {}, authoritative: true };
-    fixture.inventory = Promise.resolve({ services: {}, authoritative: true });
+    fixture.accounts = [];
     const props = { page: { kind: "home" } as const, nonce: 8, onClose, onTemplates: vi.fn() };
     const render = () => root.render(createElement(ConnectAppsWindow, props));
     root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -960,7 +432,6 @@ describe("the Connect Apps window", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // regression: on Gmail's page, once its button turned busy, focus fell to the page and Escape did nothing
   it("closes on Escape when focus has dropped out of the window, as on Gmail's page after Connect", async () => {
     act(() => root.unmount());
     root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -973,23 +444,211 @@ describe("the Connect Apps window", () => {
   });
 });
 
-describe("connected apps that could not be read", () => {
-  const reopen = async () => {
-    act(() => root.unmount());
-    root = createRoot(document.body.appendChild(document.createElement("div")));
-    await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 2, onClose, onTemplates: vi.fn() })); });
+describe("signing in to an app", () => {
+  it("opens the app's page from its row, takes the code that window sends back, and shows the app connected", async () => {
+    await press("Connect Asana", appRow("asana"));
+    expect(home.sent).toEqual([{ path: "POST /api/connectors/apps/asana/sign-in", body: {} }]);
+    expect(popup.at).toEqual(["https://login.example/asana"]);
+    expect(dialog().textContent).toContain("Finish signing in to Asana on the page that opened.");
+    expect(dialog().textContent, "asked for only when nothing comes back").not.toContain("Address of the last page");
+    await comeBackWith("c0de");
     await flush();
-  };
+    expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/sign-ins/h1", body: { code: "c0de" } });
+    expect(dialog().querySelector("[data-app-page='asana'] [data-account='acc_asana']")?.textContent).toContain("Work");
+    expect(dialog().textContent).toContain("Added Asana");
+    expect(popup.closed).toBe(true);
+  });
 
-  it("says it could not check, never 0 connected, and Try again reads them again", async () => {
-    fixture.inventory = Promise.resolve({ services: {}, authoritative: false });
-    await reopen();
-    expect(dialog().querySelector(".ca-head")?.textContent).toContain("Couldn't check your apps");
-    expect(dialog().querySelector(".ca-head")?.textContent).not.toContain("0 connected");
-    fixture.inventory = Promise.resolve({ services: fixture.connected, authoritative: true });
-    await act(async () => { button("Try again")!.click(); });
+  it("takes a code from no other page and no other window", async () => {
+    await press("Connect Asana", appRow("asana"));
+    await comeBackWith("c0de", { origin: "https://evil.example" });
+    await comeBackWith("c0de", { source: {} });
     await flush();
+    expect(home.sent.filter(({ path }) => path.includes("/sign-ins/"))).toEqual([]);
+  });
+
+  it("asks for the address once the window closed with nothing back, and says why an address is no good", async () => {
+    vi.useFakeTimers();
+    try {
+      await press("Connect Asana", appRow("asana"));
+      popup.closed = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      const field = labelled("Address of the last page");
+      await press("Finish sign-in");
+      expect(alerts()).toEqual(["Paste the address first."]);
+      await type(field, "https://secrets.activepieces.com/redirect");
+      await press("Finish sign-in");
+      expect(alerts()).toEqual(["That address has no sign-in in it."]);
+      expect(field.value, "what was typed stays").toBe("https://secrets.activepieces.com/redirect");
+      await type(field, " https://secrets.activepieces.com/redirect?code=c0de ");
+      await press("Finish sign-in");
+      expect(home.sent.at(-1)?.body).toEqual({ address: "https://secrets.activepieces.com/redirect?code=c0de" });
+      expect(dialog().querySelector("[data-account='acc_asana']")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a sign-in that was finished elsewhere, says why one failed, and offers Retry", async () => {
+    vi.useFakeTimers();
+    try {
+      await press("Connect Asana", appRow("asana"));
+      home.answer = { status: "failed", message: "Asana said no." };
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      expect(alerts()).toEqual(["Asana said no."]);
+      home.answer = { status: "waiting" };
+      await press("Retry");
+      home.answer = { status: "connected", account: home.connect("asana") };
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      expect(dialog().querySelector("[data-account='acc_asana']")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives up after fifteen minutes and says so", async () => {
+    vi.useFakeTimers();
+    try {
+      await press("Connect Asana", appRow("asana"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(15 * 60_000 + 5_000); });
+      expect(alerts()).toEqual(["The sign-in ran out of time. Try again."]);
+      expect(button("Retry")).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says when the browser blocked the page, and opens it again", async () => {
+    vi.stubGlobal("open", () => null);
+    await press("Connect Asana", appRow("asana"));
+    expect(alerts()).toEqual(["The sign-in page was blocked. Open it again."]);
+    vi.stubGlobal("open", () => popup);
+    await press("Open page again");
+    expect(alerts()).toEqual([]);
+  });
+
+  it("Cancel ends the wait", async () => {
+    await press("Connect Asana", appRow("asana"));
+    await press("Cancel");
+    expect(button("Connect Asana")).toBeDefined();
+    await comeBackWith("c0de");
+    expect(home.sent).toHaveLength(1);
+  });
+
+  it("signs in again in the refused account's place", async () => {
+    fixture.accounts = [{ ...SLACK, needsReconnect: true }];
+    await open({ kind: "detail", id: "slack" });
+    expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("Needs reconnecting");
+    await press("Reconnect Acme to Slack");
+    expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/slack/sign-in", body: { replaces: "acc_1" } });
+  });
+});
+
+describe("connecting with a key", () => {
+  it("asks for the app's own fields, checks them, keeps what was typed when the app says no, and connects", async () => {
+    await press("Connect Attio", appRow("attio"));
+    expect(dialog().querySelector<HTMLAnchorElement>("a[href='https://app.attio.com/keys']")?.textContent).toBe("your keys");
+    await press("Connect Attio");
+    expect(home.sent).toEqual([]);
+    expect(dialog().textContent).toContain("Fill in Workspace.");
+    expect(document.activeElement, "the first field to fix").toBe(labelled("Workspace"));
+    await type(labelled("Workspace"), " acme ");
+    await type(labelled("Access token"), "wrong");
+    await type(labelled("Page size (optional)"), "ten");
+    await press("Connect Attio");
+    expect(dialog().textContent).toContain("Page size must be a number.");
+    await type(labelled("Page size (optional)"), "10");
+    await press("Connect Attio");
+    expect(alerts()).toEqual(["Attio didn't accept that key."]);
+    expect(labelled("Workspace").value).toBe(" acme ");
+    await type(labelled("Access token"), "right");
+    await press("Connect Attio");
+    expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/attio/key", body: { values: { workspace: "acme", token: "right", limit: 10 } } });
+    expect(dialog().querySelector("[data-account='acc_attio']")).not.toBeNull();
+  });
+
+  it("keeps the form and what was typed when the answer names no account", async () => {
+    act(() => { noteConnectedAccounts([]); });
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith("/attio/key") ? {} : serve(path, init));
+    await press("Connect Attio", appRow("attio"));
+    await type(labelled("Workspace"), "acme");
+    await type(labelled("Access token"), "right");
+    await press("Connect Attio");
+    expect(alerts()).toHaveLength(1);
+    expect(labelled("Workspace").value).toBe("acme");
+  });
+});
+
+describe("an app's accounts", () => {
+  it("says what disconnecting does before it does it, then the account is gone", async () => {
+    await open({ kind: "detail", id: "slack" });
+    expect(dialog().querySelector("[data-account='acc_1']")?.textContent).toContain("ada@acme.test");
+    await press("Disconnect Acme from Slack");
+    expect(home.sent).toEqual([]);
+    expect(dialog().textContent).toContain("To end the access at Slack too, remove Activepieces from the connected apps in your Slack account.");
+    await press("Disconnect", dialog().querySelector("[data-account='acc_1'] [role=group]")!);
+    expect(home.sent).toEqual([{ path: "DELETE /api/connectors/accounts/acc_1", body: {} }]);
+    expect(dialog().querySelector("[data-account='acc_1']")).toBeNull();
+    expect(button("Connect Slack")).toBeDefined();
+  });
+
+  it("names a second account, sets the default and picks one per bot, and asks to pick again when a bot's is gone", async () => {
+    fixture.bots = [{ id: "scout", name: "Scout", modelSelection: { instanceId: "claude" } }];
+    fixture.accounts = [SLACK, account("acc_2", "slack", { label: "Home", connectedAt: 2 })];
+    await open({ kind: "detail", id: "slack" });
+    const pick = () => dialog().querySelector<HTMLSelectElement>("[data-account-bot='scout'] select")!;
+    expect(pick().selectedOptions[0]?.textContent, "the first one connected").toBe("Default (Acme)");
+    await press("Make Home the default account");
+    expect(pick().selectedOptions[0]?.textContent).toBe("Default (Home)");
+    await act(async () => { pick().value = "acc_1"; pick().dispatchEvent(new Event("change", { bubbles: true })); });
+    await flush();
+    expect(home.choices).toEqual({ defaults: { slack: "acc_2" }, bots: { scout: { slack: "acc_1" } } });
+    await press("Disconnect Acme from Slack");
+    await press("Disconnect", dialog().querySelector("[data-account='acc_1'] [role=group]")!);
+    expect(dialog().querySelector("[data-account-bot='scout']")?.textContent).toContain("Its account is gone");
+    await press("Add another account");
+    await type(dialog().querySelector<HTMLInputElement>("[data-accounts] input")!, "Side job");
+    await press("Continue");
+    expect(home.sent.at(-1)).toEqual({ path: "POST /api/connectors/apps/slack/sign-in", body: { label: "Side job" } });
+  });
+});
+
+describe("what an app can do", () => {
+  it("keeps reads, changes and deletes apart", async () => {
+    await open({ kind: "detail", id: "slack" });
+    const groups = [...dialog().querySelectorAll("[data-app-abilities] [role=group]")].map((group) => [group.getAttribute("aria-label"), [...group.querySelectorAll("[data-ability]")].map((row) => row.textContent)]);
+    expect(groups).toEqual([["Read", ["Find a person"]], ["Create and change", ["Send a message"]], ["Delete", ["Delete a message"]]]);
+  });
+
+  it("opens a long list on its first twelve, and a search looks through all of them", async () => {
+    await open({ kind: "detail", id: "attio" });
+    const abilities = () => [...dialog().querySelectorAll("[data-ability]")].map((row) => row.textContent);
+    expect(abilities()).toHaveLength(12);
+    const search = dialog().querySelector<HTMLInputElement>("[data-app-abilities] input[type=search]")!;
+    await type(search, "thing 16");
+    expect(abilities()).toEqual(["Find thing 16"]);
+    await type(search, "");
+    await press("Show 4 more");
+    expect(abilities()).toHaveLength(16);
+  });
+});
+
+describe("connected apps that could not be read", () => {
+  it("says Home is offline, never that nothing is connected, and reads them again on Try again", async () => {
+    home.offline = true;
+    await open({ kind: "home" });
+    expect(dialog().textContent).toContain("Home is offline");
+    expect(dialog().textContent).not.toContain("0 connected");
+    home.offline = false;
+    await press("Try again");
     expect(button("Your plugins")?.textContent).toContain("1 connected");
-    expect(dialog().querySelector(".ca-head")?.textContent).not.toContain("Couldn't check");
+    expect(dialog().textContent).not.toContain("Home is offline");
+  });
+
+  it.each([["failed", () => { throw new ApiError("no", 500, {}); }], ["came back without a list", () => ({})]])("says it could not check when the read %s", async (_, answer) => {
+    fixture.api.mockImplementation(async (path: string, init?: RequestInit) => path === "/api/connectors/accounts" ? answer() : serve(path, init));
+    await open({ kind: "home" });
+    expect(dialog().textContent).toContain("Couldn't check your apps");
+    expect(dialog().textContent).not.toContain("0 connected");
   });
 });

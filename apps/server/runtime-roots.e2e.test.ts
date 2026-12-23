@@ -11,8 +11,10 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-dusk.ts";
 import { createControlClient } from "./control-client.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { startFakeApps } from "./testing/fake-apps.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
+import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
 import { withAnswer } from "./testing/your-computer.ts";
 
@@ -94,32 +96,19 @@ async function loopbackModel() {
   };
 }
 
-async function composioStub() {
-  const connected = new Set<string>();
-  const stub = createServer(async (req, res) => {
-    const url = req.url ?? "";
-    let raw = "";
-    for await (const chunk of req) raw += chunk;
-    const reply = (status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
-    if (url.startsWith("/api/v3.1/connected_accounts") || url.startsWith("/api/v3/toolkits")) return reply(200, { items: [] });
-    if (url.startsWith("/api/v3.1/tool_router/session")) {
-      if (req.headers["x-api-key"] !== "ak_good") return reply(401, { error: { message: "invalid project key" } });
-      if (url.includes("/toolkits")) return reply(200, { items: [...connected].map((slug) => ({ slug, connected_account: { id: `ca_${slug}`, status: "ACTIVE" } })) });
-      const body = raw ? JSON.parse(raw) : {};
-      return reply(201, { session_id: "trs_roots_test", mcp: { type: "http", url: "https://app.composio.dev/tool_router/v3/trs_roots_test/mcp" }, config: { user_id: body.user_id } });
-    }
-    return reply(404, { error: "unknown" });
-  });
-  await new Promise<void>((resolve) => stub.listen(0, "127.0.0.1", resolve));
-  const origin = `http://127.0.0.1:${(stub.address() as AddressInfo).port}`;
-  return {
-    env: { DUSK_COMPOSIO_API: `${origin}/api/v3.1`, DUSK_COMPOSIO_TOOLKITS_API: `${origin}/api/v3` },
-    connect: (slug: string) => connected.add(slug),
-    close: async () => { stub.closeAllConnections(); await new Promise<void>((resolve) => stub.close(() => resolve())); },
-  };
+async function connectable() {
+  const apps = await startFakeApps();
+  return { catalog: { DUSK_APP_CATALOG_DIR: apps.catalogDir }, connect: (f: any, app: string) => f.api("POST", `/api/connectors/apps/${app}/key`, { values: apps.key }), close: apps.close };
 }
 
-async function scenario(test: (f: any) => Promise<void>, options: { env?: Record<string, string>; fake?: Record<string, string>; scripted?: boolean } = {}) {
+async function askForApps(f: any, threadId: string): Promise<[gmail: string, slack: string]> {
+  const asked = await f.internal("/api/internal/connectors/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "connect_apps", arguments: { apps: [{ app: "gmail" }, { app: "slack" }] } } }, f.token("apps"));
+  expect(asked.body.result?.isError, JSON.stringify(asked.body)).toBeFalsy();
+  const cards = (await f.messages(threadId)).filter((message: any) => message.kind === "connector");
+  return ["gmail", "slack"].map((app) => cards.find((card: any) => card.connector.slug === app).id) as [string, string];
+}
+
+async function scenario(test: (f: any) => Promise<void>, options: { fake?: Record<string, string>; scripted?: boolean } = {}) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...options.fake };
   const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, { scripted: options.scripted !== false });
   const url = session.info.url;
@@ -138,8 +127,6 @@ async function scenario(test: (f: any) => Promise<void>, options: { env?: Record
     }, { timeout: 30_000 }).toBe(true);
   };
   try {
-    // The launcher's environment is hermetic: a loopback backend the server must reach is given on a restart.
-    if (options.env) await restart("SIGTERM", options.env);
     const api = async (method: string, path: string, body?: unknown) => {
       const response = await fetch(`${url}${path}`, { method, headers: { "content-type": "application/json", origin: url },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20_000) });
@@ -188,10 +175,8 @@ async function scenario(test: (f: any) => Promise<void>, options: { env?: Record
     const open = (name: string) => writeFileSync(gate(name), "open");
     const ready = (name: string) => join(dataDir, `${name}.ready`);
     const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    const token = (server: "agents" | "composio" = "agents") => {
-      const env = JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).mcpConfig.mcpServers[server].env;
-      return (server === "agents" ? env.DUSK_COMMS_TOKEN : env.DUSK_CONNECTOR_TOKEN) as string;
-    };
+    const token = (server: "agents" | "apps" = "agents") =>
+      agentsEnv(JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).mcpConfig.mcpServers[server]).DUSK_COMMS_TOKEN!;
     const internal = async (path: string, body: unknown, bearer: string) => {
       const response = await fetch(`${url}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
         body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
@@ -286,32 +271,29 @@ it("T2 parks the root on a credential card and runs it again with the provided l
 }), hostTimeout(60_000));
 
 it("T3 parks the root on connector cards and runs it again once when both connect", async () => {
-  const composio = await composioStub();
+  const apps = await connectable();
   try {
     await scenario(async (f) => {
-      expect((await f.api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
       f.script(f.clive.id,
         { key: "C1", match: [CONNECTED, "Gmail", "Slack"], reply: "T3-DONE: mail and chat are wired." },
         { key: "C0", match: ["T3-JOB"], readyFile: f.ready("c0"), gateFile: f.gate("c0"), reply: "T3-ASKED: connect the apps." });
       const job = f.clive.activeTaskId;
       await f.say(f.clive.id, job, "T3-JOB: wire up my mail and chat.");
       await expect.poll(() => existsSync(f.ready("c0")), { timeout: 30_000 }).toBe(true);
-      const requested = await f.internal("/api/internal/connectors/request", { botId: f.clive.id, threadId: job, resumeKey: "t3-resume-key-0001", items: ["gmail", "slack"] }, f.token("composio"));
-      expect(requested.status, JSON.stringify(requested.body)).toBe(200);
-      const [gmail, slack] = requested.body.messageIds as string[];
+      const [gmail, slack] = await askForApps(f, job);
       f.open("c0");
       await f.final(job, "T3-ASKED");
       await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("needs_input");
       const parked = f.roots()[0];
       expect(parked.cards).toEqual([gmail, slack]);
       expect(await f.task(f.clive.id, job)).toMatchObject({ busy: false, activity: "waiting-on-you" });
-      composio.connect("gmail");
+      await apps.connect(f, "gmail");
       const first = await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${gmail}/status?threadId=${job}`);
       expect(first.body).toMatchObject({ connected: true });
       await f.settle(500);
       expect(f.roots()[0].status).toBe("needs_input");
       expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["C0"]);
-      composio.connect("slack");
+      await apps.connect(f, "slack");
       const second = await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${slack}/status?threadId=${job}`);
       expect(second.body).toMatchObject({ connected: true });
       await f.final(job, "T3-DONE");
@@ -326,9 +308,9 @@ it("T3 parks the root on connector cards and runs it again once when both connec
       expect((await f.api("POST", `/api/bots/${f.clive.id}/connector-cards/${gmail}/resume`, { threadId: job })).body).toEqual({ resumed: true });
       await f.settle(500);
       expect(f.roots()[0].executions).toBe(2);
-    }, { env: composio.env });
+    }, { fake: apps.catalog });
   } finally {
-    await composio.close();
+    await apps.close();
   }
 }, hostTimeout(90_000));
 
@@ -566,17 +548,14 @@ it("T8 Stop while parked on a credential card cancels the root and stops the car
 }), hostTimeout(60_000));
 
 it("T8 Stop while parked on connector cards cancels the root and stops the cards; connecting afterwards is kept but starts nothing", async () => {
-  const composio = await composioStub();
+  const apps = await connectable();
   try {
     await scenario(async (f) => {
-      expect((await f.api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
       f.script(f.clive.id, { key: "C0", match: ["T8C-JOB"], readyFile: f.ready("c0"), gateFile: f.gate("c0"), reply: "T8C-ASKED: connect the apps." });
       const job = f.clive.activeTaskId;
       await f.say(f.clive.id, job, "T8C-JOB: wire up my mail and chat.");
       await expect.poll(() => existsSync(f.ready("c0")), { timeout: 30_000 }).toBe(true);
-      const requested = await f.internal("/api/internal/connectors/request", { botId: f.clive.id, threadId: job, resumeKey: "t8-resume-key-0001", items: ["gmail", "slack"] }, f.token("composio"));
-      expect(requested.status, JSON.stringify(requested.body)).toBe(200);
-      const [gmail, slack] = requested.body.messageIds as string[];
+      const [gmail, slack] = await askForApps(f, job);
       f.open("c0");
       await f.final(job, "T8C-ASKED");
       await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("needs_input");
@@ -585,9 +564,9 @@ it("T8 Stop while parked on connector cards cancels the root and stops the cards
       await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("cancelled");
       const cards = async () => (await f.messages(job)).filter((message: any) => message.kind === "connector").map((message: any) => message.connector);
       expect((await cards()).map((connector: any) => connector.stopped)).toEqual([true, true]);
-      composio.connect("gmail");
+      await apps.connect(f, "gmail");
       expect((await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${gmail}/status?threadId=${job}`)).body).toMatchObject({ connected: true });
-      composio.connect("slack");
+      await apps.connect(f, "slack");
       expect((await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${slack}/status?threadId=${job}`)).body).toMatchObject({ connected: true });
       expect((await f.api("POST", `/api/bots/${f.clive.id}/connector-cards/${gmail}/resume`, { threadId: job })).status).toBeLessThan(500);
       await f.settle(1_500);
@@ -596,9 +575,9 @@ it("T8 Stop while parked on connector cards cancels the root and stops the cards
       expect(f.roots()[0]).toMatchObject({ status: "cancelled", outcome: "stopped", executions: 1 });
       expect(f.turns(f.clive.id).map((record: any) => record.planKey)).toEqual(["C0"]);
       expect(await failedLines(f, job)).toEqual([]);
-    }, { env: composio.env });
+    }, { fake: apps.catalog });
   } finally {
-    await composio.close();
+    await apps.close();
   }
 }, hostTimeout(90_000));
 
@@ -795,28 +774,25 @@ it("T12 a turn the watchdog stops after it posted a credential card fails as sta
 }, { fake: STALL_CLOCK }), hostTimeout(60_000));
 
 it("T12 a turn the watchdog stops after it posted connector cards fails as stalled and stops the cards", async () => {
-  const composio = await composioStub();
+  const apps = await connectable();
   try {
     await scenario(async (f) => {
-      expect((await f.api("PUT", "/api/config", { composio: { apiKey: "ak_good" } })).status).toBe(200);
       f.script(f.clive.id, { key: "C0", match: ["T12C-JOB"], readyFile: f.ready("c0"), gateFile: f.gate("c0"), reply: "T12C-LATE: never shown." });
       const job = f.clive.activeTaskId;
       await f.say(f.clive.id, job, "T12C-JOB: wire up my mail and chat.");
       await expect.poll(() => existsSync(f.ready("c0")), { timeout: 30_000 }).toBe(true);
-      const requested = await f.internal("/api/internal/connectors/request", { botId: f.clive.id, threadId: job, resumeKey: "t12-resume-key-0001", items: ["gmail", "slack"] }, f.token("composio"));
-      expect(requested.status, JSON.stringify(requested.body)).toBe(200);
-      const [gmail, slack] = requested.body.messageIds as string[];
+      const [gmail, slack] = await askForApps(f, job);
       await stallOverCards(f, job, [gmail, slack]);
-      composio.connect("gmail");
-      composio.connect("slack");
+      await apps.connect(f, "gmail");
+      await apps.connect(f, "slack");
       expect((await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${gmail}/status?threadId=${job}`)).body).toMatchObject({ connected: true });
       expect((await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${slack}/status?threadId=${job}`)).body).toMatchObject({ connected: true });
       await answerStartsNothing(f, job);
       const cards = (await f.messages(job)).filter((message: { kind: string }) => message.kind === "connector").map((message: { connector: CardState }) => message.connector);
       expect(cards.map((connector: CardState) => [connector.status, connector.stopped, connector.resumed])).toEqual([["connected", true, undefined], ["connected", true, undefined]]);
-    }, { env: composio.env, fake: STALL_CLOCK });
+    }, { fake: { ...STALL_CLOCK, ...apps.catalog } });
   } finally {
-    await composio.close();
+    await apps.close();
   }
 }, hostTimeout(90_000));
 

@@ -10,7 +10,7 @@ import { readableWorkspace, settingsIdentity } from "./SettingsSheet";
 import { vaultView } from "./VaultSheet";
 import { recedeStyle } from "../Sheet";
 
-const app = (id: string, categories: AppEntry["categories"], kind: AppEntry["kind"] = "composio"): AppEntry => ({ id, kind, label: id, description: "", categories, icon: {} });
+const app = (id: string, categories: AppEntry["categories"], kind: AppEntry["kind"] = "app"): AppEntry => ({ id, kind, label: id, description: "", categories, icon: {} });
 
 describe("connected apps", () => {
   it("knows what is connected, each app once", () => {

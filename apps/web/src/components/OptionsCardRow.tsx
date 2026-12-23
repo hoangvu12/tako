@@ -5,9 +5,10 @@ import { HelperIntro } from "./HelperIntro";
 import { MessageBoundary } from "./MessageBoundary";
 import { OptionCard, shouldHideOnboardingCard } from "./OptionCard";
 import { QuestionCard } from "./QuestionCard";
+import { OpenApproval } from "./OpenApproval";
+import { openApproval } from "./PendingApproval";
 import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
-import type { Asker } from "./AskCard";
 import { AskingLine } from "./TeamOwner";
 
 /**
@@ -44,7 +45,7 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
   botColor?: Bot["color"];
   threadId: string;
   /** The bot that asks: this conversation's, or for an inbox's copy the one that asked where it came from. */
-  asker?: Asker;
+  asker?: Bot;
 }): ReactNode {
   // Dusk's follow-up is drawn under its intro (HelperIntro), never as a row of its own.
   if (m.helperFollowup) return null;
@@ -53,6 +54,8 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
       followup={transcript.find((entry) => entry.helperFollowup)} />
   ) : isQuestionCard(m.card) ? (
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />
+  ) : m.card?.waits && openApproval(m) ? (
+    <div className="w-full max-w-[560px]"><OpenApproval message={m} threadId={threadId} bot={asker} name={botName} /></div>
   ) : openSuggestion(m) ? (
     <SuggestedRoutineCard threadId={threadId} botName={botName} message={m} />
   ) : m.card?.requestId && m.card.tool ? (

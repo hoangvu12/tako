@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { pdfText } from "./pdf-text.ts";
-import { PDF_TEXT_LIMITS } from "./pdf-text-contract.ts";
+import { WORKER_START_MS } from "./document-worker.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";
 
 describe("built-in PDF text extraction", () => {
@@ -43,7 +43,7 @@ describe("built-in PDF text extraction", () => {
     try {
       const result = pdfText(pdfFixture(["Timed out"]));
       const rejected = expect(result).rejects.toThrow("took too long");
-      await vi.advanceTimersByTimeAsync(PDF_TEXT_LIMITS.startMs);
+      await vi.advanceTimersByTimeAsync(WORKER_START_MS);
       await rejected;
     } finally {
       vi.useRealTimers();

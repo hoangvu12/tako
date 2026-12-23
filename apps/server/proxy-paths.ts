@@ -18,7 +18,6 @@ export const SPAWNED_PROXIES = {
   e2bSshBridge: resolveProxy("e2b-ssh-bridge"),
   agents: resolveProxy("drivers/agents-proxy"),
   dweb: resolveProxy("drivers/dweb-proxy"),
-  connectors: resolveProxy("connector-proxy"),
   mcpGate: resolveProxy("mcp-gate"),
   dryRunMcp: resolveProxy("dry-run-mcp"),
   hostShell: resolveProxy("host-shell-mcp"),

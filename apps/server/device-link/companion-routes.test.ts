@@ -105,11 +105,15 @@ describe("what the app may do", () => {
     ["POST", "/api/routines/routine_1/run"],
     ["POST", "/api/routine-runs/run_1/cancel"],
     ["POST", "/api/routine-runs/run_1/seen"],
-    ["GET", "/api/connectors/catalog"],
-    ["GET", "/api/connectors/connected"],
-    ["GET", "/api/connectors"],
-    ["POST", "/api/connectors/slack/authorize"],
-    ["DELETE", "/api/connectors/slack/accounts/ca_123"],
+    ["GET", "/api/connectors/apps"],
+    ["GET", "/api/connectors/apps/googlecalendar/actions"],
+    ["GET", "/api/connectors/accounts"],
+    ["GET", "/api/connectors/account-choices"],
+    ["PUT", "/api/connectors/notion/account-choice"],
+    ["DELETE", "/api/connectors/accounts/0123456789abcdef"],
+    ["POST", "/api/connectors/apps/%40activepieces%2Fpiece-notion/sign-in"],
+    ["GET", "/api/connectors/sign-ins/0123456789abcdef0123456789abcdef"],
+    ["POST", "/api/connectors/sign-ins/0123456789abcdef0123456789abcdef"],
     ["GET", "/api/bots/bot_123/connector-cards/msg_2/status"],
     ["POST", "/api/bots/bot_123/connector-cards/msg_2/authorize"],
     ["POST", "/api/bots/bot_123/connector-cards/msg_2/resume"],
@@ -136,6 +140,10 @@ describe("what it may not", () => {
       ["POST", "/api/webhooks"],
       ["POST", "/api/webhooks/wh_1/rotate"],
       ["DELETE", "/api/connectors/gmail"],
+      ["GET", "/api/connectors/connected"],
+      ["POST", "/api/connectors/slack/authorize"],
+      ["POST", "/api/connectors/apps/notion/key"],
+      ["GET", "/api/connectors/sign-in-page/secret"],
       ["POST", "/api/teams/import"],
     ] as Array<[string, string]>) {
       const denial = ask(method, path);
@@ -280,9 +288,8 @@ describe("what it may not", () => {
     expect(allowed("GET", "/api/routine-runs/run_1/cancel")).toBe(false);
     expect(allowed("POST", "/api/routine-runs/run_1/retry")).toBe(false);
     expect(allowed("DELETE", "/api/connectors/slack")).toBe(false);
-    expect(allowed("GET", "/api/connectors/connected/all")).toBe(false);
-    expect(allowed("DELETE", "/api/connectors/slack/accounts/ca_123")).toBe(true);
-    expect(allowed("DELETE", "/api/connectors/slack/accounts/../gmail")).toBe(false);
+    expect(allowed("DELETE", "/api/connectors/accounts/0123456789abcdef")).toBe(true);
+    expect(allowed("DELETE", "/api/connectors/accounts/../gmail")).toBe(false);
     expect(allowed("POST", "/api/bots/bot_123/secret-cards/msg_2/provided")).toBe(false);
     expect(allowed("POST", "/api/bots/bot_123/sign-in-cards/msg_3/resume")).toBe(false);
     expect(allowed("GET", "/api/bots/bot_123/sign-in-cards/msg_3/done")).toBe(false);
