@@ -6,7 +6,7 @@ import { watchStill } from "./ambient-still.mjs";
 import { createChatFiller } from "./ambient-chats.mjs";
 import { createTurnClock } from "./ambient-wake.mjs";
 import { createTrace, traceFolder, traceWanted } from "./ambient-trace.mjs";
-import { applyPrefsChange, dockPlaceable, parseAct, parsePrefs, parseSnapshot, seenKeys } from "./ambient-state.mjs";
+import { applyPrefsChange, dockPlaceable, forDockAndIsland, parseAct, parsePrefs, parseSnapshot, seenKeys } from "./ambient-state.mjs";
 import { createDockWindow } from "./dock-window.mjs";
 import { createIslandWindow } from "./island-window.mjs";
 
@@ -109,9 +109,9 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   const clock = createTurnClock();
 
   function tellAll() {
-    const shown = chats.fill(snapshot);
+    const shown = chats.fill(forDockAndIsland(snapshot));
     if (shown) { island.send("ambient:state", shown); dock.send("ambient:state", shown); }
-    pointSurface?.(shown);
+    pointSurface?.(chats.fill(snapshot));
     const seen = saved().seen;
     island.send("ambient:seen", seen); dock.send("ambient:seen", seen);
   }
@@ -119,7 +119,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   // the surfaces show bots or nothing: no empty dock or lone "+", no island before the page has said who is there, and
   // none while the app's window is on its first run or the places hub
   const hasBots = () => Boolean(snapshot?.bots.length) && snapshot?.away !== true;
-  const dockBots = () => snapshot?.bots.length ?? -1;
+  const dockBots = () => forDockAndIsland(snapshot)?.bots.length ?? -1;
   function relayout(reason = "") {
     const on = saved();
     target = started && origin() && hasBots() ? display() : null;
@@ -214,7 +214,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
     const hadBots = hasBots();
     snapshot = clock(next);
     try { from = new URL(event.senderFrame?.url ?? event.sender.getURL()).origin; } catch { from = null; }
-    chats.want(snapshot, from);
+    chats.want(forDockAndIsland(snapshot), from);
     if (hadBots !== hasBots() || (dockBots() !== dockCount && saved().dock)) relayout(hadBots !== hasBots() ? "bots arrived or left" : "bot count");
     else tellAll();
   });

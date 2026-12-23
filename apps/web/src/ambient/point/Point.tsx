@@ -7,7 +7,7 @@ import { BotMark, usePointerRegion } from "../shared";
 import type { AmbientBot, AmbientSnapshot } from "../types";
 import { Hint } from "./Hint";
 import { bump, CLOSE_MS, nod, shake, ZOOM, type Seat } from "./motion";
-import type { Talk } from "./talk";
+import { withArrivals, type Talk } from "./talk";
 import { TalkList } from "./TalkList";
 import type { PointBarBridge, PointPick, PointPlaceDip, PointState } from "./types";
 import { useBarSize } from "./useBarSize";
@@ -26,10 +26,6 @@ export function Point({ bridge }: { bridge: PointBarBridge }) {
     return () => { for (const off of offs) off(); };
   }, [bridge]);
   const place = state?.place;
-  useEffect(() => {
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(bridge.placeDrawn); });
-    return () => cancelAnimationFrame(frame);
-  }, [bridge, place]);
   const bot = snapshot?.bots.find(({ id }) => id === state?.botId);
   if (!snapshot || !state?.opening || !place || !bot) return null;
   return <Opened key={state.opening} bridge={bridge} snapshot={snapshot} state={state} place={place} bot={bot} />;
@@ -38,6 +34,10 @@ export function Point({ bridge }: { bridge: PointBarBridge }) {
 function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridge; snapshot: AmbientSnapshot; state: PointState; place: PointPlaceDip; bot: AmbientBot }) {
   const { labels, bots } = snapshot, { picks, isPointing, isClosing } = state;
   const reduced = useReducedMotion() === true;
+  useEffect(() => {
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(bridge.placeDrawn); });
+    return () => cancelAnimationFrame(frame);
+  }, [bridge, place]);
   const shell = useRef<HTMLDivElement>(null), face = useRef<HTMLSpanElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const seats = useRef<{ words: Seat; face: Seat | null } | null>(null);
   const [text, setText] = useState("");
@@ -72,7 +72,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
     };
   }, [isChat]);
 
-  const newestPick = picks.at(-1)?.id;
+  const newestPick = useHighest(picks.at(-1)?.id ?? 0);
   const isHappy = useMomentAfter(newestPick, HAPPY_MS);
   useEffect(() => { if (newestPick && face.current && !reduced) nod(face.current); }, [newestPick, reduced]);
   const firstBot = useRef(bot.id);
@@ -82,20 +82,25 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
     if (face.current && !reduced) bump(face.current);
   }, [bot.id, reduced]);
 
+  useEffect(() => setTalks((was) => {
+    const talk = was[bot.id], next = talk && withArrivals(talk, bot.chat ?? []);
+    return next === talk ? was : { ...was, [bot.id]: next! };
+  }), [bot.id, bot.chat]);
+
   const switchBot = (step: number) => bridge.bot(bots[(bots.indexOf(bot) + step + bots.length) % bots.length]!.id);
   const send = () => {
     if (!canSend || isClosing) return;
     seats.current = { words: seatOf(field.current!), face: isChat ? null : seatOf(face.current!) };
-    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks) };
+    const sent = { id: crypto.randomUUID(), text: text.trim() || say(labels, "pointAsk"), icons: iconsOf(picks), isShort: false, isSent: true, hasArrived: false };
     setTalks((was) => {
       const talk = was[bot.id] ?? { newestAtFirstSend: bot.chat?.at(-1)?.at ?? 0, sent: [] };
       return { ...was, [bot.id]: { ...talk, sent: [...talk.sent, sent] } };
     });
     if (!isChat) setBarHeight(size.height * ZOOM);
     setText("");
-    void bridge.send(text).then((read) => setTalks((was) => {
+    void bridge.send({ id: sent.id, botId: bot.id, threadId: bot.threadId, text }).then(({ picks: read, isShort, isSent }) => setTalks((was) => {
       const talk = was[bot.id]!;
-      return { ...was, [bot.id]: { ...talk, sent: talk.sent.map((each) => (each.id === sent.id ? { ...each, icons: iconsOf(read) } : each)) } };
+      return { ...was, [bot.id]: { ...talk, sent: talk.sent.map((each) => (each.id === sent.id ? { ...each, icons: iconsOf(read), isShort, isSent } : each)) } };
     }));
   };
   const takeFlightStart = useCallback(() => {
@@ -105,7 +110,6 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   }, []);
 
   useKeys({
-    onEscape: bridge.close,
     onTab: switchBot,
     held: (keys) => { if (isPointing) bridge.held(keys); },
     isSpaceFree: isPointing && !text,
@@ -209,7 +213,13 @@ function useHeight() {
   return { height, content };
 }
 
-function useMomentAfter(key: number | undefined, ms: number): boolean {
+function useHighest(value: number): number {
+  const highest = useRef(value);
+  highest.current = Math.max(highest.current, value);
+  return highest.current;
+}
+
+function useMomentAfter(key: number, ms: number): boolean {
   const [isNow, setIsNow] = useState(false);
   useEffect(() => {
     if (!key) return;
@@ -220,15 +230,14 @@ function useMomentAfter(key: number | undefined, ms: number): boolean {
   return isNow;
 }
 
-function useKeys(keys: { onEscape: () => void; onTab: (step: number) => void; held: PointBarBridge["held"]; isSpaceFree: boolean }) {
+function useKeys(keys: { onTab: (step: number) => void; held: PointBarBridge["held"]; isSpaceFree: boolean }) {
   const latest = useRef(keys);
   latest.current = keys;
   useEffect(() => {
     const down = (event: globalThis.KeyboardEvent) => {
-      const { onEscape, onTab, held, isSpaceFree } = latest.current;
+      const { onTab, held, isSpaceFree } = latest.current;
       if (event.isComposing) return;
-      if (event.key === "Escape") onEscape();
-      else if (event.key === "Control") held({ adds: true, away: false });
+      if (event.key === "Control") held({ adds: true, away: false });
       else if (event.key === "Tab") {
         event.preventDefault();
         onTab(event.shiftKey ? -1 : 1);

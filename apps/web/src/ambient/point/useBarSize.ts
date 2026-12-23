@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ZOOM } from "./motion";
 
 const HOME_WIDTH = 625 / ZOOM;
-const LEAST = 280, WIDEST = 440, STEP = 24, BESIDE_WORDS = 92, WORDS_INSET = 32;
+const LEAST = 280, WIDEST = 440, STEP = 24, BESIDE_WORDS = 128, WORDS_INSET = 32;
 const ONE_ROW = 48, STACKED = 67, LINE = 22, MOST_LINES = 6;
 
 export interface BarSize {

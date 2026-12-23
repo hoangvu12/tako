@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
 using Accessibility;
@@ -13,7 +14,8 @@ class Thing {
   public string Kind = "", Label = "", Value = "", Link = "", Text = "", Selection = "", Page = "", Address = "";
   public Rectangle Bounds;
   public bool IsPassword, IsWholeWindow;
-  public List<Rectangle> Passwords = new List<Rectangle>();
+  public Func<Rectangle> BoundsNow;
+  public Func<List<Rectangle>> PasswordsNow;
 }
 
 class Budget {
@@ -42,7 +44,7 @@ static class WebThings {
   const uint Client = 0xFFFFFFFC;
   enum Role { MenuItem = 12, Document = 15, Grouping = 20, Cell = 29, Link = 30, ListItem = 34, TreeItem = 36, Tab = 37, Picture = 40, Text = 41, Editable = 42, Button = 43, CheckBox = 44, RadioButton = 45, ComboBox = 46 }
   const int Protected = 0x20000000;
-  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80, HitsAtMost = 4, HitPauseMs = 40;
+  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20, LabelAtMost = 80, HitsAtMost = 4, HitPauseMs = 40, SelectionAtMostMs = 400;
   static readonly HashSet<Role> Whole = new HashSet<Role> {
     Role.MenuItem, Role.Cell, Role.Link, Role.ListItem, Role.TreeItem, Role.Tab, Role.Button, Role.CheckBox, Role.RadioButton, Role.ComboBox,
   };
@@ -117,6 +119,14 @@ static class WebThings {
     return hit;
   }
 
+  static bool IsInPassword(Node node) {
+    Node? around = node;
+    for (int step = 0; step <= ClimbAtMost && around != null; step++, around = around.Value.Parent) {
+      if (around.Value.IsPassword) return true;
+    }
+    return false;
+  }
+
   static Node WholeOf(Node node) {
     if (!PartOfOne.Contains(node.Role)) return node;
     Node? around = node.Parent;
@@ -136,15 +146,16 @@ static class WebThings {
   }
 
   public static Thing At(ScreenWindow window, Point at, bool isPicked, Budget budget) {
-    IntPtr page = Desktop.ChildAt(window.Handle, PageClass, at);
+    IntPtr page = Desktop.ChildrenIn(window.Handle, PageClass, new Rectangle(at, new Size(1, 1))).Find(child => true);
     Node? hit = page == IntPtr.Zero ? Hit(Root(window.Handle), at) : HitPage(Read(page, budget), at, budget);
     if (hit == null) return new Thing { IsWholeWindow = true };
+    if (IsInPassword(hit.Value)) return new Thing { IsPassword = true };
     Node node = WholeOf(hit.Value);
     Role role = node.Role;
     if (role == Role.Document) return new Thing { IsWholeWindow = true };
-    Thing thing = new Thing { Kind = RoleName(role), Bounds = node.Bounds, IsPassword = node.IsPassword };
-    if (thing.IsPassword) return thing;
-    thing.Label = Try(() => node.Name);
+    Thing thing = new Thing { Kind = RoleName(role), Bounds = node.Bounds, Label = Try(() => node.Name) };
+    if (string.IsNullOrWhiteSpace(thing.Label)) thing.Label = TextIn(node, thing.Bounds, budget, LabelAtMost);
+    if (!isPicked) return thing;
     thing.Value = Words.Cut(Try(() => node.Value));
     for (Node? around = node; around != null; around = around.Value.Parent) {
       Node here = around.Value;
@@ -156,15 +167,27 @@ static class WebThings {
       break;
     }
     if (thing.Value == thing.Link) thing.Value = "";
-    if (string.IsNullOrWhiteSpace(thing.Label)) thing.Label = TextIn(node, thing.Bounds, budget, LabelAtMost);
-    if (!isPicked) return thing;
     thing.Text = TextIn(node, thing.Bounds, budget, Words.Longest);
-    thing.Passwords = page == IntPtr.Zero ? PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, thing.Bounds, budget) : AppThings.PasswordsIn(page);
+    if (page != IntPtr.Zero) thing.Selection = SelectionIn(page);
+    thing.BoundsNow = () => node.Bounds;
+    thing.PasswordsNow = () => PasswordsIn(window, thing.Bounds, budget);
     return thing;
   }
 
+  static string SelectionIn(IntPtr page) {
+    Task<string> reading = Task.Run(() => {
+      AutomationElement root = AutomationElement.FromHandle(page);
+      string selected = AppThings.SelectionIn(root);
+      if (selected.Length > 0) return selected;
+      AutomationElement document = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+      return document == null ? "" : AppThings.SelectionIn(document);
+    });
+    try { return reading.Wait(SelectionAtMostMs) ? reading.Result : ""; }
+    catch (AggregateException) { return ""; }
+  }
+
   // Firefox puts a password field's dots in a child of their own.
-  static IEnumerable<Node> LeavesOf(Node start, Rectangle inside) {
+  static IEnumerable<Node> LeavesOf(Node start, Rectangle inside, bool isEveryOneNeeded) {
     Stack<Node> left = new Stack<Node>();
     left.Push(start);
     while (left.Count > 0) {
@@ -172,7 +195,8 @@ static class WebThings {
       if ((int)node.Child == 0 && !node.IsPassword) {
         int found = 0;
         object[] children = new object[node.Owner.accChildCount];
-        if (children.Length > 0) AccessibleChildren(node.Owner, 0, children.Length, children, out found);
+        int result = children.Length > 0 ? AccessibleChildren(node.Owner, 0, children.Length, children, out found) : 0;
+        if (isEveryOneNeeded && (result < 0 || found < children.Length)) throw new InvalidOperationException("AccessibleChildren");
         for (int index = found - 1; index >= 0; index--) {
           IAccessible owner = children[index] as IAccessible;
           left.Push(owner == null ? new Node { Owner = node.Owner, Child = children[index] } : new Node { Owner = owner, Child = 0 });
@@ -185,7 +209,7 @@ static class WebThings {
 
   static string TextIn(Node start, Rectangle inside, Budget budget, int most) {
     StringBuilder text = new StringBuilder();
-    foreach (Node leaf in LeavesOf(start, inside)) {
+    foreach (Node leaf in LeavesOf(start, inside, false)) {
       if (budget.Spent || text.Length >= most) break;
       if (!leaf.IsPassword) Words.Add(text, Try(() => leaf.Name));
     }
@@ -194,7 +218,7 @@ static class WebThings {
 
   static List<Rectangle> PasswordsUnder(Node start, Rectangle inside, Budget budget) {
     List<Rectangle> passwords = new List<Rectangle>();
-    foreach (Node leaf in LeavesOf(start, inside)) {
+    foreach (Node leaf in LeavesOf(start, inside, true)) {
       if (budget.Spent) throw new TimeoutException("Too much to look through for passwords");
       if (leaf.IsPassword) passwords.Add(leaf.Bounds);
     }
@@ -202,10 +226,15 @@ static class WebThings {
   }
 
   public static List<Rectangle> PasswordsIn(ScreenWindow window, Rectangle area, Budget budget) {
-    IntPtr page = Desktop.ChildAt(window.Handle, PageClass, new Point(area.X + area.Width / 2, area.Y + area.Height / 2));
-    if (page == IntPtr.Zero) return PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, area, budget);
-    Read(page, budget);
-    return AppThings.PasswordsIn(page);
+    List<IntPtr> pages = Desktop.ChildrenIn(window.Handle, PageClass, area);
+    if (pages.Count == 0) return PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, area, budget);
+    List<Rectangle> passwords = new List<Rectangle>();
+    foreach (IntPtr page in pages) {
+      Read(page, budget);
+      if (budget.Spent) throw new TimeoutException("Too much to look through for passwords");
+      passwords.AddRange(AppThings.PasswordsIn(page));
+    }
+    return passwords;
   }
 }
 
@@ -254,21 +283,21 @@ static class AppThings {
         if (deeper == null) break;
         path.Add(deeper);
       }
+      if (path.Exists(each => each.Cached.IsPassword)) return new Thing { IsPassword = true };
       int last = path.Count - 1;
       if (last > 0 && PartOfOne.Contains(path[last].Cached.ControlType) && Whole.Contains(path[last - 1].Cached.ControlType)) last--;
       AutomationElement element = path[last];
       Thing thing = new Thing {
-        Kind = element.Cached.LocalizedControlType ?? "", Bounds = Rectangle.Intersect(BoundsOf(element), window.Frame),
-        IsPassword = element.Cached.IsPassword, IsWholeWindow = last == 0,
+        Kind = element.Cached.LocalizedControlType ?? "", Bounds = BoundsOf(element), IsWholeWindow = last == 0, Label = element.Cached.Name ?? "",
       };
-      if (thing.IsPassword) return thing;
-      thing.Label = element.Cached.Name ?? "";
       if (!isPicked) return thing;
       thing.Value = ValueOf(element);
       if (element.Cached.ControlType == ControlType.Hyperlink) { thing.Link = thing.Value; thing.Value = ""; }
-      foreach (AutomationElement field in element.FindAll(TreeScope.Descendants, IsPassword)) thing.Passwords.Add(BoundsOf(field));
-      thing.Text = TextOf(element, thing.Value);
-      for (int index = last; index >= 0 && thing.Selection.Length == 0; index--) thing.Selection = SelectionIn(path[index]);
+      thing.BoundsNow = () => { using (Details().Activate()) return BoundsOf(element.GetUpdatedCache(CacheRequest.Current)); };
+      thing.PasswordsNow = () => PasswordsUnder(element);
+      bool hasPassword = thing.PasswordsNow().Count > 0;
+      thing.Text = hasPassword ? NamesUnder(element) : TextOf(element, thing.Value);
+      for (int index = last; index >= 0 && thing.Selection.Length == 0 && !hasPassword; index--) thing.Selection = SelectionIn(path[index]);
       return thing;
     }
   }
@@ -284,6 +313,10 @@ static class AppThings {
       string whole = ((TextPattern)pattern).DocumentRange.GetText(Words.Longest);
       return whole == value ? "" : whole;
     }
+    return NamesUnder(element);
+  }
+
+  static string NamesUnder(AutomationElement element) {
     StringBuilder text = new StringBuilder();
     foreach (AutomationElement child in element.FindAll(TreeScope.Children, Condition.TrueCondition)) {
       if (!child.Cached.IsPassword) Words.Add(text, child.Cached.Name);
@@ -291,7 +324,7 @@ static class AppThings {
     return Words.Cut(text.ToString());
   }
 
-  static string SelectionIn(AutomationElement element) {
+  public static string SelectionIn(AutomationElement element) {
     object pattern;
     if (!element.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return "";
     TextPattern written = (TextPattern)pattern;
@@ -301,10 +334,12 @@ static class AppThings {
     return Words.Cut(text.ToString());
   }
 
-  public static List<Rectangle> PasswordsIn(IntPtr window) {
+  public static List<Rectangle> PasswordsIn(IntPtr window) { return PasswordsUnder(AutomationElement.FromHandle(window)); }
+
+  static List<Rectangle> PasswordsUnder(AutomationElement element) {
     using (Details().Activate()) {
       List<Rectangle> passwords = new List<Rectangle>();
-      foreach (AutomationElement field in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, IsPassword)) passwords.Add(BoundsOf(field));
+      foreach (AutomationElement field in element.FindAll(TreeScope.Descendants, IsPassword)) passwords.Add(BoundsOf(field));
       return passwords;
     }
   }

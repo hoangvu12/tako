@@ -2410,7 +2410,7 @@ app.whenReady().then(async () => {
     page: event => senderIsLocal(event) ? "local" : activePageOrigin(event) ? "server" : null });
   talk.start({ globalShortcut, screen, prefs: desktopPrefs, remote: () => Boolean(desktopRemoteAccess), starting: () => !serverReady, localRequest: localServerRequest, dataDir: () => runningDataDir });
   ambientSurfaces.start(screen);
-  pointAndChat.start({ screen, globalShortcut, prefs: desktopPrefs });
+  pointAndChat.start({ screen, globalShortcut, powerMonitor, prefs: desktopPrefs });
   ownOriginSettled();
   appPermissions = appPermissionHandlers({
     rendererOrigin: confirmedRendererOrigin,

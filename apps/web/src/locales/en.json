@@ -7543,6 +7543,7 @@
   "ambient.point.miss": "Click something to ask about it",
   "ambient.point.refused": "This stays private. Point at something else.",
   "ambient.point.failed": "That couldn't be read. Try again.",
+  "ambient.point.lost": "Couldn't read what you pointed at",
   "ambient.point.area": "Area {width} × {height}",
   "ambient.point.ask": "What is this?",
   "ambient.point.teach": "Point at something, click to pick it",

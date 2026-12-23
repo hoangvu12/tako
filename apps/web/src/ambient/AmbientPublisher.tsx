@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore, type AppState } from "@/state/store";
 import { onAnyTurnLive, turnLive } from "@/state/turn-status";
 import { activeLocale } from "@/lib/i18n";
-import { useViewerEmail } from "@/lib/default-bot";
+import { useViewerEmail, useWelcomingBot } from "@/lib/default-bot";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { pendingApprovals } from "@/components/PendingApproval";
 import { sidebarPreviewMessages } from "@/components/sidebar-preview";
@@ -61,6 +61,9 @@ export function AmbientPublisher() {
   const viewer = useViewerEmail();
   const viewerNow = useRef(viewer);
   viewerNow.current = viewer;
+  const welcoming = useWelcomingBot();
+  const welcomingNow = useRef(welcoming);
+  welcomingNow.current = welcoming;
   const latest = useRef(state);
   latest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,7 +90,7 @@ export function AmbientPublisher() {
       const focused = document.hasFocus() && document.visibilityState === "visible";
       const snapshot = awayNow.current
         ? { bots: [], labels: {}, lang: activeLocale(), away: true as const }
-        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current, viewerNow.current);
+        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current, viewerNow.current, welcomingNow.current);
       const key = JSON.stringify(snapshot);
       if (key === sent.current) return;
       sent.current = key;
@@ -100,7 +103,7 @@ export function AmbientPublisher() {
     if (!wanted) { sent.current = ""; return; }
     if (!state.hydrated) return;
     schedule();
-  }, [wanted, away, viewer, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
+  }, [wanted, away, viewer, welcoming, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
   useEffect(() => (wanted ? onAnyTurnLive(schedule) : undefined), [wanted, schedule]);
   useEffect(() => (wanted ? onAnyLiveReply(() => { if (viewing.current) schedule(); }) : undefined), [wanted, schedule]);
   const asked = useRef("");

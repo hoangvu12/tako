@@ -9,7 +9,8 @@ const COLORS = new Set(["green", "blue", "red", "orange", "purple", "cyan", "pin
 const ID = /^[\w.:-]{1,128}$/;
 const INK = /^#[0-9a-f]{6}$/i;
 const BODY = /^[a-z0-9-]{1,40}$/;
-const MAX_BOTS = 40;
+const MAX_BOTS = 500;
+const MAX_BOTS_ON_DOCK_AND_ISLAND = 40;
 const MAX_CHOICES = 4;
 /** A bot's chat: the newest few messages of each, a long stretch of the one a surface shows, each cut short, and never
  * more than MAX_CHAT_TOTAL messages in one summary. */
@@ -38,6 +39,7 @@ function chatLine(raw, index) {
   const said = lines(raw.text, MAX_CHAT_TEXT);
   if (!said) return null;
   return { id: id(raw.id) ?? `m${index}`, from: raw.from === "you" ? "you" : "bot", text: said, at: Number.isFinite(raw.at) && raw.at > 0 ? Math.floor(raw.at) : 0,
+    ...(id(raw.sendId) ? { sendId: raw.sendId } : {}),
     ...(typeof raw.written === "string" ? { written: raw.written.slice(0, MAX_WRITTEN) } : {}) };
 }
 
@@ -74,6 +76,7 @@ function bot(raw) {
     question,
     step: STEPS.includes(raw.step) ? raw.step : null,
     quiet: raw.quiet === true,
+    ...(raw.inSidebar === true ? { inSidebar: true } : {}),
     ...(Number.isFinite(raw.since) && raw.since > 0 ? { since: Math.floor(raw.since) } : {}),
     ...(raw.scheduled === true ? { scheduled: true } : {}),
     chat: Array.isArray(raw.chat) ? raw.chat.slice(-MAX_CHAT).map(chatLine).filter(Boolean) : [],
@@ -87,14 +90,17 @@ export function parseSnapshot(raw) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.bots)) return null;
   const seen = new Set();
   const bots = [];
-  let budget = MAX_CHAT_TOTAL;
   for (const entry of raw.bots.slice(0, MAX_BOTS)) {
     const parsed = bot(entry);
     if (!parsed || seen.has(parsed.id)) continue;
     seen.add(parsed.id);
-    parsed.chat = budget > 0 ? parsed.chat.slice(-budget) : [];
-    budget -= parsed.chat.length;
     bots.push(parsed);
+  }
+  const longest = bots.reduce((most, each) => (each.chat.length > (most?.chat.length ?? 0) ? each : most), null);
+  let budget = MAX_CHAT_TOTAL;
+  for (const each of new Set([longest, ...bots].filter(Boolean))) {
+    each.chat = budget > 0 ? each.chat.slice(-budget) : [];
+    budget -= each.chat.length;
   }
   // the page's own words for the surfaces, already in the person's language, so their pages carry no language packs
   const labels = {};
@@ -104,6 +110,8 @@ export function parseSnapshot(raw) {
   const lang = typeof raw.lang === "string" && /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(raw.lang) ? raw.lang : "";
   return raw.away === true ? { bots: [], labels, lang, away: true } : { bots, labels, lang, ...(id(raw.main) ? { main: raw.main } : {}) };
 }
+
+export const forDockAndIsland = (snapshot) => snapshot && { ...snapshot, bots: snapshot.bots.slice(0, MAX_BOTS_ON_DOCK_AND_ISLAND) };
 
 /** The actions an island or dock may ask the app's page to take; anything else is dropped. */
 export function parseAct(raw) {

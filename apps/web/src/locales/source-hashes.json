@@ -7698,7 +7698,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "es": {
       "updates.updated": "da0fcccdc519425a9c333fda0838bbdd50d67fb0266194753bd1044abd0ecbb4",
@@ -15295,7 +15296,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "fr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -17973,7 +17975,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "hi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -20650,7 +20653,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "it": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -25430,7 +25434,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "ja": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -30360,7 +30365,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "ko": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -35646,7 +35652,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "pl": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -40552,7 +40559,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "pt-br": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -45355,7 +45363,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "ru": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -50268,7 +50277,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "tr": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -54419,7 +54429,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "uk": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -57363,7 +57374,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "vi": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -61514,7 +61526,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "zh": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -67620,7 +67633,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     },
     "zh-tw": {
       "settings.talkingStyle.title": "b1f52e3d447b7f2c73e754991ee9eeb710a8a24af163d861ebdf33e22b87fe50",
@@ -72557,7 +72571,8 @@
       "chatApps.from": "1e78d7b5b9365a65fa284678e83083c1f0b53a5d734ec88736609bef1071cbec",
       "chatApps.sentTo": "02c98181dbe2c4d963099e85f876b91bc5884742afede35ea3a557e144ef0eee",
       "chatApps.notSentTo": "339526bc607abd4af1f996d2a77ccaea75467b4f7b958e63fa3e80370e125de2",
-      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5"
+      "settings.bots.hint.chatApps": "65d5ba8a5096d3899dc41453f4da37c24ccf3857c7b14c7b9b50b86182de15d5",
+      "ambient.point.lost": "33d385182907257ac9bf4c3e08f6ac1ef84e209701ebfc1e4678cf21ba2fc0f4"
     }
   }
 }

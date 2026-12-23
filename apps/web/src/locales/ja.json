@@ -4765,6 +4765,7 @@
   "ambient.point.miss": "聞きたいものをクリック",
   "ambient.point.refused": "ここは読み取れません。別のものを指してください。",
   "ambient.point.failed": "読み取れませんでした。もう一度お試しください。",
+  "ambient.point.lost": "指した内容を読み取れませんでした",
   "ambient.point.area": "範囲 {width} × {height}",
   "ambient.point.ask": "これは何?",
   "ambient.point.teach": "指してクリックすると選べます",

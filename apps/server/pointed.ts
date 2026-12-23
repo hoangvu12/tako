@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { numbersOf, POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";
 import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
-import { isScreenPick, SCREEN_PICK_LIMITS, type ScreenPick } from "../../packages/shared/screen-pick.ts";
+import { isScreenPick, SCREEN_PICK_LIMITS, withoutSecrets, type ScreenPick } from "../../packages/shared/screen-pick.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { designPick, pickNumber, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
@@ -33,13 +33,13 @@ const NOTE = "While writing this message the person pointed at parts of your pag
 const SCREEN_NOTE = `While writing this message the person pointed at something on their own screen; "this" or "here" in it means that.`;
 const SCREEN_FIELDS = [
   ["App", "app"], ["Window", "window"], ["Page", "page"], ["Web address", "url"], ["Kind", "kind"], ["Label", "label"], ["Value", "value"], ["Link", "link"],
-  ["Text", "text"], ["Selected text", "selection"],
+  ["Text", "text"], ["Selected text", "selection"], ["Picture", "picture"],
 ] as const satisfies ReadonlyArray<readonly [string, keyof ScreenPick]>;
 const ONE_SCREEN_PICK = 20_000;
 
 function screenBlock(pick: ScreenPick, number: number | null): string {
   const lines = SCREEN_FIELDS.flatMap(([title, field]) => (pick[field] ? [`${title}: ${pick[field]}`] : []));
-  const which = `${number ? `${number}. ` : ""}${pick.picture ? `The attached picture "${clean(pick.picture, 80)}" shows only it.` : "No picture of it came along."}`;
+  const which = `${number ? `${number}. ` : ""}${pick.picture ? "The attached picture named below shows only it." : "No picture of it came along."}`;
   return `${which}\n${recordsText("the person's screen, describing what they pointed at", lines.join("\n"), ONE_SCREEN_PICK)}`;
 }
 
@@ -61,8 +61,9 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
       continue;
     }
     if (isScreenPick(each)) {
-      screenBlocks.push(screenBlock(each, numbers[index]!));
-      refs.push({ source: "screen", app: each.app, label: each.label, ...(each.number && { number: each.number }) });
+      const pick = withoutSecrets(each);
+      screenBlocks.push(screenBlock(pick, numbers[index]!));
+      refs.push({ source: "screen", app: pick.app, label: pick.label, ...(each.number && { number: each.number }) });
       continue;
     }
     byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), { pick: each, number: numbers[index]! }]);

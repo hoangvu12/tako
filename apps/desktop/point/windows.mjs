@@ -25,7 +25,11 @@ function open(BrowserWindow, options, { preload, args = [], log, load }) {
     log(`point window gone: ${reason}`);
     win.destroy();
   });
-  load(win).catch((error) => log(`point window did not load: ${error?.message ?? error}`));
+  load(win).catch((error) => {
+    if (win.isDestroyed()) return;
+    log(`point window did not load: ${error?.message ?? error}`);
+    win.destroy();
+  });
   return win;
 }
 

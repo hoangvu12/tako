@@ -6801,6 +6801,7 @@
   "ambient.point.miss": "Klick auf etwas, um danach zu fragen",
   "ambient.point.refused": "Das bleibt privat. Zeig auf etwas anderes.",
   "ambient.point.failed": "Das war nicht lesbar. Versuch es noch einmal.",
+  "ambient.point.lost": "Was du gezeigt hast, war nicht lesbar",
   "ambient.point.area": "Bereich {width} × {height}",
   "ambient.point.ask": "Was ist das?",
   "ambient.point.teach": "Zeig auf etwas und klick, um es auszuwählen",

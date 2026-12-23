@@ -27,12 +27,15 @@ class Picture {
 static class Desktop {
   [StructLayout(LayoutKind.Sequential)] struct Edges { public int Left, Top, Right, Bottom; }
   [StructLayout(LayoutKind.Sequential)] struct XY { public int X, Y; }
+  [StructLayout(LayoutKind.Sequential)] struct Monitor { public int Size; public Edges Whole, Work; public uint Flags; }
   delegate bool EachWindow(IntPtr window, IntPtr extra);
 
   [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr extra);
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EachWindow each, IntPtr extra);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(XY at, uint otherwise);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref Monitor found);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Edges edges);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText(IntPtr window, StringBuilder text, int size);
@@ -47,10 +50,12 @@ static class Desktop {
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
 
+  const uint Nearest = 2;
   const int ExtendedStyle = -20, FrameBounds = 9, Cloaked = 14;
   const long ClicksFallThrough = 0x20;
   const uint WithRenderedContent = 2;
   const int IconSize = 64;
+  const uint Unknown = 0;
   const int PngAtMost = 9 * 1024 * 1024;
 
   static readonly Dictionary<uint, string> Programs = new Dictionary<uint, string>();
@@ -77,7 +82,8 @@ static class Desktop {
     int size = name.Capacity;
     file = handle != IntPtr.Zero && QueryFullProcessImageName(handle, 0, name, ref size) ? name.ToString() : "";
     if (handle != IntPtr.Zero) CloseHandle(handle);
-    return Programs[process] = file;
+    if (file.Length > 0) Programs[process] = file;
+    return file;
   }
 
   static List<IntPtr> ChildrenOf(IntPtr window) {
@@ -96,7 +102,7 @@ static class Desktop {
       GetWindowThreadProcessId(child, out inside);
       if (inside != process) return inside;
     }
-    return process;
+    return Unknown;
   }
 
   public static List<ScreenWindow> Windows(HashSet<IntPtr> skipped) {
@@ -120,11 +126,14 @@ static class Desktop {
     return found;
   }
 
-  public static IntPtr ChildAt(IntPtr window, string kind, Point at) {
-    foreach (IntPtr child in ChildrenOf(window)) {
-      if (IsWindowVisible(child) && ClassOf(child) == kind && BoundsOf(child).Contains(at)) return child;
-    }
-    return IntPtr.Zero;
+  public static List<IntPtr> ChildrenIn(IntPtr window, string kind, Rectangle area) {
+    return ChildrenOf(window).FindAll(child => IsWindowVisible(child) && ClassOf(child) == kind && BoundsOf(child).IntersectsWith(area));
+  }
+
+  public static Rectangle DisplayAt(Point at) {
+    Monitor found = new Monitor { Size = Marshal.SizeOf(typeof(Monitor)) };
+    if (!GetMonitorInfo(MonitorFromPoint(new XY { X = at.X, Y = at.Y }, Nearest), ref found)) throw new InvalidOperationException("GetMonitorInfo");
+    return From(found.Whole);
   }
 
   public static Program Describe(string file) {

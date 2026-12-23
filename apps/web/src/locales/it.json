@@ -4615,6 +4615,7 @@
   "ambient.point.miss": "Fai clic su qualcosa per chiedere",
   "ambient.point.refused": "Questo resta privato. Indica qualcos'altro.",
   "ambient.point.failed": "Non è stato possibile leggerlo. Riprova.",
+  "ambient.point.lost": "Non è stato possibile leggere quello che hai indicato",
   "ambient.point.area": "Area {width} × {height}",
   "ambient.point.ask": "Che cos'è?",
   "ambient.point.teach": "Indica qualcosa e fai clic per sceglierlo",

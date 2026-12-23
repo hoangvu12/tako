@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Web.Script.Serialization;
@@ -22,7 +23,7 @@ static class PointHelper {
   static uint app;
 
   static bool IsRefused(ScreenWindow window) {
-    return window.Process == app || Refused.Contains(Path.GetFileNameWithoutExtension(window.Program));
+    return window.Program.Length == 0 || window.Process == app || Refused.Contains(Path.GetFileNameWithoutExtension(window.Program));
   }
 
   static bool IsDesktop(ScreenWindow window) { return window.Class == "Progman" || window.Class == "WorkerW"; }
@@ -41,9 +42,11 @@ static class PointHelper {
     return answer;
   }
 
-  static void AddPicture(Dictionary<string, object> answer, Rectangle area, List<ScreenWindow> windows, List<Rectangle> covered) {
+  static void AddPicture(Dictionary<string, object> answer, Rectangle area, List<ScreenWindow> windows, Func<List<Rectangle>> passwords) {
     answer["box"] = Box(area);
+    List<Rectangle> covered = passwords();
     Picture picture = Desktop.Picture(area, windows, IsRefused, covered);
+    if (!covered.SequenceEqual(passwords())) throw new InvalidOperationException("A password field moved");
     answer["picture"] = Convert.ToBase64String(picture.Bytes);
     answer["pictureType"] = picture.Type;
   }
@@ -55,12 +58,12 @@ static class PointHelper {
     Budget budget = new Budget(isPicked ? TakeAtMostMs : LookAtMostMs);
     Thing thing = WebThings.Handles(window.Class) ? WebThings.At(window, at, isPicked, budget) : AppThings.At(window, at, isPicked, budget);
     if (thing.IsPassword) return Answer("refused", null);
-    if (IsDesktop(window) && (thing.IsWholeWindow || thing.Bounds.Contains(window.Frame))) return Answer("nothing", null);
-    if (thing.IsWholeWindow) return Answer("window", window);
-    Rectangle area = Rectangle.Intersect(thing.Bounds, window.Frame);
+    if (thing.IsWholeWindow || thing.Bounds.Contains(window.Frame)) return IsDesktop(window) ? Answer("nothing", null) : Answer("window", window);
+    Rectangle area = Rectangle.Intersect(Rectangle.Intersect(thing.Bounds, window.Frame), Desktop.DisplayAt(at));
     if (area.Width <= 0 || area.Height <= 0) return Answer("nothing", null);
     Dictionary<string, object> answer = Answer("thing", window);
     answer["box"] = Box(area);
+    answer["in"] = window.Handle.ToInt64().ToString();
     answer["kind"] = thing.Kind;
     answer["label"] = thing.Label;
     if (!isPicked) return answer;
@@ -71,7 +74,8 @@ static class PointHelper {
     answer["link"] = thing.Link;
     answer["text"] = thing.Text;
     answer["selection"] = thing.Selection;
-    AddPicture(answer, area, new List<ScreenWindow> { window }, thing.Passwords);
+    AddPicture(answer, area, new List<ScreenWindow> { window }, thing.PasswordsNow);
+    if (thing.BoundsNow() != thing.Bounds) throw new InvalidOperationException("It moved");
     return answer;
   }
 
@@ -82,15 +86,19 @@ static class PointHelper {
     if (window == null) return Answer("nothing", null);
     if (IsRefused(window)) return Answer("refused", null);
     Budget budget = new Budget(TakeAtMostMs);
-    List<Rectangle> covered = new List<Rectangle>();
-    foreach (ScreenWindow each in windows) {
-      if (!IsRefused(each) && !IsDesktop(each)) covered.AddRange(WebThings.Handles(each.Class) ? WebThings.PasswordsIn(each, Rectangle.Intersect(area, each.Frame), budget) : AppThings.PasswordsIn(each.Handle));
-      if (each.Frame.Contains(area)) break;
-    }
     Dictionary<string, object> answer = Answer("area", window);
     answer["window"] = window.Title;
-    AddPicture(answer, area, windows, covered);
+    AddPicture(answer, area, windows, () => PasswordsIn(windows, area, budget));
     return answer;
+  }
+
+  static List<Rectangle> PasswordsIn(List<ScreenWindow> windows, Rectangle area, Budget budget) {
+    List<Rectangle> passwords = new List<Rectangle>();
+    foreach (ScreenWindow each in windows) {
+      if (!IsRefused(each) && !IsDesktop(each)) passwords.AddRange(WebThings.Handles(each.Class) ? WebThings.PasswordsIn(each, Rectangle.Intersect(area, each.Frame), budget) : AppThings.PasswordsIn(each.Handle));
+      if (each.Frame.Contains(area)) break;
+    }
+    return passwords;
   }
 
   static Dictionary<string, object> Do(string[] line) {

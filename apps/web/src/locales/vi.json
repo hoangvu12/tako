@@ -3984,6 +3984,7 @@
   "ambient.point.miss": "Nhấp vào thứ bạn muốn hỏi",
   "ambient.point.refused": "Chỗ này là riêng tư. Hãy trỏ vào thứ khác.",
   "ambient.point.failed": "Không đọc được. Hãy thử lại.",
+  "ambient.point.lost": "Không đọc được thứ bạn đã chỉ vào",
   "ambient.point.area": "Vùng {width} × {height}",
   "ambient.point.ask": "Đây là gì?",
   "ambient.point.teach": "Trỏ vào một thứ, nhấp để chọn",

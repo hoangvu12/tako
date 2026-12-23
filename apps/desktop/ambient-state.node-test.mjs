@@ -91,6 +91,9 @@ test("a bot's chat keeps its newest messages, lines kept and each cut short, the
   assert.equal(parsed.streaming, "Looking at\nflights");
   assert.equal(parsed.hasMore, true);
   assert.deepEqual(parseSnapshot({ bots: [bot({ chat: "x" })] }).bots[0].chat, []);
+  // the one long chat a surface shows is kept whole, however far down the list its bot is
+  const last = parseSnapshot({ bots: [...Array.from({ length: 80 }, (_, index) => bot({ id: `b${index}`, threadId: `t${index}`, chat: chat.slice(0, 6) })), bot({ id: "shown", chat })] }).bots.at(-1);
+  assert.deepEqual([last.id, last.chat.length], ["shown", 118]);
   // forty bots with long chats: never more than 400 messages in one summary
   const many = parseSnapshot({ bots: Array.from({ length: 10 }, (_, index) => bot({ id: `b${index}`, threadId: `t${index}`, chat })) }).bots;
   assert.equal(many.reduce((sum, entry) => sum + entry.chat.length, 0), 400);

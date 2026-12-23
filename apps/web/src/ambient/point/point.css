@@ -72,7 +72,7 @@
 .point-list { position: relative; flex: 0 1 auto; min-height: 0; padding: 76px 18.6px 17px; display: flex; flex-direction: column; gap: 12px; overflow: hidden auto; scrollbar-width: none; user-select: text; }
 .point-list > * { flex: none; }
 .point-row { display: flex; align-items: center; gap: 8px; max-width: min(80%, 560px); align-self: flex-start; }
-.point-row[data-from="you"] { align-self: flex-end; justify-content: flex-end; max-width: 92%; }
+.point-row[data-from="you"] { align-self: flex-end; justify-content: flex-end; }
 .point-icons { display: flex; flex: none; }
 .point-icons img { width: 24px; height: 24px; }
 .point-icons img + img { margin-left: -8px; }
@@ -100,6 +100,7 @@
   background-clip: text; animation: point-shimmer 1400ms linear infinite;
 }
 @keyframes point-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.point-lost { align-self: flex-end; margin: -6px 4px 0 0; font-size: 13px; line-height: 18px; color: var(--amb-ink-3); }
 .point-failure { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; line-height: 18px; color: var(--amb-bad); }
 .point-ask { padding: 10px 14px; border-radius: 19px; background: var(--bubble-bot); }
 .point-ask p { margin: 0 0 8px; }

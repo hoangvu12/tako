@@ -4741,6 +4741,7 @@
   "ambient.point.miss": "Kliknij coś, aby o to zapytać",
   "ambient.point.refused": "To pozostaje prywatne. Wskaż coś innego.",
   "ambient.point.failed": "Nie udało się tego odczytać. Spróbuj ponownie.",
+  "ambient.point.lost": "Nie udało się odczytać tego, co wskazano",
   "ambient.point.area": "Obszar {width} × {height}",
   "ambient.point.ask": "Co to jest?",
   "ambient.point.teach": "Wskaż coś i kliknij, aby wybrać",

@@ -5754,6 +5754,7 @@
   "ambient.point.miss": "点击想问的内容",
   "ambient.point.refused": "这里是私密内容，请指向别处。",
   "ambient.point.failed": "无法读取，请重试。",
+  "ambient.point.lost": "无法读取你指向的内容",
   "ambient.point.area": "区域 {width} × {height}",
   "ambient.point.ask": "这是什么？",
   "ambient.point.teach": "指向某处，点击即可选中",

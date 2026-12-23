@@ -51,6 +51,8 @@ export interface AmbientBot {
   chat?: AmbientMessage[];
   /** The reply it is writing right now, as far as it has got. */
   streaming?: string;
+  /** The person's sidebar lists it. */
+  inSidebar?: boolean;
   /** Older messages wait to be loaded for it. */
   hasMore?: boolean;
 }
@@ -70,6 +72,8 @@ export interface AmbientMessage {
   at: number;
   /** Its Markdown, for a surface that asked for it. */
   written?: string;
+  /** Which send of this app it came from, told with `written`. */
+  sendId?: string;
 }
 
 export interface AmbientSnapshot {
@@ -94,6 +98,7 @@ export interface PointAct {
   kind: "point";
   botId: string;
   threadId: string;
+  sendId: string;
   text: string;
   picks: Array<{ record: Omit<ScreenPick, "picture" | "number">; picture: { type: "image/png" | "image/jpeg"; bytes: Uint8Array<ArrayBuffer> } }>;
 }

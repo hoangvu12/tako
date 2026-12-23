@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CircleAlert } from "../../icons";
 import { PENDING_MS } from "../MiniChat";
 import { isBusy } from "../mood";
 import { Reveal, rowLine, trayFor } from "../rows";
-import type { AmbientLabels } from "../say";
+import { say, type AmbientLabels } from "../say";
 import { BotMark } from "../shared";
 import type { AmbientAct, AmbientBot } from "../types";
 import { Answer } from "./Answer";
@@ -25,15 +25,15 @@ export interface TalkListProps {
 type Turn = "sent" | "running" | "over";
 
 function useTurn(sentId: string | undefined, busy: boolean): Turn {
-  const [turn, setTurn] = useState<Turn>("over");
+  const [seen, setSeen] = useState<{ sentId: string | undefined; turn: Turn }>({ sentId: undefined, turn: "over" });
   useEffect(() => {
     if (!sentId) return;
-    setTurn("sent");
-    const timer = setTimeout(() => setTurn((was) => (was === "sent" ? "over" : was)), PENDING_MS);
+    setSeen({ sentId, turn: "sent" });
+    const timer = setTimeout(() => setSeen((was) => (was.turn === "sent" ? { sentId, turn: "over" } : was)), PENDING_MS);
     return () => clearTimeout(timer);
   }, [sentId]);
-  useEffect(() => setTurn((was) => (busy ? "running" : was === "running" ? "over" : was)), [busy]);
-  return turn;
+  useEffect(() => setSeen((was) => (busy ? { ...was, turn: "running" } : was.turn === "running" ? { ...was, turn: "over" } : was)), [busy]);
+  return seen.sentId === sentId ? seen.turn : "sent";
 }
 
 const HEADER = 76;
@@ -46,7 +46,7 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
   const busy = isBusy(bot.status), last = rows.at(-1), sentId = talk.sent.at(-1)?.id;
   const turn = useTurn(sentId, busy);
   const isAsking = bot.status === "needs-you" && !wasJustAnswered;
-  const isWorking = busy || (turn === "sent" && last?.from === "you" && !isAsking);
+  const isWorking = busy || (turn === "sent" && last?.from === "you" && last.isSent && !isAsking);
   const failure = turn === "over" && bot.status === "error" ? rowLine(bot, labels).text : "";
   const tray = isAsking ? trayFor(bot, labels, field, setField, onAct, onOpen, () => {}) : null;
 
@@ -56,8 +56,8 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
     node.scrollTop = newest?.dataset.from === "bot" ? newest.offsetTop - HEADER : node.scrollHeight;
   }, [last?.id]);
   useLayoutEffect(() => {
-    if (isWorking || isAsking || failure) list.current!.scrollTop = list.current!.scrollHeight;
-  }, [isWorking, isAsking, failure]);
+    if (isWorking || isAsking || failure || last?.isShort) list.current!.scrollTop = list.current!.scrollHeight;
+  }, [isWorking, isAsking, failure, last?.isShort]);
   useLayoutEffect(() => {
     const seats = takeFlightStart();
     if (!sentId || !seats || reduced) return;
@@ -69,10 +69,13 @@ export function TalkList({ bot, labels, talk, takeFlightStart, wasJustAnswered, 
   return (
     <div ref={list} className="point-list" role="log" aria-label={bot.name} aria-busy={isWorking || undefined}>
       {rows.map((row) => (
-        <div key={row.id} className="point-row" data-from={row.from} data-newest={row === last ? "" : undefined}>
-          {row.icons.length > 0 && <span className="point-icons">{row.icons.map((icon, index) => <img key={index} src={`data:image/png;base64,${icon}`} alt="" />)}</span>}
-          <div className="point-bubble" dir="auto">{row.from === "bot" ? <Answer text={row.text} onLink={onLink} /> : row.text}</div>
-        </div>
+        <Fragment key={row.id}>
+          <div className="point-row" data-from={row.from} data-newest={row === last ? "" : undefined}>
+            {row.icons.length > 0 && <span className="point-icons">{row.icons.map((icon, index) => <img key={index} src={`data:image/png;base64,${icon}`} alt="" />)}</span>}
+            <div className="point-bubble" dir="auto">{row.from === "bot" ? <Answer text={row.text} onLink={onLink} /> : row.text}</div>
+          </div>
+          {row.isShort && <p className="point-lost">{say(labels, "pointLost")}</p>}
+        </Fragment>
       ))}
       {failure && <p className="point-failure"><CircleAlert size={13} strokeWidth={2} aria-hidden />{failure}</p>}
       {isWorking && (

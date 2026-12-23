@@ -4637,6 +4637,7 @@
   "ambient.point.miss": "Clique em algo para perguntar",
   "ambient.point.refused": "Isto é privado. Aponte para outra coisa.",
   "ambient.point.failed": "Não foi possível ler. Tente de novo.",
+  "ambient.point.lost": "Não foi possível ler o que você apontou",
   "ambient.point.area": "Área {width} × {height}",
   "ambient.point.ask": "O que é isto?",
   "ambient.point.teach": "Aponte para algo e clique para escolher",

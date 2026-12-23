@@ -78,12 +78,19 @@ function say(words) {
   nameLeaves = setTimeout(hush, NAME_MS + NAME_STAYS_MS);
 }
 
+function clearName() {
+  clearTimeout(nameLeaves);
+  nameMotion?.cancel();
+  nameTag.textContent = "";
+  nameTag.hidden = true;
+}
+
 function hush() {
   clearTimeout(nameLeaves);
   if (!nameTag.textContent) return;
   nameMotion?.cancel();
   nameMotion = nameTag.animate(calm.matches ? [{}, { opacity: 0 }] : [{}, { opacity: 0, scale: .97, filter: "blur(3px)" }], { duration: NAME_MS, easing: HURRY });
-  nameMotion.onfinish = () => { nameTag.textContent = ""; nameTag.hidden = true; };
+  nameMotion.onfinish = clearName;
 }
 
 function boxOf(from, to) {
@@ -104,9 +111,9 @@ on("state", (next) => {
     pointer = null;
     saidBefore = false;
     endPress();
-    nameTag.textContent = "";
-    nameTag.hidden = true;
+    clearName();
   }
+  if (state.isNameOver) clearName();
   document.documentElement.style.setProperty("--bright", state.color);
   document.documentElement.toggleAttribute("data-dark", state.isDark);
   document.body.style.cursor = arrow(state.color, state.isAdding);
@@ -123,7 +130,7 @@ on("say", say);
 on("hush", hush);
 
 addEventListener("mousemove", (event) => {
-  if (!state) return;
+  if (!state || (event.clientX === pointer?.x && event.clientY === pointer.y)) return;
   const cameIn = !pointer;
   pointer = { x: event.clientX, y: event.clientY };
   if (cameIn) nameTag.hidden = !nameTag.textContent;

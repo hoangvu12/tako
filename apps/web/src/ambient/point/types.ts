@@ -15,6 +15,20 @@ export interface PointPlaceDip {
   chat: { x: number; height: number; up: boolean };
 }
 
+export interface PointMessage {
+  id: string;
+  botId: string;
+  threadId: string;
+  text: string;
+}
+
+export interface PointSent {
+  picks: PointPick[];
+  /** Something that was picked could not be read, or was no longer what was outlined. */
+  isShort: boolean;
+  isSent: boolean;
+}
+
 export interface PointState {
   /** Counts the times the bar was opened; 0 while it is away. */
   opening: number;
@@ -37,8 +51,8 @@ export interface PointBarBridge {
   bot(botId: string): void;
   held(keys: { adds: boolean; away: boolean }): void;
   pointAgain(): void;
-  /** Resolves to what was picked, once every pick is read. */
-  send(text: string): Promise<PointPick[]>;
+  /** Resolves once every pick is read. */
+  send(message: PointMessage): Promise<PointSent>;
   act(act: AmbientAct): void;
   openLink(url: string): void;
   openChat(): void;

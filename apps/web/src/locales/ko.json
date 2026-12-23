@@ -5131,6 +5131,7 @@
   "ambient.point.miss": "물어볼 것을 클릭하세요",
   "ambient.point.refused": "이것은 비공개예요. 다른 것을 가리키세요.",
   "ambient.point.failed": "읽지 못했어요. 다시 시도하세요.",
+  "ambient.point.lost": "가리킨 것을 읽지 못했어요",
   "ambient.point.area": "영역 {width} × {height}",
   "ambient.point.ask": "이게 뭐예요?",
   "ambient.point.teach": "가리키고 클릭하면 선택돼요",

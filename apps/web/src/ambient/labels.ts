@@ -48,6 +48,7 @@ export const AMBIENT_LABELS = {
   pointMiss: "ambient.point.miss",
   pointRefused: "ambient.point.refused",
   pointFailed: "ambient.point.failed",
+  pointLost: "ambient.point.lost",
   pointArea: "ambient.point.area",
   pointAsk: "ambient.point.ask",
   pointMessage: "composer.placeholder.bot",

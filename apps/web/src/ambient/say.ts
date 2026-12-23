@@ -4,7 +4,7 @@ export type AmbientLabel =
   | "allow" | "deny" | "newBot" | "quiet" | "quietHint" | "empty" | "emptyHint" | "island" | "dock" | "reorder" | "stop" | "more"
   | "answer" | "openShort" | "sent" | "dismiss" | "recent" | "waiting"
   | "wakeQuestion" | "wakeApproval" | "wakeSignIn" | "wakeReview" | "wakeNeedsYou" | "wakeFailed" | "wakeLongDone" | "wakeScheduled"
-  | "pointHint" | "pointBox" | "pointMiss" | "pointRefused" | "pointFailed" | "pointArea" | "pointAsk" | "pointMessage" | "pointTeach" | "pointMore"
+  | "pointHint" | "pointBox" | "pointMiss" | "pointRefused" | "pointFailed" | "pointLost" | "pointArea" | "pointAsk" | "pointMessage" | "pointTeach" | "pointMore"
   | "pointTab" | "pointSwitch" | "pointAgain" | "pointClose";
 export type AmbientLabels = Partial<Record<AmbientLabel, string>>;
 

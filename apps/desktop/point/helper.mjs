@@ -6,7 +6,7 @@ const START_WITHIN_MS = 20_000;
 const FAILED = Object.freeze({ found: "failed" });
 
 export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS, log = () => {} }) {
-  let running = null, isOpen = false, overlays = [], lastId = 0, queue = Promise.resolve();
+  let running = null, isOpen = false, overlays = [], lastId = 0, round = 0, queue = Promise.resolve();
 
   function start() {
     const child = spawn(command, args, { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
@@ -31,20 +31,30 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
     child.on("exit", (code) => gone(code ? `exit ${code}` : ""));
     child.stdin.on("error", () => {});
     readline.createInterface({ input: child.stdout }).on("line", (line) => {
-      const answer = JSON.parse(line);
+      let answer;
+      try { answer = JSON.parse(line); } catch {
+        child.kill();
+        return gone("broken answer");
+      }
       if (answer.ready) settle(true);
       else if (answer.id === lastId) helper.answered?.(answer);
     });
-    tellOverlays(helper);
     return helper;
   }
 
   const tellOverlays = ({ child }) => child.stdin.write(`overlays ${overlays.join(",")}\n`);
+  function startForOpening() {
+    running = start();
+    tellOverlays(running);
+    return running;
+  }
 
   function ask(verb, numbers) {
+    const during = round;
     const answer = queue.then(async () => {
-      const helper = (running ??= start());
-      if (!await helper.started) return FAILED;
+      if (during !== round) return FAILED;
+      const helper = running ?? startForOpening();
+      if (!await helper.started || during !== round) return FAILED;
       return new Promise((resolve) => {
         const tooLong = setTimeout(() => {
           helper.child.kill();
@@ -65,10 +75,14 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
   }
 
   return {
+    async startOnce() {
+      const { child, started } = start();
+      if (await started) child.stdin.end();
+    },
     open(overlayHandles) {
       isOpen = true;
       overlays = overlayHandles;
-      if (running) tellOverlays(running); else running = start();
+      if (running) tellOverlays(running); else startForOpening();
     },
     look: (physicalPoint) => ask("look", [physicalPoint.x, physicalPoint.y]),
     take: (physicalPoint) => ask("take", [physicalPoint.x, physicalPoint.y]),
@@ -80,6 +94,16 @@ export function createHelper({ command, args, answerWithinMs = ANSWER_WITHIN_MS,
         running?.child.stdin.end();
         running = null;
       });
+    },
+    closeNow() {
+      isOpen = false;
+      round += 1;
+      const helper = running;
+      running = null;
+      if (helper?.answered) {
+        helper.child.kill();
+        helper.answered(FAILED);
+      } else helper?.child.stdin.end();
     },
   };
 }

@@ -1,6 +1,6 @@
 import type { AppState, useStore } from "@/state/store";
 import { composeMessage, imageAttachmentFromFile, type ImageAttachment } from "@/lib/composer-attachments";
-import type { ScreenPick } from "../../../../packages/shared/screen-pick";
+import { withoutSecrets, type ScreenPick } from "../../../../packages/shared/screen-pick";
 import type { PointAct } from "./types";
 
 type Dispatch = ReturnType<typeof useStore>["dispatch"];
@@ -9,12 +9,12 @@ let sending: Promise<void> = Promise.resolve();
 
 export function sendPointed(act: PointAct, state: AppState, dispatch: Dispatch): void {
   const bot = state.bots.find((entry) => entry.id === act.botId);
-  if (!bot) return;
+  if (bot?.threadId !== act.threadId) return;
   sending = sending.then(async () => {
     const images = await Promise.all(act.picks.map(({ picture }, index) => uploadedOrNull(picture, index, act.threadId)));
-    const pointed = act.picks.map(({ record }, index): ScreenPick => ({ ...record, picture: images[index]?.name ?? "" }));
+    const pointed = act.picks.map(({ record }, index): ScreenPick => ({ ...withoutSecrets(record), picture: images[index]?.name ?? "" }));
     const text = composeMessage(act.text, images.filter((image) => image !== null));
-    dispatch({ type: "send", botId: bot.id, threadId: act.threadId, text, ...(pointed.length ? { pointed } : {}) });
+    dispatch({ type: "send", botId: bot.id, threadId: act.threadId, text, sendId: act.sendId, ...(pointed.length ? { pointed } : {}) });
   });
 }
 

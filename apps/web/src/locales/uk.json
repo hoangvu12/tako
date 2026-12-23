@@ -2773,6 +2773,7 @@
   "ambient.point.miss": "Натисніть на щось, щоб запитати",
   "ambient.point.refused": "Це приватне. Наведіть на щось інше.",
   "ambient.point.failed": "Не вдалося прочитати. Спробуйте ще раз.",
+  "ambient.point.lost": "Не вдалося прочитати те, на що ви вказали",
   "ambient.point.area": "Область {width} × {height}",
   "ambient.point.ask": "Що це?",
   "ambient.point.teach": "Наведіть і натисніть, щоб вибрати",

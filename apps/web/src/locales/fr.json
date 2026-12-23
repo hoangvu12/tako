@@ -2507,6 +2507,7 @@
   "ambient.point.miss": "Cliquez sur quelque chose pour poser une question",
   "ambient.point.refused": "Ceci reste privé. Montrez autre chose.",
   "ambient.point.failed": "Lecture impossible. Réessayez.",
+  "ambient.point.lost": "Impossible de lire ce que vous avez montré",
   "ambient.point.area": "Zone {width} × {height}",
   "ambient.point.ask": "Qu'est-ce que c'est ?",
   "ambient.point.teach": "Montrez quelque chose et cliquez pour le choisir",

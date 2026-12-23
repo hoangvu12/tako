@@ -4,8 +4,10 @@ import { createHelper } from "./helper.mjs";
 import { createPicking } from "./picking.mjs";
 
 const PROGRAM = fileURLToPath(new URL("../fixtures/point-helper.mjs", import.meta.url));
-const BUTTON = { x: 120, y: 110 }, PRIVATE = { x: 220, y: 110 }, PAINTED = { x: 320, y: 110 }, SILENT = { x: 420, y: 110 }, EMPTY = { x: 20, y: 110 };
-let helper, picking, missed, handed, told;
+const AREA = { x: 10, y: 20, width: 300, height: 90 };
+const BUTTON = { x: 120, y: 110 }, PRIVATE = { x: 220, y: 110 }, PAINTED = { x: 320, y: 110 }, CHANGING = { x: 420, y: 110 }, BROKEN = { x: 520, y: 110 }, SLOW = { x: 620, y: 110 }, SILENT = { x: 720, y: 110 }, EMPTY = { x: 20, y: 110 };
+let helper, picking, missed, told;
+const labels = (picks) => picks.map(({ label }) => label);
 const seen = (read) => vi.waitFor(() => { const value = read(); expect(value).toBeTruthy(); return value; }, 5_000);
 
 const pickingWith = (asked) => createPicking({
@@ -16,7 +18,6 @@ const pickingWith = (asked) => createPicking({
 beforeEach(() => {
   missed = [];
   told = [];
-  handed = null;
   helper = createHelper({ command: process.execPath, args: [PROGRAM], answerWithinMs: 1_000 });
   helper.open(["1"]);
   picking = pickingWith(helper);
@@ -27,7 +28,8 @@ it("outlines what the pointer rests on, and hands over what was picked without t
   picking.pointerAt(BUTTON);
   expect(await seen(() => picking.hover())).toMatchObject({ found: "thing", label: "Order", icon: "aWNvbg==" });
   picking.click(BUTTON, false);
-  handed = await picking.takeAllRead();
+  const { picks: handed, isShort } = await picking.handOver();
+  expect(isShort).toBe(false);
   expect(handed.map(({ record }) => record)).toEqual([{
     source: "screen", app: "Edge", window: "", page: "", url: "https://example.com/menu", kind: "button", label: "Order", value: "", link: "", text: "", selection: "",
   }]);
@@ -38,7 +40,7 @@ it("outlines what the pointer rests on, and hands over what was picked without t
 
 it("hands over what was clicked before anything was known about it", async () => {
   picking.click(BUTTON, false);
-  expect((await picking.takeAllRead()).map(({ record }) => record.label)).toEqual(["Order"]);
+  expect(labels((await picking.handOver()).picks)).toEqual(["Order"]);
 });
 
 it("waits for a helper that takes longer to start than it may take to answer", async () => {
@@ -46,23 +48,23 @@ it("waits for a helper that takes longer to start than it may take to answer", a
   helper = createHelper({ command: process.execPath, args: [PROGRAM, "700"], answerWithinMs: 400 });
   picking = pickingWith(helper);
   picking.click(BUTTON, false);
-  expect((await picking.takeAllRead()).map(({ record }) => record.label)).toEqual(["Order"]);
+  expect(labels((await picking.handOver()).picks)).toEqual(["Order"]);
 });
 
 it("adds things with the key down, takes a picked one away again, and a plain click starts over", async () => {
   picking.pointerAt(BUTTON);
   await seen(() => picking.hover());
   picking.click(BUTTON, true);
-  picking.area({ x: 10, y: 20, width: 300, height: 90 }, true);
-  expect(picking.picks().map(({ label }) => label)).toEqual(["Order", "Area 300 × 90"]);
+  picking.area(AREA, true);
+  expect(labels(picking.picks())).toEqual(["Order", "Area 300 × 90"]);
   picking.click(BUTTON, true);
-  expect(picking.picks().map(({ label }) => label)).toEqual(["Area 300 × 90"]);
+  expect(labels(picking.picks())).toEqual(["Area 300 × 90"]);
   picking.click(BUTTON, false);
-  expect(picking.picks().map(({ label }) => label)).toEqual(["Order"]);
+  expect(labels(picking.picks())).toEqual(["Order"]);
 });
 
 it("tells of a dragged box at once, and again when its program is known", async () => {
-  picking.area({ x: 10, y: 20, width: 300, height: 90 }, false);
+  picking.area(AREA, false);
   expect(told).toEqual([[""]]);
   await seen(() => told.length === 2);
   expect(told[1]).toEqual(["Edge"]);
@@ -75,10 +77,58 @@ it("takes back a pick that turns out to be private, and says why a click picked 
   expect(picking.picks()).toHaveLength(1);
   await seen(() => missed.length === 1);
   expect(picking.picks()).toEqual([]);
-  for (const [at, why] of [[EMPTY, "nothing"], [PAINTED, "window"], [SILENT, "failed"]]) {
+  for (const [at, why] of [[EMPTY, "nothing"], [PAINTED, "window"], [SILENT, "failed"], [BROKEN, "failed"]]) {
+    missed = [];
     picking.click(at, false);
-    await seen(() => missed.at(-1) === why);
+    await seen(() => missed[0] === why);
   }
   picking.click(BUTTON, false);
   await seen(() => picking.picks().length === 1);
+});
+
+it("hands over a thing only while it is what was outlined, and says that one is missing", async () => {
+  picking.pointerAt(CHANGING);
+  await seen(() => picking.hover());
+  picking.click(CHANGING, false);
+  picking.area(AREA, true);
+  const { picks, isShort } = await picking.handOver();
+  expect(labels(picks)).toEqual(["Area 300 × 90"]);
+  expect(isShort).toBe(true);
+});
+
+it("outlines what a picked thing turned into before it is handed over", async () => {
+  picking.pointerAt(CHANGING);
+  await seen(() => picking.hover());
+  picking.click(CHANGING, false);
+  expect(labels(picking.picks())).toEqual(["Reply"]);
+  await seen(() => picking.picks()[0].label === "Delete");
+  expect(labels((await picking.handOver()).picks)).toEqual(["Delete"]);
+});
+
+it("keeps the order of the clicks, whichever is known first, and a plain pick replaces all before it", async () => {
+  picking.click(SLOW, false);
+  picking.area(AREA, false);
+  expect(labels((await picking.handOver()).picks)).toEqual(["Area 300 × 90"]);
+
+  picking.click(SLOW, false);
+  picking.area(AREA, false);
+  picking.click(BUTTON, true);
+  await seen(() => picking.picks().length === 2);
+  expect(labels(picking.picks())).toEqual(["Area 300 × 90", "Order"]);
+
+  picking.click(SLOW, false);
+  picking.area(AREA, true);
+  expect(labels(picking.picks())).toEqual(["Area 300 × 90", "Order", "Area 300 × 90"]);
+  await seen(() => picking.picks().length === 2);
+  expect(labels(picking.picks())).toEqual(["Slow", "Area 300 × 90"]);
+});
+
+it("outlines nothing after a dragged box until the pointer moves", async () => {
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
+  picking.area(AREA, false);
+  await seen(() => told.length === 2);
+  expect(picking.hover()).toBeNull();
+  picking.pointerAt(BUTTON);
+  await seen(() => picking.hover());
 });

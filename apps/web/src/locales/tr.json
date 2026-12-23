@@ -3984,6 +3984,7 @@
   "ambient.point.miss": "Sormak için bir şeye tıkla",
   "ambient.point.refused": "Bu gizli kalır. Başka bir şeyi göster.",
   "ambient.point.failed": "Bu okunamadı. Yeniden dene.",
+  "ambient.point.lost": "Gösterdiğin şey okunamadı",
   "ambient.point.area": "Alan {width} × {height}",
   "ambient.point.ask": "Bu ne?",
   "ambient.point.teach": "Bir şeyi göster, seçmek için tıkla",

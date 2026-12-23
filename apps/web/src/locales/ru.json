@@ -4748,6 +4748,7 @@
   "ambient.point.miss": "Нажмите на что-нибудь, чтобы спросить",
   "ambient.point.refused": "Это личное. Наведите на что-то другое.",
   "ambient.point.failed": "Не удалось прочитать. Попробуйте ещё раз.",
+  "ambient.point.lost": "Не удалось прочитать то, на что вы указали",
   "ambient.point.area": "Область {width} × {height}",
   "ambient.point.ask": "Что это?",
   "ambient.point.teach": "Наведите и нажмите, чтобы выбрать",

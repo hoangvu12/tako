@@ -17,7 +17,7 @@ import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientStep, AmbientViewing, AmbientWait } from "./types";
 import { liveReply, shownReplyText } from "@/state/live-reply";
-import { chiefFor, myDefaultBot } from "@/lib/default-bot";
+import { chiefFor, hiddenFromSidebar, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
@@ -91,7 +91,7 @@ export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars
     // a long stretch keeps its lines, each read plain; a preview is one line
     const text = (chars > CHAT_CHARS ? raw.split(/\n+/).map(plainPreviewText).filter(Boolean).join("\n") : plainPreviewText(raw)).slice(0, chars);
     if (!text || (message.role !== "user" && isClientCancellation(message.text ?? ""))) continue;
-    said.unshift({ id: message.id, from: message.role === "user" ? "you" : "bot", text, at: message.at, ...(written ? { written: raw.slice(0, WRITTEN_CHARS) } : {}) });
+    said.unshift({ id: message.id, from: message.role === "user" ? "you" : "bot", text, at: message.at, ...(written ? { written: raw.slice(0, WRITTEN_CHARS), ...(message.sendId && { sendId: message.sendId }) } : {}) });
   }
   return said;
 }
@@ -180,14 +180,15 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
 }
 
 /** Every bot the sidebar lists, as the surfaces show them. */
-export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, viewer?: string | null): AmbientSnapshot {
+export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, viewer?: string | null, welcoming?: string | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);
-  const own = myDefaultBot(shown, viewer);
-  const main = chiefFor(shown, own) ?? own ?? shown[0];
+  const listed = shown.filter((bot) => !hiddenFromSidebar(bot, viewer) && bot.id !== welcoming);
+  const own = myDefaultBot(listed, viewer);
+  const main = chiefFor(listed, own) ?? own ?? listed[0];
   return {
     bots: shown.map((bot) => {
-      const ambient = ambientBot(bot, instances, turnLive, viewedOf(bot.id), viewing?.written);
+      const ambient = { ...ambientBot(bot, instances, turnLive, viewedOf(bot.id), viewing?.written), ...(listed.includes(bot) && { inSidebar: true }) };
       return watch ? watching(watchKey(Boolean(bot.busy), bot.turnStartedAt, ambient), ambient, watch, viewing?.botId === bot.id) : ambient;
     }),
     labels: ambientLabels(),

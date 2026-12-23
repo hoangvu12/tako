@@ -2506,6 +2506,7 @@
   "ambient.point.miss": "पूछने के लिए किसी चीज़ पर क्लिक करें",
   "ambient.point.refused": "यह निजी है। किसी और चीज़ की ओर इशारा करें।",
   "ambient.point.failed": "इसे पढ़ा नहीं जा सका। फिर कोशिश करें।",
+  "ambient.point.lost": "आपने जिस पर इशारा किया, उसे पढ़ा नहीं जा सका",
   "ambient.point.area": "क्षेत्र {width} × {height}",
   "ambient.point.ask": "यह क्या है?",
   "ambient.point.teach": "इशारा करें और चुनने के लिए क्लिक करें",

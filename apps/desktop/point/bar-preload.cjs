@@ -16,7 +16,7 @@ contextBridge.exposeInMainWorld("point", {
   bot: (botId) => ipcRenderer.send("point:bot", String(botId)),
   held: (keys) => ipcRenderer.send("point:held", { adds: keys?.adds === true, away: keys?.away === true }),
   pointAgain: () => ipcRenderer.send("point:again"),
-  send: (text) => ipcRenderer.invoke("point:send", String(text)),
+  send: ({ id, botId, threadId, text }) => ipcRenderer.invoke("point:send", { id: String(id), botId: String(botId), threadId: String(threadId), text: String(text) }),
   act: (act) => ipcRenderer.send("point:act", act),
   openLink: (url) => ipcRenderer.send("point:open-link", String(url)),
   openChat: () => ipcRenderer.send("point:open-chat"),
