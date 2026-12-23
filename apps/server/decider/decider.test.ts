@@ -526,7 +526,7 @@ describe("settings rules with two providers", () => {
   it("switching on needs some key, and the error names every kind", () => {
     expect(deciderSavePatch({ provider: "openrouter", enabled: true }, { enabled: false, key: KEY })).toEqual({ ok: true, patch: { provider: "openrouter", enabled: true } });
     expect(deciderSavePatch({ enabled: true }, { provider: "openrouter", openrouterKey: "sk-or" })).toEqual({ ok: true, patch: { enabled: true } });
-    expect(deciderSavePatch({ enabled: true }, {})).toEqual({ ok: false, error: "Save a Vercel AI Gateway, OpenRouter, Jev or Cloudflare Workers AI key before turning on fast decisions." });
+    expect(deciderSavePatch({ enabled: true }, {})).toEqual({ ok: false, error: "Save a Jev, OpenRouter or Vercel AI Gateway key before turning on fast decisions." });
     expect(deciderSavePatch({ enabled: true }, { workersAiToken: "cf-token" })).toMatchObject({ ok: false });
     expect(deciderSavePatch({ provider: "openrouter", enabled: true }, {}, { shared: true })).toMatchObject({ ok: true });
   });
