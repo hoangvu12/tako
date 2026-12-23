@@ -364,3 +364,29 @@ describe("PATCH /api/bots/:id from a local caller with no session while another 
     expect(store.bot(bot.id)?.alwaysAllow).toEqual(["Bash"]);
   });
 });
+
+describe("PATCH /api/bots/:id how a bot sends", () => {
+  const person = { auth: { kind: "session", via: "bearer", scopes: ["admin", "client"], session: { id: "s", label: "Phone", scopes: ["admin", "client"] } } as unknown as RequestAuth };
+
+  it("takes the sending rule and the email switch from the person only, never from a program on the server", async () => {
+    const { store, bot, patch } = fixture();
+    for (const body of [{ emailReview: false }, { outbound: { policy: "allow", dailyCap: 1000 } }]) {
+      expect((await patch(bot.id, body)).status).toBe(403);
+      expect(store.bot(bot.id)).not.toHaveProperty(Object.keys(body)[0]!);
+      expect((await patch(bot.id, body, person)).status).toBe(200);
+    }
+    expect(store.bot(bot.id)).toMatchObject({ emailReview: false, outbound: { policy: "allow", dailyCap: 1000 } });
+    expect((await patch(bot.id, { emailReview: "no" }, person)).status).toBe(400);
+  });
+
+  it("a new daily number never turns the email review on or off by itself", async () => {
+    const { store, bot, patch } = fixture();
+    await patch(bot.id, { outbound: { policy: "allow", dailyCap: 40 } }, person);
+    expect(store.bot(bot.id)?.emailReview, "it was on, with no rule set").toBe(true);
+
+    const allowed = fixture();
+    allowed.store.patchBot(allowed.bot.id, { outbound: { policy: "allow", dailyCap: 25 } });
+    await allowed.patch(allowed.bot.id, { outbound: { policy: "ask", dailyCap: 25 } }, person);
+    expect(allowed.store.bot(allowed.bot.id)?.emailReview, "an explicit allowance had it off").toBe(false);
+  });
+});

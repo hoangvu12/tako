@@ -5,7 +5,7 @@ import { draftReviewOf, type EmailReview } from "../../packages/shared/email-rev
 /** One MCP request through the relay, answered as Composio answers it: JSON or an event stream. */
 export type RelayCall = (payload: Record<string, unknown>) => Promise<{ bytes: Uint8Array; contentType: string }>;
 
-function rpcResult(text: string): unknown {
+export function rpcResult(text: string): unknown {
   const lines = text.includes("data:") ? text.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trim()) : [text];
   for (const line of lines.reverse()) {
     try {
@@ -17,13 +17,13 @@ function rpcResult(text: string): unknown {
 }
 
 /** Each text part of a tool result, read as JSON where it is JSON. */
-function contentValues(result: unknown): unknown[] {
+export function contentValues(result: unknown, unwrap = (text: string) => text): unknown[] {
   const content = result && typeof result === "object" ? (result as { content?: unknown }).content : undefined;
   if (!Array.isArray(content)) return [result];
   return content.flatMap((part) => {
     const text = part && typeof part === "object" ? (part as { text?: unknown }).text : undefined;
     if (typeof text !== "string") return [];
-    try { return [JSON.parse(text)]; } catch { return [text]; }
+    try { return [JSON.parse(unwrap(text))]; } catch { return [text]; }
   });
 }
 

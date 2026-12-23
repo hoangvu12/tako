@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { Check, CreditCard, ExternalLink, Image as ImageIcon, MapPin, Store, X } from "../icons";
+import { Check, Clock, CreditCard, ExternalLink, Image as ImageIcon, MapPin, Store, TriangleAlert, X } from "../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { openExternalLink } from "@/lib/app-links";
@@ -8,6 +8,7 @@ import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../packages/shared/purchase";
 import type { ProductsCard } from "../../../../packages/shared/products";
+import { formatAppBytes } from "./app/AppChrome";
 
 const FIELD = "w-full min-w-0 rounded-[10px] bg-(--card-fill) px-2.5 py-1.5 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
@@ -38,9 +39,10 @@ export const draftOf = (email: EmailReview): EmailDraft => ({ to: email.to.join(
 /** The edits a draft makes, or null when an address does not read as one or the text is empty. */
 export function draftEdits(email: EmailReview, draft: EmailDraft): EmailEdits | null {
   const to = draft.to.split(/[,;]/u).map((part) => part.trim()).filter(Boolean);
-  if (!draft.body.trim() || (!email.reply && (!to.length || !to.every((address) => ADDRESS.test(address))))) return null;
+  const noTo = email.reply || (!to.length && !email.to.length);
+  if (!draft.body.trim() || (!noTo && (!to.length || !to.every((address) => ADDRESS.test(address))))) return null;
   return {
-    ...(email.reply ? {} : { to }),
+    ...(noTo ? {} : { to }),
     ...(email.reply ? {} : { subject: draft.subject }),
     body: draft.body,
   };
@@ -63,22 +65,27 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function EmailReviewView({ email, requestId, editable }: { email: EmailReview; requestId?: string; editable?: boolean }) {
   const [draft, setDraft] = useEmailDraft(requestId ?? "");
   const editing = editable && draft;
+  const editingHead = editing && !email.reply;
   return (
     <div data-email-review="" className="space-y-1.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
-      {editing ? (
-        <>
-          {!email.reply && <input aria-label={t("emailReview.to")} dir="ltr" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className={FIELD} />}
-          {!email.reply && <input aria-label={t("emailReview.subject")} dir="auto" value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} className={FIELD} />}
-          <textarea aria-label={t("emailReview.body")} dir="auto" rows={8} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />
-        </>
-      ) : (
-        <>
-          {email.to.length > 0 && <Row label={t("emailReview.to")}>{email.to.join(", ")}</Row>}
-          {email.cc?.length ? <Row label={t("emailReview.cc")}>{email.cc.join(", ")}</Row> : null}
-          {email.subject && <Row label={t("emailReview.subject")}><span className="font-medium">{email.subject}</span></Row>}
-          <p dir="auto" tabIndex={0} aria-label={t("emailReview.body")} className="max-h-60 overflow-auto whitespace-pre-wrap break-words pt-1.5 text-[14px] leading-[21px] text-ink">{email.body}</p>
-        </>
-      )}
+      {editingHead
+        ? <input aria-label={t("emailReview.to")} dir="ltr" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className={FIELD} />
+        : email.to.length > 0 && <Row label={t("emailReview.to")}>{email.to.join(", ")}</Row>}
+      {email.cc?.length ? <Row label={t("emailReview.cc")}>{email.cc.join(", ")}</Row> : null}
+      {email.bcc?.length ? <Row label={t("emailReview.bcc")}>{email.bcc.join(", ")}</Row> : null}
+      {editingHead
+        ? <input aria-label={t("emailReview.subject")} dir="auto" value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} className={FIELD} />
+        : email.subject && <Row label={t("emailReview.subject")}><span className="font-medium">{email.subject}</span></Row>}
+      {editing
+        ? <textarea aria-label={t("emailReview.body")} dir="auto" rows={8} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />
+        : <p dir="auto" tabIndex={0} aria-label={t("emailReview.body")} className="max-h-60 overflow-auto whitespace-pre-wrap break-words pt-1.5 text-[14px] leading-[21px] text-ink">{email.body}</p>}
+      {email.files?.length ? (
+        <Row label={t("emailReview.files")}>
+          {email.files.map((file, index) => (
+            <span key={index} className="block">{file.name}{file.size !== undefined && <span className="tabular-nums text-ink-tertiary"> · {formatAppBytes(file.size)}</span>}</span>
+          ))}
+        </Row>
+      ) : null}
     </div>
   );
 }
@@ -134,15 +141,37 @@ export function PurchaseSummaryView({ purchase }: { purchase: PurchaseSummary })
   );
 }
 
+type Outcome = { mark: "done" | "not-done" | "waiting" | "warning"; line: string };
+
+function sendOutcome({ sendResult, email, messageReview }: OptionCardData): Outcome {
+  switch (sendResult?.state) {
+    case undefined: return { mark: "done", line: t("emailReview.approved") };
+    case "sending": return { mark: "waiting", line: t("emailReview.sending") };
+    case "failed": return { mark: "not-done", line: t("emailReview.failed") };
+    case "unknown": return { mark: "warning", line: t("emailReview.unknown", { app: email?.app ?? messageReview?.app ?? "" }) };
+    case "sent": return sendResult.refused?.length
+      ? { mark: "warning", line: t("emailReview.sentExcept", { addresses: sendResult.refused.join(", ") }) }
+      : { mark: "done", line: t("emailReview.sent") };
+  }
+}
+
 /** What a settled purchase, email or message card says happened. */
-function reviewOutcome(card: OptionCardData): { done: boolean; line: string } {
+function reviewOutcome(card: OptionCardData): Outcome {
   const allowed = card.answered === "allow" && !card.expired;
   if (card.purchase) {
-    if (card.purchase.recorded) return { done: true, line: t("purchase.recorded") };
-    return { done: allowed, line: t(allowed ? "purchase.confirmed" : card.answered === "unavailable" || card.expired ? "purchase.expired" : "purchase.cancelled") };
+    if (card.purchase.recorded) return { mark: "done", line: t("purchase.recorded") };
+    return { mark: allowed ? "done" : "not-done", line: t(allowed ? "purchase.confirmed" : card.answered === "unavailable" || card.expired ? "purchase.expired" : "purchase.cancelled") };
   }
-  return { done: allowed, line: t(allowed ? "emailReview.sent" : card.answered === "unavailable" || card.expired ? "emailReview.expired" : "emailReview.notSent") };
+  if (allowed) return sendOutcome(card);
+  return { mark: "not-done", line: t(card.answered === "unavailable" || card.expired ? "emailReview.expired" : "emailReview.notSent") };
 }
+
+const OUTCOME_MARK = {
+  done: <Check size={14} className="shrink-0 text-success" aria-hidden="true" />,
+  "not-done": <X size={14} className="shrink-0" aria-hidden="true" />,
+  waiting: <Clock size={14} className="shrink-0" aria-hidden="true" />,
+  warning: <TriangleAlert size={14} className="shrink-0 text-warning" aria-hidden="true" />,
+};
 
 function recordTitle(card: OptionCardData): string {
   if (card.purchase) return t("purchase.recordTitle", { merchant: card.purchase.merchant });
@@ -158,8 +187,8 @@ export function ReviewRecord({ card }: { card: OptionCardData }) {
       <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{recordTitle(card)}</p>
       {card.purchase ? <PurchaseSummaryView purchase={card.purchase} /> : card.email ? <EmailReviewView email={card.email} /> : card.messageReview ? <MessageReviewView message={card.messageReview} /> : null}
       <p className="flex items-center gap-1.5 px-1 text-[13px] text-ink-secondary">
-        {outcome.done ? <Check size={14} className="text-success" aria-hidden="true" /> : <X size={14} aria-hidden="true" />}
-        {outcome.line}
+        {OUTCOME_MARK[outcome.mark]}
+        <span className="min-w-0 break-words">{outcome.line}</span>
       </p>
     </div>
   );
