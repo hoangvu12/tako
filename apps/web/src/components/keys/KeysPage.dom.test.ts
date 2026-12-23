@@ -103,6 +103,18 @@ describe("the keys page", () => {
     expect(host.textContent).not.toContain("Paste a key and it saves and checks itself");
   });
 
+  it("says when a company's key was added in All models instead, and not for a key saved here", () => {
+    fx.config = { groq: { configured: true, last4: "1234" } };
+    fx.instances = [
+      { instanceId: "openai-compat-1", driverKind: "openai-compat", access: "api", providerId: "openai", snapshot: { state: "available" } },
+      { instanceId: "groq", driverKind: "groq", access: "api", snapshot: { state: "available" } },
+    ];
+    page();
+    expect(row("openai")!.textContent).toContain("Added in All models");
+    expect(row("groq")!.textContent).not.toContain("Added in All models");
+    expect(row("mistral")!.textContent).toContain("Not connected");
+  });
+
   it("names each key row without its purpose line or note, except the rows that repeat another's name", () => {
     page();
     flushSync(() => section("ai").querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());

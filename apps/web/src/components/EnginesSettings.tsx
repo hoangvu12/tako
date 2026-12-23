@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
 
-import { api, useStore, type InstanceInfo } from "@/state/store";
+import { ApiError, api, useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, EngineSections, RefreshEngines, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { cn } from "@/lib/cn";
@@ -22,6 +22,7 @@ import { textFieldCls } from "./ui/GrokDialog";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { OtherOpenAiCompatServers } from "./OpenAiCompatServers";
 import { friendlyError } from "@/lib/plain-error";
+import { LoadFailedRow } from "./usage/LoadFailedRow";
 
 const RowsCard = Card;
 
@@ -492,18 +493,23 @@ type HiddenEngine = { instanceId: string; displayName: string; removable?: boole
 export function HiddenEngines() {
   const { state, refreshInstances } = useStore();
   const [hidden, setHidden] = useState<HiddenEngine[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<HiddenEngine | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    // An older server has no such route: nothing is hidden there.
+    setFailed(false);
     api<{ instances?: HiddenEngine[] } | undefined>("/api/instances/hidden")
       .then((result) => { if (alive) setHidden(Array.isArray(result?.instances) ? result.instances : []); })
-      .catch(() => {});
+      .catch((cause: unknown) => {
+        const olderServerWithoutTheList = cause instanceof ApiError && cause.status === 404;
+        if (alive && !olderServerWithoutTheList) setFailed(true);
+      });
     return () => { alive = false; };
-  }, [state.instances]);
-  if (hidden.length === 0) return null;
+  }, [state.instances, attempt]);
+  if (hidden.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => setAttempt((n) => n + 1)} /></Card> : null;
   const unhide = (instanceId: string) => {
     setBusy(instanceId);
     setError(null);

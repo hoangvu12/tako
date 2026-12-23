@@ -197,6 +197,7 @@ function BotFilesPage() {
     );
   }
 
+  const severalDevices = report.missingDevices !== undefined;
   const totalBytes = report.bots.reduce((sum, bot) => sum + botBytes(bot), 0);
   const biggest = Math.max(1, ...report.bots.map(botBytes));
   const askedSize = formatSize(asked?.target.chat.contents?.bytes ?? 0);
@@ -209,9 +210,9 @@ function BotFilesPage() {
           <div className="flex items-center gap-2">
             <p className="m-0 flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
               <span data-storage-total="" className="text-[26px] font-semibold leading-8 tracking-[-0.01em] tabular-nums text-ink">{formatSize(totalBytes)}</span>
-              <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring ? t("storage.total.measuring") : t("storage.total.where")}</span>
+              <span className="text-[13px] leading-[18px] text-ink-secondary">{report.measuring ? t("storage.total.measuring") : t(severalDevices ? "storage.total.everywhere" : "storage.total.where")}</span>
             </p>
-            {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t("storage.total.open")}</button>}
+            {reveal && report.bots.length > 0 && <button type="button" className="ui-button" onClick={() => reveal(report.folder)}>{t(severalDevices ? "storage.total.openHere" : "storage.total.open")}</button>}
           </div>
           <ShareBar bots={report.bots} inkOf={inkOf} />
         </div>

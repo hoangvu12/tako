@@ -25,6 +25,7 @@ import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
 import { DialogPane } from "./ui/GrokDialog";
 import { NewBotEffortRow } from "./AppSettingsRows";
+import { LoadFailedRow } from "./usage/LoadFailedRow";
 
 const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
   backups: () => t("settings.bots.hint.backups"),
@@ -102,15 +103,18 @@ function NewBotModelRow() {
   const parent = useStore();
   const [selection, setSelection] = useState<ModelSelection | null>(null);
   const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    setFailed(false);
     void api<BotDefaultsAnswer>("/api/bot-defaults").then((answer) => {
       const saved = startingTemplate(answer, false).profile.modelSelection;
       if (live && saved) setSelection(saved);
-    }, () => {});
+    }, () => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, []);
-  if (!selection) return null;
+  }, [attempt]);
+  if (!selection) return failed ? <LoadFailedRow text={t("settings.newBotModel.loadFailed")} onRetry={() => setAttempt((n) => n + 1)} /> : null;
   const save = (next: ModelSelection) => {
     const previous = selection;
     setSelection(next);

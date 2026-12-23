@@ -54,7 +54,7 @@ import { UsageGraph } from "./usage/UsageGraph";
 import { ProfileAvatar, ProfileFields } from "./ProfileSettings";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { RoutineWakeRow } from "./routines/RoutineWakeRow";
-import { Card as RowsCard, FormDialog, ItemRow, NavRow, SwitchRow, useSubPage } from "./ListRows";
+import { Card as RowsCard, FormDialog, ItemRow, NavRow, NoteRow, SwitchRow, useSubPage } from "./ListRows";
 import { SettingsSelect } from "./SettingsSelect";
 import { personFace, useServerUpdateItem } from "./SidebarProfileMenu";
 import { SkillsSection } from "./SkillsSection";
@@ -386,6 +386,7 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
 export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly AdvancedPage[]; remoteActive: boolean; onOpen: (page: AdvancedPage) => void }) {
   const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archivedDone, setArchivedDone] = useState("");
   const archived = remoteActive ? [] : state.bots.filter((bot) => bot.hidden && !bot.movedTo);
   return (
     <>
@@ -394,9 +395,10 @@ export function AdvancedIndex({ pages, remoteActive, onOpen }: { pages: readonly
         {ADVANCED_PAGES.filter((page) => pages.includes(page.id)).map((page) => (
           <NavRow key={page.id} data-settings-advanced={page.id} title={advancedTitle(page.id)} hint={t(ADVANCED_HINTS[page.id])} onClick={() => onOpen(page.id)} />
         ))}
-        {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => setArchivedOpen(true)} />}
+        {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => { setArchivedDone(""); setArchivedOpen(true); }} />}
+        {archivedDone && <NoteRow><span role="status">{archivedDone}</span></NoteRow>}
       </RowsCard>
-      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onDone={() => {}} />}
+      {archivedOpen && <ArchivedBotsPanel bots={archived} onClose={() => setArchivedOpen(false)} onDone={setArchivedDone} />}
     </>
   );
 }
@@ -471,7 +473,8 @@ function ConnectAiCards() {
   const { open } = useSubPage();
   const toDirectory = () => {
     const search = document.querySelector<HTMLInputElement>("[data-model-directory-search]");
-    search?.scrollIntoView({ block: "center" });
+    const directory = search ?? document.querySelector('[data-settings-block="model-directory"]');
+    directory?.scrollIntoView({ block: "center" });
     search?.focus({ preventScroll: true });
   };
   return (

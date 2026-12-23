@@ -1,9 +1,10 @@
 import { AudioLines, Fingerprint, Image, LockKeyhole, Phone, Search, Server, Zap, type GlyphIcon } from "../../icons";
-import type { AppSettingsSection, ConfigStatus } from "@/state/store";
+import type { AppSettingsSection, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
+import { providerOfInstance } from "../../../../../packages/shared/model-providers";
 import type { ProviderIconPreset } from "../../../../../packages/shared/provider-icon";
 
 export type KeySectionId = "ai" | "servers" | "voice" | "computers" | "apps" | "helpers";
@@ -245,4 +246,13 @@ const INSTANCE_KEYS: Readonly<Record<string, KeyId>> = {
 
 export function keyForInstance(instanceId: string | undefined): KeyId | undefined {
   return instanceId ? INSTANCE_KEYS[instanceId] : undefined;
+}
+
+export function keyedInAllModels(id: KeyId, instances: readonly InstanceInfo[]): boolean {
+  return instances.some((instance) => instance.access === "api" && !keyForInstance(instance.instanceId) && providerOfInstance(instance)?.id === id);
+}
+
+export function keyedInApiKeys(providerId: string, config: ConfigStatus | null | undefined): boolean {
+  const entry = KEY_CATALOG.find((candidate) => candidate.id === providerId && candidate.section === "ai");
+  return entry !== undefined && savedState(entry, config).configured;
 }
