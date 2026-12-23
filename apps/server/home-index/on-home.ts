@@ -74,8 +74,15 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
   link.onLeftChanged(() => { if (deps.isHome()) bump(); });
 
   const rowsOfBots = (rows: OwnRows, wanted: (botId: string) => boolean): OwnRows =>
-    ({ bots: rows.bots.filter((bot) => wanted(bot.id)), threads: rows.threads.filter((thread) => wanted(thread.botId)) });
+    ({ bots: rows.bots.filter((bot) => wanted(bot.id)), threads: rows.threads.filter((thread) => !thread.hostedTask && wanted(thread.botId)) });
   const together = (one: OwnRows, other: OwnRows): OwnRows => ({ bots: [...one.bots, ...other.bots], threads: [...one.threads, ...other.threads] });
+
+  function forgetEarlierCopies(newOwner: string, claimed: readonly string[]): void {
+    for (const [owner, { bots, threads, at }] of Object.entries(saved.owned)) {
+      if (owner === newOwner) continue;
+      saved.owned[owner] = { bots: bots.filter((bot) => !claimed.includes(bot.id)), threads: threads.filter((thread) => thread.hostedTask || !claimed.includes(thread.botId)), at };
+    }
+  }
 
   function keepListedWhereTheyWent(before: OwnRows, leftFor: Record<string, string>): void {
     for (const { id } of before.bots) {
@@ -97,6 +104,7 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
     if (JSON.stringify([saved.devices[caller.id], before]) !== JSON.stringify([row, rows])) {
       saved.devices[caller.id] = row;
       saved.owned[caller.id] = { ...rows, at: Date.now() };
+      forgetEarlierCopies(caller.id, written.bots.map((bot) => bot.id).filter((id) => !before.bots.some((bot) => bot.id === id)));
       keepListedWhereTheyWent(before, leftFor);
       bump();
     }

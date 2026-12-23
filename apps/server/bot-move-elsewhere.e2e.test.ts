@@ -129,6 +129,25 @@ it("keeps a moving bot in every list, its chat readable and open, however late e
   }
 }, 180_000);
 
+it("does not bring back a bot deleted on its new device when the old device tells Home of the move late", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Dipper" });
+  const atHome = async (id: string) => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === id)?.device?.id;
+  await expect.poll(() => atHome(bot.id), POLL).toBe(laptopC.id);
+  const laptopTellsHome = linked.wires[0]!.hold(({ route, from }) => route === "index-write" && from === laptopC.address);
+  try {
+    expect(await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).toMatchObject({ status: 202 });
+    await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+    await expect.poll(() => atHome(bot.id), POLL).toBe(desktopF.id);
+    await ok(desktopF, "DELETE", `bots/${bot.id}`);
+    await expect.poll(() => atHome(bot.id), POLL).toBeUndefined();
+  } finally {
+    laptopTellsHome();
+  }
+  const { bot: next } = await ok(laptopC, "POST", "bots", { name: "Told after it" });
+  await expect.poll(() => atHome(next.id), POLL).toBe(laptopC.id);
+  expect(await atHome(bot.id)).toBeUndefined();
+}, 180_000);
+
 it("finds a bot that moved on from a device that is off now, though Home still lists it there", async () => {
   const { bot } = await ok(deskA, "POST", "bots", { name: "Plover" });
   const rowAtHome = async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id);
