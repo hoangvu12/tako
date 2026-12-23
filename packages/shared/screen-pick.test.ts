@@ -16,6 +16,15 @@ it.each([
   ["https://app.example/#access_token=abc&state=1", "https://app.example/"],
   ["https://app.example/login?next=https%3A%2F%2Fb.example%2F%3Ftoken%3Dabc%26q%3Dsoup", "https://app.example/login?next=https%3A%2F%2Fb.example%2F%3Ftoken%3D%26q%3Dsoup"],
   ["https://app.example/in?token=ab?cd&back=/a?key=1", "https://app.example/in?token=&back=/a?key="],
+  ["https://app.example/in?api_key=abc&client-secret=def&refreshToken=ghi", "https://app.example/in?api_key=&client-secret=&refreshToken="],
+  ["https://zoo.example/find?monkey=capuchin&hockey=ice&sortKey=date&tokens=3", "https://zoo.example/find?monkey=capuchin&hockey=ice&sortKey=date&tokens=3"],
+  ["https://a.example/?next=https%3A%2F%2Fann%3Ahunter2%40b.example%2Fin", "https://a.example/?next=https%3A%2F%2Fb.example%2Fin"],
+  ["https://a.example/?next=https%3A%2F%2Fb.example%2Fin%23state%3Dabc&q=soup", "https://a.example/?next=https%3A%2F%2Fb.example%2Fin&q=soup"],
+  ["https://a.example/?next=https://ann:hunter2@b.example/in", "https://a.example/?next=https://b.example/in"],
+  ["https://a.example/?next=localhost%3A3000%2Fin%23token%3Dabc", "https://a.example/?next=localhost%3A3000%2Fin"],
+  [`https://a.example/?next=${encodeURIComponent(`https://b.example/?next=${encodeURIComponent("https://ann:hunter2@c.example/?token=abc&q=soup#state=1")}`)}`,
+    `https://a.example/?next=${encodeURIComponent(`https://b.example/?next=${encodeURIComponent("https://c.example/?token=&q=soup")}`)}`],
+  ["https://a.example/watch?next=https%3A%2F%2Fb.example%2Fwatch%3Fv%3Dx1%23part-2", "https://a.example/watch?next=https%3A%2F%2Fb.example%2Fwatch%3Fv%3Dx1%23part-2"],
   ["javascript:alert(1)", ""],
   ["file:///C:/secret.txt", ""],
 ])("keeps the address %s as %s", (said, kept) => {
@@ -32,6 +41,12 @@ it("cleans a value, a text or a title that is itself an address, also without it
     expect(cleaned(field, "app.example/in?token=abc&q=soup"), field).toBe("app.example/in?token=&q=soup");
   }
   expect(cleaned("window", "https://app.example/in?token=abc - Work - Edge")).toBe("https://app.example/in?token= - Work - Edge");
+});
+
+it("cleans the address of a program on this computer or network", () => {
+  expect(cleaned("value", "localhost:3000/?token=abc&q=soup")).toBe("localhost:3000/?token=&q=soup");
+  expect(cleaned("window", "nas:8080/in?token=abc - Edge")).toBe("nas:8080/in?token= - Edge");
+  expect(cleaned("text", "[::1]:3000/#access_token=abc")).toBe("[::1]:3000/");
 });
 
 it("leaves other words alone", () => {

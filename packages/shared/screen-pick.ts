@@ -26,29 +26,40 @@ export type ScreenPickRef = Pick<ScreenPick, "source" | "app" | "label" | "numbe
 
 export const isScreenPick = <T extends object>(pointed: T): pointed is Extract<T, { source: "screen" }> => "source" in pointed;
 
-const AN_ADDRESS = /^(?:[a-z][a-z0-9+.-]*:\/\/|[\w-]+(?:\.[\w-]+)+(?::\d+)?[/?#;])\S*$/i;
-const ACCOUNT = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#\\]*@/i;
+const ADDRESS_START = /^(?:[a-z][a-z0-9+.-]*:\/\/|(?:[\w-]+(?:\.[\w-]+)+(?::\d+)?|(?:[\w-]+|\[[\da-f:]+\]):\d+)[/?#;])/i;
+const ACCOUNT = /^((?:[a-z][a-z0-9+.-]*:)?\/\/)[^/?#\\]*@/i;
 const PARAMETER = /(^|[?&;])([^=&;#?/]+)=((?:(?!\?[^=&;#?/]+=)[^&;#])*)/g;
-const SECRET_NAME = /\b(?:code|sig|pwd|passwd)\b|(?:token|key|secret|signature|credential|session|sess(?:ion)?id|password|auth)s?\b/;
+const SECRET_NAMES = new Set([
+  "code", "accesscode", "authcode", "authorizationcode", "auth", "oauth", "authorization", "credential", "credentials", "sig", "signature",
+  "key", "apikey", "accesskey", "authkey", "privatekey", "secretkey", "sessionkey", "signingkey", "subscriptionkey", "secret", "apisecret", "clientsecret",
+  "password", "passwd", "pwd", "userpassword", "newpassword", "oldpassword", "session", "sessionid", "sessid", "jsessionid", "phpsessid",
+  "token", "accesstoken", "apitoken", "authtoken", "bearertoken", "csrftoken", "idtoken", "invitetoken", "oauthtoken", "refreshtoken", "resettoken", "sessiontoken", "verificationtoken", "xsrftoken",
+  "awsaccesskeyid", "xamzcredential", "xamzsecuritytoken", "xamzsignature", "xgoogcredential", "xgoogsignature",
+]);
+const ADDRESSES_INSIDE = 2;
 
 function decoded(value: string): string {
   try { return decodeURIComponent(value); } catch { return value; }
 }
 
-function withoutSecretValues(text: string): string {
+const isSecret = (name: string) => SECRET_NAMES.has(decoded(name).replace(/[^a-z0-9]/gi, "").toLowerCase());
+const isAddress = (text: string) => ADDRESS_START.test(text) || text.startsWith("/");
+
+function withoutSecretValues(text: string, inside: number): string {
   return text.replace(PARAMETER, (whole, before: string, name: string, value: string) => {
-    const words = decoded(name).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[^a-z0-9]+/gi, " ").toLowerCase();
-    if (SECRET_NAME.test(words)) return `${before}${name}=`;
-    const inner = decoded(value), kept = value.includes("%") ? withoutSecretValues(inner) : inner;
-    return kept === inner ? whole : `${before}${name}=${encodeURIComponent(kept)}`;
+    if (isSecret(name)) return `${before}${name}=`;
+    if (!inside) return whole;
+    const inner = decoded(value), kept = isAddress(inner) ? withoutSecretParts(inner, inside - 1) : withoutSecretValues(inner, inside - 1);
+    return kept === inner ? whole : `${before}${name}=${inner === value ? kept : encodeURIComponent(kept)}`;
   });
 }
 
-function cleanAddress(address: string): string {
-  return redactSecretsInText(withoutSecretValues(address.replace(/#.*=.*$/s, "").replace(ACCOUNT, "$1")));
+function withoutSecretParts(address: string, inside: number): string {
+  return withoutSecretValues(address.replace(/#.*=.*$/s, "").replace(ACCOUNT, "$1"), inside);
 }
 
-const cleanIfAddress = (text: string) => (AN_ADDRESS.test(text) ? cleanAddress(text) : text);
+const cleanAddress = (address: string) => redactSecretsInText(withoutSecretParts(address, ADDRESSES_INSIDE));
+const cleanIfAddress = (text: string) => (ADDRESS_START.test(text) && !/\s/.test(text) ? cleanAddress(text) : text);
 const cleanAddressesIn = (title: string) => title.replace(/\S+/g, cleanIfAddress);
 const webAddress = (address: string) => (/^https?:\/\//i.test(address) ? cleanAddress(address) : "");
 
