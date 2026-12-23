@@ -152,9 +152,10 @@ describe("Tell me when a bot finishes", () => {
   }
 
   it("tells the place this phone is on and the other linked ones", async () => {
-    const { platform, prefs, id } = phone({ deviceId: "dev-1" });
+    const { platform, prefs } = phone({ deviceId: "dev-1" });
     const [here] = JSON.parse(prefs.get(CONNECTIONS_KEY)!) as MobileConnectionRecord[];
-    prefs.set(CONNECTIONS_KEY, JSON.stringify([here, { ...here, id: "other", origin: "https://other.example", sessionRef: `token.${id}` }]));
+    prefs.set(CONNECTIONS_KEY, JSON.stringify([here, { ...here, id: "other", environmentId: "env-2", origin: "https://other.example", sessionRef: "token.other" }]));
+    await platform.secrets.set("token.other", "bearer");
     prefs.set("dusk.mobile.push.other", "{}");
     const asked = pushPlace();
     expect(await chooseFinishedPushes(platform, false)).toBe(true);
