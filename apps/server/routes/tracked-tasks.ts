@@ -8,7 +8,6 @@ export interface TrackedTaskRouteDeps {
   from: BotRecord;
   fromThreadId: string;
   ownsThread(botId: string, threadId: string): boolean;
-  refusal(threadId: string): string | null;
   context: LedgerContext;
   members(): Array<{ id: string; name: string }>;
   readBody(): Promise<unknown>;
@@ -24,8 +23,6 @@ export function createTrackedTaskRoute(deps: TrackedTaskRouteDeps): RouteHandler
   return async ({ res, path, method, json }) => {
     if (method !== "POST" || path !== TRACKED_TASKS_PATH) return PASS;
     if (!deps.ownsThread(deps.from.id, deps.fromThreadId)) return json(res, 403, { error: "source conversation does not belong to sender" });
-    const refused = deps.refusal(deps.fromThreadId);
-    if (refused) return json(res, 403, { error: refused });
     const body = await deps.readBody();
     const args = typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
     const members = deps.members().filter((member) => member.id !== deps.from.id);

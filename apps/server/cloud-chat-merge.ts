@@ -1,6 +1,6 @@
 // Bring newer chats: adds to this server what a copy of another computer's workspace has and it lacks, a whole
 // conversation or the messages (by id) of one both have. Invariant: nothing here deletes a row, writes a bot's settings,
-// a room's setup, a routine, a memory or a credential, or changes a message this server already has, except the parentId
+// a routine, a memory or a credential, or changes a message this server already has, except the parentId
 // that orders it after an added message.
 import { chmodSync, constants, copyFileSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -9,42 +9,33 @@ import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.
 import { movesThreadToTop } from "../../packages/shared/wire.ts";
 import { cleanupStaleAttachmentPartials } from "./attachments.ts";
 import { stampOwner, type CloudOwner } from "./cloud-owner-lines.ts";
-import type { BotRecord, GroupRecord, GroupTaskRecord, Message, Store, TaskRecord } from "./store.ts";
+import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import { restorePaths } from "./workspace-backup-paths.ts";
 
 export interface ThreadRows { rows: Message[]; leaf: string | null }
 export interface ChatsSide {
   bots: ReadonlyArray<Pick<BotRecord, "id" | "threadId" | "tasks" | "projects">>;
-  groups: ReadonlyArray<Pick<GroupRecord, "id" | "threadId" | "tasks" | "dm">>;
   thread(threadId: string): ThreadRows;
 }
-type Owner = { kind: "bot" | "group"; id: string };
 type Link = { id: string; parentId: string | null };
-export interface ThreadMerge { owner: Owner; threadId: string; task?: TaskRecord | GroupTaskRecord; added: Message[]; relinked: Link[]; leaf: string | null; outside?: true }
+export interface ThreadMerge { botId: string; threadId: string; task?: TaskRecord; added: Message[]; relinked: Link[]; leaf: string | null; outside?: true }
 /** `messages`: text lines (what a person reads as messages); `intoExisting`: of those, the ones added to conversations it already had. */
-export interface ChatMergeResult { conversations: number; messages: number; intoExisting: number; skippedBots: number; skippedRooms: number; deleted: number }
+export interface ChatMergeResult { conversations: number; messages: number; intoExisting: number; skippedBots: number; deleted: number }
 export interface ChatMergePlan extends ChatMergeResult { threads: ThreadMerge[] }
-export type ChatStore = Pick<Store, "bots" | "groups" | "bot" | "group" | "messagesFor" | "activeLeaf" | "storedLeaf" | "importTranscript" | "patchBot" | "patchGroup" | "createGroup">;
+export type ChatStore = Pick<Store, "bots" | "bot" | "messagesFor" | "activeLeaf" | "storedLeaf" | "importTranscript" | "patchBot">;
 
 const BOT_TASK_KEYS = ["threadId", "title", "createdAt", "titleFromFirstMessage", "openedBy", "closedBy", "archivedAt", "pinned", "link", "linkAuto",
   "lastReadMessageId", "pinnedMessageId", "routineRunId", "background", "askedAt", "snoozedUntil", "outside"] as const;
-const GROUP_TASK_KEYS = ["threadId", "title", "createdAt", "titleFromFirstMessage", "pinned", "pinnedMessageId", "turnTimeoutMinutes"] as const;
 export const ATTACHMENT_NAME = /^[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}$/;
 
-const ownerKey = (owner: Owner) => `${owner.kind}:${owner.id}`;
 const newest = (values: Iterable<number>) => { let max = Number.NEGATIVE_INFINITY; for (const value of values) if (value > max) max = value; return max; };
 const textLines = (rows: readonly Message[]) => rows.filter((row) => row.kind === "text").length;
 
-function* conversations(side: ChatsSide): Generator<{ owner: Owner; threadId: string; task?: TaskRecord | GroupTaskRecord; dm?: boolean }> {
+function* conversations(side: ChatsSide): Generator<{ botId: string; threadId: string; task?: TaskRecord }> {
   for (const bot of side.bots) {
-    const owner = { kind: "bot" as const, id: bot.id }, seen = new Set<string>();
-    for (const task of bot.tasks ?? []) if (!seen.has(task.threadId)) { seen.add(task.threadId); yield { owner, threadId: task.threadId, task }; }
-    if (!seen.has(bot.threadId)) yield { owner, threadId: bot.threadId };
-  }
-  for (const group of side.groups) {
-    const owner = { kind: "group" as const, id: group.id };
-    if (group.dm || !group.tasks?.length) yield { owner, threadId: group.threadId, dm: Boolean(group.dm) };
-    else for (const task of group.tasks) yield { owner, threadId: task.threadId, task };
+    const seen = new Set<string>();
+    for (const task of bot.tasks ?? []) if (!seen.has(task.threadId)) { seen.add(task.threadId); yield { botId: bot.id, threadId: task.threadId, task }; }
+    if (!seen.has(bot.threadId)) yield { botId: bot.id, threadId: bot.threadId };
   }
 }
 
@@ -109,13 +100,12 @@ export function mergeThread(from: ThreadRows, to: ThreadRows, { keepSummaries = 
   return { added: added.map((row) => placed.has(row.id) ? { ...row, parentId: placed.get(row.id)! } : row), relinked, leaf: parent, synced };
 }
 
-function carriedTask(task: TaskRecord | GroupTaskRecord, owner: Owner, rows: readonly Message[], projects: ReadonlyArray<{ id: string }> | undefined): TaskRecord | GroupTaskRecord {
+function carriedTask(task: TaskRecord, rows: readonly Message[], projects: ReadonlyArray<{ id: string }> | undefined): TaskRecord {
   const source = task as unknown as Record<string, unknown>;
-  const kept = Object.fromEntries((owner.kind === "bot" ? BOT_TASK_KEYS : GROUP_TASK_KEYS)
+  const kept = Object.fromEntries(BOT_TASK_KEYS
     .filter((key) => source[key] !== undefined).map((key) => [key, structuredClone(source[key])]));
   const order = newest(rows.filter(movesThreadToTop).map((row) => row.turnCompletedAt ?? row.at));
   const stamps = { updatedAt: Math.max(task.createdAt, newest(rows.map((row) => row.at))), ...(Number.isFinite(order) ? { lastThreadOrderAt: order } : {}) };
-  if (owner.kind === "group") return { ...kept, ...stamps } as unknown as GroupTaskRecord;
   const projectId = "projectId" in task && task.projectId && projects?.some((project) => project.id === task.projectId) ? { projectId: task.projectId } : {};
   return { ...kept, ...projectId, ...stamps, resumeCursors: {}, unread: false } as unknown as TaskRecord;
 }
@@ -125,34 +115,33 @@ function carriedTask(task: TaskRecord | GroupTaskRecord, owner: Owner, rows: rea
  * last in step: the copy, or an earlier bring) or no newer than the newest message both share was there, so `to` deleted it since.
  */
 export function planChatMerge(from: ChatsSide, to: ChatsSide, syncedAt = Number.NEGATIVE_INFINITY, options: MergeOptions = {}): ChatMergePlan {
-  const owners = new Set([...to.bots.map((bot) => `bot:${bot.id}`), ...to.groups.map((group) => `group:${group.id}`)]);
+  const owners = new Set(to.bots.map((bot) => bot.id));
   const homes = new Map<string, string>();
-  for (const conversation of conversations(to)) homes.set(conversation.threadId, ownerKey(conversation.owner));
-  const plan: ChatMergePlan = { threads: [], conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, skippedRooms: 0, deleted: 0 };
-  const missing = new Set<string>(), fresh: Array<{ owner: Owner; threadId: string; task: TaskRecord | GroupTaskRecord; rows: ThreadRows }> = [];
+  for (const conversation of conversations(to)) homes.set(conversation.threadId, conversation.botId);
+  const plan: ChatMergePlan = { threads: [], conversations: 0, messages: 0, intoExisting: 0, skippedBots: 0, deleted: 0 };
+  const missing = new Set<string>(), fresh: Array<{ botId: string; threadId: string; task: TaskRecord; rows: ThreadRows }> = [];
   let synced = syncedAt;
-  for (const { owner, threadId, task, dm } of conversations(from)) {
+  for (const { botId, threadId, task } of conversations(from)) {
     const rows = from.thread(threadId);
     if (!rows.rows.length) continue;
-    if (!owners.has(ownerKey(owner))) { if (!dm) missing.add(ownerKey(owner)); continue; }
+    if (!owners.has(botId)) { missing.add(botId); continue; }
     const home = homes.get(threadId);
-    if (home === ownerKey(owner)) {
+    if (home === botId) {
       const merged = mergeThread(rows, to.thread(threadId), options);
       synced = Math.max(synced, merged.synced);
       if (!merged.added.length) continue;
-      plan.threads.push({ owner, threadId, added: merged.added, relinked: merged.relinked, leaf: merged.leaf, ...(task && "outside" in task && task.outside ? { outside: true as const } : {}) });
+      plan.threads.push({ botId, threadId, added: merged.added, relinked: merged.relinked, leaf: merged.leaf, ...(task && "outside" in task && task.outside ? { outside: true as const } : {}) });
       plan.intoExisting += textLines(merged.added);
-    } else if (home === undefined && task && !to.thread(threadId).rows.length) fresh.push({ owner, threadId, task, rows });
+    } else if (home === undefined && task && !to.thread(threadId).rows.length) fresh.push({ botId, threadId, task, rows });
   }
-  for (const { owner, threadId, task, rows } of fresh) {
+  for (const { botId, threadId, task, rows } of fresh) {
     if (rows.rows.some((row) => row.at <= synced)) { plan.deleted++; continue; }
-    const projects = owner.kind === "bot" ? to.bots.find((bot) => bot.id === owner.id)?.projects : undefined;
-    plan.threads.push({ owner, threadId, task: carriedTask(task, owner, rows.rows, projects), added: rows.rows, relinked: [], leaf: rows.leaf });
+    const projects = to.bots.find((bot) => bot.id === botId)?.projects;
+    plan.threads.push({ botId, threadId, task: carriedTask(task, rows.rows, projects), added: rows.rows, relinked: [], leaf: rows.leaf });
     plan.conversations++;
   }
   plan.messages = plan.threads.reduce((sum, thread) => sum + textLines(thread.added), 0);
-  plan.skippedBots = [...missing].filter((key) => key.startsWith("bot:")).length;
-  plan.skippedRooms = missing.size - plan.skippedBots;
+  plan.skippedBots = missing.size;
   return plan;
 }
 
@@ -172,7 +161,6 @@ export function stagedChats(data: string): ChatsSide & { close(): void } {
     ? db.prepare("SELECT active_leaf_id AS leaf FROM thread_state WHERE thread_id = ?") : undefined;
   return {
     bots: roster("bots.json") as ChatsSide["bots"],
-    groups: roster("groups.json") as ChatsSide["groups"],
     thread(threadId) {
       const rows: Message[] = [];
       let previous: string | null = null;
@@ -192,7 +180,7 @@ export function stagedChats(data: string): ChatsSide & { close(): void } {
 }
 
 export function liveChats(store: ChatStore, leaf: (threadId: string) => string | null = (threadId) => store.activeLeaf(threadId)): ChatsSide {
-  return { bots: store.bots, groups: store.groups, thread: (threadId) => ({ rows: store.messagesFor(threadId), leaf: leaf(threadId) }) };
+  return { bots: store.bots, thread: (threadId) => ({ rows: store.messagesFor(threadId), leaf: leaf(threadId) }) };
 }
 
 /** The attachments in this computer's folder a row names, by file name. */
@@ -228,27 +216,20 @@ function carryAttachment(data: string, dataDir: string, name: string): boolean {
 
 /** Owners first, so a conversation's rows never exist without its entry in the list. */
 export function applyChatMerge(store: ChatStore, plan: ChatMergePlan): void {
-  const tasks = new Map<string, Array<TaskRecord | GroupTaskRecord>>();
-  for (const thread of plan.threads) if (thread.task) tasks.set(ownerKey(thread.owner), [...tasks.get(ownerKey(thread.owner)) ?? [], thread.task]);
+  const tasks = new Map<string, Array<TaskRecord>>();
+  for (const thread of plan.threads) if (thread.task) tasks.set(thread.botId, [...tasks.get(thread.botId) ?? [], thread.task]);
   for (const bot of store.bots) {
-    const added = tasks.get(`bot:${bot.id}`);
-    if (added) store.patchBot(bot.id, { tasks: [...bot.tasks ?? [], ...added as TaskRecord[]] });
+    const added = tasks.get(bot.id);
+    if (added) store.patchBot(bot.id, { tasks: [...bot.tasks ?? [], ...added] });
   }
-  for (const group of store.groups) {
-    const added = tasks.get(`group:${group.id}`);
-    if (added) { group.tasks = [...group.tasks ?? [], ...added as GroupTaskRecord[]]; store.patchGroup(group.id, {}); }
-  }
-  const touched = new Map<string, Owner>();
+  const touched = new Set<string>();
   for (const thread of plan.threads) {
     store.importTranscript(thread.threadId, thread.added, thread.leaf, thread.task ? undefined : thread.relinked);
-    if (!thread.task) touched.set(ownerKey(thread.owner), thread.owner);
-    if (thread.outside && thread.owner.kind === "bot") { const task = store.bot(thread.owner.id)?.tasks?.find((one) => one.threadId === thread.threadId); if (task) task.outside = true; }
+    if (!thread.task) touched.add(thread.botId);
+    if (thread.outside) { const task = store.bot(thread.botId)?.tasks?.find((one) => one.threadId === thread.threadId); if (task) task.outside = true; }
   }
   // Saves the conversations' new activity times and tells open apps about them; no message frame, so nothing is read aloud or notified.
-  for (const owner of touched.values()) {
-    if (owner.kind === "bot") store.patchBot(owner.id, {});
-    else store.patchGroup(owner.id, {});
-  }
+  for (const botId of touched) store.patchBot(botId, {});
 }
 
 /** Rebases the added rows' paths from the other computer's folder to this one's, then adds them. */
@@ -273,37 +254,23 @@ export function mergeStagedChats(store: ChatStore, dataDir: string, staged: { da
   } finally { from.close(); }
 }
 
-/** One bot or room conversation's rows another computer stored since it last sent it (apps/server/cloud-send-chats.ts). */
+/** One conversation's rows another computer stored since it last sent it (apps/server/cloud-send-chats.ts). */
 export interface SentConversation {
-  /** Whose conversation it is: a bot's, or a room's (`room`). */
-  bot?: string;
-  room?: string;
-  /** The room as the sender has it, so this server can make it when it lacks it. */
-  roomInfo?: SentRoom;
+  bot: string;
   threadId: string;
-  /** The conversation's entry in the bot's or room's list; null for a bot's main conversation. */
-  task: TaskRecord | GroupTaskRecord | null;
+  /** The conversation's entry in the bot's list; null for a bot's main conversation. */
+  task: TaskRecord | null;
   rows: Message[];
   leaf: string | null;
   /** Rows of it went before: a conversation this server lacks now was removed here, and is not brought back. */
   sent: boolean;
-}
-/** A room as the sender has it: what the room is, never that computer's folders or turn state. */
-export interface SentRoom {
-  name: string;
-  memberIds: string[];
-  bulletin: string;
-  section?: string;
-  setupCompletedAt?: number | null;
-  setupSkippedAt?: number | null;
-  audienceFloor?: GroupRecord["audienceFloor"];
 }
 export interface SentChatsResult {
   conversations: number;
   messages: number;
   /** Taken (rows added, or nothing new): the sender's cursor moves past what it sent. */
   accepted: string[];
-  /** Its bot is not here, or is answering in it now, or its room's bots are not here yet: sent again later. */
+  /** Its bot is not here, or is answering in it now: sent again later. */
   waiting: string[];
   /** Removed here since: never sent again. */
   removed: string[];
@@ -318,45 +285,18 @@ const sentThread = (conversation: SentConversation): ChatsSide["thread"] => (thr
   threadId === conversation.threadId ? { rows: conversation.rows, leaf: conversation.leaf } : { rows: [], leaf: null };
 
 function botSide(store: ChatStore, conversation: SentConversation): ChatsSide | "waiting" | "removed" {
-  const bot = store.bot(conversation.bot!);
+  const bot = store.bot(conversation.bot);
   if (!bot) return "waiting";
   if (removedHere(store, conversation, listedIn(bot, conversation.threadId))) return "removed";
-  const tasks = conversation.task ? [conversation.task as TaskRecord] : [];
-  return { bots: [{ id: bot.id, threadId: conversation.task ? bot.threadId : conversation.threadId, tasks }], groups: [], thread: sentThread(conversation) };
-}
-
-function roomSide(store: ChatStore, conversation: SentConversation): ChatsSide | "waiting" | "removed" {
-  let room = store.group(conversation.room!);
-  if (room?.dm) return "waiting";
-  if (!room) {
-    if (conversation.sent) return "removed";
-    room = openRoom(store, conversation);
-    if (!room) return "waiting";
-  } else if (removedHere(store, conversation, listedIn(room, conversation.threadId))) return "removed";
-  const tasks = conversation.task ? [conversation.task as GroupTaskRecord] : [];
-  return { bots: [], groups: [{ id: room.id, threadId: conversation.task ? room.threadId : conversation.threadId, tasks, dm: false }], thread: sentThread(conversation) };
-}
-
-/** A room this server lacks and never had from the sender, made under the sender's ids with the members this server
- * has; its first thread is the conversation being sent. None while none of its bots is here. */
-function openRoom(store: ChatStore, conversation: SentConversation): GroupRecord | undefined {
-  const info = conversation.roomInfo;
-  const members = (info?.memberIds ?? []).filter((id) => store.bot(id));
-  if (!info || !members.length || [...conversations(liveChats(store))].some((entry) => entry.threadId === conversation.threadId)) return undefined;
-  const room = store.createGroup(info.name, members, false, typeof info.section === "string" ? info.section.slice(0, 60) || undefined : undefined,
-    { bulletin: info.bulletin, completed: info.setupCompletedAt != null, id: conversation.room, threadId: conversation.threadId });
-  const first = room.tasks?.find((task) => task.threadId === conversation.threadId);
-  if (first && conversation.task) Object.assign(first, Object.fromEntries(GROUP_TASK_KEYS.filter((key) => (conversation.task as GroupTaskRecord)[key] !== undefined)
-    .map((key) => [key, structuredClone((conversation.task as GroupTaskRecord)[key])])));
-  store.patchGroup(room.id, info.audienceFloor ? { audienceFloor: info.audienceFloor } : {});
-  return room;
+  const tasks = conversation.task ? [conversation.task] : [];
+  return { bots: [{ id: bot.id, threadId: conversation.task ? bot.threadId : conversation.threadId, tasks }], thread: sentThread(conversation) };
 }
 
 /**
  * Adds each sent conversation's rows the way a copy's are added (planChatMerge), one conversation at a time, so rows
  * one conversation shares never make another look deleted. Attachments arrived before, under their own names. Only the
  * sender knows what it sent before, so only its `sent` makes a conversation this server lacks one removed here. `owner`:
- * the owner's own session sent them, so the lines and answers its owner wrote, in a bot conversation or a room, arrive as
+ * the owner's own session sent them, so the lines and answers its owner wrote, arrive as
  * the owner's.
  */
 export function addSentChats(store: ChatStore, dataDir: string, sourceDataDir: string, sent: readonly SentConversation[],
@@ -365,7 +305,7 @@ export function addSentChats(store: ChatStore, dataDir: string, sourceDataDir: s
   for (const conversation of sent) {
     if (busy(conversation.threadId)) { result.waiting.push(conversation.threadId); continue; }
     const arriving = owner ? { ...conversation, rows: stampOwner(conversation.rows, owner) } : conversation;
-    const from = conversation.room === undefined ? botSide(store, arriving) : roomSide(store, arriving);
+    const from = botSide(store, arriving);
     if (from === "waiting" || from === "removed") { result[from].push(conversation.threadId); continue; }
     const plan = planChatMerge(from, liveChats(store, (threadId) => store.storedLeaf(threadId)), Number.NEGATIVE_INFINITY, { keepSummaries: true });
     applyFrom(store, dataDir, plan, sourceDataDir);

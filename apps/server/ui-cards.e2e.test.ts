@@ -54,7 +54,7 @@ const BOOKED = [
   "Book table", "Note for the restaurant: Window seat", "Text me if an earlier table opens: yes", "Seating: Terrace", "Budget per person: 45", "When: 2026-12-18 19:30", "Party size: 3",
 ].join("\n");
 
-it("shows a UI card in a bot's own conversation, refuses it in a room, and a tap reaches the bot as the person's request", async () => {
+it("shows a UI card in a bot's own conversation, and a tap reaches the bot as the person's request", async () => {
   const gates = mkdtempSync(join(tmpdir(), "dusk-ui-cards-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
@@ -121,16 +121,6 @@ it("shows a UI card in a bot's own conversation, refuses it in a room, and a tap
       ui: { v: 1, version: 1, surfaceId: "booking", catalogId: BASIC, components: BOOKING },
     });
     expect(stored).not.toHaveProperty("from");
-
-    unlinkSync(gate);
-    const { group } = await api("POST", "/api/groups", { name: "Dinner room", memberIds: [bot.id], setup: { bulletin: "" } }, 201);
-    await control("send-channel", "--channel", group.id, "--text", "Find us a table");
-    const roomThread: string = group.threadId;
-    token = await turnToken(roomThread);
-    expect(await show(surface(BOOKING), 409, token)).toEqual({ error: "UI cards are not available in rooms. Answer in text." });
-    writeFileSync(gate, "finish");
-    expect((await control("wait", "--channel", group.id, "--timeout", "30")).status).toBe("settled");
-    expect((await transcript(roomThread)).filter((message) => message.kind === "ui")).toEqual([]);
 
     unlinkSync(gate);
     const sendId = "ui-tap-0123456789";

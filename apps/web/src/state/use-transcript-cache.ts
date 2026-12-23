@@ -38,20 +38,20 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
       void own.flush();
     };
   }, [own]);
-  const { source, bots, groups, sections } = state;
+  const { source, bots, sections } = state;
   useEffect(() => {
-    if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, groups, sections }, Date.now()));
-  }, [own, source, bots, groups, sections]);
+    if (source === "fresh") own.keepChatList(() => savedChatListOf({ bots, sections }, Date.now()));
+  }, [own, source, bots, sections]);
   useEffect(() => listenLiveFrames({ onFrame: (frame) => own.follow(frame), onMissedFrames: () => own.forgetConfirmed() }), [own]);
 
   useEffect(() => {
-    for (const owner of [...state.bots, ...state.groups]) {
-      if (owner.transcriptLoaded === false || owner.transcriptStale) continue;
-      own.remember(owner.threadId, owner.messages, owner.hasMore, "activeLeafId" in owner ? owner.activeLeafId : null);
+    for (const bot of state.bots) {
+      if (bot.transcriptLoaded === false || bot.transcriptStale) continue;
+      own.remember(bot.threadId, bot.messages, bot.hasMore, bot.activeLeafId);
     }
-  }, [own, state.bots, state.groups]);
+  }, [own, state.bots]);
 
-  const opened = [...state.bots, ...state.groups].find((owner) => owner.id === state.selectedId);
+  const opened = state.bots.find((bot) => bot.id === state.selectedId);
   const selected = opened?.threadId;
   useEffect(() => {
     if (selected) own.touch(selected);
@@ -69,7 +69,7 @@ export function useTranscriptCache(state: AppState, dispatch: Dispatch<Action>, 
 
   const usable = (source === "saved" || (state.hydrated && known)) && !shared && shelfRead;
   const missing = usable
-    ? [...state.bots, ...state.groups].filter((owner) => owner.transcriptLoaded === false && own.get(owner.threadId)).map((owner) => owner.threadId).join("\n")
+    ? state.bots.filter((bot) => bot.transcriptLoaded === false && own.get(bot.threadId)).map((bot) => bot.threadId).join("\n")
     : "";
   useEffect(() => {
     if (!missing) return;

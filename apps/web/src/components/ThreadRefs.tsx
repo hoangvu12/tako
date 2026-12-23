@@ -2,7 +2,7 @@ import { KeyRound } from "../icons";
 import { MentionText } from "./MentionText";
 import type { MentionPeer } from "@/lib/mentions";
 import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
-import { botOpensTo, openBot, openThread, useStore, type Action, type AppState, type Bot, type Group, type ThreadTarget } from "@/state/store";
+import { botOpensTo, openBot, openThread, useStore, type Action, type AppState, type Bot, type ThreadTarget } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { t } from "@/lib/i18n";
 import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
@@ -21,18 +21,11 @@ export function useThreadRefs(): ThreadRefsValue {
 
 export function collectThreadRefs(
   bots: ReadonlyArray<Pick<Bot, "id" | "name" | "tasks">>,
-  groups: ReadonlyArray<Pick<Group, "id" | "name" | "tasks" | "dm">>,
 ): ThreadRefCandidate[] {
   const refs: ThreadRefCandidate[] = [];
   for (const bot of bots) {
     for (const task of bot.tasks ?? []) {
       refs.push({ botId: bot.id, botName: bot.name, threadId: task.threadId, title: task.title, activeAt: task.createdAt });
-    }
-  }
-  for (const group of groups) {
-    if (group.dm) continue;
-    for (const task of group.tasks ?? []) {
-      refs.push({ botId: group.id, botName: group.name, threadId: task.threadId, title: task.title, activeAt: task.createdAt });
     }
   }
   return refs;
@@ -43,7 +36,7 @@ const signatureOf = (refs: ThreadRefCandidate[]) =>
 
 export function ThreadRefsProvider({ children }: { children: ReactNode }) {
   const { state } = useStore();
-  const next = collectThreadRefs(state.bots, state.groups);
+  const next = collectThreadRefs(state.bots);
   const signature = signatureOf(next);
   const cache = useRef({ signature, threads: next });
   if (cache.current.signature !== signature) cache.current = { signature, threads: next };
@@ -81,9 +74,6 @@ export function openChatLink(dispatch: (action: Action) => void, link: string, s
       openBot(dispatch, bot, threadsShown);
       return { name: bot.name, threadId: botOpensTo(bot, threadsShown) };
     }
-    const room = state.groups.find((group) => group.id === id && !group.dm);
-    if (room) dispatch({ type: "select", id: room.id });
-    return room && { name: room.name, threadId: room.threadId };
   };
   const ownerAddress = parseBotRefUrl(link);
   if (ownerAddress) {
@@ -96,7 +86,7 @@ export function openChatLink(dispatch: (action: Action) => void, link: string, s
     return false;
   }
   const address = parseThreadRefUrl(link);
-  const ref = address ? resolveThreadRefAddress(collectThreadRefs(state.bots, state.groups), address) : null;
+  const ref = address ? resolveThreadRefAddress(collectThreadRefs(state.bots), address) : null;
   if (ref) return openThread(dispatch, ref, state, threadsShown);
   const owner = address?.botId ? openOwner(address.botId) : undefined;
   if (owner) {
@@ -135,20 +125,20 @@ function VaultRefChip({ name }: { name: string }) {
   );
 }
 
-export function ThreadRefText({ text, peers, everyone = false }: {
-  text: string; peers?: readonly MentionPeer[]; everyone?: boolean;
+export function ThreadRefText({ text, peers }: {
+  text: string; peers?: readonly MentionPeer[];
 }) {
   const spans = useMemo(() => splitVaultRefs(text), [text]);
   return <>{spans.map((span, index) => span.name
     ? <VaultRefChip key={index} name={span.name} />
-    : <ThreadRefRuns key={index} text={span.text} peers={peers} everyone={everyone} />)}</>;
+    : <ThreadRefRuns key={index} text={span.text} peers={peers} />)}</>;
 }
 
-function ThreadRefRuns({ text, peers, everyone }: { text: string; peers?: readonly MentionPeer[]; everyone: boolean }) {
+function ThreadRefRuns({ text, peers }: { text: string; peers?: readonly MentionPeer[] }) {
   const { threads, currentBotId } = useThreadRefs();
   const spans = useMemo(() => splitThreadRefsForDisplay(text, threads, currentBotId), [text, threads, currentBotId]);
   const plain = (run: string, key: number) =>
-    <MentionText key={key} text={run} peers={peers ?? []} everyone={everyone} links="open" />;
+    <MentionText key={key} text={run} peers={peers ?? []} links="open" />;
   if (!spans.some((span) => span.ref)) return plain(text, 0);
   return (
     <>

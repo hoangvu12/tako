@@ -37,7 +37,7 @@ it("says the first chat load failed instead of loading for ever, and loads when 
   let failing = true;
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-    if (path.startsWith("/api/bots?")) return failing ? json({ error: "internal" }, 500) : json({ bots: [bot], groups: [] });
+    if (path.startsWith("/api/bots?")) return failing ? json({ error: "internal" }, 500) : json({ bots: [bot] });
     if (path === "/api/instances") return json({ instances: [] });
     return json({});
   }));
@@ -62,7 +62,7 @@ it("keeps asking every moment while the person's cloud wakes, without saying the
   let waking = true;
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-    if (path.startsWith("/api/bots?")) return waking ? json({ error: "waking" }, 503) : json({ bots: [bot], groups: [] });
+    if (path.startsWith("/api/bots?")) return waking ? json({ error: "waking" }, 503) : json({ bots: [bot] });
     if (path === "/api/instances") return json({ instances: [] });
     return json({});
   }));
@@ -104,7 +104,7 @@ const waited = async (ms: number) => act(async () => { await vi.advanceTimersByT
 it("waits out a cloud that takes 3 minutes to wake without ever saying the load failed, then shows the chats", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   const awakeAt = Date.now() + 180_000;
-  const app = await mountWaking(() => Date.now() < awakeAt ? json({ error: "waking" }, 503) : json({ bots: [bot], groups: [] }));
+  const app = await mountWaking(() => Date.now() < awakeAt ? json({ error: "waking" }, 503) : json({ bots: [bot] }));
   for (let at = 0; at < 178_000; at += 2_000) { await waited(2_000); expect(app.state().loadWaking).toBe(true); }
   await waited(6_000);
   expect(app.state().hydrated).toBe(true);
@@ -119,7 +119,7 @@ it("stays waking when an answer times out in the middle of a wake", async () => 
   const app = await mountWaking(() => {
     calls++;
     if (calls === 2) throw new DOMException("timed out", "TimeoutError");
-    return calls < 4 ? json({ error: "waking" }, 503) : json({ bots: [bot], groups: [] });
+    return calls < 4 ? json({ error: "waking" }, 503) : json({ bots: [bot] });
   });
   await waited(10_000);
   expect(app.seen.failed).toBe(false);
@@ -155,7 +155,7 @@ it.each([
   let failing = true;
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-    if (path.startsWith("/api/bots?")) return failing ? json({ error: "internal" }, 500) : json({ bots: [bot], groups: [] });
+    if (path.startsWith("/api/bots?")) return failing ? json({ error: "internal" }, 500) : json({ bots: [bot] });
     if (path === "/api/instances") return json({ instances: [] });
     return json({});
   }));
@@ -176,7 +176,7 @@ it.each([
 
 it("leaves a first load that has not failed alone when the device comes back, so the fast first-chat start is never cut", async () => {
   const fetcher = vi.fn(async (path: string) => {
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], groups: [] });
+    if (path.startsWith("/api/bots?")) return json({ bots: [bot] });
     if (path === "/api/instances") return json({ instances: [] });
     return json({});
   });
@@ -195,7 +195,7 @@ it("reads the snapshot once on a start that did not fail, however often the devi
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   const fetcher = vi.fn(async (path: string) => {
-    if (path.startsWith("/api/bots?")) { await held; return json({ bots: [bot], groups: [] }); }
+    if (path.startsWith("/api/bots?")) { await held; return json({ bots: [bot] }); }
     if (path === "/api/instances") return json({ instances: [] });
     return json({});
   });

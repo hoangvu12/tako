@@ -243,14 +243,12 @@ it("a request another device passed on is refused here when its bot is not here,
   expect((await api(home, "GET", on(home, "connectors/account-choices"))).bots).toEqual({});
 });
 
-it("a bot, room, routine and webhook just made on the other device can be changed at once, before the lists show them", async () => {
+it("a bot, routine and webhook just made on the other device can be changed at once, before the lists show them", async () => {
   const release = [linked.wires[0]!.hold(({ route }) => route === "index-write"), toLaptop.hold(({ route }) => route === "app-events")];
   try {
     const { bot } = await api(home, "POST", on(laptop, "bots"), { name: "Fresh" });
     expect(await api(home, "PATCH", `bots/${bot.id}`, { name: "Fresh, set up" })).toMatchObject({ status: 200 });
     expect(await api(home, "PUT", "connectors/gmail/account-choice", { accountId: "fresh-mail", botId: bot.id })).toMatchObject({ status: 200 });
-    const { group } = await api(home, "POST", on(laptop, "groups"), { name: "Fresh room", memberIds: [bot.id] });
-    expect(await api(home, "PATCH", `groups/${group.id}`, { name: "Fresh room, set up" })).toMatchObject({ status: 200 });
     const { routine } = await api(home, "POST", "routines", once(bot, "Fresh routine"));
     expect(await api(home, "PATCH", `routines/${routine.id}`, { name: "Fresh routine, set up" })).toMatchObject({ status: 200 });
     const { webhook } = await api(home, "POST", "webhooks", { name: "Fresh hook", prompt: "Hi", botId: bot.id });

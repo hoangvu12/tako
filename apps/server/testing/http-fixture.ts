@@ -32,15 +32,6 @@ export async function mintTestCapability(
   return ((await response.json()) as { token: string }).token;
 }
 
-export const chiefRoomRequest = async (baseUrl: string, token: string, route: "create-room" | "manage-room", body: unknown) => {
-  const response = await fetch(`${baseUrl}/api/internal/${route}`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return { status: response.status, body: await response.json() as Record<string, unknown> };
-};
-
 export const readJsonFileWhenReady = async <T = unknown>(file: string, timeout = 5_000): Promise<T> => {
   let parsed: unknown;
   await expect.poll(() => {

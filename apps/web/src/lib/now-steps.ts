@@ -50,7 +50,7 @@ function stepWords(tool: StepTool, state: NowStepState): string {
 }
 
 const isCall = (message: Message) =>
-  message.kind === "activity" && Boolean(message.tool?.itemId) && !message.comm && !message.tool?.rescue;
+  message.kind === "activity" && Boolean(message.tool?.itemId) && !message.tool?.rescue;
 
 /** The current ask's tool calls, newest last: what it did and what it is doing, with the live call the chat has no row
  * for yet (a file whose content the engine is still writing). */

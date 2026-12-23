@@ -137,7 +137,6 @@ export default defineConfig({
         "./src/components/bot-panel/AdvancedTab.tsx",
         "./src/components/bot-panel/AvatarEditorCard.tsx",
         "./src/components/bot-panel/pages.tsx",
-        "./src/components/room-panel/RoomPanel.tsx",
         "./src/components/KeyboardShortcutsModal.tsx",
         "./src/components/ComputerPanel.tsx",
         "./src/components/RemoteAgentSettingsPanel.tsx",

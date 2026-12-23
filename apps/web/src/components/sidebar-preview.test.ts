@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Bot, Group, Message } from "@/state/store";
-import { botPreview, groupPreview, lastPreviewable, sidebarPreviewMessages, waitingLine } from "./sidebar-preview";
+import type { Bot, Message } from "@/state/store";
+import { botPreview, lastPreviewable, sidebarPreviewMessages, waitingLine } from "./sidebar-preview";
 
 let at = 0;
 const message = (fields: Partial<Message>): Message => ({ id: `m${++at}`, at, role: "bot", kind: "text", ...fields }) as Message;
@@ -14,7 +14,7 @@ describe("sidebar previews", () => {
     expect(lastPreviewable([said, message({ text: "Earlier: an inbox watch.", autoSummary: true })])?.id).toBe(said.id);
   });
 
-  it("keeps partial bot and room previews meaningful and overlays streamed updates", () => {
+  it("keeps partial previews meaningful and overlays streamed updates", () => {
     const person = message({ role: "user", text: "Tidy my inbox" });
     const question = message({ kind: "options", card: { title: "question", subtitle: "Which folder?", options: [], requestId: "q" } } as Partial<Message>);
     const reply = message({ text: "Archived the newsletters." });
@@ -24,8 +24,6 @@ describe("sidebar previews", () => {
     expect(waitingLine(partial, sidebarPreviewMessages(partial), [])).toBe("Which folder?");
     const patched = { ...partial, messages: [{ ...step, tool: { name: "error: Connection lost", ok: false } }] };
     expect(botPreview(patched, sidebarPreviewMessages(patched), [])).toContain("Your bot couldn't finish this reply. Try again.");
-    const room = { ...partial, id: "room", name: "Room" } as unknown as Group;
-    expect(groupPreview(room, [bot], [])).toBe("Archived the newsletters.");
     expect(sidebarPreviewMessages({ ...partial, transcriptLoaded: true })).toBe(partial.messages);
   });
 
@@ -92,12 +90,6 @@ describe("sidebar previews", () => {
     expect(botPreview(bot, [intro], [])).toBe("Hi! I'm Ada, your helper for everything here.");
   });
 
-  it("quotes the bot in a group chat too", () => {
-    const from = { botId: "ada", name: "Ada", color: "green" } as Message["from"];
-    const group = { id: "g", name: "Room", messages: [message({ role: "user", text: "Plan the launch" }), message({ text: "Here is the plan.", from }), message({ kind: "activity", tool: { name: "Read", ok: true }, from } as Partial<Message>)] } as unknown as Group;
-    expect(groupPreview(group, [bot], [])).toBe("Ada: Here is the plan.");
-  });
-
   it("says a message of files only as grok does: sent 1 PDF, Sent 1 spreadsheet, Sent 1 video, and a mix as files", () => {
     const file = (mime: string, name: string) => ({ kind: "file" as const, path: name, mime, name });
     const sent = (attachments: Message["attachments"], text = "") => botPreview(bot, [message({ text, attachments })], []);
@@ -108,8 +100,6 @@ describe("sidebar previews", () => {
     expect(sent([{ kind: "image", path: "a.png", mime: "image/png" }, { kind: "image", path: "b.png", mime: "image/png" }])).toBe("Sent 2 images");
     expect(sent([file("application/pdf", "a.pdf"), file("video/mp4", "b.mp4")])).toBe("Sent 2 files");
     expect(sent([file("application/pdf", "trip.pdf")], "Here is your checklist.")).toBe("Here is your checklist.");
-    const from = { botId: "ada", name: "Ada", color: "green" } as Message["from"];
-    expect(groupPreview({ id: "g", name: "Room", messages: [message({ from, attachments: [file("application/pdf", "a.pdf")] })] } as unknown as Group, [bot], [])).toBe("Ada: Sent 1 PDF");
   });
 
   it("quotes the reply, not Partly done, when the reply already says what failed", () => {
@@ -119,11 +109,6 @@ describe("sidebar previews", () => {
     const unowned = message({ kind: "activity", tool: { name: "error: Gmail send failed", ok: false, partial: true } });
     expect(botPreview(bot, [...visible, unowned], [])).toBe("Partly done: a step didn't work");
   });
-  it("skips screen frames in a group chat's preview too", () => {
-    const group = { id: "g", name: "Room", messages: [message({ text: "Done.", from: { botId: "ada", name: "Ada", color: "green" } }), screen()] } as unknown as Group;
-    expect(groupPreview(group, [bot], [])).toBe("Ada: Done.");
-  });
-
   it("skips auto-approval audit chips in bot and group previews", () => {
     const approved = step("approved other (full access): Run mcp_agents_search");
     const visible = [message({ role: "user", text: "Check my inbox" }), approved];

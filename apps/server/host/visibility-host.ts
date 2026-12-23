@@ -1,18 +1,17 @@
-import { audienceEquals, narrowestAudience, roomFeeds, routineRunVisible, routineVisible, SEES_EVERYTHING, VisibleSet, type PathSubject, type ThreadOwner, type Viewer } from "../bot-visibility.ts";
+import { routineRunVisible, routineVisible, SEES_EVERYTHING, VisibleSet, type PathSubject, type ThreadOwner, type Viewer } from "../bot-visibility.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
-import type { BotRecord, GroupRecord, Store } from "../store.ts";
+import type { Store } from "../store.ts";
 
 export interface VisibilityHostDeps {
   /** index.ts's store, made after this host. */
-  store(): Pick<Store, "bots" | "groups" | "bot" | "group" | "botByThread" | "groupByThread" | "patchGroup">;
+  store(): Pick<Store, "bots" | "bot" | "botByThread">;
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns"> | null;
   threadsReferencing(name: string): readonly string[];
 }
 
 export function createVisibilityHost(deps: VisibilityHostDeps) {
-  const store = { get bots() { return deps.store().bots; }, get groups() { return deps.store().groups; }, bot: (id: string) => deps.store().bot(id),
-    group: (id: string) => deps.store().group(id), botByThread: (id: string) => deps.store().botByThread(id), groupByThread: (id: string) => deps.store().groupByThread(id) };
+  const store = { get bots() { return deps.store().bots; }, bot: (id: string) => deps.store().bot(id), botByThread: (id: string) => deps.store().botByThread(id) };
   function viewerFor(auth: RequestAuth): Viewer {
     if (auth.kind === "loopback" || auth.scopes.includes("admin")) return SEES_EVERYTHING;
     return { kind: "member", ...(auth.session.email ? { email: auth.session.email } : {}) };
@@ -24,8 +23,7 @@ export function createVisibilityHost(deps: VisibilityHostDeps) {
     let owner = threadOwners.get(threadId);
     if (owner === undefined) {
       const bot = store.botByThread(threadId);
-      const group = bot ? undefined : store.groupByThread(threadId);
-      owner = bot ? { bot: bot.id } : group ? { group: group.id } : null;
+      owner = bot ? { bot: bot.id } : null;
       if (threadOwners.size >= 20_000) threadOwners.clear();
       threadOwners.set(threadId, owner);
     }
@@ -35,13 +33,13 @@ export function createVisibilityHost(deps: VisibilityHostDeps) {
     const key = viewer.kind === "all" ? (viewer.email === undefined ? "*" : `admin:${viewer.email.trim().toLowerCase()}`) : `member:${viewer.email?.trim().toLowerCase() ?? ""}`;
     let set = visibleSets.get(key);
     if (!set) {
-      set = new VisibleSet(store.bots, store.groups, viewer, threadOwner);
+      set = new VisibleSet(store.bots, viewer, threadOwner);
       if (visibleSets.size >= 1_000) visibleSets.clear();
       visibleSets.set(key, set);
     }
     return set;
   }
-  /** Cached until the next bot, room or thread change (store.onChange). */
+  /** Cached until the next bot or thread change (store.onChange). */
   function forgetVisibility(): void {
     threadOwners.clear();
     visibleSets.clear();
@@ -67,8 +65,6 @@ export function createVisibilityHost(deps: VisibilityHostDeps) {
         return !store.bot(subject.id) || visible.bot(subject.id);
       case "thread":
         return !threadOwner(subject.id) || visible.thread(subject.id);
-      case "group":
-        return !store.group(subject.id) || visible.group(subject.id);
       case "routine": {
         const routine = deps.routines()?.listRoutines().find((candidate) => candidate.id === subject.id);
         return !routine || routineVisible(routine, visible);
@@ -82,32 +78,13 @@ export function createVisibilityHost(deps: VisibilityHostDeps) {
     }
   }
 
-  /** A member may schedule a routine only for a bot or room they can see. */
+  /** A member may schedule a routine only for a bot they can see. */
   function hiddenRoutineTarget(body: unknown, visible: VisibleSet): string | null {
     if (visible.everything || !body || typeof body !== "object") return null;
-    const { botId, groupId } = body as { botId?: unknown; groupId?: unknown };
+    const { botId } = body as { botId?: unknown };
     if (typeof botId === "string" && store.bot(botId) && !visible.bot(botId)) return "no such bot";
-    if (typeof groupId === "string" && store.group(groupId) && !visible.group(groupId)) return "no such channel";
     return null;
   }
 
-  function roomMemberAudiences(group: GroupRecord): unknown[] {
-    return group.memberIds.flatMap((id) => {
-      const member = store.bot(id);
-      return member ? [member.visibility] : [];
-    });
-  }
-  function roomFeedsBot(group: GroupRecord, bot: Pick<BotRecord, "visibility">): boolean {
-    return roomFeeds([...roomMemberAudiences(group), group.audienceFloor], bot.visibility);
-  }
-  /** A room's floor stays at the narrowest audience it ever had, set before a restricted bot can leave; only an admin's
-   * explicit reset widens it. */
-  function settleRoomFloor(group: GroupRecord): void {
-    if (group.dm) return;
-    const next = narrowestAudience([group.audienceFloor, ...roomMemberAudiences(group)]);
-    if (audienceEquals(next, group.audienceFloor)) return;
-    deps.store().patchGroup(group.id, { audienceFloor: next === "everyone" ? undefined : next });
-  }
-
-  return { viewerFor, threadOwner, visibleTo, forgetVisibility, threadShown, subjectVisible, hiddenRoutineTarget, roomFeedsBot, roomMemberAudiences, settleRoomFloor };
+  return { viewerFor, threadOwner, visibleTo, forgetVisibility, threadShown, subjectVisible, hiddenRoutineTarget };
 }

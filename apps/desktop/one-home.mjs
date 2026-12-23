@@ -35,14 +35,14 @@ const AUTOMATION = /^(routine|call|webhook|app-event):([\w-]{1,128})$/u;
 /** At most this many ids of a kind in the log line. */
 const LOGGED_IDS = 10;
 const ID = /^[\w-]{1,200}$/u;
-/** Rooms and conversations are named by their ids, never their names: what a person can be asked about, nothing they wrote. */
-const IDS_OF = { rooms: (entry) => entry?.id, conversations: (entry) => entry, settings: (entry) => entry };
+/** Conversations are named by their ids, never their names: what a person can be asked about, nothing they wrote. */
+const IDS_OF = { conversations: (entry) => entry, settings: (entry) => entry };
 const named = (ids) => {
   const kept = ids.filter((id) => typeof id === "string" && ID.test(id));
   return kept.length ? ` (${kept.slice(0, LOGGED_IDS).join(", ")}${kept.length > LOGGED_IDS ? `, ${kept.length - LOGGED_IDS} more` : ""})` : "";
 };
 
-/** What a check found missing, by kind and count, and the rooms and conversations by id: "3 rooms (r1, r2, r3), 1 memory". */
+/** What a check found missing, by kind and count, and the conversations by id: "3 conversations (t1, t2, t3), 1 memory". */
 export function missingOf(report) {
   const counts = Object.entries(record(report?.gaps) ? report.gaps : {}).flatMap(([kind, list]) => (Array.isArray(list) && list.length
     ? [`${list.length} ${kind}${IDS_OF[kind] ? named(list.map(IDS_OF[kind])) : ""}`] : []));

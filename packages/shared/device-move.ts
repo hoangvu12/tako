@@ -1,4 +1,4 @@
-export const STOPS_WORKING = ["messenger", "webhook", "room", "roomRoutine", "job", "wait", "otherWait", "limitTurn", "laterRun", "toolServer", "macControl"] as const;
+export const STOPS_WORKING = ["messenger", "webhook", "goalRoutine", "job", "wait", "otherWait", "limitTurn", "laterRun", "toolServer", "macControl"] as const;
 export const SET_UP_AGAIN = ["model", "botApi", "browser", "browserSteps", "folder", "signInFile", "link", "computer", "command", "customAccess", "instructions", "skill", "task", "savedData", "ownSettings"] as const;
 export const NOT_CHECKED = ["unreadList"] as const;
 export type StaysBehindKind = (typeof STOPS_WORKING | typeof SET_UP_AGAIN | typeof NOT_CHECKED)[number];

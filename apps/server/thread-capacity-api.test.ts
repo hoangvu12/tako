@@ -58,17 +58,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
   const botWithThreads = async (count: number) => {
     const created = await api("POST", "/api/bots", { name: "Capacity fixture", modelSelection: { instanceId: "claude", model } });
     expect(created.status).toBe(201);
-    return withThreads(created.body.bot, count);
-  };
-  const seatedWithThreads = async (count: number, name: string) => {
-    const source = (await api("POST", "/api/bots", { name: "Capacity fixture", modelSelection: { instanceId: "claude", model } })).body.bot;
-    const createdRoom = await api("POST", "/api/groups", { name, memberIds: [source.id], setup: { bulletin: "Answer briefly." } });
-    expect(createdRoom.status).toBe(201);
-    await api("DELETE", `/api/bots/${source.id}`);
-    const seat = (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: any) => bot.id === createdRoom.body.group.memberIds[0]);
-    return { ...(await withThreads(seat, count)), room: createdRoom.body.group };
-  };
-  const withThreads = async (bot: any, count: number) => {
+    const bot = created.body.bot;
     const threads = [bot.threadId as string];
     for (let i = 1; i < count; i++) {
       const createdTask = await api("POST", `/api/bots/${bot.id}/tasks`, { title: `Capacity thread ${i + 1}` });
@@ -331,127 +321,6 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
     }
   }, 90_000);
-
-  it("holds routine runs behind an active group turn and starts them once it ends", async () => {
-    const { botId, room } = await seatedWithThreads(1, "Routine gate room");
-    const created = await api("POST", "/api/routines", {
-      name: "Group gate probe",
-      prompt: "Write the deferred digest.",
-      target: "bot",
-      botId,
-      runOn: "maus",
-      enabled: true,
-      schedule: { type: "daily", time: "23:00" },
-    });
-    expect(created.status).toBe(201);
-    const routineId = created.body.routine.id;
-    const runState = async (id: string) =>
-      (await api("GET", "/api/routines")).body.runs.find((run: any) => run.id === id);
-    const roomWorking = async () =>
-      (await api("GET", "/api/bots?messages=0")).body.groups.find((group: any) => group.id === room.id)?.working;
-    try {
-      const sent = await api("POST", `/api/groups/${room.id}/messages`, { text: "Hold the room turn open." });
-      expect(sent.status).toBe(202);
-      expect(sent.body.queued).toBeUndefined();
-      // Room turns run in the member's shared workspace, so the gated fake holds under the bot id, not the room thread id.
-      await dump(botId);
-      await expect.poll(roomWorking, { timeout: 15_000 }).toBe(true);
-      const run = (await api("POST", `/api/routines/${routineId}/run`)).body.run;
-      await new Promise((resolve) => setTimeout(resolve, 12_000));
-      const held = await runState(run.id);
-      expect(held?.status).toBe("queued");
-      expect(held?.deferredAt).toEqual(expect.any(Number));
-      finish(botId);
-      await expect.poll(roomWorking, { timeout: 15_000 }).toBe(false);
-      await expect.poll(async () => (await runState(run.id))?.status, { timeout: 20_000 }).toBe("running");
-      const started = await runState(run.id);
-      expect(started.threadId).toBeTruthy();
-      expect(started.threadId).not.toBe(room.threadId);
-      await dump(started.threadId);
-    } finally {
-      finish(room.threadId);
-      for (const threadId of await busyThreads(botId)) finish(threadId);
-      await expect.poll(async () => (await busyThreads(botId)).length, { timeout: 15_000 }).toBe(0);
-      await api("DELETE", `/api/groups/${room.id}`).catch(() => undefined);
-      await api("DELETE", `/api/routines/${routineId}`).catch(() => undefined);
-      await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-    }
-  }, 120_000);
-
-  it("starts a person's 1:1 turn while the same bot's room turn is still running", async () => {
-    const { botId, threads, room } = await seatedWithThreads(1, "Direct overlap room");
-    const threadId = threads[0];
-    const roomWorking = async () =>
-      (await api("GET", "/api/bots?messages=0")).body.groups.find((group: any) => group.id === room.id)?.working;
-    try {
-      const sent = await api("POST", `/api/groups/${room.id}/messages`, { text: "Hold the room turn open." });
-      expect(sent.status).toBe(202);
-      // Room turns run in the member's shared workspace, so the gated fake holds under the bot id, not the room thread id.
-      await dump(botId);
-      await expect.poll(roomWorking, { timeout: 15_000 }).toBe(true);
-      expect(await busyThreads(botId)).toEqual([]);
-
-      const direct = await send(botId, threadId, "REACH_ME_NOW");
-      expect(direct.status).toBe(202);
-      expect(direct.body.queued).toBeUndefined();
-      // A second provider process for the same bot: proof the 1:1 turn started, not just a receipt.
-      await dump(threadId);
-      expect(JSON.stringify((await dump(threadId)).prompt)).toContain("REACH_ME_NOW");
-      expect(await busyThreads(botId)).toEqual([threadId]);
-      // The room turn is untouched: still live while the 1:1 turn runs.
-      expect(await roomWorking()).toBe(true);
-
-      finish(threadId);
-      await expect.poll(async () => (await busyThreads(botId)).length, { timeout: 15_000 }).toBe(0);
-      expect(await roomWorking()).toBe(true);
-    } finally {
-      // A drain can start the queued 1:1 turn only after the room turn ends, so release in a loop.
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        finish(botId);
-        for (const id of await busyThreads(botId)) finish(id);
-        if ((await busyThreads(botId)).length === 0) break;
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
-      await api("DELETE", `/api/groups/${room.id}`).catch(() => undefined);
-      await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-    }
-  }, 120_000);
-
-  it("drains a person's queued message beside the bot's room turn, so a newer send cannot overtake it", async () => {
-    await limit(1);
-    const { botId, threads, room } = await seatedWithThreads(3, "Queued overlap room");
-    const [, first, second] = threads;
-    const roomWorking = async () =>
-      (await api("GET", "/api/bots?messages=0")).body.groups.find((group: any) => group.id === room.id)?.working;
-    try {
-      expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "Hold the room turn open." })).status).toBe(202);
-      await dump(botId);
-      await expect.poll(roomWorking, { timeout: 15_000 }).toBe(true);
-
-      expect((await send(botId, first, "FIRST_TASK")).body.queued).toBeUndefined();
-      await dump(first);
-      // The one slot is taken, so the next task thread queues for capacity, not for the room.
-      const queued = await send(botId, second, "QUEUED_TASK");
-      expect(queued.body).toMatchObject({ queued: true, reason: "capacity", threadId: second });
-
-      finish(first);
-      // The slot frees while the room turn still runs: the queued message starts now, not after the room.
-      expect(JSON.stringify((await dump(second)).prompt)).toContain("QUEUED_TASK");
-      expect(await busyThreads(botId)).toEqual([second]);
-      expect(await roomWorking()).toBe(true);
-      finish(second);
-      await expect.poll(async () => (await busyThreads(botId)).length, { timeout: 15_000 }).toBe(0);
-    } finally {
-      for (let attempt = 0; attempt < 40; attempt += 1) {
-        finish(botId);
-        for (const id of await busyThreads(botId)) finish(id);
-        if ((await busyThreads(botId)).length === 0) break;
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
-      await api("DELETE", `/api/groups/${room.id}`).catch(() => undefined);
-      await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-    }
-  }, 120_000);
 
   it("dispatches a hand-off into the bot's idle chat without waiting for whole-bot idle, and holds the next in that chat", async () => {
     await limit(2);

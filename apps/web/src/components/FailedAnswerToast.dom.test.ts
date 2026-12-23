@@ -131,7 +131,7 @@ beforeEach(async () => {
     if (path === "/api/seal-key" || (init?.method === "POST" && /(respond|save|sign-in-cards\/.*\/done|authorize|offers\/answer|\/messages)$/.test(path))) {
       return new Promise<Response>((resolve) => held.push({ path, fail: () => resolve(Response.json({ error: "Not delivered" }, { status: 503 })) }));
     }
-    if (path.startsWith("/api/bots?")) return Response.json({ bots: [bot("atlas", "Atlas"), bot("juniper", "Juniper")], groups: [] });
+    if (path.startsWith("/api/bots?")) return Response.json({ bots: [bot("atlas", "Atlas"), bot("juniper", "Juniper")] });
     if (inboxDown && path.startsWith("/api/inbox")) return Response.json({ error: "Server error" }, { status: 503 });
     if (path === "/api/inbox") return Response.json({ rows, botId: null, threadId: null, anchor: null });
     return Response.json({ devices: [], instances: [], routines: [], runs: [], webhooks: [], attempts: [], messages: [], site: "shop.test" });

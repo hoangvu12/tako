@@ -7,14 +7,12 @@ import type { Message } from "@/state/store";
 export function showWorkingDots(
   busy: boolean | undefined,
   lastMessage: Message | undefined,
-  speakerBotId?: string,
   turnEnded = false,
 ): boolean {
   if (!busy) return false;
   if (!lastMessage) return true;
   const settledReply = lastMessage.role === "bot" && lastMessage.kind === "text";
   if (!settledReply) return true;
-  if (speakerBotId !== undefined && lastMessage.from?.botId !== speakerBotId) return true;
   return !turnEnded;
 }
 
@@ -26,12 +24,12 @@ export const PHONE_LINE_BACK_AFTER_REPLY_MS = 6_000;
 /** useTurnNow's phases that name no step: the wait itself, reasoning, the reply being written. */
 const QUIET_PHASES: ReadonlySet<string | undefined> = new Set([undefined, "friendly:generic", "friendly:thinking", "friendly:chat.typing"]);
 
-/** The bot's newest words after the person's newest message (in a room, the speaker's own), or none yet. */
-export function landedReply(messages: readonly Message[], speakerBotId?: string): Message | undefined {
+/** The bot's newest words after the person's newest message, or none yet. */
+export function landedReply(messages: readonly Message[]): Message | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]!;
     if (message.role === "user" && message.kind === "text" && !message.reaction) return undefined;
-    if (message.role === "bot" && message.kind === "text" && (speakerBotId === undefined || message.from?.botId === speakerBotId)) return message;
+    if (message.role === "bot" && message.kind === "text") return message;
   }
   return undefined;
 }
@@ -56,14 +54,4 @@ export function lineBackAfterReplyMs(phone = false): number {
  * started the turn, so nothing has reached the bot yet and no line says it is at work. */
 export function sendNotYetDelivered(sending: boolean, lastSaid: Pick<Message, "id"> | undefined): boolean {
   return sending && Boolean(lastSaid?.id.startsWith("optimistic-"));
-}
-
-export function awaitedMemberId(
-  working: boolean | undefined,
-  speakerBotId: string | null | undefined,
-  lastMessage: Message | undefined,
-): string | undefined {
-  if (!working || speakerBotId) return undefined;
-  if (lastMessage?.kind !== "activity" || !lastMessage.tool || lastMessage.tool.ok !== undefined) return undefined;
-  return lastMessage.from?.botId;
 }

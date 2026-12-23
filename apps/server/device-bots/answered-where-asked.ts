@@ -189,13 +189,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "a new room is made here",
-    whyNamedIdsStayHere: "a room with bots from two devices can't be made yet",
-    routes: [
-      "POST /api/groups",
-    ],
-  },
-  {
     because: "this device's server",
     routes: [
       "GET /api/health", "GET /api/version", "POST /api/version", "PUT /api/version", "PATCH /api/version", "DELETE /api/version",
@@ -401,7 +394,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   },
   {
     because: "makes new bots here, or reads a folder here",
-    whyNamedIdsStayHere: "the bot or room it names is in the setup being added",
+    whyNamedIdsStayHere: "the bot it names is in the setup being added",
     routes: [
       "POST /api/teams/import", "GET /api/teams/scout", "GET /api/teams/scout/directory",
     ],

@@ -6,7 +6,7 @@ import type { WaitManager, WaitManagerOptions } from "./waits.ts";
 
 export interface WaitHostDeps {
   store: Pick<Store, "appendMessage" | "patchMessage" | "patchTask" | "messagesFor" | "bot">;
-  /** A one-to-one chat this bot owns; a room is not one. */
+  /** A one-to-one chat this bot owns. */
   directChat(botId: string, threadId: string): boolean;
   threadBusy(botId: string, threadId: string): boolean;
   wrote(bot: BotRecord, threadId: string): void;

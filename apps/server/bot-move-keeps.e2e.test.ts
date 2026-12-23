@@ -97,13 +97,10 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     const asked = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
     expect(asked).toMatchObject({ status: 409, body: { staysBehind: [{ kind: "webhook", names: ["Sales form"] }, { kind: "wait", names: ["the export"] }] } });
     expect(await ok(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual({ staysBehind: asked.body.staysBehind, confirm: asked.body.confirm });
-    const { group } = await ok(laptopC, "POST", "/api/groups", { name: "Garden", memberIds: [bot.id, friend.id] });
     await ok(laptopC, "POST", `/api/bots/${bot.id}/bot-api`, { enabled: true });
     const again = await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id, confirm: asked.body.confirm });
     expect(again.status).toBe(409);
     expect((again.body as DeviceMovePlan).staysBehind).toEqual([...asked.body.staysBehind, { kind: "botApi", names: [] }]);
-    const [seat] = group.memberIds as string[];
-    expect((await ok(laptopC, "GET", `/api/device-moves/${seat}/plan?deviceId=${desktopF.id}`)).staysBehind).toEqual([{ kind: "room", names: ["Garden"] }]);
     expect(await moveOf(laptopC, bot)).toBeNull();
     expect((await waitsOn(laptopC, bot)).map((wait) => wait.label).sort()).toEqual(["lunch", "the export"]);
     expect(await recordOn(desktopF, bot)).toBeUndefined();
@@ -114,7 +111,6 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect((await cardOf(desktopF, bot, "the export")).waitRequest).toMatchObject({ settled: "cancelled" });
     expect((await cardOf(desktopF, bot, "lunch")).waitRequest.settled).toBeUndefined();
     expect(await waitsOn(laptopC, bot)).toEqual([]);
-    expect(((await ok(laptopC, "GET", "/api/bots?messages=0", undefined, OWN_ONLY)).groups as any[]).find((one) => one.id === group.id).memberIds).toEqual(group.memberIds);
     expect((await ok(laptopC, "GET", "/api/connectors/account-choices", undefined, OWN_ONLY)).bots).toEqual({});
     const hook = async () => ((await ok(laptopC, "GET", "/api/webhooks", undefined, OWN_ONLY)).webhooks as any[]).find((one) => one.id === webhook.id)?.enabled;
     expect(await hook()).toBe(false);

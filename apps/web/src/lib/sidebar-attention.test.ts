@@ -4,13 +4,12 @@ import { sidebarAttentionLabel, sidebarSectionAttention } from "./sidebar-attent
 
 describe("collapsed sidebar attention", () => {
   it("keeps unread chats and approval waits visible at the section level", () => {
-    const attention = sidebarSectionAttention(
-      [
-        { unread: true, activity: "waiting-on-you" },
-        { busy: true, activity: "working" },
-      ],
-      [{ unread: true }, { busyBotId: "writer" }],
-    );
+    const attention = sidebarSectionAttention([
+      { unread: true, activity: "waiting-on-you" },
+      { busy: true, activity: "working" },
+      { unread: true },
+      { busy: true, activity: "working" },
+    ]);
 
     expect(attention).toEqual({ unread: 2, waiting: 1, working: 2 });
     expect(sidebarAttentionLabel(attention)).toBe(
@@ -20,7 +19,7 @@ describe("collapsed sidebar attention", () => {
 
   it("does not count a waiting bot twice as working", () => {
     expect(
-      sidebarSectionAttention([{ busy: true, activity: "waiting-on-you" }], []),
+      sidebarSectionAttention([{ busy: true, activity: "waiting-on-you" }]),
     ).toEqual({ unread: 0, waiting: 1, working: 0 });
   });
 });

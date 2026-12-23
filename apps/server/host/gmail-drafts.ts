@@ -37,9 +37,6 @@ export function createGmailDrafts(deps: {
       byGeneration.set(generation, reserved);
       return reserved;
     },
-    forRoomTurn(generation: string, handoffId: string): void {
-      byGeneration.set(generation, forNode(handoffId) ?? new Set<string>());
-    },
     endTurn(generation: string): void {
       byGeneration.delete(generation);
     },

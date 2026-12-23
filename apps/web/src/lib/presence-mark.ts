@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 
 import type { MarkState } from "@/components/mascot-engine";
 import type { LiveStatus } from "@/state/turn-status";
-import type { Message } from "@/state/store";
 
 /** What a running turn's mark is about: the reply being written (the typing dots), the bot at work (its own mascot in
  * motion), or the quiet wait before a turn has done anything (the mascot and dots taking turns, reply-life.ts). */
@@ -32,16 +31,6 @@ const WORKING_MARKS: Partial<Record<LiveStatus["activity"], MarkState>> = {
 /** The mascot at work for a step; thinking between steps, or a tool we cannot name, is plain working. Never the dots. */
 export function workingMark(activity: LiveStatus["activity"] | null | undefined): MarkState {
   return (activity && WORKING_MARKS[activity]) || "working";
-}
-
-/** Whether the newest turn has run a step: a tool row after the person's newest message. */
-export function turnWorked(messages: readonly Message[]): boolean {
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index]!;
-    if (message.role === "user" && message.kind === "text") return false;
-    if (message.kind === "activity" && message.tool) return true;
-  }
-  return false;
 }
 
 /** Typing is the bot itself, looking down at its words, as Grok Bot's mark does: the dots only open a turn. */

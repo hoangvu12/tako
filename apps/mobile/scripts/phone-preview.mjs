@@ -65,7 +65,7 @@ const REPLIES = [
   "Three things stood out this week: sign-ups are up 18%, the onboarding drop-off moved from step two to step four, and support tickets about pairing halved after the new code screen. I'd look at step four first; most people who leave there never opened the camera.",
 ];
 
-/** A believable team for the preview: bots with chats, two pinned, and one room. Nothing here runs outside the fixture. */
+/** A believable team for the preview: bots with chats, two pinned. Nothing here runs outside the fixture. */
 const TEAM = [
   { name: "Nova", color: "pink", text: "What needs my attention today?", pinned: true },
   { name: "Quill", color: "orange", text: "Draft a short note to the team about Friday's launch" },
@@ -92,8 +92,7 @@ async function seedFixture(url) {
     await call(`/api/bots/${encodeURIComponent(bot.id)}/messages`, { text: bot.text });
     await new Promise((resolve) => setTimeout(resolve, 400));
   }
-  await call("/api/groups", { name: "Launch room", memberIds: made.filter((b) => ["Nova", "Quill", "Rivet"].includes(b.name)).map((b) => b.id) }).catch(() => {});
-  console.log(`seeded ${made.length} bots with chats and a room`);
+  console.log(`seeded ${made.length} bots with chats`);
 }
 
 let fixtureUrl = null;

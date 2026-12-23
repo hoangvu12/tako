@@ -37,7 +37,6 @@ your bots from anywhere.
 WHAT YOU CAN DO
 
 - Text any bot like a teammate, and read its reply the moment it lands
-- Talk to several bots at once in a room
 - Say yes or no when a bot asks before it does something
 - Get a notification when a bot finishes or needs you
 - Keep writing with no signal: messages wait on your phone and send once when you are back
@@ -130,10 +129,9 @@ The app has no built-in demo: a reviewer needs a live workspace to pair with, or
 1. Launch the app. On the first screen choose "enter a code" and type the review code, or "log in" with the review
    account and pick its dusk cloud.
 2. The home screen shows the review workspace's team. Tap a bot (for example "Quill") to open its chat and send a message.
-3. Tap the back button, then open "Launch room" to see a group chat with three bots.
-4. Tap the "+" button (top right) to create a bot, and the magnifier to search.
-5. Tap the profile button (top left) for Settings: appearance, language, haptics, the privacy policy and terms.
-6. Long-press any chat row for its menu (pin, mark unread, share to the computer).
+3. Tap the back button, then the "+" button (top right) to create a bot, and the magnifier to search.
+4. Tap the profile button (top left) for Settings: appearance, language, haptics, the privacy policy and terms.
+5. Long-press any chat row for its menu (pin, mark unread, share to the computer).
 
 With a real workspace the same screens show the person's own bots; pairing is by scanning a QR code that the desktop app
 shows (camera permission), or by typing the 12 character code shown beside it. [If you set up a review workspace, add:

@@ -114,7 +114,7 @@ const BY_PHASE: Array<[readonly string[], PoolName]> = [
   [["chat.activity.screen"], "screen"],
   [["chat.activity.computer"], "computer"],
   [["chat.activity.openPage"], "openPage"],
-  [["chat.activity.handoff", "chat.activity.askTeammate", "chat.activity.postRoom", "chat.activity.messagePerson", "chat.activity.rooms", "chat.activity.whosAround"], "team"],
+  [["chat.activity.handoff", "chat.activity.askTeammate", "chat.activity.messagePerson", "chat.activity.whosAround"], "team"],
   [["chat.activity.publishPage"], "publish"],
 ];
 

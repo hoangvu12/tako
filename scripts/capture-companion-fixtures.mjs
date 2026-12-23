@@ -224,48 +224,6 @@ async function main() {
   const hello = frames.find((f) => f.kind === "hello");
   if (hello) write("sse-hello", hello);
 
-  // Created on the harness to exercise a channel's section field. Five
-  // messages, so the capture capped at three has a page boundary (hasMore).
-  const madeRoom = await json(`${HARNESS}/api/groups`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "Fixtures", memberIds: [bot.id], section: "Fixtures" }),
-  });
-  const room = madeRoom.body.group;
-  if (!room) throw new Error(`could not create a room: ${JSON.stringify(madeRoom.body)}`);
-  // Setup is skipped on the harness: a phone has no /setup route.
-  const skipped = await json(`${HARNESS}/api/groups/${room.id}/setup`, {
-    method: "PATCH",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ action: "skip" }),
-  });
-  if (skipped.status !== 200) throw new Error(`could not skip room setup: ${JSON.stringify(skipped.body)}`);
-  for (let i = 0; i < 5; i++) {
-    const posted = await fetch(`${SIDECAR}/api/groups/${room.id}/messages`, asDevice({
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: `room fixture message ${i}` }),
-    }));
-    if (!posted.ok) throw new Error(`could not post room message ${i}: ${posted.status}`);
-    await sleep(120);
-  }
-
-  // Posts return before the store appends them: wait for 4 rows so hasMore
-  // stays true below.
-  const roomMessageCount = async () => {
-    const page = await json(`${SIDECAR}/api/threads/${room.threadId}/messages`, asDevice());
-    return (page.body.messages ?? []).length;
-  };
-  const pollDeadline = Date.now() + 5_000;
-  let landed = await roomMessageCount();
-  while (landed < 4) {
-    if (Date.now() > pollDeadline) {
-      throw new Error(`only ${landed} of the 5 room messages landed before the timeout`);
-    }
-    await sleep(150);
-    landed = await roomMessageCount();
-  }
-
   write("bots-full", (await json(`${SIDECAR}/api/bots`, asDevice())).body);
   write("bots-paged", (await json(`${SIDECAR}/api/bots?messages=3`, asDevice())).body);
   write(

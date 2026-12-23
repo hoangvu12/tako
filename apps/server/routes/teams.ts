@@ -1,5 +1,5 @@
 import { MAX_TEAM_BACKUP_BYTES } from "../../../packages/shared/team-backup.ts";
-import type { BotVisibility, WireBot, WireGroup } from "../../../packages/shared/wire.ts";
+import type { BotVisibility, WireBot } from "../../../packages/shared/wire.ts";
 import { BOT_SHARING_OFF_ERROR } from "../../../packages/shared/bot-sharing.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { botSharingOn } from "../bot-sharing.ts";
@@ -24,7 +24,7 @@ import {
 import { readPublishedLibrary, writePublishedLibrary, type DefaultsPreset } from "../presets.ts";
 import { scoutProject, suggestTeam } from "../project-scout.ts";
 import type { RoutineManager } from "../routines.ts";
-import type { BotRecord, GroupRecord, Store } from "../store.ts";
+import type { BotRecord, Store } from "../store.ts";
 import { createTeamBackup, importTeamBackup } from "../team-backup.ts";
 import { fetchGithubTeam, fetchLibraryTeam, fetchTeamCatalog } from "../team-library.ts";
 import { GrokMarketplaceError, grokMarketplaceImport, type ScheduleWriter } from "../grok-marketplace.ts";
@@ -41,7 +41,6 @@ export interface TeamRouteDeps {
   routines(): RoutineManager | null;
   broadcast(payload: Record<string, unknown>): void;
   publicBot(bot: BotRecord): WireBot;
-  groupWithThread(group: GroupRecord): WireGroup;
   defaultSelection(): Promise<ModelSelection>;
   defaultsPresetFor(body: Record<string, unknown>, includeNotes: boolean): { preset: DefaultsPreset | null; skipped: TeamExportSkip[] };
   packageImportDeps(selection: ModelSelection): PackageImportDeps;
@@ -55,7 +54,7 @@ export interface TeamRouteDeps {
 
 export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
   const {
-    store, broadcast, publicBot, groupWithThread, defaultSelection, defaultsPresetFor,
+    store, broadcast, publicBot, defaultSelection, defaultsPresetFor,
     packageImportDeps, checkedExportSkillNames, collectExportSkills,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
@@ -119,7 +118,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
             name,
             authorName: profileName,
             bots: selectedBots,
-            groups: store.groups,
             routines: routines!.listRoutines(),
             skillsByBot: collectExportSkills(selectedBots, skillNames.names),
           });
@@ -205,7 +203,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       return json(res, 200, { directory });
     }
     if (method === "POST" && path === "/api/teams/import") {
-      // Additive-only: a manifest is untrusted, so every member becomes a NEW bot and none can name an existing bot or room.
+      // Additive-only: a manifest is untrusted, so every member becomes a NEW bot and none can name an existing bot.
       const importMode = url.searchParams.get("mode") ?? "add";
       if (importMode === "replace") {
         return json(res, 400, { error: "Replacing your team is no longer supported. Reopen Import in the updated app to add bots alongside your existing conversations." });
@@ -213,7 +211,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       if (importMode !== "add" && importMode !== "project") {
         return json(res, 400, { error: "Team import mode must be add or project" });
       }
-      // No format can point at an existing room or choose a folder: workspace access comes only from this parameter.
+      // No format can choose a folder: workspace access comes only from this parameter.
       let projectCwd: string | null = null;
       if (importMode === "project") {
         const requested = url.searchParams.get("cwd");
@@ -245,10 +243,8 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           const imported = importTeamBackup(store, routines!, body, await defaultSelection(), { visibility: importVisibility });
           // A restore writes transcripts without store events: these frames carry the restored pages to other clients.
           const bots = imported.bots.map((bot) => publicBot(bot));
-          const groups = imported.groups.map((group) => groupWithThread(group));
           for (const bot of bots) broadcast({ kind: "bot", bot });
-          for (const group of groups) broadcast({ kind: "group", group });
-          return json(res, 201, { ...imported, bots, groups });
+          return json(res, 201, { ...imported, bots });
         } catch (error) {
           return json(res, 400, { error: error instanceof Error ? error.message : "Backup could not be imported" });
         }
@@ -266,7 +262,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       const options = {
         mode: importMode as "add" | "project",
         cwd: projectCwd,
-        room: url.searchParams.get("room") ?? undefined,
         ...(importVisibility ? { visibility: importVisibility } : {}),
       };
       let imported: PackageImportResult;
@@ -284,8 +279,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
         name: imported.name,
         section: imported.section,
         bots: imported.bots.map((bot) => publicBot(store.bot(bot.id) ?? bot)),
-        group: imported.group,
-        groups: imported.groups.map((created) => ({ ...created, messages: [] })),
         routines: imported.routines,
         offeredSkills: imported.offeredSkills,
         connections: imported.connections,

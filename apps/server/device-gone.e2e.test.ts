@@ -14,7 +14,6 @@ let desk: LinkedServer;
 let writer: Bot;
 let clerk: Bot;
 let scout: Bot;
-let room: { id: string };
 let routine: { id: string };
 
 async function api(server: LinkedServer, method: string, path: string, body?: unknown): Promise<any> {
@@ -22,13 +21,11 @@ async function api(server: LinkedServer, method: string, path: string, body?: un
   return { status: res.status, ...(await res.json().catch(() => ({})) as object) };
 }
 const listed = async (server: LinkedServer, device: LinkedServer) => (await api(server, "GET", "devices")).devices.find((one: { id: string }) => one.id === device.id);
-const chat = async (server: LinkedServer): Promise<{ bots: Array<Bot & { deviceOffline?: boolean; section?: string }>; groups: Array<{ id: string }>; sharedList?: string }> => await api(server, "GET", "bots?messages=0");
+const chat = async (server: LinkedServer): Promise<{ bots: Array<Bot & { deviceOffline?: boolean; section?: string }>; sharedList?: string }> => await api(server, "GET", "bots?messages=0");
 const shows = async (server: LinkedServer) => {
-  const { bots, groups } = await chat(server);
-  return { scout: bots.find((bot) => bot.id === scout.id)?.deviceOffline, room: groups.some((one) => one.id === room.id) };
+  const { bots } = await chat(server);
+  return bots.find((bot) => bot.id === scout.id)?.deviceOffline;
 };
-const OFFLINE = { scout: true, room: true };
-const GONE = { scout: undefined, room: false };
 const later = { name: "Later", prompt: "Hi", schedule: { type: "once", at: Date.now() + 3_600_000 } };
 const goAway = async (server: LinkedServer) => {
   await server.stop();
@@ -42,10 +39,9 @@ beforeAll(async () => {
   writer = (await api(home, "POST", "bots", { name: "Writer" })).bot;
   clerk = (await api(home, "POST", "bots", { name: "Clerk" })).bot;
   scout = (await api(laptop, "POST", "bots", { name: "Scout" })).bot;
-  room = (await api(laptop, "POST", "groups", { name: "Field room", memberIds: [scout.id] })).group;
   await api(laptop, "POST", "sidebar-sections", { name: "Field", botIds: [scout.id] });
   routine = (await api(laptop, "POST", "routines", { ...later, botId: scout.id })).routine;
-  for (const server of [home, desk]) await vi.waitFor(async () => expect(await shows(server)).toEqual({ scout: false, room: true }), POLL);
+  for (const server of [home, desk]) await vi.waitFor(async () => expect(await shows(server)).toBe(false), POLL);
   for (const server of [home, desk]) await vi.waitFor(async () => expect((await api(server, "GET", "routines")).routines).toHaveLength(1), POLL);
   await api(home, "PUT", "bots/order", { botIds: [writer.id, scout.id, clerk.id] });
 }, 120_000);
@@ -58,7 +54,7 @@ describe("a device missing from the tailnet", () => {
     await Promise.all([home, desk].map((server) => letLinkTimePass(server, 56)));
     for (const server of [home, desk]) {
       expect(await listed(server, laptop)).toMatchObject({ name: "laptop-c", online: false });
-      expect(await shows(server)).toEqual(OFFLINE);
+      expect(await shows(server)).toBe(true);
     }
     expect(await api(home, "PATCH", `routines/${routine.id}`, { enabled: false })).toMatchObject({ status: 503, error: expect.stringMatching(recentlyOfflineError("laptop-c", ", so nothing was changed.")) });
 
@@ -66,27 +62,26 @@ describe("a device missing from the tailnet", () => {
     await Promise.all([home, desk].map((server) => letLinkTimePass(server, 8)));
     laptop.inTailnet(false);
     await Promise.all([home, desk].map((server) => letLinkTimePass(server, 56)));
-    for (const server of [home, desk]) expect(await shows(server)).toEqual(OFFLINE);
+    for (const server of [home, desk]) expect(await shows(server)).toBe(true);
   }, 90_000);
 
   it("is not forgotten for the hours this device itself slept", async () => {
     await letLinkTimePass(home, 180, 180);
     await letLinkTimePass(home, 8);
     expect(await listed(home, laptop)).toMatchObject({ name: "laptop-c", online: false });
-    expect(await shows(home)).toEqual(OFFLINE);
+    expect(await shows(home)).toBe(true);
   }, 60_000);
 
-  it("leaves every list with its bots and rooms after that hour, also after a restart", async () => {
+  it("leaves every list with its bots after that hour, also after a restart", async () => {
     const live = await openSse(`${desk.url}/api/events`);
     try {
       await letLinkTimePass(home, 64);
       await expect.poll(() => listed(home, laptop), POLL).toBeUndefined();
       await live.until((frame) => frame.kind === "bot.deleted" && frame.botId === scout.id);
-      await live.until((frame) => frame.kind === "group.deleted" && frame.groupId === room.id);
     } finally {
       live.close();
     }
-    for (const server of [home, desk]) await expect.poll(() => shows(server), POLL).toEqual(GONE);
+    for (const server of [home, desk]) await expect.poll(() => shows(server), POLL).toBeUndefined();
     await letLinkTimePass(desk, 64);
     await expect.poll(() => listed(desk, laptop), POLL).toBeUndefined();
     expect((await api(desk, "GET", "routines")).routines).toEqual([]);
@@ -95,10 +90,10 @@ describe("a device missing from the tailnet", () => {
     await home.start();
     expect(await listed(home, laptop)).toBeUndefined();
     await expect.poll(async () => (await chat(home)).sharedList, POLL).toBeNull();
-    for (const server of [home, desk]) expect(await shows(server)).toEqual(GONE);
+    for (const server of [home, desk]) expect(await shows(server)).toBeUndefined();
   }, 90_000);
 
-  it("leaves no way to save something here for its bots, room or routine", async () => {
+  it("leaves no way to save something here for its bots or routine", async () => {
     const own = (await api(home, "POST", "routines", { ...later, botId: writer.id })).routine;
     const message = { threadId: scout.threadId, messageId: "m1" };
     const attempts: Array<[string, string, unknown?]> = [
@@ -107,9 +102,7 @@ describe("a device missing from the tailnet", () => {
       ["POST", "logins", { site: "example.test", username: "ada", password: "fixture", bots: [scout.id] }],
       ["PATCH", `bots/${scout.id}`, { name: "Taken over" }],
       ["POST", `bots/${scout.id}/messages`, { text: "Hi", threadId: scout.threadId }],
-      ["PATCH", `groups/${room.id}`, { name: "Taken over" }],
       ["POST", "routines", { ...later, botId: scout.id }],
-      ["POST", "routines", { ...later, groupId: room.id }],
       ["PATCH", `routines/${own.id}`, { botId: scout.id }],
       ["PATCH", `routines/${routine.id}`, { enabled: false }],
       ["POST", "webhooks", { name: "Hook", prompt: "Hi", botId: scout.id }],
@@ -139,7 +132,7 @@ describe("a device missing from the tailnet", () => {
     expect((await api(home, "PUT", "bots/order", { botIds: [clerk.id, writer.id] })).status).toBe(200);
     await laptop.start();
     for (const server of [home, desk]) {
-      await expect.poll(() => shows(server), POLL).toEqual({ scout: false, room: true });
+      await expect.poll(() => shows(server), POLL).toBe(false);
       const { bots } = await chat(server);
       expect(bots.find((bot) => bot.id === scout.id)?.section).toBe("Field");
       expect(bots.filter((bot) => [writer.id, scout.id, clerk.id].includes(bot.id)).map((bot) => bot.name)).toEqual(["Clerk", "Scout", "Writer"]);

@@ -7,10 +7,10 @@ import { launchVerificationServer, runControlDusk } from "./control-dusk.ts";
 import { mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
 
 // Opt in to an actual fake-engine reply containing peer mentions. A shared
-// counter makes subsequent replies plain, so channel handoffs stay bounded; it
+// counter makes subsequent replies plain, so handoffs stay bounded; it
 // lives in this launcher's own scratch directory because the fixture home does
 // not exist until the server is up. The launcher forwards FAKE_CLAUDE_*.
-const reply = "@Juniper please review. @調査担当 確認してください。 @Atlas final check.\n\nReverse: @調査担当 then @Juniper.\n\nPlain prefixes: @調査担当者 @everyone調査. Neutral: @everyone.";
+const reply = "@Juniper please review. @調査担当 確認してください。 @Atlas final check.\n\nReverse: @調査担当 then @Juniper.\n\nPlain prefixes: @調査担当者 @調査.";
 const scratch = process.argv.includes("--bot-mentions") ? mkdtempSync(join(tmpdir(), "duskbot-verify-mentions-")) : undefined;
 const fixture = await launchVerificationServer({
   ...process.env,
@@ -24,8 +24,6 @@ try {
   for (const name of ["Atlas", "Juniper", "調査担当"]) {
     await runControlDusk(["new-bot", "--name", name, "--url", fixture.info.url]);
   }
-  const { bots } = await fetch(`${fixture.info.url}/api/bots`).then((r) => r.json()) as { bots: Array<{ id: string; name: string }> };
-  await runControlDusk(["new-channel", "--name", "Design review", "--members", bots.map((b) => b.id).join(","), "--url", fixture.info.url]);
   ui = await mountPreview(fixture, {
     entry: "/src/testing/mentions.tsx", route: "/__mentions.html", title: "Isolated mention verification",
   });

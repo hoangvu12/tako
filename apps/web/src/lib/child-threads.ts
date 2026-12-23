@@ -1,4 +1,4 @@
-import type { Bot, Group, Task } from "@/state/store";
+import type { Bot, Task } from "@/state/store";
 
 export interface ThreadAddress {
   botId: string;
@@ -42,19 +42,17 @@ export interface ThreadAncestor {
   ownerBot?: Bot;
 }
 
-export function threadPathAbove(bots: readonly Bot[], groups: readonly Group[], threadId: string): ThreadAncestor[] {
+export function threadPathAbove(bots: readonly Bot[], threadId: string): ThreadAncestor[] {
   const tasks = new Map(bots.flatMap((bot) => (bot.tasks ?? []).map((task) => [task.threadId, task] as const)));
   const path: ThreadAncestor[] = [];
   for (let address = threadParentOf(tasks.get(threadId)); address; address = threadParentOf(tasks.get(address.threadId))) {
     const { threadId: above } = address;
-    const ownerBot = groups.some((group) => holds(group, above)) ? undefined : bots.find((bot) => holds(bot, above));
-    path.unshift({ address, title: threadName(bots, groups, above), ownerBot });
+    const ownerBot = bots.find((bot) => holds(bot, above));
+    path.unshift({ address, title: threadName(bots, above), ownerBot });
   }
   return path;
 }
 
-export function threadName(bots: readonly Bot[], groups: readonly Group[], threadId: string): string | undefined {
-  const room = groups.find((group) => holds(group, threadId));
-  if (room) return room.name;
+export function threadName(bots: readonly Bot[], threadId: string): string | undefined {
   return bots.flatMap((bot) => bot.tasks ?? []).find((task) => task.threadId === threadId)?.title;
 }

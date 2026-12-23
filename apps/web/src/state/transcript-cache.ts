@@ -1,7 +1,6 @@
 import { ENVIRONMENT_PATH, takeBootRead } from "./boot-reads";
 import { notePageServer } from "@/lib/page-server";
 import { optimisticMessageId } from "./optimistic-send";
-import { foldSnapshotOntoStreamed } from "./room-frames";
 import { isSavedChatList, type SavedChatList } from "./saved-chat-list";
 import type { Message } from "./store";
 
@@ -60,9 +59,26 @@ export function reconcileTranscript(
 }
 
 /** A message as the shelf keeps it: long tool output clipped. */
+export function foldSnapshotOntoStreamed(
+  current: readonly Message[],
+  heldAtStart: ReadonlySet<Message>,
+  snapshot: readonly Message[],
+): Message[] {
+  const snapshotIds = new Set(snapshot.map((message) => message.id));
+  const confirmedSends = new Set(snapshot.flatMap((message) => (message.sendId ? [message.sendId] : [])));
+  const streamed = new Map(current.filter((message) => !heldAtStart.has(message)).map((message) => [message.id, message]));
+  const firstShared = current.findIndex((message) => snapshotIds.has(message.id));
+  const tail = current.filter((message, index) => {
+    if (snapshotIds.has(message.id)) return false;
+    if (message.sendId && message.id === optimisticMessageId(message.sendId)) return !confirmedSends.has(message.sendId);
+    return index >= firstShared && streamed.has(message.id);
+  });
+  return [...snapshot.map((message) => streamed.get(message.id) ?? message), ...tail];
+}
+
 export function storableMessage(message: Message): Message {
   const output = message.tool?.output;
-  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.relay || message.roomRequest || message.comm || message.threadRef) return message;
+  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.relay || message.roomRequest || message.threadRef) return message;
   return { ...message, tool: { ...message.tool!, output: output.slice(0, CACHED_TOOL_OUTPUT), clipped: true } };
 }
 
@@ -223,7 +239,7 @@ async function readStart(shelf: TranscriptShelf, opensOn: (list: SavedChatList) 
   const list = await shelf.readList();
   if (!isSavedChatList(list)) return null;
   const selectedId = opensOn(list);
-  const threadId = [...list.bots, ...list.groups].find((owner) => owner.id === selectedId)?.threadId;
+  const threadId = list.bots.find((owner) => owner.id === selectedId)?.threadId;
   const transcript = threadId ? await shelf.readOne(threadId) : undefined;
   return isCachedTranscript(transcript) ? { list, selectedId, transcript } : { list, selectedId };
 }

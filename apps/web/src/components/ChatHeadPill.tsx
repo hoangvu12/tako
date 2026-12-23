@@ -1,6 +1,6 @@
 import { localizedTaskTitle } from "@/lib/task-title";
 import { Ellipsis, Lock, UserRound, Users } from "../icons";
-import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type RefObject } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -40,31 +40,20 @@ function privacyLabelOf(privacy: ChatHeadPrivacy): string | null {
 const CHAT_HEAD_PILL = "chat-head-pill group relative isolate flex min-w-0 max-w-full items-center gap-2 rounded-full border-[0.5px] border-transparent bg-composer py-[7.5px] pl-[7.5px] pr-[13.5px] text-ink shadow-(--shadow-float) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-ink/[0.035] before:opacity-0 before:content-[''] hover:before:opacity-100 focus-visible:before:opacity-100";
 
 
-/** A room in the pill: its members' faces where a bot's face goes, its name, and whether its panel is open. */
-export interface ChatHeadRoom {
-  name: string;
-  faces: ReactNode;
-  label: string;
-  expanded: boolean;
-}
-
-/** A bot's chat passes `bot`, `avatar` and `privacy`; a room passes `room` alone. */
 interface ChatHeadPillProps {
   bot?: Bot;
   avatar?: Pick<ComponentProps<typeof BotAvatar>, "state" | "motion" | "motionKey" | "animated">;
   privacy?: ChatHeadPrivacy;
-  room?: ChatHeadRoom;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 /** Simple mode's whole chat header: the bot's face and name in one pill, which opens and closes the bot panel. Away from
  * the bot's main conversation it also names the one on screen; a team chat says who can read it with one quiet glyph.
- * No dot: the sidebar says which of the bot's other conversations need a look. A room's header is the same pill with
- * its members' faces. */
-export function ChatHeadPill({ bot, avatar, privacy = null, room, onToggle }: ChatHeadPillProps) {
+ * No dot: the sidebar says which of the bot's other conversations need a look. */
+export function ChatHeadPill({ bot, avatar, privacy = null, onToggle }: ChatHeadPillProps) {
   const { state } = useStore();
   const panel = useBotPanel();
-  const open = room ? room.expanded : panel.shown;
+  const open = panel.shown;
   const privacyLabel = privacyLabelOf(privacy);
   const PrivacyIcon = privacy ? PRIVACY_ICONS[privacy.kind] : Users;
   const shown = bot?.tasks?.find((task) => task.threadId === bot.threadId);
@@ -72,10 +61,10 @@ export function ChatHeadPill({ bot, avatar, privacy = null, room, onToggle }: Ch
   // Simple mode calls an untitled conversation what it is, never a "thread"; a teammate's work is never named as one.
   const conversation = !bot ? null : !awayFromMainThread(bot) || shown?.openedBy?.kind === "work" ? (privacy?.kind === "shared" ? t("task.sharedChat") : null)
     : !title || title === UNTITLED ? t("task.untitledConversation") : localizedTaskTitle(title);
-  const label = room ? room.label : t("chat.openProfileAria", { name: bot?.name ?? "" });
+  const label = t("chat.openProfileAria", { name: bot?.name ?? "" });
   const conversations = bot ? botConversations(bot) : [];
-  const ancestors = bot && !room ? threadPathAbove(state.bots, state.groups, bot.threadId) : [];
-  const namesConversation = bot && !room && (conversations.length > 1 || ancestors.length > 0);
+  const ancestors = bot ? threadPathAbove(state.bots, bot.threadId) : [];
+  const namesConversation = bot && (conversations.length > 1 || ancestors.length > 0);
   if (namesConversation) {
     const current = conversations.find((entry) => entry.current);
     const crumb = conversation ?? (ancestors.length > 0 ? conversationLabel({ main: false, title: title ?? "" })
@@ -93,8 +82,8 @@ export function ChatHeadPill({ bot, avatar, privacy = null, room, onToggle }: Ch
       aria-controls={open && bot ? BOT_PANEL_ID : undefined}
       className={CHAT_HEAD_PILL}
     >
-      {room ? room.faces : bot && <BotAvatar bot={bot} size={24} {...avatar} />}
-      <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{room ? room.name : bot?.name}</span>
+      {bot && <BotAvatar bot={bot} size={24} {...avatar} />}
+      <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{bot?.name}</span>
       {conversation && (
         <>
           <Icon name="chevron-right" size={12} className="shrink-0 text-ink/[0.56]" />

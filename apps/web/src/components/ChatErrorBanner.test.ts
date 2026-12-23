@@ -40,13 +40,11 @@ describe("ChatErrorBanner", () => {
     expect(markup).toContain('class="min-w-0 flex-1 break-words"');
   });
 
-  it("is the banner both the chat and the room render", () => {
-    for (const file of ["components/ChatView.tsx", "components/GroupView.tsx"]) {
-      const text = source(file);
-      expect(text).toContain("<ChatErrorBanner");
-      expect(text).toContain('message={state.error}');
-      expect(text).toContain('dispatch({ type: "error", message: null })');
-    }
+  it("is the banner the chat renders", () => {
+    const text = source("components/ChatView.tsx");
+    expect(text).toContain("<ChatErrorBanner");
+    expect(text).toContain('message={state.error}');
+    expect(text).toContain('dispatch({ type: "error", message: null })');
     const store = source("state/store.tsx");
     expect(store).toContain("useChatErrorClear(state.error, clearChatError)");
     expect(store).not.toContain('setTimeout(() => rawDispatch({ type: "error", message: null }), 6000)');
@@ -76,9 +74,7 @@ describe("ChatNotice", () => {
     expect(text).toContain('role="status"');
   });
 
-  it("shows in the room as well as the chat", () => {
-    for (const file of ["components/ChatView.tsx", "components/GroupView.tsx"]) {
-      expect(source(file)).toContain("<ChatNotice notice={state.notice} />");
-    }
+  it("shows in the chat", () => {
+    expect(source("components/ChatView.tsx")).toContain("<ChatNotice notice={state.notice} />");
   });
 });

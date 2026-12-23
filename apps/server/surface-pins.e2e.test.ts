@@ -81,7 +81,7 @@ describe("surface pin provenance against the real server", () => {
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;
     output = "";
-    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/group-local-vm-hooks.mjs")).href,
+    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
         DUSK_DISABLE_MODEL_CATALOG_FETCH: "1",

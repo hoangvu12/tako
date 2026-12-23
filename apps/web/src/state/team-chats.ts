@@ -1,7 +1,7 @@
 // On a team's Cloud a bot's main chat is the team's; a conversation a person opens with the bot is theirs alone (no other
 // member and no admin sees it, `private: true` on the wire). Clicking a team bot in the sidebar opens that conversation,
 // and makes it the first time through the server's own new-conversation route (POST /api/bots/<id>/tasks), which records
-// the person who opened it. Group chats and every other place open as before.
+// the person who opened it. Every other place opens as before.
 //
 // The server sends each person only their own private chats, an Admin's included. It also says which conversations they
 // opened (`openedThreads` on /api/auth/session), and an Admin's own chat is still picked from those: a server from before

@@ -49,7 +49,6 @@ export interface ConfigStatus {
     sharingAllowed?: boolean;
     workspaceShared?: boolean;
   };
-  rooms: { turnTimeoutMinutes: number };
   /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers
    * older than the setting; read it with mcpCallTimeoutMinutes(). */
   mcp?: { callTimeoutMinutes: number };
@@ -101,7 +100,6 @@ export interface ConfigStatus {
     keySource?: "own" | "shared";
     sharedKey?: boolean;
     enabled: boolean;
-    jobs: { roomRouting: boolean };
   };
   /** The decision and extraction models' keys: which of the person's own are on file, never a key. */
   helpers?: {

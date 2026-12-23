@@ -25,9 +25,9 @@ export interface Case {
   files?: Array<{ name: string; text: string }>;
   /** lines the person sends next, each once the turn before it is idle */
   followUps?: string[];
-  /** doit suite: more bots, then real turns sent first in another chat of this bot (own), a named bot's chat, a room of
-   * named bots this bot is not in, or the thread under test (here), then optionally a fold of that thread */
-  setup?: { bots?: string[]; seed?: Array<{ where: "here" | "own" | { bot: string } | { room: string[] }; lines: string[] }> };
+  /** doit suite: more bots, then real turns sent first in another chat of this bot (own), a named bot's chat,
+   * or the thread under test (here), then optionally a fold of that thread */
+  setup?: { bots?: string[]; seed?: Array<{ where: "here" | "own" | { bot: string }; lines: string[] }> };
   /** what the person said before the turn under test, for the judge */
   judgeNote?: string;
   /** bots that must still exist after the turn */

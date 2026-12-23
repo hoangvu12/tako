@@ -21,8 +21,7 @@ export type NotifyKind =
    * sits silent until the resume's first token. A teammate's own step in a
    * longer chain sends none: nothing there waits on the person. */
   | "delegation-settled"
-  /** A bot's settled room reply tagged the person (`@you` or their profile name). Rooms only. On a Team Cloud also
-   * a teammate tagged by name, or a message a bot passed on to them, with `forPerson`. */
+  /** On a Team Cloud, a teammate tagged by name, or a message a bot passed on to them, with `forPerson`. */
   | "mention"
   /** The workspace crossed its monthly spend warning or reached its cap.
    * Sent to admins only, at most once per month for each. */
@@ -46,10 +45,6 @@ export interface Notification {
   /** The bot's stored profile image, when it has one; clients show it as
    * the OS notification's icon so every banner carries its bot's face. */
   avatarUrl?: string;
-  /** The room this came out of, when the bot was speaking in one. Routing
-   * already works off `threadId` alone; this is what lets a client say which
-   * room, and stack a room's banners together instead of under the bot. */
-  groupId?: string;
   /** An approval's or question's ask (`POST /api/threads/:threadId/respond` takes it), so a phone notification's
    * Approve, Deny and Answer act on that one ask. */
   requestId?: string;

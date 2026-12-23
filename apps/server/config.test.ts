@@ -23,7 +23,6 @@ import { cacheUntilConfigChanges,
   parseConfigPatch,
   parseStoredConfig,
   persistableInstanceConfigs, withProviderChosen,
-  roomTurnTimeoutMinutes,
   mcpCallTimeoutMinutes,
   threadEventLogMaxBytes,
   threadEventLogRetentionDays,
@@ -261,11 +260,10 @@ describe("configuration boundaries", () => {
     expect(() => parseConfigPatch({ defaultModelSelection })).toThrow("defaultModelSelection");
   });
 
-
   it("canonicalizes legacy browser profile ids without dropping other stored settings", () => {
     expect(parseStoredConfig({
       profile: { name: "Ada", email: "ada@example.com" },
-      rooms: { turnTimeoutMinutes: 20 },
+      threads: { maxConcurrentPerBot: 12 },
       features: { browser: true },
       browserProfiles: [
         { id: "Work", name: " Work " },
@@ -274,7 +272,7 @@ describe("configuration boundaries", () => {
       instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
     })).toEqual({
       profile: { name: "Ada", email: "ada@example.com" },
-      rooms: { turnTimeoutMinutes: 20 },
+      threads: { maxConcurrentPerBot: 12 },
       features: { browser: true },
       browserProfiles: [
         { id: "work", name: "Work", partitionId: "Work" },
@@ -520,23 +518,6 @@ describe("configuration boundaries", () => {
     }
   });
 
-  it("accepts a persisted global room turn timeout and supplies the legacy default", () => {
-    expect(parseStoredConfig({ rooms: { turnTimeoutMinutes: 20 } })).toEqual({
-      rooms: { turnTimeoutMinutes: 20 },
-    });
-    expect(roomTurnTimeoutMinutes({ rooms: { turnTimeoutMinutes: 20 } })).toBe(20);
-    expect(roomTurnTimeoutMinutes({})).toBe(5);
-  });
-
-  it.each([0, 1.5, 1441, "20", null])(
-    "rejects an invalid room turn timeout: %j",
-    (turnTimeoutMinutes) => {
-      expect(() => parseConfigPatch({ rooms: { turnTimeoutMinutes } })).toThrow(
-        "rooms.turnTimeoutMinutes",
-      );
-    },
-  );
-
   it("accepts a persisted MCP call timeout and supplies the legacy default", () => {
     expect(parseStoredConfig({ mcp: { callTimeoutMinutes: 30 } })).toEqual({
       mcp: { callTimeoutMinutes: 30 },
@@ -693,10 +674,10 @@ describe("a config.json saved with a byte order mark", () => {
   it("loads instead of being ignored", () => {
     const path = join(DATA_DIR, "config.json");
     mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, bom + JSON.stringify({ rooms: { turnTimeoutMinutes: 25 } }, null, 2));
+    writeFileSync(path, bom + JSON.stringify({ threads: { maxConcurrentPerBot: 15 } }, null, 2));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 25 });
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 15 });
       expect(warn.mock.calls.some(([line]) => String(line).includes("ignoring"))).toBe(false);
     } finally {
       warn.mockRestore();
@@ -712,12 +693,12 @@ describe("a config.json saved with a byte order mark", () => {
       mcpServers: { notes: { command: "npx", args: ["notes-mcp"] } },
     }, null, 2));
     try {
-      saveConfig({ rooms: { turnTimeoutMinutes: 25 } });
+      saveConfig({ threads: { maxConcurrentPerBot: 15 } });
       const disk = JSON.parse(readFileSync(path, "utf8"));
       expect(disk).toMatchObject({
         xai: { key: "xai-fixture" },
         mcpServers: { notes: { command: "npx", args: ["notes-mcp"] } },
-        rooms: { turnTimeoutMinutes: 25 },
+        threads: { maxConcurrentPerBot: 15 },
       });
     } finally {
       rmSync(path, { force: true });
@@ -727,7 +708,7 @@ describe("a config.json saved with a byte order mark", () => {
   describe("a hand edit that breaks config.json", () => {
     const path = () => join(DATA_DIR, "config.json");
     const lastGood = () => `${path()}.last-good`;
-    const broken = '{\n  "xai": { "key": "xai-fixture-secret" }\n  "rooms": { "turnTimeoutMinutes": 40 }\n}\n';
+    const broken = '{\n  "xai": { "key": "xai-fixture-secret" }\n  "threads": { "maxConcurrentPerBot": 14 }\n}\n';
     const clean = () => {
       for (const name of readdirSync(DATA_DIR).filter((entry) => entry.startsWith("config.json"))) rmSync(join(DATA_DIR, name), { force: true });
       loadConfig();
@@ -744,13 +725,13 @@ describe("a config.json saved with a byte order mark", () => {
     });
 
     it("starts from the last good copy, says where the file broke without quoting it, and leaves the file as it was", () => {
-      writeFileSync(path(), JSON.stringify({ rooms: { turnTimeoutMinutes: 25 } }));
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 25 });
+      writeFileSync(path(), JSON.stringify({ threads: { maxConcurrentPerBot: 15 } }));
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 15 });
       expect(configFileProblem()).toBeNull();
-      expect(JSON.parse(readFileSync(lastGood(), "utf8"))).toEqual({ rooms: { turnTimeoutMinutes: 25 } });
+      expect(JSON.parse(readFileSync(lastGood(), "utf8"))).toEqual({ threads: { maxConcurrentPerBot: 15 } });
 
       writeFileSync(path(), broken);
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 25 });
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 15 });
       expect(configFileProblem()).toEqual({ file: "config.json", reason: "invalid JSON at line 3, column 3", lastGood: true });
       expect(readFileSync(path(), "utf8")).toBe(broken);
       const logged = warn.mock.calls.map((call: unknown[]) => String(call[0])).join("\n");
@@ -762,31 +743,31 @@ describe("a config.json saved with a byte order mark", () => {
       writeFileSync(path(), JSON.stringify({ language: "de" }));
       loadConfig();
       writeFileSync(path(), broken);
-      saveConfig({ rooms: { turnTimeoutMinutes: 30 } });
+      saveConfig({ threads: { maxConcurrentPerBot: 13 } });
       expect(readFileSync(path(), "utf8")).toBe(broken);
-      expect(JSON.parse(readFileSync(lastGood(), "utf8"))).toEqual({ language: "de", rooms: { turnTimeoutMinutes: 30 } });
-      expect(loadConfig()).toMatchObject({ language: "de", rooms: { turnTimeoutMinutes: 30 } });
+      expect(JSON.parse(readFileSync(lastGood(), "utf8"))).toEqual({ language: "de", threads: { maxConcurrentPerBot: 13 } });
+      expect(loadConfig()).toMatchObject({ language: "de", threads: { maxConcurrentPerBot: 13 } });
       expect(readdirSync(DATA_DIR).filter((name) => name.startsWith("config.json.unreadable-"))).toEqual([]);
     });
 
     it("treats a file that parses but holds a setting of the wrong kind the same way: a save still takes effect", () => {
-      const wrongKind = JSON.stringify({ rooms: { turnTimeoutMinutes: "soon" } });
-      writeFileSync(path(), JSON.stringify({ rooms: { turnTimeoutMinutes: 25 } }));
+      const wrongKind = JSON.stringify({ threads: { maxConcurrentPerBot: "soon" } });
+      writeFileSync(path(), JSON.stringify({ threads: { maxConcurrentPerBot: 15 } }));
       loadConfig();
       writeFileSync(path(), wrongKind);
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 25 });
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 15 });
       expect(configFileProblem()).toMatchObject({ lastGood: true });
       saveConfig({ language: "de" });
       expect(readFileSync(path(), "utf8")).toBe(wrongKind);
-      expect(loadConfig()).toMatchObject({ language: "de", rooms: { turnTimeoutMinutes: 25 } });
+      expect(loadConfig()).toMatchObject({ language: "de", threads: { maxConcurrentPerBot: 15 } });
     });
 
     it("uses the defaults and says so when there is no earlier copy, and is quiet again once the file is fixed", () => {
       writeFileSync(path(), broken);
-      expect(loadConfig().rooms).toBeUndefined();
+      expect(loadConfig().threads).toBeUndefined();
       expect(configFileProblem()).toEqual({ file: "config.json", reason: "invalid JSON at line 3, column 3", lastGood: false });
-      writeFileSync(path(), JSON.stringify({ rooms: { turnTimeoutMinutes: 40 } }));
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 40 });
+      writeFileSync(path(), JSON.stringify({ threads: { maxConcurrentPerBot: 14 } }));
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 14 });
       expect(configFileProblem()).toBeNull();
     });
   });
@@ -899,18 +880,18 @@ describe("loadConfig between changes", () => {
     const path = join(DATA_DIR, "config.json");
     mkdirSync(DATA_DIR, { recursive: true });
     const settle = () => { const past = new Date(Date.now() - 60_000); utimesSync(path, past, past); };
-    writeFileSync(path, JSON.stringify({ rooms: { turnTimeoutMinutes: 10 } }));
+    writeFileSync(path, JSON.stringify({ threads: { maxConcurrentPerBot: 10 } }));
     settle();
     try {
       const first = loadConfig();
-      first.rooms!.turnTimeoutMinutes = 999;
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 10 });
-      saveConfig({ rooms: { turnTimeoutMinutes: 20 } });
+      first.threads!.maxConcurrentPerBot = 9;
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 10 });
+      saveConfig({ threads: { maxConcurrentPerBot: 12 } });
       settle();
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 20 });
-      writeFileSync(path, JSON.stringify({ rooms: { turnTimeoutMinutes: 30 } }));
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 12 });
+      writeFileSync(path, JSON.stringify({ threads: { maxConcurrentPerBot: 13 } }));
       settle();
-      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 30 });
+      expect(loadConfig().threads).toEqual({ maxConcurrentPerBot: 13 });
     } finally {
       rmSync(path, { force: true });
     }
@@ -918,18 +899,18 @@ describe("loadConfig between changes", () => {
 });
 
 describe("saving the newer sections", () => {
-  it("persists the Anthropic key, room settings, section by section", () => {
+  it("persists the Anthropic key and the thread limit, section by section", () => {
     const path = join(DATA_DIR, "config.json");
     mkdirSync(DATA_DIR, { recursive: true });
     writeFileSync(path, JSON.stringify({ xai: { key: "xai-fixture" } }));
     try {
       saveConfig({ anthropic: { key: "sk-ant-fixture" } });
-      saveConfig({ rooms: { turnTimeoutMinutes: 25 } });
+      saveConfig({ threads: { maxConcurrentPerBot: 15 } });
       const disk = JSON.parse(readFileSync(path, "utf8"));
       expect(disk).toMatchObject({
         xai: { key: "xai-fixture" },
         anthropic: { key: "sk-ant-fixture" },
-        rooms: { turnTimeoutMinutes: 25 },
+        threads: { maxConcurrentPerBot: 15 },
       });
     } finally {
       rmSync(path, { force: true });
@@ -1735,11 +1716,10 @@ describe("credential env preference", () => {
     expect(loadConfig().profile).toEqual({ name: "Recovery fixture" });
   });
 
-  it("persists the replay tool-history switch, and drops the room context switches an older file holds", () => {
+  it("persists the replay tool-history switch", () => {
     expect(loadConfig().context?.replayToolHistory).toBeUndefined();
     saveConfig({ context: { replayToolHistory: true } });
     expect(loadConfig().context).toEqual({ replayToolHistory: true });
-    expect(parseStoredConfig({ context: { roomSessions: true, roomCompactAt: 0.5, replayToolHistory: false } })).toEqual({ context: { replayToolHistory: false } });
   });
 
   it("falls back to the config file when the env var is unset (dev mode)", () => {
@@ -2416,11 +2396,11 @@ describe("X research's included relay token", () => {
   it("still loads a config.json saved with the old own treg token, and keeps that token out of the config", () => {
     const path = join(DATA_DIR, "config.json");
     mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, JSON.stringify({ rooms: { turnTimeoutMinutes: 25 }, treg: { token: "treg_old" } }));
+    writeFileSync(path, JSON.stringify({ threads: { maxConcurrentPerBot: 15 }, treg: { token: "treg_old" } }));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const loaded = loadConfig();
-      expect(loaded.rooms).toEqual({ turnTimeoutMinutes: 25 });
+      expect(loaded.threads).toEqual({ maxConcurrentPerBot: 15 });
       expect(JSON.stringify(loaded)).not.toContain("treg_old");
       expect(warn.mock.calls.some(([line]) => String(line).includes("ignoring"))).toBe(false);
     } finally {

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { initialState, reducer, type AppState, type Bot, type Group } from "@/state/store";
+import { initialState, reducer, type AppState, type Bot } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({}),
@@ -12,7 +12,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return { ...original, useStore: () => ({ state: { ...original.initialState, bots: [scout] }, dispatch: vi.fn() }) };
 });
 
-import { BotListItem, botRowProps, GroupListItem } from "./Sidebar";
+import { BotListItem, botRowProps } from "./Sidebar";
 
 const scout: Bot = {
   id: "scout", threadId: "thread-scout", name: "Scout", title: "", description: "", notifications: true, color: "green", unread: false,
@@ -40,25 +40,6 @@ describe("a bot on another Device", () => {
   it("shows its last reply again once its Device is back", () => {
     const row = rowAfter({ deviceOffline: true }, { deviceOffline: false });
     expect(row).toContain(preview("Repos checked."));
-    expect(row).not.toContain("offline-mark");
-  });
-});
-
-describe("a group chat on another Device", () => {
-  const scouts: Group = { id: "scouts", threadId: "thread-scouts", name: "Scouts", memberIds: [scout.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1, description: "Field notes" };
-  const groupRow = (deviceOffline: boolean) => renderToStaticMarkup(createElement(GroupListItem, { group: { ...scouts, device, deviceOffline }, density: "comfortable", onMenu: vi.fn() }));
-
-  it("stays listed, marked offline, while its Device does not answer", () => {
-    const row = groupRow(true);
-    expect(row).toContain("Scouts");
-    expect(row).toContain('data-testid="offline-mark"');
-    expect(row).toMatch(/>laptop-c is offline</);
-    expect(row).not.toContain("Field notes");
-  });
-
-  it("shows its description again once its Device is back", () => {
-    const row = groupRow(false);
-    expect(row).toContain("Field notes");
     expect(row).not.toContain("offline-mark");
   });
 });

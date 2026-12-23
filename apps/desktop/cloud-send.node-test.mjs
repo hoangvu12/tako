@@ -364,64 +364,6 @@ test("the latest whole send is kept apart from a later one-login send, which nev
   assert.equal(parseSendState(store.value).clouds[CLOUD].whole.reason, "my-cloud");
 });
 
-test("a room's chats go with the room, whatever bots the other computer has, and never as a bot's", async () => {
-  const { sides, posted } = chatSides({ threads: { "t-a": 1 } });
-  const local = sides.deps.local;
-  const room = { name: "Launch", memberIds: ["ember"], bulletin: "Ship it." };
-  sides.deps.local = async (route) => {
-    if (route === "/api/cloud-send/chats") return new Response(JSON.stringify({ v: 1, dataDir: "/desk/.duskbot", conversations: [
-      { bot: "ember", threadId: "t-a", last: 1, lastId: "t-a-1", busy: false }, { room: "r-launch", threadId: "t-room", last: 1, lastId: "t-room-1", busy: false },
-      { room: "r-busy", threadId: "t-busy", last: 1, lastId: "t-busy-1", busy: true }, { bot: "ember", room: "r-both", threadId: "t-both", last: 1, lastId: "t-both-1", busy: false },
-    ] }), { status: 200 });
-    if (route.startsWith("/api/cloud-send/chats/rows?thread=t-room&")) return new Response(JSON.stringify({ room: "r-launch", roomInfo: room, task: { threadId: "t-room", title: "Plan", createdAt: 1 },
-      rows: [{ id: "t-room-1", at: 1 }], leaf: "t-room-1", last: 1, lastId: "t-room-1", more: false, restarted: false, attachments: [] }), { status: 200 });
-    return local(route);
-  };
-  let bodies = [];
-  const open = sides.deps.cloud.open;
-  sides.deps.cloud.open = async () => {
-    const session = await open();
-    const call = session.call;
-    session.call = async (method, route, body) => { if (route === "/api/cloud-send/chats") bodies.push(body.conversations); return call(method, route, body); };
-    return session;
-  };
-  await createCloudSend(sides.deps).send();
-  assert.deepEqual(posted.flat().map((entry) => entry.threadId), ["t-a", "t-room"]);
-  const sent = bodies.flat().find((entry) => entry.threadId === "t-room");
-  assert.deepEqual({ room: sent.room, roomInfo: sent.roomInfo, bot: sent.bot, task: sent.task.title }, { room: "r-launch", roomInfo: room, bot: undefined, task: "Plan" });
-});
-
-test("a room nobody wrote in yet goes once as its thread with no rows, so the other computer makes it; one with no bot never goes", async () => {
-  let answer = "waiting";
-  const { sides, posted } = chatSides({ threads: { "t-a": 1 }, answer: (entry) => entry.threadId === "t-quiet" ? answer : "accepted" });
-  const local = sides.deps.local;
-  const room = { name: "Quiet", memberIds: ["ember"], bulletin: "" };
-  const asked = [];
-  sides.deps.local = async (route) => {
-    if (route === "/api/cloud-send/chats") return new Response(JSON.stringify({ v: 1, dataDir: "/desk/.duskbot", conversations: [{ bot: "ember", threadId: "t-a", last: 1, lastId: "t-a-1", busy: false }],
-      rooms: [{ room: "r-quiet", threadId: "t-quiet", members: ["ember"] }, { room: "r-lonely", threadId: "t-lonely", members: [] }] }), { status: 200 });
-    if (route.startsWith("/api/cloud-send/chats/rows?thread=t-quiet&")) {
-      asked.push(route);
-      return new Response(JSON.stringify({ room: "r-quiet", roomInfo: room, task: { threadId: "t-quiet", title: "Untitled", createdAt: 1 }, rows: [], leaf: null, last: 0, lastId: null,
-        more: false, restarted: false, attachments: [] }), { status: 200 });
-    }
-    return local(route);
-  };
-  const store = stored();
-  const send = createCloudSend({ ...sides.deps, store });
-  await send.send();
-  assert.deepEqual(posted.flat().filter((entry) => entry.threadId !== "t-a"), [{ threadId: "t-quiet", rows: [], sent: false }], "the room with a bot goes; the other never does");
-  assert.equal(store.value.clouds[CLOUD].chats["t-quiet"], undefined, "The other computer did not make it yet: it goes again");
-  answer = "accepted";
-  await send.send();
-  assert.deepEqual(posted.at(-1), [{ threadId: "t-quiet", rows: [], sent: false }]);
-  assert.deepEqual(store.value.clouds[CLOUD].chats["t-quiet"], { after: 0, id: "" });
-  const before = posted.length;
-  await send.send();
-  assert.equal(posted.length, before, "made there once: never sent again");
-  assert.equal(asked.length, 2);
-});
-
 test("nothing answering on the way to the other computer is told from a refusal", () => {
   assert.equal(unanswered(new TypeError("fetch failed")), true);
   assert.equal(unanswered(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" })), true);

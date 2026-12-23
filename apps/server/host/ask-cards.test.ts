@@ -35,10 +35,6 @@ function world(options: { inboxThread?: string; live?: string[] } = {}) {
     },
     taskByThread: (botId: string, threadId: string) => (bots.find((bot) => bot.id === botId)?.tasks ?? []).find((task) => task.threadId === threadId),
     patchTask: () => null,
-    group: () => undefined,
-    groupTaskByThread: () => undefined,
-    patchGroup: () => null,
-    groupByThread: (threadId: string) => (threadId === "room" ? { id: "room" } : undefined),
   };
   const nodes = new Map<string, HandoffView>();
   const answered: Array<{ id: string; text: string }> = [];
@@ -136,23 +132,6 @@ describe("a teammate's NEEDS INPUT question", () => {
     expect(w.rows("work").map((row) => row.card?.requestId)).toEqual(["needs-input-as_1-1", "needs-input-as_1-2"]);
   });
 
-  it("asks a room member's question with the same card, in place of the member's own line, and answers the waiting work from it", () => {
-    const room = world();
-    room.store.appendMessage("work", { role: "bot", kind: "text", text: "My part is done.", from: { botId: "scout", name: "Scout", color: "orange" } });
-    room.store.appendMessage("work", { role: "bot", kind: "text", text: `Checked.\nNEEDS INPUT: ${QUESTION}`, from: { botId: "ledger", name: "Ledger", color: "teal" } });
-    const member = room.node({ groupId: "room", question: QUESTION });
-    room.cards.park(member, QUESTION);
-    const [other, line, card] = room.rows("work");
-    expect(other!.text).toBe("My part is done.");
-    expect(line).toMatchObject({ text: "Checked.", from: { botId: "ledger" } });
-    expect(card).toMatchObject({ kind: "options", from: { botId: "ledger" }, card: { subtitle: QUESTION, requestId: "needs-input-as_1-1" } });
-    expect(room.notified.map((notification) => notification.kind)).toEqual(["question"]);
-    expect(room.cards.answerParked("work", "needs-input-as_1-1", "Short and friendly")).toBe(true);
-    expect(room.answered).toEqual([{ id: "as_1", text: "Short and friendly" }]);
-    expect(room.rows("work").find((row) => row.card)!.card).toMatchObject({ answered: "answer", answeredText: "Short and friendly" });
-    expect(room.cards.answerParked("work", "needs-input-as_1-1", "once more")).toBe(false);
-  });
-
   it("keeps a parked card's chip, and leaves telling the person to the card itself", () => {
     const card = world({ inboxThread: "inbox" });
     card.cards.park(card.node({ cards: ["m9"] }), "Waiting on the person: connect Gmail");
@@ -219,7 +198,7 @@ describe("nothing stale waits on the person", () => {
     ask(w, "work", "req-1");
     ask(w, "work", "req-2");
     ask(w, "work", "req-3");
-    w.cards.askedAgain("work", "req-3", "ledger");
+    w.cards.askedAgain("work", "req-3");
     expect(w.rows("work").map((row) => row.card!.answered ?? null)).toEqual(["unavailable", null, null]);
   });
 
@@ -249,7 +228,7 @@ describe("nothing stale waits on the person", () => {
     expect(["chat", "answered", "live", "parked"].map((thread) => w.rows(thread)[0]!.card!.answered ?? null)).toEqual([null, null, null, null]);
   });
 
-  it("another bot's line, a relay or a room does not count as the person moving on", () => {
+  it("another bot's line or a relay does not count as the person moving on", () => {
     const w = world();
     ask(w, "peer", "req-peer");
     w.store.appendMessage("peer", { role: "user", kind: "text", text: "from Scout", peerAsk: { botId: "scout", name: "Scout" } });
@@ -257,10 +236,7 @@ describe("nothing stale waits on the person", () => {
     ask(w, "slack", "req-slack");
     w.store.appendMessage("slack", { role: "user", kind: "text", text: "ok", relayed: true });
     w.cards.movedOn("slack");
-    ask(w, "room", "req-room");
-    w.store.appendMessage("room", { role: "user", kind: "text", text: "ok" });
-    w.cards.movedOn("room");
-    expect(["peer", "slack", "room"].map((thread) => w.rows(thread)[0]!.card!.answered ?? null)).toEqual([null, null, null]);
+    expect(["peer", "slack"].map((thread) => w.rows(thread)[0]!.card!.answered ?? null)).toEqual([null, null]);
   });
 
   it("a bot's own reply that ends on NEEDS INPUT becomes the question card, once", () => {
@@ -373,7 +349,7 @@ describe("a typed line answers a question card", () => {
     expect(result?.message).toMatchObject({ role: "user", replyToId: copy.id, sendId: "send-2" });
   });
 
-  it("leaves everything else to the usual send: no live card, a reply to another line, Stop, a room, a card that takes only its options", async () => {
+  it("leaves everything else to the usual send: no live card, a reply to another line, Stop, a card that takes only its options", async () => {
     const idle = world();
     const asked = question(idle, "work");
     expect(await idle.cards.typed(AUTH, "work", "Yes", undefined, {})).toBeNull();
@@ -383,7 +359,6 @@ describe("a typed line answers a question card", () => {
     const other = busy.say("work", "I checked.");
     expect(await busy.cards.typed(AUTH, "work", "Thanks", other, {})).toBeNull();
     expect(await busy.cards.typed(AUTH, "work", "stop", undefined, {})).toBeNull();
-    expect(await busy.cards.typed(AUTH, "room", "Yes", undefined, {})).toBeNull();
     const fixed = world({ live: ["req-1"] });
     question(fixed, "work", { fixedOptions: true });
     expect(await fixed.cards.typed(AUTH, "work", "Yes", undefined, {})).toBeNull();

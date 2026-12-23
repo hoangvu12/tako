@@ -29,7 +29,7 @@ let root: Root;
 let container: HTMLElement;
 beforeEach(() => {
   fixture.state = {
-    hydrated: true, bots: [scout], groups: [], routines: [routine], webhooks: [], routinesFocus: { nonce: 0 }, config: {},
+    hydrated: true, bots: [scout], routines: [routine], webhooks: [], routinesFocus: { nonce: 0 }, config: {},
     routineRuns: [
       run("run-ok", "completed", { output: "Three new emails, none urgent." }),
       run("run-bad", "failed", { error: "The inbox could not be reached." }),

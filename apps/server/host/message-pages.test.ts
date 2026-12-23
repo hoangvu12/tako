@@ -39,7 +39,6 @@ describe("pageMessage", () => {
     const rows: Array<Partial<Message>> = [
       { relay: { kind: "told", email: "bob@example.com", name: "Bob" } },
       { roomRequest: { id: "q1", phase: "result" } },
-      { comm: { groupId: "g1", withBotId: "b2", withName: "Ada", withColor: "blue" } },
       { threadRef: { botId: "b1", threadId: "th2", title: "Side job" } },
       { kind: "text" },
     ];

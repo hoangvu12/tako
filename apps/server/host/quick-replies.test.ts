@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { RuntimeEvent, SteerAside, SteerOutcome } from "../contracts.ts";
 import { answeredNote, createQuickReplies, whyNoQuickReply, type AsideWriter, type QuickReplyEngine, type QuickReplyFacts, type QuickReplyRequest } from "./quick-replies.ts";
 
-const typed: QuickReplyFacts = { text: "are you doing this yourself?", personsOwn: true, files: false, command: false, room: false, oneOnOne: true, waitingOnPerson: false };
+const typed: QuickReplyFacts = { text: "are you doing this yourself?", personsOwn: true, files: false, command: false, oneOnOne: true, waitingOnPerson: false };
 
 describe("whyNoQuickReply", () => {
   it("takes a person's own typed message while the turn runs", () => {

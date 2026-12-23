@@ -6,7 +6,7 @@ description: "Where things are in the Takodachi app, by its own labels, on deskt
 Quoted words are the app's labels. Give the steps from here; if a place is not here, say you can't confirm it.
 
 ## Around the app
-- Sidebar: + ("New bot", "New group chat", "Templates"), "Search" (⌘K); at the bottom the avatar menu and "Connect apps" (an app > "Connect").
+- Sidebar: + ("New bot", "Templates"), "Search" (⌘K); at the bottom the avatar menu and "Connect apps" (an app > "Connect").
 - Avatar menu: "Connect your phone", "Keyboard shortcuts", "About", "Settings".
 - Bot row (right-click): "Pin", "Move to", "Move to device", "Rename bot", "Bot settings", "Archive", "Delete". Section header: "Move up", "Move down".
 - Bot panel (click the bot's name atop its chat): "Details" ("Conversations", "Model": "Use this model for" > "All bots" changes every bot); "Computer" ("Take control"); "Advanced" ("Name and role", "Instructions", "What it remembers", "Skills", "Tools", "Permissions" > "Approval level", "Working folder", "Make chief of staff").
@@ -30,7 +30,7 @@ Quoted words are the app's labels. Give the steps from here; if a place is not h
 ## Desktop, web, phone
 - Desktop only: the place switcher atop the sidebar, "Diagnostics", "Copy to…", "Connect from elsewhere".
 - Web only: "People", "Activity"; no "Sign out".
-- Phone app: avatar ("You and settings") > "Computers" > "Add a computer or server", "Notifications", "Voice", "Routines", "Connected apps", "Vault", "Sign out"; bot settings open from its "Profile". No "Templates", group chats, archive or delete.
+- Phone app: avatar ("You and settings") > "Computers" > "Add a computer or server", "Notifications", "Voice", "Routines", "Connected apps", "Vault", "Sign out"; bot settings open from its "Profile". No "Templates", archive or delete.
 
 ## Not in the app
 Starting fresh, choosing what bots ping you about, backing up a linked server alone.

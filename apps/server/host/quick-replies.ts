@@ -38,7 +38,6 @@ export interface QuickReplyFacts {
   files: boolean;
   command: boolean;
   followUp?: string;
-  room: boolean;
   oneOnOne: boolean;
   waitingOnPerson: boolean;
 }
@@ -50,7 +49,6 @@ export function whyNoQuickReply(facts: QuickReplyFacts): string | null {
   if (facts.files) return "it carries files";
   if (facts.command) return "it opens with a command";
   if (facts.followUp !== undefined && facts.followUp !== "steer") return `sent to ${facts.followUp}`;
-  if (facts.room) return "a room";
   if (!facts.oneOnOne) return "not a one-to-one chat";
   if (facts.waitingOnPerson) return "the turn waits on the person";
   return null;

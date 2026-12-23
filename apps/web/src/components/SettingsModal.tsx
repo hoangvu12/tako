@@ -151,7 +151,7 @@ export function SettingsModal() {
   const paneKey = `${pane}:${page ?? ""}`;
   const botTarget = useBotTarget();
   const botPages = (): SubPage[] => {
-    const bot = botTarget?.kind === "bot" ? state.bots.find((entry) => entry.id === botTarget.id) : undefined;
+    const bot = botTarget ? state.bots.find((entry) => entry.id === botTarget.id) : undefined;
     const top = targetPage(botTarget, bot);
     return top ? [top] : [];
   };
@@ -175,7 +175,7 @@ export function SettingsModal() {
     setSub({ key: paneKey, stack: linkedPage(requested) });
     setPhoneList(false);
   }
-  // a bot or group chat asked for from its panel: the Bots pane on it, at its row's page
+  // a bot asked for from its panel: the Bots pane on it, at its row's page
   const [seenBot, setSeenBot] = useState(0);
   if (botTarget && botTarget.nonce !== seenBot) {
     setSeenBot(botTarget.nonce);

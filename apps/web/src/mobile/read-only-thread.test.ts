@@ -25,7 +25,7 @@ const bot = (subagent?: { status: "running" | "done" }): Bot => ({
 const phoneChat = (of: Bot) => {
   initialState.instances = [engine];
   return renderToStaticMarkup(createElement(PlatformContext, { value: android },
-    createElement(StoreProvider, null, createElement(ChatScreen, { bot: of, members: [], onBack() {}, onProfile() {}, onComputer() {} }))));
+    createElement(StoreProvider, null, createElement(ChatScreen, { bot: of, onBack() {}, onProfile() {}, onComputer() {} }))));
 };
 
 describe("the phone chat", () => {

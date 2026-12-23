@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, type Rea
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
-import type { Bot, Group, Message } from "@/state/store";
+import type { Bot, Message } from "@/state/store";
 import { CloudOff } from "../icons";
 
 export function OfflineLine({ name }: { name: string }) {
@@ -21,7 +21,7 @@ export function OfflineText({ name, device }: { name: string; device: string }) 
   );
 }
 
-export function OfflineInMenu({ of }: { of: Pick<Bot | Group, "device"> }) {
+export function OfflineInMenu({ of }: { of: Pick<Bot, "device"> }) {
   return <p role="status" className="m-0 px-2 py-1.5 text-[12px] leading-4 text-ink-secondary">{t("otherDevice.offline.row", { device: of.device?.name ?? "" })}</p>;
 }
 

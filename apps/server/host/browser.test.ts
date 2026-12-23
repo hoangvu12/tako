@@ -65,7 +65,7 @@ function setup(engine: "chrome" | "agent-browser" | undefined, { server = false,
     cfg,
     store: () => ({ bots, bot: (id: string) => bots.find((bot) => bot.id === id), botByThread: () => bots[0] }) as unknown as Pick<Store, "bots" | "bot" | "botByThread">,
     turnResources: turnResources ?? { free: () => true, holder: holder ?? (() => undefined), onClaim: () => () => {}, onRelease: () => () => {} },
-    activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "ada-chat", "cleo-chat", "room-chat", "main-chat"].map((threadId) => [threadId, turn.generation])),
+    activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "ada-chat", "cleo-chat", "ben-chat", "main-chat"].map((threadId) => [threadId, turn.generation])),
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
     DESKTOP_MANAGED: !server,
     PORT: 4100,
@@ -356,22 +356,22 @@ describe("a deleted bot's browser", () => {
   });
 });
 
-const teamAudiences = (threadId: string): Audience => ({ "ada-chat": "member:p_ada", "cleo-chat": "member:p_cleo", "room-chat": "room:launch" } as Record<string, Audience>)[threadId] ?? "team";
+const teamAudiences = (threadId: string): Audience => ({ "ada-chat": "member:p_ada", "cleo-chat": "member:p_cleo", "ben-chat": "member:p_ben" } as Record<string, Audience>)[threadId] ?? "team";
 const at = (threadId: string) => ({ threadId, generation: "gen-1" });
 const AUDIENCES_FILE = join(DATA_DIR, "browser", "audiences.json");
-const ADA = audienceBrowserSuffix("member:p_ada"), CLEO = audienceBrowserSuffix("member:p_cleo"), ROOM = audienceBrowserSuffix("room:launch");
+const ADA = audienceBrowserSuffix("member:p_ada"), CLEO = audienceBrowserSuffix("member:p_cleo"), BEN = audienceBrowserSuffix("member:p_ben");
 function forgetAudiences() { rmSync(AUDIENCES_FILE, { force: true }); }
 
 describe("a Team Cloud's browsers, one per audience", () => {
   afterEach(forgetAudiences);
 
-  it("gives each member's private chat, a group chat and the team's chat a profile of its own", async () => {
+  it("gives each member's private chat and the team's chat a profile of its own", async () => {
     const { host, minted } = setup("chrome", { audienceOf: teamAudiences });
-    const browsers = await Promise.all(["ada-chat", "cleo-chat", "room-chat", "main-chat"].map((thread) => host.browserIntegration("scout", undefined, at(thread))));
+    const browsers = await Promise.all(["ada-chat", "cleo-chat", "ben-chat", "main-chat"].map((thread) => host.browserIntegration("scout", undefined, at(thread))));
     expect(browsers.map((browser) => browser?.spec.args), "one profile per audience; the team's keeps the bot's own").toEqual([
-      [`bot:scout${ADA}`], [`bot:scout${CLEO}`], [`bot:scout${ROOM}`], ["bot:scout"],
+      [`bot:scout${ADA}`], [`bot:scout${CLEO}`], [`bot:scout${BEN}`], ["bot:scout"],
     ]);
-    expect(browsers.map((browser) => browser?.session)).toEqual([`bot-scout${ADA}`, `bot-scout${CLEO}`, `bot-scout${ROOM}`, "bot-scout"]);
+    expect(browsers.map((browser) => browser?.session)).toEqual([`bot-scout${ADA}`, `bot-scout${CLEO}`, `bot-scout${BEN}`, "bot-scout"]);
     expect(minted.map((capability) => (capability as { browserSession: string }).browserSession), "each turn's tools reach its own audience's browser").toEqual(browsers.map((browser) => browser?.session));
     // The live view and the agent name the same browser.
     expect(host.currentBrowserSession("scout", undefined, "member:p_ada")).toBe(browsers[0]!.session);
@@ -381,7 +381,7 @@ describe("a Team Cloud's browsers, one per audience", () => {
   it("splits a shared profile and a temporary browser by audience too", async () => {
     const { host } = setup("chrome", { audienceOf: teamAudiences });
     expect((await host.browserIntegration("scout", "work", at("ada-chat")))?.spec.args).toEqual([`shared:p-work${ADA}`]);
-    expect((await host.browserIntegration("scout", "work", at("room-chat")))?.spec.args).toEqual([`shared:p-work${ROOM}`]);
+    expect((await host.browserIntegration("scout", "work", at("ben-chat")))?.spec.args).toEqual([`shared:p-work${BEN}`]);
     expect((await host.browserIntegration("scout", "work", at("main-chat")))?.spec.args).toEqual(["shared:p-work"]);
     const ada = await host.browserIntegration("scout", "guest", at("ada-chat"));
     const cleo = await host.browserIntegration("scout", "guest", at("cleo-chat"));
@@ -394,7 +394,7 @@ describe("a Team Cloud's browsers, one per audience", () => {
   it("names a shared profile's saved sign-ins by audience on agent-browser too", () => {
     const { host } = setup(undefined, { audienceOf: teamAudiences });
     expect(host.currentBrowserSession("scout", "work", "member:p_ada")).toBe(`p-work${ADA}`);
-    expect(host.currentBrowserSession("scout", "work", "room:launch")).toBe(`p-work${ROOM}`);
+    expect(host.currentBrowserSession("scout", "work", "member:p_ben")).toBe(`p-work${BEN}`);
     expect(host.currentBrowserSession("scout", "work", "team")).toBe("p-work");
     expect(host.currentBrowserSession("scout", undefined, "member:p_ada")).toBe(`bot-scout${ADA}`);
   });

@@ -13,7 +13,7 @@ import type { ProviderRegistry } from "../harness/registry.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import type { BotRecord, GroupRecord, Store } from "../store.ts";
+import type { BotRecord, Store } from "../store.ts";
 import type { ModelSelectionCheck } from "./bots-create.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
@@ -33,7 +33,6 @@ export interface BotSettingsRouteDeps {
   storedAvatarExists(avatarUrl: string): boolean;
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
-  activeGroupTurnForBot(botId: string): { group: GroupRecord; threadId: string } | null;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   readCursor(threadId: string): { lastReadMessageId?: string };
@@ -49,7 +48,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
     store, cfg, registry, commandAllowlist,
     commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS,
     supportsApprovalMode, directTurnBots, broadcast, wireBot, storedAvatarExists,
-    requestedTaskBot, threadBusy, activeGroupTurnForBot, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
+    requestedTaskBot, threadBusy, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
     canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
@@ -125,10 +124,6 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
         true,
       );
       if (!checked.ok) return json(res, checked.status, { error: checked.error });
-      if (activeGroupTurnForBot(existing.id)) {
-        const groupChecked = checkedModelSelection(checked.selection, { selection: existing.modelSelection, busy: true });
-        if (!groupChecked.ok) return json(res, groupChecked.status, { error: groupChecked.error });
-      }
       if ([existing, selected].some((owner) => {
         const mode = approvalModeFor(owner);
         return mode === "custom" &&

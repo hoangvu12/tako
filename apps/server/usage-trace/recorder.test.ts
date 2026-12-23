@@ -82,7 +82,7 @@ describe("trace recorder", () => {
     });
   });
 
-  it("links a delegated turn, a resumed turn and a room handoff to the turns that started them", () => {
+  it("links a delegated turn and a resumed turn to the turns that started them", () => {
     const recorder = createTraceRecorder({ dataDir: dataDir() });
     recorder.observe(started("chief", "c1", 0));
     recorder.link("node-b", "node-a", { threadId: "chief", turnId: "c1" });
@@ -96,10 +96,6 @@ describe("trace recorder", () => {
     recorder.observe(started("chief", "c2", 4_200));
     recorder.observe(completed("chief", "c2", 5_000));
     expect(recorder.settle("chief")).toMatchObject({ turnId: "c2", parent: { threadId: "chief", turnId: "c1" } });
-    recorder.expect("room", { parent: { threadId: "room", turnId: "r1" } });
-    recorder.observe(started("room", "r2", 6_000));
-    recorder.observe(completed("room", "r2", 7_000));
-    expect(recorder.settle("room")).toMatchObject({ parent: { threadId: "room", turnId: "r1" } });
     expect(recorder.liveTurns()).toEqual([]);
     recorder.observe(started("writer", "w2", 8_000));
     recorder.observe(done("writer", "w1", 8_100, "late-item"));
@@ -136,13 +132,13 @@ describe("trace recorder", () => {
     recorder.observe(tool("bot", "t1", 1_000, "toolu_9", "mcp__agents__coordinate_bots"));
     recorder.receipt("bot", { name: "coordinate_bots", startedAt: T0 + 1_150, endedAt: T0 + 1_900, ok: true });
     recorder.observe(done("bot", "t1", 2_000, "toolu_9"));
-    recorder.receipt("bot", { name: "list_room_targets", startedAt: T0 + 3_000, endedAt: T0 + 3_400, ok: false, error: "Not allowed" });
+    recorder.receipt("bot", { name: "list_bots", startedAt: T0 + 3_000, endedAt: T0 + 3_400, ok: false, error: "Not allowed" });
     recorder.observe(completed("bot", "t1", 5_000));
     expect(recorder.settle("bot")).toMatchObject({ steps: 3, tools: 2, toolErrors: 1 });
     await flushSpans(dir);
     const spans = (await readSpans(dir, daysBetween(T0, T0), new Set(["bot:t1"]))).get("bot:t1")!;
     expect(spans.filter((span) => span.kind === "tool").map((span) => span.kind === "tool" && [span.name, span.startedAt - T0, span.endedAt! - T0, span.timedBy, span.status]))
-      .toEqual([["mcp__agents__coordinate_bots", 1_150, 1_900, "dusk", "ok"], ["list_room_targets", 3_000, 3_400, "dusk", "error"]]);
+      .toEqual([["mcp__agents__coordinate_bots", 1_150, 1_900, "dusk", "ok"], ["list_bots", 3_000, 3_400, "dusk", "error"]]);
     expect(spans.filter((span) => span.kind === "step").map((span) => [span.startedAt - T0, span.endedAt! - T0]))
       .toEqual([[0, 1_000], [2_000, 3_000], [3_400, 5_000]]);
   });
@@ -185,7 +181,8 @@ describe("trace recorder", () => {
     expect(recorder.liveTurns()[0]!.spans.filter((span) => span.kind === "tool")).toEqual([]);
     clock = T0 + 31 * 60_000;
     expect(recorder.liveTurns()).toEqual([]);
-    recorder.expect("writer", { parent: { threadId: "chief", turnId: "c1" } });
+    recorder.link("node-b", "node-a", { threadId: "chief", turnId: "c1" });
+    recorder.expect("writer", { node: "node-b" });
     clock += 61_000;
     recorder.observe(event("writer", "w1", clock - T0, { type: "turn.started" }));
     recorder.observe(event("writer", "w1", clock - T0 + 10, { type: "turn.completed", ok: true }));

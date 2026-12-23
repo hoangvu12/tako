@@ -34,7 +34,7 @@ export function isStatusActivity(message: Message): boolean {
 export function isToolStep(message: Message): message is Message & { tool: NonNullable<Message["tool"]> } {
   const tool = message.tool;
   if (message.kind !== "activity" || !tool) return false;
-  if (message.comm || message.threadRef || message.relay || message.dataResult || message.peerResume || isStatusActivity(message)) return false;
+  if (message.threadRef || message.relay || message.dataResult || message.peerResume || isStatusActivity(message)) return false;
   return failedTurnCause(tool.name) === null;
 }
 
@@ -122,11 +122,9 @@ function toolStepFolds(messages: Message[]) {
   return settledTurnFolds(messages, (message, turnId) => message.turnId === turnId && foldable(message));
 }
 
-function group(messages: Message[], foldAssistantTurns: boolean, advanced = false): TranscriptItem[] {
+export function groupTranscript(messages: Message[], { advanced = false }: { advanced?: boolean } = {}): TranscriptItem[] {
   const items: TranscriptItem[] = [];
-  const folds = !foldAssistantTurns
-    ? { byAnchorId: new Map<string, TurnFold>(), hiddenIds: new Set<string>() }
-    : advanced ? advancedTurnFolds(messages) : toolStepFolds(messages);
+  const folds = advanced ? advancedTurnFolds(messages) : toolStepFolds(messages);
   let run: Message[] = [];
   const flush = () => {
     if (run.length > 1) items.push({ kind: "run", id: `run:${run[0].id}`, messages: run });
@@ -159,14 +157,6 @@ function group(messages: Message[], foldAssistantTurns: boolean, advanced = fals
   }
   flush();
   return items;
-}
-
-export function groupActivityRuns(messages: Message[]): ActivityTranscriptItem[] {
-  return group(messages, false) as ActivityTranscriptItem[];
-}
-
-export function groupTranscript(messages: Message[], { advanced = false }: { advanced?: boolean } = {}): TranscriptItem[] {
-  return group(messages, true, advanced);
 }
 
 const MAX_NAMES = 3;

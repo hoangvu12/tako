@@ -22,7 +22,7 @@ async function fixture(run: EmailHostDeps["run"] = {}, bot: EmailBot | null = { 
   if (connected) await service.connect({ address: "me@shop.example", password: PASSWORD });
   const marked: string[] = [];
   const rows: Array<Record<string, unknown>> = [];
-  const host = createEmailHost({ service, dataDir, bot: () => bot, inRoom: () => false, appendMessage: (_thread, message) => rows.push(message), markOutside: (threadId) => marked.push(threadId), reviewSend, run });
+  const host = createEmailHost({ service, dataDir, bot: () => bot, appendMessage: (_thread, message) => rows.push(message), markOutside: (threadId) => marked.push(threadId), reviewSend, run });
   const call = (name: string, args: Record<string, unknown> = {}) => host.handle({ method: "tools/call", params: { name, arguments: args } }, { botId: "b1", threadId: "t1" }, () => {}) as Promise<EmailToolResult>;
   return { host, service, marked, rows, call, dataDir };
 }
@@ -39,7 +39,7 @@ describe("a turn's Email tools", () => {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-mail-host-")); dirs.push(dataDir);
     const service = createEmailService({ dataDir, guard: openGuard });
     let change: (event: { type: string; threadId?: string; botId?: string }) => void = () => {};
-    createEmailHost({ service, dataDir, bot: () => null, inRoom: () => false, appendMessage: () => {}, markOutside: () => {}, reviewSend: async () => null, onChange: (listener) => { change = listener; } });
+    createEmailHost({ service, dataDir, bot: () => null, appendMessage: () => {}, markOutside: () => {}, reviewSend: async () => null, onChange: (listener) => { change = listener; } });
     const file = (bot: string, thread: string) => { const folder = boxUploadsDir(dataDir, bot, thread); mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "a.pdf"), "x"); return join(folder, "a.pdf"); };
     const [one, two, three] = [file("b1", "t1"), file("b1", "t2"), file("b2", "t3")];
     change({ type: "thread.deleted", threadId: "t1" });

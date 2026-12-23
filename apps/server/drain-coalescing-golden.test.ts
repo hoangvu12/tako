@@ -1,24 +1,15 @@
 // Golden freeze of the drain-coalescing rule: a sender's contiguous burst inside a short window is one drained item, senders
-// never merge, provenance kind is part of the sender, and rooms drain one coalesced item per turn. A failing row means the
+// never merge, and provenance kind is part of the sender. A failing row means the
 // batching changed; pair an intentional change with an update here.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { DRAIN_COALESCE_MAX_ITEMS, DRAIN_COALESCE_WINDOW_MS } from "./admission.ts";
+import { DRAIN_COALESCE_WINDOW_MS } from "./admission.ts";
 import {
   _queuedCount,
   drainSteeredMessages,
   queueSteeredMessage,
   type SteerStore,
 } from "./steer-queue.ts";
-import {
-  type ChannelQueueItem,
-  _queuedChannelCount,
-  drainChannelMessages,
-  headChannelGroup,
-  holdChannelQueue,
-  queueChannelMessage,
-  settleHeldChannelQueueHead,
-} from "./channel-queue.ts";
 import type { BotRecord, Message } from "./store.ts";
 
 function fakeBot(id: string, threadId: string, busy: boolean): BotRecord {
@@ -119,7 +110,7 @@ describe("drain coalescing golden (M2)", () => {
     expect(run.mock.calls.map((call) => call[2])).toEqual(["this morning", "this afternoon"]);
   });
 
-  it("1:1 never coalesces across senders, and keeps FIFO across groups", () => {
+  it("1:1 never coalesces across senders, and keeps their order", () => {
     const bot = fakeBot("gd-senders", "gd-thread-senders", false);
     const store = fakeStore([bot]);
     queueSteeredMessage(bot.id, bot.threadId, "owner first");
@@ -177,88 +168,4 @@ describe("drain coalescing golden (M2)", () => {
     expect(_queuedCount(bot.threadId)).toBe(0);
   });
 
-  it("rooms drain one sender's contiguous burst as one coalesced item per turn", () => {
-    for (let i = 1; i <= 5; i += 1) {
-      queueChannelMessage("gd-group-burst", "gd-room-burst", `burst ${i}`);
-      vi.advanceTimersByTime(10_000);
-    }
-    const run = vi.fn();
-    drainChannelMessages(() => false, run);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0][0].items.map((item: { text: string }) => item.text))
-      .toEqual(["burst 1", "burst 2", "burst 3", "burst 4", "burst 5"]);
-    expect(_queuedChannelCount("gd-room-burst")).toBe(0);
-  });
-
-  it("rooms split a sender's burst on window expiry and never merge senders", () => {
-    const group = "gd-group-mixed";
-    const thread = "gd-room-mixed";
-    queueChannelMessage(group, thread, "owner opens");
-    queueChannelMessage(group, thread, "priya chimes in", { sender: { name: "Priya", id: "p_priya" } });
-    vi.advanceTimersByTime(DRAIN_COALESCE_WINDOW_MS + 1);
-    queueChannelMessage(group, thread, "owner resumes after a pause");
-    const run = vi.fn();
-
-    drainChannelMessages(() => false, run);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0][0].items.map((item: { text: string }) => item.text)).toEqual(["owner opens"]);
-
-    drainChannelMessages(() => false, run);
-    expect(run.mock.calls[1][0].items.map((item: { text: string }) => item.text)).toEqual(["priya chimes in"]);
-
-    drainChannelMessages(() => false, run);
-    expect(run.mock.calls[2][0].items.map((item: { text: string }) => item.text)).toEqual(["owner resumes after a pause"]);
-    expect(_queuedChannelCount(thread)).toBe(0);
-  });
-
-  it("a regressed queuedAt never joins the head group", () => {
-    const item = (id: string, text: string, queuedAt: number): ChannelQueueItem => ({ id, text, queuedAt });
-    // Clock skew or a rewritten row: an earlier timestamp after a later one is not "within the window".
-    expect(headChannelGroup([
-      item("q-earlier", "typed first", 1_000),
-      item("q-regressed", "clock went backwards", 500),
-      item("q-next", "typed next", 1_100),
-    ]).map((entry) => entry.id)).toEqual(["q-earlier"]);
-    expect(headChannelGroup([
-      item("q-earlier", "typed first", 1_000),
-      item("q-next", "typed next", 1_100),
-    ]).map((entry) => entry.id)).toEqual(["q-earlier", "q-next"]);
-  });
-
-  it("rooms cap a head group at the room-context window, leaving the remainder queued", () => {
-    const group = "gd-group-cap";
-    const thread = "gd-room-cap";
-    for (let i = 1; i <= DRAIN_COALESCE_MAX_ITEMS + 2; i += 1) {
-      queueChannelMessage(group, thread, `burst ${i}`);
-      vi.advanceTimersByTime(1_000);
-    }
-    const run = vi.fn();
-    drainChannelMessages(() => false, run);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0][0].items.map((item: { text: string }) => item.text))
-      .toEqual(Array.from({ length: DRAIN_COALESCE_MAX_ITEMS }, (_, i) => `burst ${i + 1}`));
-    expect(_queuedChannelCount(thread)).toBe(2);
-
-    drainChannelMessages(() => false, run);
-    expect(run.mock.calls[1][0].items.map((item: { text: string }) => item.text))
-      .toEqual([`burst ${DRAIN_COALESCE_MAX_ITEMS + 1}`, `burst ${DRAIN_COALESCE_MAX_ITEMS + 2}`]);
-    expect(_queuedChannelCount(thread)).toBe(0);
-  });
-
-  it("a room's manual head-steer folds and settles the whole head group as one", () => {
-    const group = "gd-group-steer";
-    const thread = "gd-room-steer";
-    const headOne = queueChannelMessage(group, thread, "head one");
-    const headTwo = queueChannelMessage(group, thread, "head two");
-    const other = queueChannelMessage(group, thread, "someone else", { sender: { name: "Priya", id: "p_priya" } });
-
-    const held = holdChannelQueue(group, thread, headOne.id)!;
-    expect(headChannelGroup(held.items).map((item) => item.id)).toEqual([headOne.id, headTwo.id]);
-    settleHeldChannelQueueHead(held);
-    expect(_queuedChannelCount(thread)).toBe(1);
-    const run = vi.fn();
-    drainChannelMessages(() => false, run);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0][0].items.map((item: { id: string }) => item.id)).toEqual([other.id]);
-  });
 });

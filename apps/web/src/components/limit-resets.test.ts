@@ -82,7 +82,7 @@ beforeEach(() => {
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines: [claude(92)] }));
-  fixture.state = { bots: [bot], routines: [], instances: [] as InstanceInfo[], config: {}, groups: [] };
+  fixture.state = { bots: [bot], routines: [], instances: [] as InstanceInfo[], config: {} };
   limits.rememberLimits({ checkedAt: NOW, engines: [claude(92)] });
 });
 afterEach(() => {

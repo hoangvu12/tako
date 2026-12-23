@@ -3,7 +3,7 @@ import { approvalModeFor, isApprovalMode, type ApprovalMode } from "../../../pac
 import { normalizeConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import { normalizeOutboundPolicy } from "../../../packages/shared/outbound.ts";
 import { parseToolScope } from "../../../packages/shared/tool-scope.ts";
-import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, type LimitMode, type WireBot, type WireGroup } from "../../../packages/shared/wire.ts";
+import { apartThread, isMausColor, LIMIT_MODES, MAUS_COLOR_NAMES, type LimitMode, type WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import { accessFromVisibility } from "../../../packages/shared/bot-access.ts";
@@ -26,7 +26,7 @@ import { memberBotPatchViolation, type RequestAuth } from "../request-auth.ts"; 
 import type { RoutineManager } from "../routines.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
-import { sectionKey, type BotRecord, type GroupRecord, type Store, type TaskRecord } from "../store.ts";
+import { sectionKey, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import * as vps from "../vps-computer.ts";
 import { vpsSshAliasForBot } from "../vps-hosts.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
@@ -48,20 +48,14 @@ export interface BotPatchRouteDeps {
   maxWorkspaceBots: number;
   broadcast(payload: Record<string, unknown>): void;
   wireBot(bot: BotRecord): WireBot;
-  publicGroupState(group: GroupRecord): WireGroup;
   audienceChanged(): void;
   storedAvatarExists(avatarUrl: string): boolean;
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
-  activeGroupTurnForBot(botId: string): { group: GroupRecord; threadId: string } | null;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   currentBrowserSession(botId: string, profile: string | undefined): string;
   interruptAllDirectThreads(botId: string): Promise<void>;
-  cancelGroupTurnOperations(groupId: string, threadId: string): void;
-  revokeInternalCapabilitiesForThread(threadId: string): void;
-  runningTurnInstance(bot: BotRecord | null | undefined, threadId: string): ReturnType<ProviderRegistry["get"]>;
-  closeOpenApprovals(threadId: string): void;
   assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
   /** What this session may do with the bot: off a Team Cloud a member chats with every bot they see. */
@@ -73,9 +67,9 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
   const {
     store, cfg, registry, sessions, browserRuntime, browserLive, cacheKeepWarm, supportsApprovalMode, activeVpsThreads,
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
-    broadcast, wireBot, publicGroupState, audienceChanged, storedAvatarExists, requestedTaskBot, threadBusy, activeGroupTurnForBot,
-    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads, cancelGroupTurnOperations,
-    revokeInternalCapabilitiesForThread, runningTurnInstance, closeOpenApprovals, assertTeamComputerChangeIdle, forgetTemporaryBrowser,
+    broadcast, wireBot, audienceChanged, storedAvatarExists, requestedTaskBot, threadBusy,
+    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads,
+    assertTeamComputerChangeIdle, forgetTemporaryBrowser,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   return async ({ req, res, path, method, auth, json, readBody }) => {
@@ -154,10 +148,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         );
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
         normalizedSelection = checked.selection;
-        if (existingBot && activeGroupTurnForBot(existingBot.id)) {
-          const groupChecked = checkedModelSelection(normalizedSelection, { selection: existingBot.modelSelection, busy: true });
-          if (!groupChecked.ok) return json(res, groupChecked.status, { error: groupChecked.error });
-        }
       }
       const profile = parseBotProfilePatch(body);
       if (!profile.ok) return json(res, 400, { error: profile.error });
@@ -266,7 +256,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (body.memoryEnabled !== undefined) {
         if (typeof body.memoryEnabled !== "boolean") return json(res, 400, { error: "memoryEnabled must be true or false" });
-        if (existingBot && (existingBot.busy || activeGroupTurnForBot(existingBot.id)) &&
+        if (existingBot && existingBot.busy &&
             body.memoryEnabled !== (existingBot.memoryEnabled !== false)) {
           return json(res, 409, { error: "stop this bot's turn before changing its memory setting", code: "bot_busy" });
         }
@@ -563,13 +553,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         await interruptAllDirectThreads(existingBot.id);
         const routine = routines!.activeBotRunForBot(existingBot.id);
         if (routine) await routines!.cancelRun(routine.id);
-        const groupTurn = activeGroupTurnForBot(existingBot.id);
-        if (groupTurn) {
-          cancelGroupTurnOperations(groupTurn.group.id, groupTurn.threadId);
-          revokeInternalCapabilitiesForThread(groupTurn.threadId);
-          await runningTurnInstance(existingBot, groupTurn.threadId)?.adapter.interruptTurn(groupTurn.threadId).catch(() => {});
-          closeOpenApprovals(groupTurn.threadId);
-        }
       }
       const chiefMovedSections =
         Boolean(existingBot?.chiefOfStaff) &&
@@ -581,7 +564,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       // Rechecked: the awaits above can yield after the first memory check.
       if (freshBrowserBot && body.memoryEnabled !== undefined &&
           body.memoryEnabled !== (freshBrowserBot.memoryEnabled !== false) &&
-          (freshBrowserBot.busy || activeGroupTurnForBot(freshBrowserBot.id))) {
+          freshBrowserBot.busy) {
         return json(res, 409, { error: "stop this bot's turn before changing its memory setting", code: "bot_busy" });
       }
       if (Object.hasOwn(body, "toolScope")) {
@@ -589,7 +572,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           return json(res, 401, { error: "unauthorized: this session has expired or was revoked" });
         }
         if (freshBrowserBot && JSON.stringify(freshBrowserBot.toolScope) !== JSON.stringify(patch.toolScope)
-          && (freshBrowserBot.busy || activeGroupTurnForBot(freshBrowserBot.id))) {
+          && freshBrowserBot.busy) {
           return json(res, 409, { error: "Stop this bot's turns before changing its tool selection.", code: "bot_busy" });
         }
       }
@@ -600,7 +583,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         }
         if (freshBrowserBot &&
             JSON.stringify(requestedMcpServers?.toSorted()) !== JSON.stringify(freshBrowserBot.mcpServers?.toSorted()) &&
-            (freshBrowserBot.busy || activeGroupTurnForBot(freshBrowserBot.id))) {
+            freshBrowserBot.busy) {
           return json(res, 409, { error: "Stop this bot's turns before changing its MCP servers.", code: "bot_busy" });
         }
       }
@@ -609,10 +592,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (!current) return json(res, 404, { error: "no such task" });
         const checked = checkedModelSelection(normalizedSelection, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) });
         if (!checked.ok) return json(res, checked.status, { error: checked.error });
-        if (freshBrowserBot && activeGroupTurnForBot(freshBrowserBot.id)) {
-          const groupChecked = checkedModelSelection(normalizedSelection, { selection: freshBrowserBot.modelSelection, busy: true });
-          if (!groupChecked.ok) return json(res, groupChecked.status, { error: groupChecked.error });
-        }
       }
       if (freshBrowserBot && body.browserProfile !== undefined &&
           patch.browserProfile !== freshBrowserBot.browserProfile &&
@@ -651,12 +630,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         recordProfileChange(bot.id, "user", "api", beforeProfile, profileSnapshot(now));
       }
       if (Object.hasOwn(patch, "visibility") && JSON.stringify(beforeVisibility ?? "everyone") !== JSON.stringify(bot.visibility ?? "everyone")) {
-        const copy = store.bots.find((candidate) => candidate.teamCopyOf === bot!.id);
-        if (copy) store.patchBot(copy.id, { visibility: bot.visibility });
-        const seated = copy ? [bot.id, copy.id] : [bot.id];
-        for (const group of store.groups.filter((candidate) => candidate.memberIds.some((id) => seated.includes(id)))) {
-          broadcast({ kind: "group", group: publicGroupState(group) });
-        }
         broadcast({ kind: "sections", sections: store.sections });
         audienceChanged();
       }

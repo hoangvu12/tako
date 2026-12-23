@@ -4,7 +4,6 @@ import { Reply, TextQuote, X } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { peerLine } from "@/lib/peer-message";
-import { useQuotedMessage } from "@/lib/quoted-messages";
 import { replyAuthor, replySnippet, replyThumbnail } from "@/lib/replies";
 import { splitSelectionQuote } from "@/lib/selection-quote";
 import { t } from "@/lib/i18n";
@@ -50,23 +49,6 @@ export function ReplyQuote({
           <X size={14} strokeWidth={1.5} aria-hidden="true" />
         </button>
       )}
-    </div>
-  );
-}
-
-/** A sent reply's quote, found however far back the quoted message is from the rows this client holds. */
-export function ThreadReplyQuote({ threadId, replyToId, loaded, fallbackName, onJump }: {
-  threadId: string;
-  replyToId: string;
-  loaded: Message | undefined;
-  fallbackName?: string;
-  onJump: (target: Message) => void;
-}) {
-  const target = useQuotedMessage(threadId, replyToId, loaded);
-  if (!target) return null;
-  return (
-    <div className="mb-2">
-      <ReplyQuote message={target} fallbackName={fallbackName} compact onJump={() => onJump(target)} />
     </div>
   );
 }

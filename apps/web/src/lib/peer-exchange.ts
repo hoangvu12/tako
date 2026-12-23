@@ -26,21 +26,17 @@ const peerKey = (peer: PeerRef) => peer.id ?? `name:${peer.name}`;
 /** A row another bot sent here, or one this chat's bot sent to another bot. Rows that need the person stay out. */
 function activityEntry(m: Message, threadBotId?: string): PeerEntry | null {
   const tool = m.tool;
-  if (m.kind !== "activity" || !tool || m.relay || m.threadRef?.device || m.threadRef?.subagent || (!m.threadRef && !m.comm)) return null;
-  const target = m.threadRef?.botId ?? m.comm?.withBotId;
-  if (m.threadRef && threadBotId && target === threadBotId) return null;
+  if (m.kind !== "activity" || !tool || m.relay || m.threadRef?.device || m.threadRef?.subagent || !m.threadRef) return null;
+  const target = m.threadRef.botId;
+  if (threadBotId && target === threadBotId) return null;
   if (m.roomRequest?.phase === "result") {
     const id = m.from?.botId ?? target;
-    return { direction: "inbound", as: "answer", peer: { id, name: m.from?.name ?? m.comm?.withName ?? "", color: m.from?.color ?? m.comm?.withColor } };
+    return { direction: "inbound", as: "answer", peer: { id, name: m.from?.name ?? "", color: m.from?.color } };
   }
   // "X needs your input" is the asking bot's own row: it waits on the person, so it keeps its chip
   if (m.from && m.from.botId === target) return null;
-  // a post a bot made into a room names the room, not a bot
-  if (m.comm && m.comm.withBotId === m.from?.botId) return null;
-  if (m.comm && !m.from && !m.comm.threadId) return null;
   if (tool.ok === false) return null;
-  return { direction: "outbound", ...(m.threadRef ? { as: "ask" as const } : {}), peer: { id: target, name: m.handoff?.to.name ?? m.sentDirectly?.name ?? m.comm?.withName ?? "",
-    color: m.handoff?.to.color ?? m.comm?.withColor } };
+  return { direction: "outbound", as: "ask", peer: { id: target, name: m.handoff?.to.name ?? "", color: m.handoff?.to.color } };
 }
 
 const REPLY_KINDS = new Set<Message["kind"]>(["text", "activity", "digest"]);
@@ -91,7 +87,7 @@ export function exchangeEntries(messages: readonly Message[], threadBotId?: stri
       lastResult = activity.direction === "inbound" ? activity.peer : null;
       continue;
     }
-    const replies = REPLY_KINDS.has(m.kind) && !m.automation && !(m.kind === "activity" && (m.threadRef || m.comm || m.relay || m.dataResult
+    const replies = REPLY_KINDS.has(m.kind) && !m.automation && !(m.kind === "activity" && (m.threadRef || m.relay || m.dataResult
       || (m.tool && failedTurnCause(m.tool.name) !== null) || isStatusActivity(m))) && !isCancelledTranscriptRow(m);
     const recent = lastRequest && m.at - lastRequest.at <= REPLY_WINDOW_MS ? lastRequest.peer : null;
     const to = !replies ? null : m.requestMessageId ? peerLines.get(m.requestMessageId) ?? null : recent;

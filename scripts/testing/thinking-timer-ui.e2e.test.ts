@@ -1,5 +1,4 @@
-// The working line is anchored to the server's turn-start stamp (for a group,
-// its speaker's claim), not to when the conversation was last selected: back
+// The working line is anchored to the server's turn-start stamp, not to when the conversation was last selected: back
 // on a turn that has run a while, it says what is happening at once instead of
 // starting the turn's opening quiet over. It never counts seconds.
 // Needs the pinned agent-browser binary: runs when one resolves (tools
@@ -196,72 +195,6 @@ describe("the thinking timer stays anchored across a thread switch", () => {
 
     mkdirSync(evidenceDir, { recursive: true });
     await ui("screenshot", info.ui, "--out", join(evidenceDir, "thinking-timer-anchored.png"));
-    const logs = await ui("console", info.ui);
-    expect((logs.messages as Array<{ type: string; text: string }>).filter((message) => message.type === "error")).toEqual([]);
-
-    await waitForExit(launched.child, { signal: "SIGINT", graceMs: 30_000 });
-    expect(launched.child.exitCode).toBe(0);
-    expect(existsSync(info.dataDir)).toBe(false);
-  }, LAUNCH_TIMEOUT_MS + 120_000);
-
-  run("keeps a group's working line on the speaking member's claim after a switch away, and never counts seconds", async () => {
-    launched = await launch(["--mode", "hang"]); // the group's turn never settles either
-    const { info } = launched;
-    const api = fixtureApi(info.url);
-    const evaluate = async (js: string) => (await ui("eval", info.ui, "--js", js)).result;
-    const botsState = () => api("GET", "/api/bots");
-    const groupState = async () => (await botsState()).groups.find((row: any) => row.id === groupId);
-
-    // With a single thread there is no thread list: the bot row is that
-    // conversation, and the same holds for a one-thread room.
-    const selectRow = (selector: string) => evaluate(`document.querySelector('${selector}')?.click(); true`);
-    const isCurrentRow = (selector: string) => evaluate(`Boolean(document.querySelector('${selector}[aria-current="page"]'))`);
-    const soloRow = `[data-sidebar-bot-row="${info.botId}"]`;
-    // Setup completed at creation, so the composer is live at once and plain
-    // messages route to Pepper on the same hang-mode fake.
-    const group = (await api("POST", "/api/groups", {
-      memberIds: [info.botId],
-      name: "Timer group",
-      setup: { bulletin: "" },
-    })).group;
-    const groupId = group.id;
-
-    const groupRow = `[data-sidebar-group-row="${groupId}"]`;
-    await waitUntil(() => evaluate(`Boolean(document.querySelector('${groupRow}'))`), 10_000, "the group's sidebar row to appear");
-    await selectRow(groupRow);
-    await waitUntil(() => isCurrentRow(groupRow), 10_000, "the group to become current");
-
-    await ui("type", info.ui, "--name", "Message Timer group", "--text", "hello group");
-    await ui("press", info.ui, "--keys", "Enter");
-    const sentAt = Date.now();
-
-    const busy = await waitUntil(async () => {
-      const claimed = await groupState();
-      return claimed && claimed.busyBotId === info.botId && typeof claimed.turnStartedAt === "number" ? claimed : null;
-    }, 60_000, "the group to claim Pepper with a turnStartedAt stamp");
-    const stamp = busy.turnStartedAt as number;
-    expect(stamp).toBeGreaterThanOrEqual(sentAt - 2_000);
-    expect(stamp).toBeLessThanOrEqual(Date.now() + 2_000);
-
-    const first = await evaluate(wordsAfter(null)) as { ms: number; words: string; tip: string };
-    expect(first.words, "the group's working line has words").not.toBe("");
-    expect(`${first.words} ${first.tip}`).not.toMatch(SECONDS);
-    await new Promise((done) => setTimeout(done, Math.max(0, stamp + 10_000 - Date.now())));
-
-    await selectRow(soloRow);
-    await waitUntil(() => isCurrentRow(soloRow), 10_000, "the 1:1 thread to become current");
-    await new Promise((done) => setTimeout(done, 3_000));
-    // A line that restarted at the re-selection would sit through a fresh turn's quiet (1.8 s at least) first.
-    const resumed = await evaluate(wordsAfter(groupRow)) as { ms: number; words: string; tip: string };
-    await waitUntil(() => isCurrentRow(groupRow), 10_000, "the group to become current again");
-    expect(resumed.words, "the group's working line has words again").not.toBe("");
-    expect(resumed.ms, "words at once on a turn that has run a while").toBeLessThan(1_500);
-    expect(`${resumed.words} ${resumed.tip}`).not.toMatch(SECONDS);
-
-    expect(await groupState()).toMatchObject({ busyBotId: info.botId, turnStartedAt: stamp });
-
-    mkdirSync(evidenceDir, { recursive: true });
-    await ui("screenshot", info.ui, "--out", join(evidenceDir, "thinking-timer-group.png"));
     const logs = await ui("console", info.ui);
     expect((logs.messages as Array<{ type: string; text: string }>).filter((message) => message.type === "error")).toEqual([]);
 

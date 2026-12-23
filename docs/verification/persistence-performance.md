@@ -150,9 +150,8 @@ pnpm exec vp test run apps/server/selective-snapshot.e2e.test.ts apps/server/mes
 ```
 
 The HTTP fixture launches a disposable server with the fake engine and imports
-13 synthetic bots, each with two 220-message conversations, plus a room with
-two conversations. It compares the existing `messages=200` response with
-`messages=200&selected=<bot-or-room-id>`. The selected conversation keeps its
+13 synthetic bots, each with two 220-message conversations. It compares the existing `messages=200` response with
+`messages=200&selected=<bot-id>`. The selected conversation keeps its
 200-message page; other conversations carry one canonical preview row and at
 most four sidebar summary rows. Legacy clients retain the existing response.
 
@@ -162,7 +161,7 @@ This measures synthetic JSON payload size, not elapsed app startup or live VPS
 latency. The fixture retains its server log and an adjacent
 `.selective-snapshot.json` evidence file, then removes its temporary data.
 
-The same HTTP fixture checks on-demand history, earlier pages, room selection,
+The same HTTP fixture checks on-demand history, earlier pages,
 sibling thread switches, a fake-engine send and settled reply, and sidebar text
 after a receipt. Renderer tests check that slow settings/routine reads do not
 hold live replies, startup reads have deadlines and cancel on unmount, rapid
@@ -206,6 +205,6 @@ malformed success bodies, explicit refusals, slow steered or queued receipts
 (waited out, never timed out or resent), lost response, rapid
 cross-chat sends, and delivery during retry backoff have focused coverage.
 The renderer regression inserts three fresh bot replies together and checks
-that chat and room transcripts render all three without advancing timers.
+that chat transcripts render all three without advancing timers.
 Workspace switching navigates the Electron window to a new origin, creating
 a fresh page and live bus; send confirmation retains no process-wide cache.

@@ -50,7 +50,7 @@ export const HELPER_MESSAGES = {
 } as const;
 
 const FAILURE: Partial<Record<DeciderFailure, string>> = {
-  rejected: "The helper model refused its key. Ask the person to check it in the group chat's Who responds settings.",
+  rejected: "The helper model refused its key. Ask the person to check it in Settings.",
   rate_limited: "The helper model's allowance is used up for now. Try again later, or do this yourself.",
   overloaded: "The helper model is busy. Try again in a minute.",
   timeout: "The helper model took too long. Try a smaller input.",

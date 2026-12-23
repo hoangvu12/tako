@@ -143,14 +143,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     ],
   },
   {
-    category: "Management & groups",
+    category: "Sidebar",
     items: [
-      {
-        id: "save-bulletin",
-        description: "Save group instructions",
-        macKeys: ["⌘", "Return"],
-        winKeys: ["Ctrl", "Enter"],
-      },
       {
         id: "reorder-section",
         description: "Move a sidebar section",

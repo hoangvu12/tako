@@ -1,8 +1,8 @@
 // Who may see a bot on a shared workspace: absent/"everyone", "admins", or { people: [...] } plus admins. Access control,
 // not an approval gate; the owner, a session-less local service and admin sessions see every bot (on a Team Cloud an
-// admin still sees only their own private chats, never another person's: audience.ts). A member sees a room
-// only when they can see every bot in it, and bots reach each other only with the same audience (sameAudience): a room
-// transcript or a delegation would otherwise carry a restricted bot's words to people who cannot see it.
+// admin still sees only their own private chats, never another person's: audience.ts). Bots reach
+// each other only with the same audience (sameAudience): a delegation would otherwise carry a restricted bot's words to
+// people who cannot see it.
 import { z } from "zod";
 
 import { accessFromVisibility, entryMatches, higherLevel, sharedLevel, type BotAccess, type BotAccessLevel } from "../../packages/shared/bot-access.ts";
@@ -19,7 +19,7 @@ export interface ThreadAudiences {
   person: string | null;
 }
 
-/** `all`: every bot and room. On a Team Cloud an admin session is `all` with its address, and still sees only the
+/** `all`: every bot. On a Team Cloud an admin session is `all` with its address, and still sees only the
  * conversations its person may (audience.ts): its own private chats, never another person's. */
 export type Viewer = { kind: "all"; email?: string } | { kind: "member"; email?: string };
 
@@ -127,34 +127,6 @@ export function audienceWithin(inner: unknown, outer: unknown): boolean {
     large.people.includes(entry) || (!entry.startsWith("@") && large.people.some((other) => other.startsWith("@") && entryMatches(other, entry))));
 }
 
-/** An intersection that names nobody is admins only. */
-export function intersectAudience(a: unknown, b: unknown): BotVisibility {
-  const left = storedVisibility(a);
-  const right = storedVisibility(b);
-  if (left === "everyone") return right;
-  if (right === "everyone") return left;
-  if (left === "admins" || right === "admins") return "admins";
-  const kept = [
-    ...left.people.filter((entry) => audienceWithin({ people: [entry] }, right)),
-    ...right.people.filter((entry) => audienceWithin({ people: [entry] }, left)),
-  ];
-  const people = [...new Set(kept)];
-  return people.length ? { people } : "admins";
-}
-
-export function narrowestAudience(values: readonly unknown[]): BotVisibility {
-  return values.reduce<BotVisibility>((floor, value) => intersectAudience(floor, value), "everyone");
-}
-
-export function audienceEquals(a: unknown, b: unknown): boolean {
-  return sameAudience(a, b);
-}
-
-/** Only when everyone who can see the bot can see every bot in the room; otherwise recall leaks a restricted bot's room words. */
-export function roomFeeds(memberVisibilities: readonly unknown[], botVisibility: unknown): boolean {
-  return memberVisibilities.every((visibility) => audienceWithin(botVisibility, visibility));
-}
-
 export interface VisibilityBot extends AccessBot {
   id: string;
   threadId: string;
@@ -163,22 +135,11 @@ export interface VisibilityBot extends AccessBot {
   tasks?: ReadonlyArray<{ threadId: string }>;
 }
 
-export interface VisibilityGroup {
-  id: string;
-  threadId: string;
-  memberIds: readonly string[];
-  section?: string;
-  tasks?: ReadonlyArray<{ threadId: string }>;
-  /** The narrowest audience the room has had: a bot leaving never widens it, only an admin's explicit reset. */
-  audienceFloor?: unknown;
-}
-
-export type ThreadOwner = { bot: string; group?: undefined } | { group: string; bot?: undefined };
+export type ThreadOwner = { bot: string };
 
 export class VisibleSet {
   readonly everything: boolean;
   private readonly bots = new Map<string, VisibilityBot>();
-  private readonly groups = new Map<string, VisibilityGroup>();
   private readonly viewer: Viewer;
   private readonly ownerOf: (threadId: string) => ThreadOwner | undefined;
   private readonly audiences: ThreadAudiences | null;
@@ -187,7 +148,6 @@ export class VisibleSet {
 
   constructor(
     bots: readonly VisibilityBot[],
-    groups: readonly VisibilityGroup[],
     viewer: Viewer,
     ownerOf?: (threadId: string) => ThreadOwner | undefined,
     audiences?: ThreadAudiences,
@@ -196,11 +156,10 @@ export class VisibleSet {
     this.audiences = audiences ?? null;
     // On a Team Cloud nobody's view is everything, an admin's included: each conversation has its own audience.
     this.everything = this.audiences === null && (viewer.kind === "all" ||
-      (!bots.some((bot) => isRestricted(bot.visibility)) && !groups.some((group) => isRestricted(group.audienceFloor))));
+      !bots.some((bot) => isRestricted(bot.visibility)));
     this.ownerOf = ownerOf ?? ((threadId) => this.indexedOwner(threadId));
     if (this.everything) return;
     for (const bot of bots) this.bots.set(bot.id, bot);
-    for (const group of groups) this.groups.set(group.id, group);
   }
 
   /** A non-admin session, even one that can see every bot: what only an admin reads still stays off its copy. */
@@ -228,14 +187,6 @@ export class VisibleSet {
     return seen;
   }
 
-  group(id: string): boolean {
-    if (this.everything || this.viewer.kind === "all") return true;
-    const group = this.groups.get(id);
-    if (!group) return false;
-    const members = group.memberIds.filter((member) => this.bots.has(member));
-    return members.length > 0 && members.every((member) => this.bot(member)) && viewerSees(this.viewer, group.audienceFloor);
-  }
-
   /** Conversations have audiences of their own (a Team Cloud): a bot's tasks are then filtered one by one. */
   get filtersThreads(): boolean {
     return this.audiences !== null;
@@ -246,10 +197,9 @@ export class VisibleSet {
   thread(threadId: string): boolean {
     if (this.everything) return true;
     const owner = this.ownerOf(threadId);
-    // An admin reads what no bot or room holds (a deleted conversation's records) unless it was someone else's.
+    // An admin reads what no bot holds (a deleted conversation's records) unless it was someone else's.
     if (!owner) return this.viewer.kind === "all" && this.audienceShows(threadId);
-    const seen = owner.bot !== undefined ? this.bot(owner.bot) : this.group(owner.group);
-    return seen && this.audienceShows(threadId);
+    return this.bot(owner.bot) && this.audienceShows(threadId);
   }
 
   /** A conversation that is someone else's, there or deleted: what a request or a row naming it is refused for. */
@@ -260,7 +210,7 @@ export class VisibleSet {
 
   private audienceShows(threadId: string): boolean {
     const audience = this.audiences?.of(threadId);
-    return audience === undefined || audienceIncludes(audience, { admin: this.viewer.kind === "all", person: this.audiences!.person, seesRoom: (groupId) => this.group(groupId) });
+    return audience === undefined || audienceIncludes(audience, this.audiences!.person);
   }
 
   private indexedOwner(threadId: string): ThreadOwner | undefined {
@@ -269,10 +219,6 @@ export class VisibleSet {
       for (const bot of this.bots.values()) {
         threads.set(bot.threadId, { bot: bot.id });
         for (const task of bot.tasks ?? []) threads.set(task.threadId, { bot: bot.id });
-      }
-      for (const group of this.groups.values()) {
-        if (!threads.has(group.threadId)) threads.set(group.threadId, { group: group.id });
-        for (const task of group.tasks ?? []) if (!threads.has(task.threadId)) threads.set(task.threadId, { group: group.id });
       }
       this.threads = threads;
     }
@@ -284,7 +230,6 @@ export class VisibleSet {
     const key = (value?: string) => value?.trim() || "";
     const shown = new Set<string>();
     for (const bot of this.bots.values()) if (this.bot(bot.id)) shown.add(key(bot.section));
-    for (const group of this.groups.values()) if (this.group(group.id)) shown.add(key(group.section));
     return all.filter((section) => shown.has(key(section)));
   }
 
@@ -309,7 +254,6 @@ export class VisibleSet {
 export type PathSubject =
   | { kind: "bot"; id: string }
   | { kind: "thread"; id: string }
-  | { kind: "group"; id: string }
   | { kind: "routine"; id: string }
   | { kind: "routine-run"; id: string }
   | { kind: "attachment"; name: string };
@@ -319,8 +263,6 @@ export function pathSubject(path: string): PathSubject | null {
   if (m) return { kind: "bot", id: m[1]! };
   m = /^\/api\/threads\/([\w-]+)(?:\/|$)/.exec(path);
   if (m) return { kind: "thread", id: m[1]! };
-  m = /^\/api\/groups\/([\w-]+)(?:\/|$)/.exec(path);
-  if (m) return { kind: "group", id: m[1]! };
   m = /^\/api\/routines\/([\w-]+)(?:\/|$)/.exec(path);
   if (m && m[1] !== "wake") return { kind: "routine", id: m[1]! };
   m = /^\/api\/routine-runs\/([\w-]+)\//.exec(path);
@@ -330,11 +272,11 @@ export function pathSubject(path: string): PathSubject | null {
   return null;
 }
 
-/** The conversations a request names outside `/api/threads/<id>` (pathSubject): a bot's or a room's task in the path,
+/** The conversations a request names outside `/api/threads/<id>` (pathSubject): a bot's task in the path,
  * and `?threadId=`. */
 export function requestThreadIds(path: string, query: URLSearchParams): string[] {
   const ids = query.getAll("threadId").filter(Boolean);
-  const task = /^\/api\/(?:bots|groups)\/[\w-]+\/tasks\/([\w-]+)(?:\/|$)/.exec(path);
+  const task = /^\/api\/bots\/[\w-]+\/tasks\/([\w-]+)(?:\/|$)/.exec(path);
   return task ? [task[1]!, ...ids] : ids;
 }
 
@@ -360,7 +302,6 @@ export function notFoundFor(subject: PathSubject): string {
   switch (subject.kind) {
     case "bot": return "no such bot";
     case "thread": return "no such conversation";
-    case "group": return "no such channel";
     case "routine": return "no such routine";
     case "routine-run": return "no such active run";
     case "attachment": return "no such attachment";
@@ -371,14 +312,12 @@ export function notFoundFor(subject: PathSubject): string {
 
 export interface StreamSeen {
   bots: Set<string>;
-  groups: Set<string>;
 }
 
 export interface FrameContext {
   visible: VisibleSet;
-  webhook: (webhookId: string) => { botId: string; groupId?: string } | undefined;
+  webhook: (webhookId: string) => { botId: string } | undefined;
   freshBot: (botId: string) => Record<string, unknown> | undefined;
-  freshGroup: (groupId: string) => Record<string, unknown> | undefined;
 }
 
 /** No audience list (who else may see a bot is an admin's business), no teammate ids the member cannot see, and no
@@ -461,13 +400,6 @@ export function memberFramePayload(payload: Record<string, unknown>): Record<str
   return bot && typeof bot === "object" && "vpsAlias" in bot ? { ...payload, bot: withoutServerAlias(bot) } : payload;
 }
 
-/** A room as a member receives it: without its audience floor. */
-export function memberGroup<T extends object>(group: T): T {
-  if (!("audienceFloor" in group)) return group;
-  const { audienceFloor: _floor, ...rest } = group as T & { audienceFloor?: unknown };
-  return rest as T;
-}
-
 export function memberBody(body: unknown, visible: VisibleSet): unknown {
   if (!body || typeof body !== "object" || Array.isArray(body)) return body;
   const narrow = (value: unknown, depth: number): unknown => {
@@ -475,16 +407,11 @@ export function memberBody(body: unknown, visible: VisibleSet): unknown {
     const record = value as Record<string, unknown>;
     let out: Record<string, unknown> | null = null;
     for (const [key, child] of Object.entries(record)) {
-      // A member who can see every bot and room, and an admin, are sent the rooms as they are; bots still narrow.
-      if ((visible.everything || !visible.member) && (key === "group" || key === "groups")) continue;
       let next = child;
       if (key === "bot" && child && typeof child === "object" && !Array.isArray(child)) next = memberBot(child, visible);
       else if (key === "bots" && Array.isArray(child)) {
         const shown = child.map((bot) => (bot && typeof bot === "object" ? memberBot(bot as object, visible) : bot));
         if (shown.some((bot, index) => bot !== child[index])) next = shown;
-      } else if (key === "group" && child && typeof child === "object" && !Array.isArray(child)) next = memberGroup(child);
-      else if (key === "groups" && Array.isArray(child)) {
-        next = child.map((group) => (group && typeof group === "object" ? memberGroup(group as object) : group));
       } else if (depth > 0 && key !== "messages" && child && typeof child === "object" && !Array.isArray(child)) next = narrow(child, depth - 1);
       if (next !== child) (out ??= { ...record })[key] = next;
     }
@@ -532,24 +459,6 @@ export function frameForMember(payload: Record<string, unknown>, ctx: FrameConte
     }
     case "bot.deleted":
       return seen.bots.delete(str(payload.botId)) ? payload : undefined;
-    case "group": {
-      const group = field("group");
-      const id = str(group.id);
-      if (!visible.group(id)) {
-        if (!seen.groups.delete(id)) return undefined;
-        return { kind: "group.deleted", groupId: id };
-      }
-      // An admin's copy of a room keeps its audience floor.
-      const asSent = (record: Record<string, unknown>) => (visible.member ? memberGroup(record) : record);
-      if (!seen.groups.has(id)) {
-        seen.groups.add(id);
-        const fresh = ctx.freshGroup(id);
-        if (fresh) return { ...payload, group: asSent({ ...fresh, ...group }) };
-      }
-      return visible.member && "audienceFloor" in group ? { ...payload, group: memberGroup(group) } : payload;
-    }
-    case "group.deleted":
-      return seen.groups.delete(str(payload.groupId)) ? payload : undefined;
     case "notify": {
       const notification = field("notification");
       return visible.thread(str(notification.threadId)) && (!notification.botId || visible.bot(str(notification.botId))) ? payload : undefined;
@@ -597,7 +506,6 @@ export function frameForMember(payload: Record<string, unknown>, ctx: FrameConte
       // A frame kind added later is sent only when it names nothing hidden.
       if (typeof payload.threadId === "string" && !visible.thread(payload.threadId)) return undefined;
       if (typeof payload.botId === "string" && !visible.bot(payload.botId)) return undefined;
-      if (typeof payload.groupId === "string" && !visible.group(payload.groupId)) return undefined;
       return payload;
   }
 }
@@ -608,27 +516,20 @@ export function noteSeen(payload: Record<string, unknown>, seen: StreamSeen): vo
   switch (payload.kind) {
     case "bot": if (id(payload.bot)) seen.bots.add(id(payload.bot)); break;
     case "bot.deleted": if (typeof payload.botId === "string") seen.bots.delete(payload.botId); break;
-    case "group": if (id(payload.group)) seen.groups.add(id(payload.group)); break;
-    case "group.deleted": if (typeof payload.groupId === "string") seen.groups.delete(payload.groupId); break;
   }
 }
 
-/** A room webhook's attempts preview what it posted there, so it is shown only to someone who sees the room as well as the bot. */
-export function webhookVisible(value: { botId?: unknown; groupId?: unknown }, visible: Pick<VisibleSet, "everything" | "bot" | "group">): boolean {
-  if (visible.everything) return true;
-  if (typeof value.botId !== "string" || !visible.bot(value.botId)) return false;
-  return typeof value.groupId !== "string" || !value.groupId || visible.group(value.groupId);
+export function webhookVisible(value: { botId?: unknown }, visible: Pick<VisibleSet, "everything" | "bot">): boolean {
+  return visible.everything || (typeof value.botId === "string" && visible.bot(value.botId));
 }
 
-export function routineVisible(value: { botId?: unknown; groupId?: unknown }, visible: Pick<VisibleSet, "everything" | "bot" | "group">): boolean {
-  if (visible.everything) return true;
-  if (typeof value.groupId === "string" && value.groupId) return visible.group(value.groupId);
-  return typeof value.botId === "string" && visible.bot(value.botId);
+export function routineVisible(value: { botId?: unknown }, visible: Pick<VisibleSet, "everything" | "bot">): boolean {
+  return visible.everything || (typeof value.botId === "string" && visible.bot(value.botId));
 }
 
 /** A run's prompt and output are its conversation's words: on a Team Cloud a run that went into someone's private chat
  * is theirs alone. */
-export function routineRunVisible(run: { botId?: unknown; groupId?: unknown; threadId?: unknown; resultsThreadId?: unknown; sourceThreadId?: unknown }, visible: VisibleSet): boolean {
+export function routineRunVisible(run: { botId?: unknown; threadId?: unknown; resultsThreadId?: unknown; sourceThreadId?: unknown }, visible: VisibleSet): boolean {
   if (!routineVisible(run, visible)) return false;
   return [run.threadId, run.resultsThreadId, run.sourceThreadId].every((id) => typeof id !== "string" || !id || !visible.hides(id));
 }

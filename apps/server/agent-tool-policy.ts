@@ -4,7 +4,6 @@ export const READ_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "list_bots",
   "get_bot",
   "list_team_setup",
-  "list_rooms",
   "list_threads",
   "list_engines",
   "list_models",
@@ -18,13 +17,12 @@ export const READ_ONLY_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "list_unread_notifications",
   "usage_limits",
   "list_documents",
-  "read_design",
-  "list_room_targets",
   "list_team_library",
   "set_status",
   "send_message",
   "submit_output",
   "read_thread",
+  "read_design",
 ]);
 
 /** The reviewed reads that reach past this workspace (X, the research catalog, a decision or extraction model): they

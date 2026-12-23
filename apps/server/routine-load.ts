@@ -50,11 +50,6 @@ function loadGoalStatus(value: unknown, target: RoutineTarget): RoutineGoalStatu
     : undefined;
 }
 
-function loadGroupId(value: unknown, target: RoutineTarget): string | undefined {
-  if (target !== "room-goal" || typeof value !== "string") return undefined;
-  return value.trim() || undefined;
-}
-
 /** Known checks, each once, in their own order; undefined when none. */
 export function loadChecks(value: unknown): RoutineCheck[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -93,7 +88,6 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     ...routine,
     schedule,
     target,
-    groupId: loadGroupId(routine.groupId, target),
     runOn: routine.runOn ?? "maus",
     timeoutMinutes: loadTimeoutMinutes(routine.timeoutMinutes),
     catchUpMinutes: loadCatchUpMinutes(routine.catchUpMinutes),
@@ -121,7 +115,6 @@ export function loadRun(run: RoutineRun): RoutineRun {
     ...run,
     target,
     goalStatus: loadGoalStatus(run.goalStatus, target),
-    groupId: loadGroupId(run.groupId, target),
     runOn: run.runOn ?? "maus",
     timeoutMinutes: loadTimeoutMinutes(run.timeoutMinutes),
     attachments: loadAttachments(run.attachments),

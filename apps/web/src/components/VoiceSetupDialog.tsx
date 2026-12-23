@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { CheckCircle2, ChevronRight, Loader2, Phone } from "../icons";
 
 import { t } from "@/lib/i18n";
-import { openBot, useStore, type Bot } from "@/state/store";
+import { useStore, type Bot } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { VoiceSettings } from "./VoiceSettings";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
@@ -91,7 +91,6 @@ export function VoiceSetupDialog({
 
   const openAllSettings = () => {
     close();
-    if (state.selectedId !== bot.id) openBot(dispatch, bot);
     openBotSettings(dispatch, "voice");
   };
 

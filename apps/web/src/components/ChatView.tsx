@@ -1,3 +1,4 @@
+import { useBotPanel } from "@/hooks/use-bot-panel";
 import { createContext, memo, startTransition, use, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject } from "react";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneApp } from "@/lib/store-app";
@@ -17,7 +18,6 @@ import {
   shownTranscript,
   useStore,
   formatTime,
-  openRoomThread,
   openThread,
   visibleMessages,
   type Action,
@@ -86,7 +86,7 @@ import { TranscriptStaging } from "./transcript-staging";
 import { LiveToolsContext, useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
 import { ThreadChip } from "./ThreadChip";
-import { HandoffChip } from "./HandoffReply"; import { TeammateChip } from "./TeammateChip"; import { useTeammates } from "@/state/team-people"; import type { MentionPeer } from "@/lib/mentions";
+import { TeammateChip } from "./TeammateChip"; import { useTeammates } from "@/state/team-people"; import type { MentionPeer } from "@/lib/mentions";
 import { DeviceOfflineInstead, ViewOnlyInstead } from "./ComposerInstead"; import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOtherDevice } from "@/lib/other-device";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
@@ -113,7 +113,7 @@ import { ScreenFrame } from "./ScreenFrame";
 import { noteMediaSizes } from "@/lib/image-cache";
 import { WeeklyLimitLine } from "./usage/WeeklyLimitLine";
 import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
-import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { useBotPanel } from "@/hooks/use-bot-panel"; import { useStoreRef } from "@/state/store-ref"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
+import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThread, SubagentReadOnly } from "./ChildThreads";
 import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { ModelPicker } from "./ModelPicker";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu"; import { TeamOwnHelperHeader, TeamPrivateFirstLine, TeamPrivateHeader, TeamSharedHeader } from "./TeamPrivateChatsLine";
@@ -654,17 +654,13 @@ function PeerLabel({ peer }: { peer: PeerLine }) {
 }
 
 const ActivityChip = memo(function ActivityChip({ message, place = "auto" }: { message: Message; place?: EffectivePlace }) {
-  const { bots, dispatch, threadId, cancelTool } = useChatRows(), liveTools = use(LiveToolsContext);
+  const { threadId, cancelTool } = useChatRows(), liveTools = use(LiveToolsContext);
   const tool = message.tool;
   if (!tool) return null;
   if (message.threadRef) return <ThreadChip message={message} />; if (message.relay) return <TeammateChip message={message} />;
-  const comm = message.comm;
-  if (comm) return <RoomHandoffChip message={message} comm={comm} bots={bots} dispatch={dispatch} />;
   const live = liveTools.has(message.id), itemId = tool.itemId;
   return <ToolActivity tool={tool} live={live} place={toolPlace(tool.name, place)} source={{ threadId, messageId: message.id }} onCancel={live && itemId && cancelTool ? () => cancelTool(itemId) : undefined} />;
 });
-
-const RoomHandoffChip = ({ message, comm, bots, dispatch }: { message: Message; comm: NonNullable<Message["comm"]>; bots: readonly Bot[]; dispatch: Dispatch<Action> }) => { const store = useStoreRef(); return <HandoffChip message={message} bots={bots} title={t("chat.openConversationWith", { name: comm.withName })} onClick={() => openRoomThread(dispatch, comm, store.state().groups)} />; };
 
 /** True while `on`, and for `ms` after it goes false: what is still on screen while it leaves. */
 /** The turn the person stopped, as the chat shows it from the press: what the bot had said stays, the words that had
@@ -1163,12 +1159,12 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
   const turnBusy = busy || sent?.phase === "sending";
   const turnStartedAt = sent?.at ?? bot.turnStartedAt;
   const phoneAppLine = phoneApp();
-  const landed = useLandedReply(`${bot.id}:${bot.threadId ?? ""}`, messages, undefined, lineBackAfterReplyMs(phoneAppLine));
+  const landed = useLandedReply(`${bot.id}:${bot.threadId ?? ""}`, messages, lineBackAfterReplyMs(phoneAppLine));
   // a reply takes the line's place in the frame it lands, even before the turn's end reaches this client; the line comes
   // back under it for a named step or once the turn has gone on a while (longer on the phone)
   // on the phone a send still on its way keeps the line's room, opened with the send's glide, and its words wait there
   const sendOnItsWay = phoneAppLine && !bot.busy && sendNotYetDelivered(sent?.phase === "sending", lastTypedMessage);
-  const waiting = Boolean(turnBusy && bot.activity !== "waiting-on-you" && showWorkingDots(turnBusy, lastMessage, undefined, sent?.phase === "sending" ? false : live.ended))
+  const waiting = Boolean(turnBusy && bot.activity !== "waiting-on-you" && showWorkingDots(turnBusy, lastMessage, sent?.phase === "sending" ? false : live.ended))
     && !replyHidesLine(landed.sinceMs, now.phase, phoneAppLine) && !sendOnItsWay;
   const teammatesWorking = !bot.busy && Boolean(bot.waitingForTeammates);
   // the reply is written whole; while the engine types it the mark only looks like it is answering
@@ -1261,7 +1257,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
     <main className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
       {(liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
-      {/* z-[25]: above the room set-up card (z-20), below the CallOverlay (z-30). */}
+      {/* z-[25]: below the CallOverlay (z-30). */}
       <GlassBar edge="top" fade={!remoteClient} className="z-[25]">
       <div
         {...headerDragProps}

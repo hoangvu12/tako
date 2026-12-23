@@ -25,7 +25,7 @@ export function nearSameLine(a: string, b: string): boolean {
 /** The bot already said this in the chat in the last ten minutes and the person has not written since: the same words
  * from a resumed or carried-on turn, or the same line in other words earlier in this very turn (a status line restated
  * after a tool call). Codex: "avoid duplicate user-visible messages within a turn or across turns". Someone asking
- * again gets the answer again, and in a room another member saying the same words is not a repeat. */
+ * again gets the answer again. */
 export function repeatedBubble(path: readonly Pick<Message, "role" | "kind" | "text" | "at" | "from" | "turnId">[], text: string, now: number, botId?: string, turnId?: string): boolean {
   const said = plain(text);
   if (!said) return false;

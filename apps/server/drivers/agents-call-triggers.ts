@@ -312,10 +312,9 @@ function routineChain(args: Json): { chain?: Json | null; error?: string } {
   let handTo: Json | undefined;
   if (args.hand_to != null) {
     const hand = args.hand_to;
-    if (!jsonRecord(hand)) return { error: 'hand_to must be {"bot_id": "..."} or {"room_id": "..."}.' };
-    const botId = typeof hand.bot_id === "string" ? hand.bot_id.trim() : "", roomId = typeof hand.room_id === "string" ? hand.room_id.trim() : "";
-    if (Boolean(botId) === Boolean(roomId)) return { error: "hand_to names one bot_id (from list_bots) or one room_id (from list_room_targets)." };
-    handTo = botId ? { botId } : { groupId: roomId };
+    const botId = jsonRecord(hand) && typeof hand.bot_id === "string" ? hand.bot_id.trim() : "";
+    if (!botId) return { error: 'hand_to must be {"bot_id": "..."} with an id from list_bots.' };
+    handTo = { botId };
   }
   return { chain: { ...(readFrom?.length ? { readFrom } : {}), ...(after?.length ? { after } : {}), ...(handTo ? { handTo } : {}) } };
 }
@@ -530,7 +529,7 @@ async function tidyAfterCreate(result: ToolCallResult, forBotId: string | undefi
 }
 
 /** The rest of what runs on its own for this bot, so "what's running for me" is one call: its background jobs and its
- * waits in every chat. A part that cannot be read here (a guest's turn, a room) is left out, never reported as none. */
+ * waits in every chat. A part that cannot be read here (a guest's turn) is left out, never reported as none. */
 async function alsoRunning(context: ToolCallContext): Promise<string> {
   const [jobs, waits] = await Promise.all([
     context.client.apiResponse(JOB_LIST_ROUTE, { method: "POST", body: JSON.stringify({ action: "list" }) }).catch(() => null),

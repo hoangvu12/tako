@@ -76,7 +76,7 @@ Issues hold references and a normalized title, never raw content. A line in
   shares later (see community counts below) carries only `sig`, `kind`,
   `origin`, `tool` and `count`, never `title`.
 - `tool` is kept only when it is a tool identifier. A sentence the harness
-  wrote into the transcript (for example, a stopped room turn) is recorded as
+  wrote into the transcript (for example, a stopped turn) is recorded as
   `harness_notice`, because it can contain a bot's name.
 - `evidenceRef` points back into the data dir (`messages` → message id,
   `events` → event id, `runtime` → assignment id). A later stage can look the
@@ -118,7 +118,7 @@ in its `index.ts`. A detector may see the same record on several scans. The
 | Kind | Fires on | Origin |
 |---|---|---|
 | `tool_error` | A failed tool call, grouped by tool and normalized error | `harness` for dusk bot's own MCP servers (`mcp__agents__*`, `computer`, `browser`, …) and harness notices; `shell` for Bash and exec; `external` for other MCP servers and the engine's built-in tools |
-| `turn_timeout` / `turn_stop` | A `turn.completed` that is not ok (stops the person chose are excluded), a turn stopped on budget (`max_tokens`, `max_turns`), or a room turn the harness stopped for running too long | `external` for account stops (`auth_required`, `quota`, …), otherwise `harness` |
+| `turn_timeout` / `turn_stop` | A `turn.completed` that is not ok (stops the person chose are excluded), or a turn stopped on budget (`max_tokens`, `max_turns`) | `external` for account stops (`auth_required`, `quota`, …), otherwise `harness` |
 | `queue_wait` | Delegated work that waited longer than `--queue-wait` (default 300 s) before starting, or is still waiting | `harness` |
 | `cost` | A single turn that cost more than `--cost` (default $5) | `harness` |
 | `retry_loop` | The same tool failing with the same signature 3 or more times in one turn | That of the tool |

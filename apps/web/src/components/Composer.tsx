@@ -5,7 +5,7 @@ import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 import { OpenVoiceSettings } from "./OpenVoiceSettings";
 import { isValidElement, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { Mic } from "../icons";
-import { useStore, visibleMessages, currentTaskBot, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
+import { useStore, visibleMessages, currentTaskBot, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneOffline } from "@/mobile/network";
@@ -69,7 +69,6 @@ import {
 import { attachNotice, imagesAsFilesNotice, imagesThatFit, intakeFiles, uploadFailure, type AttachNotice } from "@/lib/intake-files";
 import { retryPlacedUpload, sendPlacedUpload } from "@/lib/placed-upload";
 import { cancelUpload } from "@/lib/upload-progress";
-import { openTaskWorking, roomRouteForComposer } from "@/lib/group-routing";
 import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMPLE_CONTROL, slotColors } from "./composer-simple"; import { ComposerSendButton, ComposerStopButton, FollowUpKeyHint } from "./ComposerSendButton"; import { Icon } from "./Icon";
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
@@ -139,27 +138,21 @@ function SlotGlyphGhost({ glyph, ink }: { glyph: SlotGlyph; ink: string }) {
 
 export const Composer = memo(function Composer({
   bot: profile,
-  group,
-  members,
   onEditLast,
   replyTo,
   onClearReply,
   onConsumeReply,
   onRestoreReply,
-  locked: setupLocked = false,
 }: {
   bot?: Bot;
-  group?: Group;
-  members?: Bot[];
   onEditLast?: () => void;
   replyTo?: Message | null;
   onClearReply?: () => void;
   onConsumeReply?: () => void;
   onRestoreReply?: (message: Message, threadId: string) => void;
-  locked?: boolean;
 }) {
   const bot = profile ? currentTaskBot(profile) : undefined;
-  const locked = setupLocked || Boolean(bot?.awaitingThreadSnapshot);
+  const locked = Boolean(bot?.awaitingThreadSnapshot);
   const { state, dispatch } = useStore();
   const askConfirm = useAskOnBotDevice();
   const { threads, currentBotId } = useThreadRefs();
@@ -170,34 +163,23 @@ export const Composer = memo(function Composer({
   // a software keyboard has no shift to hold for a new line, so a phone's return adds one and Send sends
   const storedSendKey = useSendKey(); const sendKey = phoneApp() ? "mod-enter" : storedSendKey; const followUpDefault = useFollowUpDefault();
   const sendLabel = sendKeyLabel(sendKey);
-  const threadId = group?.threadId ?? bot?.threadId ?? "";
-  const currentGroupTask = group?.tasks?.find((task) => task.threadId === threadId);
-  const groupBusyBotId = currentGroupTask?.busyBotId ?? (currentGroupTask?.working ? group?.busyBotId : (group?.threadId === threadId ? group?.busyBotId : null));
-  const groupWorking = group ? openTaskWorking(group) : false;
-  const busy = group ? Boolean(groupWorking || groupBusyBotId) : Boolean(bot?.busy);
-  const steerInstanceId = group
-    ? members?.find((member) => member.id === groupBusyBotId)?.modelSelection.instanceId
-    : bot?.modelSelection.instanceId;
+  const threadId = bot?.threadId ?? "";
+  const busy = Boolean(bot?.busy);
+  const steerInstanceId = bot?.modelSelection.instanceId;
   const canSteer =
     state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities?.queueing === true;
   // Visible branch only: an approval left on an abandoned branch must not block the composer.
-  const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);
+  const approvals = pendingApprovals(bot ? visibleMessages(bot) : []);
   const approval = approvals[0];
   // A Turn on card can wait while the person walks to their computer: they can still write meanwhile.
   const blocking = Boolean(approval);
-  const approvalBot = group
-    ? members?.find((member) => member.id === approval?.message.from?.botId) ??
-      members?.find((member) => member.id === groupBusyBotId)
-    : state.bots.find((one) => one.id === approval?.message.inbox?.from.botId) ?? bot;
-  const busyName = group
-    ? (members?.find((b) => b.id === groupBusyBotId)?.name ??
-      (groupWorking ? t("composer.busy.team") : t("composer.busy.aBot")))
-    : (bot?.name ?? t("composer.busy.theBot"));
-  const draftThreadId = group ? group.threadId : bot?.threadId;
-  const draftId = group ? `group:${group.id}:${draftThreadId}` : `bot:${bot?.id ?? ""}:${draftThreadId ?? ""}`;
+  const approvalBot = state.bots.find((one) => one.id === approval?.message.inbox?.from.botId) ?? bot;
+  const busyName = bot?.name ?? t("composer.busy.theBot");
+  const draftThreadId = bot?.threadId;
+  const draftId = `bot:${bot?.id ?? ""}:${draftThreadId ?? ""}`;
   const [text, setText, attachments, setAttachments] = useComposerDraft(
     draftId,
-    !group && bot ? `bot:${bot.id}` : undefined,
+    bot ? `bot:${bot.id}` : undefined,
   );
   const attachmentPending = useDraftAttachmentPending(draftId);
   const unsentUpload = attachments.some((attachment) => attachment.kind !== "paste" && attachment.uploading);
@@ -340,28 +322,22 @@ export const Composer = memo(function Composer({
       candidate &&
         state.instances.find((i) => i.instanceId === candidate.modelSelection.instanceId)?.capabilities?.images,
     );
-  const imageTargetsSupport = (message: string) => {
-    if (!group) return botSupportsImages(bot);
-    const route = roomRouteForComposer(message, members ?? [], Boolean(group.dm), picks.ids(message));
-    return route.ambiguous || (route.responders.length > 0 && route.responders.every(botSupportsImages));
-  };
-  const typedGoalText = !group ? goalTextFromComposer(text) : null;
+  const typedGoalText = goalTextFromComposer(text);
   const effectiveText = typedGoalText ?? text;
-  const effectiveChannelMode = group ? "chat" : typedGoalText !== null ? "goal" : channelMode;
-  const engineSupportsImages = imageTargetsSupport(effectiveText);
+  const effectiveChannelMode = typedGoalText !== null ? "goal" : channelMode;
+  const engineSupportsImages = botSupportsImages(bot);
 
   const slash = composerSlashTrigger(text, caret);
   const locale = activeLocale();
-  const slashSkills = useSlashSkills(group ? undefined : bot?.id, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
-  const canLearn = skillAuthoringEnabled(state.config) &&
-    (group ? (members ?? []).some((member) => supportsAgents(state.instances, member)) : supportsAgents(state.instances, bot));
+  const slashSkills = useSlashSkills(bot?.id, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
+  const canLearn = skillAuthoringEnabled(state.config) && supportsAgents(state.instances, bot);
   // the other AI tools' skills wait behind one More row for each / typed
   const [slashMoreAt, setSlashMoreAt] = useState<number | null>(null);
   const slashMoreOpen = slash !== null && slashMoreAt === slash.start;
-  const compactableTask = group ? undefined : openCompactableChat(bot);
+  const compactableTask = openCompactableChat(bot);
   const builtInCommands = useMemo(() => {
     const available: ComposerSlashCommand[] = [];
-    if (!group) available.push({
+    available.push({
       kind: "command",
       id: "goal",
       label: "/goal",
@@ -375,15 +351,15 @@ export const Composer = memo(function Composer({
         description: t("composer.command.learnDesc"),
       });
     }
-    if (!group && supportsAgents(state.instances, bot)) available.push({
+    if (supportsAgents(state.instances, bot)) available.push({
       kind: "command",
       id: "setup",
       label: "/setup",
       description: t("composer.command.setupDesc"),
     });
-    if (group ? !group.dm : bot) available.push(...chatCommandRows(group ? "room" : compactableTask ? "compactableChat" : "chat"));
+    if (bot) available.push(...chatCommandRows(Boolean(compactableTask)));
     return available;
-  }, [group, bot, compactableTask, canLearn, state.instances, locale]);
+  }, [bot, compactableTask, canLearn, state.instances, locale]);
   const commandCandidates = useMemo(() => {
     if (!slash || slash.start === dismissedSlashAt) return [];
     // Built-in commands only work at the start of a message; skills can be named anywhere.
@@ -397,23 +373,17 @@ export const Composer = memo(function Composer({
     const found = inlineSlashCommand(text, builtInCommands.flatMap((command) => command.kind === "command" ? [command.id] : []));
     if (!found) return undefined;
     const hintKey = found.id === "new" || found.id === "clear" ? null : `composer.commandHint.${found.id}` as const;
-    return { end: found.end, color: group ? "var(--color-accent)" : botCommandText(bot?.color ?? "green"), hint: found.hint && hintKey ? t(hintKey) : null };
-  }, [text, builtInCommands, group, bot?.color, locale]);
+    return { end: found.end, color: botCommandText(bot?.color ?? "green"), hint: found.hint && hintKey ? t(hintKey) : null };
+  }, [text, builtInCommands, bot?.color, locale]);
 
-  const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail(); const { picks: refPicks, labels: refLabels, choices: refRows, enterGate } = useRefMentions({ draftId, threadId, query: mention && mention.start !== dismissedAt ? mention.query : null, messages: group ? group.messages : bot ? visibleMessages(bot) : undefined, names: state.bots.map((one) => one.name), threads }); useCardMention(threadId, (ref) => { const next = `${text}${text && !/\s$/.test(text) ? " " : ""}@${ref.label} `; refPicks.pick(ref); editText(next); setCaret(next.length); setDismissedAt(next.lastIndexOf("@")); requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); }); });
+  const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail(); const { picks: refPicks, labels: refLabels, choices: refRows, enterGate } = useRefMentions({ draftId, threadId, query: mention && mention.start !== dismissedAt ? mention.query : null, messages: bot ? visibleMessages(bot) : undefined, names: state.bots.map((one) => one.name), threads }); useCardMention(threadId, (ref) => { const next = `${text}${text && !/\s$/.test(text) ? " " : ""}@${ref.label} `; refPicks.pick(ref); editText(next); setCaret(next.length); setDismissedAt(next.lastIndexOf("@")); requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); }); });
   const candidates = useMemo(() => {
     if (!mention || mention.start === dismissedAt) return [];
-    const pool: MentionChoice[] = group
-      ? [
-          ...(!group.dm ? [{ id: "__everyone__", name: "everyone" }] : []),
-          ...(members ?? []).map((member) => ({ id: member.id, name: member.name, bot: member })),
-        ]
-      : state.bots
+    const pool: MentionChoice[] = state.bots
           .filter((member) => member.id !== bot?.id && !member.hidden && !hiddenFromSidebar(member, viewer))
           .map((member) => ({ id: member.id, name: member.name, bot: member }));
     return [...mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people)], mention.query), ...refRows];
-  }, [mention, dismissedAt, state.bots, bot?.id, group, members, teammates, viewer, refRows]);
-  const mentionEveryoneCount = (members ?? []).filter((member) => !member.hidden).length;
+  }, [mention, dismissedAt, state.bots, bot?.id, teammates, viewer, refRows]);
   const mentionPickerOpen = candidates.length > 0;
   const commandMotion = useMenuMotion(commandPickerOpen);
   const mentionMotion = useMenuMotion(mentionPickerOpen);
@@ -459,7 +429,7 @@ export const Composer = memo(function Composer({
   const pickCommand = (command: ComposerSlashCommand | undefined) => {
     if (!slash || !command) return;
     // More opens in place: the highlight stays on its row, now the first of the other tools' skills
-    if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && (command.id === "new" || command.id === "clear") && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); const target = group ? { groupId: group.id } : bot ? { botId: bot.id } : null; if (target) startChatOver(askConfirm, target, threadId, dispatch, clearField); return; }
+    if (command.kind === "more") { setSlashMoreAt(slash.start); return; } if (command.kind === "command" && command.id === "clear" && !text.slice(slash.end).trim()) { setDismissedSlashAt(slash.start); if (bot) startChatOver(askConfirm, bot.id, threadId, dispatch, clearField); return; }
     const spaceAfter = /^\s/.test(text.slice(slash.end)) ? "" : " ";
     const replacement = command.kind === "skill" ? `${command.label}${spaceAfter}`
       : command.id === "goal" ? "/goal " : command.id === "learn" ? "/learn " : command.id === "setup" ? "/setup " : command.id === "compact" ? "/compact " : command.label;
@@ -484,19 +454,14 @@ export const Composer = memo(function Composer({
   );
   const [steering, setSteering] = useState(false);
   const interruptTurn = () => {
-    if (group) dispatch({ type: "interruptGroup", groupId: group.id, threadId });
-    else if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId });
+    if (bot) dispatch({ type: "interrupt", botId: bot.id, threadId });
   };
   const queueHeadId = queuedMessages[0]?.queueId;
   const steerQueued = () => {
     if (!queueHeadId) return;
     setSteering(true);
     const settle = () => setSteering(false);
-    if (group && canSteer) {
-      dispatch({ type: "steerGroupQueued", groupId: group.id, threadId, queueId: queueHeadId, onError: settle, onSettled: settle });
-    } else if (group) {
-      dispatch({ type: "interruptGroup", groupId: group.id, threadId, onError: settle });
-    } else if (bot && canSteer) {
+    if (bot && canSteer) {
       dispatch({ type: "steerQueued", botId: bot.id, threadId, queueId: queueHeadId, onError: settle, onSettled: settle });
     } else if (bot) {
       dispatch({ type: "interrupt", botId: bot.id, threadId, onError: settle });
@@ -519,8 +484,7 @@ export const Composer = memo(function Composer({
         input.setSelectionRange(words.length, words.length);
       });
     };
-    if (group) dispatch({ type: "cancelGroupQueued", groupId: group.id, threadId, queueId, onCancelled });
-    else if (bot) dispatch({ type: "cancelQueued", botId: bot.id, threadId, queueId, onCancelled });
+    if (bot) dispatch({ type: "cancelQueued", botId: bot.id, threadId, queueId, onCancelled });
   };
   useEffect(() => {
     if (!busy || pendingCount === 0) {
@@ -531,8 +495,7 @@ export const Composer = memo(function Composer({
     const timeout = window.setTimeout(() => setSteering(false), 20_000);
     return () => window.clearTimeout(timeout);
   }, [busy, pendingCount, steering]);
-  const modeBot = group ? undefined : bot;
-  const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(modeBot);
+  const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(bot);
   const uploadImage = useCallback(async (file: File): Promise<Attachment | null> => {
     const optimistic = optimisticImageAttachment(file);
     if (!optimistic) return null;
@@ -561,7 +524,7 @@ export const Composer = memo(function Composer({
     // a notes file from another AI comes in as notes, never as an attachment
     const notes = await notesInFiles(files);
     if (notes) {
-      takeNotes(notes.text, undefined, "drop", group ? null : bot?.id);
+      takeNotes(notes.text, undefined, "drop", bot?.id);
       files = files.filter((file) => !notes.names.includes(file.name));
       if (!files.length) return;
     }
@@ -586,39 +549,39 @@ export const Composer = memo(function Composer({
   const pickers = useComposerFilePickers((files) => void pickFiles(files));
   useOfferedComposerFiles(draftId, (files) => void pickFiles(files));
   const hasContent = Boolean(effectiveText.trim()) || attachments.length > 0;
-  const { sendHeld, holdSend } = useSendHold(busy, singleRow, `${threadId}|${bot?.id}|${group?.id}`);
+  const { sendHeld, holdSend } = useSendHold(busy, singleRow, `${threadId}|${bot?.id}`);
   const held = Boolean(sendHeld) && !hasContent && !locked;
   const filled = hasContent || held;
   const onCall = useOnCall();
   const media = useLiveMedia();
-  const callTarget = group ? undefined : bot?.id;
+  const callTarget = bot?.id;
   const calling = callTarget !== undefined && (onCall === callTarget || (isLiveCallRunning(media.phase) && media.botId === callTarget));
   // a Stop pressed here takes the button away at once: the turn reads as over before the server says so
   const stopPressed = Boolean(useStopPress(threadId || undefined));
-  const stoppable = (busy || Boolean(!group && bot?.waitingForTeammates && !bot.waitingOnStarted)) && !stopPressed;
+  const stoppable = (busy || Boolean(bot?.waitingForTeammates && !bot.waitingOnStarted)) && !stopPressed;
   const live = liveCallEnabled() || voiceCallsEnabled();
   // the composer never shows Stop (the owner's rule): only send and voice, even while the bot works
   const stopInSlot = false;
   const callShown = !filled;
-  const stopShown = stoppable && !locked && callShown && !recording && composerStopEnabled(state.config), stopForMic = stopShown && !(live && bot && !group);
+  const stopShown = stoppable && !locked && callShown && !recording && composerStopEnabled(state.config), stopForMic = stopShown && !(live && bot);
   // with live calls off the mic takes the call's place: the one round button at rest
   const micInSlot = !live && callShown && !locked && !recording;
   // the round button's glyph pops in only when it swaps here (call, send, stop); a fresh composer, as on a chat
   // switch, shows it at rest like grok's
   const glyphShape = `${filled}|${held}|${stopInSlot}|${callShown}`;
-  const slotColor = bot?.color; const room = Boolean(group);
-  const slot = useMemo(() => slotColors(slotColor, room), [slotColor, room]);
-  // A one-to-one bot at work: Enter does the chosen follow-up and Ctrl/⌘ with it the other one. Rooms keep their own queue.
-  const followUpFor = (alternate: boolean) => sentFollowUp({ running: busy && !group && Boolean(bot), alternate, preferred: followUpDefault }) ?? undefined;
-  const steersNow = group ? canSteer : followUpFor(false) === "steer";
-  const sendNames = sendLabels({ busy, canSteer: steersNow, name: busyName, sendLabel }); const followUpHintId = useId(), followUpHinted = busy && !group && Boolean(bot) && !singleRow && !phoneApp() && filled && !locked && !recording && !held;
+  const slotColor = bot?.color;
+  const slot = useMemo(() => slotColors(slotColor), [slotColor]);
+  // A one-to-one bot at work: Enter does the chosen follow-up and Ctrl/⌘ with it the other one.
+  const followUpFor = (alternate: boolean) => sentFollowUp({ running: busy && Boolean(bot), alternate, preferred: followUpDefault }) ?? undefined;
+  const steersNow = followUpFor(false) === "steer";
+  const sendNames = sendLabels({ busy, canSteer: steersNow, name: busyName, sendLabel }); const followUpHintId = useId(), followUpHinted = busy && Boolean(bot) && !singleRow && !phoneApp() && filled && !locked && !recording && !held;
   // grok's round button keeps one glyph stack and crossfades it; ours swaps the button, so the glyph it showed fades
   // out over the new one's
   const slotGlyph: SlotGlyph | null = !simpleDock || calling || locked ? null
     : held ? "arrow-up"
     : hasContent ? (busy && !steersNow ? null : "arrow-up")
     : stopInSlot ? "stop"
-    : callShown ? (live ? (bot && !group ? "waveform" : null) : "mic") : null;
+    : callShown ? (live ? (bot ? "waveform" : null) : "mic") : null;
   const [glyphs, setGlyphs] = useState({ shape: glyphShape, swapped: false, glyph: slotGlyph, from: null as SlotGlyph | null, swaps: 0, held, fromHeld: false });
   // the mic is its own button that only changes colour beside Send, so a swap to or from it lands at once: no pop, no
   // fading ghost of it over Send
@@ -654,7 +617,7 @@ export const Composer = memo(function Composer({
   const ghostGlyph = glyphs.swapped && glyphs.from && slotGlyph && glyphs.from !== slotGlyph ? glyphs.from : null;
   const retryFailedSend = (failed: FailedComposerSend) => {
     const failedMode = failed.channelMode ?? "chat";
-    if (failed.requestText.includes("<attached-image ") && !imageTargetsSupport(failed.requestText)) {
+    if (failed.requestText.includes("<attached-image ") && !botSupportsImages(bot)) {
       dispatch({ type: "error", message: t("composer.error.noImages") });
       return;
     }
@@ -675,9 +638,7 @@ export const Composer = memo(function Composer({
         });
       },
     };
-    if (group) {
-      dispatch({ type: "sendGroup", groupId: group.id, ...retry });
-    } else if (bot) {
+    if (bot) {
       dispatch({ type: "send", botId: bot.id, mode: failedMode, ...retry });
     }
   };
@@ -685,17 +646,16 @@ export const Composer = memo(function Composer({
     const next = editFailedComposerSend(draftId, failed); restoreMentionPicks(draftId, failed.mentions); restoreRefPicks(draftId, failed.refs); setCaret(next.length);
     requestAnimationFrame(() => { inputRef.current?.focus(); inputRef.current?.setSelectionRange(next.length, next.length); });
   };
-  const keyGate = useKeyGate({ text, clearOnChange: `${threadId}\n${effectiveText}`, messages: group ? undefined : bot?.messages, botName: bot?.name ?? group?.name ?? "", bots: group ? group.memberIds : bot ? [bot.id] : [],
+  const keyGate = useKeyGate({ text, clearOnChange: `${threadId}\n${effectiveText}`, messages: bot?.messages, botName: bot?.name ?? "", bots: bot ? [bot.id] : [],
     keep: (rest) => { editText(rest); setCaret(rest.length); }, landPaste: (pasted, start, end) => landPaste(pasted, start, end, true),
     replaceInDraft: (key, ref) => { editText(text.replace(key, ref)); editAttachments((prev) => prev.map((one) => one.kind === "paste" && one.text.includes(key) ? { ...pasteAttachment(one.text.replace(key, ref)), id: one.id } : one)); },
     focus: () => requestAnimationFrame(() => inputRef.current?.focus()) }); const clearField = () => { editText(""); setCaret(0); };
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
     if (locked || attachmentPending || unsentUpload) return;
-    const chatTarget = group ? (group.dm ? null : { groupId: group.id }) : bot ? { botId: bot.id } : null;
-    if (chatTarget && !attachments.length && !replyTo && !quote && ranAsChatCommand({ ask: askConfirm, text, target: chatTarget, threadId, compactable: Boolean(compactableTask), dispatch, clear: clearField })) return;
+    if (bot && !attachments.length && !replyTo && !quote && ranAsChatCommand({ ask: askConfirm, text, botId: bot.id, threadId, compactable: Boolean(compactableTask), dispatch, clear: clearField })) return;
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
-      !imageTargetsSupport(effectiveText)
+      !botSupportsImages(bot)
     ) {
       dispatch({ type: "error", message: t("composer.error.noImages") });
       return;
@@ -724,18 +684,7 @@ export const Composer = memo(function Composer({
     };
     const sendId = sentDraft.sendId;
     const onSettled = phoneApp() || phoneOffline() ? () => {} : holdSend(sendId); // the phone turns its button with the send
-    if (group) {
-      dispatch({
-        type: "sendGroup",
-        groupId: group.id,
-        text: body,
-        sendId: sentDraft.sendId,
-        replyToId: replyTo?.id,
-        threadId,
-        mentions: sentDraft.mentions, refs: refsForSend(sentDraft.refs),
-        onError: () => restoreDraft(sentDraft), onSettled,
-      });
-    } else if (bot) {
+    if (bot) {
       const isGoal = effectiveChannelMode === "goal", points = isGoal ? null : takePointedChips(threadId), inView = isGoal || points ? undefined : canvasInView(threadId);
       noteSendLaunch(sendId);
       dispatch({
@@ -856,7 +805,7 @@ export const Composer = memo(function Composer({
   const landPaste = (pasted: string, start: number, end: number, typeIn: boolean): boolean => {
     // notes another AI wrote for dusk bot come in, wherever they are pasted, instead of being sent
     if (looksLikeNotes(pasted)) {
-      takeNotes(pasted, undefined, "paste", group ? null : bot?.id);
+      takeNotes(pasted, undefined, "paste", bot?.id);
       return true;
     }
     const reference = threadTokenFromPaste(pasted, threads, currentBotId), spacing = threadTokenSpacing(text, start, end);
@@ -902,7 +851,7 @@ export const Composer = memo(function Composer({
     }
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
-  const goal = !group ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal } : undefined;
+  const goal = { on: effectiveChannelMode === "goal", onToggle: toggleGoal };
 
   return (
     <div className={cn("pointer-events-none relative px-5", simpleDock ? "pb-4" : "pb-3")}>
@@ -948,7 +897,7 @@ export const Composer = memo(function Composer({
         <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}
-          everyoneCount={mentionEveryoneCount} onPick={pickMention} onHighlight={(index) => { enterGate.moved(); setHighlight(index); }} />
+          onPick={pickMention} onHighlight={(index) => { enterGate.moved(); setHighlight(index); }} />
         {approval && (
           <div data-approval-dock="" className={cn("mb-2 overflow-hidden rounded-[24px] shadow-[0_10px_32px_-14px_rgb(24_24_32/0.28),0_1px_3px_rgb(24_24_32/0.06)]", ELEVATED_CARD)}>
             <PendingApprovalPanel
@@ -963,32 +912,30 @@ export const Composer = memo(function Composer({
             />
           </div>
         )}
-        {!group && <PointedChips threadId={threadId} />}{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
+        <PointedChips threadId={threadId} />{bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         <ComposerAttachments
           items={attachments}
           onAdd={addAttachments}
           allowImages={engineSupportsImages}
           onNotice={setAttachmentNotice}
-          onNotes={(notes) => takeNotes(notes, undefined, "drop", group ? null : bot?.id)}
+          onNotes={(notes) => takeNotes(notes, undefined, "drop", bot?.id)}
           onPendingChange={(pending) => changeDraftAttachmentPending(draftId, pending)}
           onDraggingChange={setDragOver}
           uploadImage={uploadImage}
           uploadFile={uploadFile}
         />
-        <NotesWaitingLine botId={group ? undefined : bot?.id} />
+        <NotesWaitingLine botId={bot?.id} />
         <QueuedComposerMessages
           items={queuedMessages}
           onSteer={canSteerQueued ? steerQueued : undefined}
           steerInterrupts={!canSteer}
-          steerMode={group ? "next" : "all"}
           steering={steering}
           onCancel={(queueId) => {
-            if (group) dispatch({ type: "cancelGroupQueued", groupId: group.id, threadId, queueId });
-            else if (bot) dispatch({ type: "cancelQueued", botId: bot.id, threadId, queueId });
+            if (bot) dispatch({ type: "cancelQueued", botId: bot.id, threadId, queueId });
           }}
           onEdit={locked ? undefined : editQueued}
         />
-        {!group && <StartedWorkCard threadId={threadId} botId={bot?.id} joined={simpleDock} />}
+        <StartedWorkCard threadId={threadId} botId={bot?.id} joined={simpleDock} />
         <div className="relative">
           {/* Plain canvas behind the composer and the strip below it, from the composer's top edge, so the transcript
               ends at the composer with no fade. */}
@@ -1019,15 +966,14 @@ export const Composer = memo(function Composer({
           // grok keeps 80px clear at the field's end for its mic and voice buttons, whether or not the mic shows
           wrapperClassName={cn(singleRow ? "px-1.5" : simpleDock ? cn(stacked ? "order-first basis-full" : locked && "me-9") : cn("@max-[30rem]/composer:order-first @max-[30rem]/composer:basis-full", stacked && "order-first basis-full"), recording && "hidden")}
           inputRef={inputRef}
-          peers={[...(group ? members ?? [] : state.bots.filter((member) => member.id !== bot?.id)), ...teammates.peers, ...refLabels.map((name) => ({ name }))]}
-          everyone={Boolean(group && !group.dm)}
+          peers={[...state.bots.filter((member) => member.id !== bot?.id), ...teammates.peers, ...refLabels.map((name) => ({ name }))]}
           dir="auto"
           command={inlineCommand}
           rows={1}
           enterKeyHint={sendKey === "enter" ? "send" : "enter"}
           value={text}
           onChange={(e) => {
-            if (bot && !group) cueMascot(bot.id, "watch");
+            if (bot) cueMascot(bot.id, "watch");
             editText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setDismissedAt(null);
@@ -1107,12 +1053,12 @@ export const Composer = memo(function Composer({
           style={fieldHeightStyle(fieldHeight)}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
           placeholder={composerPlaceholder({
-            locked: setupLocked, approval: blocking, attaching: attachmentPending, attached: attachments.length > 0, listening: recording,
-            replying: Boolean(replyTo), busy, group, goal: !group && channelMode === "goal", botName: bot?.name ?? "",
-            setupHint: group ? null : setupRequestPlaceholder(bot, threadId),
-            question: !group && pendingQuestion(bot?.messages), narrow: phoneApp(),
+            approval: blocking, attaching: attachmentPending, attached: attachments.length > 0, listening: recording,
+            replying: Boolean(replyTo), busy, goal: channelMode === "goal", botName: bot?.name ?? "",
+            setupHint: setupRequestPlaceholder(bot, threadId),
+            question: pendingQuestion(bot?.messages), narrow: phoneApp(),
           })}
-          aria-describedby={followUpHinted ? followUpHintId : undefined} aria-label={t("composer.placeholder.bot", { name: group ? group.name : (bot?.name ?? "") })}
+          aria-describedby={followUpHinted ? followUpHintId : undefined} aria-label={t("composer.placeholder.bot", { name: bot?.name ?? "" })}
             className={cn(
               // the hint stays on one line and trails off: a long name must not make the empty bar taller than the
               // typed one, or the bar grows each time the field empties
@@ -1185,12 +1131,12 @@ export const Composer = memo(function Composer({
               : simpleDock ? <Icon name="mic" variant="filled" size={16} className={micInSlot ? "composer-glyph" : undefined} /> : <Mic size={16} strokeWidth={1.75} absoluteStrokeWidth className="[&_rect]:fill-current" />}
           </button>
         )}
-        {live && callShown && bot && !group && (stopShown
+        {live && callShown && bot && (stopShown
           ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} />
-          : <CallButton bot={bot} placement="composer" fill={singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} live={liveCallEnabled()} />)}
+          : <CallButton bot={bot} fill={singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} live={liveCallEnabled()} />)}
         {filled && !locked && !phoneVoice && (
           <ComposerSendButton compact={simpleDock} waits={!held && busy && !steersNow && !phoneApp()} label={sendNames.label} title={sendNames.title} look={slot.button}
-            disabled={(held && !singleRow) || attachmentPending || unsentUpload} onSend={(alternate) => { if (!held) send(followUpFor(alternate)); }} onChoose={send} holdAlternate={busy && !group && Boolean(bot) && (singleRow || phoneApp())}
+            disabled={(held && !singleRow) || attachmentPending || unsentUpload} onSend={(alternate) => { if (!held) send(followUpFor(alternate)); }} onChoose={send} holdAlternate={busy && Boolean(bot) && (singleRow || phoneApp())}
             menu={undefined} />
           )}
           {ghostGlyph && <SlotGlyphGhost key={glyphs.swaps} glyph={ghostGlyph} ink={slot.ink} />}

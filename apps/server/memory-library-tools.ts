@@ -117,12 +117,10 @@ const MEMORY_GUIDE =
   " recall_memory finds saved facts by a few words, or opens one whole file by its path: use it before asking the person something again.";
 const MEMORY_USE =
   " Bring up a remembered fact only when it changes what you answer, recommend or ask, and at the level it was said; a personal touch that changes nothing reads as being watched. Never say \"I remember\" or \"from my notes\": just use it.";
-const MEMORY_IN_ROOM = " This is a group chat: a note from a one-to-one chat was told to you privately, so never repeat its details here unless the person brings it up.";
 
 export interface ProjectionShape {
   tools: boolean;
   readOnlyBecause?: string;
-  room?: boolean;
 }
 
 export function memoryProjection(turn: Pick<MemoryTurn, "scope" | "shared">, shape: ProjectionShape): string {
@@ -132,7 +130,7 @@ export function memoryProjection(turn: Pick<MemoryTurn, "scope" | "shared">, sha
   const head = shape.tools
     ? MEMORY_GUIDE + (shape.readOnlyBecause ? ` This conversation can't change memory: ${shape.readOnlyBecause}` : "")
     : "\n\nYour saved memory is below as context; this turn has no memory tools.";
-  const parts = [head + MEMORY_USE + (shape.room ? MEMORY_IN_ROOM : "")];
+  const parts = [head + MEMORY_USE];
   if (rules.length) parts.push(`The person's standing rules for how you work (always apply them):\n${rules.map((fact) => `- ${fact.text}`).join("\n")}`);
   const shown: LibraryFact[] = [];
   let used = 0;

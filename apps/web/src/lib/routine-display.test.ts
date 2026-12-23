@@ -6,19 +6,18 @@ import { isLimitSkip, routineRunLabel, routineRunTone, routineRunsOn } from "./r
 
 describe("where a routine runs", () => {
   it("on a desktop, a routine starts while dusk bot is open there", () => {
-    expect(routineRunsOn({ roomGoal: false })).toEqual({
+    expect(routineRunsOn({})).toEqual({
       label: "This computer", hint: "Starts while Takodachi is open here.",
     });
-    expect(routineRunsOn({ roomGoal: false, runOn: "cloud" })).toEqual({
+    expect(routineRunsOn({ runOn: "cloud" })).toEqual({
       label: "Cloud desktop", hint: "Runs the whole job on the bot's cloud desktop while Takodachi is open.",
     });
-    expect(routineRunsOn({ roomGoal: false, computer: "vm" }).label).toBe("The bot's private desktop");
-    expect(routineRunsOn({ roomGoal: true }).label).toBe("This computer, with the whole group");
+    expect(routineRunsOn({ computer: "vm" }).label).toBe("The bot's private desktop");
   });
 
   it("never names retired desktop provider or a cloud runner", () => {
     for (const input of [{ runOn: "cloud" }, { computer: "cloud" }, {}]) {
-      const { label, hint } = routineRunsOn({ roomGoal: false, ...input });
+      const { label, hint } = routineRunsOn({ ...input });
       expect(`${label} ${hint}`).not.toMatch(/\x62oat|runner|VM\b/i);
     }
   });

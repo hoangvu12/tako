@@ -3,12 +3,11 @@
   "about": "Expected results of parsePackageDocument(fixture, { trust: \"file\" }). sha256 is over canonicalJson of the parsed document. Regenerate only with a deliberate format change; Admin tests read this file from the pinned runtime.",
   "fixtures": {
     "full-team.v2.json": {
-      "sha256": "d80e4e49382b88ae41b09ef7c49a699c6b07cf198f76ab1cf10c5b15e5f4981a",
+      "sha256": "f21d094272450510947a8ff28c62173c4a9db6b6e96887b24799e7f0594d4428",
       "keys": [
         "agents:lead",
         "agents:scout",
         "agents:writer",
-        "rooms:desk",
         "routines:daily-digest",
         "routines:weekly-review",
         "skills:pricing-policy",
@@ -26,7 +25,6 @@
           "bots": 3,
           "skills": 3,
           "presets": 1,
-          "rooms": 1,
           "routines": 2,
           "connections": 1,
           "playbooks": 1
@@ -65,8 +63,7 @@
           "agents[lead].seed",
           "agents[scout].connections",
           "agents[writer].approval",
-          "routines[daily-digest].continuity",
-          "routines[weekly-review]"
+          "routines[daily-digest].continuity"
         ]
       }
     },
@@ -85,7 +82,6 @@
           "bots": 0,
           "skills": 2,
           "presets": 1,
-          "rooms": 0,
           "routines": 0,
           "connections": 0,
           "playbooks": 0
@@ -107,11 +103,10 @@
       }
     },
     "legacy-team.v1.json": {
-      "sha256": "f84ba58e2189838aead07421fa90842ae4e2d9fc647e51831830b093d2b54172",
+      "sha256": "4d612cdad9b1cdb0c57e0275a4c0b96e69319e109468111aabe84d1fd17bca27",
       "keys": [
         "agents:scout",
         "agents:editor",
-        "rooms:signals",
         "routines:morning-signals",
         "skills:source-check",
         "playbooks:signal-check"
@@ -124,7 +119,6 @@
           "bots": 2,
           "skills": 1,
           "presets": 0,
-          "rooms": 1,
           "routines": 1,
           "connections": 0,
           "playbooks": 1
@@ -148,11 +142,10 @@
       }
     },
     "legacy-botmrr.v1.md": {
-      "sha256": "f84ba58e2189838aead07421fa90842ae4e2d9fc647e51831830b093d2b54172",
+      "sha256": "4d612cdad9b1cdb0c57e0275a4c0b96e69319e109468111aabe84d1fd17bca27",
       "keys": [
         "agents:scout",
         "agents:editor",
-        "rooms:signals",
         "routines:morning-signals",
         "skills:source-check",
         "playbooks:signal-check"
@@ -165,7 +158,6 @@
           "bots": 2,
           "skills": 1,
           "presets": 0,
-          "rooms": 1,
           "routines": 1,
           "connections": 0,
           "playbooks": 1
@@ -201,7 +193,6 @@
           "bots": 1,
           "skills": 0,
           "presets": 0,
-          "rooms": 0,
           "routines": 0,
           "connections": 0,
           "playbooks": 0

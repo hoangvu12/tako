@@ -92,7 +92,7 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
   };
 
   function waitingOn(target: Teammate): Waiting[] {
-    const parked = deps.parkedFor(target.id).filter((node) => node.parentId && !node.groupId && (!node.cards?.length || signInsOnly(node)))
+    const parked = deps.parkedFor(target.id).filter((node) => node.parentId && (!node.cards?.length || signInsOnly(node)))
       .map((node) => ({ threadId: node.threadId, question: withDefault(node.question ?? "").question, node }));
     const live = store.tasks(target.id).flatMap((task) => {
       const card = store.messagesFor(task.threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.live(task.threadId, row.card!.requestId!));
@@ -103,10 +103,10 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     return [...parked, ...live];
   }
 
-  /** `sender` handed this work on: its requester is a turn of that bot outside a room, still waiting for it. */
+  /** `sender` handed this work on: its requester is a turn of that bot, still waiting for it. */
   const handedOnBy = (node: HandoffView, senderId: string): boolean => {
     const requester = node.parentId ? deps.node(node.parentId) : undefined;
-    return requester?.botId === senderId && !requester.groupId && !ENDED.has(requester.status);
+    return requester?.botId === senderId && !ENDED.has(requester.status);
   };
 
   async function relay(input: { sender: BotRecord; senderThreadId: string; senderNode?: HandoffView; target: Teammate; message: string; answers?: string;
@@ -163,7 +163,7 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     if (!running || !(await deps.steer(running.threadId, composeAddition(running.id, sender.name, message, running.origin?.kind === "outside" ? AUTHORITY.info : AUTHORITY.behalf)))) return undefined;
     store.appendMessage(running.threadId, { role: "user", kind: "text", text: escapeNotes(message), peerAsk: { botId: sender.id, name: sender.name }, aside: true, steered: true });
     const title = store.taskByThread(target.id, running.threadId)?.title;
-    store.appendMessage(input.senderThreadId, sentRow({ sender, recipient: target, threadId: running.threadId, via: "direct", language: conversationLanguage(input.senderThreadId),
+    store.appendMessage(input.senderThreadId, sentRow({ sender, recipient: target, threadId: running.threadId, language: conversationLanguage(input.senderThreadId),
       ...(title ? { title } : {}) }));
     return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "injected", threadId: running.threadId, requestId: running.id,
       detail: "handed to the turn it is running on the work you gave it, which reads it at its next step; that work's one result still returns to you" });

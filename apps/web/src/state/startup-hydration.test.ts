@@ -44,7 +44,7 @@ it("shows live replies while startup settings and routines are still pending, an
   const request = vi.fn(async (path: string) => {
     if (path === "/api/config") return config;
     if (path.startsWith("/api/routines?")) return routines;
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], groups: [] });
+    if (path.startsWith("/api/bots?")) return json({ bots: [bot] });
     if (path === "/api/instances") return json({ instances: [] });
     if (path === "/api/webhooks") return json({ webhooks: [] });
     return json({});
@@ -101,7 +101,7 @@ it("bounds startup reads and cancels pending snapshots when the workspace page l
 
 const PERIPHERAL_READS = /^\/api\/(bots\?|instances|config|routines|notifications|webhooks)/;
 const bootReply = (parts: object = {}) => json({
-  chat: { bots: [bot], groups: [], loadedThreads: [bot.threadId], cursor: "boot-7" },
+  chat: { bots: [bot], loadedThreads: [bot.threadId], cursor: "boot-7" },
   instances: { instances: [{ instanceId: "fake", driverKind: "fake", displayName: "Fake" }] },
   config: { profile: { name: "Boot profile", email: "fixture@example.test" } },
   routines: { routines: [], runs: [] },
@@ -151,7 +151,7 @@ it("an older server without the boot read: the chat snapshot, then each side rea
   let finishConfig!: (response: Response) => void;
   const { app, render } = await mount(async (path) => {
     if (path.startsWith("/api/boot?")) return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], groups: [], loadedThreads: [bot.threadId], cursor: "snapshot-3" });
+    if (path.startsWith("/api/bots?")) return json({ bots: [bot], loadedThreads: [bot.threadId], cursor: "snapshot-3" });
     if (path === "/api/config") return new Promise<Response>((done) => { finishConfig = done; });
     if (path === "/api/instances") return json({ instances: [] });
     if (path.startsWith("/api/routines?")) return json({ routines: [], runs: [] });
@@ -191,7 +191,7 @@ it("a refused boot part is handled as its own read's refusal: engines stop askin
 it("phone: with the place's saved chats read before the store mounts, its first frame draws them, before any answer", async () => {
   const savedBot = { ...bot, messages: [], transcriptLoaded: false, previewMessages: [{ id: "m2", role: "bot", kind: "text", text: "saved reply", at: 2 }] } as unknown as AppState["bots"][number];
   const transcript = cacheEntry(bot.threadId, [{ id: "m1", role: "user", kind: "text", text: "hi", at: 1 }, { id: "m2", role: "bot", kind: "text", text: "saved reply", at: 2 }], false, "m2", 2);
-  const list: SavedChatList = { bots: [savedBot], groups: [], sections: [], savedAt: 2 };
+  const list: SavedChatList = { bots: [savedBot], sections: [], savedAt: 2 };
   const shelf = { read: async () => [transcript], readList: async () => list, readOne: async () => transcript, write: async () => {} };
   const early = preloadSavedStart("place-1", () => bot.id, shelf)!;
   await early.started;
@@ -212,7 +212,7 @@ it("phone: with the place's saved chats read before the store mounts, its first 
   const drawn = first.bots[0]!.messages;
 
   const sent = { ...bot, messages: [{ id: "m1", role: "user", kind: "text", text: "hi", at: 1 }, { id: "m2", role: "bot", kind: "text", text: "saved reply", at: 2 }, { id: "m3", role: "bot", kind: "text", text: "newer", at: 3 }] };
-  await act(async () => answer(bootReply({ chat: { bots: [sent], groups: [], loadedThreads: [bot.threadId], cursor: "boot-7" } })));
+  await act(async () => answer(bootReply({ chat: { bots: [sent], loadedThreads: [bot.threadId], cursor: "boot-7" } })));
   await vi.waitFor(() => expect(frames.at(-1)!.hydrated).toBe(true));
   const fresh = frames.at(-1)!.bots[0]!.messages;
   expect(fresh.map((message) => message.text)).toEqual(["hi", "saved reply", "newer"]);
@@ -226,7 +226,7 @@ it("phone: a chat opened from the saved copy is marked read, with its New line, 
   const savedBot = { ...bot, unread: false, tasks: [task], messages: [], transcriptLoaded: false } as unknown as AppState["bots"][number];
   const seen = [{ id: "m1", role: "user", kind: "text", text: "hi", at: 1 }, { id: "m2", role: "bot", kind: "text", text: "old reply", at: 2 }];
   const transcript = cacheEntry(bot.threadId, seen as never, false, "m2", 2);
-  const shelf = { read: async () => [transcript], readList: async () => ({ bots: [savedBot], groups: [], sections: [], savedAt: 2 }), readOne: async () => transcript, write: async () => {} };
+  const shelf = { read: async () => [transcript], readList: async () => ({ bots: [savedBot], sections: [], savedAt: 2 }), readOne: async () => transcript, write: async () => {} };
   await preloadSavedStart("place-unread", () => bot.id, shelf)!.started;
   let answer!: (response: Response) => void;
   const fetchMock = vi.fn(async (path: string, _init?: RequestInit) => path.startsWith("/api/boot?") ? new Promise<Response>((done) => { answer = done; }) : json({}));
@@ -244,7 +244,7 @@ it("phone: a chat opened from the saved copy is marked read, with its New line, 
   // a push arrived while the app was closed: the server has a newer reply and the chat unread
   const sent = { ...bot, unread: true, tasks: [{ ...task, unread: true, lastReadMessageId: "m2" }],
     messages: [...seen, { id: "m3", role: "bot", kind: "text", text: "the pushed reply", at: 3 }] };
-  await act(async () => answer(bootReply({ chat: { bots: [sent], groups: [], loadedThreads: [bot.threadId], cursor: "boot-7" } })));
+  await act(async () => answer(bootReply({ chat: { bots: [sent], loadedThreads: [bot.threadId], cursor: "boot-7" } })));
   await vi.waitFor(() => expect(app.state.hydrated).toBe(true));
   await vi.waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === `/api/bots/${bot.id}/read`)).toBe(true));
   expect(app.state.bots[0]!.unread).toBe(false);
@@ -252,14 +252,13 @@ it("phone: a chat opened from the saved copy is marked read, with its New line, 
   expect(app.state.mascotMotion, "the chat already on screen does not hop").toBeNull();
 });
 
-it("phone: a room opened from the saved copy is marked read, with its New line, once the server says it is unread", async () => {
+it("phone: a chat opened from the saved copy is marked read, with its New line, once the server says it is unread", async () => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   const seen = [{ id: "r1", role: "user", kind: "text", text: "hi all", at: 1 }];
-  const room = { id: "room-1", threadId: "room-thread", name: "Shop standup", memberIds: [bot.id], unread: false, lastReadMessageId: "r1" };
-  const savedRoom = { ...room, messages: [], transcriptLoaded: false };
-  const transcript = cacheEntry(room.threadId, seen as never, false, null, 2);
-  const shelf = { read: async () => [transcript], readList: async () => ({ bots: [{ ...bot, messages: [], transcriptLoaded: false }], groups: [savedRoom], sections: [], savedAt: 2 }), readOne: async () => transcript, write: async () => {} };
-  await preloadSavedStart("place-room", () => room.id, shelf)!.started;
+  const other = { ...bot, id: "scout", threadId: "scout-thread", name: "Scout", tasks: undefined, unread: false, lastReadMessageId: "r1" };
+  const transcript = cacheEntry(other.threadId, seen as never, false, null, 2);
+  const shelf = { read: async () => [transcript], readList: async () => ({ bots: [{ ...bot, messages: [], transcriptLoaded: false }, { ...other, messages: [], transcriptLoaded: false }], sections: [], savedAt: 2 }), readOne: async () => transcript, write: async () => {} };
+  await preloadSavedStart("place-scout", () => other.id, shelf)!.started;
   let answer!: (response: Response) => void;
   const fetchMock = vi.fn(async (path: string, _init?: RequestInit) => path.startsWith("/api/boot?") ? new Promise<Response>((done) => { answer = done; }) : json({}));
   vi.stubGlobal("EventSource", FixtureEventSource);
@@ -268,14 +267,14 @@ it("phone: a room opened from the saved copy is marked read, with its New line, 
   function Probe() { app.state = useStore().state; return null; }
   await act(async () => {
     root = createRoot(document.createElement("div"));
-    root.render(createElement(TranscriptShelfScope, { value: "place-room" }, createElement(StoreProvider, null, createElement(Probe))));
+    root.render(createElement(TranscriptShelfScope, { value: "place-scout" }, createElement(StoreProvider, null, createElement(Probe))));
   });
-  expect(app.state.selectedId).toBe(room.id);
-  const sent = { ...room, unread: true, messages: [...seen, { id: "r2", role: "bot", kind: "text", text: "the pushed reply", at: 3 }] };
-  await act(async () => answer(bootReply({ chat: { bots: [bot], groups: [sent], loadedThreads: [bot.threadId, room.threadId], cursor: "boot-7" } })));
-  await vi.waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === `/api/groups/${room.id}/read`)).toBe(true));
-  expect(app.state.groups[0]!.unread).toBe(false);
-  expect(app.state.unreadDivider).toEqual({ threadId: room.threadId, messageId: "r2" });
+  expect(app.state.selectedId).toBe(other.id);
+  const sent = { ...other, unread: true, messages: [...seen, { id: "r2", role: "bot", kind: "text", text: "the pushed reply", at: 3 }] };
+  await act(async () => answer(bootReply({ chat: { bots: [bot, sent], loadedThreads: [bot.threadId, other.threadId], cursor: "boot-7" } })));
+  await vi.waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === `/api/bots/${other.id}/read`)).toBe(true));
+  expect(app.state.bots.find((one) => one.id === other.id)!.unread).toBe(false);
+  expect(app.state.unreadDivider).toEqual({ threadId: other.threadId, messageId: "r2" });
 });
 
 it("a reread of the notifications drops those of a device that is gone, but not while a device is missing from the answer", async () => {

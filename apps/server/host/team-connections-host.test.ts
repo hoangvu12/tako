@@ -17,10 +17,10 @@ const BEN = personKey({ id: "", email: "ben@acme.test" });
 const CLEO = personKey({ id: "", email: "cleo@acme.test" });
 const OLIVE = personKey({ id: "", email: "olive@acme.test" });
 
-/** Ada's private chat, Cleo's, Olive's, a group chat, the bot's main chat and a thread a bot opened for work handed on. Who each
+/** Ada's private chat, Cleo's, Olive's, a chat the whole team reads, the bot's main chat and a thread a bot opened for work handed on. Who each
  * turn acts for is acting-person.ts's answer (the `requester`); "" is a turn that acts for nobody, as a routine's. */
 const AUDIENCES: Record<string, Audience> = {
-  "ada-chat": `member:${ADA}`, "cleo-chat": `member:${CLEO}`, "olive-chat": `member:${OLIVE}`, "room-chat": "room:launch", "main-chat": "team", "work-chat": "team",
+  "ada-chat": `member:${ADA}`, "cleo-chat": `member:${CLEO}`, "olive-chat": `member:${OLIVE}`, "shared-chat": "team", "main-chat": "team", "work-chat": "team",
   // Work her own request handed on, opened in the receiving bot's chat with her (handOnFor); Cleo's likewise.
   "ada-work": `member:${ADA}`, "cleo-work": `member:${CLEO}`,
 };
@@ -33,7 +33,7 @@ const ROSTER = [
 
 function setup(options: { team?: boolean; requester?: Record<string, string>; servers?: Record<string, unknown>; roster?: typeof ROSTER; appSignInOpen?: () => boolean } = {}) {
   const dataDir = mkdtempSync(join(homedir(), "dusk-team-connections-"));
-  const requester = { "ada-chat": ADA, "cleo-chat": CLEO, "room-chat": ADA, "main-chat": ADA, "work-chat": ADA, "ada-work": ADA, "cleo-work": CLEO, ...options.requester };
+  const requester = { "ada-chat": ADA, "cleo-chat": CLEO, "shared-chat": ADA, "main-chat": ADA, "work-chat": ADA, "ada-work": ADA, "cleo-work": CLEO, ...options.requester };
   const cfg = { mcpServers: options.servers ?? {
     mail: { type: "http", url: "https://mail.example/mcp", headers: { Authorization: "Bearer team-mail-key" }, enabled: true },
     console: { type: "http", url: "https://console.example/mcp", headers: { Authorization: "Bearer team-console-key" }, enabled: true },
@@ -76,11 +76,11 @@ describe("whose connection a turn may use", () => {
   });
 
   it("is the person the turn acts for, only in a chat that is theirs alone, where nobody else reads what their apps bring back", () => {
-    const { host } = setup({ requester: { "room-chat": ADA, "main-chat": BEN, "work-chat": CLEO } });
+    const { host } = setup({ requester: { "shared-chat": ADA, "main-chat": BEN, "work-chat": CLEO } });
     expect(host.turnPerson("ada-chat")).toBe(ADA);
     expect(host.turnPerson("ada-work"), "work her request handed on, in the receiving bot's chat with her").toBe(ADA);
     expect(host.turnPerson("cleo-chat")).toBe(CLEO);
-    expect(host.turnPerson("room-chat"), "her own line in a group chat: others read it").toBeNull();
+    expect(host.turnPerson("shared-chat"), "her own line in a chat others read").toBeNull();
     expect(host.turnPerson("main-chat"), "his own line in the bot's main chat: others read it").toBeNull();
     expect(host.turnPerson("work-chat"), "work handed on into a thread others read").toBeNull();
     const admin = setup({ requester: { "ada-chat": BEN, "ada-work": BEN } }).host;
@@ -101,26 +101,26 @@ describe("whose connection a turn may use", () => {
   });
 
   it("lets a turn change the team's MCP servers only when the person it acts for is an owner or admin", () => {
-    const team = setup({ roster: ROSTER, requester: { "main-chat": OLIVE, "work-chat": BEN, "ada-chat": ADA, "room-chat": "" } }).host;
+    const team = setup({ roster: ROSTER, requester: { "main-chat": OLIVE, "work-chat": BEN, "ada-chat": ADA, "shared-chat": "" } }).host;
     expect(team.actsForAdmin("main-chat"), "the owner").toBe(true);
     expect(team.actsForAdmin("work-chat"), "an admin").toBe(true);
     expect(team.actsForAdmin("ada-chat"), "a User").toBe(false);
-    expect(team.actsForAdmin("room-chat"), "a turn that acts for nobody").toBe(false);
+    expect(team.actsForAdmin("shared-chat"), "a turn that acts for nobody").toBe(false);
     expect(setup({ team: false }).host.actsForAdmin("ada-chat"), "off a Team Cloud").toBe(true);
   });
 
   it("opens work a person's request hands on in the receiving bot's chat with them, when they connected anything of their own", () => {
     const { host } = setup({ requester: { "main-chat": CLEO, "work-chat": "" } });
-    expect(host.handOnFor("room-chat", "g"), "nothing of hers connected: the work opens where it always did").toBeNull();
+    expect(host.handOnFor("shared-chat", "g"), "nothing of hers connected: the work opens where it always did").toBeNull();
     adaConnected(host);
-    for (const thread of ["room-chat", "ada-chat"]) expect(host.handOnFor(thread, "g"), thread).toBe(ADA);
+    for (const thread of ["shared-chat", "ada-chat"]) expect(host.handOnFor(thread, "g"), thread).toBe(ADA);
     expect(host.handOnFor("main-chat", "g"), "Cleo connected nothing of hers").toBeNull();
     expect(host.handOnFor("work-chat", "g"), "work nobody's request started").toBeNull();
     const keyOnly = setup();
     keyOnly.host.scopes.set("mcp", "mail", "person");
     keyOnly.host.people.putKey(ADA, "ada@acme.test", "mail", { url: "https://mail.example/mcp", header: "Authorization", value: "Bearer ada-own-mail-key" });
-    expect(keyOnly.host.handOnFor("room-chat", "g"), "her own key for a server is hers too").toBe(ADA);
-    expect(setup({ team: false }).host.handOnFor("room-chat", "g")).toBeNull();
+    expect(keyOnly.host.handOnFor("shared-chat", "g"), "her own key for a server is hers too").toBe(ADA);
+    expect(setup({ team: false }).host.handOnFor("shared-chat", "g")).toBeNull();
   });
 });
 
@@ -134,7 +134,7 @@ describe("MCP servers each person connects", () => {
     expect(own.mail).toEqual({ type: "http", url: "https://mail.example/mcp", headers: { Authorization: "Bearer ada-own-mail-key" } });
     expect(own.console, "the team's server is the team's, with its key").toEqual({ type: "http", url: "https://console.example/mcp", headers: { Authorization: "Bearer team-console-key" } });
     expect((await host.turnMcp(BOT, "ada-work", "g")).mail, "work her request handed on, in its chat with her").toEqual(own.mail);
-    for (const thread of ["room-chat", "work-chat", "main-chat", "cleo-chat"]) {
+    for (const thread of ["shared-chat", "work-chat", "main-chat", "cleo-chat"]) {
       const elsewhere = await host.turnMcp(BOT, thread, "g");
       expect(elsewhere.mail, thread).toBeUndefined();
       expect(JSON.stringify(elsewhere), thread).not.toContain("ada-own-mail-key");
@@ -150,12 +150,12 @@ describe("MCP servers each person connects", () => {
     const { host } = setup();
     adaConnected(host, { cleo: true });
     const ada = JSON.stringify(await host.turnMcp(BOT, "ada-work", "gen-ada")), cleo = JSON.stringify(await host.turnMcp(BOT, "cleo-work", "gen-cleo"));
-    const room = JSON.stringify(await host.turnMcp(BOT, "room-chat", "gen-room"));
+    const shared = JSON.stringify(await host.turnMcp(BOT, "shared-chat", "gen-shared"));
     expect(ada).toContain("ada-own-mail-key");
     expect(ada).not.toContain("cleo-own-mail-key");
     expect(cleo).toContain("cleo-own-mail-key");
     expect(cleo).not.toContain("ada-own-mail-key");
-    expect(room).not.toMatch(/own-mail-key/);
+    expect(shared).not.toMatch(/own-mail-key/);
   });
 
   it("pins a member's key to the server's address: re-pointed, it is not sent", async () => {
@@ -187,12 +187,12 @@ describe("what the bot is told", () => {
     const own = host.prompt("ada-work", "g", { custom: { mail: {} } });
     expect(own).toContain("The MCP server mail acts as ada@acme.test's own account.");
     expect(own, "never for anyone else's request").toContain("They are used only for ada@acme.test's request: if someone else asks for something from them, say they are ada@acme.test's.");
-    const shared = host.prompt("room-chat", "g", {});
-    expect(shared, "her own room line: others read it").toContain("mail is each person's own in Acme, used only in a chat that is theirs alone. Others read this chat, so ada@acme.test's own aren't here");
+    const shared = host.prompt("shared-chat", "g", {});
+    expect(shared, "her own line where others read it").toContain("mail is each person's own in Acme, used only in a chat that is theirs alone. Others read this chat, so ada@acme.test's own aren't here");
     expect(shared).toContain("hand that part on: to yourself with start_thread, or to a teammate with coordinate_bots. It runs in that bot's chat with ada@acme.test");
-    const cleos = setup({ requester: { "room-chat": CLEO } }).host;
+    const cleos = setup({ requester: { "shared-chat": CLEO } }).host;
     cleos.scopes.set("mcp", "mail", "person");
-    expect(cleos.prompt("room-chat", "g", {}), "Cleo connected nothing yet").toMatch(/and this person hasn't connected any yet\. .*"Connect your <name> here: https:\/\/cloud\.example\.test\/cloud\/team\/team-acme-1"\./);
+    expect(cleos.prompt("shared-chat", "g", {}), "Cleo connected nothing yet").toMatch(/and this person hasn't connected any yet\. .*"Connect your <name> here: https:\/\/cloud\.example\.test\/cloud\/team\/team-acme-1"\./);
     const missing = host.prompt("ada-chat", "g", { custom: {} });
     expect(missing).toContain("Each person connects these for themselves, and ada@acme.test hasn't connected it yet, or their sign-in ended: mail.");
     expect(missing).toContain("\"Connect your <name> here: https://cloud.example.test/cloud/team/team-acme-1\"");
@@ -201,7 +201,7 @@ describe("what the bot is told", () => {
     expect(nobody).toContain("mail is each person's own in Acme: it works for the person whose own message started the work");
     expect(nobody).toContain("Ask me yourself and I'll use yours, or an admin can connect <name> for the whole team: https://cloud.example.test/cloud/team/team-acme-1/apps.");
     expect(nobody).not.toMatch(/private chat/);
-    expect(setup().host.prompt("room-chat", "g", {}), "nothing each person's: nothing said").toBe("");
+    expect(setup().host.prompt("shared-chat", "g", {}), "nothing each person's: nothing said").toBe("");
   });
 
   it("sends an owner or an admin to the team's Apps page for their own connections, and a User to their team home", () => {
@@ -220,7 +220,7 @@ describe("what the bot is told", () => {
     expect(named("mcp__console__query"), "the team's server").toEqual({});
     expect(named("mcp__composio__SLACK_SEND_MESSAGE"), "a team app").toEqual({});
     expect(named("mcp__mail__read_inbox", "main-chat"), "a turn that acts for nobody").toEqual({});
-    expect(named("mcp__mail__read_inbox", "room-chat"), "a chat others read uses none of hers").toEqual({});
+    expect(named("mcp__mail__read_inbox", "shared-chat"), "a chat others read uses none of hers").toEqual({});
     expect(host.toolWhose("ada-work", undefined, "mcp__mail__read_inbox"), "no turn running").toEqual({});
     expect(host.toolWhose("cleo-work", "g", "mcp__mail__read_inbox"), "Cleo connected nothing of hers").toEqual({});
   });

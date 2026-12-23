@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { AppState, Bot, Group, InstanceInfo, Message } from "@/state/store";
+import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -14,7 +14,6 @@ vi.mock("@/lib/cloud-guest", () => ({ useReactor: () => "user" }));
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 
 const { ChatView } = await import("./ChatView");
-const { GroupView } = await import("./GroupView");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { t } = await import("@/lib/i18n");
 
@@ -40,7 +39,7 @@ const state: AppState = {
   selectedId: "pepper",
   bots: [bot],
   instances: [{ instanceId: "test", driverKind: "codex", displayName: "Test", snapshot: { state: "available" } } as InstanceInfo],
-  config: { features: { showToolCalls: false }, rooms: { turnTimeoutMinutes: 30 } } as unknown as AppState["config"],
+  config: { features: { showToolCalls: false } } as unknown as AppState["config"],
 };
 
 function mount(children: React.ReactElement) {
@@ -68,23 +67,6 @@ describe("a Data receipt in the transcript", () => {
   it("renders as the result chip in a 1:1 chat whatever the result is called", () => {
     vi.stubGlobal("fetch", () => new Promise(() => {}));
     const mounted = mount(createElement(ChatView, { bot }));
-    try {
-      expectReceipts(mounted.container);
-    } finally {
-      mounted.unmount();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it("renders as the result chip in a room too", () => {
-    const from: NonNullable<Message["from"]> = { botId: "pepper", name: "Pepper", color: "green" };
-    const group: Group = {
-      id: "room", threadId: "room-thread", name: "Data review", memberIds: ["pepper"],
-      defaultResponder: { kind: "member", botId: "pepper" }, bulletin: "", unread: false, createdAt: 1, setupCompletedAt: 1,
-      messages: messages.map((message) => (message.role === "bot" ? { ...message, from } : message)),
-    };
-    vi.stubGlobal("fetch", () => new Promise(() => {}));
-    const mounted = mount(createElement(GroupView, { group }));
     try {
       expectReceipts(mounted.container);
     } finally {

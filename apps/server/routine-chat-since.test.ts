@@ -72,7 +72,7 @@ describe("whose chats a routine's runs may read", () => {
   it("only the owner's own one-on-one chats", () => {
     expect(readableRoutineChat(gate({}), routine, "main")).toBe(true);
     expect(readableRoutineChat(gate({ onePerson: () => false }), routine, "main")).toBe(false);
-    expect(readableRoutineChat(gate({ botChat: () => false }), routine, "room")).toBe(false);
+    expect(readableRoutineChat(gate({ botChat: () => false }), routine, "elsewhere")).toBe(false);
   });
 });
 

@@ -67,8 +67,8 @@ export async function changeSections(ctx: RouteContext, body: Json, holderOf: Ho
     const free = await Promise.all(online.map(async (device) => {
       const answer = await send(device, "GET", CHAT);
       if (!ok(answer)) return false;
-      const { bots, groups = [] } = parsed(answer) as { bots: Placed[]; groups?: Placed[] };
-      return ![...bots, ...groups].some((one) => one.section === section);
+      const { bots } = parsed(answer) as { bots: Placed[] };
+      return !bots.some((one) => one.section === section);
     }));
     if (free.includes(false)) return true;
     const dropped = await send(self.id, "DELETE", `${SECTIONS}?section=${encodeURIComponent(section)}&onlyEmpty=1`);

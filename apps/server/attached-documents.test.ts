@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS, prepareAttachedDocuments, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts";
+import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts";
 import { whichOnPath } from "./bot-box/detect.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
@@ -80,12 +80,10 @@ describe("attached documents in the turn", () => {
     expect(result.text.length).toBeLessThan(ATTACHED_TEXT_MAX_CHARS + 2_000);
   });
 
-  it("places a document into the text a room builds, under its tag or at the end", async () => {
+  it("puts a document right under its tag, in the middle of the message", async () => {
     const path = upload(".docx", buildZip([{ name: "word/document.xml", data: "<w:p><w:r><w:t>Agenda: budget review</w:t></w:r></w:p>" }]));
-    const documents = await prepareAttachedDocuments(`look at this\n\n${tag(path, "agenda.docx")}`, { vision: false, imageRoom: 10, attachmentsDir, cacheDir });
-    const room = documents.apply(`[Ana] earlier line\n[Ana] look at this\n\n${tag(path, "agenda.docx")}\n[Ben] ok`);
-    expect(room).toMatch(/agenda\.docx" \/>\n<attached-file-text name="agenda\.docx">\nAgenda: budget review\n<\/attached-file-text>\n\[Ben\] ok$/);
-    expect(documents.apply("a window without the tag")).toMatch(/^a window without the tag\n\n<attached-file-text name="agenda\.docx">/);
+    const { text } = await read(`look at this\n\n${tag(path, "agenda.docx")}\nthen reply`);
+    expect(text).toMatch(/agenda\.docx" \/>\n<attached-file-text name="agenda\.docx">\nAgenda: budget review\n<\/attached-file-text>\nthen reply$/);
   });
 
   it("says a scanned PDF has no text, and sends its pages as pictures to an engine that sees", async () => {

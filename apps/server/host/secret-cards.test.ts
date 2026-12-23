@@ -32,7 +32,6 @@ function fixture(language?: string) {
     },
     patchMessage: () => null,
     botByThread: () => null,
-    groupByThread: () => undefined,
     onChange: () => () => {},
   };
   const bot = { id: "ledger", name: "Ledger" } as BotRecord;
@@ -80,7 +79,7 @@ describe("the mailbox card", () => {
       messagesFor: () => lines,
       appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">) => { const full = { id: `m${++ids}`, at: Date.now(), ...message } as Message; lines.push(full); return full; },
       patchMessage: (_threadId: string, id: string, patch: Partial<Message>) => { const line = lines.find((one) => one.id === id)!; Object.assign(line, patch); return line; },
-      botByThread: () => null, groupByThread: () => undefined, onChange: () => () => {},
+      botByThread: () => null, onChange: () => () => {},
     };
     const connects: Array<Record<string, unknown>> = [];
     const resumed: string[] = [];
@@ -194,7 +193,7 @@ describe("the login card", () => {
       messagesFor: () => lines,
       appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">) => { const full = { id: `m${++ids}`, at: Date.now(), ...message } as Message; lines.push(full); return full; },
       patchMessage: (_threadId: string, id: string, patch: Partial<Message>) => { const line = lines.find((one) => one.id === id)!; Object.assign(line, patch); return line; },
-      botByThread: () => null, groupByThread: () => undefined, onChange: () => () => {},
+      botByThread: () => null, onChange: () => () => {},
     };
     const kept: Array<Record<string, unknown>> = [];
     const resumed: string[] = [];
@@ -330,7 +329,7 @@ describe("a Vault secret the service refused", () => {
       messagesFor: () => lines,
       appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">) => { const full = { id: `m${++ids}`, at: Date.now(), ...message } as Message; lines.push(full); return full; },
       patchMessage: (_threadId: string, id: string, patch: Partial<Message>) => { const line = lines.find((one) => one.id === id)!; Object.assign(line, patch); return line; },
-      botByThread: () => null, groupByThread: () => undefined, onChange: () => () => {},
+      botByThread: () => null, onChange: () => () => {},
     };
     const bot = { id: "ledger", name: "Ledger" } as BotRecord;
     const cards = createSecretCards({
@@ -421,7 +420,7 @@ describe("a secret the person already gave", () => {
       messagesFor: () => lines,
       appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">) => { const full = { id: `c${++ids}`, at: Date.now(), ...message } as Message; lines.push(full); return full; },
       patchMessage: (_threadId: string, id: string, patch: Partial<Message>) => { const line = lines.find((one) => one.id === id)!; Object.assign(line, patch); return line; },
-      botByThread: () => null, groupByThread: () => undefined, onChange: () => () => {},
+      botByThread: () => null, onChange: () => () => {},
     };
     const bot = { id: "ledger", name: "Ledger" } as BotRecord;
     const cards = createSecretCards({
@@ -498,7 +497,7 @@ describe("connecting an MCP server from the chat", () => {
       messagesFor: () => lines,
       appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">) => { const full = { id: `c${++ids}`, at: Date.now(), ...message } as Message; lines.push(full); return full; },
       patchMessage: (_threadId: string, id: string, patch: Partial<Message>) => { const line = lines.find((one) => one.id === id)!; Object.assign(line, patch); return line; },
-      botByThread: () => null, groupByThread: () => undefined, onChange: () => () => {},
+      botByThread: () => null, onChange: () => () => {},
     };
     const bot = { id: "tally-bot", name: "Tally" } as BotRecord;
     const cards = createSecretCards({

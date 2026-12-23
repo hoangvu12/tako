@@ -20,7 +20,7 @@ type CardReply = { behavior: "allow" | "deny" | "answer"; message?: string };
 type Entry = NonNullable<Message["reactions"]>[number];
 
 export interface ReactionDeps {
-  store: Pick<Store, "bot" | "botByThread" | "groupByThread" | "messagesFor" | "setReaction">;
+  store: Pick<Store, "bot" | "botByThread" | "messagesFor" | "setReaction">;
   /** `repeated`: that reply had reached the bot already. */
   reply(input: { auth: RequestAuth; threadId: string; owner: BotRecord; target: ReplyTarget; answer: string; sendId: string }): Promise<{ queued: boolean; repeated?: true }>;
   /** Answers the card the way a spoken yes or no on a call does, with the same checks on who may answer. */
@@ -67,18 +67,12 @@ export function withReactionNotes(text: string, path: readonly Message[], turnId
   return notes.length ? `${notes.join("\n")}\n\n${text}` : text;
 }
 
-export function roomReactionNote(message: Message, userName: PersonName): string {
-  const felt = message.role === "bot" ? feelings(message) : [];
-  return felt.length ? `\n(${felt.map((reaction) => `${reactorName(reaction, userName)} reacted ${reaction.emoji}`).join(", ")})` : "";
-}
-
 export function createReactions(deps: ReactionDeps) {
   const { store } = deps;
 
   function recipient(message: Message, threadId: string): BotRecord | null {
     if (message.role !== "bot") return null;
-    if (!store.groupByThread(threadId)) return store.botByThread(threadId);
-    return message.from ? store.bot(message.from.botId) : null;
+    return store.botByThread(threadId);
   }
 
   /** Each reaction a person sets is stamped later than any before it, so its answer's sendId is its own: a withdrawn
@@ -98,7 +92,7 @@ export function createReactions(deps: ReactionDeps) {
     const answer = reactionAnswer(entry.emoji);
     if (!answer) return "noted";
     if (liveCardKind(target.card)) {
-      const reply = store.groupByThread(threadId) ? null : cardReply(target.card!, answer);
+      const reply = cardReply(target.card!, answer);
       if (!reply) return "none";
       const result = await deps.answerCard({ auth, threadId, requestId: target.card!.requestId!, ...reply });
       if (!result.ok) throw Object.assign(new Error(result.error), { status: result.status });

@@ -34,19 +34,16 @@ function deferred() {
 }
 type Owner = { threadId: string; generation: string };
 type Bot = { id: string; busy: boolean; modelSelection: { instanceId: string } };
-type Speaker = { botId: string; name: string };
-function fixture(kind: "direct" | "group", threadIds = ["first"]) {
+function fixture(threadIds = ["first"]) {
   const bots = new Map<string, Bot>(), tasks = new Map<string, { threadId: string; busy: boolean }>();
-  const groups = new Map<string, { id: string; busyBotId: string | null }>();
   const owners = new Map<string, Owner>(), generations = new Map<string, string>();
-  const directBots = new Map<string, Bot>(), speakers = new Map<string, Speaker>();
+  const directBots = new Map<string, Bot>();
   const vmLeases = new Map<string, object>(), approvals = new Set<string>(), screens = new Set<string>(), watched = new Set<string>();
   const autoVmClaims = new Map<string, { owner: { threadId: string; generation: string } }>();
   // An open "may I use your computer?" question, by thread, for the generation that asked it.
   const yourComputerAsks = new Map<string, string>();
   const started = new Map<string, ReturnType<typeof deferred>>(), interrupted = new Map<string, ReturnType<typeof deferred>>();
   const interruptCalls: string[] = [], cancelled: string[] = [], revoked: string[] = [], messages: string[] = [], settled: string[] = [], detached: string[] = [];
-  const roomStops: Array<{ threadId: string; status: string; detail: string; byHarness?: boolean }> = [];
   const causes: Array<{ threadId: string; cause: string; interrupted: boolean }> = [];
   // What Stop does and a computer-wait park must not: stop the request, its teammates, the person's message.
   const directRequestOwners = new Map<string, { messageId?: string; stopped: boolean; generations: Set<string> }>();
@@ -57,8 +54,7 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
     bots.set(threadId, bot); tasks.set(threadId, { threadId, busy: true });
     owners.set(threadId, { threadId, generation: `old-${threadId}` });
     generations.set(threadId, `old-${threadId}`);
-    if (kind === "direct") directBots.set(threadId, bot);
-    else { speakers.set(threadId, { botId: threadId, name: "Old turn" }); groups.set(threadId, { id: threadId, busyBotId: threadId }); }
+    directBots.set(threadId, bot);
     vmLeases.set(threadId, {}); approvals.add(threadId); screens.add(threadId); watched.add(threadId);
     autoVmClaims.set(threadId, { owner: { threadId, generation: `old-${threadId}` } });
     yourComputerAsks.set(threadId, `old-${threadId}`);
@@ -72,13 +68,12 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
     stoppedTurnOutcome: ({ reason }: { reason: string }) => reason,
     store: {
       get bots() { return [...bots.values()]; },
-      tasks: (botId: string) => kind === "direct" ? [tasks.get(botId)] : [],
-      bot: (botId: string) => bots.get(botId), groupByThread: (threadId: string) => groups.get(threadId),
+      tasks: (botId: string) => [tasks.get(botId)],
+      bot: (botId: string) => bots.get(botId),
       taskByThread: (_botId: string, threadId: string) => tasks.get(threadId),
       appendMessage: (threadId: string) => messages.push(threadId),
       patchMessage: (threadId: string, messageId: string, patch: object) => patched.push([threadId, messageId, patch]),
       setTaskActivity: (_botId: string, threadId: string) => { tasks.get(threadId)!.busy = false; },
-      patchGroup: (groupId: string, patch: object) => Object.assign(groups.get(groupId)!, patch),
       setActivity: (botId: string) => { bots.get(botId)!.busy = false; },
     },
     threadBusy: (_botId: string, threadId: string) => tasks.get(threadId)?.busy,
@@ -86,8 +81,7 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
     registry: { get: () => ({ adapter: { interruptTurn: (threadId: string) => {
       interruptCalls.push(threadId); started.get(threadId)!.resolve(); return interrupted.get(threadId)!.promise;
     } } }) },
-    turnResourceOwners: owners, directTurnGenerationByThread: generations, checkpointStops: new Map(), directTurnBots: directBots, groupSpeakers: speakers,
-    activeGroupSpeaker: (groupId: string) => speakers.get(groupId),
+    turnResourceOwners: owners, directTurnGenerationByThread: generations, checkpointStops: new Map(), directTurnBots: directBots,
     directRequestOwners,
     autoVmClaims,
     cancelYourComputerAsks: (threadId: string, generation?: string) => {
@@ -100,10 +94,6 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
     coordinator: { stopAwaitingDirect: (threadId: string) => { stopAwaiting.push(threadId); } },
     stopParkedCards: (threadId: string) => stoppedCards.push(threadId),
     cancelDirectTurnDispatch: (_botId: string, threadId: string) => cancelled.push(threadId),
-    cancelGroupTurnOperations: (_groupId: string, threadId: string, outcome?: { status: string; detail: string; byHarness?: boolean }) => {
-      cancelled.push(threadId);
-      if (outcome) roomStops.push({ threadId, ...outcome });
-    },
     revokeInternalCapabilitiesForThread: (threadId: string) => revoked.push(threadId),
     releaseLocalVmThread: (threadId: string) => vmLeases.delete(threadId),
     stopScreenPoller: (_botId: string, threadId: string) => screens.delete(threadId),
@@ -115,22 +105,21 @@ function fixture(kind: "direct" | "group", threadIds = ["first"]) {
   context.runningTurnInstance = (bot: Bot) => context.registry.get(bot.modelSelection.instanceId);
   vm.runInContext(code, context, { filename: "index.ts (turn cleanup fixture)" });
   return {
-    bots, tasks, groups, owners, directBots, speakers, vmLeases, approvals, screens, watched,
+    bots, tasks, owners, directBots, vmLeases, approvals, screens, watched,
     autoVmClaims, yourComputerAsks,
-    interruptCalls, cancelled, revoked, messages, settled, detached, roomStops, causes,
+    interruptCalls, cancelled, revoked, messages, settled, detached, causes,
     directRequestOwners, stopAwaiting, patched,
     context,
     interrupt: (threadId: string) => context.interruptDirectThread(threadId, threadId) as Promise<void>,
     park: (threadId: string) => context.interruptParkedTurn(threadId, threadId) as Promise<void>,
     started: (threadId: string) => started.get(threadId)!.promise,
     finish: (threadId: string) => interrupted.get(threadId)!.resolve(),
-    replace: (threadId: string, replaceSpeaker = true) => {
+    replace: (threadId: string) => {
       const bot = { id: threadId, busy: true, modelSelection: { instanceId: "personal" } };
       bots.set(threadId, bot); tasks.get(threadId)!.busy = true;
       owners.set(threadId, { threadId, generation: `personal-${threadId}` });
       generations.set(threadId, `personal-${threadId}`);
-      if (kind === "direct") directBots.set(threadId, bot);
-      else if (replaceSpeaker) speakers.set(threadId, { botId: threadId, name: "Personal turn" });
+      directBots.set(threadId, bot);
       vmLeases.set(threadId, {}); approvals.add(threadId); screens.add(threadId); watched.add(threadId);
       autoVmClaims.set(threadId, { owner: { threadId, generation: `personal-${threadId}` } });
     },
@@ -148,13 +137,13 @@ function expectPersonalResources(f: ReturnType<typeof fixture>, threadId: string
 }
 
 it("interruptDirectThread cannot close a replacement generation's approval after awaiting its adapter", async () => {
-  const f = fixture("direct"), interrupted = f.interrupt("first");
+  const f = fixture(), interrupted = f.interrupt("first");
   await f.started("first"); f.replace("first"); f.finish("first"); await interrupted;
   expectPersonalResources(f, "first");
 });
 
 it("interruptParkedTurn ends the engine's turn without stopping the request or its teammates", async () => {
-  const f = fixture("direct");
+  const f = fixture();
   f.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["old-first"]) });
   const parked = f.park("first");
   await f.started("first"); f.finish("first"); await parked;
@@ -166,7 +155,7 @@ it("interruptParkedTurn ends the engine's turn without stopping the request or i
   expect(f.stopAwaiting).toEqual([]);
   expect(f.patched).toEqual([]);
 
-  const g = fixture("direct");
+  const g = fixture();
   g.directRequestOwners.set("first", { messageId: "m1", stopped: false, generations: new Set(["old-first"]) });
   const stopped = g.interrupt("first");
   await g.started("first"); g.finish("first"); await stopped;
@@ -176,7 +165,7 @@ it("interruptParkedTurn ends the engine's turn without stopping the request or i
 });
 
 it("interruptParkedTurn cannot close a replacement generation's approval after awaiting its adapter", async () => {
-  const f = fixture("direct"), parked = f.park("first");
+  const f = fixture(), parked = f.park("first");
   await f.started("first"); f.replace("first"); f.finish("first"); await parked;
   expectPersonalResources(f, "first");
 });
@@ -193,13 +182,10 @@ function reloadFixture() {
     compat: { driver: "openai-compat", environment: { OPENAI_COMPAT_API_KEY: "k1" } },
     claude: { driver: "claudeAgent" },
   };
-  // Two rooms, each with a member speaking on one engine and holding a bearer in each.
-  const rooms = new Map([["room-compat", { botId: "eli", engine: "compat" }], ["room-claude", { botId: "mira", engine: "claude" }]]);
   const log: string[] = [], settled: Array<{ generation: string; text: string }> = [], revoked: string[] = [];
   const slot = (botId: string) => [`${botId} agents`, { grants: "", token: `t-${botId}` }] as const;
-  const bearers = new Map([...threads.map(thread => [thread.threadId, new Map([slot(thread.botId)])] as const),
-    ...[...rooms.keys()].map(threadId => [threadId, new Map([slot("eli"), slot("mira")])] as const)]);
-  const capabilities = new Map([...threads.filter(thread => thread.busy), ...[...rooms].map(([threadId, room]) => ({ threadId, ...room }))]
+  const bearers = new Map(threads.map(thread => [thread.threadId, new Map([slot(thread.botId)])] as const));
+  const capabilities = new Map(threads.filter(thread => thread.busy)
     .map(turn => [`cap-${turn.threadId}`, { botId: turn.botId, threadId: turn.threadId }]));
   const context = vm.createContext({
     providerFleetReloading: false, providerInstancesChanging: new Set<string>(),
@@ -209,7 +195,7 @@ function reloadFixture() {
       revoked.push(threadId);
       for (const [token, capability] of capabilities) if (capability.threadId === threadId) capabilities.delete(token);
     },
-    runningTurnEngines: new Map([...threads.filter(thread => thread.busy), ...[...rooms].map(([threadId, room]) => ({ threadId, ...room }))]
+    runningTurnEngines: new Map(threads.filter(thread => thread.busy)
       .map(thread => [thread.threadId, { instanceId: thread.engine }])),
     botForThread: (botId: string) => ({ modelSelection: { instanceId: botId === "eli" ? "compat" : "claude" } }),
     store: {
@@ -218,12 +204,10 @@ function reloadFixture() {
       taskByThread: (_botId: string, threadId: string) => threads.find(thread => thread.threadId === threadId),
       appendMessage: (threadId: string, message: { tool: { name: string } }) => log.push(`message:${threadId}:${message.tool.name}`),
       setTaskActivity: (_botId: string, threadId: string) => { threads.find(thread => thread.threadId === threadId)!.busy = false; },
-      groupByThread: (threadId: string) => rooms.has(threadId) ? { id: `group-${threadId}` } : undefined,
-      patchGroup() {}, setActivity() {},
+      setActivity() {},
     },
-    activeGroupSpeaker: () => undefined,
     threadBusy: (_botId: string, threadId: string) => threads.find(thread => thread.threadId === threadId)!.busy,
-    groupSpeakers: new Map([...rooms].map(([threadId, room]) => [threadId, { botId: room.botId }])), turnResourceOwners: new Map(threads.map(thread => [thread.threadId, { threadId: thread.threadId, generation: `gen-${thread.threadId}` }])),
+    turnResourceOwners: new Map(threads.map(thread => [thread.threadId, { threadId: thread.threadId, generation: `gen-${thread.threadId}` }])),
     providerAuthSessions: { clearInstance: (id: string) => log.push(`auth:${id}`) },
     bus: { detach: (id: string) => log.push(`detach:${id}`), attach: (instances: Array<{ instanceId: string }>) => log.push(`attach:${instances.map(instance => instance.instanceId)}`) },
     registry: {
@@ -232,8 +216,6 @@ function reloadFixture() {
       get: (id: string) => ({ instanceId: id }),
     },
     cancelDirectTurnDispatch: (_botId: string, threadId: string) => log.push(`cancel:${threadId}`),
-    cancelGroupTurnOperations: (_groupId: string, threadId: string, outcome: { status: string; detail: string; byHarness?: boolean }) =>
-      log.push(`room-stop:${threadId}:${outcome.status}:${outcome.detail}:${outcome.byHarness === true}`),
     liveTurnByThread: new Map(),
     stoppedTurnText: (threadId: string, _turnId: string | undefined, cause: string) => `${cause} (${threadId})`,
     stoppedTurnOutcome: ({ reason }: { reason: string }) => reason,
@@ -270,45 +252,15 @@ it("a changed key replaces only its engine and tells only that engine's requeste
   const f = reloadFixture();
   await f.save({ ...f.configs(), compat: { driver: "openai-compat", environment: { OPENAI_COMPAT_API_KEY: "k2" } } });
   expect(f.log.filter(line => line.includes("claude") || line.includes("mira"))).toEqual([]);
-  expect(f.revoked).toEqual(["eli-work", "room-compat"]);
+  expect(f.revoked).toEqual(["eli-work"]);
   expect(f.held()).toEqual({
     "eli-work": [], "eli-idle": [], "mira-work": ["mira agents"], "mira-idle": ["mira agents"],
-    "room-compat": ["mira agents"], "room-claude": ["mira agents"],
   });
   expect(f.log).toEqual(expect.arrayContaining(["auth:compat", "detach:compat", "cancel:eli-work", "load:compat", "attach:compat",
-    "message:eli-work:turn interrupted: provider settings changed",
-    "room-stop:room-compat:stopped:turn interrupted: provider settings changed:true"]));
+    "message:eli-work:turn interrupted: provider settings changed"]));
   expect(f.settled).toEqual([{ generation: "gen-eli-work", text: "turn interrupted: provider settings changed (eli-work)" }]);
   expect(f.threads.find(thread => thread.threadId === "mira-work")?.busy).toBe(true);
   expect(f.threads.find(thread => thread.threadId === "eli-work")?.busy).toBe(false);
   expect(f.context.providerInstancesChanging.size).toBe(0);
   expect(f.context.providerFleetReloading).toBe(false);
-});
-
-it("ends a room stopped by the harness with its cause, and one the person stopped as theirs", () => {
-  const run = (outcome?: { status: "stopped"; detail: string; byHarness: true }) => {
-    const calls: string[] = [];
-    const context = vm.createContext({
-      coordinator: {
-        cancelRoom: (...args: string[]) => calls.push(`assignments:${args.join("|")}`),
-        stopAwaitingDirect: (threadId: string) => { calls.push(`stop-awaiting:${threadId}`); },
-      },
-      stopParkedCards: (threadId: string) => calls.push(`cards-stopped:${threadId}`),
-      roomMemberLock: { releaseThread: (threadId: string) => calls.push(`member-claims:${threadId}`) },
-      groupTurnOperations: new Map([["g", new Set([{ threadId: "room", cancellation: new AbortController() }])]]),
-      markCancelledProviderHandshake() {},
-    });
-    vm.runInContext(ts.transpileModule(section("function cancelGroupTurnOperations(", "function groupProviderHandshakeStarted("),
-      { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText, context);
-    context.cancelGroupTurnOperations("g", "room", outcome);
-    return calls;
-  };
-  expect(run({ status: "stopped", detail: "Turn interrupted: provider settings changed.", byHarness: true })).toEqual([
-    "assignments:g|room|Turn interrupted: provider settings changed.|failed",
-    "member-claims:room",
-  ]);
-  expect(run()).toEqual([
-    "cards-stopped:room", "stop-awaiting:room",
-    "assignments:g|room", "member-claims:room",
-  ]);
 });

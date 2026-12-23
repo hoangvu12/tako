@@ -1,9 +1,9 @@
 import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
-import { motion, type MotionStyle, AnimatePresence } from "motion/react";
+import { motion, type MotionStyle } from "motion/react";
 import { createPortal } from "react-dom";
-import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus, Users } from "../icons";
-import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
+import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
+import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread, openBotRow } from "@/state/thread-navigation";
 import { apartThread } from "../../../../packages/shared/wire";
@@ -20,24 +20,22 @@ import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
-import { botPreview, groupPreview, lastLine, lastPreviewable, openWait, sidebarPreviewMessages, waitingLine, withNewerPreview } from "./sidebar-preview";
+import { botPreview, lastLine, lastPreviewable, openWait, sidebarPreviewMessages, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
 import { localizedRelativeTime } from "@/lib/relative-time";
 import type { LocaleKey } from "@/locales";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { GroupAvatar, useGroupYou } from "./GroupAvatar";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { TeamLibraryPanel } from "./lazy-screens";
 import { warmTeamCatalog } from "@/lib/team-catalog-cache";
 import { openCommandPalette } from "./CommandPalette";
-import { NEW_GROUP_EVENT } from "@/lib/new-group-request";
 import { RenameTitle } from "./RenameTitle";
 import { navigateThreadMenu } from "./BotProjects";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNeedsYou, usePinnedCircles, useUniversalPins, type SidebarDensity } from "@/lib/sidebar-preferences";
 import { botShowsUnread } from "@/lib/bot-unread";
-import { BOT_CHATS_SECTION_ID, BOTS_SECTION_ID, CHANNELS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, partitionSidebarGroups, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import { stepKey } from "@/lib/sidebar-bot-drop";
 import { botRowDropClass, useSidebarBotDrag, type BotRowDrag } from "./SidebarBotDrag";
 import { useSidebarSections } from "./SidebarSections";
@@ -84,13 +82,9 @@ import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThread
 import { archiveBotWithNotice, onArchiveNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
 import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
-import { NewRoomPanel } from "./SidebarNewRoomPanel";
-import { SectionPicker } from "./SidebarSectionPicker";
-import { RoomContextMenu } from "./SidebarRoomMenu";
 
 export { PinnedBotCircle, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 export { ArchivedBotRow, ArchivedBotsPanel, archivedDeleteAllCopy, botConfirmCopy, type BotConfirmKind } from "./ArchivedBotsPanel";
-import { roomDeleteCopy } from "./room-delete-copy"; export { roomDeleteCopy };
 import { friendlyError } from "@/lib/plain-error";
 import { useActivityReorder, useRailMorph } from "./sidebar-motion";
 import { openRowRevealer } from "@/lib/sidebar-reveal";
@@ -100,8 +94,6 @@ export const MAC_TRAFFIC_LIGHT_CENTER_Y = 23;
 
 const SECTION_LABEL_KEYS: Record<string, LocaleKey> = {
   [PINNED_SECTION_ID]: "sidebar.section.pinned",
-  [CHANNELS_SECTION_ID]: "sidebar.section.channels",
-  [BOT_CHATS_SECTION_ID]: "sidebar.section.botChatsChat",
   [BOTS_SECTION_ID]: "sidebar.section.bots",
 };
 
@@ -121,71 +113,6 @@ export function openBotContextMenu(onMenu: (menu: MenuState) => void, botId: str
   event.preventDefault();
   // grok's context menus open 4px below the pointer
   onMenu({ botId, x: event.clientX, y: event.clientY + 4 });
-}
-
-export function GroupListItem({
-  group,
-  density,
-  onMenu,
-}: {
-  group: Group;
-  density: SidebarDensity;
-  query?: string;
-  onMenu: (menu: { groupId: string; x: number; y: number }) => void;
-}) {
-  const { state, dispatch } = useStore();
-  const selected = state.activeView === "chat" && state.selectedId === group.id;
-  const simpleRow = density === "comfortable";
-  const railTile = density === "icons";
-  const members = group.memberIds
-    .map((id) => state.bots.find((b) => b.id === id))
-    .filter((b): b is Bot => Boolean(b));
-  const you = useGroupYou();
-  const slot = useShortcutSlot(group.id, simpleRow);
-  return (
-    <div className={cn("group relative", railTile && "mx-auto w-[52px]")}>
-    <button
-      data-sidebar-group-row={group.id}
-      aria-current={selected ? "page" : undefined}
-      onClick={() => dispatch({ type: "select", id: group.id })}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        onMenu({ groupId: group.id, x: e.clientX, y: e.clientY });
-      }}
-      // The ContextMenu key's native event carries no useful coordinates.
-      onKeyDown={(e) => {
-        if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
-        e.preventDefault();
-        const rect = e.currentTarget.getBoundingClientRect();
-        onMenu({ groupId: group.id, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-      }}
-      className={cn(
-        "relative flex w-full items-center rounded-md text-left", SIMPLE_ROW_FOCUS,
-        railTile ? "h-[52px] justify-center" : simpleRow
-          ? cn("gap-2.5 rounded-[12px] p-2 md:h-[58px] md:py-0", ROW_PRESS) : "gap-2 py-1.5 pl-2.5 pr-3",
-        simpleRow ? rowSurface(selected) : selected ? "bg-raised" : "hover:bg-raised/50",
-      )}
-      title={density === "icons" ? group.name : undefined}
-      aria-label={density === "icons" ? group.name : undefined}
-    >
-      <span data-morph={`group:${group.id}`} className="relative flex shrink-0"><GroupAvatar members={members} you={you} size={railTile ? 36 : 40} />{group.deviceOffline && <OfflineAvatarMark device={group.device} />}</span>
-      <div data-row-words className={cn("min-w-0 flex-1", density === "icons" && "hidden")}>
-        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "pr-7"))}>
-          <span className={cn("truncate text-[14px] text-ink", simpleRow ? `${group.unread ? "font-semibold" : "font-medium"} leading-5` : "font-semibold")}>{group.name}</span>
-          {simpleRow && (slot ? <ShortcutBadge n={slot} /> : group.unread && <RowDot />)}
-        </div>
-        <div className={cn("flex items-center justify-between gap-2", slot && "pr-11")}>
-          <span className={cn("truncate", simpleRow && group.unread ? "text-ink" : "text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.deviceOffline ? t("otherDevice.offline.row", { device: group.device?.name ?? "" }) : group.description || groupPreview(group, state.bots, state.instances)}</span>
-          {!simpleRow && group.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}
-        </div>
-        {simpleRow && <RowStatusText unread={group.unread} />}
-      </div>
-      {density === "icons" && group.unread && (
-        <span className="absolute right-1 top-1 size-2 rounded-full border border-panel bg-accent" />
-      )}
-    </button>
-    </div>
-  );
 }
 
 /** A confirmation may span live fleet updates; never authorize from its snapshot. */
@@ -332,7 +259,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const mainLine = useMainThreadLine(bot, simpleRow && awayFromMainThread(bot) && !lastLine(bot, shown, instances), instances);
   const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
-  const grokName = [bot.name, bot.teamBot ? t("sidebar.bot.team") : "", main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : "", ago ? localizedRelativeTime(botActivityAt(bot), activeLocale()) : ""].filter(Boolean).join(", ");
+  const grokName = [bot.name, main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : "", ago ? localizedRelativeTime(botActivityAt(bot), activeLocale()) : ""].filter(Boolean).join(", ");
   const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
   const avatarAnimated = working || waiting || markMoves(markState);
   const body = (
@@ -405,7 +332,6 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
               className="truncate"
               inputClassName={simpleRow ? "h-5 w-full bg-transparent p-0 text-[14px] font-medium leading-5 tracking-[0.01em] text-ink outline-none" : "w-full rounded bg-inset px-1 py-0.5 text-[15px] font-semibold"}
             />}
-            {bot.teamBot && !renaming && <span className="shrink-0 self-baseline text-[13px] font-normal leading-[18px] tracking-[0.015em] text-ink-secondary">{t("sidebar.bot.team")}</span>}
             {!simpleRow && bot.chiefOfStaff && !renaming && (
               <Crown size={13} strokeWidth={2.25} className="shrink-0 text-accent" role="img" aria-label={t("sidebar.bot.chiefOfStaff")} data-testid="chief-crown">
                 <title>{t("sidebar.bot.chiefOfStaff")}</title>
@@ -536,7 +462,7 @@ export function Sidebar({ open, onClose }: {
   const sidebarRef = useRef<HTMLElement>(null);
   const drawer = usePhoneDrawer({ phone, open, onClose, ref: sidebarRef });
   const openRowId = state.activeView === "chat" ? state.selectedId : null;
-  const rowCount = state.bots.length + state.groups.length;
+  const rowCount = state.bots.length;
   const [revealOpenRow] = useState(openRowRevealer);
   useEffect(() => {
     revealOpenRow(sidebarRef.current, openRowId);
@@ -563,18 +489,8 @@ export function Sidebar({ open, onClose }: {
   const [deletingTeam, setDeletingTeam] = useState<string | null>(null);
   const [teamDeletePending, setTeamDeletePending] = useState(false);
   const teamDeleteRunning = useRef(false);
-  const [roomMenu, setRoomMenu] = useState<{ groupId: string; x: number; y: number } | null>(null);
-  const [roomSectionPicker, setRoomSectionPicker] = useState<{ groupId: string; x: number; y: number } | null>(null);
-  const [deletingRoomId, setDeletingRoomId] = useState<string | null>(null);
-  const deletingRoom = deletingRoomId ? state.groups.find((g) => g.id === deletingRoomId) : undefined;
   const [plusOpen, setPlusOpen] = useState(false);
   const plusMotion = useMenuMotion(plusOpen);
-  const [newRoom, setNewRoom] = useState(false);
-  useEffect(() => {
-    const open = () => setNewRoom(true);
-    window.addEventListener(NEW_GROUP_EVENT, open);
-    return () => window.removeEventListener(NEW_GROUP_EVENT, open);
-  }, []);
   const [teamLibraryOpen, setTeamLibraryOpen] = useState(false);
   const [teamInstallUrl, setTeamInstallUrl] = useState<string | null>(null);
   const [archivedBotsOpen, setArchivedBotsOpen] = useState(false);
@@ -612,13 +528,13 @@ export function Sidebar({ open, onClose }: {
   }, [phone, density]);
 
   useEffect(() => {
-    if (!open || confirm || deletingRoom) return;
+    if (!open || confirm) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [open, onClose, confirm, deletingRoom]);
+  }, [open, onClose, confirm]);
 
   const plusMenuRef = useRef<HTMLDivElement>(null);
   usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
@@ -710,7 +626,6 @@ export function Sidebar({ open, onClose }: {
         b.tasks?.some((task) => !apartThread(task) && task.title.toLowerCase().includes(q)) ||
         b.projects?.some((folder) => folder.name.toLowerCase().includes(q)),
     );
-  const visibleGroups = state.groups.filter((g) => !q || g.name.toLowerCase().includes(q) || g.tasks?.some((task) => task.title.toLowerCase().includes(q)));
   const viewerEmail = useViewerEmail();
   const parts = partitionSidebarBots(botDrag.preview(matchingBots), { viewerEmail, welcoming: useWelcomingBot() });
   const mainBotId = myDefaultBot(state.bots, viewerEmail)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
@@ -731,7 +646,6 @@ export function Sidebar({ open, onClose }: {
     return waiting || working;
   });
   const { primary, unsectionedChief, sectionChiefs, sectionedBots, unsectionedBots } = saved;
-  const { botChats, sectionedRooms, unsectionedRooms } = partitionSidebarGroups(visibleGroups);
   const needsYou = needsYouOn
     ? [...sectionChiefs, ...sectionedBots, ...unsectionedBots]
       .filter((bot) => bot.id !== mainBotId && (botShowsUnread(bot) || sidebarBotStatus(bot, state.pendingQueued).waiting))
@@ -747,15 +661,10 @@ export function Sidebar({ open, onClose }: {
   for (const bot of sectionChiefs) {
     if (!sectionNames.includes(bot.section!)) sectionNames.push(bot.section!);
   }
-  for (const group of sectionedRooms) {
-    if (!sectionNames.includes(group.section!)) sectionNames.push(group.section!);
-  }
   const ranks = recentOrder ? new Map(recent([...placed.unsectionedBots, ...placed.sectionedBots]).map((bot, index) => [bot.id, index])) : null;
   const drops = botDrag.arrange({ enabled: sections.interactive && !phone, main: inGroup(saved.unsectionedBots), sectioned: inGroup(saved.sectionedBots), departments: sectionNames, bots: state.bots, taken: departmentNames(state), ranks });
   const naturalSectionIds = [
     ...(pinnedBots.length > 0 && !universalPins && !simpleDesk ? [PINNED_SECTION_ID] : []),
-    ...(unsectionedRooms.length > 0 ? [CHANNELS_SECTION_ID] : []),
-    ...(botChats.length > 0 ? [BOT_CHATS_SECTION_ID] : []),
     ...(unsectionedBots.length > 0 ? [BOTS_SECTION_ID] : []),
     ...sectionNames.map(userSectionId),
   ];
@@ -770,7 +679,7 @@ export function Sidebar({ open, onClose }: {
   // grok's header menu: Rename, Move up, Move down and Delete for a section; Unassigned only moves
   const sectionMenuFor = (id: string): boolean => layoutInteractive && !remoteClient && (userSectionName(id) !== null || (id === BOTS_SECTION_ID && sectionIds.length > 1));
   const nothingListed = state.hydrated === true && !q && !rail && !primary && !unsectionedChief
-    && pinnedBots.length + sectionChiefs.length + sectionedBots.length + unsectionedBots.length + visibleGroups.length === 0;
+    && pinnedBots.length + sectionChiefs.length + sectionedBots.length + unsectionedBots.length === 0;
   const archivedBots = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
   const archivedEntry = remoteClient ? undefined : { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
   const pendingBotUndo = teamFeedback?.restoreBot;
@@ -798,8 +707,8 @@ export function Sidebar({ open, onClose }: {
   };
   const plusItem = cn(MENU_ITEM, "text-ink hover:bg-menu-hover");
   // grok's + is New Bot itself, no menu
-  const grokPlus = simpleDesk && !corner && teamSettingsAllowed !== false;
-  const plusControl = (
+  const grokPlus = simpleDesk && !corner;
+  const plusControl = teamSettingsAllowed !== false && (
     <div ref={plusMenuRef} className="contents">
     {grokPlus ? <button
       ref={importReturnRef}
@@ -826,27 +735,15 @@ export function Sidebar({ open, onClose }: {
           rail ? "left-full bottom-0 ml-3" : "right-0 top-full mt-1.5",
           plusMotion.className,
         )} {...plusMotion.exitProps}>
-          {teamSettingsAllowed !== false && <button
+          <button
             onClick={() => { setPlusOpen(false); dispatch({ type: "newBot" }); }}
             role="menuitem"
             className={plusItem}
           >
             <BotIcon size={16} className="text-ink-secondary" />
             <span className="flex-1">{t("sidebar.newBotSimple")}</span>
-          </button>}
-          <button
-            onClick={() => {
-              setPlusOpen(false);
-              setNewRoom(true);
-            }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <Users size={16} className="text-ink-secondary" />
-            {t("sidebar.newChannel.title")}
           </button>
-          {!remoteClient && <>
-          {teamSettingsAllowed !== false && <button
+          {!remoteClient && <button
             onClick={() => { setPlusOpen(false); setTeamLibraryOpen(true); }}
             role="menuitem"
             className={plusItem}
@@ -854,7 +751,6 @@ export function Sidebar({ open, onClose }: {
             <Library size={16} className="text-ink-secondary" />
             {t("sidebar.teamLibrary")}
           </button>}
-          </>}
         </div>
       </>
     )}
@@ -953,7 +849,7 @@ export function Sidebar({ open, onClose }: {
       <GlassScroller className={cn("scroll-pt-6", rail ? "scroll-pb-6 [scrollbar-gutter:stable_both-edges]" : simpleDesk ? "scroll-pb-12 px-3" : "scroll-pb-6 px-2")}>
         <div className={cn("flex flex-col", simpleDesk ? "gap-2.5 pb-6 pt-1" : "gap-1 pb-2 pt-2")} onKeyDown={walkRows}
           onFocus={simpleDesk ? (event) => { const id = event.target instanceof HTMLElement ? event.target.dataset.sidebarBotRow : undefined; if (id) setRowStop(id); } : undefined}>
-          {matchingBots.length === 0 && visibleGroups.length === 0 && q && q.length < MIN_QUERY && (
+          {matchingBots.length === 0 && q && q.length < MIN_QUERY && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>
           )}
           {simpleDesk && <SidebarMoreUnreads edge="top" />}
@@ -972,14 +868,6 @@ export function Sidebar({ open, onClose }: {
             const listedChiefs = sectionName
               ? sectionChiefs.filter((bot) => bot.section === sectionName)
               : [];
-            const sectionGroupItems =
-              id === CHANNELS_SECTION_ID
-                ? unsectionedRooms
-                : id === BOT_CHATS_SECTION_ID
-                  ? botChats
-                  : sectionName
-                    ? sectionedRooms.filter((group) => group.section === sectionName)
-                    : [];
             const listedBots =
               id === PINNED_SECTION_ID
                 ? pinnedBots
@@ -990,15 +878,12 @@ export function Sidebar({ open, onClose }: {
                     : [];
             const sectionChiefItems = inGroup(listedChiefs), sectionBotItems = inGroup(listedBots);
             const headless = simple && id === BOTS_SECTION_ID && index === 0;
-            const allAway = sectionGroupItems.length + sectionChiefItems.length + sectionBotItems.length === 0 && listedChiefs.length + listedBots.length > 0;
+            const allAway = sectionChiefItems.length + sectionBotItems.length === 0 && listedChiefs.length + listedBots.length > 0;
             const collapsed = !headless && sectionCollapsed(id);
             const queued = collapsed ? [...sectionChiefItems, ...sectionBotItems].flatMap((bot) =>
               sidebarBotActivityTasks(bot, state.pendingQueued).filter((task) => task.queued).map((task) => `${bot.name}: ${task.title}`)) : [];
             const attention = collapsed
-              ? sidebarSectionAttention(
-                  [...sectionChiefItems, ...sectionBotItems],
-                  sectionGroupItems,
-                )
+              ? sidebarSectionAttention([...sectionChiefItems, ...sectionBotItems])
               : undefined;
             return (
               <Fragment key={id}>
@@ -1017,7 +902,7 @@ export function Sidebar({ open, onClose }: {
                   <SidebarSectionHeader
                     name={sectionLabel(id, true)}
                     line
-                    count={sectionChiefItems.length + sectionBotItems.length + sectionGroupItems.length}
+                    count={sectionChiefItems.length + sectionBotItems.length}
                     onMenu={sectionMenuFor(id) ? (button) => {
                       const rect = button.getBoundingClientRect();
                       openSectionMenu(id, rect.left, rect.bottom + 4, button);
@@ -1039,15 +924,6 @@ export function Sidebar({ open, onClose }: {
                 <SectionRows open={!collapsed} animate={simpleDesk}>{!collapsed && <>
                     {headless && primaryHeadless && <BotListItem {...botRow(primary)} />}
                     {sectionChiefItems.map((bot) => <BotListItem key={bot.id} {...botRow(bot)} />)}
-                    {sectionGroupItems.map((group) => (
-                      <GroupListItem
-                        key={group.id}
-                        group={group}
-                        density={density}
-                        query={q}
-                        onMenu={setRoomMenu}
-                      />
-                    ))}
                     {id === PINNED_SECTION_ID ? (
                       <PinnedBotRoster
                         bots={sectionBotItems}
@@ -1151,40 +1027,6 @@ export function Sidebar({ open, onClose }: {
             .catch(cause => setTeamFeedback({ error: true, text: friendlyError(cause) }))
             .finally(() => { teamDeleteRunning.current = false; setTeamDeletePending(false); });
         }} />
-      <RoomContextMenu
-          menu={roomMenu}
-          onClose={() => setRoomMenu(null)}
-          onMoveToSection={(groupId) => {
-            if (!roomMenu) return;
-            setRoomSectionPicker({ groupId, x: roomMenu.x, y: roomMenu.y });
-          }}
-          onDelete={(groupId) => {
-            sidebarRef.current?.focus();
-            setDeletingRoomId(groupId);
-          }}
-        />
-      <ConfirmDialog
-        open={deletingRoom !== undefined} offWithDeviceOf={deletingRoom}
-        {...roomDeleteCopy(deletingRoom ?? { name: "" })}
-        returnFocusRef={sidebarRef}
-        onCancel={() => setDeletingRoomId(null)}
-        onConfirm={() => {
-          // Read the room from live state: it may have been removed while the dialog was open.
-          const groupId = deletingRoom?.id;
-          setDeletingRoomId(null);
-          if (groupId) dispatch({ type: "deleteGroup", groupId });
-        }}
-      />
-      <SectionPicker
-          current={roomSectionPicker ? state.groups.find((g) => g.id === roomSectionPicker.groupId)?.section : undefined}
-          anchor={roomSectionPicker}
-          onClose={() => setRoomSectionPicker(null)}
-          onAssign={(section) => {
-            if (!roomSectionPicker) return;
-            dispatch({ type: "patchGroup", groupId: roomSectionPicker.groupId, patch: { section } });
-          }}
-        />
-      <AnimatePresence>{newRoom && <NewRoomPanel key="new-room-panel" onClose={() => setNewRoom(false)} />}</AnimatePresence>
       {!remoteClient && archivedBotsOpen && (
         <ArchivedBotsPanel
           bots={archivedBots}

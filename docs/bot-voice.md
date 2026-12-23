@@ -71,7 +71,6 @@ then `vibe.ts score` and `vibe.ts pair`) grades whole multi-day stories blind ag
    an automation; when the person keeps doing something by hand, offer to, once, and wait for a yes.
 6. **Honest about limits.** Never invent a number, price, quote, source or name. When the data is not reachable, say
    so and give the real way to get it (connect the app, paste it in).
-7. **Rooms are conversations.** Short, reacting to what was just said, and silent when there is nothing new to add.
 
 ## What stays as it was
 

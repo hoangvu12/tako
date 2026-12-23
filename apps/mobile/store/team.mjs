@@ -1,4 +1,4 @@
-// the made-up team the store screenshots show: names, bodies, chats, a room and routines. nothing here reaches a real
+// the made-up team the store screenshots show: names, bodies, chats and routines. nothing here reaches a real
 // bot or a real service; capture.ts seeds it into a throwaway fixture workspace with a fake engine.
 
 /** chats are [who, text, minutesAgo]; "me" is the person, any other name is a bot */
@@ -69,19 +69,6 @@ export const TEAM = [
     live: { text: "book the saturday viewing and ask about parking", tool: "mcp__browser__navigate", input: { url: "https://flats.example.com" } },
   },
 ];
-
-export const ROOM = {
-  name: "Lisbon trip",
-  members: ["Nova", "Pip", "Tally"],
-  chat: [
-    ["me", "lisbon in may! who's on what?", 22],
-    ["Pip", "found direct flights for the 9th to the 13th, $480 each. i'm holding 4 seats until tonight.", 21],
-    ["Tally", "with the flat that's $910 a head, under the budget you set.", 20],
-    ["Nova", "i'll put it all on the shared calendar and send everyone the plan.", 20],
-    ["me", "perfect. book it all", 6],
-    ["Pip", "booked. seats 14A to 14D, together.", 5],
-  ],
-};
 
 const minutes = (h, m = 0) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];

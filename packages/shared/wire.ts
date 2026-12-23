@@ -1,4 +1,4 @@
-/** The client-visible wire model for tasks, bots, messages and rooms. A field
+/** The client-visible wire model for tasks, bots and messages. A field
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { DataBroadcast } from "./data-surface.ts";
@@ -92,8 +92,6 @@ export interface TaskOpenedBy {
   /** The opener's own conversation this "work" thread was opened from.
    * Everything that conversation later sends this bot continues here. */
   threadId?: string;
-  /** A parallel room job's thread: `threadId` is the room thread it came from, and the member must stay in that room. */
-  roomLane?: true;
   at: number;
 }
 
@@ -117,11 +115,6 @@ export interface TaskUsage {
   lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
   /** what filled the model's window on the last model call, and the window's size when known */
   context?: { tokens: number; window?: number };
-}
-
-/** Accounting for the currently displayed room thread, across all speakers. */
-export interface GroupThreadUsage extends TaskUsage {
-  lastSpeaker?: { botId: string; name: string };
 }
 
 export interface BotMovedTo {
@@ -352,7 +345,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   speakReplies?: boolean;
   /** How replies are shaped. Absent = "default". */
   replyStyle?: ReplyStyle;
-  /** This bot's own voice id, so a room of bots doesn't sound like one person. */
+  /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false
    * hides the tool and refuses the route even with a voice configured. */
@@ -380,10 +373,6 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   pinnedMessageId?: string;
   /** The person's one Chief of Staff, who oversees and coordinates all their bots. */
   chiefOfStaff?: boolean;
-  /** A Team Bot, the only kind a group room seats: its own memory and workspace, none of the owner's personal memory or accounts. */
-  teamBot?: true;
-  /** The personal bot this Team Bot was copied from, with none of that bot's memory, chats or accounts. */
-  teamCopyOf?: string;
   /** Team Cloud only: the lowercased email of the member who created the bot (or moved it in). */
   createdBy?: string;
   /** Team Cloud only: the lowercased email of the member the bot reports to, whose inbox its questions, approvals,
@@ -428,7 +417,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   browserProfile?: string;
   playbooks?: InstalledPlaybook[];
   installedPackage?: InstalledPackageMetadata;
-  /** Aggregate of task and room activity; transient, reset on load. */
+  /** Aggregate of task activity; transient, reset on load. */
   busy?: boolean;
   /** What the bot is doing right now; transient like busy. */
   activity?: BotActivity;
@@ -536,7 +525,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   automation?: AutomationLine;
   /** user rows a routine run started with: the prompt is the bot's, never shown; clients draw a quiet line instead. */
   routineStart?: RoutineStartLine;
-  /** Terminal receipt for a bounded multi-bot channel goal. */
+  /** Terminal receipt for a goal. */
   goalRun?: GroupGoalRunCardData;
   /** call rows (kind "call"): the finished Live call this row records. */
   call?: LiveCallRecord;
@@ -573,8 +562,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
     savedOutput?: { file: string; bytes: number; lines: number; cut: boolean };
   };
   /** A bot line a "post" webhook wrote: whoever called the webhook chose
-   * its words. On a room line this also carries `from`, so the room renders
-   * the webhook's bot as the speaker. */
+   * its words. */
   webhookPost?: boolean; autoSummary?: true; // the warm summary's line: kept, never shown
   /** user messages sent INTO a running turn (capabilities.queueing). */
   steered?: boolean;
@@ -628,12 +616,10 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   replyToId?: string;
   /** Stable client identity for at-most-once chat POST retries. */
   sendId?: string;
-  /** Per-send channel behavior. Absent is legacy quick chat. */
+  /** A message sent as a goal. Absent is an ordinary message. */
   channelMode?: "chat" | "goal";
-  /** group threads: which member said this (sender attribution). */
+  /** Which bot said this. */
   from?: { botId: string; name: string; color: string };
-  /** Set on a room message a bot pushed in with post_to_room. */
-  peerPost?: { unattended?: boolean };
   /** On a conversational bot's user line: the picker label of the quick model its reply ran on. */
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
@@ -652,8 +638,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * `replyToId` instead of typing. Clients show the reaction on that message
    * and draw no bubble for this line. */
   reaction?: string;
-  /** comm chips: "Messaged @X", linking to the bot-bot channel. */
-  comm?: { groupId: string; threadId?: string; withBotId: string; withName: string; withColor: string };
   /** On a Team Cloud, a message passed between people: "told" on the chip in the asking conversation names whose inbox
    * got it, "reply" on an answer that came back names who answered, "assistant" one their assistant answered for them. */
   relay?: { kind: "told" | "reply" | "assistant"; email: string; name: string };
@@ -664,9 +648,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
     botId: string; threadId: string; title: string; /** The thread runs on this other Device. */ device?: string;
     /** The thread is this bot's own engine subagent at work, not a message to a teammate. */ subagent?: true;
   };
-  /** A "Sent to" row for work addressed into a room the bot `name` isn't in, so it went to the bot directly. `room`
-   * names that room when this row is not in it. Clients say it in their own words; `tool.name` is the English. */
-  sentDirectly?: { name: string; room?: string };
   /** A document the bot made or changed (create_document, update_document): its file card. */ document?: import("./documents.ts").ChatDocumentCard;
   /** A published Data result, linked to its bot's main viewer. */
   dataResult?: { botId: string; cardId: string; title: string; kind: "table" | "chart" | "text"; sql?: string };
@@ -880,131 +861,8 @@ export interface ComputerHelpRef {
  * `/api/bots/:id/computer/control`; the server hands back a lease hold it has not heard from in about a minute. */
 export const COMPUTER_CONTROL_HEARTBEAT_MS = 20_000;
 
-/** Who answers a room message nobody was @mentioned in. `member` + `leader`: it leads and hands members tasks
- * (room-leader.ts). `auto` asks the decision model (`by: "dusk"`: the person's own engine's quick model) and falls
- * back to `fallbackBotId` (else the first member). Readers must treat any kind they do not know as the default lead. */
-export type GroupDefaultResponder =
-  | { kind: "member"; botId: string; leader?: true }
-  | { kind: "everyone" }
-  | { kind: "mentions" }
-  | { kind: "auto"; fallbackBotId?: string; by?: "dusk" };
-
-/** One independent conversation inside a user-created channel. */
-export interface GroupTask {
-  threadId: string;
-  title: string;
-  createdAt: number;
-  pinnedCwd?: string | null;
-  pinnedMessageId?: string;
-  /** The person pinned this channel thread above the update-ordered list. */
-  pinned?: boolean;
-  /** This conversation's own turn limit: whole minutes a turn may go without progress. Absent uses
-   * the global group turn limit. Direct chats do not use this limit. */
-  turnTimeoutMinutes?: number;
-  /** Epoch ms when the person archived this thread; absent while it is in the list. */ archivedAt?: number;
-  /** A card in this thread waits on the person, with no turn running. */ activity?: "waiting-on-you";
-  /** Epoch ms of the newest message, or createdAt when the thread has none. */
-  updatedAt?: number;
-  lastThreadOrderAt?: number;
-  /** The first message already drove a title attempt for this thread, so a
-   * later one does not rename a room the person may have retitled. */
-  titleFromFirstMessage?: true;
-  /** Whether a turn is actively running in this thread. */
-  working?: boolean;
-  /** The member bot currently speaking or generating in this thread, if any. */
-  busyBotId?: string | null;
-}
-
-/** A room as a client may see it: the record plus the computed working flag. */
-export interface WireGroup {
-  /** Computed from the usage ledger, not stored in groups.json. */
-  usage?: GroupThreadUsage | null;
-  id: string;
-  /** The active task's thread. Direct-message channels stay single-threaded. */
-  threadId: string;
-  /** User-created channels have independent tasks, newest first. */
-  tasks?: GroupTask[];
-  name: string;
-  memberIds: string[];
-  defaultResponder: GroupDefaultResponder;
-  /** The room's shared instructions. */
-  bulletin: string;
-  /** Short one-line description shown under the room name; distinct from
-   * the bulletin (long-form instructions) and any member bot's title.
-   * null = explicitly cleared, so a client's shallow merge drops a stale value. */
-  description?: string | null;
-  unread: boolean;
-  /** The newest message on screen the last time the person read this
-   * conversation. The New divider goes after it. */
-  lastReadMessageId?: string;
-  createdAt: number;
-  /** true for auto-created bot-bot channels. */
-  dm?: boolean;
-  /** transient: the member currently running a turn. */
-  busyBotId?: string | null;
-  /** transient: when the busy member's turn started; never persisted. */
-  turnStartedAt?: number;
-  /** the room's shared desk; absent = each member's own default. */
-  cwd?: string;
-  pinnedCwd?: string | null;
-  pinnedMessageId?: string;
-  /** sidebar section heading this room is filed under. */
-  section?: string;
-  /** New user-created rooms start with setup pending. */
-  setupCompletedAt?: number | null;
-  setupSkippedAt?: number | null;
-  /** The narrowest audience this room has ever had: a bot leaving never
-   * widens who may see the transcript. Sent to admins only. */
-  audienceFloor?: BotVisibility;
-  /** True while any member (or hand-off) is mid-turn. Computed at
-   * projection time, never persisted. */
-  working: boolean;
-  /** A direct-message channel's turn limit (minutes without progress). Null on the wire means the
-   * global group limit. Channel conversations store theirs on each task. */
-  turnTimeoutMinutes?: number | null;
-  /** Members the person stopped in this room ("stop @Bot"), by bot id. A
-   * held member gets no turn until it is @mentioned again or resumed. */
-  holds?: Record<string, RoomHold>;
-  /** Room messages addressed to a member while it was held, by bot id;
-   * its next turn is shown them, then they are cleared. */
-  heldMessages?: Record<string, RoomHeldMessage[]>;
-  /** transient: who waits in each of the room's threads, and on whom; absent or empty when nobody waits. */
-  queue?: RoomQueueEntry[];
-  /** transient: every member answering in the active conversation now, earliest start first. Several at once when a
-   * person's message went to everyone; `busyBotId` is the first of them. Always present (empty when nobody answers). */
-  speakers?: Array<{ botId: string; since?: number }>;
-  /** transient: the ids in `speakers`, in the same order: every member with a running turn in the active conversation. */
-  busyBotIds?: string[];
-}
-
-export interface RoomQueueEntry {
-  botId: string;
-  threadId: string;
-  state: "running" | "queued";
-  /** 1-based place in that thread's line; `of` counts the whole line. */
-  position: number;
-  of: number;
-  /** Who a queued member waits on: the member running now, else the one speaking (or the one ahead). */
-  waitingForBotId?: string;
-  assignmentId?: string;
-}
-
-/** One member's hold in a room: when the person stopped it, and whether the
- * room has already said so (the held line is written once per hold). */
-export interface RoomHold {
-  at: number;
-  noted?: boolean;
-}
-
-/** A room message that reached a member while it was held. */
-export interface RoomHeldMessage {
-  threadId: string;
-  messageId: string;
-}
-
-/** Why a steer-queue entry waits: a shared thread slot, or the bot's room
- * turn (which runs one at a time per bot). */
-export type SteerQueueReason = "capacity" | "group-turn";
+/** Why a steer-queue entry waits: a shared thread slot. */
+export type SteerQueueReason = "capacity";
 
 /** Pending steer-queue chips, as `queuedSteerSnapshot` emits them and the
  * `bot.queued` frame carries them: threadId → queued items. */
@@ -1020,10 +878,8 @@ export type ServerFrame =
   | { kind: "message.patch"; threadId: string; message: WireMessage }
   | { kind: "thread"; threadId: string; activeLeafId: string }
   | { kind: "bot"; bot: WireBot }
-  | { kind: "group"; group: WireGroup }
   | { kind: "notify"; notification: NotificationLogEntry; phones?: Record<string, NotifyPhoneState> }
   | { kind: "notifications.read"; threadId: string; ids: string[] }
-  | { kind: "group.deleted"; groupId: string }
   | { kind: "routine"; routine: Routine }
   | { kind: "routine.deleted"; routineId: string }
   | { kind: "routine.run"; run: RoutineRun }

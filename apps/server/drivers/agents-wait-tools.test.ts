@@ -77,9 +77,6 @@ describe("which wait tools a conversation is listed", () => {
       .toEqual([["wait_until", false], ["list_waits", true], ["cancel_wait", false]]);
   });
 
-  it("lists a room none of them: a room holds no wait", () => {
-    expect(waitNames({ DUSK_ROOM: "1" })).toEqual([]);
-  });
 });
 
 describe("the wait tools in a chat with no wait", () => {
@@ -129,10 +126,4 @@ describe("the wait tools in a chat with no wait", () => {
     expect(await answer(bridged, "use_tool", { name: "list_waits" })).toEqual({ text: "You are not waiting for anything in this chat.", isError: false });
   });
 
-  it("refuses the wait tools in a room as tools the room is not given", async () => {
-    reached.length = 0;
-    expect(await answer({ DUSK_ROOM: "1" }, "cancel_wait", { id: "w1" })).toEqual({ error: "Unknown tool: cancel_wait" });
-    expect(await answer({ DUSK_ROOM: "1" }, "list_waits")).toEqual({ error: "Unknown tool: list_waits" });
-    expect(reached).toEqual([]);
-  });
 });

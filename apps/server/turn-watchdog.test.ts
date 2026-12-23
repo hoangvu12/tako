@@ -397,7 +397,6 @@ describe("the stall handler", () => {
     const settled: Array<{ generation?: string; text: string }> = [], delegations: string[] = [], appended: unknown[] = [], incidents: unknown[] = [], killed: string[] = [];
     const context = vm.createContext({
       process: { env },
-      RoomTurnStallRegistry: class { stall() {} },
       TurnStops, stoppedTurnOutcome, reportsToRequester: () => true, stallLimitMs,
       TurnWatchdog: class { options: unknown; constructor(options: { onStall: (turn: WatchedTurn) => void }) { this.options = options; } },
       store: { messagesFor: () => messages, activePath: () => messages, appendMessage: (_threadId: string, row: unknown) => { appended.push(row); } },

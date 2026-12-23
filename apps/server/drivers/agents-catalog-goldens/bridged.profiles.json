@@ -1,7 +1,7 @@
 {
   "default": {
-    "bytes": 11357,
-    "sha256": "e07feca50b3ea00a58a66b9b2b86043c84ab3ec8399d7f7072bd20994aa2725e",
+    "bytes": 9966,
+    "sha256": "1722cfcf55bd3c26e9dbb8ab98b03ab9d9848750fe14929055826506790d5b94",
     "tools": [
       "set_status",
       "send_message",
@@ -9,7 +9,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -18,8 +17,8 @@
     ]
   },
   "voice": {
-    "bytes": 12153,
-    "sha256": "274846478fb2af956bbb289bb7ae333ab45eb2450d0c5eb2a7e11c923af194ea",
+    "bytes": 10722,
+    "sha256": "1b91589084d16fb74a41ccf3e3921b975808c2f809b11624b79b18408f374b29",
     "tools": [
       "set_status",
       "send_message",
@@ -27,7 +26,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -37,8 +35,8 @@
     ]
   },
   "skills": {
-    "bytes": 11384,
-    "sha256": "94a8a9f74d379c4197b388bba81961f9a0fa53b97972aa9f3f523605d71c175f",
+    "bytes": 9993,
+    "sha256": "7ccdc38a906c53c4a98169b6fc6501143f8c11e16f3fab4c4cb3a642bc86dc80",
     "tools": [
       "set_status",
       "send_message",
@@ -46,7 +44,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -55,8 +52,8 @@
     ]
   },
   "skills+voice": {
-    "bytes": 12180,
-    "sha256": "af52789c6d5bc186fe94bb624c8becd4556c2a8d543eae16a4ad1702de851401",
+    "bytes": 10749,
+    "sha256": "ebaf2489060e2bc8ecb9aa3e29e3e08f8b807313c893338cc06f467a200f1ee4",
     "tools": [
       "set_status",
       "send_message",
@@ -64,7 +61,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -74,8 +70,8 @@
     ]
   },
   "non-chief": {
-    "bytes": 11271,
-    "sha256": "30bc7a10a925a3ec1eb3741ae12ea3ca6672e7809f7d7bce31830c22e17df67e",
+    "bytes": 9893,
+    "sha256": "b59d6e751afbaa00e02af8ab28acb106f904fc57bd7ef93e054f1ff03a6a8341",
     "tools": [
       "set_status",
       "send_message",
@@ -83,7 +79,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -92,8 +87,8 @@
     ]
   },
   "voice+non-chief": {
-    "bytes": 12067,
-    "sha256": "705467037401d8cd671773a9704561cd57a410e1b58eecffc5ff0a478bafbbfd",
+    "bytes": 10649,
+    "sha256": "c8e88d43d478a2084b2e8a5cef445b5ce8420e3bdeb74da7e57155d1bbeb2fb0",
     "tools": [
       "set_status",
       "send_message",
@@ -101,7 +96,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -111,8 +105,8 @@
     ]
   },
   "skills+non-chief": {
-    "bytes": 11298,
-    "sha256": "bb6b27b6dfa3bbabf7d65fcdd7d81d745e47b799ec698811c0fe94036092253c",
+    "bytes": 9920,
+    "sha256": "d1f8a6db84e82fa4df95d74631420dbacf1f9c079a45e41a0c77a75f579ee7e0",
     "tools": [
       "set_status",
       "send_message",
@@ -120,7 +114,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -129,8 +122,8 @@
     ]
   },
   "skills+voice+non-chief": {
-    "bytes": 12094,
-    "sha256": "1d0f4480b0a1abcc0539107ce5e537e1df536ae8f24c6901846ff897931f548c",
+    "bytes": 10676,
+    "sha256": "44a50fc813cbc80646c3b12df0e0f928c3449bdd1dc5cfb0c8dfe9d32a77d0b4",
     "tools": [
       "set_status",
       "send_message",
@@ -138,7 +131,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -148,8 +140,8 @@
     ]
   },
   "skills+voice+x": {
-    "bytes": 12258,
-    "sha256": "8f8816107f8bd0ef9fb0115cc96290a023780f1a18b5d2ae5a6bc5e9670a9fb1",
+    "bytes": 10827,
+    "sha256": "34ac0dc3326bdfa4f487e57a7206cf962e109939f61074ed6a4f5b3434268ed5",
     "tools": [
       "set_status",
       "send_message",
@@ -157,7 +149,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -167,8 +158,8 @@
     ]
   },
   "skills+voice+x+team": {
-    "bytes": 12258,
-    "sha256": "8f8816107f8bd0ef9fb0115cc96290a023780f1a18b5d2ae5a6bc5e9670a9fb1",
+    "bytes": 10827,
+    "sha256": "34ac0dc3326bdfa4f487e57a7206cf962e109939f61074ed6a4f5b3434268ed5",
     "tools": [
       "set_status",
       "send_message",
@@ -176,7 +167,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -186,8 +176,8 @@
     ]
   },
   "default+legacy-switches": {
-    "bytes": 11357,
-    "sha256": "e07feca50b3ea00a58a66b9b2b86043c84ab3ec8399d7f7072bd20994aa2725e",
+    "bytes": 9966,
+    "sha256": "1722cfcf55bd3c26e9dbb8ab98b03ab9d9848750fe14929055826506790d5b94",
     "tools": [
       "set_status",
       "send_message",
@@ -195,7 +185,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -204,8 +193,8 @@
     ]
   },
   "default+dusk": {
-    "bytes": 11409,
-    "sha256": "1b169ad594353aa5ec1ee803d9d9274fe79e8855e48d1cb8933914cf9f93daee",
+    "bytes": 10018,
+    "sha256": "b723c75400440b432a4f51356f884181cae5639596a6fcdab9b6ff4cdc85ff9b",
     "tools": [
       "set_status",
       "send_message",
@@ -213,7 +202,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -222,8 +210,8 @@
     ]
   },
   "skills+voice+dusk": {
-    "bytes": 12232,
-    "sha256": "ca43d842a9e2fdf98edbdc44b964215ad8514072449f17c7c8ea870aaa4793a6",
+    "bytes": 10801,
+    "sha256": "6a2227cd04324898b10b9b7342951ac268c68ccbbb6d8f572a0892d1a849d3a3",
     "tools": [
       "set_status",
       "send_message",
@@ -231,7 +219,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "send_voice_note",
@@ -241,8 +228,8 @@
     ]
   },
   "default+no-computer-pick": {
-    "bytes": 11340,
-    "sha256": "fc25afaa1e0a3c1d8806c79596cd85a12d7118238770a4b1ef3cc4c5854d5082",
+    "bytes": 9949,
+    "sha256": "05e1027ec5510ed2e36fd05e28c1aab0e5fcf949b47d2f03228980d5be22312f",
     "tools": [
       "set_status",
       "send_message",
@@ -250,7 +237,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -258,41 +244,9 @@
       "use_tool"
     ]
   },
-  "default+room": {
-    "bytes": 8414,
-    "sha256": "22702a0be0880f381058a0ff932ac3e0bcb0186ef06ac1b01590be662eaac78e",
-    "tools": [
-      "set_status",
-      "send_message",
-      "assignment_status",
-      "list_bots",
-      "list_threads",
-      "confirm_purchase",
-      "post_to_room",
-      "list_devices",
-      "find_tool",
-      "use_tool"
-    ]
-  },
-  "non-chief+room": {
-    "bytes": 8328,
-    "sha256": "ee024a5cb4576506ee1f4614367e597acdd6d7cc33e56b3d9ef0f93f648ed794",
-    "tools": [
-      "set_status",
-      "send_message",
-      "assignment_status",
-      "list_bots",
-      "list_threads",
-      "confirm_purchase",
-      "post_to_room",
-      "list_devices",
-      "find_tool",
-      "use_tool"
-    ]
-  },
   "default+opened": {
-    "bytes": 11202,
-    "sha256": "5d058467ebb7165e47d031c058a87078f7be5508c3d73233a7ee691facc8b41a",
+    "bytes": 9811,
+    "sha256": "d1f4e661b14f2559a2a41d74a0e2f5110a289f31121ca37d709a80a6ede58237",
     "tools": [
       "set_status",
       "send_message",
@@ -300,7 +254,6 @@
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",

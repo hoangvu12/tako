@@ -1,5 +1,5 @@
 // Routines that work with other routines and bots (RoutineChain): a run reads other routines' latest reports, a routine
-// runs after others finish (its `runs` check, limited to them), and a report goes on to another bot's chat or a room.
+// runs after others finish (its `runs` check, limited to them), and a report goes on to another bot's chat.
 // Security: a report can quote anything its run read, so whatever carries one onward fences it as data, and a handed
 // report starts its turn as an outside event (triggerSource "webhook"), never as the person's own words.
 import { canManage, canReach, type RosterMember } from "./peer-roster.ts";
@@ -29,9 +29,9 @@ export function cleanChain(value: unknown): RoutineChain | undefined {
   let handTo: RoutineChain["handTo"];
   if (raw.handTo != null) {
     const hand = raw.handTo as Record<string, unknown>;
-    const botId = typeof hand.botId === "string" ? hand.botId.trim() : "", groupId = typeof hand.groupId === "string" ? hand.groupId.trim() : "";
-    if (Boolean(botId) === Boolean(groupId) || !ID.test(botId || groupId)) throw new Error("hand_to names one bot (bot_id) or one room (room_id)");
-    handTo = botId ? { botId } : { groupId };
+    const botId = typeof hand.botId === "string" ? hand.botId.trim() : "";
+    if (!ID.test(botId)) throw new Error("hand_to names one bot (bot_id)");
+    handTo = { botId };
   }
   const chain: RoutineChain = { ...(readFrom ? { readFrom } : {}), ...(after ? { after } : {}), ...(handTo ? { handTo } : {}) };
   return Object.keys(chain).length ? chain : undefined;
@@ -105,11 +105,6 @@ export function handPrompt(input: { routine: string; bot: string; finishedAt: nu
   ].join("\n");
 }
 
-/** A report posted into a room: the routine's words, named, starting no turn there. */
-export function roomPost(routine: string, output: string): string {
-  return `${routine}:\n${clipped(output).output}`;
-}
-
 /** Whether these `after` links would make a loop, given every routine's links and this routine's new ones. */
 export function makesLoop(routineId: string, after: readonly string[], routines: readonly Pick<Routine, "id" | "chain">[]): boolean {
   const edges = new Map(routines.map((routine) => [routine.id, routine.chain?.after ?? []]));
@@ -134,13 +129,12 @@ export interface ChainGateContext<T extends RosterMember> {
   routineId?: string;
   routines: readonly Routine[];
   bot(id: string): T | null | undefined;
-  group(id: string): { memberIds: readonly string[]; dm?: boolean } | null | undefined;
   /** A Cloud guest's or outside work's turn: its words must not move one bot's reports to another. */
   confined: boolean;
 }
 
 /** Why a trigger request may not set these links, or null. Reads stay within routines the asker may set up, a report goes
- * only to a bot it can reach or a room its routine's bot is in, and `after` never closes a loop. */
+ * only to a bot it can reach, and `after` never closes a loop. */
 export function chainRefusal<T extends RosterMember>(chain: unknown, context: ChainGateContext<T>): string | null {
   if (chain == null) return null;
   let clean: RoutineChain | undefined;
@@ -160,24 +154,18 @@ export function chainRefusal<T extends RosterMember>(chain: unknown, context: Ch
     return "These after links would make automations start each other in a loop. Drop the one that leads back here.";
   }
   const hand = clean.handTo;
-  if (hand && "botId" in hand) {
+  if (hand) {
     const target = context.bot(hand.botId);
     if (!target) return "hand_to.bot_id names no bot: copy an id from list_bots.";
     if (target.id === context.owner) return "hand_to is for another bot; this automation already reports in its own bot's chat.";
     const owner = context.bot(context.owner);
     if (!owner || !canReach(owner, target)) return `${target.name} can't be reached from this bot, so its reports can't go there.`;
-  } else if (hand) {
-    const room = context.group(hand.groupId);
-    if (!room || room.dm) return "hand_to.room_id names no room: copy an id from list_room_targets.";
-    if (!room.memberIds.includes(context.owner)) return "This automation's bot is not in that room, so it can't post there.";
   }
   return null;
 }
 
 interface ChainStore {
   bot(id: string): { name: string; color: string } | null | undefined;
-  group(id: string): { threadId: string; memberIds: readonly string[]; dm?: boolean } | null | undefined;
-  appendMessage(threadId: string, message: { role: "bot"; kind: "text"; text: string; from: { botId: string; name: string; color: string } }): unknown;
 }
 
 /** Where handed reports land. Off a Cloud another bot gets one in its main chat; on a Cloud, like every outside event, in
@@ -186,11 +174,6 @@ export function routineChainHost(deps: { store: ChainStore; mainThread(botId: st
   return {
     botName: (botId: string) => deps.store.bot(botId)?.name,
     handThread: (botId: string) => deps.mainThread(botId),
-    postToRoom(groupId: string, botId: string, text: string): void {
-      const room = deps.store.group(groupId), bot = deps.store.bot(botId);
-      if (!room || room.dm || !bot || !room.memberIds.includes(botId)) throw new Error("its bot is no longer in that room");
-      deps.store.appendMessage(room.threadId, { role: "bot", kind: "text", text, from: { botId, name: bot.name, color: bot.color } });
-    },
   };
 }
 
@@ -211,7 +194,6 @@ export interface ChainHost {
   botName(botId: string): string | undefined;
   /** The chat another bot gets a handed report in; undefined gives it a chat of its own. */
   handThread(botId: string): string | undefined;
-  postToRoom(groupId: string, botId: string, text: string): void;
 }
 
 /** A run that just completed with something to say goes on down its chain: the routines that run after its routine are
@@ -224,8 +206,7 @@ export function carryOn(run: RoutineRun, routines: readonly Routine[], host: Cha
   const hand = routine?.chain?.handTo;
   if (!routine || !hand || !host || (run.chainHops ?? 0) >= MAX_CHAIN_HOPS) return woken.length > 0;
   try {
-    if ("groupId" in hand) host.postToRoom(hand.groupId, run.botId, roomPost(run.routineName, run.output!));
-    else enqueue({
+    enqueue({
       webhookId: `routine:${routine.id}`, webhookName: routine.name, botId: hand.botId, runOn: "maus", deliveryId: run.id, receivedAt: now, eventSource: "routine",
       prompt: handPrompt({ routine: routine.name, bot: host.botName(run.botId) ?? "another bot", finishedAt: run.finishedAt ?? now, output: run.output! }),
       resultsThreadId: host.handThread(hand.botId), chainHops: (run.chainHops ?? 0) + 1,

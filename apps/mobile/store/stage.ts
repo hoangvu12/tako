@@ -16,7 +16,7 @@ import { openHeadlessChrome, type HeadlessPage } from "../../../scripts/testing/
 
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 /** DUSK_STAGE_TEAM names another team module shaped like team.mjs, for screens the store set does not show */
-const { ROOM, ROUTINES, TEAM } = await import(process.env.DUSK_STAGE_TEAM ?? "./team.mjs") as typeof import("./team.mjs");
+const { ROUTINES, TEAM } = await import(process.env.DUSK_STAGE_TEAM ?? "./team.mjs") as typeof import("./team.mjs");
 const RESERVED = new Set([5199, 8799, 5299, 8899, 9335, 5320]);
 const work = mkdtempSync(join(tmpdir(), "dusk-store-"));
 const children = new Set<ChildProcess>();
@@ -73,7 +73,7 @@ async function api(base: string, method: string, path: string, body?: unknown) {
 }
 
 type Bot = { id: string; threadId: string; name: string; color: string };
-type Seeded = { bots: Map<string, Bot>; room: { id: string; threadId: string } | null };
+type Seeded = Map<string, Bot>;
 
 async function seed(base: string): Promise<Seeded> {
   const bots = new Map<string, Bot>();
@@ -84,14 +84,11 @@ async function seed(base: string): Promise<Seeded> {
     const { bot } = await api(base, "PATCH", `/api/bots/${encodeURIComponent(created.id)}`, { name: one.name, color: one.color, mascotBody: one.body, ...(one.pinned ? { pinned: true } : {}), ...("section" in one && one.section ? { section: one.section } : {}) });
     bots.set(one.name, bot);
   }
-  const memberIds = ROOM.members.map((name) => bots.get(name)!.id);
-  const made = await api(base, "POST", "/api/groups", { name: ROOM.name, memberIds }).catch((error) => { console.error(`room: ${error.message}`); return null; });
-  const group = made?.group ?? made;
   for (const routine of ROUTINES) {
     await api(base, "POST", "/api/routines", { name: routine.name, prompt: routine.prompt, botId: bots.get(routine.bot)!.id, schedule: routine.schedule, enabled: true })
       .catch((error) => console.error(`routine ${routine.name}: ${error.message}`));
   }
-  return { bots, room: group?.id ? { id: group.id, threadId: group.threadId } : null };
+  return bots;
 }
 
 /** the held live turns: each bot with `live` gets a real message the fake engine answers with a tool call it never ends */
@@ -99,7 +96,7 @@ async function startLiveTurns(base: string, seeded: Seeded) {
   for (const one of TEAM) {
     if (!("live" in one) || !one.live) continue;
     writeFileSync(join(work, "tools.json"), JSON.stringify([{ name: one.live.tool, input: one.live.input, ok: true, hold: "idle" }]));
-    await api(base, "POST", `/api/bots/${encodeURIComponent(seeded.bots.get(one.name)!.id)}/messages`, { text: one.live.text });
+    await api(base, "POST", `/api/bots/${encodeURIComponent(seeded.get(one.name)!.id)}/messages`, { text: one.live.text });
     await delay(2500);
   }
   writeFileSync(join(work, "tools.json"), "[]");
@@ -111,21 +108,17 @@ type Line = [string, string, number, Record<string, unknown>?];
 function scripted(seeded: Seeded) {
   const now = Date.now();
   const threads = new Map<string, { messages: Message[]; unread: boolean; tail?: Message }>();
-  const from = (name: string) => {
-    const bot = seeded.bots.get(name);
-    return bot ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {};
-  };
   /** a chat line is [who, text, minutesAgo] and may add message fields (attachments, a card) as a fourth entry */
-  const build = (threadId: string, chat: Line[], room: boolean) => {
+  const build = (threadId: string, chat: Line[]) => {
     const messages: Message[] = [];
     chat.forEach(([who, text, ago, extra], index) => {
-      messages.push({ id: `store-${threadId}-${index}`, at: now - ago * MINUTE, parentId: messages.at(-1)?.id ?? null, role: who === "me" ? "user" : "bot", kind: "text", text, ...(room && who !== "me" ? from(who) : {}), ...extra });
+      messages.push({ id: `store-${threadId}-${index}`, at: now - ago * MINUTE, parentId: messages.at(-1)?.id ?? null, role: who === "me" ? "user" : "bot", kind: "text", text, ...extra });
     });
     return messages;
   };
   for (const one of TEAM) {
-    const bot = seeded.bots.get(one.name)!;
-    const messages = build(bot.threadId, one.chat as Line[], false);
+    const bot = seeded.get(one.name)!;
+    const messages = build(bot.threadId, one.chat as Line[]);
     let tail: Message | undefined;
     if ("approval" in one && one.approval) {
       tail = { id: `store-${bot.threadId}-approval`, at: now - MINUTE, parentId: messages.at(-1)!.id, role: "bot", kind: "options", text: "",
@@ -133,7 +126,6 @@ function scripted(seeded: Seeded) {
     }
     threads.set(bot.threadId, { messages, unread: Boolean(one.unread), tail });
   }
-  if (seeded.room) threads.set(seeded.room.threadId, { messages: build(seeded.room.threadId, ROOM.chat as Line[], true), unread: false });
   return threads;
 }
 
@@ -211,7 +203,7 @@ function startProxy(target: string, threads: () => ReturnType<typeof scripted> |
             for (const key of Object.keys(data)) if (Array.isArray(data[key])) data[key] = [];
             if (typeof data.unread === "number") data.unread = 0;
           }
-          for (const owner of [...(data.bots ?? []), ...(data.groups ?? [])]) patchOwner(owner, map);
+          for (const owner of data.bots ?? []) patchOwner(owner, map);
           if (threadPage && Array.isArray(data.messages)) {
             const messages = rewrite(threadPage, data.messages, map);
             if (messages) { data.messages = messages; data.activeLeafId = messages.at(-1)?.id ?? null; data.hasMore = messages.length >= SERVER_PAGE; }
@@ -304,7 +296,7 @@ export async function startStage(serve: Serve = DEV_SERVER, replies: Record<stri
   };
   const home = async (scheme: Scheme) => {
     await open(scheme);
-    await page.until(`document.body.textContent.includes(${js(ROOM.name)})`, 30_000);
+    await page.until(`document.body.textContent.includes(${js(TEAM[0]!.name)})`, 30_000);
     // the store app asks once before anything reaches an AI; the screens show someone who said yes
     await delay(1200);
     if (await page.evaluate(`(() => { const b = [...document.querySelectorAll("button")].find((el) => el.textContent.trim().toLowerCase() === "allow"); b?.click(); return Boolean(b); })()`)) await delay(1500);

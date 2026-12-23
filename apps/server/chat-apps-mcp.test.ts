@@ -19,7 +19,6 @@ import { startFakeOAuth } from "./testing/fake-oauth-server.ts";
 
 const FAKE_APP = fileURLToPath(new URL("./testing/fake-stdio-app-server.ts", import.meta.url));
 const THREAD = "thread-scout";
-const ROOM = "thread-room";
 const BOARD_URI = "ui://fake-app/board.html";
 const board = (env: Record<string, string> = {}) => ({ command: process.execPath, args: ["--experimental-strip-types", "--no-warnings", FAKE_APP], env });
 
@@ -45,7 +44,6 @@ function setup(options: { servers?: Record<string, Record<string, unknown>>; sco
   const store: ChatAppsMcpStore = {
     bot: (id: string) => (id === bot.id ? bot : undefined),
     botByThread: (threadId: string) => (threadId === THREAD ? bot : undefined),
-    groupByThread: (threadId: string) => (threadId === ROOM ? { id: "room-1" } : undefined),
     messagesFor: rows,
     appendMessage: vi.fn((threadId: string, message: Omit<Message, "id" | "at">): Message => {
       const full = { ...message, id: `m${next++}`, at: 1 } as Message;
@@ -115,16 +113,15 @@ describe("recordMcpAppCall", () => {
 
   it("arrives through the internal card route's createAgentCard", async () => {
     const { apps, bot } = setup();
-    const result = await createAgentCard({ store: { groupByThread: () => undefined, messagesFor: () => [], appendMessage: () => { throw new Error("unused"); }, patchMessage: () => null },
+    const result = await createAgentCard({ store: { messagesFor: () => [], appendMessage: () => { throw new Error("unused"); }, patchMessage: () => null },
       bot: { id: bot.id, name: bot.name, color: "blue" }, threadId: THREAD, input: { ...REPORT, tool: "mcp_app" }, apps });
     expect(result).toEqual({ ok: true, messageId: "m1" });
-    expect(await createAgentCard({ store: { groupByThread: () => undefined, messagesFor: () => [], appendMessage: () => { throw new Error("unused"); }, patchMessage: () => null },
+    expect(await createAgentCard({ store: { messagesFor: () => [], appendMessage: () => { throw new Error("unused"); }, patchMessage: () => null },
       bot: { id: bot.id, name: bot.name, color: "blue" }, threadId: THREAD, input: { tool: "mcp_app" } })).toEqual({ ok: false, status: 400, error: "MCP apps are not available on this computer." });
   }, 30_000);
 
-  it("writes no row for a room, an unmounted server, one outside the bot's scope, or one whose apps are off (rule 17)", async () => {
+  it("writes no row for an unmounted server, one outside the bot's scope, or one whose apps are off (rule 17)", async () => {
     const base = setup();
-    expect(await base.record(REPORT, ROOM)).toMatchObject({ ok: false, status: 409 });
     expect(await base.record({ ...REPORT, server: "elsewhere" })).toMatchObject({ ok: false, status: 404 });
     expect(await base.record({ ...REPORT, definition: { ...REPORT.definition, _meta: {} } })).toMatchObject({ ok: false, status: 400 });
     expect(await base.record({ ...REPORT, result: { content: "x" } })).toMatchObject({ ok: false, status: 400 });
@@ -134,10 +131,7 @@ describe("recordMcpAppCall", () => {
     expect(await off.record()).toMatchObject({ ok: false, status: 409 });
     const disabled = setup({ servers: { board: { ...board(), enabled: false } } });
     expect(await disabled.record()).toMatchObject({ ok: false, status: 404 });
-    for (const { rows } of [base, scoped, off, disabled]) {
-      expect(rows(THREAD)).toEqual([]);
-      expect(rows(ROOM)).toEqual([]);
-    }
+    for (const { rows } of [base, scoped, off, disabled]) expect(rows(THREAD)).toEqual([]);
   });
 
   it("still writes the row, with its text and why, when the page cannot be read", async () => {

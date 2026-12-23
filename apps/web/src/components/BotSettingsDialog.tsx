@@ -34,7 +34,7 @@ function BotSettingsPanel({ bot, overlay = false, slideIn = true }: BotSettingsP
   const { state, dispatch } = useStore();
   const section = state.botSettingsSection;
   const derived = useBotSettingsDerived(bot);
-  const record = useOwnerRecord("bot", bot);
+  const record = useOwnerRecord(bot);
   const dialogRef = useRef<HTMLElement | null>(null);
   const collapsed = !state.botSettingsExpandAccordion;
   const linkedSection = !collapsed && !state.botSettingsExpandRemembered ? section : null;

@@ -41,8 +41,8 @@ The resource-lock unit tests cover:
 Waiting remains bounded by the computer wait ceiling
 (`DUSK_COMPUTER_WAIT_MAX_MS`, 30 minutes by default). At the ceiling, the runtime
 parks the root for later continuation. The migrated real-server index cases
-prove direct-thread and room waits, arrival-position transcript chips, Stop
-during a wait, park/resume and goal fairness on shared VPS resources. Their
+prove waits, arrival-position transcript chips, Stop
+during a wait, park/resume and fairness on shared VPS resources. Their
 container and engine transports are disposable stand-ins; resource claims,
 queueing, transcript events and continuation run in the real server.
 

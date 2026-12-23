@@ -6,23 +6,21 @@ import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
-import { type BotSettingsRow, type RoomSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
+import { type BotSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
 import { shortPath } from "@/lib/short-path";
-import { api, BotEditorStore, useStore, type Bot, type Group, type ModelSelection } from "@/state/store";
+import { api, BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
 import { useManagedSkills } from "./bot-settings/SkillsSection";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { usePlaceChoices } from "./bot-panel/ComputerTab";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
 import { useMemoryCount } from "./bot-panel/use-memory-library";
-import { PRESET_TURN_LIMITS, useConversationTurnLimit } from "./ConversationTurnLimit";
 import { DefaultBotSidebarRow } from "./DefaultBotControls";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { Card, NavRow, SheetInSettings, SwitchRow, useSubPage } from "./ListRows";
 import { effortLabel } from "./ModelPicker";
 import { effortLevelsFor } from "./model-picker-reasoning";
 import { ModelSelectRow } from "./native/ModelSelectRow";
-import { RoomAboutModal, RoomFolderModal, RoomInstructionsModal } from "./room-panel/RoomModals";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
 import { DialogPane } from "./ui/GrokDialog";
@@ -38,20 +36,8 @@ const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
   identity: () => t("settings.bots.hint.identity"),
 };
 
-const ROOM_HINTS: Record<RoomSettingsRow, () => string> = {
-  instructions: () => t("settings.bots.hint.roomInstructions"),
-  folder: () => t("settings.bots.hint.roomFolder"),
-  about: () => t("settings.bots.hint.roomAbout"),
-};
-
-/** What the Bots pane configures: new bots' defaults, one bot, or one group chat. */
-export type BotsScope = "defaults" | `bot:${string}` | `group:${string}`;
-
-const ROOM_TITLE: Record<RoomSettingsRow, () => string> = {
-  instructions: () => t("settings.bots.panel.roomPanelInstructions"),
-  folder: () => t("settings.bots.panel.roomFolderTitle"),
-  about: () => t("settings.bots.panel.roomPanelAbout"),
-};
+/** What the Bots pane configures: new bots' defaults, or one bot. */
+export type BotsScope = "defaults" | `bot:${string}`;
 
 // the pane's picker in its header and its body read one choice; a link from a panel sets it
 let chosenScope: BotsScope | null = null;
@@ -64,42 +50,35 @@ export function chooseBotsScope(scope: BotsScope | null): void {
 }
 
 export function scopeOf(target: SettingsBotTarget): BotsScope {
-  return `${target.kind}:${target.id}`;
+  return `bot:${target.id}`;
 }
 
 /** The page a target's row opens, as Settings' page stack holds it. */
 export function targetPage(target: SettingsBotTarget | null, bot?: Bot): { id: string; title: string } | null {
   if (!target?.row) return null;
-  if (target.kind === "group") return { id: `room:${target.row}`, title: ROOM_TITLE[target.row]() };
   return bot ? { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) } : null;
 }
 
 /** The scope shown: the one picked, else the bot open in the chat, else new bots' defaults. */
-export function useBotsScope(): { scope: BotsScope; bot?: Bot; group?: Group } {
+export function useBotsScope(): { scope: BotsScope; bot?: Bot } {
   const { state } = useStore();
   const picked = useSyncExternalStore(subscribe, () => chosenScope, () => chosenScope);
-  const groups = state.groups ?? [];
   const selected = state.bots.find((bot) => bot.id === state.selectedId && !bot.hidden);
-  const selectedGroup = groups.find((group) => group.id === state.selectedId && !group.dm);
-  const scope: BotsScope = picked ?? (selected ? `bot:${selected.id}` : selectedGroup ? `group:${selectedGroup.id}` : "defaults");
+  const scope: BotsScope = picked ?? (selected ? `bot:${selected.id}` : "defaults");
   const bot = scope.startsWith("bot:") ? state.bots.find((entry) => entry.id === scope.slice(4)) : undefined;
-  const group = scope.startsWith("group:") ? groups.find((entry) => entry.id === scope.slice(6)) : undefined;
-  return bot || group ? { scope, bot, group } : { scope: "defaults" };
+  return bot ? { scope, bot } : { scope: "defaults" };
 }
 
 /** The Bots pane: the picked bot's settings as Grok's rows, a row with more to it opening its page under the pane's header. */
 export function BotsPane() {
-  const { scope, bot, group } = useBotsScope();
+  const { scope, bot } = useBotsScope();
   const sub = useSubPage();
   const top = sub.stack?.[0]?.id;
-  const record = useOwnerRecord(bot ? "bot" : "group", bot ?? group);
-  const shown = bot ?? group;
-  if (!shown) return <BotDefaultsRows />;
-  if (record !== "here") return <OwnerRecordNotice record={record} of={shown} />;
-  const page = bot
-    ? top?.startsWith("bot:") ? <BotPage key={top} bot={bot} page={top.slice(4) as SheetPage} onDone={sub.back} /> : <BotRows key={scope} bot={bot} />
-    : group && (top?.startsWith("room:") ? <RoomPage key={top} group={group} page={top.slice(5) as RoomSettingsRow} onDone={sub.back} /> : <RoomRows key={scope} group={group} />);
-  return <OnBotDevice of={shown}><OfflineLine name={shown.name} /><OffWhileOffline>{page}</OffWhileOffline></OnBotDevice>;
+  const record = useOwnerRecord(bot);
+  if (!bot) return <BotDefaultsRows />;
+  if (record !== "here") return <OwnerRecordNotice record={record} of={bot} />;
+  const page = top?.startsWith("bot:") ? <BotPage key={top} bot={bot} page={top.slice(4) as SheetPage} onDone={sub.back} /> : <BotRows key={scope} bot={bot} />;
+  return <OnBotDevice of={bot}><OfflineLine name={bot.name} /><OffWhileOffline>{page}</OffWhileOffline></OnBotDevice>;
 }
 
 /** Defaults for new bots: on the Models pane, the only part of Bots that is not one bot's own. Just the model and how
@@ -245,57 +224,3 @@ function BotPage({ bot, page, onDone }: { bot: Bot; page: SheetPage; onDone: () 
   );
 }
 
-function RoomPage({ group, page, onDone }: { group: Group; page: RoomSettingsRow; onDone: () => void }) {
-  return (
-    <SheetInSettings.Provider value={1}>
-      <DialogPane.Provider value>
-        <div data-room-page={page} className="contents">
-          {page === "instructions" && <RoomInstructionsModal group={group} onClose={onDone} />}
-          {page === "folder" && <RoomFolderModal group={group} onClose={onDone} />}
-          {page === "about" && <RoomAboutModal group={group} onClose={onDone} />}
-        </div>
-      </DialogPane.Provider>
-    </SheetInSettings.Provider>
-  );
-}
-
-function turnLimitLabel(minutes: number): string {
-  if (minutes === 60) return t("settings.bots.panel.roomPanelHour");
-  if (minutes % 60 === 0) return t("settings.bots.panel.roomPanelHours", { hours: minutes / 60 });
-  return t("settings.bots.panel.roomPanelMinutes", { minutes });
-}
-
-/** A group chat's settings, the same rows: how long a turn may run, its instructions, folder and name. */
-function RoomRows({ group }: { group: Group }) {
-  const { open } = useSubPage();
-  const limit = useConversationTurnLimit(group);
-  const { capabilities } = useDesktopCapabilities();
-  const row = (page: RoomSettingsRow, value?: string) => (
-    <NavRow data-panel-page={page} title={ROOM_TITLE[page]()} hint={ROOM_HINTS[page]()} value={value} onClick={() => open(`room:${page}`, ROOM_TITLE[page]())} />
-  );
-  return (
-    <>
-      <SettingsGroup label={t("settings.bots.panel.roomPanelSectionChat")} block="room-chat">
-        <SettingsRows>
-          <SettingRow title={t("settings.bots.panel.roomPanelTurnLimit")}>
-            <SettingsSelect
-              data-settings-select="turn-limit"
-              aria-label={t("settings.bots.panel.roomPanelTurnLimit")}
-              value={limit.saved === null ? "default" : String(limit.saved)}
-              options={[
-                { value: "default", label: t("room.turnLimit.default", { minutes: limit.globalMinutes }) },
-                ...PRESET_TURN_LIMITS.map((minutes) => ({ value: String(minutes), label: turnLimitLabel(minutes) })),
-              ]}
-              onChange={(event) => limit.save(event.target.value === "default" ? null : Number(event.target.value))}
-            />
-          </SettingRow>
-        </SettingsRows>
-      </SettingsGroup>
-      <Card label={t("settings.bots.panel.roomPanelSectionRoom")} data-settings-block="room-knows">
-        {row("instructions", group.bulletin.trim() ? undefined : t("settings.bots.panel.botPanelNone"))}
-        {row("folder", group.cwd ? shortPath(group.cwd, capabilities.host?.homeDir) : t("settings.bots.panel.botPanelNone"))}
-        {row("about", group.name)}
-      </Card>
-    </>
-  );
-}

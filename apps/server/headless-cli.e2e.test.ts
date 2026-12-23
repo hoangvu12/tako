@@ -92,31 +92,22 @@ bots:
     title: Rushed founder on a phone-sized screen
     cwd: ${join(dir, "work", "marcus")}
     soul: You are Marcus, who gives a site 30 seconds.
-rooms:
-  - name: Debrief
-    team: Launch Room
-    members: [Room Lead, Priya, Marcus]
-    brief: Talk over what each visitor saw.
 `);
 
     const applied = await cli(["team", "apply", teamFile]);
     expect(applied.code, applied.stderr).toBe(0);
     expect(applied.stdout).toContain('bot "Room Lead": create (Chief of Launch Room');
-    expect(applied.stdout).toContain('room "Debrief": create (3 members, team Launch Room)');
-    expect(applied.stdout).toContain("Applied: 5 created, 0 changed, 0 deleted.");
+    expect(applied.stdout).toContain("Applied: 4 created, 0 changed, 0 deleted.");
     const again = await cli(["team", "apply", teamFile, "--json"]);
     expect(again.code, again.stderr).toBe(0);
     expect(json(again)).toMatchObject({ created: 0, changed: 0, deleted: 0, writes: 0, plan: [] });
     expect((await cli(["team", "apply", teamFile, "--check"])).code).toBe(0);
 
     const bots = await botsNow();
-    const byName = (name: string, section = "Launch Room") => bots.find((bot) => bot.name === name && bot.section === section);
+    const byName = (name: string) => bots.find((bot) => bot.name === name && bot.section === "Launch Room");
     [lead, priya, marcus] = ["Room Lead", "Priya", "Marcus"].map((name) => byName(name));
     expect(lead).toMatchObject({ section: "Launch Room", chiefOfStaff: true, modelSelection: { instanceId: "claude", model } });
     expect([priya, marcus].every((bot) => bot.section === "Launch Room")).toBe(true);
-    const room = json(await cli(["channels", "--json"])).channels.find((channel: any) => channel.name === "Debrief");
-    expect(room).toMatchObject({ section: "Launch Room", bulletin: "Talk over what each visitor saw." });
-    expect(new Set(room.memberIds)).toEqual(new Set(["Room Lead", "Priya", "Marcus"].map((name) => byName(name, "Team Bots").id)));
 
     const priyaRead = join(dir, "priya-read");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
@@ -180,7 +171,7 @@ rooms:
     mkdirSync(join(dir, "exported"), { recursive: true });
     const exported = await cli(["team", "export", "--team", "Launch Room", "--out", exportedFile, "--json"]);
     expect(exported.code, exported.stderr).toBe(0);
-    expect(json(exported)).toMatchObject({ ok: true, teams: 1, bots: 3, rooms: 1, skills: 1 });
+    expect(json(exported)).toMatchObject({ ok: true, teams: 1, bots: 3, skills: 1 });
     expect(readFileSync(exportedFile, "utf8")).toContain("name: Room Lead");
     const check = await cli(["team", "apply", exportedFile, "--check"]);
     expect(check.code, `${check.stdout}\n${check.stderr}`).toBe(0);
@@ -189,8 +180,7 @@ rooms:
     expect((await cli(["new-bot", "Old visitor", "--team", "Launch Room", "--json"])).code).toBe(0);
     const next = join(dir, "launch-room-v2.yaml");
     writeFileSync(next, readFileSync(teamFile, "utf8")
-      .replace("  - name: Marcus\n", "  - name: Marcus Lee\n    was: Marcus\n")
-      .replace("members: [Room Lead, Priya, Marcus]", "members: [Room Lead, Priya, Marcus Lee]"));
+      .replace("  - name: Marcus\n", "  - name: Marcus Lee\n    was: Marcus\n"));
     const plan = await cli(["team", "apply", next, "--dry-run"]);
     expect(plan.code).toBe(0);
     expect(plan.stdout).toContain('bot "Marcus Lee": update renamed from "Marcus"');

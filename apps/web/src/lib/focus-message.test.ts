@@ -7,7 +7,7 @@ vi.mock("@/state/store", () => ({
   api: (...args: unknown[]) => fixture.api(...args),
   MESSAGE_PAGE_SIZE: 200,
   useStore: () => ({
-    state: { focusMessage: { threadId: "thread", messageId: "message", matchText: fixture.text, nonce: 1, consumed: false }, bots: fixture.bots, groups: [], transcriptGeneration: { thread: 2 } },
+    state: { focusMessage: { threadId: "thread", messageId: "message", matchText: fixture.text, nonce: 1, consumed: false }, bots: fixture.bots, transcriptGeneration: { thread: 2 } },
     dispatch: fixture.dispatch,
   }),
 }));

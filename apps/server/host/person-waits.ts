@@ -7,10 +7,10 @@ import type { Notification } from "../../../packages/shared/notification.ts";
 import { NEEDS_YOU_WINDOW_MS } from "../../../packages/shared/today.ts";
 import { buildNotification } from "../notify.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
-import type { BotRecord, Message, Store } from "../store.ts";
+import type { Message, Store } from "../store.ts";
 
 export interface PersonWaitsDeps {
-  store: Pick<Store, "activePath" | "bot" | "botByThread" | "groups" | "groupByThread" | "groupTaskByThread" | "patchGroupTask" | "setTaskActivity" | "taskByThread" | "onChange">;
+  store: Pick<Store, "activePath" | "botByThread" | "setTaskActivity" | "taskByThread" | "onChange">;
   notify(notification: Notification | null): void;
   /** The conversations that may hold an open card asked since then. */
   threadsWithCards(since: number): readonly string[];
@@ -28,8 +28,6 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
   const resting = new Map<string, PersonWait>();
   const withCards = new Set<string>();
 
-  const askerOf = (threadId: string, wait: Pick<PersonWait, "botId">): BotRecord | null => (wait.botId ? store.bot(wait.botId) : null) ?? store.botByThread(threadId);
-
   /** What this conversation rests on: a card older than the Needs you window has been left, and no longer asks. */
   const restsOn = (threadId: string): PersonWait | undefined => {
     const wait = restingOnPerson(store.activePath(threadId));
@@ -37,12 +35,6 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
   };
 
   function show(threadId: string, wait: PersonWait | undefined): void {
-    const group = store.groupByThread(threadId);
-    if (group) {
-      const task = store.groupTaskByThread(group.id, threadId);
-      if (task && Boolean(task.activity) !== Boolean(wait)) store.patchGroupTask(group.id, threadId, { activity: wait ? "waiting-on-you" : null });
-      return;
-    }
     const bot = store.botByThread(threadId);
     const task = bot ? store.taskByThread(bot.id, threadId) : null;
     if (!bot || !task || task.busy) return;
@@ -70,10 +62,9 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
   }
 
   function cardNotification(threadId: string, wait: PersonWait, detail: string, check = false): Notification | null {
-    const bot = askerOf(threadId, wait);
+    const bot = store.botByThread(threadId);
     if (!bot) return null;
-    const group = store.groupByThread(threadId);
-    const extra = { avatarUrl: bot.avatarUrl, ...(group ? { group: { id: group.id, name: group.name } } : {}) };
+    const extra = { avatarUrl: bot.avatarUrl };
     const target = { ...bot, threadId };
     switch (wait.kind) {
       case "password": return buildNotification("secret", target, threadId, detail, { ...extra, label: wait.label });
@@ -107,7 +98,6 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
   return {
     /** Nothing is running after a restart: what rested on the person still does. */
     boot(): void {
-      for (const group of store.groups) for (const task of group.tasks ?? []) if (task.activity) store.patchGroupTask(group.id, task.threadId, { activity: null });
       for (const threadId of deps.threadsWithCards(now() - NEEDS_YOU_WINDOW_MS)) {
         withCards.add(threadId);
         refresh(threadId);
@@ -117,7 +107,7 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
      * and approvals a running turn waits on. */
     waiting(): Array<PersonWait & { threadId: string; botId: string }> {
       return [...resting].flatMap(([threadId, wait]) => {
-        const bot = askerOf(threadId, wait);
+        const bot = store.botByThread(threadId);
         return bot ? [{ ...wait, threadId, botId: bot.id }] : [];
       }).sort((a, b) => b.at - a.at);
     },

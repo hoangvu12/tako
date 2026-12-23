@@ -50,12 +50,11 @@ export interface WidgetAction {
 export const THREAD_ID = /^[\w-]{1,128}$/;
 
 /** `open_thread` is handled on the device. The ids are written by a bot: untrusted, and only their shape is checked here. */
-export function threadActionTarget(action: WidgetAction): { botId?: string; groupId?: string; threadId: string } | undefined {
+export function threadActionTarget(action: WidgetAction): { botId: string; threadId: string } | undefined {
   if (action.type !== "open_thread" || !isRecord(action.payload)) return undefined;
-  const { botId, groupId, threadId } = action.payload;
+  const { botId, threadId } = action.payload;
   if (typeof threadId !== "string" || !THREAD_ID.test(threadId)) return undefined;
-  if (typeof botId === "string" && THREAD_ID.test(botId) && groupId === undefined) return { botId, threadId };
-  if (typeof groupId === "string" && THREAD_ID.test(groupId) && botId === undefined) return { groupId, threadId };
+  if (typeof botId === "string" && THREAD_ID.test(botId)) return { botId, threadId };
   return undefined;
 }
 
@@ -311,7 +310,7 @@ const action: Reader = (raw, path) => {
     return fail(`${path}.payload.url`, "open_url needs an http or https url");
   }
   if (out.type === "open_thread" && !threadActionTarget(out)) {
-    return fail(`${path}.payload`, "open_thread needs {botId, threadId} or {groupId, threadId}");
+    return fail(`${path}.payload`, "open_thread needs {botId, threadId}");
   }
   return out;
 };

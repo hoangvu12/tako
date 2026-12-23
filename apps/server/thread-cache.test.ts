@@ -69,19 +69,14 @@ describe("Store message cache", () => {
     const store = new Store(selection);
     const bot = store.createBot({ name: "Busy" });
     const other = store.createTask(bot.id, "Other", false)!;
-    const room = store.createGroup("Room", [bot.id]);
     store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "long job" });
-    store.appendMessage(room.threadId, { role: "user", kind: "text", text: "room job" });
     store.setTaskActivity(bot.id, bot.threadId, "working");
-    store.patchGroup(room.id, { busyBotId: bot.id });
     const direct = store.messagesFor(bot.threadId);
-    const roomLines = store.messagesFor(room.threadId);
 
     later(THREAD_IDLE_MS * 3);
     store.messagesFor(other.threadId);
 
     expect(store.messagesFor(bot.threadId)).toBe(direct);
-    expect(store.messagesFor(room.threadId)).toBe(roomLines);
   });
 
   it("writes that land after a reload are kept", () => {

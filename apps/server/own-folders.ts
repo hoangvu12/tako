@@ -77,19 +77,17 @@ export function settleChatFolder(input: { stored: string | null | undefined; bot
   return settled.changed ? settled : undefined;
 }
 
-type FolderHolder = { cwd?: string | null; pinnedCwd?: string | null };
+type FolderHolder = { cwd?: string | null };
 
 /** Rebases every stored own-folder path onto this data dir; true when a record changed. */
 export function rebaseStoredFolders(records: ReadonlyArray<FolderHolder & { tasks?: FolderHolder[] }>, dataDir: string, isBot: IsBot): boolean {
   let changed = false;
   const fix = (holder: FolderHolder & { resumeCursors?: Record<string, unknown> }) => {
-    for (const key of ["cwd", "pinnedCwd"] as const) {
-      const own = rebaseOwnFolder(holder[key], dataDir, isBot);
-      if (!own || own === holder[key]) continue;
-      holder[key] = own;
-      if (holder.resumeCursors) holder.resumeCursors = {};
-      changed = true;
-    }
+    const own = rebaseOwnFolder(holder.cwd, dataDir, isBot);
+    if (!own || own === holder.cwd) return;
+    holder.cwd = own;
+    if (holder.resumeCursors) holder.resumeCursors = {};
+    changed = true;
   };
   for (const record of records) { fix(record); for (const task of record.tasks ?? []) fix(task); }
   return changed;

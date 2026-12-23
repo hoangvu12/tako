@@ -7,7 +7,7 @@ import type { Message, Store } from "./store.ts";
 
 export const BOT_REACT_PATH = "/api/internal/react";
 
-type BotReactionStore = Pick<Store, "bot" | "botByThread" | "groupByThread" | "messagesFor" | "setReaction">;
+type BotReactionStore = Pick<Store, "bot" | "botByThread" | "messagesFor" | "setReaction">;
 type Outcome = { ok: true; text: string } | { ok: false; error: string };
 
 const personsLine = (message: Message) =>
@@ -21,8 +21,8 @@ export function reactAsBot(store: BotReactionStore, input: { botId: string; thre
   if (!emoji || !(BOT_REACTIONS as readonly string[]).includes(emoji)) return { ok: false, error: `emoji must be one of ${BOT_REACTIONS.join(" ")}` };
   if (input.messageId !== undefined && (typeof input.messageId !== "string" || !input.messageId)) return { ok: false, error: "message_id must be a message id from this chat." };
   const bot = store.bot(input.botId);
-  if (!bot || store.groupByThread(input.threadId) || store.botByThread(input.threadId)?.id !== bot.id) {
-    return { ok: false, error: "You can react only in your own chat with the person, not in a room." };
+  if (!bot || store.botByThread(input.threadId)?.id !== bot.id) {
+    return { ok: false, error: "You can react only in your own chat with the person." };
   }
   const lines = store.messagesFor(input.threadId);
   const target = input.messageId === undefined ? lines.findLast(personsLine) : lines.find((line) => line.id === input.messageId);

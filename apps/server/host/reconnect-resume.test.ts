@@ -12,7 +12,7 @@ function harness(needing: NeedsReconnect[] = [{ server: "notion", label: "Notion
   let held = false;
   let clock = 1_000;
   const resume = createReconnectResume({
-    botOf: (threadId) => (threadId.startsWith("room") ? null : "bot-1"),
+    botOf: (threadId) => (threadId.startsWith("shared") ? null : "bot-1"),
     needing: () => needing,
     held: () => held,
     carryOn: async (botId, threadId, note) => { carried.push({ botId, threadId, note }); },
@@ -69,10 +69,10 @@ describe("reconnect resume", () => {
     expect(h.resume.waiting()).toEqual([]);
   });
 
-  it("does nothing in a room, after a cancel, once the person wrote again, or a day later", () => {
-    const room = harness();
-    room.turn({ output: REFUSAL, text: "Notion needs reconnecting.", threadId: "room-1" });
-    expect(room.resume.waiting()).toEqual([]);
+  it("does nothing in a chat of no bot's, after a cancel, once the person wrote again, or a day later", () => {
+    const shared = harness();
+    shared.turn({ output: REFUSAL, text: "Notion needs reconnecting.", threadId: "shared-1" });
+    expect(shared.resume.waiting()).toEqual([]);
     const cancelled = harness();
     cancelled.turn({ output: REFUSAL, text: "", stopReason: "cancelled" });
     expect(cancelled.resume.waiting()).toEqual([]);

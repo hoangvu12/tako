@@ -40,7 +40,7 @@ describe("the waits route", () => {
     expect(all.status).toBe(200);
     expect(all.payload.text).toContain("w1 · wait w1");
     expect(all.payload.text).toContain("w2 · wait w2");
-    expect(await call("GET", "/api/internal/waits/all", undefined, { sourceRefusal: () => WAIT_MESSAGES.room })).toMatchObject({ status: 403 });
+    expect(await call("GET", "/api/internal/waits/all", undefined, { sourceRefusal: () => WAIT_MESSAGES.notYours })).toMatchObject({ status: 403 });
   });
   it("makes a wait for the capability's bot and chat, never ids from the body", async () => {
     waits.create.mockClear();
@@ -189,11 +189,10 @@ describe("the waits route", () => {
     expect(await call("POST", "/api/internal/waits", { ...FILE_WAIT, label: "a\nb" })).toMatchObject({ status: 400, payload: { error: "label must be a single line of plain text." } });
   });
   it("lets only a person's own one-to-one turn make a wait", () => {
-    const person = { owned: true, room: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, guest: false };
+    const person = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, guest: false };
     expect(waitSourceRefusal(person)).toBeNull();
     expect(waitSourceRefusal({ ...person, personStarted: false, guest: true })).toBeNull();
     expect(waitSourceRefusal({ ...person, owned: false })).toBe(WAIT_MESSAGES.notYours);
-    expect(waitSourceRefusal({ ...person, room: true })).toBe(WAIT_MESSAGES.room);
     for (const other of [{ depth: 1 }, { handedOff: true }, { routineRun: true }, { outsideDriven: true }, { personStarted: false }]) {
       expect(waitSourceRefusal({ ...person, ...other }), JSON.stringify(other)).toBe(WAIT_MESSAGES.notPerson);
     }

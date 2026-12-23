@@ -84,7 +84,7 @@ only).
   them together (**Bring them together**); a typo is still no such bot;
 - a server shared with others is never told and refuses to be;
 - the person @mentioning that bot in a chat tells the answering bot where it
-  lives, and in a room one plain line says so to the person.
+  lives.
 
 The unit tests add two places of theirs that are no
 computer (by hand, with a backup), a bot here of the same name winning, waits

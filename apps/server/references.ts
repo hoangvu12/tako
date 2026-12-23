@@ -29,7 +29,7 @@ const refsSchema = z.array(refSchema).min(1).max(MESSAGE_REFS_MAX);
 export interface ReferenceSources {
   /** The conversation the message is sent in. */
   threadId: string;
-  /** Bots whose documents this conversation may point at: a chat's own bot, or a room's members. */
+  /** Bots whose documents this conversation may point at. */
   documentOwners: readonly string[];
   /** Whether the sender may read that conversation. */
   readsThread(threadId: string): boolean;
@@ -262,7 +262,7 @@ export async function listReferenceFiles(roots: readonly string[], query: string
 
 /** What @ may reach on this server: `sources` for one send, `fileRoots` for the picker's file list. */
 export function createReferences(deps: {
-  store: Pick<Store, "botByThread" | "taskByThread" | "groupByThread" | "groupTaskByThread" | "activePath">;
+  store: Pick<Store, "botByThread" | "taskByThread" | "activePath">;
   documentsDir: string;
   /** The folders a bot's message in that conversation may link files from. */
   messageFileRoots(botId: string, threadId: string): string[];
@@ -280,9 +280,7 @@ export function createReferences(deps: {
     threadId, documentOwners, readsThread,
     threadTitle: (id) => {
       const bot = store.botByThread(id);
-      if (bot) return store.taskByThread(bot.id, id)?.title || bot.name;
-      const group = store.groupByThread(id);
-      return group ? store.groupTaskByThread(group.id, id)?.title || group.name : null;
+      return bot ? store.taskByThread(bot.id, id)?.title || bot.name : null;
     },
     threadMessages: (id) => store.activePath(id),
     threadBotName: (id) => store.botByThread(id)?.name ?? null,

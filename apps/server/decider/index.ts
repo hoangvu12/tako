@@ -92,7 +92,6 @@ export function describeDecider(cfg: AppConfig) {
     ...(account?.keySource ? { keySource: account.keySource } : {}),
     ...(provider === "openrouter" && deciderSharedKeyUsable(cfg) ? { sharedKey: true as const } : {}),
     enabled: deciderEnabled(cfg),
-    jobs: { roomRouting: deciderJobOn(cfg, "roomRouting") },
   };
 }
 
@@ -105,7 +104,7 @@ export interface DeciderKeyFallback {
 const KEY_FIELDS = ["key", "workersAiToken", "openrouterKey", "gatewayKey"] as const;
 
 /** Jobs merge per job, because saveConfig replaces a section's nested objects whole. Saving any key switches the helper
- * models and their jobs on; clearing the last key with nothing to fall back on switches them off. */
+ * models on; clearing the last key with nothing to fall back on switches them off. */
 export function deciderSavePatch(
   patch: Partial<DeciderConfig>,
   current: DeciderConfig | undefined,
@@ -123,10 +122,10 @@ export function deciderSavePatch(
   if (next.workersAiToken && !after("workersAiAccountId")) return { ok: false, error: "Add your Cloudflare account ID with the token." };
   if (saving) {
     next.enabled = patch.enabled ?? true;
-    next.jobs = { ...current?.jobs, roomRouting: true, ...patch.jobs };
   } else if (clearing) {
     if (!ownAfter && !fallbackHere) next.enabled = false;
-  } else if (patch.jobs) {
+  }
+  if (patch.jobs) {
     next.jobs = { ...current?.jobs, ...patch.jobs };
   }
   if (next.enabled === true && !saving && !ownAfter && !fallbackHere) {

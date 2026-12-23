@@ -26,22 +26,20 @@ function tailMarks(database: DatabaseSync, threadIds: readonly string[]): Map<st
   return new Map(rows.map(({ threadId, ...mark }) => [threadId, mark]));
 }
 
-/** How the store answers for a conversation: which conversation holds its messages, whether it is loaded, and its tail page. */
+/** How the store answers for a conversation: whether it is loaded, and its tail page. */
 export interface PreviewSource {
-  roomOf(threadId: string): string;
-  loaded(room: string): boolean;
-  tail(room: string, limit: number): ThreadPage;
+  loaded(threadId: string): boolean;
+  tail(threadId: string, limit: number): ThreadPage;
 }
 
 /** For each conversation, what the sidebar shows of it (`messages`) and its one-row page's `hasMore` and leaf. Stored
  * conversations that are not loaded share one query; the rest take the tail page's path, which also imports a legacy file. */
 export function threadPreviewPages(database: DatabaseSync, threadIds: readonly string[], limit: number, source: PreviewSource): Map<string, ThreadPage> {
   const pageLimit = Math.min(limit, 1);
-  const rooms = new Map(threadIds.map((threadId) => [threadId, source.roomOf(threadId)]));
-  const known = pageLimit === 1 ? tailMarks(database, [...new Set(rooms.values())].filter((room) => !source.loaded(room))) : new Map<string, TailMark>();
-  return new Map([...rooms].map(([threadId, room]) => {
-    const mark = known.get(room);
-    const page = mark && mark.rows > 0 ? { hasMore: mark.rows > 1, activeLeafId: mark.leafId || mark.lastId } : source.tail(room, pageLimit);
-    return [threadId, { messages: threadPreviewRows(database, room, limit), hasMore: page.hasMore, activeLeafId: page.activeLeafId }];
+  const known = pageLimit === 1 ? tailMarks(database, [...new Set(threadIds)].filter((threadId) => !source.loaded(threadId))) : new Map<string, TailMark>();
+  return new Map(threadIds.map((threadId) => {
+    const mark = known.get(threadId);
+    const page = mark && mark.rows > 0 ? { hasMore: mark.rows > 1, activeLeafId: mark.leafId || mark.lastId } : source.tail(threadId, pageLimit);
+    return [threadId, { messages: threadPreviewRows(database, threadId, limit), hasMore: page.hasMore, activeLeafId: page.activeLeafId }];
   }));
 }

@@ -1,7 +1,7 @@
 import { BellOff, Copy, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "../icons";
 import { t } from "@/lib/i18n";
 import { copyMessage } from "@/lib/message-copy";
-import type { ConfigStatus, Group, Message, useStore } from "@/state/store";
+import type { ConfigStatus } from "@/state/store";
 import { ACTION_ICON, type MessageMenuItem } from "@/components/MessageActions";
 import { useSpeakAction } from "@/components/SpeakButton";
 import { useAskOnBotDevice } from "./AskConfirm";
@@ -11,16 +11,6 @@ export type PinAction = { pinned: boolean; onToggle: () => void; hint?: string }
 /** A message keeps its Copy in its "…" menu, after the reaction and Reply buttons. */
 export function copyItem(text: string): MessageMenuItem[] {
   return text.trim() ? [{ key: "copy", icon: <Copy {...ACTION_ICON} />, label: t("chat.copyMessage"), onSelect: () => { void copyMessage(text); } }] : [];
-}
-
-export function roomPin(group: Group, message: Message, dispatch: ReturnType<typeof useStore>["dispatch"]): PinAction | undefined {
-  if (window.duskDesktop?.remoteClient?.active || group.deviceOffline) return undefined;
-  const pinned = group.pinnedMessageId === message.id;
-  return {
-    pinned,
-    hint: t("room.pinHintChat"),
-    onToggle: () => dispatch({ type: "patchGroup", groupId: group.id, patch: { pinnedMessageId: pinned ? "" : message.id } }),
-  };
 }
 
 function pinItem(pin: PinAction | undefined): MessageMenuItem[] {

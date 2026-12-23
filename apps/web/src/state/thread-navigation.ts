@@ -11,20 +11,11 @@ interface NotificationThreadOwner {
 
 type RowThread = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: unknown; background?: unknown; archivedAt?: unknown; updatedAt?: number; createdAt?: number };
 
-interface NotificationRoutingState {
-  bots: NotificationThreadOwner[];
-  groups: NotificationThreadOwner[];
-}
-
 export function visibleNotificationThread(
-  state: NotificationRoutingState & Pick<AppState, "activeView" | "selectedId">,
+  state: { bots: NotificationThreadOwner[] } & Pick<AppState, "activeView" | "selectedId">,
 ): string | null {
   if (state.activeView !== "chat") return null;
-  return (
-    state.bots.find((candidate) => candidate.id === state.selectedId)?.threadId ??
-    state.groups.find((candidate) => candidate.id === state.selectedId)?.threadId ??
-    null
-  );
+  return state.bots.find((candidate) => candidate.id === state.selectedId)?.threadId ?? null;
 }
 
 export function botOpensTo(bot: Pick<NotificationThreadOwner, "threadId" | "mainThreadId" | "tasks">, threadsShown = false): string {
@@ -92,24 +83,16 @@ export function openBotThread(
   dispatch({ type: "switchTask", botId: bot.id, threadId });
 }
 
-/** A hand-off's chip for work in a room: the thread it names while the room still has it, else the room. */
-export function openRoomThread(dispatch: (action: Action) => void, comm: { groupId: string; threadId?: string }, groups: readonly NotificationThreadOwner[]) {
-  dispatch({ type: "select", id: comm.groupId });
-  const room = groups.find((candidate) => candidate.id === comm.groupId);
-  if (comm.threadId && room?.tasks?.some((task) => task.threadId === comm.threadId)) dispatch({ type: "switchGroupTask", groupId: comm.groupId, threadId: comm.threadId });
-}
-
 export interface ThreadTarget {
   botId: string;
   threadId: string;
 }
 
-interface ThreadOpeningState extends NotificationRoutingState {
+interface ThreadOpeningState {
   bots: Array<NotificationThreadOwner & { name: string }>;
 }
 
-/** The one way a click on a bot's message reaches its thread, wherever the thread is and whoever started it: a room's, or
- * any bot's own. A thread that is gone says so on its bot, never silently on some other chat. */
+/** The one way a click on a bot's message reaches its thread, wherever the thread is and whoever started it. A thread that is gone says so on its bot, never silently on some other chat. */
 export function openThread(
   dispatch: (action: Action) => void,
   target: ThreadTarget,
@@ -118,16 +101,12 @@ export function openThread(
 ): boolean {
   const owns = (owner: NotificationThreadOwner) =>
     owner.threadId === target.threadId || (owner.tasks ?? []).some((task) => task.threadId === target.threadId);
-  // A room notification carries the asker bot with the room's thread id; switching the bot to it would 404.
-  const group = state.groups.find(owns), owner = group ? undefined : state.bots.find(owns);
+  const owner = state.bots.find(owns);
   const named = state.bots.find((candidate) => candidate.id === target.botId);
-  if (group) {
-    dispatch({ type: "select", id: group.id });
-    if (group.threadId !== target.threadId) dispatch({ type: "switchGroupTask", groupId: group.id, threadId: target.threadId });
-  } else if (owner) openBotThread(dispatch, owner, target.threadId, threadsShown);
+  if (owner) openBotThread(dispatch, owner, target.threadId, threadsShown);
   else if (named) openBot(dispatch, named, threadsShown);
   dispatch({ type: "revealThread", threadId: target.threadId });
-  if (group || owner) return true;
+  if (owner) return true;
   dispatch({ type: "notice", notice: { kind: "thread-gone", botName: named?.name ?? null } });
   return false;
 }

@@ -39,7 +39,7 @@ export function BatteryCard({ version }: { version: number }) {
           <span className={cn("flex min-w-0 items-center gap-2.5 text-ink", nested && "ps-7")}>
             {bot ? <BotAvatar bot={bot} state="idle" size={20} animated={false} /> : row.kind === "routine" ? <Repeat size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" /> : null}
             <span className="min-w-0">
-              <span className="flex items-baseline gap-1.5"><span className="truncate">{row.name}</span>{bot?.teamBot && <span className="shrink-0 text-ink-secondary">{t("sidebar.bot.team")}</span>}</span>
+              <span className="flex items-baseline gap-1.5"><span className="truncate">{row.name}</span></span>
               {row.capUsd !== undefined && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{t("usage.cap.amount", { amount: formatCost(row.capUsd) })}</span>}
             </span>
           </span>

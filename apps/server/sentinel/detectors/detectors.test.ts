@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { HARNESS_NOTICE } from "../normalize.ts";
 import type { DetectorConfig, SentinelRecord } from "../types.ts";
 import { cost } from "./cost.ts";
 import { DETECTORS } from "./index.ts";
 import { queueWait } from "./queue-wait.ts";
 import { retryLoop } from "./retry-loop.ts";
 import { toolError } from "./tool-error.ts";
-import { heldMemberLine } from "../../room-holds.ts";
 import { turnStop } from "./turn-stop.ts";
 
 const config: DetectorConfig = { queueWaitMs: 300_000, costUsd: 5, retryLoopMin: 3, now: 10_000_000 };
@@ -47,11 +45,7 @@ describe("sentinel detectors", () => {
     expect(observations[0]).toMatchObject({ origin: "shell", severity: "low", title: "timed out" });
   });
 
-  it("tool_error never reports a member the person held on purpose", () => {
-    expect(toolError.detect([tool("m1", heldMemberLine("Reviewer"), "")], config)).toEqual([]);
-  });
-
-  it("turn_stop reports failed and budget-stopped turns, a stopped room turn as a timeout, and never the person's own stop", () => {
+  it("turn_stop reports failed and budget-stopped turns, and never the person's own stop", () => {
     const observations = turnStop.detect([
       turn("e1", { ok: false, stopReason: "exit_before_result" }),
       turn("e2", { ok: false, stopReason: "interrupted" }),
@@ -60,24 +54,13 @@ describe("sentinel detectors", () => {
       turn("e5", { ok: true, stopReason: "max_turns" }),
       turn("e6"),
       turn("e7", { ok: false, stopReason: "timeout" }),
-      tool("m1", HARNESS_NOTICE, "<bot>'s room turn exceeded 20 minutes and was stopped"),
     ], config);
     expect(observations.map((o) => [o.kind, o.origin, o.severity, o.occurrence])).toEqual([
       ["turn_stop", "harness", "high", "turn:e1"],
       ["turn_stop", "external", "medium", "turn:e4"],
       ["turn_stop", "harness", "medium", "turn:e5"],
       ["turn_timeout", "harness", "high", "turn:e7"],
-      ["turn_timeout", "harness", "medium", "tool:m1"],
     ]);
-    // the stopped room turn is not also a tool error
-    expect(toolError.detect([tool("m1", HARNESS_NOTICE, "<bot>'s room turn exceeded 20 minutes and was stopped")], config)).toEqual([]);
-    // different limits are one timeout
-    const [x] = turnStop.detect([tool("m2", HARNESS_NOTICE, "<bot>'s room turn exceeded 5 minutes and was stopped")], config);
-    expect(x!.signature).toBe(observations[4]!.signature);
-    // a turn stopped for making no progress is a timeout too
-    const [idle] = turnStop.detect([tool("m3", HARNESS_NOTICE, "<bot>'s room turn made no progress for 5 minutes and was stopped")], config);
-    expect(idle!.kind).toBe("turn_timeout");
-    expect(toolError.detect([tool("m3", HARNESS_NOTICE, "<bot>'s room turn made no progress for 5 minutes and was stopped")], config)).toEqual([]);
   });
 
   it("queue_wait flags waits over the threshold, finished or still waiting, one issue per bot", () => {

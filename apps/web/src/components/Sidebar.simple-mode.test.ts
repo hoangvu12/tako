@@ -1,7 +1,7 @@
 import { Children, createElement, isValidElement, type KeyboardEvent, type MemoExoticComponent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { initialState, type AppState, type Bot, type Group } from "@/state/store";
+import { initialState, type AppState, type Bot } from "@/state/store";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 
 const fixture = vi.hoisted(() => ({ advanced: false, admin: true as boolean | null, state: {} as Partial<AppState>, dispatch: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   return { ...original, useStore: () => ({ state: { ...original.initialState, ...fixture.state }, dispatch: fixture.dispatch }) };
 });
 
-import { BotContextMenu, BotListItem, botRowProps, GroupListItem, PinnedBotCircle, type BotRowProps } from "./Sidebar";
+import { BotContextMenu, BotListItem, botRowProps, PinnedBotCircle, type BotRowProps } from "./Sidebar";
 import { sidebarBotActivityTasks } from "./SidebarBotActivity";
 import { noteTurnEvent, resetTurnLive } from "@/state/turn-status";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
@@ -62,20 +62,13 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("bot-first sidebar", () => {
-  it.each([false])("uses the selected mode for bot and room tool previews (Advanced: %s)", (advanced) => {
-    fixture.advanced = advanced;
+  it("previews a tool step in plain words in Simple", () => {
+    fixture.advanced = false;
     const messages: Bot["messages"] = [{ id: "step", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__dusk__computer_batch", ok: true } }];
     const candidate = { ...bot, messages, tasks: [], projects: [] };
-    const group: Group = { id: "room", threadId: "room-thread", name: "Team", memberIds: [bot.id], messages, defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
-    const expected = advanced ? "mcp__dusk__computer_batch" : "Use the screen";
-    const other = advanced ? "Use the screen" : "mcp__dusk__computer_batch";
-    for (const markup of [
-      renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate))),
-      renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() })),
-    ]) {
-      expect(markup).toContain(expected);
-      expect(markup).not.toContain(other);
-    }
+    const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
+    expect(markup).toContain("Use the screen");
+    expect(markup).not.toContain("mcp__dusk__computer_batch");
   });
 
   it.each([
@@ -152,11 +145,6 @@ describe("bot-first sidebar", () => {
     expect(nameClass(read)).toContain("font-medium");
     expect(nameClass(read)).not.toContain("font-semibold");
     expect(lineClass(read)).toContain("text-ink-secondary");
-    const room = (unreadRoom: boolean) => renderToStaticMarkup(createElement(GroupListItem, { group: { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: unreadRoom, createdAt: 1, description: "Weekly launch" }, density: "comfortable", onMenu: vi.fn() }));
-    expect(room(true)).toMatch(/class="truncate text-\[14px\] text-ink font-semibold leading-5">Launch</);
-    expect(room(true)).toMatch(/class="truncate text-ink text-\[13px\] leading-\[18px\]">Weekly launch</);
-    expect(room(false)).toMatch(/class="truncate text-\[14px\] text-ink font-medium leading-5">Launch</);
-    expect(room(false)).toMatch(/class="truncate text-ink-secondary text-\[13px\] leading-\[18px\]">Weekly launch</);
   });
 
   it("keeps Simple mode's collapsed rail to the avatar and fades the Advanced rail's engine badge", () => {
@@ -221,10 +209,9 @@ describe("bot-first sidebar", () => {
     expect(idle).toContain(">Queued<");
   });
 
-  it("rings a focused row or group chat inside its edge in both modes", () => {
-    const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
-    const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] }))) + renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }));
-    expect(simple.match(/focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus/g)).toHaveLength(2);
+  it("rings a focused row inside its edge in both modes", () => {
+    const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
+    expect(simple.match(/focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus/g)).toHaveLength(1);
     expect(simple).not.toContain("focus-visible:ring-accent/60");
     fixture.advanced = true;
     const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
@@ -254,21 +241,10 @@ describe("bot-first sidebar", () => {
     expect(button).toContain("max-md:opacity-70");
   });
 
-  it("marks an unread Simple group chat with the same top-right dot as a bot row, said once for a screen reader", () => {
-    const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: true, createdAt: 1 };
-    const markup = renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }));
-    const name = markup.slice(markup.indexOf('class="flex items-baseline justify-between gap-2 pr-7"'));
-    expect(name.indexOf('data-row-dot=""')).toBeLessThan(name.indexOf("</div>"));
-    expect(markup.match(/data-testid="unread-dot"/g)).toHaveLength(1);
-    expect(markup).toContain('<span class="sr-only">Unread</span>');
-  });
-
-  it("draws no engine mark for a bot with no AI yet or in a group chat, and a faded one in Advanced mode", () => {
+  it("draws no engine mark for a bot with no AI yet, and a faded one in Advanced mode", () => {
     fixture.state = { ...fixture.state, instances: [{ instanceId: "fake", driverKind: "claudeAgent", displayName: "Claude" }] as unknown as AppState["instances"] };
     const candidate = { ...bot, tasks: [], projects: [] };
     expect(renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...candidate, modelSelection: { instanceId: "none", model: "m" } })))).not.toContain("data-provider-mark");
-    const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
-    expect(renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }))).not.toContain("data-provider-mark");
   });
 
   it("keeps a Simple row to its name and preview, with grok's main-bot star and no tooltip", () => {
@@ -288,22 +264,6 @@ describe("bot-first sidebar", () => {
     expect(markup).not.toMatch(/tabular-nums text-ink-secondary transition-opacity group-hover:opacity-0/);
     const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
     expect(row.props.title).toBeUndefined();
-  });
-
-  it.each([
-    { advanced: false, density: "comfortable", face: 40, spacing: ["gap-2.5", "rounded-[12px]", "p-2", "md:h-[58px]"], name: "font-medium", preview: "text-[13px]" },
-    { advanced: false, density: "icons", face: 36, spacing: ["h-[52px]", "justify-center"], name: "font-semibold", preview: "text-[11px]" },
-  ] as const)("sizes group chat rows in $density density (advanced $advanced)", ({ advanced, density, face, spacing, name, preview }) => {
-    fixture.advanced = advanced;
-    const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
-    let tree: ReactNode;
-    function Capture() { tree = GroupListItem({ group, density, onMenu: vi.fn() }); return tree; }
-    const markup = renderToStaticMarkup(createElement(Capture));
-    const row = findElement(tree, "data-sidebar-group-row", group.id)!;
-    expect(String(row.props.className).split(" ")).toEqual(expect.arrayContaining([...spacing]));
-    expect(markup).toContain(`width:${face}px;height:${face}px`);
-    expect(markup).toMatch(new RegExp(`truncate text-\\[14px\\] text-ink ${name}`));
-    expect(markup).toContain(`truncate text-ink-secondary ${preview}`);
   });
 
   it.each(densities)("opens the thread a row or circle is marked for, on mouse or keyboard, %s density", (density) => {
@@ -363,39 +323,6 @@ describe("bot-first sidebar", () => {
     walk(tree);
     for (const gone of ["New thread", "View threads", "Set as main thread", "More", "Edit profile", "Duplicate"]) expect(labels).not.toContain(gone);
     expect(labels).toContain("Copy conversation ID");
-  });
-  it("draws a room with several conversations as one row, with no thread list or new-thread button", () => {
-    const group: Group = {
-      id: "group", name: "Planning", threadId: "group-thread", memberIds: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 0, messages: [],
-      tasks: [{ threadId: "group-thread", title: "Group conversation", createdAt: 1 }, { threadId: "group-earlier", title: "Earlier planning", createdAt: 0 }],
-    };
-    fixture.state.selectedId = group.id;
-    for (const advanced of [false, true]) {
-      fixture.advanced = advanced;
-      const markup = renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }));
-      expect(markup).toContain('data-sidebar-group-row="group"');
-      expect(markup).toContain('aria-current="page"');
-      expect(markup).not.toContain("data-sidebar-thread-row");
-      expect(markup).not.toContain("New thread");
-      expect(markup).not.toContain("Planning threads");
-      expect(markup).not.toContain("Earlier planning");
-    }
-  });
-});
-
-describe("group preview", () => {
-  it("previews the last reply, not the digest receipt that follows it", () => {
-    const group: Group = {
-      id: "group", name: "Planning", threadId: "group-thread", memberIds: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 0,
-      messages: [
-        { id: "b1", role: "bot", kind: "text", text: "Plan drafted.", at: 2, from: { botId: "atlas", name: "Atlas", color: "green" } },
-        { id: "d1", role: "bot", kind: "digest", text: "[digest] · tools: Write ×1", at: 3, digest: { turnId: "t1", tools: [{ name: "Write", count: 1 }], hookCoverage: "full" } },
-      ] as Group["messages"],
-      tasks: [{ threadId: "group-thread", title: "Group conversation", createdAt: 1 }],
-    };
-    const markup = renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }));
-    expect(markup).toContain("Atlas: Plan drafted.");
-    expect(markup).not.toContain("[digest]");
   });
 });
 

@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { AppState, Bot, Group, Task } from "@/state/store";
+import type { AppState, Bot, Task } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), state: undefined as unknown as AppState }));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -15,7 +15,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 const { ConversationsCard } = await import("./bot-panel/ConversationsCard");
 const { BotConversations } = await import("./bot-panel/Conversations");
 const { ParentThread } = await import("./ChildThreads");
-const { RoomConversations } = await import("./room-panel/RoomConversations");
 
 const task = (threadId: string, title: string, extra: Partial<Task> = {}): Task => ({ threadId, title, createdAt: 1, updatedAt: 1, ...extra });
 const bot = (id: string, name: string, tasks: Task[], extra: Partial<Bot> = {}): Bot => ({
@@ -73,21 +72,6 @@ describe("child threads", () => {
     expect(link.textContent).toBe("From #Plan the release");
     click(link);
     expect(switched()).toContainEqual({ type: "select", id: "helper" });
-  });
-
-  it("lists a room thread's children in the room panel, each linking back by the room's name", () => {
-    const roomOpener = { botId: "helper", name: "dusk bot", at: 2, threadId: "room-thread" };
-    const roomBot = bot("helper", "dusk bot", [task("plan", "Plan"), task("job", "QA pass", { openedBy: roomOpener, background: true })]);
-    const room = { id: "room", name: "Release", threadId: "room-thread", tasks: [task("room-thread", "fake generated text")] } as unknown as Group;
-    fixture.state = { ...fixture.state, bots: [roomBot, elsewhere], groups: [room] };
-    show(createElement(RoomConversations, { group: room }));
-    expect([...host.querySelectorAll("[data-child-thread]")].map((row) => row.getAttribute("data-child-thread"))).toEqual(["job"]);
-    show(createElement(RoomConversations, { group: { ...room, threadId: "quiet-room", tasks: [task("quiet-room", "Quiet")] } as unknown as Group }));
-    expect(host.innerHTML).toBe("");
-    show(createElement(ParentThread, { bot: { ...roomBot, threadId: "job" }, drawLink: true }));
-    expect(host.querySelector('[data-parent-thread="room-thread"]')?.textContent).toBe("From #Release");
-    click(host.querySelector("[data-parent-thread]"));
-    expect(switched()).toContainEqual({ type: "select", id: "room" });
   });
 
   it("goes up to the thread that started this one on Alt+Left, with or without the link drawn", () => {

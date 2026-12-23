@@ -1,17 +1,16 @@
 import { useRef, type RefObject } from "react";
-import { File, FileText, MessageSquare, Users } from "../icons";
+import { File, FileText, MessageSquare } from "../icons";
 import type { Bot } from "@/state/store";
 import type { TeamPerson } from "@/state/team-people";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { mentionRowDescription } from "@/lib/mentions";
 import type { RefChoice, RefSection } from "@/lib/mention-refs";
 import { BotAvatar } from "./Avatar";
 import { ComposerMenuRow } from "./ComposerMenuRow";
 import type { MenuMotion } from "./MenuMotion";
 import { PersonFace } from "./TeamOwner";
 
-export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; all?: { count: number }; ref?: RefChoice };
+export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; ref?: RefChoice };
 
 const SECTION_TITLE = { made: "composer.mention.made", chats: "composer.mention.chats", files: "composer.mention.files" } as const;
 
@@ -32,12 +31,11 @@ export function teammateChoices(people: readonly TeamPerson[]): MentionChoice[] 
 }
 
 /** The composer's @ list, shared by every composer that tags bots. */
-export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount, onPick, onHighlight, className }: {
+export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHighlight, className }: {
   listRef: RefObject<HTMLDivElement | null>;
   motion: MenuMotion;
   choices: MentionChoice[];
   highlight: number;
-  everyoneCount: number;
   onPick: (choice: MentionChoice) => void;
   onHighlight: (index: number) => void;
   className?: string;
@@ -84,8 +82,7 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
             />
           )];
         }
-        const description = choice.person ? "" : mentionRowDescription(choice.bot ? { kind: "bot", title: choice.bot.title.trim() || (choice.bot.chiefOfStaff ? t("chat.chiefOfStaff") : "") }
-          : choice.all ? { kind: "all", count: choice.all.count } : { kind: "everyone", count: everyoneCount });
+        const description = choice.bot && (choice.bot.title.trim() || (choice.bot.chiefOfStaff ? t("chat.chiefOfStaff") : ""));
         return (
           <ComposerMenuRow
             key={choice.id}
@@ -107,14 +104,10 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
                 size={24}
                 animated={i === highlight}
               />
-            ) : choice.person ? <PersonFace person={choice.person} size={24} /> : (
-              <span className="flex size-6 items-center justify-center rounded-full bg-raised text-ink-secondary">
-                <Users size={14} aria-hidden="true" />
-              </span>
-            )}
+            ) : choice.person && <PersonFace person={choice.person} size={24} />}
             name={choice.name}
             description={description || undefined}
-            kind={choice.bot ? t("composer.mention.agent") : choice.person ? t("composer.mention.person") : t("composer.mention.channel")}
+            kind={choice.bot ? t("composer.mention.agent") : t("composer.mention.person")}
           />
         );
       })}

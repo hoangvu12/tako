@@ -1,9 +1,9 @@
-// A Chief of Staff's level flows down every hop of the work it hands out, a teammate's teammate too, in threads and in
-// rooms alike: each hand-off resolves the nearest Chief conversation up its chain (docs/approval-levels.md).
+// A Chief of Staff's level flows down every hop of the work it hands out, a teammate's teammate too:
+// each hand-off resolves the nearest Chief conversation up its chain (docs/approval-levels.md).
 import { approvalModeWidens, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { delegatedApprovalMode } from "../auto-approve.ts";
 import { chiefLevel } from "../chief-level.ts";
-import type { HandoffView, RoomAddress } from "../coordinator.ts";
+import type { HandoffView, ConversationAddress } from "../coordinator.ts";
 import { askerCap } from "../runtime/level.ts";
 import type { BotRecord, Store } from "../store.ts";
 
@@ -99,22 +99,16 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return askerCap(handedDown(from, bot, own)?.level ?? own, from?.level, deps.driverKind(bot));
   }
 
-  /** A room thread is shared, so a Chief's level rides the hand-off (`source`, the requester's node) and never lands on it. */
-  function roomTurn(bot: BotRecord, threadId: string, source: Hop | undefined): ApprovalMode {
-    if (deps.guestDriven(threadId)) return "ask";
-    return carried(source, bot, deps.turnLevel(bot, source !== undefined, threadId));
-  }
-
   /** For the hand-off's record: the level its target really runs at and, when that is the level its chain brought down, the
    * Chief conversation's, so the runtime's one level rule sees the same Chief (docs/runtime-contract.md §3). */
-  function levelOf(target: RoomAddress, source: Hop | undefined): { level: ApprovalMode; chief?: ApprovalMode; driverKind?: string } {
+  function levelOf(target: ConversationAddress, source: Hop | undefined): { level: ApprovalMode; chief?: ApprovalMode; driverKind?: string } {
     const bot = store.bot(target.botId);
     if (!bot) return { level: "ask" };
     const running = store.projectBotForTask(bot.id, target.threadId) ?? bot;
-    const level = target.groupId ? roomTurn(bot, target.threadId, source) : carried(source, running, deps.turnLevel(running, true, target.threadId));
+    const level = carried(source, running, deps.turnLevel(running, true, target.threadId));
     const passed = handedDown(source, bot, "ask");
     return { level, ...(passed?.level === level ? { chief: passed.chiefMode } : {}), driverKind: deps.driverKind(running) };
   }
 
-  return { apply, handOffTurn, ridingLevel, roomTurn, levelOf };
+  return { apply, handOffTurn, ridingLevel, levelOf };
 }

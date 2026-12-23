@@ -1,6 +1,5 @@
 import { expect, it } from "vite-plus/test";
 import { HEAVY_WORK_PROMPT, REPLY_HABITS_PROMPT, replyHabitsPrompt, TOOL_HABITS_PROMPT, workHabitsPrompt } from "./reply-habits.ts";
-import { buildSystemPrompt } from "./system-prompt.ts";
 
 const both = [replyHabitsPrompt(false), replyHabitsPrompt(true)];
 
@@ -137,17 +136,4 @@ it("names a blocker once instead of a status line on every wake", () => {
     expect(habits).toContain("finish what is open, and name a blocker once, when it first blocks.");
     expect(habits).not.toContain("say in one line what blocks the rest");
   }
-});
-
-it("in a room, works inline with no ack, updates or threads, and sends at most three short messages", () => {
-  const room = buildSystemPrompt("You are Ada.", "", [], {}, { room: true }).text;
-  expect(room).toContain("it posts to everyone in this room");
-  expect(room).toContain("never more than three messages in a turn");
-  expect(room).toContain("Ending without a send is a complete turn");
-  for (const chatOnly of ["sent in the same step as your first tool call", "message only when something real changed", "then start_thread with its task_id"]) {
-    expect(room).not.toContain(chatOnly);
-  }
-  const chat = buildSystemPrompt("You are Ada.", "", [], {}).text;
-  expect(chat).toContain("sent in the same step as your first tool call");
-  expect(chat).toContain("then start_thread with its task_id");
 });

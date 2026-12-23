@@ -28,13 +28,12 @@ const PAGE = "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><bo
 const opened: ChatApps[] = [];
 afterEach(() => { for (const apps of opened.splice(0)) apps.close(); });
 
-function fakeStore(rooms: string[] = []) {
+function fakeStore() {
   const threads = new Map<string, Message[]>();
   const rows = (threadId: string) => threads.get(threadId) ?? threads.set(threadId, []).get(threadId)!;
   let next = 1;
   const listeners = new Set<(change: StoreChange) => void>();
   const store: AgentCardStore & { onChange(listener: (change: StoreChange) => void): () => void } = {
-    groupByThread: (threadId) => (rooms.includes(threadId) ? { id: "room-1" } : undefined),
     messagesFor: rows,
     appendMessage: vi.fn((threadId: string, message: Omit<Message, "id" | "at">): Message => {
       const full: Message = { ...message, id: `m${next++}`, at: 1 };
@@ -54,8 +53,8 @@ function fakeStore(rooms: string[] = []) {
   return { store, rows, emit };
 }
 
-function setup(rooms: string[] = [], maxBytes?: number) {
-  const fake = fakeStore(rooms);
+function setup(maxBytes?: number) {
+  const fake = fakeStore();
   const docs = new AppDocs(join(mkdtempSync(join(homedir(), "dusk-chat-apps-")), "app-docs"), maxBytes ? { maxBytes } : {});
   const call = (input: Record<string, unknown>, thread = THREAD, authored?: (id: string) => void) =>
     createAppCard({ store: fake.store, docs, bot: SCOUT, threadId: thread, input, ...(authored ? { authored } : {}) });
@@ -87,13 +86,11 @@ describe("show_html", () => {
     expect(docs.read(row("m1").app!.doc)?.html).toBe("<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><b>hi</b></body></html>");
   });
 
-  it("refuses rooms and input over the limits, and writes nothing", () => {
-    const { call, rows } = setup(["room-thread"]);
-    expect(call({ tool: "show_html", html: PAGE, title: "t" }, "room-thread")).toEqual({ ok: false, status: 409, error: "Pages are not available in rooms yet. Answer in text." });
+  it("refuses input over the limits, and writes nothing", () => {
+    const { call, rows } = setup();
     expect(call({ tool: "show_html", html: "x".repeat(APP_LIMITS.htmlBytes + 1), title: "t" })).toMatchObject({ ok: false, status: 400, error: expect.stringMatching(/^html:/) });
     expect(call({ tool: "show_html", html: PAGE, title: "t".repeat(81) })).toMatchObject({ ok: false, status: 400, error: expect.stringMatching(/^title:/) });
     expect(call({ tool: "show_html", html: PAGE })).toMatchObject({ ok: false, status: 400 });
-    expect(rows("room-thread")).toEqual([]);
     expect(rows(THREAD)).toEqual([]);
   });
 
@@ -112,7 +109,7 @@ describe("show_html", () => {
   });
 
   it("still writes the row, with its text and blocked: too-large, when the store is full", () => {
-    const { call, row } = setup([], 100);
+    const { call, row } = setup(100);
     expect(call({ tool: "show_html", html: PAGE, title: "Big" })).toEqual({ ok: true, messageId: "m1" });
     expect(row("m1").app).toMatchObject({ doc: "", blocked: "too-large", rev: 0 });
     expect(row("m1").text).toContain("[App] Big");
@@ -252,7 +249,7 @@ describe("a folder page", () => {
   });
 
   it("records a video where it is, for the chat only: not stored, not counted, not published", async () => {
-    const { docs, store, row } = setup([], 2_000);
+    const { docs, store, row } = setup(2_000);
     const where = folders();
     const film = join(where.mine, "dash", "clip.mp4");
     writeFileSync(film, "");
@@ -360,7 +357,7 @@ describe("appDocument", () => {
   });
 
   it("is null for a row that is not an app, another thread's row, and a row whose document is not stored", () => {
-    const { call, store, docs } = setup([], 100);
+    const { call, store, docs } = setup(100);
     call({ tool: "show_html", html: PAGE, title: "Big" });
     store.appendMessage(THREAD, { role: "bot", kind: "text", text: "hi" });
     expect(appDocument({ store, docs, threadId: THREAD, messageId: "m1" })).toBeNull();

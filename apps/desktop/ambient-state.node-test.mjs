@@ -105,9 +105,3 @@ test("the dock is placeable everywhere but a native Wayland session, where Elect
   assert.equal(dockPlaceable("linux", { XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-1" }, ["electron", "--ozone-platform=x11"]), true);
   assert.equal(dockPlaceable("linux", { WAYLAND_DISPLAY: "wayland-1", ELECTRON_OZONE_PLATFORM_HINT: "x11" }, []), true);
 });
-
-test("a room keeps its flag through the check, and nothing else can claim one", () => {
-  const { bots } = parseSnapshot({ bots: [{ id: "room1", threadId: "rt1", name: "Launch crew", room: true }, { id: "nova", threadId: "t1", room: "yes" }] });
-  assert.equal(bots[0].room, true);
-  assert.equal("room" in bots[1], false);
-});

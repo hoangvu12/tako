@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { workerPort } from "./testing/worker-port.ts";
-import { asTeamBot } from "./testing/team-bot.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
@@ -227,29 +226,6 @@ posixOnly("usage attribution e2e", () => {
     await api("POST", `/api/bots/${bot.id}/interrupt`);
     await waitFor(() => ledger(bot.id).length === 1, "the steered codex turn to be booked");
     expect(ledger(bot.id)[0].trigger).toEqual(owner);
-  }, 40_000);
-
-  it("a room's queued message leaves the running room turn with its starter", async () => {
-    const bot = await asTeamBot(api, await newBot("acp", "fake-model"));
-    const room = (await api("POST", "/api/groups", {
-      name: "Attribution room",
-      memberIds: [bot.id],
-      setup: { bulletin: "" },
-    })).body.group;
-    const working = async () => (await api("GET", "/api/bots?messages=30")).body.groups.find((g: any) => g.id === room.id);
-    expect((await api("POST", `/api/groups/${room.id}/messages`, { text: "owner's room turn" })).status).toBe(202);
-    await waitFor(async () => (await working())?.busyBotId === bot.id, "the room turn to start");
-    const asPaired = await asPerson();
-    expect((await asPaired("POST", `/api/groups/${room.id}/messages`, { text: "person's room follow-up" })).body.queued).toBe(true);
-
-    await api("POST", `/api/groups/${room.id}/interrupt`, {});
-    await waitFor(() => ledger(bot.id).length >= 1, "the owner's room turn to be booked");
-    expect(ledger(bot.id)[0].trigger).toEqual(owner);
-    await waitFor(async () => (await working())?.messages.some((m: any) => m.text === "person's room follow-up"), "the queued room turn to start");
-    await waitFor(async () => (await working())?.busyBotId === bot.id, "the queued room turn to run");
-    await api("POST", `/api/groups/${room.id}/interrupt`, {});
-    await waitFor(() => ledger(bot.id).length >= 2, "the queued room turn to be booked");
-    expect(ledger(bot.id)[1].trigger).toEqual(person);
   }, 40_000);
 
   it("a guarded relay books the turn to the person it names; without one it is this machine's", async () => {

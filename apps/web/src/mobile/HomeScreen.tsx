@@ -1,17 +1,17 @@
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ActiveConnection } from "./connection/active";
 import { loadFailedCard } from "./load-failed-copy";
 import { storeUrl, usePlaceCompat } from "./connection/phone-update";
 import { PhoneUpdateLine } from "./connection/PhoneUpdateLine";
 import { motion, useTransform, type MotionValue } from "motion/react";
 import { BellDot, Check, ChevronDown, FolderInput, GripVertical, Loader2, MonitorSmartphone, Pin, PinOff, Plus, RotateCcw, Search, Star, UserRound } from "../icons";
-import { api, backgroundSyncing, retryLoad, useStore, type Bot, type Group } from "@/state/store";
+import { api, backgroundSyncing, retryLoad, useStore, type Bot } from "@/state/store";
 import { dataShown } from "@/state/saved-chat-list";
 import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { MascotLoader, loaderRecentlyShown } from "@/components/MascotLoader";
-import { GroupAvatar, useGroupYou } from "@/components/GroupAvatar";
+import { useYou } from "@/components/use-you";
 import { UserFace } from "@/components/UserAvatar";
-import { botPreview, groupPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
+import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { SidebarWorkingWord } from "@/components/SidebarWorkingStep";
 import { OfflineAvatarMark } from "@/components/SidebarRowMarkers";
 import { BOTS_SECTION_ID, partitionSidebarBots, userSectionId, withPrimaryTile } from "@/lib/sidebar-layout";
@@ -54,18 +54,12 @@ export function releasePressed() {
   for (const held of document.querySelectorAll("[data-opening]")) delete (held as HTMLElement).dataset.opening;
 }
 
-type Entry =
-  | { kind: "bot"; id: string; bot: Bot; at: number; preview: string; unread: boolean }
-  | { kind: "group"; id: string; group: Group; members: Bot[]; at: number; preview: string; unread: boolean };
-type BotEntry = Extract<Entry, { kind: "bot" }>;
+type Entry = { id: string; bot: Bot; at: number; preview: string; unread: boolean };
 
 /** Nothing the row shows differs: its memoised row can keep last render's output (a reply streaming into one chat
  * rebuilds the store's lists, and every row with them). */
 function sameEntry(a: Entry, b: Entry): boolean {
-  if (a.kind !== b.kind || a.id !== b.id || a.at !== b.at || a.preview !== b.preview || a.unread !== b.unread) return false;
-  if (a.kind === "bot") return a.bot === (b as BotEntry).bot;
-  const other = b as Extract<Entry, { kind: "group" }>;
-  return a.group === other.group && a.members.length === other.members.length && a.members.every((member, i) => member === other.members[i]);
+  return a.bot === b.bot && a.at === b.at && a.preview === b.preview && a.unread === b.unread;
 }
 
 const BAR_TOP = "var(--m-safe-top)";
@@ -73,7 +67,7 @@ const LIST_TOP = "calc(var(--m-safe-top) + 58px)";
 /** Under the system's bar the safe area already ends below its buttons; keep that height while a chat hides the bar. */
 const LIST_TOP_UNDER_BAR = "calc(max(var(--m-safe-top), var(--m-home-bar-top, var(--m-home-bar-fallback, 0px))) + 8px)";
 
-export function lastAt(owner: Bot | Group): number {
+export function lastAt(owner: Bot): number {
   return lastPreviewable(sidebarPreviewMessages(owner))?.at ?? owner.tasks?.reduce((max, task) => Math.max(max, task.createdAt ?? 0), 0) ?? 0;
 }
 
@@ -88,7 +82,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const compat = usePlaceCompat(connection);
   const failedCard = loadFailedCard(compat, offline);
   const liveNotice = useSteadyNotice(live.notice);
-  const you = useGroupYou();
+  const you = useYou();
   const face = you?.face ?? null;
   const faceKey = face ? `you:${face.id}:${face.avatar ?? ""}:${face.avatarUrl ?? ""}` : null;
   const faceTaken = usePictureTaken(faceKey ?? "");
@@ -136,11 +130,10 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const { pinned, pinnedEntries, entries, alwaysFirstTileId } = useMemo(() => {
     const previous = kept.current;
     const next = new Map<string, Entry>();
-    const keep = <T extends Entry>(entry: T): T => {
-      const key = `${entry.kind}:${entry.id}`;
-      const old = previous.get(key);
-      const use = old && sameEntry(old, entry) ? old as T : entry;
-      next.set(key, use);
+    const keep = (entry: Entry): Entry => {
+      const old = previous.get(entry.id);
+      const use = old && sameEntry(old, entry) ? old : entry;
+      next.set(entry.id, use);
       return use;
     };
     const parts = partitionSidebarBots(state.bots);
@@ -148,35 +141,26 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
     const top = [...(primary ? [primary] : []), ...parts.pinnedBots.filter((bot) => bot.id !== primary?.id)];
     const topIds = new Set(top.map((bot) => bot.id));
     const visible = state.bots.filter((bot) => !bot.hidden && !topIds.has(bot.id) && (parts.unsectionedBots.includes(bot) || parts.sectionedBots.includes(bot) || parts.sectionChiefs.includes(bot)));
-    const rows: Entry[] = [
-      ...visible.map((bot): Entry => ({ kind: "bot", id: bot.id, bot, at: lastAt(bot), preview: botPreview(bot, sidebarPreviewMessages(bot), state.instances), unread: botShowsUnread(bot) })),
-      ...state.groups.map((group): Entry => {
-        const members = state.bots.filter((bot) => group.memberIds.includes(bot.id));
-        return { kind: "group", id: group.id, group, members, at: lastAt(group), preview: groupPreview(group, state.bots, state.instances), unread: Boolean(group.unread) };
-      }),
-    ];
-    // bots keep the saved order the desktop's sidebar uses; group chats, which have none, follow by their newest message
-    rows.sort((a, b) => (a.kind === "group" ? 1 : 0) - (b.kind === "group" ? 1 : 0) || (a.kind === "group" && b.kind === "group" ? b.at - a.at : 0));
     const tiles = top.map((bot) => keep(botEntry(bot, state.instances)));
-    const listed = rows.map(keep);
+    const listed = visible.map((bot) => keep(botEntry(bot, state.instances)));
     kept.current = next;
     return { pinned: top, pinnedEntries: tiles, entries: listed, alwaysFirstTileId: primary?.id ?? null };
-  }, [state.bots, state.groups, state.instances]);
+  }, [state.bots, state.instances]);
 
   const folderOrder = useFolderOrder();
   const allFolders = useMemo(() => orderedFolders(departmentNames(state), folderOrder.saved), [state, folderOrder.saved]);
-  const { folders, loose } = useMemo(() => homeFolders(entries, (entry) => entry.kind === "bot" ? entry.bot.section : entry.group.section, allFolders), [entries, allFolders]);
+  const { folders, loose } = useMemo(() => homeFolders(entries, (entry) => entry.bot.section, allFolders), [entries, allFolders]);
   const shownFolders = folders.map((folder) => folder.name);
   const folderDrag = useFolderDrag({ enabled: reordering, names: shownFolders, onOrder: folderOrder.save });
   const folding = useCollapsedFolders();
   const quiet = useCallback(() => {}, []);
   const botDrag = useSidebarBotDrag({ dispatch, announce: quiet, onNamed: quiet, onRenamed: quiet, onError: quiet, onCancelled: quiet });
-  const botsOf = (list: readonly Entry[]) => list.flatMap((entry) => (entry.kind === "bot" ? [entry.bot] : []));
+  const botsOf = (list: readonly Entry[]) => list.map((entry) => entry.bot);
   const departments = folders.map((folder) => folder.name);
   const drops = botDrag.arrange({ enabled: reordering, main: botsOf(loose), sectioned: folders.flatMap((folder) => botsOf(folder.entries)), departments, bots: state.bots, taken: departments });
   const dropZone = (sectionId: string) => ({ "data-sidebar-section-id": sectionId, ...(reordering && drops.list(sectionId) !== undefined ? { "data-bot-drop-list": drops.list(sectionId) } : {}) });
   const dragRow = (entry: Entry) => {
-    if (!reordering || entry.kind !== "bot") return {};
+    if (!reordering) return {};
     const { botDrag: drag, botDragging } = drops.row(entry.id);
     return drag ? { "data-bot-reorder-row": entry.id, ...drag.row(entry.id), className: botRowDropClass(botDragging) } : {};
   };
@@ -196,20 +180,18 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
 
   const actionsFor = useCallback((entry: Entry): ContextAction[] => {
     // the desktop app already opens these links (apps/desktop/chat-link.mjs), so the phone hands it the same ones
-    const desktopLink = entry.kind === "bot" ? threadRefUrl({ botId: entry.id, threadId: entry.bot.threadId }) : `duskbot://thread/${encodeURIComponent(entry.group.threadId)}`;
+    const desktopLink = threadRefUrl({ botId: entry.id, threadId: entry.bot.threadId });
     const list: ContextAction[] = [];
-    if (entry.kind === "bot") {
-      const bot = entry.bot;
-      if (bot.id !== alwaysFirstTileId) list.push({ key: "pin", label: bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), icon: bot.pinned ? <PinOff size={18} /> : <Pin size={18} />, disabled: bot.deviceOffline, onSelect: () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }) });
-      list.push(botUnreadThreadIds(bot).length > 0
-        ? { key: "read", label: t("sidebar.grok.markRead"), icon: <Check size={18} />, disabled: bot.deviceOffline, onSelect: () => { void markBotRead(bot, api, (updated) => dispatch({ type: "botPatched", bot: updated })).catch(() => {}); } }
-        : { key: "unread", label: t("sidebar.grok.markUnread"), icon: <BellDot size={18} />, disabled: bot.deviceOffline, onSelect: () => dispatch({ type: "markUnread", botId: bot.id }) });
-    }
-    if (entry.kind === "bot" && mayMove) { const bot = entry.bot; list.push({ key: "move", label: t("sidebar.grok.moveTo"), icon: <FolderInput size={18} />, disabled: bot.deviceOffline, onSelect: () => setMoving(bot) }); }
+    const bot = entry.bot;
+    if (bot.id !== alwaysFirstTileId) list.push({ key: "pin", label: bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"), icon: bot.pinned ? <PinOff size={18} /> : <Pin size={18} />, disabled: bot.deviceOffline, onSelect: () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }) });
+    list.push(botUnreadThreadIds(bot).length > 0
+      ? { key: "read", label: t("sidebar.grok.markRead"), icon: <Check size={18} />, disabled: bot.deviceOffline, onSelect: () => { void markBotRead(bot, api, (updated) => dispatch({ type: "botPatched", bot: updated })).catch(() => {}); } }
+      : { key: "unread", label: t("sidebar.grok.markUnread"), icon: <BellDot size={18} />, disabled: bot.deviceOffline, onSelect: () => dispatch({ type: "markUnread", botId: bot.id }) });
+    if (mayMove) list.push({ key: "move", label: t("sidebar.grok.moveTo"), icon: <FolderInput size={18} />, disabled: bot.deviceOffline, onSelect: () => setMoving(bot) });
     list.push({ key: "reorder", label: t("mobile.home.reorder"), icon: <GripVertical size={18} />, onSelect: () => setReordering(true) });
     list.push({ key: "profile", label: t("mobile.home.openProfile"), icon: <UserRound size={18} />, onSelect: () => onOpenSheet({ kind: "profile", id: entry.id }) });
     if (platform.share) {
-      list.push({ key: "desktop", label: t("mobile.home.openOnDesktop"), icon: <MonitorSmartphone size={18} />, onSelect: () => { void platform.share?.({ title: entry.kind === "bot" ? entry.bot.name : entry.group.name, url: desktopLink }); } });
+      list.push({ key: "desktop", label: t("mobile.home.openOnDesktop"), icon: <MonitorSmartphone size={18} />, onSelect: () => { void platform.share?.({ title: bot.name, url: desktopLink }); } });
     }
     return list;
   }, [dispatch, onOpenSheet, platform, alwaysFirstTileId, mayMove]);
@@ -369,8 +351,8 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
       <ContextMenu
         open={Boolean(menu)}
         anchor={menu?.rect ?? null}
-        label={menu ? t("sidebar.bot.actions", { name: menu.entry.kind === "bot" ? menu.entry.bot.name : menu.entry.group.name }) : ""}
-        preview={menu ? (menu.pinnedTile && menu.entry.kind === "bot" ? <PinnedTileFace bot={menu.entry.bot} /> : <RowFace entry={menu.entry} />) : null}
+        label={menu ? t("sidebar.bot.actions", { name: menu.entry.bot.name }) : ""}
+        preview={menu ? (menu.pinnedTile ? <PinnedTileFace bot={menu.entry.bot} /> : <RowFace entry={menu.entry} />) : null}
         actions={menu ? actionsFor(menu.entry) : []}
         source={menu?.source}
         onClose={() => setMenu(null)}
@@ -385,15 +367,15 @@ const CHAT_SYMBOLS: Record<string, string> = { move: "folder", read: "checkmark.
 
 /** A chat's actions for the system menu, each running the same action the page's own menu does. */
 function heldChatMenu(entry: Entry, actions: ContextAction[]): HeldMenu {
-  const pinned = entry.kind === "bot" && entry.bot.pinned;
+  const pinned = entry.bot.pinned;
   return {
     content: { items: actions.map((action) => ({ key: action.key, title: action.label, icon: action.key === "pin" ? (pinned ? "pin.slash" : "pin") : CHAT_SYMBOLS[action.key], danger: action.danger, disabled: action.disabled })) },
     select: (key) => actions.find((action) => action.key === key)?.onSelect(),
   };
 }
 
-function botEntry(bot: Bot, instances: ReturnType<typeof useStore>["state"]["instances"]): BotEntry {
-  return { kind: "bot", id: bot.id, bot, at: lastAt(bot), preview: botPreview(bot, sidebarPreviewMessages(bot), instances), unread: botShowsUnread(bot) };
+function botEntry(bot: Bot, instances: ReturnType<typeof useStore>["state"]["instances"]): Entry {
+  return { id: bot.id, bot, at: lastAt(bot), preview: botPreview(bot, sidebarPreviewMessages(bot), instances), unread: botShowsUnread(bot) };
 }
 
 function RefreshMark({ bot, progress, refreshing }: { bot?: Bot; progress: MotionValue<number>; refreshing: boolean }) {
@@ -408,7 +390,7 @@ function RefreshMark({ bot, progress, refreshing }: { bot?: Bot; progress: Motio
   );
 }
 
-const PinnedTile = memo(function PinnedTile({ entry, onOpen, onMenu, native }: { entry: BotEntry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null, pinnedTile: boolean) => void; native?: (entry: Entry) => NativePress }) {
+const PinnedTile = memo(function PinnedTile({ entry, onOpen, onMenu, native }: { entry: Entry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null, pinnedTile: boolean) => void; native?: (entry: Entry) => NativePress }) {
   const ref = useRef<HTMLButtonElement>(null);
   const bot = entry.bot;
   useLongPress(ref, (rect) => onMenu(entry, rect, ref.current, true), true, native?.(entry));
@@ -447,12 +429,11 @@ export function unreadRowLabel(name: string, entry: Pick<Entry, "unread" | "at" 
 const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, native, reordering = false, active = false }: { entry: Entry; onOpen: (id: string) => void; onMenu: (entry: Entry, rect: DOMRect, source: HTMLElement | null) => void; native?: (entry: Entry) => NativePress; reordering?: boolean; active?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
   useLongPress(ref, (rect) => onMenu(entry, rect, ref.current), !reordering, native?.(entry));
-  const name = entry.kind === "bot" ? entry.bot.name : entry.group.name;
   if (reordering) {
     return (
-      <div data-home-reorder-row={entry.id} data-no-swipe="" className={cn("flex items-center rounded-[18px] [touch-action:pan-y]", entry.kind === "group" && "opacity-55")}>
+      <div data-home-reorder-row={entry.id} data-no-swipe="" className="flex items-center rounded-[18px] [touch-action:pan-y]">
         <span className="min-w-0 flex-1"><RowFace entry={entry} /></span>
-        {entry.kind === "bot" && <span aria-hidden className="flex size-11 shrink-0 items-center justify-center text-ink-tertiary"><GripVertical size={20} /></span>}
+        <span aria-hidden className="flex size-11 shrink-0 items-center justify-center text-ink-tertiary"><GripVertical size={20} /></span>
       </div>
     );
   }
@@ -461,7 +442,7 @@ const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, native, reorderin
       ref={ref}
       type="button"
       onClick={(event) => { holdPressed(event.currentTarget); onOpen(entry.id); }}
-      aria-label={unreadRowLabel(name, entry)}
+      aria-label={unreadRowLabel(entry.bot.name, entry)}
       aria-current={active ? "page" : undefined}
       className="mobile-row block w-full rounded-[18px] text-left"
     >
@@ -471,25 +452,22 @@ const HomeRow = memo(function HomeRow({ entry, onOpen, onMenu, native, reorderin
 });
 
 function RowFace({ entry }: { entry: Entry }) {
-  const name = entry.kind === "bot" ? entry.bot.name : entry.group.name;
-  const working = entry.kind === "bot" ? Boolean(entry.bot.busy) : Boolean(entry.group.working);
-  const { deviceOffline: offline, device } = entry.kind === "bot" ? entry.bot : entry.group;
-  const avatar: ReactNode = entry.kind === "bot"
-    ? <BotAvatar bot={entry.bot} size={48} state={working ? "working" : stateForBot(entry.bot) === "failed" ? "failed" : "idle"} animated={working} label="" />
-    : <GroupAvatar members={entry.members} size={48} />;
+  const { bot } = entry;
+  const { deviceOffline: offline, device } = bot;
+  const working = Boolean(bot.busy);
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
-      <span className="relative shrink-0 [--row:var(--color-app)]">{avatar}{offline && <OfflineAvatarMark device={device} />}</span>
+      <span className="relative shrink-0 [--row:var(--color-app)]"><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" />{offline && <OfflineAvatarMark device={device} />}</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{name}</span>
+          <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>
           {entry.at > 0 && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{listTime(entry.at)}</span>}
           {entry.unread && <span aria-hidden className="size-2.5 shrink-0 self-center rounded-full bg-ink" />}
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : entry.kind === "bot" && working && !entry.bot.waitingForTeammates && entry.bot.activity !== "waiting-on-you"
-              ? <SidebarWorkingWord bot={entry.bot} last={lastPreviewable(sidebarPreviewMessages(entry.bot))} />
+            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && bot.activity !== "waiting-on-you"
+              ? <SidebarWorkingWord bot={bot} last={lastPreviewable(sidebarPreviewMessages(bot))} />
               : entry.preview || " "}
           </span>
         </span>

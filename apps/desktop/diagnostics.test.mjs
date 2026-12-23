@@ -46,7 +46,7 @@ describe("buildDiagnosticsReport", () => {
       configSummary: {
         xai: { configured: true },
         box: { configured: false },
-        rooms: { turnTimeoutMinutes: 5 },
+        providers: { sessionMinutes: 5 },
       },
       logTail: "",
     });
@@ -55,7 +55,7 @@ describe("buildDiagnosticsReport", () => {
     expect(report).toContain("arch=arm64");
     expect(report).toContain("xai.configured=true");
     expect(report).toContain("box.configured=false");
-    expect(report).toContain("rooms.turnTimeoutMinutes=5");
+    expect(report).toContain("providers.sessionMinutes=5");
     expect(report).toContain("(no desktop crash events available)");
     expect(report).toContain("(server log unavailable)");
   });

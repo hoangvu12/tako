@@ -1,7 +1,6 @@
 # Open a chat from outside the app
 
-Open a chat row's **···** menu in the sidebar and choose **Copy link** (a bot
-conversation, a room, or a channel). It copies a `duskbot://` link that
+Open a chat row's **···** menu in the sidebar and choose **Copy link**. It copies a `duskbot://` link that
 opens that chat in the desktop app, so an external dashboard, a browser
 bookmark, or a script can bring the person straight to the right conversation:
 
@@ -9,7 +8,7 @@ bookmark, or a script can bring the person straight to the right conversation:
 duskbot://thread/<thread-id>?bot=<bot-id>
 ```
 
-A dashboard that only knows a bot (or a room) also has a link, which opens
+A dashboard that only knows a bot also has a link, which opens
 its current conversation:
 
 ```text
@@ -19,7 +18,7 @@ duskbot://bot/<bot-id>
 ## The link
 
 - **`duskbot://thread/<thread-id>?bot=<bot-id>`** — one exact chat. The
-  `?bot=` part names who owns it (a bot id or a room id). It is optional when
+  `?bot=` part names the bot that owns it. It is optional when
   opening (a bare `duskbot://thread/<thread-id>` resolves against the chats
   on this computer the same way a pasted in-app reference does), but **Copy
   link** always writes it, and the app checks it strictly: if the thread is not
@@ -27,7 +26,7 @@ duskbot://bot/<bot-id>
 - **`duskbot://bot/<bot-id>`** — the bot's current conversation, exactly
   as clicking the bot in the sidebar opens it: with threads hidden, its main
   thread, the conversation the person last wrote in. Handy for an external
-  dashboard whose Chat button only knows the bot's id. A room's id works here too.
+  dashboard whose Chat button only knows the bot's id.
 
 ## What opening one does
 
@@ -40,7 +39,7 @@ duskbot://bot/<bot-id>
 - Works at launch too: the link is held until the app has loaded its bots, so
   it can start a closed app and still find its chat. On macOS, where the app
   keeps running with its window closed, the link opens a new window.
-- Works from a bot panel or a room and leaves it for the chat. Settings and
+- Works from a bot panel and leaves it for the chat. Settings and
   the keyboard shortcuts list close so the chat is not hidden behind them; a dialog with unsaved input, such as New Bot, stays.
 - Unknown or mismatched ids show a short notice in the chat instead of
   opening anything: "That bot is no longer here." for an unknown bot link;

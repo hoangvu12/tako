@@ -155,7 +155,7 @@ describe("the chat card a bot-made automation leaves", () => {
   });
 
   it("opens another app's Edit over the whole page, never inside the transcript the card sits in", async () => {
-    fixture.state = { ...fixture.state, groups: [], sections: [] };
+    fixture.state = { ...fixture.state, sections: [] };
     click(webhookCard, "Edit");
     await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).not.toBeNull(), { timeout: 5_000 });
     expect(document.querySelector("[data-trigger-card] [role=dialog]")).toBeNull();

@@ -5,7 +5,6 @@ export const WAIT_MS = 45_000;
 const POLL_MS = 500;
 
 export const ALL_DELIVERED = "Every teammate finished: each result is in results, and nothing more comes back for them.";
-export const WAIT_IN_ROOM = "Nothing was sent: mode \"wait\" cannot work here, because teammates in this room take their turn after yours ends. Send it again without mode.";
 
 export interface HelpersWait {
   finished: boolean;

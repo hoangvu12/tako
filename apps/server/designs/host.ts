@@ -65,7 +65,7 @@ export function createDesigns(deps: DesignHostDeps) {
   const passedOn = createPassedOn({ ...deps, helpers, act: (call) => act(call) });
   const { act, internal, routes } = createDesignRoutes({
     store: designs, writer, bot, exporter, otherBots: createOtherBots({ ...deps, designs }), passOn: passedOn.passOn,
-    views: createViews({ dir, fileUnlessSeen: (caller, png) => (deps.chat(caller.botId, caller.threadId) ? deps.fileUnlessSeen(caller, png) : null) }), otherDeviceOf: deps.otherDeviceOf, chat: deps.chat, fromOutside: deps.fromOutside, decided: deps.decided,
+    views: createViews({ dir, fileUnlessSeen: (caller, png) => (deps.ownsChat(caller.botId, caller.threadId) ? deps.fileUnlessSeen(caller, png) : null) }), otherDeviceOf: deps.otherDeviceOf, ownsChat: deps.ownsChat, fromOutside: deps.fromOutside, decided: deps.decided,
   });
   const filesRoute = createFilesRoute({ files, bot });
   const exportRoute = createExportRoute({ designOf: (botId, designId) => (bot(botId) ? designs.design(botId, designId) : null), downloads: createDownloads(exporter, exportsFolder(dir)) });

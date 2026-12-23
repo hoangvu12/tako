@@ -258,7 +258,7 @@ Open a bot’s **Tools → Access → MCP servers** to narrow the enabled global
 servers offered to it. Existing bots keep all enabled global servers until you
 choose a subset; switching them all off means none. **Use every enabled server**
 restores the default, including future additions. Stop all of that bot’s running
-turns before changing this selection; the next direct or channel turn gets the
+turns before changing this selection; the next turn gets the
 new list. The list does not filter project-local `.mcp.json` files and is not a
 shell sandbox. Individual tool approvals depend on the engine and approval mode.
 

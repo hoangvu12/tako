@@ -15,9 +15,9 @@ import type { RequestAuth } from "../request-auth.ts";
 const MAX_ANSWER = 6_000;
 const HIDDEN_FIELDS: ReadonlySet<string> = new Set(["secret", "base64"]);
 
-export type NamedKind = "bot" | "room" | "conversation" | "computer" | "device" | "engine account";
+export type NamedKind = "bot" | "conversation" | "computer" | "device" | "engine account";
 const NAMED_BY_SEGMENT: Readonly<Record<string, NamedKind>> = {
-  bots: "bot", "bot-moves": "bot", "device-moves": "bot", groups: "room", threads: "conversation", tasks: "conversation",
+  bots: "bot", "bot-moves": "bot", "device-moves": "bot", threads: "conversation", tasks: "conversation",
   computers: "computer", devices: "device", instances: "engine account",
 };
 

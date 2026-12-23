@@ -8,33 +8,19 @@ const requestOf = (proposed: { body: object }) => (proposed.body as { requestId:
 
 function world(over: Partial<OutsideWriteDeps> = {}) {
   const lines: Array<{ id: string; from?: { botId: string }; card?: Record<string, any> }> = [];
-  const groups = new Map([["room", { id: "room", name: "Ops", bulletin: "as it was" }]]);
   const store = {
     appendMessage: (_threadId: string, row: any) => { const line = { ...row, id: `m${lines.length}` }; lines.push(line); return line; },
     messagesFor: () => lines,
     patchMessage: (_threadId: string, id: string, patch: any) => { Object.assign(lines.find((line) => line.id === id)!, patch); },
     botByThread: () => bot, bot: () => bot,
-    group: (id: string) => groups.get(id),
-    patchGroup: (id: string, patch: { bulletin: string }) => { const group = groups.get(id); if (group) Object.assign(group, patch); return group; },
   } as unknown as OutsideWriteDeps["store"];
   const writeMemory = vi.fn((): string | null => null);
   const decide = vi.fn();
   const writes = createOutsideWrites({ store, language: () => undefined, writeMemory, decide, notify: () => {}, ...over });
-  return { writes, lines, groups, writeMemory, decide };
+  return { writes, lines, writeMemory, decide };
 }
 
 describe("what work from outside writes where later turns read it waits on a card", () => {
-  it("leaves a room's bulletin as it was until a person says yes", () => {
-    const w = world();
-    const proposed = w.writes.submitBulletin(bot, "hook-run", { id: "room", name: "Ops" }, "new text");
-    expect(proposed.body).toMatchObject({ state: "pending" });
-    expect(w.groups.get("room")!.bulletin).toBe("as it was");
-    expect(w.lines[0]!.card).toMatchObject({ options: ["Save", "Skip"], outsideWrite: { kind: "room-bulletin", roomId: "room", bulletin: "new text" } });
-    expect(w.writes.resolve("hook-run", requestOf(proposed), "allow")).toMatchObject({ outcome: "allowed-once" });
-    expect(w.groups.get("room")!.bulletin).toBe("new text");
-    expect(w.lines[0]!.card!.answered).toBe("allow");
-  });
-
   it("writes nothing when a person skips it, and answers twice as once", () => {
     const w = world();
     const proposed = w.writes.submitMemory(bot, "hook-run", { action: "write", type: "world", meta: { kind: "person", name: "Ana" }, fact: "Ana is a note" });
@@ -54,10 +40,11 @@ describe("what work from outside writes where later turns read it waits on a car
 
   it("shows all of what it would save, or doesn't offer it", () => {
     const w = world();
-    expect(w.writes.submitBulletin(bot, "hook-run", { id: "room", name: "Ops" }, "x".repeat(2_001)).status).toBe(400);
+    const note = (length: number) => ({ action: "write" as const, type: "world" as const, meta: { kind: "person" as const, name: "Ana" }, fact: "x".repeat(length) });
+    expect(w.writes.submitMemory(bot, "hook-run", note(2_001)).status).toBe(400);
     expect(w.lines).toEqual([]);
-    const fits = w.writes.submitBulletin(bot, "hook-run", { id: "room", name: "Ops" }, "x".repeat(1_900));
-    expect(w.lines[0]!.card!.subtitle).toBe(`Ops: ${"x".repeat(1_900)}`);
+    const fits = w.writes.submitMemory(bot, "hook-run", note(1_900));
+    expect(w.lines[0]!.card!.subtitle).toBe(`Ana: ${"x".repeat(1_900)}`);
     expect(fits.status).toBe(201);
   });
 

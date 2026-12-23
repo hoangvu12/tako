@@ -4,7 +4,7 @@ import { grokImportPreview, grokOpening, teamImportPreview, withRoutineTime, typ
 import { addTemplate } from "@/lib/template-add";
 import { isGrokAddress, type GrokImportReply, type GrokMarketplaceErrorCode } from "../../../../packages/shared/grok-marketplace";
 import type { LocaleKey } from "@/locales";
-import { api, ApiError, useStore, type Bot, type Group } from "@/state/store";
+import { api, ApiError, useStore, type Bot } from "@/state/store";
 import { ArrowLeft, Compass, ExternalLink, FolderOpen, Link, Loader2, Search, UploadCloud, X } from "../icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -47,7 +47,6 @@ type TeamTab = "explore" | "import" | "scout";
 interface ScoutResult {
   profile: { name: string; summary: string; stacks: string[] };
   suggestion: {
-    roomName: string;
     manifest: {
       team: { members: Array<{ key: string; name: string; title: string; description: string; appearance: { color: string } }> };
     };
@@ -107,11 +106,10 @@ export function TeamLibraryPanel({
   const [scoutFolder, setScoutFolder] = useState("");
   const [scouting, setScouting] = useState(false);
   const [scouted, setScouted] = useState<ScoutResult | null>(null);
-  // The folder the current result was read from: the import pins the room to this, never to the input's current value.
+  // The folder the current result was read from: the import points the bots at this, never to the input's current value.
   const [scoutedFolder, setScoutedFolder] = useState("");
   const [directory, setDirectory] = useState<DirectoryCandidate[] | null>(null);
   const [pickedDirectory, setPickedDirectory] = useState<Set<string>>(new Set());
-  const [roomName, setRoomName] = useState("");
   const [creating, setCreating] = useState(false);
   const [nestedDialog, setNestedDialog] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -254,7 +252,6 @@ export function TeamLibraryPanel({
       if (request !== scoutRequest.current) return;
       setScouted(result);
       setScoutedFolder(folder);
-      setRoomName(result.suggestion.roomName);
       void api(`/api/teams/scout/directory?cwd=${encodeURIComponent(folder)}`)
         // SAFETY: this endpoint is owned by the app and returns candidates.
         .then((extra) => {
@@ -301,19 +298,16 @@ export function TeamLibraryPanel({
           members: [...scouted.suggestion.manifest.team.members, ...extras],
         },
       };
-      const room = roomName.trim() || scouted.suggestion.roomName;
       // SAFETY: this endpoint is owned by the app and returns imported bots.
       const response = (await api(
-        `/api/teams/import?mode=project&cwd=${encodeURIComponent(scoutedFolder)}&room=${encodeURIComponent(room)}`,
+        `/api/teams/import?mode=project&cwd=${encodeURIComponent(scoutedFolder)}`,
         { method: "POST", body: JSON.stringify(manifest) },
-      )) as { bots: Bot[]; group?: Group };
+      )) as { bots: Bot[] };
       for (const bot of response.bots) dispatch({ type: "botAdded", bot });
-      if (response.group) {
-        dispatch({ type: "groupPatched", group: { ...response.group, messages: [] } });
-        dispatch({ type: "select", id: response.group.id });
-      }
+      const first = response.bots[0];
+      if (first) dispatch({ type: "select", id: first.id });
       onImported({
-        name: room,
+        name: scouted.profile.name,
         members: response.bots.length,
       });
     } catch (cause) {
@@ -694,23 +688,17 @@ export function TeamLibraryPanel({
                       )}
 
                       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <input
-                          value={roomName}
-                          onChange={(event) => setRoomName(event.target.value)}
-                          aria-label={t("templates.groupChatName")}
-                          className="min-w-0 flex-1 rounded-xl bg-raised/80 px-3 py-2.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
-                        />
                         <button
                           onClick={() => void createProject()}
                           disabled={creating}
                           className="flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-[14px] font-medium text-app hover:bg-ink/85 disabled:opacity-60"
                         >
                           {creating && <Loader2 size={15} className="animate-spin" />}
-                          {creating ? t("templates.creating") : t("templates.createGroupChat")}
+                          {creating ? t("templates.creating") : t("templates.addTeam")}
                         </button>
                       </div>
                       <p className="mt-2 text-[12px] text-ink-secondary">
-                        {t("templates.createGroupHint")}
+                        {t("templates.addScoutedHint")}
                       </p>
                     </div>
                   )}

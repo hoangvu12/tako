@@ -45,7 +45,7 @@ describe("the widget tools in the catalog", () => {
     expect(show.description).toContain("Ask only what you cannot find or sensibly default, one question per widget;");
     expect(show.description).toContain("A typed reply that clearly picks an option is their answer; for a consequential choice (sending, spending, deleting, booking), an unclear one gets one short question, never a guess.");
     expect(show.description).not.toMatch(/without being asked/);
-    expect(show.description).toMatch(/Never ask for passwords here\. Not available in rooms\.$/);
+    expect(show.description).toMatch(/Never ask for passwords here\.$/);
     expect(show.description).toContain("To replace a widget in place (a progress bar moving, a status changing), call this again with the widget_id it returned; one the person already answered cannot be replaced, so show a new one.");
     for (const name of ["attach_file", "show_widget"]) expect(tools.get(name), name).not.toHaveProperty("annotations");
   });
@@ -109,9 +109,9 @@ describe("show_widget", () => {
   });
 
   it("hands the harness's refusal to the model as an error", async () => {
-    const room = harness({ ok: false, status: 409, body: { error: "Widgets are not available in rooms yet. Answer in text." } });
-    expect(await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, room.context))
-      .toEqual({ text: "Widgets are not available in rooms yet. Answer in text.", isError: true });
+    const refusing = harness({ ok: false, status: 409, body: { error: "This turn has ended." } });
+    expect(await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, refusing.context))
+      .toEqual({ text: "This turn has ended.", isError: true });
     const silent = harness({ ok: false, status: 500, body: {} });
     expect(await callTool("show_widget", { widget: WIDGET_SAMPLES.pullRequests }, silent.context)).toEqual({ text: "Could not show that widget.", isError: true });
   });
@@ -155,7 +155,7 @@ describe("the chat-app tools", () => {
     expect(tools.get("show_html")!.description).toMatch(/^Show a small self-contained web page in this chat, where the person watches it appear and can point at a part to change: /);
     expect(tools.get("show_html")!.description).toContain("or `jsx`, one React component file with a default export");
     // Its last sentence points a dashboard at the bundled data-dashboards skill.
-    expect(tools.get("show_html")!.description).toMatch(/At most 256 KB\. To replace a page you showed, in place, call this again with the app_id it returned and new html, jsx or path; it reloads, so anything the person did in it is lost\. Never put secrets in it\. Not available in rooms\. For a data dashboard, follow the data-dashboards skill\.$/);
+    expect(tools.get("show_html")!.description).toMatch(/At most 256 KB\. To replace a page you showed, in place, call this again with the app_id it returned and new html, jsx or path; it reloads, so anything the person did in it is lost\. Never put secrets in it\. For a data dashboard, follow the data-dashboards skill\.$/);
     expect(tools.get("show_html")!.inputSchema).not.toHaveProperty("required");
     expect(Object.keys((tools.get("show_html")!.inputSchema as unknown as { properties: object }).properties)).toEqual(expect.arrayContaining(["html", "jsx", "path", "title", "app_id"]));
     expect(Buffer.byteLength(JSON.stringify(tools.get("show_html")))).toBeLessThan(12 * 1024);
@@ -202,8 +202,8 @@ describe("the chat-app tools", () => {
     expect(await callTool("show_html", { html: "x".repeat(262_145), title: "Hi" }, context)).toMatchObject({ isError: true });
     expect(await callTool("update_html", { html: "<p>x</p>" }, context)).toEqual({ text: "app_id: is required, the id show_html returned.", isError: true });
     expect(apiResponse).not.toHaveBeenCalled();
-    const room = harness({ ok: false, status: 409, body: { error: "Pages are not available in rooms yet. Answer in text." } });
-    expect(await callTool("show_html", { html: "<p>x</p>", title: "x" }, room.context)).toEqual({ text: "Pages are not available in rooms yet. Answer in text.", isError: true });
+    const refusing = harness({ ok: false, status: 409, body: { error: "This turn has ended." } });
+    expect(await callTool("show_html", { html: "<p>x</p>", title: "x" }, refusing.context)).toEqual({ text: "This turn has ended.", isError: true });
     const silent = harness({ ok: false, status: 500, body: {} });
     expect(await callTool("update_html", { app_id: "m1", html: "<p>x</p>" }, silent.context)).toEqual({ text: "Could not update that page.", isError: true });
   });
@@ -240,9 +240,8 @@ describe("show_ui", () => {
     ] } },
   ];
 
-  it("is offered to the model, and a room turn cannot call it", () => {
+  it("is offered to the model", () => {
     expect(availableTools(PROFILE).map((tool) => tool.name)).toContain("show_ui");
-    expect(availableTools({ ...PROFILE, room: true }).map((tool) => tool.name)).not.toContain("show_ui");
   });
 
   it("posts the messages as the model wrote them and returns the card id and version", async () => {
@@ -276,7 +275,7 @@ describe("show_ui", () => {
   });
 
   it("hands the harness's refusal to the model as an error", async () => {
-    const room = harness({ ok: false, status: 409, body: { error: "UI cards are not available in rooms. Answer in text." } });
-    expect(await callTool("show_ui", { messages }, room.context)).toEqual({ text: "UI cards are not available in rooms. Answer in text.", isError: true });
+    const refusing = harness({ ok: false, status: 409, body: { error: "This turn has ended." } });
+    expect(await callTool("show_ui", { messages }, refusing.context)).toEqual({ text: "This turn has ended.", isError: true });
   });
 });

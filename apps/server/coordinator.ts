@@ -6,7 +6,6 @@ import type { Answerer, Assignment, EnvelopeNames, Level, Limits, Mode, Origin, 
 
 /** One coordinate_bots call, as the internal route hands it to the server. */
 export type CoordinateBotsCall = {
-  groupId?: string;
   botIds: string[];
   message: string;
   reason?: string;
@@ -35,13 +34,11 @@ export interface HandoffView {
   id: string;
   rootId: string;
   parentId?: string;
-  groupId?: string;
   threadId: string;
   botId: string;
   key: string;
   text: string;
   createdAt: number;
-  requestBatchKey?: string;
   status: HandoffStatus;
   result: string;
   reported: boolean;
@@ -49,7 +46,6 @@ export interface HandoffView {
   startedAt?: number;
   lastProgressAt?: number;
   approvalGranted: boolean;
-  kind: "work" | "assignment";
   origin?: WorkOrigin;
   restarts: number;
   restart?: "rerun" | "cut" | "teammates";
@@ -75,7 +71,7 @@ export interface HandoffView {
 
 export interface BeginTurnRequest {
   id: string;
-  address: RoomAddress;
+  address: ConversationAddress;
   brief: string;
   level: Level;
   opener?: HandoffOpener;
@@ -92,7 +88,7 @@ export interface HostTurnResult {
   cards?: { question: string; ids: string[] };
   /** The question it ends on stayed in one person's private chat: only that person can answer it. */
   privateQuestion?: boolean;
-  /** The host's stall watchdog stopped the turn, including a room turn a stall ended during setup, before it had an
+  /** The host's stall watchdog stopped the turn before it had an
    * outcome: it failed as `stalled`, not as a provider error. */
   stalled?: boolean;
   hostError?: boolean;
@@ -109,15 +105,14 @@ export interface HandoffOptions {
   thread?: "standing" | "new";
   approvalGranted?: boolean;
   rework?: boolean;
-  requestBatchKey?: string;
   doneWhen?: string;
   expecting?: boolean;
   outputSchema?: OutputSchema;
 }
 
-export type RoomAddress = Pick<HandoffView, "groupId" | "threadId" | "botId">;
+export type ConversationAddress = Pick<HandoffView, "threadId" | "botId">;
 
-/** `note` is `text` without the brief, for a room whose transcript already has the words; `restartNote` already leads `text`. */
+/** `restartNote` already leads `text`. */
 export interface ComposedTurn {
   text: string;
   note: string;
@@ -130,7 +125,6 @@ export interface LiveHandoffEdge {
   targetBotId: string;
   state: "queued" | "running";
   threadId: string;
-  groupId?: string;
 }
 
 /** Every method may throw; the runtime logs a throw and reads it as "not now". */
@@ -143,15 +137,14 @@ export interface CoordinatorHost {
   /** For a root this is the person's own conversation continuing: person-visible, never internal. */
   run(node: HandoffView, resumed: boolean, signal: AbortSignal, composed: ComposedTurn): Promise<HostTurnResult>;
   report(child: HandoffView, parent?: HandoffView): void;
-  changed(groupIds: ReadonlySet<string>, directThreadIds: ReadonlySet<string>): void;
+  changed(threadIds: ReadonlySet<string>): void;
   names(node: HandoffView, parent?: HandoffView): EnvelopeNames;
   /** `restored` shows the question again only if the first showing never happened; a root parked on its own cards shows nothing more. */
   park(node: HandoffView, question: string, restored?: boolean): void;
   /** The level the target thread will really run with, so the envelope states the truth, and, when that came down a Chief's
-   * chain, the Chief conversation's level. A Chief's level flows into a room with the hand-off, never onto the shared thread,
-   * so it resolves from `source`, the requester's node, whose parents lead up the chain. */
-  levelOf(target: RoomAddress, source?: HandoffView): { level: Level; chief?: Level; driverKind?: string };
-  chiefOf(address: RoomAddress): boolean;
+   * chain, the Chief conversation's level; `source` is the requester's node, whose parents lead up the chain. */
+  levelOf(target: ConversationAddress, source?: HandoffView): { level: Level; chief?: Level; driverKind?: string };
+  chiefOf(address: ConversationAddress): boolean;
   /** What the cut turn already did outward (sent, posted, paid): a turn that acted outward is not run again. */
   outward?(node: HandoffView): string[];
   /** What the cut turn already did, as short lines, so its rerun carries on instead of starting over. */
@@ -159,7 +152,7 @@ export interface CoordinatorHost {
   /** Whether `joiner`'s requester may read the answer `first` gives its own (the same people see both conversations),
    * so the same request from two teammates is answered once. Absent: never. */
   shareAnswer?(first: HandoffView, joiner: HandoffView): boolean;
-  /** `node` waits for `first`'s answer instead of running its own turn (only ever a request outside a room). */
+  /** `node` waits for `first`'s answer instead of running its own turn. */
   joined?(node: HandoffView, first: HandoffView): void;
   /** One word from a small model about a teammate's reply (runtime/status-reply.ts), on `requesterBotId`'s own engine: the
    * requester's turn is what the answer may save, and the teammate's engine is busy with the teammate's work. Absent,
@@ -170,14 +163,14 @@ export interface CoordinatorHost {
 export interface Coordinator {
   node(id: string): HandoffView | undefined;
   /** The conversation the running assignment `id` may answer with a one-way notice: its requester, when it was handed
-   * with reply none outside rooms. */
+   * with reply none. */
   answersTo(id: string): { botId: string; threadId: string } | undefined;
   has(id: string): boolean;
   all(): HandoffView[];
   active(): HandoffView[];
   children(id: string): HandoffView[];
   /** A generation with no root is refused; throws an Error whose message is the typed refusal shown to the model. */
-  enqueue(source: RoomAddress, generation: string, parentId: string | undefined, target: RoomAddress, text: string,
+  enqueue(source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress, text: string,
     options?: HandoffOptions): HandoffView;
   status(id: string): StatusView | undefined;
   takeReport(id: string): string | undefined;
@@ -187,7 +180,7 @@ export interface Coordinator {
   /** Undelivered inbox items for a polling requester, marked delivered. */
   poll(owner: Owner): { items: StatusView["inbox"]; assignments: HandoffView[] };
   deliveredInTurn(ids: readonly string[]): void;
-  /** Non-terminal work the conversation in this thread is waiting on, rooms included. */
+  /** Non-terminal work the conversation in this thread is waiting on. */
   outstandingFor(threadId: string): HandoffView[];
   beginTurn(req: BeginTurnRequest): HandoffView;
   endTurn(id: string, result: HostTurnResult): void;
@@ -202,8 +195,6 @@ export interface Coordinator {
   /** Nothing can answer what this parked work waits on any more: it ends, and whoever waits on it hears why. */
   releaseParked(id: string, reason: string): void;
   prune(before: number): number;
-  sharedRequest(node: HandoffView): { id: string; botIds: string[] };
-  cancelRoom(groupId: string, threadId?: string, reason?: string, status?: "failed" | "cancelled"): void;
   cancelDirect(threadId: string, reason?: string): void;
   cancelAssignment(id: string, reason: string, byItsRequester: boolean): void;
   restartAssignment(id: string, note: string): boolean;

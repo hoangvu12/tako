@@ -195,18 +195,6 @@ in), never from the moment of re-selection, and the stamp itself must not
 move while the turn runs. A screenshot of the anchored readout is kept as
 evidence.
 
-Groups never showed the readout at all — their turns run on the group's
-busy slot, not on a member's task, so there was no stamp to count from.
-The second test in the same file gives groups their own: a one-member
-group is created through the same `POST /api/groups` the sidebar's group
-creation dispatches (with setup completed, so the composer is live at
-once), a message routes to the default responder, and the group's claim
-of its speaker — the `busyBotId` transition the server stamps as
-`turnStartedAt` on the group, cleared again when the group goes idle —
-must appear in the readout. The test switches to the member's 1:1 thread
-and back mid-turn and holds the resumed readout to the same claim stamp,
-keeping a second screenshot.
-
 ```sh
 DUSK_UI_E2E=1 pnpm exec vp test run scripts/testing/thinking-timer-ui.e2e.test.ts
 ```
@@ -279,7 +267,7 @@ when the preset PATCH fails after creation, the composer’s Tools shortcut,
 optional setup ideas, a pasted config added from Add MCP server that stays off when it doesn't answer, refreshed
 per-bot MCP switches and saved opt-outs, and modal Tab/Escape containment.
 The MCP command is an inert fixture command; no real accounts are connected.
-The advisory renderer job runs both recipes. Runtime mounting, direct/channel
+The advisory renderer job runs both recipes. Runtime mounting, direct
 turns, busy-state rejection and revoked-session imports are separately exercised
 by `apps/server/mcp-selection.e2e.test.ts` against disposable fake-engine servers.
 

@@ -46,7 +46,7 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
     broadcast: (event: { kind: string }) => { events.push(event.kind); },
     defaultSelection: () => ({ instanceId: "claude", model: "default-model" }),
   };
-  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id), groups: store.groups.map((group) => group.id),
+  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id),
     routines: routines.listRoutines().map((routine) => routine.id), sections: store.sections, servers: mcp.servers });
   return { store, routines, skills, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
 }
@@ -59,7 +59,7 @@ afterEach(async () => {
 });
 
 describe("importing a whole team", () => {
-  it("adds every part from a file: persona, picture, brief, Chief, rooms, paused routines, skills off, valueless connections, notes", async () => {
+  it("adds every part from a file: persona, picture, brief, Chief, paused routines, skills off, valueless connections, notes", async () => {
     const app = await installation({ servers: { crm: { type: "http", url: "https://existing.example.com", headers: { Authorization: "Bearer mine" }, enabled: true } } });
     const document: PackageDocument = app.parsePackageDocument(fixture("full-team.v2.json"));
     const result = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);
@@ -81,14 +81,9 @@ describe("importing a whole team", () => {
     expect(lead).not.toHaveProperty("autoApprove");
     expect(lead.installedPackage?.installId).toMatch(/^[0-9a-f-]{36}$/);
     expect(new Set(result.bots.map((bot) => bot.installedPackage?.installId)).size).toBe(1);
-    expect(result.groups).toEqual([expect.objectContaining({
-      name: "Deal desk", section: "Sales desk", bulletin: expect.stringContaining("Cite sources"),
-      defaultResponder: { kind: "everyone" }, setupCompletedAt: expect.any(Number),
-    })]);
-    expect(result.groups[0]!.memberIds.sort()).toEqual(result.bots.map((bot) => bot.id).sort());
     expect(result.routines).toEqual([
       expect.objectContaining({ name: "Daily digest", botId: scout.id, enabled: false, nextRunAt: null, continuity: true, timeoutMinutes: 20 }),
-      expect.objectContaining({ name: "Weekly pipeline review", target: "room-goal", botId: lead.id, enabled: false }),
+      expect.objectContaining({ name: "Weekly pipeline review", botId: lead.id, enabled: false }),
     ]);
     expect(app.skills.listSkills(scout.id)).toEqual([
       expect.objectContaining({ name: "pricing-policy", enabled: false, source: "package:sales-desk" }),
@@ -112,7 +107,7 @@ describe("importing a whole team", () => {
     const app = await installation();
     app.store.seedIfEmpty();
     const { createBotPackageExport } = await import("./package-export.ts");
-    const exported = createBotPackageExport({ name: "Mine", groups: [], routines: [], bots: app.store.bots });
+    const exported = createBotPackageExport({ name: "Mine", routines: [], bots: app.store.bots });
     const document: PackageDocument = app.parsePackageDocument(JSON.parse(JSON.stringify(exported)));
     expect(document.package.agents.map((agent) => [agent.name, agent.appearance?.color])).toEqual([["tako", "chrome"]]);
     const result = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);
@@ -124,7 +119,7 @@ describe("importing a whole team", () => {
     const app = await installation();
     const hatted = app.store.createBot({ name: "Pebble", color: "plum", look: "crown" }, { seedMessages: false });
     const { createBotPackageExport } = await import("./package-export.ts");
-    const exported = createBotPackageExport({ name: "Mine", groups: [], routines: [], bots: [hatted] });
+    const exported = createBotPackageExport({ name: "Mine", routines: [], bots: [hatted] });
     const document: PackageDocument = app.parsePackageDocument(JSON.parse(JSON.stringify(exported)));
     expect(document.package.agents.map((agent) => agent.appearance?.look)).toEqual(["crown"]);
     const result = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);

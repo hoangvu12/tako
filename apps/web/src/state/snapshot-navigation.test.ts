@@ -3,7 +3,7 @@ import { createElement, type Dispatch } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { StoreProvider, useStore, type Action, type AppState, type Bot, type Group, type Message } from "./store";
+import { StoreProvider, useStore, type Action, type AppState, type Bot, type Message } from "./store";
 
 class FixtureEventSource {
   static current: FixtureEventSource;
@@ -22,11 +22,7 @@ const bot = (threadId: string, id = threadId): Bot => ({
   unread: false, color: "green", modelSelection: { instanceId: "fake", model: "fixture" },
   tasks, messages: [line(id)], activeLeafId: id,
 });
-const room = (threadId: string, id = threadId): Group => ({
-  id: "room", threadId: `room-${threadId}`, name: "Fixture room", memberIds: [],
-  defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1,
-  tasks: tasks.map(task => ({ ...task, threadId: `room-${task.threadId}` })), messages: [line(id)],
-});
+const other: Bot = { ...bot("a", "snapshot"), id: "other", threadId: "other-a", tasks: tasks.map((task) => ({ ...task, threadId: `other-${task.threadId}` })) };
 const json = (body: unknown) => new Response(JSON.stringify(body));
 const deferred = () => {
   let resolve!: (response: Response) => void;
@@ -53,10 +49,9 @@ const resync = async () => {
   await vi.waitFor(() => expect(snapshots).toBe(2));
 };
 const applySnapshot = async (threadId = "a", taskIds = ["a", "b"]) => {
-  const incomingBot = bot(threadId, "snapshot"), incomingRoom = room(threadId, "snapshot");
+  const incomingBot = bot(threadId, "snapshot");
   incomingBot.tasks = incomingBot.tasks?.filter(task => taskIds.includes(task.threadId));
-  incomingRoom.tasks = incomingRoom.tasks?.filter(task => taskIds.includes(task.threadId.slice(5)));
-  snapshot.resolve(json({ bots: [incomingBot], groups: [incomingRoom], sections: ["resynced"] }));
+  snapshot.resolve(json({ bots: [incomingBot, other], sections: ["resynced"] }));
   await vi.waitFor(() => expect(state.sections).toEqual(["resynced"]));
 };
 const switchBot = async (threadId: string) => {
@@ -79,13 +74,13 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (path.startsWith("/api/bots?")) {
       snapshots++;
-      return snapshots === 1 ? json({ bots: [bot("a")], groups: [room("a")] }) : snapshot.promise;
+      return snapshots === 1 ? json({ bots: [bot("a"), other] }) : snapshot.promise;
     }
     const task = path.match(/^\/api\/bots\/bot\/tasks\/([ab])/);
     if (task) return switchResponse?.promise ?? json({ bot: bot(task[1]!, `fresh-${task[1]}`) });
-    if (path === "/api/bots/bot/tasks" || path === "/api/groups/room/tasks") return newTaskResponse?.promise ?? json({});
-    if (path.startsWith("/api/groups/room/tasks/room-b")) return json({ group: room("b", "fresh-room-b") });
-    if (path === "/api/bots/bot/messages" || path === "/api/groups/room/messages") {
+    if (path === "/api/bots/bot/tasks") return newTaskResponse?.promise ?? json({});
+    if (path.startsWith("/api/bots/other/tasks/other-b")) return json({ bot: { ...other, threadId: "other-b", messages: [line("fresh-other-b")], activeLeafId: "fresh-other-b" } });
+    if (path === "/api/bots/bot/messages") {
       // a confirmed receipt, or the send is asked again and lands in a later test's sends
       const sent = JSON.parse(String(init?.body)) as { threadId: string; sendId: string };
       sends.push(sent);
@@ -113,23 +108,19 @@ afterEach(() => {
 });
 
 describe("navigation while a reconnect snapshot is in flight", () => {
-  it.each(["bot", "group"])("keeps a new %s task entry without restoring tasks omitted by the server", async owner => {
+  it("keeps a new thread without restoring threads the server left out", async () => {
     await resync();
     newTaskResponse = deferred();
-    flushSync(() => dispatch(owner === "bot"
-      ? { type: "newTask", botId: "bot" }
-      : { type: "newGroupTask", groupId: "room" }));
-    const createdBot = bot("c", "created"), createdRoom = room("c", "created");
+    flushSync(() => dispatch({ type: "newTask", botId: "bot" }));
+    const createdBot = bot("c", "created");
     createdBot.tasks = [...tasks, { threadId: "c", title: "Created", createdAt: 2 }];
-    createdRoom.tasks = [...createdRoom.tasks!, { threadId: "room-c", title: "Created", createdAt: 2 }];
-    newTaskResponse.resolve(json(owner === "bot" ? { bot: createdBot } : { group: createdRoom }));
-    const current = () => owner === "bot" ? shown() : state.groups[0]!;
-    await vi.waitFor(() => expect(current().messages[0]?.id).toBe("created"));
+    newTaskResponse.resolve(json({ bot: createdBot }));
+    await vi.waitFor(() => expect(shown().messages[0]?.id).toBe("created"));
     await applySnapshot("a", ["a"]);
 
-    expect(current().threadId).toBe(owner === "bot" ? "c" : "room-c");
-    expect(current().messages.map(message => message.id)).toEqual(["created"]);
-    expect(current().tasks?.map(task => task.threadId)).toEqual(owner === "bot" ? ["a", "c"] : ["room-a", "room-c"]);
+    expect(shown().threadId).toBe("c");
+    expect(shown().messages.map(message => message.id)).toEqual(["created"]);
+    expect(shown().tasks?.map(task => task.threadId)).toEqual(["a", "c"]);
   });
 
   it.each(["b", "a"])("keeps the newer %s transcript and sends to that thread", async target => {
@@ -159,26 +150,12 @@ describe("navigation while a reconnect snapshot is in flight", () => {
     expect(shown().messages.map(message => message.id)).toEqual(["fresh-b"]);
   });
 
-  it("keeps the room thread opened after the request started", async () => {
-    await resync();
-    flushSync(() => dispatch({ type: "switchGroupTask", groupId: "room", threadId: "room-b" }));
-    await vi.waitFor(() => expect(state.groups[0]?.threadId).toBe("room-b"));
-    await applySnapshot();
-
-    expect(state.groups[0]?.threadId).toBe("room-b");
-    expect(state.groups[0]?.messages.map(message => message.id)).toEqual(["fresh-room-b"]);
-    flushSync(() => dispatch({ type: "sendGroup", groupId: "room", text: "Next", sendId: "next" }));
-    await vi.waitFor(() => expect(sends).toHaveLength(1));
-    expect(sends[0]).toMatchObject({ threadId: "room-b", text: "Next" });
-  });
-
   it("keeps the bot's conversation on screen when the server's open thread moved elsewhere", async () => {
     await resync();
     const before = shown().messages;
     await applySnapshot("b");
     expect(shown().threadId).toBe("a");
     expect(shown().messages).toBe(before);
-    expect(state.groups[0]?.threadId).toBe("room-b");
   });
 
   it("accepts the server's thread once the one on screen is gone", async () => {
@@ -188,12 +165,12 @@ describe("navigation while a reconnect snapshot is in flight", () => {
     expect(shown().messages.map(message => message.id)).toEqual(["snapshot"]);
   });
 
-  it("refreshes an unchanged conversation while another owner switches threads", async () => {
+  it("refreshes an unchanged conversation while another bot switches threads", async () => {
     await resync();
-    flushSync(() => dispatch({ type: "switchGroupTask", groupId: "room", threadId: "room-b" }));
-    await vi.waitFor(() => expect(state.groups[0]?.threadId).toBe("room-b"));
+    flushSync(() => dispatch({ type: "switchTask", botId: "other", threadId: "other-b" }));
+    await vi.waitFor(() => expect(state.bots[1]?.threadId).toBe("other-b"));
     await applySnapshot();
     expect(shown().messages.map(message => message.id)).toEqual(["snapshot"]);
-    expect(state.groups[0]?.messages.map(message => message.id)).toEqual(["fresh-room-b"]);
+    expect(state.bots[1]?.messages.map(message => message.id)).toEqual(["fresh-other-b"]);
   });
 });

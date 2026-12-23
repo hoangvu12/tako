@@ -75,19 +75,8 @@ it("a bot asking for a teammate on the person's other place hears where it lives
   expect(typo.error, "told, and nowhere: no such bot, as before").toMatch(/^No bot with id or name "Ledgr": call list_bots/u);
   expect(typo.error).not.toContain("Bots work together");
 
-  // The person @mentions Scout to Ledger: the turn is told where Scout lives, and a room says it once in plain words.
+  // The person @mentions Scout to Ledger: the turn is told where Scout lives.
   expect((await garage.as("POST", `/api/bots/${ledger.id}/messages`, { text: "@Scout can you check this month's numbers?", threadId: ledger.threadId })).status).toBe(202);
   await expect.poll(() => { try { return JSON.parse(readFileSync(join(fx.root, "garage-turn.json"), "utf8")).systemPrompt ?? ""; } catch { return ""; } }, { timeout: 60_000, interval: 200 })
     .toContain("The user named @Scout, a bot of theirs that is not here: Scout lives on Work laptop, the person's computer, not here.");
-  const idle = async () => ((await garage.as("GET", "/api/bots")).body.bots as Array<{ activity?: string; busy?: boolean }>).every((bot) => bot.activity !== "working" && !bot.busy);
-  await expect.poll(idle, { timeout: 60_000, interval: 200 }).toBe(true);
-  const room = (await garage.as("POST", "/api/groups", { memberIds: [ledger.id], name: "Books",
-    setup: { bulletin: "" } })).body.group as { id: string; threadId: string };
-  const posted = await garage.as("POST", `/api/groups/${room.id}/messages`, { text: "@Scout and @Ledger, check the numbers", threadId: room.threadId });
-  expect(posted.status, JSON.stringify(posted.body)).toBe(202);
-  const said = async () => ((await garage.as("GET", `/api/threads/${room.threadId}/messages?limit=200`)).body?.messages ?? [])
-    .filter((row: { kind?: string; tool?: { name?: string } }) => row.kind === "activity" && row.tool?.name?.startsWith("Scout lives on"));
-  await expect.poll(async () => (await said()).map((row: { tool: { name: string } }) => row.tool.name), { timeout: 30_000, interval: 200 }).toEqual([
-    "Scout lives on Work laptop, so that mention didn't reach it: bots work together only within one place. To bring your bots together on Garage server, in the app on your computer, choose \"Bring them together\".",
-  ]);
 }, hostTimeout(180_000));

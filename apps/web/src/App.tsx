@@ -1,13 +1,12 @@
 import { useNoteConnectedAis } from "@/lib/ai-connected-before";
 import { useOwnerRecord } from "@/lib/owner-record";
-import { FromOwner } from "@/components/FromOwner";
 import { OnBotDevice } from "@/components/OnBotDevice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, Menu } from "./icons";
 import { AnimatePresence } from "motion/react";
 import { openBot, StoreProvider, useStore } from "@/state/store";
 
-import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds, shownRowIds } from "@/lib/sidebar-shortcut-order";
+import { nextShortcutBot, shortcutBots, shortcutTargets, shownBotIds } from "@/lib/sidebar-shortcut-order";
 import { useWelcomeIncoming, useWelcomeViewer, WelcomeGate, welcomeSettledHere } from "@/components/onboarding/WelcomeGate";
 import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
 import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
@@ -24,7 +23,6 @@ import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { Sidebar } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
-import { GroupView } from "@/components/GroupView";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useEdgeSwipeOpen } from "@/components/SidebarDrawer";
 import { usePhoneViewport } from "@/lib/phone-viewport";
@@ -32,9 +30,8 @@ import { preloadConnectedApps } from "@/lib/connected-apps";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import {
   BotSettingsDialog, InboxPanel, KeyboardShortcutsModal,
-  preloadScreens, RemoteAgentSettingsPanel, RoomPanel, SettingsModal,
+  preloadScreens, RemoteAgentSettingsPanel, SettingsModal,
 } from "@/components/lazy-screens";
-import { useRoomPanelShown } from "@/lib/room-panel";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
@@ -85,7 +82,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   useDesktopOutbox();
   useTeamChats(state.config);
-  const needsYou = needsYouVersion(state.bots, state.groups, state.notifications);
+  const needsYou = needsYouVersion(state.bots, state.notifications);
   useTeamPeopleLoader(state.config, needsYou);
   useInboxLoader(`${inboxVersion(state.bots) ?? ""}|${needsYou}`);
   const inboxReady = useInboxReady();
@@ -97,9 +94,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useWarmChatImages(state.bots);
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
-  const unreadCount =
-    state.bots.filter((bot) => !bot.hidden).reduce((sum, bot) => sum + botUnreadCount(bot), 0) +
-    state.groups.filter((group) => group.unread).length;
+  const unreadCount = state.bots.filter((bot) => !bot.hidden).reduce((sum, bot) => sum + botUnreadCount(bot), 0);
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   // the bot's panel docks beside the sidebar only while the chat keeps its minimum width beside it
   const botPanelDocks = useMediaQuery(`(min-width: ${PANEL_DOCKS_AT}px)`, true);
@@ -149,20 +144,18 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const wakingLine = useWakingLine(state.loadWaking === true);
   useNoteConnectedAis(state.instances);
   const loading = loadingLine({ connected: state.connected, hydrated: state.hydrated === true, developer: import.meta.env.DEV, unreachable });
-  const group = state.groups.find((g) => g.id === state.selectedId);
-  const bot = group ? undefined : (state.bots.find((b) => b.id === state.selectedId) ?? state.bots.find((b) => !b.hidden));
-  useOwnerRecord("bot", bot);
+  const bot = state.bots.find((b) => b.id === state.selectedId) ?? state.bots.find((b) => !b.hidden);
+  useOwnerRecord(bot);
   const macFrom = useMacEmpty();
   const [macPrompt, dismissMacPrompt] = useMacEmptyPrompt(macFrom);
   const canvasOpen = useOpenCanvas()?.phase === "open";
   const panelMayShow = state.activeView === "chat" && !canvasOpen;
   useBrowserPanelReveal({ bot, active: panelMayShow, panel: state.settingsOpen ? state.botSettingsSection ?? null : null, dispatch });
   useComputerPanelActivity({ bot, active: panelMayShow, settingsOpen: state.settingsOpen, targetKey: `${bot?.vpsAlias}:${bot?.section}:${state.config?.vps?.sshAlias}:${state.config?.vps?.mode}:${state.config?.vps?.independentScreens}`, dispatch });
-  const roomPanelOpen = useRoomPanelShown({ group, state, simple: !remoteClient });
   const panelLink = usePanelLink();
   useEffect(() => {
-    if (state.settingsOpen || roomPanelOpen || inboxShown) queueMicrotask(closeCanvas);
-  }, [state.settingsOpen, roomPanelOpen, inboxShown, inbox, panelLink]);
+    if (state.settingsOpen || inboxShown) queueMicrotask(closeCanvas);
+  }, [state.settingsOpen, inboxShown, inbox, panelLink]);
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   useEdgeSwipeOpen(phoneLayout && !drawerOpen, () => setDrawerOpen(true));
   usePhoneViewport(phoneLayout);
@@ -194,11 +187,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         e.preventDefault();
         openCreateBot();
       } else if (/^[1-9]$/.test(e.key)) {
-        const target = shortcutTargets(state.bots.filter((b) => !b.hidden), state.groups, shownRowIds(document.querySelector("[data-sidebar-root]")))[Number(e.key) - 1];
+        const target = shortcutTargets(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")))[Number(e.key) - 1];
         if (target) {
           e.preventDefault();
-          if (target.kind === "bot") openBot(dispatch, target.bot);
-          else dispatch({ type: "select", id: target.group.id });
+          openBot(dispatch, target);
         }
       } else if (step !== null) {
         const next = nextShortcutBot(bots, state.selectedId, step);
@@ -210,7 +202,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.bots, state.groups, state.selectedId, state.shortcutsOpen, dispatch]);
+  }, [state.bots, state.selectedId, state.shortcutsOpen, dispatch]);
 
   useReadShownChatOnFocus();
   // Grok Bot widens its window for the panel rather than squeezing the chat; a browser tab can't, so there it overlays.
@@ -235,7 +227,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useEffect(() => {
     setDrawerOpen(false);
-  }, [state.selectedId, bot?.threadId, group?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
+  }, [state.selectedId, bot?.threadId, state.activeView, state.pluginsOpen, state.settingsOpen]);
 
   useEffect(() => {
     return window.duskDesktop?.onOpenAppSettings?.(() => {
@@ -271,8 +263,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const overlaySlidesIn = !overlayBefore.current;
   useEffect(() => { overlayBefore.current = overlayBot !== null; });
   // a reload with the panel open keeps its column from the first frame, not only once the bots arrive
-  const panelLoading = state.settingsOpen && !bot && !group && state.hydrated !== true && !remoteClient && !settingsOverlay;
-  const sidePanelOpen = Boolean(state.settingsOpen && bot && !remoteClient && !settingsOverlay) || Boolean(roomPanelOpen && group) || panelLoading;
+  const panelLoading = state.settingsOpen && !bot && state.hydrated !== true && !remoteClient && !settingsOverlay;
+  const sidePanelOpen = Boolean(state.settingsOpen && bot && !remoteClient && !settingsOverlay) || panelLoading;
   const framed = windowFramed(capabilities);
   const pastLights = narrowPastLights(capabilities);
   const strips = <>
@@ -311,11 +303,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           menuButtonRef.current?.focus();
         }}
       />
-      <CanvasStage chatId={group?.id ?? bot?.id} threadId={bot?.threadId}>
+      <CanvasStage chatId={bot?.id} threadId={bot?.threadId}>
         {noEngines ? (
           <NoEngines />
-        ) : group ? (
-          <FromOwner key={group.id} group={group}><GroupView group={group} /></FromOwner>
         ) : bot ? (
           <OnBotDevice of={bot}><ChatView bot={bot} /></OnBotDevice>
         ) : (
@@ -329,14 +319,14 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         {overlayBot && <BotSettingsDialog key={`settings:${overlayBot.id}`} bot={overlayBot} overlay slideIn={overlaySlidesIn} />}
       </AnimatePresence>
       <SideColumn open={sidePanelOpen} coveredByCanvas={canvasOpen} data-panel-slot={sidePanelOpen ? "open" : "closing"} className="w-[var(--side-panel-w,320px)] md:[&>aside]:animate-none!">
-        {bot ? <BotSettingsDialog key={`settings:${bot.id}`} bot={bot} /> : group ? <RoomPanel key={`room:${group.id}`} group={group} />
+        {bot ? <BotSettingsDialog key={`settings:${bot.id}`} bot={bot} />
           : panelLoading ? <PanelPlaceholder onClose={() => dispatch({ type: "toggleSettings", open: false })} /> : null}
       </SideColumn>
       <SideColumn open={inboxShown} coveredByCanvas={canvasOpen}><InboxPanel /></SideColumn>
       </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
-      <BootCover busy={loading.busy && !bot && !group && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
+      <BootCover busy={loading.busy && !bot && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
       <FailedAnswerToast />
       <ConnectAppsHost />
       <PlaceSetupHost />

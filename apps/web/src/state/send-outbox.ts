@@ -3,8 +3,7 @@
 // never delivers twice.
 
 export interface OutboxSend {
-  kind: "bot" | "group";
-  /** the bot's or the room's id */
+  /** the bot's id */
   ownerId: string;
   threadId: string;
   sendId: string;

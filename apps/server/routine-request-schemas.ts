@@ -77,7 +77,7 @@ const chainIds = z.array(z.string().min(1).max(128)).min(1).max(5);
 const chainSchema = z.object({
   readFrom: chainIds.optional(),
   after: chainIds.optional(),
-  handTo: z.union([z.object({ botId: z.string().min(1).max(128) }).strict(), z.object({ groupId: z.string().min(1).max(128) }).strict()]).optional(),
+  handTo: z.object({ botId: z.string().min(1).max(128) }).strict().optional(),
 }).strict();
 
 export const routineToolDefinitionSchema = z.object({
@@ -257,7 +257,6 @@ export const storedOperationSchema = z.discriminatedUnion("action", [
 export const storedSnapshotSchema = storedDefinitionSchema.extend({
   enabled: z.boolean(),
   target: z.literal("room-goal").optional(),
-  groupId: z.string().min(1).max(128).optional(),
   resultsThreadId: z.string().min(1).max(128).optional(),
 }).strict();
 export const storedUndoSchema = z.object({

@@ -13,7 +13,7 @@ describe("dataContextFor", () => {
     expect(dataContextFor("fix this", { ...view, draftSql: "" }, recipient)).toEqual({ cardId: "c_1", draftSql: "" });
   });
 
-  it("sends nothing for a closed view, another bot, another task, a room, or an empty send", () => {
+  it("sends nothing for a closed view, another bot, another task, no chat, or an empty send", () => {
     expect(dataContextFor("hello", null, recipient)).toBeUndefined();
     expect(dataContextFor("hello", view, { ...recipient, botId: "other" })).toBeUndefined();
     expect(dataContextFor("hello", view, { ...recipient, threadId: "other" })).toBeUndefined();

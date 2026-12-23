@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Search, X } from "../../icons";
 import { BotAvatar, MausAvatar } from "@/components/Avatar";
-import { GroupAvatar, useGroupYou } from "@/components/GroupAvatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { landOnSearchHit } from "@/lib/focus-message";
@@ -67,7 +66,6 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
   const { state, dispatch } = useStore();
   const chrome = useChrome();
   const nativeSearch = Boolean(chrome?.onSearchChange && chrome.onSearchCancel);
-  const you = useGroupYou();
   const [query, setQuery] = useState("");
   const [searchSession, setSearchSession] = useState(0);
   const [retry, setRetry] = useState(0);
@@ -80,7 +78,6 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
   const q = query.trim();
   const normalized = normalizeSearch(q);
   const bots = state.bots.filter((bot) => !bot.hidden && normalizeSearch(bot.name).includes(normalized));
-  const groups = state.groups.filter((group) => normalizeSearch(group.name).includes(normalized));
   const recent = [...state.bots].filter((bot) => !bot.hidden).sort((a, b) => activity(b) - activity(a)).slice(0, 4);
   const current = results.query === q;
   const loading = Boolean(q) && (!current || results.status === "loading");
@@ -125,10 +122,8 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
     setOpenError(false);
     try {
       await landOnSearchHit(hit, state, dispatch, true);
-      const id = hit.groupId ?? hit.botId;
-      if (!id) throw new Error("missing search owner");
-      onOpenChat(id);
-      if (hit.botId) dispatch({ type: "switchTask", botId: hit.botId, threadId: hit.threadId, whole: true });
+      onOpenChat(hit.botId);
+      dispatch({ type: "switchTask", botId: hit.botId, threadId: hit.threadId, whole: true });
       dispatch({ type: "focusMessage", threadId: hit.threadId, messageId: hit.messageId, matchText: q });
     } catch {
       setOpenError(true);
@@ -177,10 +172,9 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
           </SettingsSection>
         </div>
       ) : <div className="px-2">
-        {(bots.length > 0 || groups.length > 0) && <SettingsSection title={t("mobile.search.owners")}>
+        {bots.length > 0 && <SettingsSection title={t("mobile.search.owners")}>
           <ul>
             {bots.map((bot) => <li key={bot.id}><button type="button" onClick={() => onOpenChat(bot.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-ink"><BotAvatar bot={bot} size={40} animated={false} label="" /><span className="min-w-0 truncate text-[16px] font-semibold">{bot.name}</span></button></li>)}
-            {groups.map((group) => <li key={group.id}><button type="button" onClick={() => onOpenChat(group.id)} className="mobile-row flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-ink"><GroupAvatar members={state.bots.filter((bot) => group.memberIds.includes(bot.id))} size={40} you={you} /><span className="min-w-0 truncate text-[16px] font-semibold">{group.name}</span></button></li>)}
           </ul>
         </SettingsSection>}
         {loading ? <div role="status" aria-label={t("mobile.search.loading")} className="px-3 py-2">
@@ -192,9 +186,8 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
           <ul aria-busy={opening}>
             {hits.map((hit) => {
               const bot = state.bots.find((candidate) => candidate.id === hit.botId);
-              const group = state.groups.find((candidate) => candidate.id === hit.groupId);
               return <li key={`${hit.threadId}:${hit.messageId}`}><button type="button" disabled={opening} onClick={() => { void openHit(hit); }} className="mobile-row flex min-h-[64px] w-full items-start gap-3 rounded-2xl px-3 py-3 text-left disabled:opacity-60">
-                <span className="shrink-0">{group ? <GroupAvatar members={state.bots.filter((candidate) => group.memberIds.includes(candidate.id))} size={40} you={you} /> : bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <MausAvatar color="blue" size={40} animated={false} label="" />}</span>
+                <span className="shrink-0">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <MausAvatar color="blue" size={40} animated={false} label="" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{hit.name}</span><time dateTime={new Date(hit.at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(hit.at)}</time></span>
                   <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(searchSnippetText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
@@ -202,7 +195,7 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
               </button></li>;
             })}
           </ul>
-        </SettingsSection> : bots.length === 0 && groups.length === 0 && !results.missingDevices?.length && <div role="status"><EmptyState art="map" title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
+        </SettingsSection> : bots.length === 0 && !results.missingDevices?.length && <div role="status"><EmptyState art="map" title={t("mobile.search.noResults", { query: q })} body={t("mobile.search.noResultsHint")} className="pt-12" /></div>}
         {current && !loading && <MissingDevicesLine devices={results.missingDevices} className="px-3 py-3 text-[15px] leading-5" />}
       </div>}
     </Sheet>

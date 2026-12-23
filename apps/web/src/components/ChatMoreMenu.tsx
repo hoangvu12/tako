@@ -38,7 +38,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const remoteClient = window.duskDesktop?.remoteClient?.active === true;
   const usage = usageSummary(bot, state.instances);
   const hasMessages = messages.length > 0;
-  const transcript = () => formatTranscriptMarkdown({ title: bot.name, messages, botName: bot.name, isGroup: false });
+  const transcript = () => formatTranscriptMarkdown({ title: bot.name, messages, botName: bot.name });
   const selection = profile.modelSelection;
   const modelName = phoneHeader && selection ? answeringModelName(state.instances, answeringModel(profile, bot.threadId, selection)) : "";
   // On a phone the header drops the profile pill's click target, the model chip and the Bot's screen button; they live here.

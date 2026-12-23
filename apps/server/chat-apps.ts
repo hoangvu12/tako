@@ -15,7 +15,6 @@ import { PageBundleError, readBotPageBundle, type BotFolders, type PageBundle, t
 import { redactSecretsInText } from "./redact.ts";
 import type { Message, StoreChange } from "./store.ts";
 
-const ROOM_REFUSAL = "Pages are not available in rooms yet. Answer in text.";
 const NO_SUCH_PAGE = "No page with that id in this conversation.";
 const NOT_A_PAGE = "That app came from an MCP server, not from show_html; it cannot be replaced. Show a new page instead.";
 
@@ -107,7 +106,6 @@ export function createAppCard(args: {
   if (input.tool !== "show_html" && input.tool !== "update_html") {
     return { ok: false, status: 400, error: "tool: must be show_html or update_html." };
   }
-  if (store.groupByThread(threadId)) return { ok: false, status: 409, error: ROOM_REFUSAL };
   const parsed = input.tool === "show_html" ? parseShowHtmlInput(input) : parseUpdateHtmlInput(input);
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
   const existing = "appId" in parsed.value ? appRow(store, threadId, parsed.value.appId) : undefined;

@@ -61,17 +61,13 @@ describe("a bot's reaction", () => {
     }
   });
 
-  it("refuses an emoji outside its set, another bot's chat and a room", () => {
+  it("refuses an emoji outside its set and another bot's chat", () => {
     const { store, bot, write } = fixture();
     write("hello");
     const otter = store.createBot({ name: "Otter" });
-    const room = store.createGroup("Launch", [bot.id, otter.id]);
-    store.appendMessage(room.threadId, { role: "user", kind: "text", text: "we shipped" });
     expect(reactAsBot(store, { botId: bot.id, threadId: bot.threadId, emoji: "👎" }).ok).toBe(false);
     expect(reactAsBot(store, { botId: bot.id, threadId: bot.threadId, emoji: "🔥" }).ok).toBe(false);
     expect(reactAsBot(store, { botId: otter.id, threadId: bot.threadId, emoji: "👍" }).ok).toBe(false);
-    expect(reactAsBot(store, { botId: bot.id, threadId: room.threadId, emoji: "🎉" }).ok).toBe(false);
-    expect(store.messagesFor(room.threadId).every((message) => !message.reactions)).toBe(true);
   });
 
   it("is never read back to the bot as a person's reaction", () => {
@@ -93,7 +89,7 @@ describe("the react tool", () => {
     const context = { client: { apiResponse } } as unknown as ToolCallContext;
     expect(await callReactTool({ emoji: "🎉" }, context)).toEqual({ text: "Reacted 🎉 to the person's message." });
     expect(apiResponse).toHaveBeenCalledWith("/api/internal/react", expect.objectContaining({ method: "POST", body: JSON.stringify({ emoji: "🎉" }) }));
-    apiResponse.mockResolvedValueOnce({ ok: false, status: 400, body: { error: "You can react only in your own chat with the person, not in a room." } } as never);
-    expect(await callReactTool({ emoji: "🎉", message_id: "m1" }, context)).toEqual({ text: "You can react only in your own chat with the person, not in a room.", isError: true });
+    apiResponse.mockResolvedValueOnce({ ok: false, status: 400, body: { error: "You can react only in your own chat with the person, not in a teammate's." } } as never);
+    expect(await callReactTool({ emoji: "🎉", message_id: "m1" }, context)).toEqual({ text: "You can react only in your own chat with the person, not in a teammate's.", isError: true });
   });
 });

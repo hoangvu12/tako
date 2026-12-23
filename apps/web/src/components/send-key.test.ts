@@ -3,16 +3,16 @@ import { createElement, type ComponentProps, type ReactElement, type ReactNode }
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group, InstanceInfo } from "@/state/store";
+import type { Bot, InstanceInfo } from "@/state/store";
 import { SEND_KEYS, type SendKey } from "@/lib/send-key";
 import type { ApprovalModeSelector } from "./ApprovalModeSelector";
 import type { ModelPicker } from "./ModelPicker";
 
-const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), instances: [] as unknown[], config: undefined as unknown, pendingQueued: {} as Record<string, unknown[]> }));
+const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), instances: [] as unknown[], config: undefined as unknown, pendingQueued: {} as Record<string, unknown[]>, bots: [] as Bot[] }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, api: vi.fn(async () => ({})), useStore: () => ({
-    state: { ...original.initialState, instances: fixture.instances, config: fixture.config ?? original.initialState.config, pendingQueued: fixture.pendingQueued },
+    state: { ...original.initialState, bots: fixture.bots, instances: fixture.instances, config: fixture.config ?? original.initialState.config, pendingQueued: fixture.pendingQueued },
     dispatch: fixture.dispatch,
   }) };
 });
@@ -44,11 +44,6 @@ const bot: Bot = {
   tasks: [{ threadId: "selected", title: "Selected", createdAt: 1, busy: false, activity: "idle",
     modelSelection: { instanceId: "test", model: "thread-model" }, approvalMode: "ask" }],
 };
-const room = {
-  id: "room", threadId: "room-thread", name: "Launch", memberIds: ["bot"],
-  defaultResponder: { kind: "member", botId: "bot" }, bulletin: "", unread: false,
-  createdAt: 1, messages: [],
-} as unknown as Group;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -70,7 +65,7 @@ function press(input: Element, init: KeyboardEventInit & { keyCode?: number } = 
   return event;
 }
 
-const sends = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => ["send", "sendGroup", "editMessage"].includes(action.type));
+const sends = () => fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => ["send", "editMessage"].includes(action.type));
 
 function expectSendKey(mode: SendKey, input: () => HTMLTextAreaElement, sent: () => number) {
   const ime = [{ isComposing: true }, { keyCode: 229 }, { isComposing: true, shiftKey: true }, { keyCode: 229, shiftKey: true }, { isComposing: true, ctrlKey: true }, { keyCode: 229, metaKey: true }];
@@ -123,13 +118,6 @@ describe.each(SEND_KEYS)("in %s mode", (mode) => {
     expect(sends().at(-1)).toEqual(expect.objectContaining({ type: "send", text: "third" }));
   });
 
-  it("a room's composer follows the same key", () => {
-    render(createElement(Composer, { group: room, members: [bot] }));
-    type(textarea(), "hello room");
-    expectSendKey(mode, textarea, () => sends().length);
-    expect(sends()).toEqual([expect.objectContaining({ type: "sendGroup", groupId: "room", text: "hello room" })]);
-  });
-
   it("editing a sent message submits on the same key", () => {
     render(createElement(ChatView, { bot: { ...bot, messages: [{ id: "ask", role: "user", kind: "text", at: 1, text: "Try the new model" }] } }));
     flushSync(() => host.querySelector<HTMLButtonElement>('[data-mid="ask"] button[aria-haspopup="menu"]')!.click());
@@ -146,7 +134,8 @@ describe("an input method in the composer's menus", () => {
   const ime = [{ isComposing: true }, { keyCode: 229 }];
 
   it("leaves the Enter that confirms 山田 to the input method, not the mention menu", () => {
-    render(createElement(Composer, { group: room, members: [{ ...bot, name: "山田" }] }));
+    fixture.bots = [{ ...bot, id: "yamada", threadId: "yamada-thread", name: "山田" }];
+    render(createElement(Composer, { bot }));
     type(textarea(), "@山田");
     // a real input method opens a composition before its candidate keys arrive
     flushSync(() => textarea().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
@@ -243,13 +232,10 @@ describe("a message sent while a one-to-one bot works", () => {
     expect(followUps()).toEqual(["steer", "queue"]);
   });
 
-  it("shows no Enter hint for an idle bot or a room", () => {
+  it("shows no Enter hint for an idle bot", () => {
     fixture.instances = [steers];
     render(createElement(Composer, { bot }));
     type(textarea(), "idle");
-    expect(host.querySelector("[data-composer-follow-up-hint]")).toBeNull();
-    render(createElement(Composer, { group: { ...room, busyBotId: "bot" }, members: [bot] }));
-    type(textarea(), "room");
     expect(host.querySelector("[data-composer-follow-up-hint]")).toBeNull();
   });
 
@@ -323,25 +309,6 @@ describe("a message sent while a one-to-one bot works", () => {
     }
   });
 
-  it("in advanced mode, in a room with no call button, Stop takes the mic's place while it works and gives it back after", () => {
-    fixture.config = { features: { skillAuthoring: false, advancedMode: true } };
-    try {
-      const stop = () => host.querySelector<HTMLButtonElement>("[data-composer-stop]");
-      const mic = () => host.querySelector("[data-voice-mic]");
-      render(createElement(Composer, { group: { ...room, busyBotId: "bot" }, members: [bot] }));
-      type(textarea(), "");
-      expect(stop()?.getAttribute("aria-label")).toBe("Stop");
-      expect(mic()).toBeNull();
-      flushSync(() => stop()!.click());
-      expect(fixture.dispatch.mock.calls.map(([action]) => action).at(-1)).toMatchObject({ type: "interruptGroup", groupId: room.id });
-      render(createElement(Composer, { group: room, members: [bot] }));
-      expect(stop()).toBeNull();
-      expect(mic()).not.toBeNull();
-    } finally {
-      fixture.config = undefined;
-    }
-  });
-
   it("follows the setting: Enter queues and Ctrl/⌘ steers once the person picks queue", () => {
     fixture.instances = [steers];
     setFollowUpDefault("queue");
@@ -402,16 +369,12 @@ describe("a message sent while a one-to-one bot works", () => {
     fixture.pendingQueued = {};
   });
 
-  it("leaves an idle bot and a room's queue as they were", () => {
+  it("leaves an idle bot's send as it was", () => {
     fixture.instances = [steers];
     render(createElement(Composer, { bot }));
     type(textarea(), "idle");
     press(textarea(), { ctrlKey: true });
     expect(chooser()).toBeNull();
-    render(createElement(Composer, { group: { ...room, busyBotId: "bot" }, members: [bot] }));
-    type(textarea(), "room");
-    press(textarea(), { ctrlKey: true });
-    expect(chooser()).toBeNull();
-    expect(sends().map((action) => [action.type, "followUp" in action])).toEqual([["send", false], ["sendGroup", false]]);
+    expect(sends().map((action) => [action.type, "followUp" in action])).toEqual([["send", false]]);
   });
 });

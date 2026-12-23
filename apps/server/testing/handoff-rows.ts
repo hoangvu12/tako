@@ -13,9 +13,7 @@ export function readHandoffs(dataDir: string): HandoffView[] {
   const db = new DatabaseSync(file, { readOnly: true });
   try {
     const rows = db.prepare("SELECT json FROM assignments ORDER BY created_at, rowid").all() as Array<{ json: string }>;
-    const all = rows.map((row) => JSON.parse(row.json) as Assignment);
-    const byId = new Map(all.map((a) => [a.id, a]));
-    return all.map((a) => view(a, a.parentId ? byId.get(a.parentId) : undefined));
+    return rows.map((row) => view(JSON.parse(row.json) as Assignment));
   } finally {
     db.close();
   }

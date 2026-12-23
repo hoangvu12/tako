@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { askConfirm, ConfirmDialog, type ConfirmRequest } from "./ConfirmDialog";
 
 export type Ask = (request: ConfirmRequest) => Promise<boolean>;
@@ -9,7 +9,7 @@ const AskInScreen = createContext<Ask | null>(null);
 
 export const useAskOnBotDevice = (): Ask => useContext(AskInScreen) ?? askConfirm;
 
-type Owner = Pick<Bot | Group, "id" | "device" | "deviceOffline">;
+type Owner = Pick<Bot, "id" | "device" | "deviceOffline">;
 
 export function useAskDialog(of: Owner | undefined): [ask: Ask, dialog: ReactNode] {
   const [asked, setAsked] = useState<{ request: ConfirmRequest; settle: (confirmed: boolean) => void; open: boolean } | null>(null);

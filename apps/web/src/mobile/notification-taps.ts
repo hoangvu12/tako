@@ -4,13 +4,13 @@ import { phoneActionFrom, type NativeAction } from "./phone-actions";
 /** A push the bot host sent: its ids in a `dusk` or `omb` block (APNs), or flat in FCM's data with the kind beside them. */
 export function fromBotHost(data: Record<string, unknown>): boolean {
   if (["dusk", "omb"].some((key) => data[key] && typeof data[key] === "object")) return true;
-  return typeof data.kind === "string" && typeof data.threadId === "string" && (typeof data.botId === "string" || typeof data.groupId === "string");
+  return typeof data.kind === "string" && typeof data.threadId === "string" && typeof data.botId === "string";
 }
 
 /** An older link's push, with `bot`, `thread` and the like at the top level. */
 export function linkTarget(data: Record<string, unknown>): MobileOpenTarget {
   const target: MobileOpenTarget = {};
-  const fields = { env: "environmentId", bot: "botId", group: "groupId", thread: "threadId", message: "messageId" } as const;
+  const fields = { env: "environmentId", bot: "botId", thread: "threadId", message: "messageId" } as const;
   for (const [field, key] of Object.entries(fields)) {
     if (typeof data[field] === "string") target[key] = data[field];
   }

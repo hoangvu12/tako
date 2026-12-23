@@ -1,15 +1,12 @@
 import { createServer } from "node:http";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { expect, it, vi } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
 import { STOPPED_TURN_NAME } from "../../packages/shared/client-cancel.ts";
 import { unaskedStopMessage } from "./harness/unasked-stop.ts";
-import { roomRetryRequest } from "../web/src/lib/room-retry.ts";
 
 const CANCELLED = "The request was cancelled by the client.";
 const PARTIAL = "Partial answer before the stop.";
-const UNLISTED_HARMLESS_READ = "list_rooms";
+const UNLISTED_HARMLESS_READ = "list_bots";
 
 type ChatMessage = { role: string; content?: unknown; tool_call_id?: string };
 type ChatRequest = { messages: ChatMessage[]; tools?: Array<{ function: { name: string } }> };
@@ -23,7 +20,7 @@ const lastUser = (request: ChatRequest) => {
   return typeof content === "string" ? content : JSON.stringify(content ?? "");
 };
 
-it("says in words that a turn nobody stopped was cut off, and retries the room request a client abort stopped", async () => {
+it("says in words that a turn nobody stopped was cut off", async () => {
   const requests: ChatRequest[] = [];
   const upstream = createServer(async (req, res) => {
     if (req.url === "/v1/models") {
@@ -41,15 +38,6 @@ it("says in words that a turn nobody stopped was cut off, and retries the room r
     res.writeHead(200, { "content-type": "text/event-stream" });
     if (request.messages.at(-1)?.tool_call_id?.startsWith("send-")) {
       res.end(frame({ content: "" }, "stop") + "data: [DONE]\n\n");
-      return;
-    }
-    // A room prompt can quote the bot's other work, so room lines go first.
-    if (user.includes("Say hello first.") && !user.includes("Read the brief.")) {
-      res.end(say("Hello.", true));
-      return;
-    }
-    if (user.includes("Read the brief.")) {
-      res.end(frame({ content: CANCELLED }, "stop") + "data: [DONE]\n\n");
       return;
     }
     if (user.includes("Use the tool, then stop.")) {
@@ -102,35 +90,6 @@ it("says in words that a turn nobody stopped was cut off, and retries the room r
     expect(direct.some((message) => message.kind === "text" && message.text === PARTIAL)).toBe(true);
     expect(direct.some((message) => message.card)).toBe(false);
     expect(digest.digest.reply).toBe(PARTIAL);
-
-    const { group } = await api("POST", "/api/groups", {
-      name: "Stop room", memberIds: [bot.id],
-      setup: { bulletin: "" },
-    });
-    await control(["send-channel", "--channel", group.id, "--text", "Say hello first."]);
-    expect((await control(["wait", "--channel", group.id, "--timeout", "30"])).status).toBe("settled");
-    const brief = join(fixture.info.dataDir, "brief.txt");
-    writeFileSync(brief, "fixture brief");
-    const request = `Read the brief.\n\n<attached-file path="${brief}" name="brief.txt" />`;
-    await api("POST", `/api/groups/${group.id}/messages`, { text: request, threadId: group.threadId });
-    await control(["wait", "--channel", group.id, "--timeout", "30"]);
-    const room = await messages(group.threadId);
-    const stoppedIndex = room.findIndex((message) => message.tool?.name === STOPPED_TURN_NAME);
-    expect(stoppedIndex).toBeGreaterThan(0);
-    expect(room.some((message) => message.kind === "text" && message.text === CANCELLED)).toBe(false);
-    const sent = room.find((message) => message.role === "user" && message.text?.includes("Read the brief."));
-    const retry = roomRetryRequest(room, stoppedIndex);
-    expect(retry).toMatchObject({ messageId: sent.id });
-    expect(retry!.text).toContain("Read the brief.");
-    expect(retry!.text).toContain(`path="${brief}"`);
-    expect(retry!.text).not.toContain("Say hello first.");
-
-    const before = requests.length;
-    await api("POST", `/api/groups/${group.id}/messages`, { text: retry!.text, threadId: group.threadId });
-    await control(["wait", "--channel", group.id, "--timeout", "30"]);
-    const resent = lastUser(requests.slice(before).at(-1)!);
-    expect(resent).toContain("Read the brief.");
-    expect(resent).toContain("brief.txt");
   } finally {
     await fixture.close();
     upstream.closeAllConnections();

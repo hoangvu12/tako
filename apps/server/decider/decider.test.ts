@@ -10,7 +10,7 @@ import { DECIDER_LOG_DIR, flushDeciderLog } from "./log.ts";
 import { jevEndpoint, parseJevResponse } from "./jev.ts";
 
 const KEY = "tsk_unit_secret_key_0123456789abcdef";
-const ON: AppConfig = { decider: { enabled: true, key: KEY, jobs: { roomRouting: true } } };
+const ON: AppConfig = { decider: { enabled: true, key: KEY, jobs: { inboxTriage: true } } };
 const OPTIONS = { maya: "Maya, Product Designer bot.", theo: "Theo, Frontend Engineer bot." };
 const QUESTION = { instructions: "Which bot should answer `new_message`?", options: OPTIONS };
 const STATE = { new_message: { from: "Milind", text: "PRIVATE-MESSAGE-TEXT the navbar overlaps on Safari" } };
@@ -36,25 +36,25 @@ describe("decider gates: never a call, never a throw", () => {
     ["the switch is off", { decider: { enabled: false, key: KEY } }, "disabled"],
     ["the decider was never set up", {}, "disabled"],
     ["no key is saved", { decider: { enabled: true, key: "  " } }, "no_key"],
-    ["the job is off", { decider: { enabled: true, key: KEY, jobs: { roomRouting: false } } }, "job_off"],
+    ["the job is off", { decider: { enabled: true, key: KEY, jobs: { inboxTriage: false } } }, "job_off"],
     ["the provider is off", { decider: { enabled: true, key: KEY, provider: "off" } }, "disabled"],
   ] as Array<[string, AppConfig, string]>)("%s → %s", async (_name, config, reason) => {
     const fetchImpl = vi.fn<typeof fetch>();
-    const result = await decider(config, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(config, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toEqual({ ok: false, reason });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("a config reader that throws still comes back as ok:false", async () => {
     const broken = createDecider({ config: () => { throw new Error("boom"); }, fetch: vi.fn() as unknown as typeof fetch });
-    await expect(broken.yesNo("roomRouting", STATE, "Is it?")).resolves.toMatchObject({ ok: false });
+    await expect(broken.yesNo("inboxTriage", STATE, "Is it?")).resolves.toMatchObject({ ok: false });
   });
 });
 
 describe("the request on the wire", () => {
   it("POSTs the bench's working shape: state + model + questions with instructions and criteria", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(choiceBody("theo", { theo: 0.97, maya: 0.03 })));
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result.ok).toBe(true);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, init] = fetchImpl.mock.calls[0]!;
@@ -74,8 +74,8 @@ describe("the request on the wire", () => {
       .mockResolvedValueOnce(jsonResponse({ answers: { answer: { type: "noul", noul: 0.81 } } }))
       .mockResolvedValueOnce(jsonResponse({ answers: { answer: { type: "score", score: 1.2, probabilities: { 0: 0.1, 1: 0.6, 2: 0.3 } } } }));
     const d = decider(ON, fetchImpl);
-    await expect(d.yesNo("roomRouting", STATE, "Is this about the navbar?")).resolves.toMatchObject({ ok: true, answers: { type: "yesno", p: 0.81 } });
-    await expect(d.score("roomRouting", STATE, { instructions: "How hard?", levels: ["easy", "medium", "hard"] }))
+    await expect(d.yesNo("inboxTriage", STATE, "Is this about the navbar?")).resolves.toMatchObject({ ok: true, answers: { type: "yesno", p: 0.81 } });
+    await expect(d.score("inboxTriage", STATE, { instructions: "How hard?", levels: ["easy", "medium", "hard"] }))
       .resolves.toMatchObject({ ok: true, answers: { type: "score", score: 1.2, level: 1 } });
     expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)).questions).toEqual({ answer: { type: "noul", instructions: "Is this about the navbar?" } });
     expect(JSON.parse(String(fetchImpl.mock.calls[1]![1]?.body)).questions).toEqual({
@@ -87,7 +87,7 @@ describe("the request on the wire", () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({
       answers: { route: { type: "choice", choice: "maya", probabilities: { maya: 0.9, theo: 0.1 } }, urgent: { type: "noul", noul: 0.2 } },
     }));
-    const result = await decider(ON, fetchImpl).ask("roomRouting", STATE, {
+    const result = await decider(ON, fetchImpl).ask("inboxTriage", STATE, {
       route: { type: "choice", instructions: "Who?", options: OPTIONS },
       urgent: { type: "yesno", instructions: "Urgent?" },
     });
@@ -102,16 +102,16 @@ describe("the request on the wire", () => {
     expect(jevEndpoint("https://user:pw@jev.example.com")).toBeNull();
     const fetchImpl = vi.fn<typeof fetch>();
     const remote = { decider: { ...ON.decider, baseUrl: "http://jev.example.com" } };
-    await expect(decider(remote, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "misconfigured" });
+    await expect(decider(remote, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "misconfigured" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("refuses questions outside the API's limits without calling it", async () => {
     const fetchImpl = vi.fn<typeof fetch>();
     const many = Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`o${i}`, `option ${i}`]));
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, { instructions: "?", options: many }))
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, { instructions: "?", options: many }))
       .resolves.toMatchObject({ ok: false, reason: "misconfigured" });
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, { instructions: "?", options: { only: "one" } }))
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, { instructions: "?", options: { only: "one" } }))
       .resolves.toMatchObject({ ok: false, reason: "misconfigured" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -120,7 +120,7 @@ describe("the request on the wire", () => {
 describe("answers are validated strictly", () => {
   it("reports the chosen option, its probability and the margin to the runner-up", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(choiceBody("theo", { theo: 0.94, maya: 0.06 })));
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: true, provider: "jev", inputTokens: 612, model: "jev-1.13.0" });
     if (!result.ok) throw new Error("expected an answer");
     expect(result.answers.choice).toBe("theo");
@@ -141,12 +141,12 @@ describe("answers are validated strictly", () => {
     ["no answers at all", { model: "jev-1.13.0" }],
   ])("%s → malformed", async (_name, body) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(body));
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("a body that is not JSON → malformed", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("<html>gateway</html>", { status: 200 }));
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false, reason: "malformed" });
   });
 
   it("yes/no must be a probability", () => {
@@ -169,14 +169,14 @@ describe("failures come back as reasons", () => {
   ])("HTTP %i → %s", async (status, reason) => {
     // an error body that echoes the key must never surface anywhere
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(`bad key ${KEY}`, { status }));
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: false, reason, status });
     expect(JSON.stringify(result)).not.toContain(KEY);
   });
 
   it("a network failure → unreachable", async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError(`fetch failed for ${KEY}`));
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: false, reason: "unreachable" });
     expect(JSON.stringify(result)).not.toContain(KEY);
   });
@@ -186,7 +186,7 @@ describe("failures come back as reasons", () => {
       init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     }));
     const started = Date.now();
-    const result = await decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION, { timeoutMs: 80 });
+    const result = await decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION, { timeoutMs: 80 });
     expect(result).toMatchObject({ ok: false, reason: "timeout" });
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(fetchImpl.mock.calls[0]![1]?.signal?.aborted).toBe(true);
@@ -195,7 +195,7 @@ describe("failures come back as reasons", () => {
   it("a body that stalls after its headers still ends at the budget", async () => {
     const stalled = { ok: true, status: 200, json: () => new Promise(() => undefined), body: null } as unknown as Response;
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(stalled);
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION, { timeoutMs: 80 }))
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION, { timeoutMs: 80 }))
       .resolves.toMatchObject({ ok: false, reason: "timeout" });
   });
 
@@ -204,18 +204,18 @@ describe("failures come back as reasons", () => {
     const fetchImpl = vi.fn<typeof fetch>((_url, init) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
     }));
-    const pending = decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION, { signal: controller.signal, timeoutMs: 5_000 });
+    const pending = decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION, { signal: controller.signal, timeoutMs: 5_000 });
     setTimeout(() => controller.abort(), 20);
     await expect(pending).resolves.toMatchObject({ ok: false, reason: "cancelled" });
     const already = new AbortController();
     already.abort();
-    await expect(decider(ON, vi.fn<typeof fetch>()).choose("roomRouting", STATE, QUESTION, { signal: already.signal }))
+    await expect(decider(ON, vi.fn<typeof fetch>()).choose("inboxTriage", STATE, QUESTION, { signal: already.signal }))
       .resolves.toMatchObject({ ok: false, reason: "cancelled" });
   });
 
   it("a fetch that throws synchronously never escapes", async () => {
     const fetchImpl = vi.fn<typeof fetch>(() => { throw new Error("sync boom"); });
-    await expect(decider(ON, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: false });
+    await expect(decider(ON, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: false });
   });
 });
 
@@ -230,9 +230,9 @@ describe("the decision log", () => {
       .mockResolvedValueOnce(jsonResponse(choiceBody("theo", { theo: 0.94, maya: 0.06 })))
       .mockResolvedValueOnce(new Response(`echo ${KEY}`, { status: 529 }));
     const d = decider(ON, fetchImpl, dataDir);
-    await d.choose("roomRouting", STATE, QUESTION);
-    await d.choose("roomRouting", STATE, QUESTION);
-    await decider({ decider: { enabled: false, key: KEY } }, fetchImpl, dataDir).choose("roomRouting", STATE, QUESTION);
+    await d.choose("inboxTriage", STATE, QUESTION);
+    await d.choose("inboxTriage", STATE, QUESTION);
+    await decider({ decider: { enabled: false, key: KEY } }, fetchImpl, dataDir).choose("inboxTriage", STATE, QUESTION);
     await flushDeciderLog(dataDir);
 
     const dir = join(dataDir, DECIDER_LOG_DIR);
@@ -242,7 +242,7 @@ describe("the decision log", () => {
     const text = readFileSync(join(dir, file!), "utf8");
     const rows = text.trim().split("\n").map((line) => JSON.parse(line));
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ seam: "roomRouting", provider: "jev", ok: true, choice: "theo", pTop: 0.94, inputTokens: 612 });
+    expect(rows[0]).toMatchObject({ seam: "inboxTriage", provider: "jev", ok: true, choice: "theo", pTop: 0.94, inputTokens: 612 });
     expect(rows[0].margin).toBeCloseTo(0.88);
     expect(rows[0].stateHash).toMatch(/^[0-9a-f]{16}$/);
     expect(typeof rows[0].latencyMs).toBe("number");
@@ -267,10 +267,10 @@ describe("the key check", () => {
 });
 
 describe("settings rules", () => {
-  it("saving a key switches the decider and its room job on", () => {
-    expect(deciderSavePatch({ key: " tsk_new " }, undefined)).toEqual({ ok: true, patch: { key: "tsk_new", enabled: true, jobs: { roomRouting: true } } });
-    expect(deciderSavePatch({ key: "tsk_new" }, { enabled: false, jobs: { roomRouting: false } }))
-      .toMatchObject({ ok: true, patch: { enabled: true, jobs: { roomRouting: true } } });
+  it("saving a key switches the decider and its job on", () => {
+    expect(deciderSavePatch({ key: " tsk_new " }, undefined)).toEqual({ ok: true, patch: { key: "tsk_new", enabled: true } });
+    expect(deciderSavePatch({ key: "tsk_new" }, { enabled: false }))
+      .toMatchObject({ ok: true, patch: { enabled: true } });
   });
 
   it("clearing the key switches it off; switching on with no key is refused", () => {
@@ -280,23 +280,23 @@ describe("settings rules", () => {
   });
 
   it("a job switch merges with the others", () => {
-    expect(deciderSavePatch({ jobs: { roomRouting: false } }, { key: KEY, jobs: { roomRouting: true } }))
-      .toEqual({ ok: true, patch: { jobs: { roomRouting: false } } });
+    expect(deciderSavePatch({ jobs: { inboxTriage: false } }, { key: KEY, jobs: { inboxTriage: true } }))
+      .toEqual({ ok: true, patch: { jobs: { inboxTriage: false } } });
   });
 
   it("status is booleans only and the switch reads off while no key is saved", () => {
-    expect(describeDecider(ON)).toEqual({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
+    expect(describeDecider(ON)).toEqual({ provider: "jev", configured: true, enabled: true });
     expect(JSON.stringify(describeDecider({ decider: { ...ON.decider, baseUrl: "https://internal.example" } }))).not.toMatch(/tsk_|internal/);
     expect(describeDecider({ decider: { enabled: true } })).toMatchObject({ configured: false, enabled: false });
-    expect(deciderReady(ON, "roomRouting")).toBe(true);
-    expect(deciderReady({ decider: { ...ON.decider, jobs: { roomRouting: false } } }, "roomRouting")).toBe(false);
-    expect(deciderReady({ decider: { enabled: true } }, "roomRouting")).toBe(false);
+    expect(deciderReady(ON, "inboxTriage")).toBe(true);
+    expect(deciderReady({ decider: { ...ON.decider, jobs: { inboxTriage: false } } }, "inboxTriage")).toBe(false);
+    expect(deciderReady({ decider: { enabled: true } }, "inboxTriage")).toBe(false);
   });
 });
 
 describe("OpenRouter as the provider", () => {
   const OR_KEY = "sk-or-v1-unit-openrouter-key-0123456789";
-  const OR: AppConfig = { decider: { enabled: true, provider: "openrouter", openrouterKey: OR_KEY, openrouterModel: "openai/gpt-4o-mini", jobs: { roomRouting: true } } };
+  const OR: AppConfig = { decider: { enabled: true, provider: "openrouter", openrouterKey: OR_KEY, openrouterModel: "openai/gpt-4o-mini", jobs: { inboxTriage: true } } };
   const answer = (choice: string, probabilities: Record<string, number>) => new Response(JSON.stringify({
     model: "openai/gpt-4o-mini",
     choices: [{ message: { content: JSON.stringify({ answers: { answer: { choice, probabilities } } }) } }],
@@ -310,16 +310,16 @@ describe("OpenRouter as the provider", () => {
   it.each([
     ["the switch is off", { decider: { ...OR.decider, enabled: false } }, "disabled"],
     ["no key is saved at all", { decider: { ...OR.decider, openrouterKey: " " } }, "no_key"],
-    ["the job is off", { decider: { ...OR.decider, jobs: { roomRouting: false } } }, "job_off"],
+    ["the job is off", { decider: { ...OR.decider, jobs: { inboxTriage: false } } }, "job_off"],
   ] as Array<[string, AppConfig, string]>)("%s → %s, with no call", async (_name, config, reason) => {
     const fetchImpl = vi.fn<typeof fetch>();
-    await expect(decider(config, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toEqual({ ok: false, reason });
+    await expect(decider(config, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toEqual({ ok: false, reason });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("goes to OpenRouter with its own key and model", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => answer("theo", { theo: 0.9, maya: 0.1 }));
-    const result = await decider(OR, fetchImpl).choose("roomRouting", STATE, QUESTION);
+    const result = await decider(OR, fetchImpl).choose("inboxTriage", STATE, QUESTION);
     expect(result).toMatchObject({ ok: true, provider: "openrouter", model: "openai/gpt-4o-mini", inputTokens: 300 });
     expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect(authOf(fetchImpl)).toBe(`Bearer ${OR_KEY}`);
@@ -330,7 +330,7 @@ describe("OpenRouter as the provider", () => {
   it("a configured OpenRouter base URL carries the key, and a Jev base URL never does", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => answer("theo", { theo: 0.9, maya: 0.1 }));
     await decider({ decider: { ...OR.decider, openrouterBaseUrl: "http://127.0.0.1:9/v1", baseUrl: "https://jev.example.com" } }, fetchImpl)
-      .choose("roomRouting", STATE, QUESTION);
+      .choose("inboxTriage", STATE, QUESTION);
     expect(String(fetchImpl.mock.calls[0]![0])).toBe("http://127.0.0.1:9/v1/chat/completions");
   });
 
@@ -340,20 +340,20 @@ describe("OpenRouter as the provider", () => {
       .mockResolvedValueOnce(answer("theo", { theo: 0.9, maya: 0.1 }))
       .mockResolvedValueOnce(new Response(`echo ${OR_KEY}`, { status: 402 }));
     const d = decider(OR, fetchImpl, dataDir);
-    await d.choose("roomRouting", STATE, QUESTION);
-    await d.choose("roomRouting", STATE, QUESTION);
+    await d.choose("inboxTriage", STATE, QUESTION);
+    await d.choose("inboxTriage", STATE, QUESTION);
     await flushDeciderLog(dataDir);
     const dir = join(dataDir, DECIDER_LOG_DIR);
     const text = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("");
     const rows = text.trim().split("\n").map((line) => JSON.parse(line));
-    expect(rows[0]).toMatchObject({ seam: "roomRouting", provider: "openrouter", model: "openai/gpt-4o-mini", ok: true, choice: "theo", pTop: 0.9, inputTokens: 300 });
+    expect(rows[0]).toMatchObject({ seam: "inboxTriage", provider: "openrouter", model: "openai/gpt-4o-mini", ok: true, choice: "theo", pTop: 0.9, inputTokens: 300 });
     expect(rows[1]).toMatchObject({ provider: "openrouter", model: "openai/gpt-4o-mini", ok: false, reason: "http_error", status: 402 });
     for (const secret of ["PRIVATE-MESSAGE-TEXT", "Product Designer", OR_KEY]) expect(text).not.toContain(secret);
   });
 
   it("a Jev log row stays without a model", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "dusk-decider-jev-log-"));
-    await decider(ON, vi.fn<typeof fetch>(async () => jsonResponse(choiceBody("theo", { theo: 0.94, maya: 0.06 }))), dataDir).choose("roomRouting", STATE, QUESTION);
+    await decider(ON, vi.fn<typeof fetch>(async () => jsonResponse(choiceBody("theo", { theo: 0.94, maya: 0.06 }))), dataDir).choose("inboxTriage", STATE, QUESTION);
     await flushDeciderLog(dataDir);
     const dir = join(dataDir, DECIDER_LOG_DIR);
     const [row] = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("").trim().split("\n").map((line) => JSON.parse(line));
@@ -372,10 +372,10 @@ describe("OpenRouter as the provider", () => {
 
   it("Settings status names the provider and the model in use, and never a key", () => {
     const status = describeDecider(OR);
-    expect(status).toEqual({ provider: "openrouter", model: "openai/gpt-4o-mini", api: "chat", configured: true, keySource: "own", enabled: true, jobs: { roomRouting: true } });
+    expect(status).toEqual({ provider: "openrouter", model: "openai/gpt-4o-mini", api: "chat", configured: true, keySource: "own", enabled: true });
     expect(JSON.stringify(status)).not.toContain(OR_KEY);
     expect(describeDecider({ decider: { enabled: true, provider: "openrouter", key: KEY } })).toMatchObject({ provider: "jev", configured: true, enabled: true });
-    expect(describeDecider({ decider: { enabled: true, key: KEY } })).toEqual({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
+    expect(describeDecider({ decider: { enabled: true, key: KEY } })).toEqual({ provider: "jev", configured: true, enabled: true });
   });
 
   describe("the OpenRouter key from Settings → API keys", () => {
@@ -387,10 +387,10 @@ describe("OpenRouter as the provider", () => {
 
     it("is used when the decision model has no key of its own", async () => {
       const fetchImpl = vi.fn<typeof fetch>(async () => answer("theo", { theo: 0.9, maya: 0.1 }));
-      await expect(decider(shared(), fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toMatchObject({ ok: true, provider: "openrouter" });
+      await expect(decider(shared(), fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toMatchObject({ ok: true, provider: "openrouter" });
       expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://openrouter.ai/api/v1/chat/completions");
       expect(authOf(fetchImpl)).toBe(`Bearer ${SHARED_KEY}`);
-      expect(deciderReady(shared(), "roomRouting")).toBe(true);
+      expect(deciderReady(shared(), "inboxTriage")).toBe(true);
     });
 
     it("loses to a saved decision-model key, which also keeps a blank one from hiding it", async () => {
@@ -407,8 +407,8 @@ describe("OpenRouter as the provider", () => {
     it("with no key of either kind there is nothing to use", async () => {
       const fetchImpl = yes();
       const none: AppConfig = { openrouter: { key: " " }, decider: { enabled: true, provider: "openrouter" } };
-      expect(deciderReady(none, "roomRouting")).toBe(false);
-      await expect(decider(none, fetchImpl).choose("roomRouting", STATE, QUESTION)).resolves.toEqual({ ok: false, reason: "no_key" });
+      expect(deciderReady(none, "inboxTriage")).toBe(false);
+      await expect(decider(none, fetchImpl).choose("inboxTriage", STATE, QUESTION)).resolves.toEqual({ ok: false, reason: "no_key" });
       await expect(decider(none, fetchImpl).testKey()).resolves.toEqual({ ok: false, reason: "no_key" });
       expect(fetchImpl).not.toHaveBeenCalled();
     });
@@ -416,7 +416,7 @@ describe("OpenRouter as the provider", () => {
     it("never goes to an operator's base URL, which only an own key may use", async () => {
       const fetchImpl = yes();
       const elsewhere = { openrouterBaseUrl: "http://127.0.0.1:9/v1" };
-      expect(deciderReady(shared(elsewhere), "roomRouting")).toBe(false);
+      expect(deciderReady(shared(elsewhere), "inboxTriage")).toBe(false);
       await expect(decider(shared(elsewhere), fetchImpl).testKey()).resolves.toEqual({ ok: false, reason: "no_key" });
       expect(fetchImpl).not.toHaveBeenCalled();
       await decider(shared({ ...elsewhere, openrouterKey: OR_KEY }), fetchImpl).testKey();
@@ -432,7 +432,7 @@ describe("OpenRouter as the provider", () => {
       await decider(jev, fetchImpl).testKey();
       expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://api.typesafe.ai/v1/systemone");
       expect(JSON.stringify(fetchImpl.mock.calls)).not.toContain(SHARED_KEY);
-      expect(describeDecider(jev)).toEqual({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
+      expect(describeDecider(jev)).toEqual({ provider: "jev", configured: true, enabled: true });
       // With no key of the decider's own, the engine's OpenRouter key is the fallback.
       expect(describeDecider({ openrouter: { key: SHARED_KEY }, decider: { enabled: true } })).toMatchObject({ provider: "openrouter", configured: true, keySource: "shared" });
     });
@@ -440,7 +440,7 @@ describe("OpenRouter as the provider", () => {
     it("status says which key is in use and whether a shared one is on file, never the key", () => {
       const status = (config: AppConfig) => describeDecider(config);
       expect(status(shared())).toEqual({
-        provider: "openrouter", model: "openai/gpt-4o-mini", api: "chat", configured: true, keySource: "shared", sharedKey: true, enabled: true, jobs: { roomRouting: true },
+        provider: "openrouter", model: "openai/gpt-4o-mini", api: "chat", configured: true, keySource: "shared", sharedKey: true, enabled: true,
       });
       expect(status(shared({ openrouterKey: OR_KEY }))).toMatchObject({ configured: true, keySource: "own", sharedKey: true });
       expect(status({ decider: { enabled: true, provider: "openrouter", openrouterKey: OR_KEY } })).toMatchObject({ configured: true, keySource: "own" });
@@ -462,7 +462,7 @@ describe("OpenRouter as the provider", () => {
         .toEqual({ ok: true, patch: { openrouterKey: "" } });
       expect(deciderSavePatch({ provider: "openrouter" }, { provider: "jev", enabled: false }, fallback)).toEqual({ ok: true, patch: { provider: "openrouter" } });
       expect(deciderSavePatch({ openrouterKey: "sk-or-new" }, { provider: "openrouter", enabled: false }, fallback))
-        .toMatchObject({ ok: true, patch: { enabled: true, jobs: { roomRouting: true } } });
+        .toMatchObject({ ok: true, patch: { enabled: true } });
       expect(deciderSavePatch({ enabled: true }, { provider: "openrouter" }, {})).toMatchObject({ ok: false });
       expect(deciderSavePatch({ openrouterKey: "" }, { provider: "openrouter", enabled: true, openrouterKey: OR_KEY }, {}))
         .toEqual({ ok: true, patch: { openrouterKey: "", enabled: false } });
@@ -495,11 +495,11 @@ describe("OpenRouter as the provider", () => {
 });
 
 describe("settings rules with two providers", () => {
-  it("saving the OpenRouter key switches the decider and its room job on", () => {
+  it("saving the OpenRouter key switches the decider and its job on", () => {
     expect(deciderSavePatch({ provider: "openrouter", openrouterKey: " sk-or-new " }, undefined))
-      .toEqual({ ok: true, patch: { provider: "openrouter", openrouterKey: "sk-or-new", enabled: true, jobs: { roomRouting: true } } });
-    expect(deciderSavePatch({ openrouterKey: "sk-or-new" }, { provider: "openrouter", enabled: false, jobs: { roomRouting: false } }))
-      .toMatchObject({ ok: true, patch: { enabled: true, jobs: { roomRouting: true } } });
+      .toEqual({ ok: true, patch: { provider: "openrouter", openrouterKey: "sk-or-new", enabled: true } });
+    expect(deciderSavePatch({ openrouterKey: "sk-or-new" }, { provider: "openrouter", enabled: false }))
+      .toMatchObject({ ok: true, patch: { enabled: true } });
   });
 
   it("clearing the last own key keeps it on only where the engine's OpenRouter key answers", () => {
@@ -510,8 +510,8 @@ describe("settings rules with two providers", () => {
   });
 
   it("any key saved switches it on; clearing one while another is on file leaves the switch alone", () => {
-    expect(deciderSavePatch({ key: " tsk_new " }, { provider: "openrouter", enabled: false })).toEqual({ ok: true, patch: { key: "tsk_new", enabled: true, jobs: { roomRouting: true } } });
-    expect(deciderSavePatch({ openrouterKey: "sk-or" }, { enabled: false, key: KEY })).toEqual({ ok: true, patch: { openrouterKey: "sk-or", enabled: true, jobs: { roomRouting: true } } });
+    expect(deciderSavePatch({ key: " tsk_new " }, { provider: "openrouter", enabled: false })).toEqual({ ok: true, patch: { key: "tsk_new", enabled: true } });
+    expect(deciderSavePatch({ openrouterKey: "sk-or" }, { enabled: false, key: KEY })).toEqual({ ok: true, patch: { openrouterKey: "sk-or", enabled: true } });
     expect(deciderSavePatch({ openrouterKey: "" }, { enabled: true, key: KEY })).toEqual({ ok: true, patch: { openrouterKey: "" } });
   });
 

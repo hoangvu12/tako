@@ -28,7 +28,7 @@ export function PhoneChatMenu({ bot }: { bot: Bot }) {
   const { items } = useChatMoreItems(bot, true);
   const share = platform.share ? () => {
     const thread = currentTaskBot(bot);
-    void platform.share!({ title: bot.name, text: formatTranscriptMarkdown({ title: bot.name, messages: visibleMessages(thread), botName: bot.name, isGroup: false }) });
+    void platform.share!({ title: bot.name, text: formatTranscriptMarkdown({ title: bot.name, messages: visibleMessages(thread), botName: bot.name }) });
   } : null;
   return (
     <SidebarPopoverMenu

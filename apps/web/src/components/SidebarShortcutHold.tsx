@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { shownRowIds } from "@/lib/sidebar-shortcut-order";
+import { shownBotIds } from "@/lib/sidebar-shortcut-order";
 
 /** Long enough that ⌘C, ⌘V and the like never flash the hints; a deliberate hold still feels immediate. */
 export const SHORTCUT_HOLD_MS = 300;
@@ -76,11 +76,11 @@ export function createShortcutHold(modifier: ShortcutModifier, readOrder: () => 
 }
 
 let shared: ReturnType<typeof createShortcutHold> | null = null;
-const hold = () => (shared ??= createShortcutHold(shortcutModifier(), () => shownRowIds(document.querySelector("[data-sidebar-root]"))));
+const hold = () => (shared ??= createShortcutHold(shortcutModifier(), () => shownBotIds(document.querySelector("[data-sidebar-root]"))));
 
 const noSubscribe = () => () => {};
 
-/** This bot's or group chat's number while ⌘ (Ctrl elsewhere) is held, else null. */
+/** This bot's number while ⌘ (Ctrl elsewhere) is held, else null. */
 export function useShortcutSlot(rowId: string, enabled = true): number | null {
   const store = hold();
   return useSyncExternalStore(

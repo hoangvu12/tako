@@ -51,7 +51,7 @@ describe("this computer's copy, frozen at the move", () => {
     const freeze = createMoveFreeze({ dataDir: dataDir() });
     expect(freeze.refuses("POST", "/api/bots/b1/messages")).toBeNull();
     freeze.freeze(null);
-    for (const [method, path] of [["POST", "/api/bots/b1/messages"], ["PATCH", "/api/routines/r1"], ["POST", "/api/groups/g1/messages"], ["PUT", "/api/config"], ["DELETE", "/api/bots/b1"], ["POST", "/api/pair"]]) {
+    for (const [method, path] of [["POST", "/api/bots/b1/messages"], ["PATCH", "/api/routines/r1"], ["PUT", "/api/config"], ["DELETE", "/api/bots/b1"], ["POST", "/api/pair"]]) {
       expect(freeze.refuses(method!, path!), `${method} ${path}`).toBe(MOVED_REFUSAL);
     }
     for (const [method, path] of [["GET", "/api/bots"], ["DELETE", "/api/move/freeze"], ["DELETE", "/api/cloud-send/kind"], ["POST", "/api/cloud-send/chats/verify"],

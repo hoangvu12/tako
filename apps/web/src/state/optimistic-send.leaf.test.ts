@@ -34,7 +34,7 @@ describe("a snapshot that left before a send and lands after it", () => {
   // seen on a slow link: the chat's snapshot was asked for just before the send and answered 2.5 s later, with the
   // thread as it was before the send; the send, its server copy and the reply then never showed
   const hydrateBehind = (state: ReturnType<typeof reducer>) => reducer(state, {
-    type: "hydrate", bots: [bot("b")], groups: [], computerControl: {}, loadedThreads: ["thread"],
+    type: "hydrate", bots: [bot("b")], computerControl: {}, loadedThreads: ["thread"],
   });
   const ids = (state: ReturnType<typeof reducer>) => visibleMessages(state.bots[0]!).map((message) => message.id);
   const copy: Message = { id: "u1", role: "user", kind: "text", text: "next", at: 3, parentId: "b", sendId: "s1" };
@@ -51,7 +51,7 @@ describe("a snapshot that left before a send and lands after it", () => {
 
   it("a send's server copy parented on the leaf takes the leaf even when the leaf had left the optimistic row", () => {
     const optimistic: Message = { id: "optimistic-s1", role: "user", kind: "text", text: "next", at: 3, parentId: "b", sendId: "s1" };
-    let state = reducer(initialState, { type: "hydrate", bots: [{ ...bot("b"), messages: [...rows, optimistic] }], groups: [], computerControl: {}, loadedThreads: ["thread"] });
+    let state = reducer(initialState, { type: "hydrate", bots: [{ ...bot("b"), messages: [...rows, optimistic] }], computerControl: {}, loadedThreads: ["thread"] });
     state = reducer(state, { type: "messageAdded", threadId: "thread", message: copy });
     state = reducer(state, { type: "messageAdded", threadId: "thread", message: reply });
     expect(ids(state)).toEqual(["a", "b", "u1", "r1"]);
@@ -61,7 +61,7 @@ describe("a snapshot that left before a send and lands after it", () => {
     const other: Message = { id: "c", role: "bot", kind: "text", text: "another answer", at: 2, parentId: "a" };
     const branched = (leaf: string) => ({ ...bot(leaf), messages: [...rows, other] });
     let state = reducer({ ...initialState, bots: [branched("b")], selectedId: "bot" }, { type: "send", botId: "bot", threadId: "thread", text: "next", sendId: "s1" });
-    state = reducer(state, { type: "hydrate", bots: [branched("c")], groups: [], computerControl: {}, loadedThreads: ["thread"] });
+    state = reducer(state, { type: "hydrate", bots: [branched("c")], computerControl: {}, loadedThreads: ["thread"] });
     expect(state.bots[0]!.activeLeafId).toBe("c");
   });
 });
@@ -75,7 +75,7 @@ describe("a follow-up typed while the server was down, then a reconnect snapshot
   afterEach(() => { vi.useRealTimers(); });
 
   it("keeps the send on screen under the server's new leaf from a hydrate, and its server copy takes its place", () => {
-    let state = reducer(sentThen(), { type: "hydrate", bots: [{ ...bot("c"), messages: [...rows, resumed] }], groups: [], computerControl: {}, loadedThreads: ["thread"] });
+    let state = reducer(sentThen(), { type: "hydrate", bots: [{ ...bot("c"), messages: [...rows, resumed] }], computerControl: {}, loadedThreads: ["thread"] });
     expect(ids(state)).toEqual(["a", "b", "c", "optimistic-s1"]);
     state = reducer(state, { type: "messageAdded", threadId: "thread", message: copy });
     expect(ids(state)).toEqual(["a", "b", "c", "u1"]);
@@ -93,13 +93,13 @@ describe("a follow-up typed while the server was down, then a reconnect snapshot
 
   it("keeps two sends in the order they were typed", () => {
     let state = reducer(sentThen(), { type: "send", botId: "bot", threadId: "thread", text: "and this", sendId: "s2" });
-    state = reducer(state, { type: "hydrate", bots: [{ ...bot("c"), messages: [...rows, resumed] }], groups: [], computerControl: {}, loadedThreads: ["thread"] });
+    state = reducer(state, { type: "hydrate", bots: [{ ...bot("c"), messages: [...rows, resumed] }], computerControl: {}, loadedThreads: ["thread"] });
     expect(ids(state)).toEqual(["a", "b", "c", "optimistic-s1", "optimistic-s2"]);
   });
 
   it("still takes the server's leaf when it is on another branch", () => {
     const other: Message = { id: "d", role: "bot", kind: "text", text: "another answer", at: 4, parentId: "a" };
-    const state = reducer(sentThen(), { type: "hydrate", bots: [{ ...bot("d"), messages: [...rows, other] }], groups: [], computerControl: {}, loadedThreads: ["thread"] });
+    const state = reducer(sentThen(), { type: "hydrate", bots: [{ ...bot("d"), messages: [...rows, other] }], computerControl: {}, loadedThreads: ["thread"] });
     expect(state.bots[0]!.activeLeafId).toBe("d");
   });
 });
@@ -118,7 +118,7 @@ describe("an edit or Try again of the last message, then a snapshot still naming
   it.each([["an edit", "a better question"], ["Try again", "question"]])("never draws %s under the old answer, and leaves it on its own branch", (_, text) => {
     let state = edited(text);
     expect(ids(state)).toEqual(["a", "b", "optimistic-s1"]);
-    state = reducer(state, { type: "hydrate", bots: [{ ...bot("d"), messages: thread }], groups: [], computerControl: {}, loadedThreads: ["thread"] });
+    state = reducer(state, { type: "hydrate", bots: [{ ...bot("d"), messages: thread }], computerControl: {}, loadedThreads: ["thread"] });
     expect(ids(state)).not.toContain("optimistic-s1");
     expect(state.bots[0]!.messages.find((message) => message.id === "optimistic-s1")?.parentId).toBe("b");
   });

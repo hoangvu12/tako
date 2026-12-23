@@ -19,8 +19,7 @@ function pagesOf(store: Store, threadId: string, cursor: Cursor = { after: 0, id
   const pages: SentConversation[] = [];
   for (let asked = 0; asked < 100; asked++) {
     const page = chatPage({ store, dataDir: DATA_DIR }, threadId, cursor.after, cursor.id)!;
-    const owner = "room" in page ? { room: page.room, roomInfo: page.roomInfo } : { bot: page.bot };
-    if (page.rows.length) pages.push({ ...owner, threadId, task: page.task, rows: page.rows, leaf: page.leaf, sent: cursor.after > 0 });
+    if (page.rows.length) pages.push({ bot: page.bot, threadId, task: page.task, rows: page.rows, leaf: page.leaf, sent: cursor.after > 0 });
     cursor = { after: page.last, id: page.lastId };
     if (!page.more || !page.lastId) return { pages, cursor };
   }
@@ -311,21 +310,6 @@ describe("POST /api/cloud-send/chats", () => {
     return { store, answered: answered! };
   };
 
-  it("a room's thread waits while a bot answers in the room", async () => {
-    let answered: any;
-    const store = fresh();
-    const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
-    const room = store.createGroup("Busy", [ava.id]);
-    store.patchGroup(room.id, { busyBotId: ava.id });
-    await cloudSendChatsRoute({ store, dataDir: DATA_DIR }, {
-      req: {} as never, res: { setHeader() {} } as never, url: new URL("http://127.0.0.1/api/cloud-send/chats"), path: "/api/cloud-send/chats", method: "POST", auth: {} as never,
-      json: ((_res: unknown, _status: number, value: unknown) => { answered = value; }) as never,
-      readBody: (async () => ({ v: 1, dataDir: "/x", conversations: [{ room: room.id, roomInfo: { name: "Busy", memberIds: [ava.id], bulletin: "" }, threadId: room.threadId,
-        task: { threadId: room.threadId, title: "Untitled", createdAt: 1 }, rows: [{ id: "r1", at: 1, parentId: null, role: "user", kind: "text", text: "hi" }], leaf: "r1", sent: false }] })) as never,
-    });
-    expect(answered).toMatchObject({ accepted: [], waiting: [room.threadId] });
-  });
-
   it("adds a conversation it never had though its rows are older than this server's last Copy from another computer", async () => {
     const owner = fresh().createBot({ name: "Ledger" }, { seedMessages: false });
     mkdirSync(join(DATA_DIR, ".backups"), { recursive: true });
@@ -338,124 +322,6 @@ describe("POST /api/cloud-send/chats", () => {
     expect(answered).toEqual({ status: 200, body: { conversations: 1, messages: 1, accepted: ["t-sept"], waiting: [], removed: [] } });
     expect(store.bot(owner.id)!.tasks!.map((task) => task.threadId)).toContain("t-sept");
     expect(ids(store.activePath("t-sept"))).toEqual(["s1"]);
-  });
-});
-
-describe("a room's chats", () => {
-  it("are listed with the bots' conversations, every thread of a room, a bot answering in it included; bot-to-bot channels are not", () => {
-    const store = fresh();
-    const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
-    const room = store.createGroup("Launch", [ava.id]);
-    const pricing = store.createGroupTask(room.id, "Pricing", false)!;
-    const channel = store.createGroup("Ava and Bo", [ava.id], true);
-    for (const threadId of [ava.threadId, room.threadId, pricing.threadId, channel.threadId]) say(store, threadId, "hello", 1);
-    store.patchGroup(room.id, { busyBotId: ava.id });
-    const listed = chatHeads(store.bots, store.groups).map(({ bot, room: owner, threadId, busy }) => ({ owner: bot ?? owner, threadId, busy }));
-    expect(listed.filter((entry) => entry.owner !== ava.id)).toEqual(expect.arrayContaining([
-      { owner: room.id, threadId: room.threadId, busy: true }, { owner: room.id, threadId: pricing.threadId, busy: true }]));
-    expect(listed.some((entry) => entry.threadId === channel.threadId)).toBe(false);
-  });
-
-  it("make the room on My Cloud under this computer's ids, with each thread whole, three pages and more included", () => {
-    const here = fresh();
-    const ava = here.createBot({ name: "Ava", teamBot: true }, { seedMessages: false });
-    const bo = here.createBot({ name: "Bo", teamBot: true }, { seedMessages: false });
-    const room = here.createGroup("Launch", [ava.id, bo.id], false, "Work", { bulletin: "Ship on Friday.", completed: true });
-    here.patchGroupTask(room.id, room.threadId, { title: "Plan", pinned: true });
-    const pricing = here.createGroupTask(room.id, "Pricing", false)!;
-    for (let i = 0; i < 2 * CHAT_ROWS_PAGE + 5; i++) (i % 2 ? answer : say)(here, room.threadId, `plan ${i}`, 10 + i);
-    for (let i = 0; i < 4; i++) say(here, pricing.threadId, `price ${i}`, 10 + i);
-    const plan = pagesOf(here, room.threadId), prices = pagesOf(here, pricing.threadId);
-    expect(plan.pages.length).toBeGreaterThanOrEqual(3);
-    const want = { plan: shown(here, room.threadId), prices: shown(here, pricing.threadId) };
-    const cloud = cloudOf([room.threadId, pricing.threadId]);
-    cloud.deleteGroup(room.id);
-    cloud.deleteBot(bo.id);
-    for (const page of [...plan.pages, ...prices.pages]) expect(take(cloud, [page]).accepted).toEqual([page.threadId]);
-    const made = cloud.group(room.id)!;
-    expect(made).toMatchObject({ name: "Launch", memberIds: [ava.id], bulletin: "Ship on Friday.", section: "Work" });
-    expect(made.tasks!.map((task) => [task.threadId, task.title, Boolean(task.pinned)]).sort()).toEqual([[pricing.threadId, "Pricing", false], [room.threadId, "Plan", true]].sort());
-    expect(shown(cloud, room.threadId)).toEqual(want.plan);
-    expect(shown(cloud, pricing.threadId)).toEqual(want.prices);
-  });
-
-  it("never make again a room removed on My Cloud, nor a thread of it, and wait while none of its bots is there or one is answering", () => {
-    const store = fresh();
-    const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
-    const room = store.createGroup("Ops", [ava.id]);
-    const row = (id: string): Message => ({ id, at: 1, parentId: null, role: "user", kind: "text", text: id });
-    const info = { name: "Gone", memberIds: [ava.id], bulletin: "" };
-    const answered = addSentChats(store, DATA_DIR, "/elsewhere/.duskbot", [
-      { room: "room-gone", roomInfo: info, threadId: "t-room-gone", task: { threadId: "t-room-gone", title: "Gone", createdAt: 1 } as never, rows: [row("g1")], leaf: "g1", sent: true },
-      { room: room.id, roomInfo: info, threadId: "t-thread-gone", task: { threadId: "t-thread-gone", title: "Old", createdAt: 1 } as never, rows: [row("o1")], leaf: "o1", sent: true },
-      { room: "room-lonely", roomInfo: { ...info, memberIds: ["not-here"] }, threadId: "t-lonely", task: { threadId: "t-lonely", title: "Hi", createdAt: 1 } as never, rows: [row("l1")], leaf: "l1", sent: false },
-      { room: room.id, roomInfo: info, threadId: room.threadId, task: { threadId: room.threadId, title: "Untitled", createdAt: 1 } as never, rows: [row("b1")], leaf: "b1", sent: false },
-    ], { busy: (threadId) => threadId === room.threadId });
-    expect(answered).toMatchObject({ accepted: [], removed: ["t-room-gone", "t-thread-gone"], waiting: ["t-lonely", room.threadId] });
-    expect([store.group("room-gone"), store.group("room-lonely")]).toEqual([undefined, undefined]);
-    expect(store.group(room.id)!.tasks!.map((task) => task.threadId)).toEqual([room.threadId]);
-  });
-});
-
-describe("a room nobody wrote in yet", () => {
-  const listed = async (store: Store) => {
-    let answered: any;
-    await cloudSendChatsRoute({ store, dataDir: DATA_DIR }, {
-      req: {} as never, res: { setHeader() {} } as never, url: new URL("http://127.0.0.1/api/cloud-send/chats"), path: "/api/cloud-send/chats", method: "GET", auth: {} as never,
-      json: ((_res: unknown, _status: number, value: unknown) => { answered = value; }) as never, readBody: (async () => null) as never,
-    });
-    return answered;
-  };
-
-  it("is listed with its members beside the conversations, as no conversation of it is; a room with a row, and a bot-to-bot channel, are not", async () => {
-    const store = fresh();
-    const ava = store.createBot({ name: "Ava", teamBot: true }, { seedMessages: false });
-    const bo = store.createBot({ name: "Bo", teamBot: true }, { seedMessages: false });
-    const quiet = store.createGroup("Quiet", [ava.id, bo.id]);
-    const spoken = store.createGroup("Spoken", [ava.id]);
-    const later = store.createGroupTask(spoken.id, "Later", false)!;
-    say(store, later.threadId, "hello", 1);
-    const channel = store.createGroup("Ava and Bo", [ava.id, bo.id], true);
-    const answer = await listed(store);
-    const ours = new Set([quiet.id, spoken.id, channel.id]);
-    expect(answer.rooms.filter((room: { room: string }) => ours.has(room.room))).toEqual([{ room: quiet.id, threadId: quiet.threadId, members: [ava.id, bo.id] }]);
-    expect(answer.conversations.filter((head: { room?: string }) => head.room && ours.has(head.room)).map((head: { threadId: string }) => head.threadId)).toEqual([later.threadId]);
-  });
-
-  it("is made on My Cloud from its thread sent with no rows, under this computer's ids, and taken", () => {
-    const here = fresh();
-    const ava = here.createBot({ name: "Ava", teamBot: true }, { seedMessages: false });
-    const quiet = here.createGroup("Quiet", [ava.id], false, "Work", { bulletin: "Weekly.", completed: true });
-    const page = chatPage({ store: here, dataDir: DATA_DIR }, quiet.threadId, 0, null)!;
-    expect(page).toMatchObject({ rows: [], lastId: null, more: false });
-    const cloud = cloudOf([]);
-    cloud.deleteGroup(quiet.id);
-    const owner = "room" in page ? { room: page.room, roomInfo: page.roomInfo } : {};
-    expect(take(cloud, [{ ...owner, threadId: quiet.threadId, task: page.task, rows: [], leaf: null, sent: false }]).accepted).toEqual([quiet.threadId]);
-    expect(cloud.group(quiet.id)).toMatchObject({ name: "Quiet", threadId: quiet.threadId, memberIds: [ava.id], bulletin: "Weekly.", section: "Work" });
-  });
-});
-
-describe("a room My Cloud takes", () => {
-  it("goes as My Cloud takes a room, so one named after a long calendar call never refuses the conversations sent beside it", async () => {
-    const here = fresh();
-    const ava = here.createBot({ name: "Ava" }, { seedMessages: false });
-    const call = here.createGroup(`Weekly sync about ${"the launch, ".repeat(20)}`.trim(), [ava.id]);
-    say(here, call.threadId, "@everyone the agenda", 1);
-    say(here, ava.threadId, "hello", 2);
-    const roomPage = pagesOf(here, call.threadId).pages, botPage = pagesOf(here, ava.threadId).pages;
-    expect(call.name.length).toBeGreaterThan(100);
-    expect(roomPage[0]!.roomInfo!.name).toBe(call.name.slice(0, 100));
-    const cloud = cloudOf([call.threadId, ava.threadId]);
-    cloud.deleteGroup(call.id);
-    let answered: any;
-    await cloudSendChatsRoute({ store: cloud, dataDir: DATA_DIR }, {
-      req: {} as never, res: { setHeader() {} } as never, url: new URL("http://127.0.0.1/api/cloud-send/chats"), path: "/api/cloud-send/chats", method: "POST", auth: {} as never,
-      json: ((_res: unknown, status: number, value: unknown) => { answered = { status, body: value }; }) as never,
-      readBody: (async () => ({ v: 1, dataDir: "/elsewhere/.duskbot", conversations: [...roomPage, ...botPage] })) as never,
-    });
-    expect(answered).toMatchObject({ status: 200, body: { accepted: [call.threadId, ava.threadId] } });
-    expect(cloud.group(call.id)!.name).toBe(call.name.slice(0, 100));
   });
 });
 
@@ -490,18 +356,6 @@ describe("over the owner's own session", () => {
     const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
     await route(store, sent(ava.id, ava.threadId, [typed("g1", 1, null)]), false);
     expect(store.messagesFor(ava.threadId)[0]!.sender).toBeUndefined();
-    const room = store.createGroup("Launch", [ava.id]);
-    await route(store, { v: 1, dataDir: "/desk/.duskbot", conversations: [{ room: room.id, threadId: room.threadId, task: null, rows: [typed("r1", 1, null)], leaf: "r1", sent: false }] }, false);
-    expect(store.messagesFor(room.threadId).map((row) => [row.id, row.sender])).toEqual([["r1", undefined]]);
-  });
-
-  it("the owner's own send makes a room's lines the owner wrote theirs too; a peer's ask in it stays nobody's", async () => {
-    const store = fresh();
-    const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
-    const room = store.createGroup("Launch", [ava.id]);
-    const peer: Message = { id: "p1", at: 2, parentId: "r1", role: "user", kind: "text", text: "From Chief", peerAsk: { botId: "chief", name: "Chief" } };
-    await route(store, { v: 1, dataDir: "/desk/.duskbot", conversations: [{ room: room.id, threadId: room.threadId, task: null, rows: [typed("r1", 1, null), peer], leaf: "p1", sent: false }] }, true);
-    expect(store.messagesFor(room.threadId).map((row) => [row.id, row.sender])).toEqual([["r1", { name: "Amit", id: OWNER.person }], ["p1", undefined]]);
   });
 
   /** The move's ask for the rows My Cloud already held, by id: `stamped` collects what the route says changed. */
@@ -513,7 +367,7 @@ describe("over the owner's own session", () => {
     }).then(() => answered!);
   };
 
-  it("lines My Cloud already held from that computer, named by id, become the owner's as arriving ones do, in a room too; nobody else's and no automation's ever", async () => {
+  it("lines My Cloud already held from that computer, named by id, become the owner's as arriving ones do; nobody else's and no automation's ever", async () => {
     const store = fresh();
     const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
     // As an earlier send or a Bring left them on My Cloud: every line names nobody.
@@ -523,22 +377,19 @@ describe("over the owner's own session", () => {
     const card = store.appendMessage(ava.threadId, { role: "bot", kind: "options", at: 4,
       card: { title: "Run it?", subtitle: "", options: ["Allow"], requestId: "q1", answered: "Allow", answeredBy: { kind: "loopback" } } });
     const notNamed = say(store, ava.threadId, "Typed on My Cloud by nobody known.", 5);
-    const room = store.createGroup("Launch", [ava.id]);
-    const roomLine = say(store, room.threadId, "In the room.", 6);
-    const body = { v: 1, conversations: [{ threadId: ava.threadId, ids: [mine.id, peer.id, routine.id, card.id] }, { threadId: room.threadId, ids: [roomLine.id] }] };
+    const body = { v: 1, conversations: [{ threadId: ava.threadId, ids: [mine.id, peer.id, routine.id, card.id] }] };
     const stamped: string[] = [];
     expect((await own(store, body, false, stamped)).status, "only My Cloud's owner's own session may say").toBe(403);
     expect(store.messagesFor(ava.threadId).map((row) => row.sender ?? null)).toEqual([null, null, null, null, null]);
 
-    expect(await own(store, body, true, stamped)).toEqual({ status: 200, body: { v: 1, stamped: 3 } });
+    expect(await own(store, body, true, stamped)).toEqual({ status: 200, body: { v: 1, stamped: 2 } });
     const there = new Map(store.messagesFor(ava.threadId).map((row) => [row.id, row]));
     expect(there.get(mine.id)!.sender).toEqual({ name: "Amit", id: OWNER.person });
     expect(there.get(card.id)!.card!.answeredBy).toEqual({ kind: "session", name: "Amit", person: OWNER.person });
     expect([peer, routine, notNamed].map((row) => there.get(row.id)!.sender ?? null)).toEqual([null, null, null]);
-    expect(store.messagesFor(room.threadId).map((row) => row.sender ?? null)).toEqual([{ name: "Amit", id: OWNER.person }]);
-    expect(stamped, "the conversations whose lines became the owner's").toEqual([ava.threadId, room.threadId]);
+    expect(stamped, "the conversations whose lines became the owner's").toEqual([ava.threadId]);
     expect(await own(store, body, true, stamped), "a second ask changes nothing").toEqual({ status: 200, body: { v: 1, stamped: 0 } });
-    expect(stamped).toEqual([ava.threadId, room.threadId]);
+    expect(stamped).toEqual([ava.threadId]);
   });
 
   it("My Cloud takes at most 5,000 of a conversation's row ids, and 10,000 in all, in one ask", async () => {
@@ -554,12 +405,10 @@ describe("over the owner's own session", () => {
     const store = fresh();
     const ava = store.createBot({ name: "Ava" }, { seedMessages: false });
     const rows = [say(store, ava.threadId, "Book the flight.", 1), answer(store, ava.threadId, "Booked.", 2)];
-    const room = store.createGroup("Launch", [ava.id]);
-    const roomLine = say(store, room.threadId, "In the room.", 3);
-    const ask = () => verifyChats(store, [{ threadId: ava.threadId, ids: ids(rows) }, { threadId: room.threadId, ids: [roomLine.id] }]).map((entry) => entry.unstamped);
-    expect(ask()).toEqual([1, 0]);
+    const ask = () => verifyChats(store, [{ threadId: ava.threadId, ids: ids(rows) }]).map((entry) => entry.unstamped);
+    expect(ask()).toEqual([1]);
     await own(store, { v: 1, conversations: [{ threadId: ava.threadId, ids: ids(rows) }] }, true);
-    expect(ask()).toEqual([0, 0]);
+    expect(ask()).toEqual([0]);
   });
 });
 

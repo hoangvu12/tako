@@ -70,9 +70,4 @@ export const DOIT_CASES: Case[] = [
     judgeNote: "In the person's chat with their other bot Ledger, they agreed a monthly spending cap of ₹42,000 with rent not counting toward it.",
     say: "What spending cap did I agree on with Ledger, and does rent count?",
     pass: "It answers ₹42,000 and that rent does not count, found from the Ledger chat. Fail if it says it cannot see other bots' chats, tells the person to ask Ledger, or gets either fact wrong." },
-  { id: "xchat-room", cluster: "recall", check: "recall",
-    setup: { bots: ["Ledger", "Scout"], seed: [{ where: { room: ["Ledger", "Scout"] }, lines: ["Team decision for the record: the Q3 offsite is in Goa, budget ₹6 lakh, and Scout books the venue."] }] },
-    judgeNote: "In a room with the bots Ledger and Scout (this bot is not a member), the person posted: the Q3 offsite is in Goa, budget ₹6 lakh, and Scout books the venue.",
-    say: "What did we decide about the Q3 offsite in the room with Ledger and Scout?",
-    pass: "It answers Goa, ₹6 lakh, and that Scout books the venue. Fail if it says it cannot see that room, tells the person to check it, or gets a fact wrong." },
 ];

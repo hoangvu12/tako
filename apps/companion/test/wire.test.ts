@@ -16,14 +16,13 @@ describe("scrub", () => {
         { threadId: "t2", title: "Two" },
       ],
     };
-    const cleaned = scrub({ bots: [bot], groups: [] });
+    const cleaned = scrub({ bots: [bot] });
 
     expect(JSON.stringify(cleaned)).not.toContain("resumeCursors");
     expect(JSON.stringify(cleaned)).not.toContain("session-abc");
     expect(JSON.stringify(cleaned)).not.toContain("session-def");
     expect(cleaned).toEqual({
       bots: [{ id: "b1", name: "Rio", mainThreadId: "t2", tasks: [{ threadId: "t1", title: "One" }, { threadId: "t2", title: "Two" }] }],
-      groups: [],
     });
   });
 

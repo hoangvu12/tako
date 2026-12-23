@@ -131,7 +131,7 @@ export interface RoutineChatGate {
 }
 
 /** Security invariant: only the words of the person who owns the routine reach its runs: never on a shared
- * workspace, never a room. */
+ * workspace. */
 export function readableRoutineChat(gate: RoutineChatGate, routine: Pick<Routine, "id" | "botId">, threadId: string): boolean {
   if (!gate.botChat(routine.botId, threadId)) return false;
   return gate.onePerson?.() ?? false;

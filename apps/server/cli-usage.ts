@@ -2,7 +2,7 @@ export { HEADLESS_VERBS as HEADLESS_VERB_NAMES } from "./headless/args.ts";
 
 export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other agents):
   tako doctor                    check the server answers and an engine is ready
-  tako bots | channels | models  your bots, your rooms, the engines and their models
+  tako bots | models             your bots, the engines and their models
   tako run BOT "do this"         give a bot one job and wait until it and every teammate it asked are done
   tako send BOT "text"           send one message and return at once
   tako wait BOT                  wait on work already running
@@ -13,7 +13,7 @@ export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other age
   tako team apply FILE           make the workspace match a team file (team export writes one)
   tako engine set claude --key-env ANTHROPIC_API_KEY   give it an engine without a screen
   tako connect URL --code CODE --out FILE              get a token for a workspace elsewhere
-  tako new-bot | new-channel | set-model | edit | mcp
+  tako new-bot | set-model | edit | mcp
 
   Server: --url URL (or DUSK_URL), --port N (or DUSK_PORT), else this computer's.
   Token: DUSK_TOKEN or --token-file FILE. --json prints one JSON document;

@@ -20,7 +20,7 @@ describe("repeatedBubble", () => {
     expect(repeatedBubble([], "On it.", T0)).toBe(false);
   });
 
-  it("keeps a room member's words when another member said the same", () => {
+  it("keeps the bot's words when another bot said the same in its chat", () => {
     const from = (botId: string) => ({ botId, name: botId, color: "green" });
     const path = [person("morning all", T0), { ...bot("Morning!", T0 + MIN), from: from("ada") }];
     expect(repeatedBubble(path, "Morning!", T0 + 2 * MIN, "basil")).toBe(false);

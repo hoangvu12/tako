@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2 } from "../../icons";
 
-import { api, useStore, type Bot } from "@/state/store";
+import { api, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { BotVisibility } from "../../../../../packages/shared/wire";
@@ -21,27 +21,6 @@ export function visibilityFromForm(mode: VisibilityMode, people: string): { ok: 
   return entries.length ? { ok: true, visibility: { people: entries } } : { ok: false };
 }
 
-export function audienceKey(visibility: BotVisibility | undefined): string {
-  if (!visibility || visibility === "everyone" || visibility === "admins") return visibility ?? "everyone";
-  return JSON.stringify([...new Set(visibility.people.map((entry) => entry.trim().toLowerCase()))].sort());
-}
-
-export function mixedRooms(
-  bot: Pick<Bot, "id" | "visibility">,
-  groups: ReadonlyArray<{ id: string; name: string; memberIds: string[]; dm?: boolean; audienceFloor?: BotVisibility }>,
-  bots: ReadonlyArray<Pick<Bot, "id" | "visibility">>,
-): Array<{ id: string; name: string }> {
-  const mine = audienceKey(bot.visibility);
-  return groups
-    .filter((group) => !group.dm && group.memberIds.includes(bot.id) && (
-      (group.audienceFloor !== undefined && audienceKey(group.audienceFloor) !== mine) ||
-      group.memberIds.some((id) => {
-        const other = bots.find((candidate) => candidate.id === id);
-        return other !== undefined && other.id !== bot.id && audienceKey(other.visibility) !== mine;
-      })))
-    .map((group) => ({ id: group.id, name: group.name }));
-}
-
 const OPTIONS: Array<{ mode: VisibilityMode; key: "botSettings.visibility.everyone" | "botSettings.visibility.admins" | "botSettings.visibility.people" }> = [
   { mode: "everyone", key: "botSettings.visibility.everyone" },
   { mode: "admins", key: "botSettings.visibility.admins" },
@@ -49,8 +28,6 @@ const OPTIONS: Array<{ mode: VisibilityMode; key: "botSettings.visibility.everyo
 ];
 
 export function VisibilitySection({ bot }: { bot: Bot }) {
-  const { state } = useStore();
-  const mixed = mixedRooms(bot, state.groups, state.bots);
   const saved = formFromVisibility(bot.visibility);
   const [mode, setMode] = useState<VisibilityMode>(saved.mode);
   const [people, setPeople] = useState(saved.people);
@@ -65,18 +42,6 @@ export function VisibilitySection({ bot }: { bot: Bot }) {
     setMode(next.mode);
     setPeople(next.people);
   }, [bot.id, storedKey]);
-
-  const resetRoom = async (groupId: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api(`/api/groups/${groupId}`, { method: "PATCH", body: JSON.stringify({ resetAudience: true }) });
-    } catch (cause) {
-      setError(friendlyError(cause));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const save = async () => {
     const value = visibilityFromForm(mode, people);
@@ -127,25 +92,6 @@ export function VisibilitySection({ bot }: { bot: Bot }) {
             className="rounded-lg border border-transparent bg-inset px-3 py-2 font-mono text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
           />
         </label>
-      )}
-      <p className="text-[12px] leading-relaxed text-ink-secondary">{t("botSettings.visibility.rooms")}</p>
-      {mixed.length > 0 && (
-        <div className="flex flex-col gap-2 text-[12px] leading-relaxed text-ink-secondary" data-visibility-mixed-rooms>
-          <p>{t("botSettings.visibility.mixedRooms", { rooms: mixed.map((room) => JSON.stringify(room.name)).join(", ") })}</p>
-          <div className="flex flex-wrap gap-2">
-            {mixed.map((room) => (
-              <button
-                key={room.id}
-                type="button"
-                disabled={busy}
-                onClick={() => void resetRoom(room.id)}
-                className="rounded-md bg-control px-2 py-1 text-[12px] text-ink hover:bg-control/70 disabled:opacity-50"
-              >
-                {t("botSettings.visibility.resetRoom", { room: JSON.stringify(room.name) })}
-              </button>
-            ))}
-          </div>
-        </div>
       )}
       <div className="flex items-center gap-3">
         <button

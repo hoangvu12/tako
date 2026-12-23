@@ -1,4 +1,4 @@
-/* the phone's sheets over the shared bot and room panel; every rule is scoped to the phone shell */
+/* the phone's sheets over the shared bot panel; every rule is scoped to the phone shell */
 
 /* behind an open sheet the page steps back onto a dark ground, so its rounded top edge reads as a page, not a header */
 .dusk-mobile:has(.mobile-sheet-layer[data-sheet-open]) { background-color: #0d0d0f; }

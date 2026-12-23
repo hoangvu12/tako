@@ -57,12 +57,11 @@ the saved setting when it is exactly `1` or `0`.
 
 ## The tools that stay listed
 
-`list_room_targets`, `coordinate_bots`, `list_bots`,
-`list_rooms`, `select_computer`, `attach_file`, `post_to_room`,
+`coordinate_bots`, `list_bots`, `select_computer`, `attach_file`,
 `request_credential`, `request_sign_in`, `fill_login`, `memory_update`, and
 where the bot has them `send_voice_note` and Watcher's `create_options_card`.
 
-Two of these can never be reached through `use_tool`: `post_to_room` and
+One of these can never be reached through `use_tool`:
 `send_voice_note`. dusk bot recognizes a send by the name of the tool that
 made it (so that a turn cut off after posting is not run again), and any tool
 it would recognize that way is always listed and answers "call it directly".

@@ -6,7 +6,6 @@ export interface ExportTranscriptOptions {
   title: string;
   messages: readonly Message[];
   botName?: string;
-  isGroup?: boolean;
   exportedAt?: Date;
   includeTools?: boolean;
 }
@@ -52,12 +51,11 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
     title,
     messages,
     botName,
-    isGroup = false,
     exportedAt = new Date(),
     includeTools = true,
   } = options;
 
-  const headerTitle = isGroup ? `# Group: ${markdownLabel(title)}` : `# Thread with ${markdownLabel(title)}`;
+  const headerTitle = `# Thread with ${markdownLabel(title)}`;
   const lines: string[] = [
     headerTitle,
     `_Exported on ${formatExportDate(exportedAt)}_`,

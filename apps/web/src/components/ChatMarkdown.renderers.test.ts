@@ -127,7 +127,6 @@ describe("ChatMarkdown rendered once per message", () => {
     // A new peer list with the same names is the same rendering; a renamed or recoloured peer is not.
     expect(parses(() => { draw(plain, { mentionPeers: [{ name: "Juno" }] }); draw(named, { mentionPeers: [{ name: "Atlas" }] }); })).toBe(0);
     expect(parses(() => draw(named, { mentionPeers: [{ name: "Atlas", color: "red" }] }))).toBe(1);
-    expect(parses(() => draw(named, { mentionPeers: [{ name: "Atlas", color: "red" }], everyone: true }))).toBe(1);
   });
 
   it("renders a message that may link a thread again when the thread list changes", () => {

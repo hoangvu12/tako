@@ -36,12 +36,12 @@ try {
       { promptIncludes: "Launch the new pricing page", plan: plan([ask([researcher.id, writer.id, coder.id], "Your part of the pricing launch")], "Assigned the launch", { resumeReply: "The pricing page is ready to ship" }) },
       { promptIncludes: "Compare our pricing", plan: plan([ask([researcher.id], "Compare our pricing with Linear and Notion")], "Asked Researcher", { resumeReply: "Compared" }) },
     ] },
-    [researcher.id]: plan([{ tool: "list_bots", arguments: {} }, { tool: "list_rooms", arguments: {} }], "Pricing compared"),
+    [researcher.id]: plan([{ tool: "list_bots", arguments: {} }], "Pricing compared"),
     [writer.id]: { byPrompt: [
       { promptIncludes: "Draft the launch email", plan: plan([{ tool: "list_bots", arguments: {} }], "Draft ready", { gateFile: gate }) },
       { promptIncludes: "pricing launch", plan: plan([], "Copy drafted") },
     ] },
-    [coder.id]: plan([{ tool: "list_rooms", arguments: {} }], "Page built"),
+    [coder.id]: plan([{ tool: "list_bots", arguments: {} }], "Page built"),
   }));
 
   const send = async (text: string) => {

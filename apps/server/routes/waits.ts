@@ -15,7 +15,6 @@ const EVERY_CHAT = "/api/internal/waits/all";
 
 export const WAIT_MESSAGES = {
   notYours: "This conversation is not yours.",
-  room: "Waits are made in a one-to-one chat with the person, not in a room.",
   notPerson: "Only the person can set up or stop a wait, in their own chat with you; work handed to you by a bot, a routine or an outside event cannot.",
   guest: "File and program waits are only for the owner of this computer. Use url_contains, url_missing or bot_idle.",
   guestFollowUp: "Guests can be told when something happens, but can't set a follow-up. Make the wait without follow_up.",
@@ -146,10 +145,9 @@ function timeOf(at: unknown, minutes: unknown, now: number): number | string {
 }
 
 export function waitSourceRefusal(turn: {
-  owned: boolean; room: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean; guest: boolean;
+  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean; guest: boolean;
 }): string | null {
   if (!turn.owned) return WAIT_MESSAGES.notYours;
-  if (turn.room) return WAIT_MESSAGES.room;
   if (turn.depth > 0 || turn.handedOff || turn.routineRun || turn.outsideDriven || !(turn.personStarted || turn.guest)) return WAIT_MESSAGES.notPerson;
   return null;
 }

@@ -54,7 +54,7 @@ export function createInternalThreadRoutes(deps: {
       };
       // A queued handoff says why it waits and which handoff it is, so a bot can tell the person and match a report.
       const queued = (bot: BotRecord, task: TaskRecord, state: ThreadState): Pick<ThreadRow, "waiting" | "delegationId"> => {
-        const node = state === "queued" ? coordinator.active().find((n) => n.threadId === task.threadId && n.botId === bot.id && !n.groupId && n.status === "queued") : undefined;
+        const node = state === "queued" ? coordinator.active().find((n) => n.threadId === task.threadId && n.botId === bot.id && n.status === "queued") : undefined;
         return node ? { waiting: deps.queuedReason(node, bot.id === from.id ? deps.shown : undefined), delegationId: node.id } : {};
       };
       for (const task of store.tasks(from.id)) {

@@ -57,7 +57,7 @@ function everyProfile(): Array<{ name: string; profile: CatalogProfile }> {
 const bridgeFor = (options: Parameters<typeof profile>[0] = {}) => createToolBridge(availableTools(profile(options)) as BridgeTool[]);
 const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name);
 const FULL_CHIEF = { chief: true, skills: true, voice: true } as const;
-const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread"];
+const CHIEF_ONLY = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 
 type Match = { name: string; description: string; inputSchema: Record<string, unknown> };
 type FindPayload = { matches: Match[]; next: string };
@@ -79,7 +79,6 @@ describe("what a bridged turn is listed", () => {
       "list_bots",
       "list_threads",
       "confirm_purchase",
-      "post_to_room",
       "request_credential",
       "use_secret",
       "list_devices",
@@ -87,7 +86,7 @@ describe("what a bridged turn is listed", () => {
       USE_TOOL,
     ];
     expect(names(bridgeFor().listed)).toEqual(smallest);
-    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 9), "send_voice_note", ...smallest.slice(9)]);
+    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 8), "send_voice_note", ...smallest.slice(8)]);
   });
 
   it("names every hot tool the catalog really has, so a renamed tool cannot fall out of the list unnoticed", () => {
@@ -144,7 +143,7 @@ describe("what a bridged turn is listed", () => {
         for (const spelling of reportedAs(hidden.name)) expect(isOutboundTool(spelling), `${name}: ${spelling}`).toBe(false);
       }
     }
-    expect(names(availableTools(profile({ ...FULL_CHIEF }))).filter((tool) => reportedAs(tool).some(isOutboundTool))).toEqual(["send_message", "confirm_purchase", "post_to_room", "send_voice_note"]);
+    expect(names(availableTools(profile({ ...FULL_CHIEF }))).filter((tool) => reportedAs(tool).some(isOutboundTool))).toEqual(["send_message", "confirm_purchase", "send_voice_note"]);
     // and the bridge's own two names are not outward either
     for (const spelling of [...reportedAs(USE_TOOL), ...reportedAs(FIND_TOOL)]) expect(isOutboundTool(spelling), spelling).toBe(false);
     // derived, not listed by hand: a future tool named like a send is kept,
@@ -233,7 +232,6 @@ describe("find_tool", () => {
     ["add an MCP server", "mcp_server"],
     ["save this procedure as a reusable skill", "skill_manage"],
     ["create a new specialist bot", "create_bot"],
-    ["rename a room or change its members", "manage_room"],
     ["retry the failed thread", "retry_thread"],
   ])("ranks the hidden tool first from how a person would ask: %s", async (query, expected) => {
     const matches = (await found(bridgeFor(FULL_CHIEF), query)).matches;
@@ -244,7 +242,6 @@ describe("find_tool", () => {
   it.each([
     // each of these lands second, behind a tool that does nearly the same
     ["read the whole message from an old conversation", "session_search"],
-    ["make a new room", "manage_room"],
     ["delete a teammate", "propose_bot_deletion"],
     ["my skills", "skills_list"],
   ])("returns the hidden tool among its few matches for a looser request: %s", async (query, expected) => {
@@ -292,7 +289,7 @@ describe("find_tool", () => {
       expect(Math.max(...bridge.hidden.map((tool) => JSON.stringify(tool).length)), name).toBeLessThan(20_000);
     }
     const bridge = bridgeFor(FULL_CHIEF);
-    for (const query of ["routine schedule cron timezone interval webhook bot", "team setup bots models rooms", "propose change profile model routine"]) {
+    for (const query of ["routine schedule cron timezone interval webhook bot", "team setup bots models", "propose change profile model routine"]) {
       const answer = await bridge.find({ query });
       expect(JSON.parse(answer.text).matches.length, query).toBe(FIND_MATCHES_MAX);
       expect(answer.text.length, query).toBeLessThan(24_000);
@@ -311,7 +308,7 @@ describe("find_tool", () => {
   });
 
   it("points at the tool list for a tool that is already in it", async () => {
-    for (const listed of ["post_to_room", "set_status", "request_credential"]) {
+    for (const listed of ["confirm_purchase", "set_status", "request_credential"]) {
       const answer = await bridgeFor().find({ query: listed });
       expect(answer.isError).toBeFalsy();
       expect(answer.text).toBe(`${listed} is in your tool list: call it directly.`);
@@ -377,7 +374,7 @@ describe("use_tool", () => {
 
   it("sends an outward action back to its own name instead of running it", () => {
     for (const [options, name, args] of [
-      [{}, "post_to_room", { group_id: "room-1", message: "Shipped." }],
+      [{}, "confirm_purchase", { items: [] }],
       [{ voice: true }, "send_voice_note", { text: "Good morning." }],
     ] as const) {
       const routed = bridgeFor(options).use({ name, arguments: args });
@@ -400,7 +397,7 @@ describe("use_tool", () => {
 
   it("answers only for its own two names: any other call is left exactly as it came", async () => {
     const bridge = bridgeFor();
-    for (const name of ["post_to_room", "list_triggers", "create_bot", "made_up"]) expect(await bridge.route(name, { anything: true }), name).toBeUndefined();
+    for (const name of ["confirm_purchase", "list_triggers", "create_bot", "made_up"]) expect(await bridge.route(name, { anything: true }), name).toBeUndefined();
     expect(await bridge.route(FIND_TOOL, { query: "what routines do I have" })).toHaveProperty("answer");
     expect(await bridge.route(USE_TOOL, { name: "list_triggers" })).toEqual({ name: "list_triggers", arguments: {} });
     expect(await bridge.route(USE_TOOL, { name: "create_bot", arguments: {} })).toEqual({ name: "create_bot", arguments: {} });
@@ -417,7 +414,7 @@ describe("seeing through a bridged call", () => {
     ] as const) expect(bridgedCallTarget(name, args), `${name} ${JSON.stringify(args)}`).toBeUndefined();
   });
 
-  const isTool = (name: string) => ["list_triggers", "vm_exec", "post_to_room"].includes(name);
+  const isTool = (name: string) => ["list_triggers", "vm_exec", "confirm_purchase"].includes(name);
 
   it("names a bridged call after the tool it ran, in the engine's own spelling", () => {
     const args = { name: "list_triggers", arguments: {} };
@@ -438,11 +435,11 @@ describe("seeing through a bridged call", () => {
     // Arguments first, in a call this large, and the preview ends before the
     // tool's name: the call keeps the name it came with. A name inside the
     // arguments is not the tool's, and is not taken for it.
-    const nested = toolDetailPreview({ arguments: { name: "post_to_room", command: long }, name: "vm_exec" })!;
+    const nested = toolDetailPreview({ arguments: { name: "confirm_purchase", command: long }, name: "vm_exec" })!;
     expect(nested).not.toContain('"vm_exec"');
     expect(bridgedCallTitle("mcp__agents__use_tool", nested, isTool)).toBe("mcp__agents__use_tool");
     // the same call small enough to be kept whole is named, whichever key came first
-    expect(bridgedCallTitle("mcp__agents__use_tool", toolDetailPreview({ arguments: { name: "post_to_room", command: "true" }, name: "vm_exec" }), isTool)).toBe("mcp__agents__vm_exec");
+    expect(bridgedCallTitle("mcp__agents__use_tool", toolDetailPreview({ arguments: { name: "confirm_purchase", command: "true" }, name: "vm_exec" }), isTool)).toBe("mcp__agents__vm_exec");
   });
 
   it("leaves a title that names no server alone when asked to: a plain use_tool could be any server's", () => {

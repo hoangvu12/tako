@@ -117,8 +117,7 @@ export function installAmbient({ ipcMain, BrowserWindow, page, origin, file, ope
   // the surfaces show bots or nothing: no empty dock or lone "+", no island before the page has said who is there, and
   // none while the app's window is on its first run or the places hub
   const hasBots = () => Boolean(snapshot?.bots.length) && snapshot?.away !== true;
-  // the dock is a column of bots: a room is the island's alone
-  const dockBots = () => snapshot?.bots.filter(bot => !bot.room).length ?? -1;
+  const dockBots = () => snapshot?.bots.length ?? -1;
   function relayout(reason = "") {
     const on = saved();
     target = started && origin() && hasBots() ? display() : null;

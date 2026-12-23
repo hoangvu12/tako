@@ -6,7 +6,7 @@ const english = en as Record<string, string>;
 
 const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
   "the chat and the composer": [
-    "chat.", "composer.", "attach.", "toolStep.", "approval.", "question.", "signIn.", "limits.", "call.", "task.", "room.",
+    "chat.", "composer.", "attach.", "toolStep.", "approval.", "question.", "signIn.", "limits.", "call.", "task.",
   ],
   "notifications and alerts": ["attention.", "notifications.", "error.", "readyBots.", "app.loading."],
   "the sidebar and the switcher": ["sidebar."],

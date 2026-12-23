@@ -19,7 +19,7 @@ function skin(id: string): Record<string, string> {
   return blocks.reduce((acc, match) => ({ ...acc, ...declarations(match[1] ?? "") }), theme);
 }
 
-describe("room speaker colors", () => {
+describe("chat text", () => {
   it("gives chat text a taller line box without changing the type size", () => {
     expect(css).toMatch(/\.chat-text,\s*\.chat-md\s*\{\s*line-height:\s*1\.75;/);
   });

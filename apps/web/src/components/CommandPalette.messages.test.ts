@@ -10,7 +10,7 @@ import "@/testing/quiet-canceled-animations";
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), api: vi.fn() }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
-  return { ...original, api: fixture.api, useStore: () => ({ state: { ...original.initialState, bots: [ada], groups: [] }, dispatch: fixture.dispatch }) };
+  return { ...original, api: fixture.api, useStore: () => ({ state: { ...original.initialState, bots: [ada] }, dispatch: fixture.dispatch }) };
 });
 
 import { CommandPalette, openCommandPalette } from "./CommandPalette";

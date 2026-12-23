@@ -20,11 +20,9 @@ export function inboxBotOf(bots: readonly Bot[], email: string | undefined): Bot
   return bots.find((bot) => bot.chiefOfStaff && own(bot)) ?? bots.find((bot) => Boolean(bot.defaultBot?.person) && own(bot));
 }
 
-/** The composer on screen: the open room's or bot's conversation. */
-function openComposer(state: Pick<AppState, "activeView" | "selectedId" | "groups" | "bots">): string | null {
+/** The composer on screen: the open bot's conversation. */
+function openComposer(state: Pick<AppState, "activeView" | "selectedId" | "bots">): string | null {
   if (state.activeView !== "chat") return null;
-  const group = state.groups.find((one) => one.id === state.selectedId);
-  if (group) return `group:${group.id}:${group.threadId}`;
   const bot = state.bots.find((one) => one.id === state.selectedId);
   return bot ? `bot:${bot.id}:${bot.threadId}` : null;
 }

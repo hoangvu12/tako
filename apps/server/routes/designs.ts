@@ -31,7 +31,7 @@ export interface DesignRouteDeps {
   passOn: ReturnType<typeof createPassedOn>["passOn"];
   bot(id: string): { name: string } | null;
   otherDeviceOf(botId: string): string | null;
-  chat(botId: string, threadId: string): DesignCall["where"] | null;
+  ownsChat(botId: string, threadId: string): boolean;
   fromOutside(threadId: string): boolean;
   decided(row: ActionDecision): void;
 }
@@ -80,7 +80,7 @@ function nodesIn(design: Design, node: string | undefined): { text: string } | {
   ].join("\n") };
 }
 
-export function createDesignRoutes({ store, writer, otherBots, views, exporter, passOn, bot, otherDeviceOf, chat, fromOutside, decided }: DesignRouteDeps) {
+export function createDesignRoutes({ store, writer, otherBots, views, exporter, passOn, bot, otherDeviceOf, ownsChat, fromOutside, decided }: DesignRouteDeps) {
   async function act(call: DesignCall): Promise<DesignAnswer> {
     const { botId, threadId, body } = call;
     const designId = text(body.design);
@@ -112,7 +112,6 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
       return answered({ text: `${about}${body.show === "sizes" ? `; ${SIZES_KEY}` : ""}\n${shown(read.text)}` });
     }
 
-    if (call.where === "room") return refused(409, "Drawing doesn't work in a room. Offer to do it in your own chat with the person.");
 
     if (body.action === "delete") {
       const design = store.summary(botId, designId ?? "");
@@ -146,11 +145,10 @@ export function createDesignRoutes({ store, writer, otherBots, views, exporter, 
     const { botId, threadId, active, authored, ask } = ctx;
     const answerCall = async (): Promise<DesignAnswer> => {
       const call = { botId, threadId, body: await ctx.readBody(), readFile: (path: string) => readChatFile(path, ctx), active, authored, ask };
-      const where = chat(botId, threadId);
-      if (!where) return refused(403, "source conversation does not belong to sender");
+      if (!ownsChat(botId, threadId)) return refused(403, "source conversation does not belong to sender");
       if (fromOutside(threadId)) return refused(403, NOT_FOR_OUTSIDE);
       const holder = otherDeviceOf(botId);
-      return holder ? passOn(call, holder) : act({ ...call, where });
+      return holder ? passOn(call, holder) : act(call);
     };
     const { status, body, exported } = await answerCall();
     if (!exported) return ctx.json(ctx.res, status, body);

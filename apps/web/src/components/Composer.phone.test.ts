@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { Bot, Group } from "@/state/store";
+import type { Bot } from "@/state/store";
 import { failedComposerSends, rememberFailedComposerSend, restoreComposerDraft } from "@/lib/drafts";
 import { setCallMode } from "@/lib/call-mode";
 import { setSendKey } from "@/lib/send-key";
@@ -40,11 +40,6 @@ const bot: Bot = {
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
 const peer: Bot = { ...bot, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };
-const room: Group = {
-  id: "room", threadId: "room-thread", name: "Launch planning", memberIds: [bot.id, peer.id],
-  defaultResponder: { kind: "member", botId: bot.id }, bulletin: "", unread: false,
-  createdAt: 1, setupCompletedAt: 1, messages: [],
-};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -68,7 +63,7 @@ beforeEach(() => {
   fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
-  for (const id of [`bot:${bot.id}:${bot.threadId}`, `group:${room.id}:${room.threadId}`]) restoreComposerDraft(id, { text: "", attachments: [] });
+  restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "", attachments: [] });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -170,7 +165,7 @@ describe("the phone composer", () => {
     expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toEqual(expect.arrayContaining(["size-8", "rounded-full"]));
     expect(pill.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[48px]", "rounded-[24px]", "p-2"]));
     expect(container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!.className.split(" ")).toContain("size-8");
-    expect(fixture.call).toMatchObject({ placement: "composer", inverse: true });
+    expect(fixture.call).toMatchObject({ inverse: true });
     expect(fixture.call?.fill).toBeUndefined();
   });
 

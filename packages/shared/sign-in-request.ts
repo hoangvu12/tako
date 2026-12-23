@@ -34,23 +34,18 @@ export function normalizeSignInSite(raw: unknown): { url: string; site: string }
 
 /** A still-open sign-in card for this site, the set a newer request
  * supersedes. Done, cancelled, already-superseded and answered-in-chat
- * cards keep their settled state. In a room only the asking bot's own
- * cards count. */
+ * cards keep their settled state. */
 export function isPendingSignInRequest(
   message: {
     kind?: unknown;
     signIn?: { site?: unknown; done?: unknown; cancelled?: unknown; superseded?: unknown; answeredInChat?: unknown };
-    from?: { botId?: unknown };
   },
   site: string,
-  requestingBotId: string,
-  roomThread: boolean,
 ): boolean {
   return (
     message.kind === "signin" &&
     message.signIn?.site === site &&
-    signInWaits(message.signIn) &&
-    (!roomThread || message.from?.botId === requestingBotId)
+    signInWaits(message.signIn)
   );
 }
 

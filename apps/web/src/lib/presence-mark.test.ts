@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { heldPresence, PRESENCE_HOLD_MS, presenceKind, turnWorked, TYPING_MARK, workingMark, type PresenceKind } from "./presence-mark";
-import type { Message } from "@/state/store";
+import { heldPresence, PRESENCE_HOLD_MS, presenceKind, TYPING_MARK, workingMark, type PresenceKind } from "./presence-mark";
 
-const row = (id: string, extra: Partial<Message>): Message => ({ id, role: "bot", kind: "text", text: "", at: 1, ...extra } as Message);
-const tool = (id: string) => row(id, { kind: "activity", tool: { name: "Bash", ok: true } } as Partial<Message>);
 
 describe("what a running turn's mark shows", () => {
   it("is at work, never typing, while a tool runs", () => {
@@ -32,12 +29,6 @@ describe("what a running turn's mark shows", () => {
   it("waits quietly before a turn has done anything", () => {
     expect(presenceKind({ writing: false, activity: "thinking", worked: false })).toBe("waiting");
     expect(presenceKind({ writing: false, activity: undefined, worked: false })).toBe("waiting");
-  });
-
-  it("knows a turn worked from a tool row after the person's newest message", () => {
-    expect(turnWorked([row("u", { role: "user" }), tool("t"), row("b", {})])).toBe(true);
-    expect(turnWorked([tool("t"), row("u", { role: "user" })])).toBe(false);
-    expect(turnWorked([])).toBe(false);
   });
 });
 

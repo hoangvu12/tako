@@ -24,7 +24,7 @@ export function createPlaces(deps: {
   guestHere(botId: string): boolean;
   madeThere(id: string): string | undefined;
   askMoved(ids: readonly string[]): Promise<{ refusal?: string; livesOn?: string }>;
-  lastHolder(subject: "bot" | "room" | "thread", id: string): string | undefined;
+  lastHolder(subject: "bot" | "thread", id: string): string | undefined;
   automations: Pick<ReturnType<typeof createRemoteAutomations>, "holderOf">;
 }) {
   const { selfId, devices } = deps;
@@ -33,13 +33,13 @@ export function createPlaces(deps: {
 
   const linked = (deviceId: string | undefined) => (deviceId !== undefined && deviceOf(deviceId) ? deviceId : undefined);
 
-  function holderNow(subject: "bot" | "room" | "thread", id: string): string | undefined {
+  function holderNow(subject: "bot" | "thread", id: string): string | undefined {
     return linked(deps.lastHolder(subject, id) ?? deps.madeThere(id));
   }
 
   async function held(field: Named, id: string): Promise<Held> {
     const { subject } = field;
-    if (subject === "bot" || subject === "room" || subject === "thread") {
+    if (subject === "bot" || subject === "thread") {
       if (deps.listsUnread() && !holderNow(subject, id)) await deps.readLists();
       return { field, id, device: holderNow(subject, id), notAsked: [] };
     }
@@ -121,7 +121,7 @@ export function createPlaces(deps: {
     },
     async forThisDeviceOnly(found: ReturnType<typeof policyFor>, ctx: RouteContext): Promise<Place> {
       if (!found || isRead(ctx.method) || found.policy.to === "home-for-bots-elsewhere") return { device: selfId };
-      const named = await namedIn(((found.policy.to === "owner" ? found.policy.by : found.policy.names) ?? []).filter((field) => field.in === "body" && (field.subject === "bot" || field.subject === "room" || field.subject === "thread")), ctx, found.params);
+      const named = await namedIn(((found.policy.to === "owner" ? found.policy.by : found.policy.names) ?? []).filter((field) => field.in === "body" && (field.subject === "bot" || field.subject === "thread")), ctx, found.params);
       const stray = named.some(({ field }) => field.subject === "thread") ? undefined : named.find(({ device }) => device !== selfId);
       if (!stray) return { device: selfId };
       return stray.device ? elsewhere(stray, selfId, ctx.method) : unknown(stray);

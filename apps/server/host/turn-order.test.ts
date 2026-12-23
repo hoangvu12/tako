@@ -4,14 +4,13 @@ import type { HandoffView } from "../coordinator.ts";
 import { createTurnOrder, type TurnOrderDeps } from "./turn-order.ts";
 
 const first = (over: Partial<TurnOrderDeps>) => createTurnOrder({
-  turn: () => undefined, unattended: () => false, running: () => [], roomLine: () => false, ...over,
+  turn: () => undefined, unattended: () => false, running: () => [], ...over,
 })("t");
 const node = (over: Partial<HandoffView>) => over as HandoffView;
 
 describe("a person's own work", () => {
-  it("is their line, in a chat or a room", () => {
+  it("is their line, in any chat", () => {
     expect(first({ turn: () => ({ kind: "person", personLine: true }) })).toBe(true);
-    expect(first({ roomLine: () => true })).toBe(true);
   });
 
   it("is a turn going on from what they answered on a card, not what a bot answered", () => {

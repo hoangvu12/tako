@@ -112,11 +112,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     const later = (await api("POST", `/api/bots/${uncertain.id}/tasks`, { title: "In-flight receipt" }, 201)).task;
     // a new conversation takes the star and the main chat is never at capacity, so the first chat stays main
     await api("PATCH", `/api/bots/${uncertain.id}`, { mainThreadChoice: uncertain.threadId });
-    const worker = (await api("POST", "/api/bots", { name: "Channel worker" }, 201)).bot;
-    const channel = (await api("POST", "/api/groups", {
-      name: "Durable channel", memberIds: [worker.id],
-      setup: { bulletin: "" },
-    }, 201)).group;
 
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "Working before restart", threadId: bot.threadId }, 202);
     await expect.poll(() => prompts(bot.threadId).length, { timeout: 15_000 }).toBe(1);
@@ -166,30 +161,10 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     await expect.poll(() => journal().some((row) => row.id === stoppedReceipt.queueId), { timeout: 5_000 }).toBe(false);
     expect((await api("POST", `/api/bots/${stopped.id}/messages`, stoppedBody, 202)).message.queueId).toBe(stoppedReceipt.queueId);
 
-    const initial = await api("POST", `/api/groups/${channel.id}/messages`, { text: "Working channel" }, 202);
-    const channelBody = { text: "Channel follow-up after restart", threadId: channel.threadId,
-      replyToId: initial.message.id, sendId: "durable_channel_send_123456", mode: "chat" };
-    const channelQueued = await api("POST", `/api/groups/${channel.id}/messages`, channelBody, 202);
-    expect(channelQueued).toMatchObject({ queued: true, queueId: expect.any(String) });
-    const channelCancelledBody = { ...channelBody, text: "Never run cancelled channel task", sendId: "cancelled_channel_send_123456" };
-    const channelCancelled = await api("POST", `/api/groups/${channel.id}/messages`, channelCancelledBody, 202);
-    await api("DELETE", `/api/groups/${channel.id}/queue/${channelCancelled.queueId}`);
-    // A queued room reply whose target is gone by the time it can run: the
-    // drain cannot start the turn, and keeps the person's words in their name.
-    const lostWorker = (await api("POST", "/api/bots", { name: "Lost reply worker" }, 201)).bot;
-    const lost = (await api("POST", "/api/groups", {
-      name: "Lost reply channel", memberIds: [lostWorker.id],
-      setup: { bulletin: "" },
-    }, 201)).group;
-    const lostTarget = await api("POST", `/api/groups/${lost.id}/messages`, { text: "Working before the reply target is lost" }, 202);
-    const lostQueued = await asPairedPerson(`/api/groups/${lost.id}/messages`, {
-      text: "Reply to a message that disappears", threadId: lost.threadId, replyToId: lostTarget.message.id, sendId: "lost_reply_channel_send_123456",
-    });
-    expect(lostQueued).toMatchObject({ queued: true, queueId: expect.any(String) });
     const unappended = (await api("POST", "/api/bots", { name: "Claimed before append" }, 201)).bot;
     expect(journal()).toEqual(expect.arrayContaining([
       { id: queued.queueId, status: "pending" }, { id: cancelled.queueId, status: "cancelled" },
-      { id: claimed.queueId, status: "dispatching" }, { id: channelQueued.queueId, status: "pending" },
+      { id: claimed.queueId, status: "dispatching" },
     ]));
 
     await waitForExit(fixture.child, { signal: "SIGKILL" });
@@ -205,8 +180,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
       claim.run("claimed_before_append_legacy", unappended.id, unappended.threadId, JSON.stringify({ text: "Claimed by an older build" }));
       claim.run("claimed_before_append_call", unappended.id, unappended.threadId, JSON.stringify({ text: "Claimed from a call", via: "call", callId: "call-restart-fixture" }));
       claim.run("claimed_before_append_stray", unappended.id, unappended.threadId, JSON.stringify({ text: "Typed, with a stray call id", callId: "call-stray" }));
-      crashed.prepare("UPDATE messages SET json = json_set(json, '$.text', '') WHERE thread_id = ? AND id = ?")
-        .run(lost.threadId, lostTarget.message.id);
     } finally { crashed.close(); }
     await restart();
     expect((await messages(stoppedTask.threadId)).some((message) => message.queueId === stoppedReceipt.queueId && message.kind === "activity")).toBe(false);
@@ -223,22 +196,11 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
       ["claimed_before_append_call", "Claimed from a call", undefined, "call", "call-restart-fixture"],
       ["claimed_before_append_stray", "Typed, with a stray call id", undefined, undefined, undefined],
     ]);
-    await expect.poll(async () => (await messages(lost.threadId)).some((message) => message.tool?.name?.includes("queued channel message could not start")), { timeout: 15_000 }).toBe(true);
-    expect((await messages(lost.threadId)).filter((message) => message.queueId === lostQueued.queueId)).toEqual([
-      expect.objectContaining({ role: "user", text: "Reply to a message that disappears", sender: PAIRED }),
-    ]);
     expect((await api("POST", `/api/bots/${bot.id}/messages`, cancelledBody, 409)).error).toContain("cancelled");
     expect(prompts(bot.threadId)).toHaveLength(2);
     expect(prompts(bot.threadId)[1].message.content).toEqual(expect.arrayContaining([expect.objectContaining({ type: "image" })]));
 
-    await expect.poll(async () => (await messages(channel.threadId)).filter((message) => message.sendId === channelBody.sendId).length, { timeout: 15_000 }).toBe(1);
-    expect((await api("POST", `/api/groups/${channel.id}/messages`, channelBody, 202)).message).toMatchObject({
-      text: channelBody.text, queueId: channelQueued.queueId, replyToId: initial.message.id,
-    });
-    expect((await api("POST", `/api/groups/${channel.id}/messages`, channelCancelledBody, 409)).error).toContain("cancelled");
-    const channelSettled = await runControlDusk(["wait", "--channel", channel.id, "--url", url]);
-    expect(channelSettled).toMatchObject({ status: "settled" });
-    await expect.poll(() => journal().some((row) => row.id === queued.queueId || row.id === channelQueued.queueId)).toBe(false);
+    await expect.poll(() => journal().some((row) => row.id === queued.queueId)).toBe(false);
     const interrupted = await messages(later.threadId);
     expect(interrupted.filter((message) => message.queueId === claimed.queueId)).toEqual([
       expect.objectContaining({ role: "user", text: uncertainBody.text, sendId: uncertainBody.sendId }),
@@ -250,7 +212,7 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     await restart();
     expect((await messages(later.threadId)).filter((message) => message.queueId === claimed.queueId)).toEqual(interrupted.filter((message) => message.queueId === claimed.queueId));
     expect(prompts(later.threadId)).toHaveLength(1);
-    evidence.push({ settled, channelSettled, journal: journal(), recoveredBot: await messages(bot.threadId), recoveredChannel: await messages(channel.threadId), interrupted });
+    evidence.push({ settled, journal: journal(), recoveredBot: await messages(bot.threadId), interrupted });
   } finally {
     await waitForExit(restarted, { signal: "SIGTERM" });
     const evidencePath = `${logPath}.chat-followups-restart.json`;

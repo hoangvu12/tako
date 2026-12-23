@@ -33,7 +33,6 @@ type Answered = z.infer<typeof designCall.output>;
 
 export interface DesignCall extends Caller {
   helper?: string;
-  where: "own" | "room";
   body: Record<string, unknown>;
   readFile: ReadFile;
   active(): boolean;
@@ -52,7 +51,7 @@ class AskThere extends Error {
 export interface PassedOnDeps extends Pick<ViewsDeps, "fileUnlessSeen"> {
   link(): Pick<DeviceLink, "devices" | "call" | "handle">;
   helpers: Pick<HelpersElsewhere, "started" | "hostedAbove">;
-  chat(botId: string, threadId: string): DesignCall["where"] | null;
+  ownsChat(botId: string, threadId: string): boolean;
   fromOutside(threadId: string): boolean;
   store: Pick<Store, "ownBot">;
   movedOut: Pick<MovedOutEntries, "get">;
@@ -68,7 +67,7 @@ async function withFilesCarried({ exported, ...answer }: DesignAnswer): Promise<
   return carried(exported).then((files) => ({ ...answer, exported: files }), (error: Error) => refused(409, error.message));
 }
 
-export function createPassedOn({ link, helpers, store, movedOut, chat, fromOutside, during, act, fileUnlessSeen }: PassedOnDeps) {
+export function createPassedOn({ link, helpers, store, movedOut, ownsChat, fromOutside, during, act, fileUnlessSeen }: PassedOnDeps) {
   const underWay = new Map<string, { to: string; readFile: ReadFile }>();
   const device = (id: string) => link().devices().find((one) => one.id === id);
 
@@ -110,7 +109,7 @@ export function createPassedOn({ link, helpers, store, movedOut, chat, fromOutsi
   }
 
   return {
-    async passOn({ botId, threadId, body, readFile, ask }: Omit<DesignCall, "where">, holder: string): Promise<DesignAnswer> {
+    async passOn({ botId, threadId, body, readFile, ask }: DesignCall, holder: string): Promise<DesignAnswer> {
       const helper = helpers.hostedAbove(threadId);
       if (!helper) return refused(409, `Your Designs are on ${holder}, and only a chat or thread there, or a thread started from one, can reach them. Put what you have in your answer instead.`);
       const input = { callId: randomUUID(), botId, helper: helper.threadId, threadId, body };
@@ -147,11 +146,10 @@ export function createPassedOn({ link, helpers, store, movedOut, chat, fromOutsi
         const elsewhere = whyNotHere(botId);
         if (elsewhere && next) return pass(next.parentDeviceId, { ...input, helper: next.threadId }, readFile);
         if (elsewhere) throw new DeviceLinkError(409, elsewhere);
-        const where = chat(parent.botId, parent.threadId);
-        if (!where) throw new DeviceLinkError(409, "The chat this thread was started from was deleted.");
+        if (!ownsChat(parent.botId, parent.threadId)) throw new DeviceLinkError(409, "The chat this thread was started from was deleted.");
         const ask: DesignCall["ask"] = async (request) => { if (asked) return asked; throw new AskThere(request); };
         try {
-          return await during(parent.botId, () => during(botId, async () => withFilesCarried(await act({ botId, threadId, helper, where, body, readFile, active: () => true, authored: () => {}, ask }))));
+          return await during(parent.botId, () => during(botId, async () => withFilesCarried(await act({ botId, threadId, helper, body, readFile, active: () => true, authored: () => {}, ask }))));
         } catch (error) {
           if (error instanceof AskThere) return { ask: { ...error.request, tool: DUSK_ACTION_CARD } };
           throw error;

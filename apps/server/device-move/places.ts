@@ -57,7 +57,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "messages.db memory_files": "worked out again",
   "messages.db memory_fact_files": "worked out again",
 
-  "groups.json": "named beforehand",
   "webhooks.json": "named beforehand",
   "jobs.json": "named beforehand",
   "bot-api.json": "named beforehand",
