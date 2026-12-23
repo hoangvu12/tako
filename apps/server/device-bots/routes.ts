@@ -27,7 +27,7 @@ import type { BotRecord, Store, StoreChange } from "../store.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
-import { createPlaces, isRead, type Holders } from "./places.ts";
+import { createPlaces, type Holders } from "./places.ts";
 import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
 import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
@@ -395,7 +395,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         answer.resume();
         return ctx.json(res, older.status, { error: older.error });
       }
-      const livesOn = (message || isRead(method)) && answer.statusCode === 409 && link.devices().find((device) => device.id === answer.headers[LIVES_ON_HEADER]);
+      const livesOn = (message || !hasBody) && answer.statusCode === 409 && link.devices().find((device) => device.id === answer.headers[LIVES_ON_HEADER]);
       if (livesOn) {
         answer.resume();
         return forward(livesOn.id, ctx);
@@ -605,17 +605,23 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     if (host === link.id) return answerHere(ctx, `${ctx.path}${ctx.url.search}`, body, botId);
     if (host && !ownOnly) return forward(host, ctx);
     if (!body) return PASS;
-    const holder = ownOnly ? link.id : places.holderNow("bot", botId);
+    const { device: holder, refusal } = ownOnly ? { device: link.id } : await places.whoHas("bot", botId);
+    if (refusal) return ctx.json(ctx.res, 409, { error: refusal });
     if (!holder) return PASS;
     return holder === link.id ? answerHere(ctx, `${ctx.path}${ctx.url.search}`, body) : forward(holder, ctx);
   }
 
-  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids), livesOn: ids.map((id) => (here(id) ? link.id : movedAway(id)?.to)).find(Boolean) }));
-  async function askMoved(ids: readonly string[]): Promise<{ refusal?: string; livesOn?: string }> {
+  function threadIsHere(threadId: string): boolean {
+    const bot = store.botByThread(threadId);
+    return Boolean(hostedHere.botOf(threadId) || (bot && here(bot.id)));
+  }
+
+  link.handle(movingNow, async ({ ids }) => ({ refusal: deps.movingRefusal(ids), livesOn: ids.map((id) => (here(id) || threadIsHere(id) ? link.id : movedAway(id)?.to)).find(Boolean) }));
+  async function askMoved(ids: readonly string[]): Promise<{ refusal?: string; holder?: string; livesOn?: string }> {
     const others = [...onlineOthers()];
     const said = await Promise.all(others.map((device) => link.call(device, movingNow, { ids: [...ids] }, { timeoutMs: MOVING_ASK_MS }).catch(() => null)));
-    const hasIt = others.find((device, at) => said[at]?.livesOn === device);
-    return { refusal: said.find((answer) => answer?.refusal)?.refusal ?? undefined, livesOn: hasIt ?? said.find((answer) => answer?.livesOn)?.livesOn };
+    const holder = others.find((device, at) => said[at]?.livesOn === device);
+    return { refusal: said.find((answer) => answer?.refusal)?.refusal ?? undefined, holder, livesOn: holder ?? said.find((answer) => answer?.livesOn)?.livesOn };
   }
 
   const places = createPlaces({
@@ -623,9 +629,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     selfId: link.id, devices: link.devices, home: deps.home, listsUnread: () => listGap() !== null, listsIncomplete: () => listGap() !== null || index.awaitsRows(), readLists: index.readNow, automations, guestHere: hostedHere.hosts, madeThere: (id) => madeThere.get(id),
     lastHolder(subject, id) {
       if (subject === "thread") {
-        const bot = store.botByThread(id);
-        if (hostedHere.botOf(id) || (bot && here(bot.id))) return link.id;
-        return owners.threads.get(id) ?? (bot ? link.id : undefined);
+        return threadIsHere(id) ? link.id : owners.threads.get(id) ?? (store.botByThread(id) ? link.id : undefined);
       }
       return here(id) ? link.id : owners.bots.get(id) ?? movedAway(id)?.to ?? (store.bots.some((bot) => bot.id === id) ? link.id : undefined);
     },
@@ -716,8 +720,9 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
   }
 
   function livesElsewhere({ res, path, json }: RouteContext): typeof PASS | void {
-    const [, kind, id] = /^\/api\/(bots|threads)\/([^/]+)/.exec(path) ?? [];
-    const botId = id && (kind === "bots" ? decodeURIComponent(id) : threadBots.get(decodeURIComponent(id)));
+    const inPath = /^\/api\/bots\/([^/]+)/.exec(path)?.[1];
+    const threadId = /^\/api\/threads\/([^/]+)/.exec(path)?.[1];
+    const botId = inPath ? decodeURIComponent(inPath) : threadId && threadBots.get(decodeURIComponent(threadId));
     const entry = botId ? movedAway(botId) : null;
     if (!entry) return PASS;
     res.setHeader(LIVES_ON_HEADER, entry.to);

@@ -94,6 +94,7 @@ it("keeps a moving bot in every list, its chat readable and open, however late e
   const laptopTellsHome = writesOf(laptopC);
   const goesLive = toDesktop!.hold(({ route }) => route === "bot-move-live");
   let desktopTellsHome = () => {};
+  toDesktop!.passed.length = 0;
   try {
     expect(await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).toMatchObject({ status: 202 });
     await expect.poll(() => toDesktop!.passed.some(({ route }) => route === "bot-move-live"), POLL).toBe(true);
@@ -125,5 +126,34 @@ it("keeps a moving bot in every list, its chat readable and open, however late e
   } finally {
     for (const release of [laptopTellsHome, goesLive, desktopTellsHome]) release();
     for (const stream of streams) stream.close();
+  }
+}, 180_000);
+
+it("finds a bot that moved on from a device that is off now, though Home still lists it there", async () => {
+  const { bot } = await ok(deskA, "POST", "bots", { name: "Plover" });
+  const rowAtHome = async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id);
+  const move = async (from: LinkedServer, to: LinkedServer) => {
+    expect(await api(from, "POST", `device-moves/${bot.id}`, { deviceId: to.id })).toMatchObject({ status: 202 });
+    await expect.poll(async () => (await ok(from, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+  };
+  await move(deskA, laptopC);
+  await expect.poll(rowAtHome, POLL).toMatchObject({ device: { id: laptopC.id }, deviceOffline: false });
+  const [toHome, , toDesktop] = linked.wires;
+  const listens = ({ route, from }: { route: string; from?: string }) => route === "app-events" && from === deskA.address;
+  const homeHearsNothing = [toHome!.hold(({ route }) => route === "index-write"), toDesktop!.hold(listens)];
+  try {
+    toDesktop!.passed.length = 0;
+    await ok(desktopF, "POST", "bots", { name: "Ends the poll under way" });
+    await expect.poll(() => toDesktop!.passed.some(listens), POLL).toBe(true);
+    await move(laptopC, desktopF);
+    await laptopC.stop();
+    await expect.poll(rowAtHome, POLL).toMatchObject({ device: { id: laptopC.id }, deviceOffline: true });
+    expect(await api(deskA, "POST", `bots/${bot.id}/messages`, { text: "Are you there?" })).toMatchObject({ status: 202 });
+    expect(await api(deskA, "GET", `bots/${bot.id}/skills`)).toMatchObject({ status: 200 });
+    const { messages } = await ok(deskA, "GET", `threads/${bot.threadId}/messages?limit=20`);
+    expect((messages as any[]).map((message) => message.text)).toContain("Are you there?");
+  } finally {
+    for (const release of homeHearsNothing) release();
+    await laptopC.start();
   }
 }, 180_000);
