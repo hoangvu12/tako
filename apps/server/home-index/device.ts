@@ -1,6 +1,6 @@
 import type { SharedListGap } from "../../../packages/shared/home.ts";
 import type { DeviceLink } from "../device-link/link.ts";
-import { indexOrder, indexRead, indexWrite, withoutOwners, type IndexView, type OwnRows } from "./rows.ts";
+import { indexOrder, indexRead, indexWrite, withoutOwners, type IndexView, type WrittenRows } from "./rows.ts";
 
 const WRITE_AFTER_MS = 150;
 const WATCH_WAIT_MS = 15_000;
@@ -27,7 +27,7 @@ export interface HomeIndex {
 export function startHomeIndex(deps: {
   link: DeviceLink;
   home(): string | null;
-  ownRows(): Promise<OwnRows>;
+  ownRows(): Promise<WrittenRows>;
   changed(view: IndexView | null, before: IndexView | null): void;
 }): HomeIndex {
   const { link } = deps;

@@ -7,7 +7,7 @@ import { writeFileAtomicIfChanged } from "../atomic.ts";
 import type { DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import type { Store } from "../store.ts";
-import { deviceRow, indexOrder, indexRead, indexWrite, ownRows, withoutOwners, type IndexView } from "./rows.ts";
+import { deviceRow, indexOrder, indexRead, indexWrite, ownRows, withoutOwners, type IndexView, type OwnRows } from "./rows.ts";
 
 const savedSchema = z.object({
   term: z.number().optional(),
@@ -73,15 +73,31 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
   store.onChange((change) => { if (change.type === "sections" && deps.isHome()) bump(); });
   link.onLeftChanged(() => { if (deps.isHome()) bump(); });
 
-  link.handle(indexWrite, async ({ device, ...rows }, caller) => {
+  const rowsOfBots = (rows: OwnRows, wanted: (botId: string) => boolean): OwnRows =>
+    ({ bots: rows.bots.filter((bot) => wanted(bot.id)), threads: rows.threads.filter((thread) => wanted(thread.botId)) });
+  const together = (one: OwnRows, other: OwnRows): OwnRows => ({ bots: [...one.bots, ...other.bots], threads: [...one.threads, ...other.threads] });
+
+  function keepListedWhereTheyWent(before: OwnRows, leftFor: Record<string, string>): void {
+    for (const { id } of before.bots) {
+      const owner = leftFor[id];
+      if (!owner || everyBot().some((bot) => bot.id === id)) continue;
+      const left = rowsOfBots(before, (botId) => botId === id);
+      const there = saved.owned[owner] ?? { bots: [], threads: [], at: 0 };
+      saved.owned[owner] = { ...there, ...together(there, { bots: left.bots.map((row) => ({ ...row, owner })), threads: left.threads.map((row) => ({ ...row, owner })) }) };
+    }
+  }
+
+  link.handle(indexWrite, async ({ device, arriving = [], leftFor = {}, ...written }, caller) => {
     homeOnly();
-    const foreign = [...rows.bots, ...rows.threads].find((row) => row.owner !== caller.id);
+    const foreign = [...written.bots, ...written.threads].find((row) => row.owner !== caller.id);
     if (foreign) throw new DeviceLinkError(403, `${device.name} may write rows only for what it owns, not ${foreign.id}.`);
     const row = { id: caller.id, ...device };
-    const { at: _at, ...before } = saved.owned[caller.id] ?? { at: 0 };
+    const { at: _at, ...before } = saved.owned[caller.id] ?? { at: 0, bots: [], threads: [] };
+    const rows = together(written, rowsOfBots(before, (botId) => arriving.includes(botId) && !written.bots.some((bot) => bot.id === botId)));
     if (JSON.stringify([saved.devices[caller.id], before]) !== JSON.stringify([row, rows])) {
       saved.devices[caller.id] = row;
       saved.owned[caller.id] = { ...rows, at: Date.now() };
+      keepListedWhereTheyWent(before, leftFor);
       bump();
     }
     return { version };

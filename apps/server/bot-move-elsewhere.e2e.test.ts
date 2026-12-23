@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { OWN_ONLY_HEADER } from "./device-bots/serve.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
+import { openSse } from "./testing/sse.ts";
 
 const OWN_ONLY = { [OWN_ONLY_HEADER]: "1" };
 const POLL = { timeout: 60_000, interval: 250 };
@@ -72,3 +73,57 @@ describe.skipIf(process.platform === "win32")("moving a bot from a device it is 
     await moved(laptopC);
   }, 240_000);
 });
+
+it("keeps a moving bot in every list, its chat readable and open, however late either device tells Home", async () => {
+  const { bot } = await ok(laptopC, "POST", "bots", { name: "Wren" });
+  const ids = async (server: LinkedServer) => ((await ok(server, "GET", "bots?messages=0")).bots as any[]).map((one) => one.id);
+  await expect.poll(async () => (await Promise.all(linked.servers.map(ids))).every((all) => all.includes(bot.id)), POLL).toBe(true);
+  const streams = await Promise.all(linked.servers.map((server) => openSse(`${server.url}/api/events`)));
+  const [toHome, , toDesktop] = linked.wires;
+  const writesOf = (device: LinkedServer) => toHome!.hold(({ route, from }) => route === "index-write" && from === device.address);
+  const lost: string[] = [];
+  const look = async (when: string) => {
+    for (const server of linked.servers) {
+      if (!(await ids(server)).includes(bot.id)) lost.push(`${server.host} does not list it ${when}`);
+      for (const [what, path] of [["skills", `bots/${bot.id}/skills`], ["messages", `threads/${bot.threadId}/messages?limit=5`]]) {
+        const { status } = await api(server, "GET", path!);
+        if (status !== 200) lost.push(`${server.host} answers ${status} for its ${what} ${when}`);
+      }
+    }
+  };
+  const laptopTellsHome = writesOf(laptopC);
+  const goesLive = toDesktop!.hold(({ route }) => route === "bot-move-live");
+  let desktopTellsHome = () => {};
+  try {
+    expect(await api(laptopC, "POST", `device-moves/${bot.id}`, { deviceId: desktopF.id })).toMatchObject({ status: 202 });
+    await expect.poll(() => toDesktop!.passed.some(({ route }) => route === "bot-move-live"), POLL).toBe(true);
+    await look("before the old device told Home");
+
+    laptopTellsHome();
+    const { bot: other } = await ok(laptopC, "POST", "bots", { name: "Finch" });
+    await expect.poll(() => ids(deskA), POLL).toContain(other.id);
+    await look("before the bot is live");
+
+    const { bot: newcomer } = await ok(desktopF, "POST", "bots", { name: "Robin" });
+    await expect.poll(() => ids(deskA), POLL).toContain(newcomer.id);
+    await look("after another change on the new device");
+
+    desktopTellsHome = writesOf(desktopF);
+    goesLive();
+    await expect.poll(async () => (await ok(laptopC, "GET", `device-moves/${bot.id}`)).move?.state, POLL).toBe("moved");
+    await look("before the new device told Home");
+
+    desktopTellsHome();
+    await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id), POLL).toMatchObject({ device: { id: desktopF.id } });
+    await expect.poll(async () => ((await ok(deskA, "GET", "bots?messages=0")).bots as any[]).find((one) => one.id === bot.id)?.movedTo, POLL).toBeUndefined();
+    await look("after the move");
+    streams.forEach(({ frames }, at) => { if (frames.some((frame) => frame.kind === "bot.deleted" && frame.botId === bot.id)) lost.push(`${linked.servers[at]!.host} tells its app that it was deleted`); });
+    expect(lost).toEqual([]);
+
+    await ok(desktopF, "DELETE", `bots/${bot.id}`);
+    await expect.poll(async () => (await Promise.all(linked.servers.map(ids))).some((all) => all.includes(bot.id)), POLL).toBe(false);
+  } finally {
+    for (const release of [laptopTellsHome, goesLive, desktopTellsHome]) release();
+    for (const stream of streams) stream.close();
+  }
+}, 180_000);
