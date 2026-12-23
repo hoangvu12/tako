@@ -46,7 +46,7 @@ describe("remembering exact command approvals", () => {
     const fullCommand = `git diff ${"path/to/another-file ".repeat(30)}-- final-file.txt`;
     const summary = fullCommand.slice(0, 200) + "…";
     const pending = pendingApprovals([message({ subtitle: summary, commandAllowlist: { ...commandAllowlist, command: fullCommand } })])[0]!;
-    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0 }));
+    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending }));
     expect(html).toContain(fullCommand);
     expect(html).toContain("-- final-file.txt");
     expect(html).not.toContain(summary);
@@ -55,7 +55,7 @@ describe("remembering exact command approvals", () => {
   it("keeps the provider summary when there is no exact command to remember", () => {
     const summary = "review the proposed file changes.";
     const pending = pendingApprovals([message({ subtitle: summary, commandAllowlist: undefined })])[0]!;
-    expect(renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0 }))).toContain(summary);
+    expect(renderToStaticMarkup(createElement(PendingApprovalPanel, { pending }))).toContain(summary);
   });
 
   it("forwards eligibility supplied by the server without deriving a grant from the tool label", () => {
@@ -119,7 +119,7 @@ describe("remembering exact command approvals", () => {
   it("puts the decision on the same row and Cancel turn behind the chevron", () => {
     const pending = pendingApprovals([message()])[0]!;
     const html = renderToStaticMarkup(createElement(PendingApprovalPanel, {
-      pending, count: 1, index: 0, botName: "Scout", actions: actions({}, "primary"), more: actions({}, "more"),
+      pending, botName: "Scout", actions: actions({}, "primary"), more: actions({}, "more"),
     }));
     const details = html.indexOf('id="approval-details-');
     const hidden = html.slice(details, html.indexOf("</div>", html.indexOf("Cancel turn")));
@@ -169,7 +169,7 @@ describe("remembering exact command approvals", () => {
 
   it("shows the command whole, in a quiet mono block above the answers", () => {
     const pending = pendingApprovals([message()])[0]!;
-    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0, botName: "Scout" }));
+    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, botName: "Scout" }));
     const row = html.slice(0, html.indexOf('id="approval-details-'));
     expect(row).toContain(">Wants to run a command</p>");
     expect(row).toMatch(/<div dir="auto"[^>]*class="[^"]*font-mono[^"]*"[^>]*>git status --short<\/div>/);

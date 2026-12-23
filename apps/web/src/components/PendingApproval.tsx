@@ -11,6 +11,7 @@ import { RevealedText } from "@/components/RevealedText";
 import { AppActionLogo, titledCard, toolLabel } from "./ApprovalCard";
 import { appActionLine } from "@/lib/app-action";
 import { AskDetail, CARD_BUTTON_MD, CardTitlebar, cardPrimary, cardSecondary, cardTertiary, type Asker } from "./AskCard";
+import { AllowAllMenu, type AllowAll } from "./AllowAllMenu";
 import { BotAvatar } from "./Avatar";
 import { outboundSummary } from "@/lib/approval-summary";
 import { reviewedSkillSha256 } from "../../../../packages/shared/skill-request";
@@ -195,8 +196,7 @@ function CopyOrigin({ message }: { message: Message }) {
 /** Grok's permission card: who asks in the titlebar, the question, the command in a quiet block, three answers. */
 export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   pending,
-  count,
-  index,
+  pager,
   botName,
   asker,
   askerNamedAbove = false,
@@ -206,8 +206,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
 }: {
   pending: Pending;
   bot?: Bot;
-  count: number;
-  index: number;
+  pager?: ReactNode;
   botName?: string;
   /** The bot that asks, whose face leads the card. */
   asker?: Asker;
@@ -216,7 +215,8 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   more?: ReactNode;
   locale?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openFor, setOpenFor] = useState<string>();
+  const open = openFor === pending.requestId;
   const outbound = pending.message.card ? outboundSummary(pending.message.card) : undefined;
   const review = pending.message.card?.purchase || pending.message.card?.email || pending.message.card?.messageReview;
   const waits = pending.message.card?.waits, problem = pending.message.card?.emailProblem;
@@ -233,7 +233,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     ? <BotAvatar bot={asker} state="happy" size={14} animated={false} motion="none" motionKey={0} label="" />
     : <ShieldCheck size={12} aria-hidden="true" />;
   const source = asker?.name ?? botName ?? t("approval.someone");
-  const hasMore = count > 1 || Boolean(hidden || skill || more || (waits && bot));
+  const hasMore = Boolean(hidden || skill || more || (waits && bot));
   const titled = !askerNamedAbove || hasMore;
   return (
     <div
@@ -251,11 +251,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     >
       {titled && <CardTitlebar icon={askerNamedAbove ? null : icon} label={askerNamedAbove ? "" : <>{source}{pending.message.inbox?.origin && <> <CopyOrigin message={pending.message} /></>}</>} trailing={hasMore ? <>
         {waits && bot && <EmailApprovalMenu bot={bot} />}
-        {count > 1 && (
-          <span className="shrink-0 rounded-full bg-ink/[0.06] px-2 text-[12px] leading-5 tabular-nums text-ink-secondary">
-            {t("approval.position", { index: index + 1, count })}
-          </span>
-        )}
         {(hidden || skill || more) && (
           <button
             type="button"
@@ -263,14 +258,14 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
             aria-controls={detailsId}
             aria-label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
             title={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => setOpenFor(open ? undefined : pending.requestId)}
             className="-me-1 flex size-6 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9"
           >
             <ChevronDown size={16} aria-hidden="true" className={cn(open && "rotate-180")} />
           </button>
         )}
       </> : undefined} />}
-      <div data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div key={pending.requestId} data-approval-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <div className={cn("px-4 py-1", !titled && "pt-3.5")} aria-live="polite">
         {pending.message.card?.appAction && !outbound ? (
           <p dir="auto" className="flex items-start gap-2 break-words text-[15px] font-semibold leading-[22px] text-ink">
@@ -316,7 +311,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
         </div>
       )}
       </div>
-      <div className={cn("flex flex-wrap items-center justify-end gap-2 px-4 pb-4", inline || heldNote || open ? "pt-0" : "pt-2.5")}>{actions}</div>
+      <div className={cn("flex flex-wrap items-center justify-end gap-2 px-4 pb-4", inline || heldNote || open ? "pt-0" : "pt-2.5")}>{pager}{actions}</div>
     </div>
   );
 });
@@ -328,6 +323,8 @@ export function PendingApprovalActions({
   onCancelTurn,
   part,
   tag,
+  allowAll,
+  arrowSpace,
 }: {
   pending: Pending;
   threadId: string;
@@ -336,6 +333,8 @@ export function PendingApprovalActions({
   part?: "primary" | "more";
   /** Marks each answer for the surface that shows it, as data-<tag>-action. */
   tag?: string;
+  allowAll?: AllowAll;
+  arrowSpace?: "inside" | "beside";
 }) {
   const { dispatch } = useStore();
   const answerFailed = useAnswerFailed();
@@ -397,7 +396,6 @@ export function PendingApprovalActions({
       data-approval-deny=""
       type="button"
       onClick={() => decide("deny")}
-      autoFocus={titled}
       className={cardTertiary(CARD_BUTTON_MD)}
     >
       {isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
@@ -414,24 +412,26 @@ export function PendingApprovalActions({
         {pending.allowTask && !pending.allowKey ? t("approval.action.allowTask") : t("approval.action.alwaysAllow")}
       </button>
     ),
-    <button
-      key="allow"
-      {...marked("allow")}
-      data-approval-allow=""
-      type="button"
-      onClick={() => decide("allow")}
-      disabled={isSkillRequest && !reviewedSha256}
-      className={allow.className}
-      style={allow.style}
-    >
-      {titled ? pending.message.card?.options[0] : isSkillRequest
-        ? pending.message.card?.skillRequest?.action === "update"
-          ? t("approval.action.update")
-          : t("approval.action.enable")
-        : isRoutineRequest || isProfileRequest
-          ? t("approval.action.confirm")
-          : t("approval.action.allowOnce")}
-    </button>,
+    <span key="allow" className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
+      <button
+        {...marked("allow")}
+        data-approval-allow=""
+        type="button"
+        onClick={() => decide("allow")}
+        disabled={isSkillRequest && !reviewedSha256}
+        className={cn(allow.className, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
+        style={allow.style}
+      >
+        {titled ? pending.message.card?.options[0] : isSkillRequest
+          ? pending.message.card?.skillRequest?.action === "update"
+            ? t("approval.action.update")
+            : t("approval.action.enable")
+          : isRoutineRequest || isProfileRequest
+            ? t("approval.action.confirm")
+            : t("approval.action.allowOnce")}
+      </button>
+      {allowAll && <AllowAllMenu {...allowAll} />}
+    </span>,
   ].filter(Boolean) : [];
   if (part === "primary") return <>{primary}</>;
   if (part === "more") return more.length ? <div className="flex flex-wrap items-center gap-2">{more}</div> : null;

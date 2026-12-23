@@ -237,14 +237,14 @@ describe("POST /api/bots/:id/messages and who typed it", () => {
   });
 });
 
-describe("a line typed while a send card waits", () => {
-  it("stops the card's wait for a typed line, never for a press", async () => {
-    const stopped: string[] = [];
-    const { threadId, post, show } = await fixture({ typedOverHeldCards: (thread: string) => { stopped.push(thread); } });
+describe("a line typed while a routine waits", () => {
+  it("counts as the person writing, unlike a press", async () => {
+    const wrote: string[] = [];
+    const { threadId, post, show } = await fixture({ personWrote: (thread: string) => { wrote.push(thread); } });
     await post({ threadId, sendId: SEND, text: "cancel that, book 10am instead" });
-    expect(stopped).toEqual([threadId]);
+    expect(wrote).toEqual([threadId]);
     await post({ threadId, sendId: OTHER_SEND, text: "x", widgetAction: { messageId: show("routineForm"), ref: "confirm", values: { days: "mon", report: "discord:releases" } } });
-    expect(stopped).toEqual([threadId]);
+    expect(wrote).toEqual([threadId]);
   });
 });
 

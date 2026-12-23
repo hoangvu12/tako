@@ -1,3 +1,4 @@
+import { yesAllowed } from "../../../../packages/shared/typed-yes";
 import type { Message } from "@/state/store";
 import { activeLocale, t } from "@/lib/i18n";
 import { lastNonReceipt } from "@/lib/receipts";
@@ -30,6 +31,21 @@ export function transcriptLookups(all: readonly Message[], branch: readonly Mess
     replyTarget: (message) => (message.replyToId ? byId.get(message.replyToId) : undefined),
     retryableId,
   };
+}
+
+export function settledUnderYes(branch: Message[]): Message[] {
+  const cards = new Map(branch.flatMap((message) => message.card?.answered === "allow" ? [[message.id, message] as const] : []));
+  const allowed = new Map<string, Message>();
+  for (const line of branch) {
+    const asked = line.replyToId ? cards.get(line.replyToId) : undefined;
+    if (asked && yesAllowed(line, asked.card)) allowed.set(line.id, asked);
+  }
+  if (!allowed.size) return branch;
+  const moved = new Set([...allowed.values()].map(({ id }) => id));
+  return branch.flatMap((message) => {
+    const settled = allowed.get(message.id);
+    return moved.has(message.id) ? [] : settled ? [message, settled] : [message];
+  });
 }
 
 export function localDay(at: number): number {

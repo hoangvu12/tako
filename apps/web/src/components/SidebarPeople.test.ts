@@ -121,7 +121,7 @@ describe("a line in the inbox", () => {
     expect(caption({ tool: "Bash", answered: "allow" })).toContain("From Ledger");
     expect(caption({ tool: "Bash", expired: true })).toContain("From Ledger");
     const pending = pendingApprovals([message({ tool: "Bash" })])[0]!;
-    const dock = render(createElement(PendingApprovalPanel, { pending, count: 1, index: 0, asker: { name: "Ledger", color: "teal" } }));
+    const dock = render(createElement(PendingApprovalPanel, { pending, asker: { name: "Ledger", color: "teal" } }));
     expect(dock).toMatch(/<button[^>]*aria-label="Open Fix"[^>]*>· in Fix<\/button>/);
   });
 

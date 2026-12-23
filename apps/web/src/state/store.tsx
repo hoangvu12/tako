@@ -100,7 +100,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { MausColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "yourComputer" | "waitRequest" | "stopped" | "accessRequest" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange"> {
   title: string;
   subtitle: string;
   options: string[];
@@ -618,7 +618,7 @@ export type Action =
       threadId: string;
       requestId: string;
       behavior: "allow" | "deny" | "answer";
-      message?: string;
+      message?: string; typedYes?: string;
       reviewedSha256?: string;
       alwaysAllow?: { botId: string; key: string };
       always?: boolean;
@@ -2238,7 +2238,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               body: JSON.stringify({
                 requestId: action.requestId,
                 behavior: action.behavior,
-                message: action.message,
+                message: action.message, typedYes: action.typedYes,
                 reviewedSha256: action.reviewedSha256,
                 always: action.always,
                 rememberCommand: action.rememberCommand, edits: action.edits, revision: action.revision,

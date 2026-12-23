@@ -26,7 +26,7 @@ const notionCard = (answered?: string): Message => ({
 describe("a connected app's approval", () => {
   it("leads with the app's logo and a plain sentence, the raw input folded behind Details", () => {
     const [pending] = pendingApprovals([notionCard()]);
-    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Nova" }));
+    const html = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, botName: "Nova" }));
     expect(html).toContain("Create a page in Notion: Launch checklist");
     expect(html).not.toContain("notion-create-pages");
     expect(html).toContain("<img");

@@ -78,7 +78,7 @@ import { useTranscriptViewport } from "@/hooks/use-transcript-viewport";
 import { tailWindowStart } from "@/lib/transcript-window";
 import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { useReplyDraft } from "@/lib/drafts";
-import { localDay, transcriptLookups } from "@/lib/transcript-derivations";
+import { localDay, settledUnderYes, transcriptLookups } from "@/lib/transcript-derivations";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { EmptyChat } from "./ChatEmptyState";
 import { PinnedBanner } from "./ChatPinnedBanner";
@@ -263,7 +263,8 @@ export function ChatView({ bot: profile, besideTheChat = false }: { bot: Bot; be
   const shownMessages = useMemo(() => withoutLateRows(visible, press, pressedOn.current?.ids), [visible, press]);
   // each new bot bubble waits for its "Typing…" beat on the status line before it lands; a Stop lets what was said land now
   const hold = useTypingHold(`${bot.id}:${bot.threadId ?? ""}`, shownMessages, bot.id, Boolean(bot.busy));
-  const messages = stopCut ? shownMessages : hold.rows;
+  const branch = stopCut ? shownMessages : hold.rows;
+  const messages = useMemo(() => settledUnderYes(branch), [branch]);
   const lookups = useMemo(() => transcriptLookups(allMessages, messages), [allMessages, messages]);
   const liveTools = useLiveToolIds(messages, { busy, turnStartedAt: bot.turnStartedAt ?? (subagent ? currentTask?.createdAt : undefined) });
   const showToolCalls = showToolCallsEnabled(state.config) || (Boolean(currentTask && threadParent(currentTask)) && currentTask?.threadId !== bot.mainThreadId && advancedFeature(state.config, "threadSteps"));

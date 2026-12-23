@@ -11,6 +11,7 @@ import { openBotSettings } from "./bot-panel/panel-link";
 
 import { botTextForDisplay, isPureLeakedBotText } from "../../../../packages/shared/system-message-guard.ts";
 import { ConversationalReply, QuickModelNote, useReplySegments } from "./ConversationalReply";
+import { yesAllowed } from "../../../../packages/shared/typed-yes";
 import { isCancelledTranscriptRow, PERSON_STOPPED_TURN_NAME } from "../../../../packages/shared/client-cancel";
 import { BotAvatar } from "./Avatar";
 import { normalizeState } from "@/lib/mascot";
@@ -134,7 +135,7 @@ const Bubble = memo(function Bubble({
   onReply: (message: Message) => void;
 }) {
   const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt, viewerPersonKey } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, replyTarget = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget);
+  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, quoted = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget), replyTarget = yesAllowed(message, quoted?.card) ? undefined : quoted;
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
   const speaker = user ? otherSpeaker(message, viewerPersonKey ?? null) : null;

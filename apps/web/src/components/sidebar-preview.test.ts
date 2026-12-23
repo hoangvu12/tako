@@ -40,6 +40,11 @@ describe("sidebar previews", () => {
     expect(waitingLine(bot, [closing], [])).toBe("Setup's done. Want me to plan another trip?");
   });
 
+  it("keeps quoting a purchase that waits after the person writes something else", () => {
+    const purchase = message({ kind: "options", card: { title: "Confirm purchase", subtitle: "", options: [], requestId: "p1", tool: "confirm_purchase" } } as unknown as Partial<Message>);
+    expect(waitingLine({ ...bot, busy: true }, [purchase, message({ role: "user", text: "yes" })], [])).toBe("Confirm purchase");
+  });
+
   it("quotes what a job from another bot asks the person, after the bot's own open question", () => {
     const job = (side: "asked" | "received", label?: string) => message({ text: "Banner", botJob: { id: "j1", side, state: "needs-answer", title: "Banner", peer: { botId: "otto", name: "Otto" }, at: { botId: "ada", threadId: "with-otto", messageId: "q9", ...(label ? { label } : {}) } } } as unknown as Partial<Message>);
     const closing = message({ text: "I'll carry on once I know." });

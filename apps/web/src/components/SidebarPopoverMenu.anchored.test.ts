@@ -30,6 +30,12 @@ describe("anchoredMenuPosition", () => {
     expect(anchoredMenuPosition({ ...end, top: 740, bottom: 770 }, menu, viewport, false, "end")).toEqual({ left: 520, top: 434 });
   });
 
+  it("opens a split button's menu above its arrow with their end edges together, even with room below", () => {
+    const arrow = { left: 700, right: 726, top: 400, bottom: 432 };
+    expect(anchoredMenuPosition(arrow, menu, viewport, false, "above-end")).toEqual({ left: 726 - 280, top: 400 - 6 - 300 });
+    expect(anchoredMenuPosition(arrow, menu, viewport, true, "above-end").left).toBe(700);
+  });
+
   it("anchors to the trigger's right edge in RTL, and stays inside the window", () => {
     const rtlRow = { left: 980, right: 1268, top: 740, bottom: 784 };
     expect(anchoredMenuPosition(rtlRow, menu, viewport, true)).toEqual({ left: 1268 - 280, top: 434 });
