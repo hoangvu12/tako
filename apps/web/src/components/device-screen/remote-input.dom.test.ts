@@ -85,6 +85,33 @@ describe("typing on another device", () => {
   });
 });
 
+describe("letting go", () => {
+  const holdShiftAndDrag = () => {
+    key("keydown", { key: "Shift", code: "ShiftLeft", keyCode: 16, shiftKey: true });
+    mouse(picture, "mousedown", 580, 320);
+    sent.length = 0;
+  };
+  const released = [{ button: 0, down: false, at: [0.5, 0.5] }, { key: 160, down: false }];
+
+  it("releases what is held when the typing field loses the focus, though the picture goes on", () => {
+    holdShiftAndDrag();
+    document.body.appendChild(document.createElement("button")).focus();
+    expect(sent).toEqual(released);
+  });
+
+  it("releases what is held when sending stops", () => {
+    holdShiftAndDrag();
+    stop();
+    expect(sent).toEqual(released);
+  });
+
+  it("ends a drag the system took the pointer from", () => {
+    holdShiftAndDrag();
+    picture.dispatchEvent(new Event("lostpointercapture"));
+    expect(sent).toEqual([released[0]]);
+  });
+});
+
 describe("pointing on another device", () => {
   it("places a click by the picture and leaves the bars beside it alone", () => {
     const wide = new DOMRect(0, 0, 1000, 450);

@@ -9,6 +9,7 @@ const design: SideTab = { kind: "design", botId: "ada", designId: "d1", name: "C
 const page: SideTab = { kind: "document", botId: "ada", documentId: "p1", name: "Plan" };
 const helper: SideTab = { kind: "helper", botId: "bo", threadId: "work", name: "Audit" };
 const inbox: SideTab = { kind: "inbox" };
+const screen: SideTab = { kind: "screen", deviceId: "studio", name: "Studio" };
 
 const start: AppState = { ...initialState, bots: [bot("ada"), bot("bo")], selectedId: "ada", rightSide: emptyRightSide };
 const after = (state: AppState, ...actions: Action[]) => actions.reduce(reducer, state);
@@ -66,6 +67,18 @@ describe("the right side", () => {
 
   it("keeps the inbox in front when the person goes to another bot", () => {
     expect(side(after(start, open(inbox), go("bo")))).toMatchObject({ tabs: ["bot", "inbox"], front: "inbox", shown: true });
+  });
+
+  it("keeps a device's screen in front when the person goes to another bot, in one tab however often it is opened", () => {
+    expect(side(after(start, open(screen), go("bo"), open({ ...screen, name: "Desk" })))).toEqual({ tabs: ["bot", "screen"], front: "screen", shown: true, size: "wide" });
+  });
+
+  it("shows the place a bot works in: its own computer, its browser, or the setting that says where", () => {
+    const asks = (change: Partial<Bot>, config: object) => after({ ...start, bots: [{ ...bot("ada"), ...change }, bot("bo")], selectedId: "bo", config: config as AppState["config"] }, { type: "toggleComputer", open: true, botId: "ada" });
+    const cloud = asks({ computer: "vm" }, {});
+    expect([cloud.selectedId, frontTab(cloud.rightSide!, "ada")]).toEqual(["ada", { kind: "computer", botId: "ada", wake: true }]);
+    expect(side(asks({ computer: "local" }, { features: { browser: true } })).front).toBe("browser");
+    expect(asks({ computer: "local" }, { features: { browser: false } })).toMatchObject({ settingsOpen: true, botSettingsSection: "access", selectedId: "ada" });
   });
 
   it("covers the chat for one bot only, and only for a tab that can", () => {
