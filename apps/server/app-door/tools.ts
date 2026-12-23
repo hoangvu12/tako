@@ -17,7 +17,6 @@ export interface AppToolsDeps {
   bot(id: string, threadId?: string): DoorBot | null | undefined;
   unattended: { confines(threadId: string): boolean; refusesConnecting(bot: DoorBot, threadId: string): boolean };
   decide(row: Omit<DecisionRow, "at">): void;
-  /** Keeps files an app gave back where the bot can open them; answers with their paths, in order. */
   keep(botId: string, threadId: string, files: AppFile[]): string[];
 }
 

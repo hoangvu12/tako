@@ -12,7 +12,6 @@ export interface AppBot {
 }
 
 export interface AppRefusal {
-  /** The row in the decision log. */
   rule: string;
   text: string;
 }
@@ -27,7 +26,6 @@ export interface LimitedApp {
 const own = <T>(record: Record<string, T>, key: string): T | undefined => Object.hasOwn(record, key) ? record[key] : undefined;
 const limited = (bot: AppBot): boolean => bot.connectorScopes !== undefined || bot.connectorTools !== undefined;
 
-/** Whether the bot may use anything of this app: what finding, reading about and connecting an app ask. */
 export function appRefusal(bot: AppBot, app: { id: string; label: string }): AppRefusal | null {
   if (bot.composio === false) return { rule: "apps-off", text: "Connected apps are off for this bot." };
   const closed = { text: `${bot.name} has no access to ${app.label}. The person can allow it in the bot's Access settings. Don't try again until they do.` };
@@ -36,7 +34,6 @@ export function appRefusal(bot: AppBot, app: { id: string; label: string }): App
   return null;
 }
 
-/** Whether the bot may make this call, by its own limits and by what a raw call may do. */
 export function appCallRefusal(bot: AppBot, call: AppCall, app: LimitedApp): AppRefusal | null {
   const refused = appRefusal(bot, app);
   if (refused) return refused;

@@ -33,7 +33,6 @@ function appAction(call: AppCall, app: AppListing) {
     : appActionCard(call.app.action, shown, { title: call.app.label, readOnly: call.app.effect === "read", destructive: call.app.effect === "delete" }, toolCallFacts(input));
 }
 
-/** The "Approval needed" card for one call to an app. Answers what to tell the bot when it may not run, else null. */
 export function createChangeCard({ store, requests, holdMs, notify, decide }: ChangeCardDeps): AskForChange {
   return async ({ bot, threadId, call, app, active }) => {
     const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
