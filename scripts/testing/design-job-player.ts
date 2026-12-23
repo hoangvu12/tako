@@ -20,7 +20,7 @@ export interface PlayedJob {
 
 export async function addHelpers(app: DesignsApp): Promise<void> {
   const bot = await app.evaluate(`fetch("/api/bots").then((answer) => answer.json()).then(({ bots }) => bots.find(({ id }) => id === ${JSON.stringify(app.botId)}))`);
-  const helpers = Object.entries(HELPER_THREADS).map(([title, threadId], place) => ({ threadId, title, createdAt: Date.now() + place, busy: true, openedBy: { botId: bot.id, name: bot.name, threadId: bot.threadId, kind: "work", at: Date.now() } }));
+  const helpers = Object.entries(HELPER_THREADS).map(([title, threadId], place) => ({ threadId, title, createdAt: Date.now() + place, busy: true, openedBy: { botId: bot.id, name: bot.name, threadId: bot.threadId, at: Date.now() } }));
   await app.frame({ kind: "bot", bot: { ...bot, tasks: [...bot.tasks ?? [], ...helpers] } });
 }
 

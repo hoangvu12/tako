@@ -40,7 +40,8 @@ import type {
   BotActivity, TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot,
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../../packages/shared/wire.ts";
-import { apartThread, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
+import { mainThread } from "./main-thread.ts";
+import { apartThread, betweenBots, movesThreadToTop, nextOpenThread, type BotMovedTo } from "../../packages/shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../../packages/shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -429,8 +430,7 @@ export class Store {
     // After the transcript migration, so each stamp sees its thread's newest message.
     this.repairThreadUpdatedAts();
     if (fillAskedAts) this.fillTaskAskedAts();
-    // After the roster loads, so identity resolution sees which opener ids are live.
-    this.repairDuplicatePairConversations();
+    this.markThreadsBetweenBots();
     this.registeringInitialSections = false;
   }
 
@@ -477,41 +477,26 @@ export class Store {
     writeFileAtomic(ASKED_AT_FILLED, "Threads from before askedAt have it from the lines people wrote there.\n", { mode: 0o600 });
   }
 
-  private openerIdentity(openedBy: TaskOpenedBy): string {
-    if (this.bot(openedBy.botId)) return openedBy.botId;
-    const named = this.bots.filter((bot) => bot.name === openedBy.name);
-    return named.length === 1 ? named[0].id : openedBy.botId;
-  }
-
-  /** At most one live pair row per (recipient, sender identity); extra rows become closed plain threads, never deleted. */
-  private repairDuplicatePairConversations(): void {
-    let botsDirty = false;
-    type SweepTask = { openedBy?: TaskOpenedBy; closedBy?: TaskClosedBy };
-    const sweep = (tasks: SweepTask[] | undefined, repaired: () => void) => {
-      const pairs = new Map<string, SweepTask[]>();
-      for (const task of tasks ?? []) {
-        const by = task.openedBy;
-        if (by?.kind !== "pair" || task.closedBy) continue;
-        const identity = this.openerIdentity(by);
-        pairs.set(identity, [...(pairs.get(identity) ?? []), task]);
+  private markThreadsBetweenBots(): void {
+    let changed = false;
+    for (const bot of this.bots) {
+      const tasks = bot.tasks!, mainId = mainThread(tasks, bot.threadId, bot.mainThreadChoice), halves = new Set<string>();
+      for (const task of tasks.toSorted((a, b) => a.createdAt - b.createdAt)) {
+        const opener = task.openedBy;
+        if (!opener || opener.kind === "work" || opener.botId === bot.id || task.threadId === mainId || task.threadId === bot.mainThreadChoice) continue;
+        const half = JSON.stringify([opener.botId, Boolean(task.outside)]);
+        if (opener.kind === "pair" && !halves.has(half)) { halves.add(half); continue; }
+        opener.kind = "work";
+        changed = true;
       }
-      for (const rows of pairs.values()) {
-        for (const duplicate of rows.slice(1)) {
-          const by = duplicate.openedBy!;
-          const identity = this.openerIdentity(by);
-          const { kind: _kind, ...opened } = by;
-          duplicate.openedBy = opened;
-          duplicate.closedBy = {
-            botId: identity,
-            name: this.bot(identity)?.name ?? by.name,
-            at: Date.now(),
-          };
-          repaired();
-        }
+      const main = tasks.find((task) => task.threadId === mainId);
+      if (main && betweenBots(this.taskByThread(bot.id, bot.threadId)!)) {
+        this.mirrorActiveTask(bot, main);
+        changed = true;
       }
-    };
-    for (const bot of this.bots) sweep(bot.tasks, () => { botsDirty = true; });
-    if (botsDirty) this.saveBots();
+      bot.unread = tasks.some(taskCountsAsBotUnread);
+    }
+    if (changed) this.saveBots();
   }
 
   /** `save`: "now" for what a person changed, "soon" at the end of the running pass, "later" for marks a crash may lose. */

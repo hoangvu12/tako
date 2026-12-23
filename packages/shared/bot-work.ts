@@ -15,10 +15,15 @@ export interface WireBotJob {
   title: string;
   state: BotJobState;
   stoppedBy?: StoppedBy;
-  /** A follow-up to a bot this chat already asked. */
-  again?: true;
+  /** Where the open question or permission is, while the state is needs-answer or needs-ok. */
+  at?: { botId: string; threadId: string; messageId: string };
+  /** The ended job this one does again. */
+  redoOf?: string;
   why?: string;
 }
+
+/** WireMessage.jobPart: what a message in the conversation between two bots is to a job. */
+export interface WireJobPart { id: string; part: "request" | "change" | "question" | "answer" }
 
 /** WireTask.botJobs: the open jobs this chat asked other bots for. */
 export interface WireOpenBotJob {
@@ -58,4 +63,5 @@ export type WireEvent =
   | { kind: "batch"; done: number; total: number; until?: number; why?: string }
   | { kind: "app"; state: "not-connected" | "added" | "updated" | "removed"; name: string; why?: string }
   | { kind: "routine"; state: "paused" | "stopped" | "done" | "could-not-check" | "checking-again"; name: string; at?: number; why?: string }
-  | { kind: "same-name"; name: string; why?: string };
+  | { kind: "same-name"; name: string; why?: string }
+  | { kind: "answered-for-you"; peer: BotRef };

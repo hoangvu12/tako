@@ -304,7 +304,7 @@ describe("additive portable team backups", () => {
     const { store, routines } = fixture();
     const beforeSections = [...store.sections];
     const backup = createTeamBackup(store, routines.listRoutines(), "My team");
-    const before = createTeamBackup(store, routines.listRoutines(), "My team");
+    const before = createTeamBackup(new Store(selection), routines.listRoutines(), "My team");
     const write = vi.spyOn(routines, "create").mockImplementationOnce(() => { throw new Error("fixture disk failure"); });
     expect(() => importTeamBackup(store, routines, backup, selection())).toThrow("fixture disk failure");
     write.mockRestore();

@@ -19,7 +19,7 @@ export interface BotConversation {
 }
 
 const isListed = (task: Task, bot: Pick<Bot, "threadId">) =>
-  task.openedBy?.kind !== "work" && !apartThread(task) && (task.threadId === bot.threadId || task.archivedAt === undefined);
+  !apartThread(task) && (task.threadId === bot.threadId || task.archivedAt === undefined);
 
 const recency = (task: Pick<Task, "updatedAt" | "createdAt">) => task.updatedAt ?? task.createdAt ?? 0;
 

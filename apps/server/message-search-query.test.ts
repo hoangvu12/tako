@@ -38,6 +38,12 @@ it("finds what was said and the tools that ran, never the app's own recovery not
   expect(searchMessagesInDatabase(database(), "session").map((hit) => hit.messageId).sort()).toEqual(["said", "tool"]);
 });
 
+it("never finds what only the model reads", () => {
+  const db = database();
+  db.prepare("INSERT INTO messages VALUES ('t', 'hidden', 1, 'bot', 'text', 'a session for the model', ?)").run(JSON.stringify({ forModel: true }));
+  expect(searchMessagesInDatabase(db, "session").map((hit) => hit.messageId)).not.toContain("hidden");
+});
+
 it("finds a message whose text changed after it was indexed, and forgets a deleted one", () => {
   const db = database();
   db.prepare("UPDATE messages SET text = ? WHERE id = ?").run("renamed to quokka", "said");

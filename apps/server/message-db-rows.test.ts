@@ -51,6 +51,14 @@ describe("bounded sidebar database rows", () => {
     expect(isAutoApprovalChip("Read")).toBe(false);
   });
 
+  it("skips a trailing row only the model reads", () => {
+    const preview = fixture([
+      { id: "person", role: "user", text: "Is it done?" }, { id: "reply", text: "Yes, all of it." },
+      { id: "hidden", kind: "activity", forModel: true, text: "Juno answered the job" },
+    ]);
+    expect(preview().map((message) => message.id)).toEqual(["person", "reply"]);
+  });
+
   it("keeps the newest open question, bot quote and user barrier in at most four rows", () => {
     const preview = fixture([
       { id: "person", role: "user", text: "Plan my trip" },
