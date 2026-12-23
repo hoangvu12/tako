@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -219,6 +221,49 @@ it.concurrent("finds the subagent of a job from the working bot's own chat, and 
   await soon(async () => (await bots.messages(server, press.threadId)).filter((row) => row.role === "bot" && row.kind === "text").map((row) => row.text).slice(1)).toEqual(["On it.", "It is red now."]);
   expect(bots.answers(desk)).toEqual(["The banner is blue."]);
   expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("has a job's subagents work in the asking bot's project folder, or in a worktree of it", async () => {
+  const [desk, press] = await pair("Site"), site = bots.gate("site");
+  const git = (...args: string[]) => execFileSync("git", ["-C", site, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
+  mkdirSync(site);
+  git("init", "-q", "-b", "main");
+  git("commit", "-q", "--allow-empty", "-m", "first");
+  expect((await bots.api(server, "PATCH", `bots/${desk.id}`, { cwd: site })).status).toBe(200);
+  bots.script(desk,
+    { key: "site-go", match: ["SITE-GO"], steps: [ask(press, "Menu", "SITE-MENU: add it"), ask(press, "Footer", "SITE-FOOTER: add it", { isolation: "worktree" })], reply: "Asked." },
+    { key: "site-read", ...ended });
+  bots.script(press, ...["Menu", "Footer"].flatMap((title) => [
+    { key: `site-${title}`, match: [`SITE-${title.toUpperCase()}`], steps: [{ tool: "start_thread", arguments: { title: `${title} part`, message: `Make the ${title}.` } }], reply: "I've started a subagent." },
+    { key: `site-${title}-part`, match: [`Make the ${title}.`], writeFiles: { [`${title}.txt`]: title }, reply: "Made." },
+    { key: `site-${title}-done`, match: [`#${title} part finished`], reply: `${title} added.` }]));
+  await bots.say(desk, "SITE-GO");
+
+  await soon(() => bots.answers(desk).sort()).toEqual(["Footer added.", "Menu added."]);
+  expect([existsSync(join(site, "Menu.txt")), existsSync(join(site, "Footer.txt"))]).toEqual([true, false]);
+  const apart = (await bots.tasks(press)).find((task) => task.title === "Footer part")!.cwd!;
+  expect(readFileSync(join(apart, "Footer.txt"), "utf8")).toBe("Footer");
+  expect(git("worktree", "list")).toContain(apart);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("keeps a chat between two bots while a job in it waits, and ends the job when the working bot is deleted", async () => {
+  const [desk, press] = await pair("Gone");
+  bots.script(desk, { key: "gone-go", match: ["GONE-GO"], steps: [ask(press, "Poster", "GONE-POSTER: print it")], reply: "Asked." });
+  bots.script(press,
+    { key: "gone-job", match: ["GONE-POSTER"], steps: [{ tool: "start_thread", arguments: { title: "Ink", message: "GONE-INK: mix it" } }], reply: "I've started a subagent." },
+    { key: "gone-ink", match: ["GONE-INK"], readyFile: bots.gate("ink-runs"), gateFile: bots.gate("ink"), reply: "Mixed." });
+  await bots.say(desk, "GONE-GO");
+  await bots.reached("ink-runs");
+  const [half] = await bots.half(press, desk);
+  await soon(async () => (await bots.tasks(press)).find((task) => task.threadId === half!.threadId)!.busy).toEqual(false);
+
+  expect(await bots.api(server, "DELETE", `bots/${press.id}/tasks/${half!.threadId}`)).toEqual({ status: 409, body: { error: "a job in this chat is still open: stop the job first" } });
+  expect(await states(desk)).toEqual({ Poster: "working" });
+
+  expect((await bots.api(server, "DELETE", `bots/${press.id}`)).status).toBe(200);
+  await soon(() => states(desk)).toEqual({ Poster: "stopped" });
+  expect(bots.unplanned(desk)).toEqual([]);
 }, 120_000);
 
 it.concurrent("lets the person read a chat between two bots, but not write in it", async () => {

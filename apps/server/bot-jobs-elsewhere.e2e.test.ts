@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
@@ -15,8 +16,8 @@ const states = async (bot: ScriptedBot) => Object.fromEntries((await bots.jobLin
 const jobId = async (bot: ScriptedBot, title: string) => (await bots.jobLines(bot)).find((line) => line.title === title)!.id;
 
 /** One bot on each device, once each device lists the other's. */
-async function pair(name: string): Promise<[ScriptedBot, ScriptedBot]> {
-  const desk = await bots.bot(here, `${name} Desk`), press = await bots.bot(there, `${name} Press`);
+async function pair(name: string, level?: "ask"): Promise<[ScriptedBot, ScriptedBot]> {
+  const desk = await bots.bot(here, `${name} Desk`), press = await bots.bot(there, `${name} Press`, level);
   const lists = async (server: LinkedServer, bot: ScriptedBot) => (await bots.api(server, "GET", "bots?messages=0")).body.bots.some((one: { id: string; deviceOffline?: boolean }) => one.id === bot.id && one.deviceOffline === false);
   await soon(async () => await lists(here, press) && await lists(there, desk)).toEqual(true);
   return [desk, press];
@@ -101,6 +102,33 @@ it.concurrent("keeps a job from each side apart when both bots ask each other at
   await soon(() => [bots.answers(desk), bots.answers(press)]).toEqual([["Matte paper."], ["Blue ink."]]);
   await soon(async () => [await states(desk), await states(press)]).toEqual([{ Paper: "replied", Ink: "replied" }, { Paper: "replied", Ink: "replied" }]);
   expect([await bots.half(desk, press), await bots.half(press, desk)].map((halves) => halves.length)).toEqual([1, 1]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("takes the asking bot's words, or the person's on the other device, as the answer to a question there", async () => {
+  const [desk, press] = await pair("Query", "ask"), project = bots.gate("query-project");
+  mkdirSync(project);
+  expect((await bots.api(here, "PATCH", `bots/${desk.id}`, { cwd: project })).status).toBe(200);
+  bots.script(desk,
+    { key: "query-go", match: ["QUERY-GO"], steps: [ask(press, "Poster", "QUERY-POSTER: print it"), ask(press, "Card", "QUERY-CARD: print it")], reply: "Asked." },
+    { key: "query-waits", match: ["waiting on"], repeat: true, reply: "It waits on you." },
+    { key: "query-read", ...ended });
+  bots.script(press,
+    { key: "query-poster", match: ["QUERY-POSTER"], reply: "NEEDS INPUT: How long?" },
+    { key: "query-card", match: ["QUERY-CARD"], reply: "NEEDS INPUT: Which paper?" },
+    { key: "query-long", match: ["QUERY-TWO"], reply: "Poster: two metres." },
+    { key: "query-paper", match: ["Thick paper"], reply: "Card: thick paper." });
+  await bots.say(desk, "QUERY-GO");
+  await soon(() => states(desk)).toEqual({ Poster: "needs-answer", Card: "needs-answer" });
+  const at = (await bots.jobLines(desk)).find((line) => line.title === "Card")!.at!, [half] = await bots.half(press, desk);
+  expect(at).toMatchObject({ botId: press.id, threadId: half!.threadId });
+  const { requestId } = (await bots.messages(there, at.threadId)).find((row) => row.id === at.messageId)!.card!;
+  expect((await bots.api(there, "POST", `threads/${at.threadId}/respond`, { requestId, behavior: "answer", message: "Thick paper" })).status).toBe(200);
+  bots.script(desk, { key: "query-tell", match: ["QUERY-TELL"], steps: [{ arguments: { job: await jobId(desk, "Poster"), message: "QUERY-TWO: two metres" } }], reply: "Told them." });
+  await bots.say(desk, "QUERY-TELL");
+
+  await soon(() => bots.answers(desk).sort()).toEqual(["Card: thick paper.", "Poster: two metres."]);
+  expect(await states(desk)).toEqual({ Poster: "replied", Card: "replied" });
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

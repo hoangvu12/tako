@@ -30,7 +30,7 @@ export interface TaskRouteDeps {
   /** The desktop app owns this server, so a loopback caller is its owner. */
   desktopManaged: boolean;
   routines(): Pick<RoutineManager, "isActiveThread"> | null;
-  coordinator: Pick<Coordinator, "cancelDirect">;
+  coordinator: Pick<Coordinator, "active" | "cancelDirect">;
   handoffs: Pick<Handoffs, "forget">;
   skillReview: Pick<SkillReview, "dropThread">;
   threadStarters: Pick<ThreadStarters, "set">;
@@ -92,6 +92,9 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     }
     if (threadBusy(botId, threadId) || deps.routines()!.isActiveThread(threadId)) {
       return { status: 409, error: "this task is running: stop it first" };
+    }
+    if (coordinator.active().some((job) => job.job && job.threadId === threadId)) {
+      return { status: 409, error: "a job in this chat is still open: stop the job first" };
     }
     return null;
   };

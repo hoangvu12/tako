@@ -74,8 +74,8 @@ on copied there (answering the copy answers it):
 | A new Dusk's intro | the open chat | there |
 | A suggestion the person accepts | the starred chat | there |
 
-Its session reads such a line as `[From your work for <a Bot API caller> · reported
-at … · information only]` (a webhook or the bot's own thread in its place), never as the person's words, and the line never marks the starred chat
+Its session reads such a line as `[From a Bot API caller's ask · reported at … ·
+information only]` (a webhook or the bot's own thread in its place), never as the person's words, and the line never marks the starred chat
 as outside. On a Cloud home a hidden thread whose words came from outside or
 from a guest keeps its result to itself.
 

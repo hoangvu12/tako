@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, vi } from "vite-plus/test";
@@ -23,7 +24,10 @@ export type ScriptedBot = { id: string; threadId: string; server: LinkedServer }
 /** Real servers whose bots do what the test wrote down for them, read back through the API as a person's app reads them. */
 export async function launchScriptedBots(hosts: string[]) {
   const scratch = mkdtempSync(join(tmpdir(), "dusk-scripted-bots-"));
-  const linked = await launchLinkedServers(hosts, { scripted: true });
+  const withGit = join(scratch, "bin");
+  mkdirSync(withGit);
+  symlinkSync(execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim(), join(withGit, "git"));
+  const linked = await launchLinkedServers(hosts, { scripted: true, pathFirst: withGit });
   const scripts = new Map<string, ScriptEntry[]>();
 
   const api = async (server: LinkedServer, method: string, path: string, body?: unknown) => {

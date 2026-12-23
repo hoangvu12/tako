@@ -161,10 +161,10 @@ export function createBotJobs(deps: BotJobsDeps) {
   }
 
   async function folderFor(turn: JobTurn, call: JobCall, away: boolean): Promise<{ folder?: JobFolder } | { error: string }> {
+    if (away) return call.inMyFolder || call.isolation === "worktree" ? { error: "Your folder is on this computer and that bot works on another one: send what it needs in the message." } : {};
     const cwd = store.taskByThread(turn.bot.id, turn.threadId)?.cwd;
     const mine = inMyFolderCwd(call.inMyFolder, cwd, deps.dataDir);
     if (mine.error) return { error: mine.error };
-    if ((mine.cwd || call.isolation === "worktree") && away) return { error: "Your folder is on this computer and that bot works on another one: send what it needs in the message." };
     if (call.isolation !== "worktree") return mine.cwd ? { folder: { cwd: mine.cwd } } : {};
     const base = await worktreeBase(deps.ownFolder(cwd));
     return "error" in base ? base : { folder: { cwd: base.repo, worktreeOf: base } };
