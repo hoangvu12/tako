@@ -436,10 +436,10 @@ describe("Settings → Models", () => {
     expect(cards(html)).toEqual(["claude"]);
   });
 
-  it("puts every AI without a card behind Other AIs, and names some of them", () => {
-    fixture.instances = [engine("claude", "claudeAgent", true), engine("kimi", "kimiAgent", false), engine("mistral", "mistral", false)];
+  it("puts every AI without a card behind Other AIs, and names the ones you sign in to first", () => {
+    fixture.instances = [engine("claude", "claudeAgent", true), engine("mistral", "mistral", false, { access: "api" }), engine("groq", "groq", false, { access: "api" }), engine("kimi", "kimiAgent", false), engine("droid", "droidAgent", false)];
     const html = simple();
-    expect(html).toMatch(/data-panel-page="more-engines"[\s\S]*?Other AIs[\s\S]*?Such as kimi and mistral/);
+    expect(html).toMatch(/data-panel-page="more-engines"[\s\S]*?Other AIs[\s\S]*?Such as kimi, droid, and mistral/);
     expect(rows(html)).toEqual(["claude"]);
   });
 });

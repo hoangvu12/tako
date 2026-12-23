@@ -491,7 +491,7 @@ function EnginePages({ rows, isReady, renderEngine }: {
   );
   if (at === "more-engines") return <Card>{others.map((instance) => row(instance, simpleStatus(instance, false, disconnectedAi(instance, connectedBefore))))}</Card>;
   const moreTitle = t("settings.simple.ai.more");
-  const someOthers = new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(others.slice(0, 3).map((instance) => instance.displayName));
+  const someOthers = new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format([...others].sort((one, other) => Number(one.access === "api") - Number(other.access === "api")).slice(0, 3).map((instance) => instance.displayName));
   return (
     <>
       {yours.length > 0 && (
