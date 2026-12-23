@@ -32,7 +32,7 @@ still says only what a file may.
 ## Where it came from decides the skills
 
 - **From a file:** the preset's skills are added **switched off**, like every
-  skill in a shared file. Switch them on in the bot's Skills settings after
+  skill in a shared file. Switch them on in Settings > Skills after
   reading them.
 - **From your organization:** the skills are added **switched on**, because
   your organization's Admin published them. Each also carries the install's

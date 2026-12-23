@@ -26,7 +26,7 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
       if (route === "/.well-known/duskbot/environment") return reply(200, { capabilities: takesMove ? { cloudHome: true, move: 1 } : { cloudHome: true } });
       if (route.startsWith("/api/cloud-send?item=")) {
         const key = decodeURIComponent(route.slice("/api/cloud-send?item=".length).replace(/&move=1$/u, ""));
-        return reply(200, summary([...cloud.values()].filter((item) => item.key === key || (item.kind === "skill" && key === itemKey.bot(item.bot)))));
+        return reply(200, summary([...cloud.values()].filter((item) => item.key === key)));
       }
       if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return reply(200, summary([...cloud.values()]));
       if (method === "GET" && route === "/api/cloud-send/files") return reply(200, { v: 1, files: [], space: { freeBytes: 1e12, volumeBytes: 1e12 } });
@@ -58,7 +58,6 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
       if (route.startsWith("/api/cloud-send/kind?key=")) return json({ v: 1, dataDir: "/desk/.duskbot", record: route.includes("routine") ? { enabled: true } : {} });
       if (route === "/api/cloud-send/chats?attachments=1") return json({ v: 1, dataDir: "/desk/.duskbot", conversations, attachments: [] });
       if (route === "/api/bots?messages=0") return json({ bots: Object.entries(bots).map(([id, fields]) => ({ id, threadId: `t-${id}`, name: id, ...fields })) });
-      if (/^\/api\/bots\/[\w-]+\/skills$/u.test(route)) return json({ skills: [] });
       if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.duskbot", conversations });
       const listed = /^\/api\/cloud-send\/chats\/ids\?thread=([\w-]+)&from=(\d+)$/u.exec(route);
       if (listed) {
@@ -218,10 +217,9 @@ test("a move sends what only it carries last, after the chats and their settings
   const kind = (key, kindName, parts) => ({ key, kind: kindName, label: key, id: key.split(":")[1], bot: "ember", parts });
   const conversations = [{ bot: "ember", threadId: "a", last: 1, lastId: "a-1", busy: false, settings: { snoozedUntil: 5 } }];
   const put = [];
-  const move = sides({ here: [bot("ember", { soul: "s" }), kind("routine:r1", "routine", { def: "d1", runs: "x" }),
-    { key: "imported-skill:tidy", kind: "imported-skill", label: "tidy", id: "tidy", parts: { files: "f" } }], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations,
+  const move = sides({ here: [bot("ember", { soul: "s" }), kind("routine:r1", "routine", { def: "d1", runs: "x" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations,
   onCall: (method, route, body, cloud) => {
-    if (method === "PUT" && route === "/api/cloud-send/kind") { put.push(body.key); cloud.set(body.key, { key: body.key, kind: body.key.split(":")[0], label: body.key, id: body.key.split(":")[1], parts: body.key === "routine:r1" ? { def: "d1", runs: "x" } : { files: "f" } }); return reply(200, { v: 1, ok: true }); }
+    if (method === "PUT" && route === "/api/cloud-send/kind") { put.push(body.key); cloud.set(body.key, { key: body.key, kind: body.key.split(":")[0], label: body.key, id: body.key.split(":")[1], parts: { def: "d1", runs: "x" } }); return reply(200, { v: 1, ok: true }); }
     if (method === "GET" && route === "/api/cloud-send/chats") return reply(200, { v: 1, conversations: [{ threadId: "a", settings: {} }] });
     if (method === "POST" && route === "/api/cloud-send/chats/settings") return reply(200, { v: 1, changed: body.conversations.length });
     return null;
@@ -229,13 +227,12 @@ test("a move sends what only it carries last, after the chats and their settings
   const send = createCloudSend(move.deps);
   const first = await send.send();
   assert.deepEqual(first.result.failed, []);
-  assert.deepEqual(put, ["imported-skill:tidy", "routine:r1"]);
+  assert.deepEqual(put, ["routine:r1"]);
   const at = (call) => move.calls.indexOf(call);
   assert.ok(at("PUT /api/cloud-send/kind") > -1 && move.calls.lastIndexOf("PUT /api/cloud-send/kind") > at("POST /api/cloud-send/chats"), "the routine went after the chats");
   assert.ok(move.calls.lastIndexOf("PUT /api/cloud-send/kind") > at("POST /api/cloud-send/chats/settings"), "and after their settings");
-  assert.ok(at("PUT /api/cloud-send/kind") < at("POST /api/cloud-send/chats"), "a skill goes before the chats");
   assert.equal(first.result.conversationSettings, 1);
-  assert.equal(first.result.moved, 2);
+  assert.equal(first.result.moved, 1);
   assert.deepEqual(move.deps.store.value.clouds[CLOUD].on, { "routine:r1": true }, "what was on here is kept for the switch");
 });
 

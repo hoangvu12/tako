@@ -43,8 +43,6 @@ const EXCLUDED = new Set([
   "cloud-owner.json",
   "sync",
   "set-aside-bots",
-  // "Also use my Claude Code skills": a link to the person's own ~/.claude/skills, made again on each turn.
-  "claude-user-skills",
   // The bot box's live sockets and seccomp filter (bot-box/box.ts), made again each time the server starts.
   "box",
   // A Team Cloud's engine homes (engine-homes/layout.ts): CLI login homes, each audience's own transcripts and the held
@@ -372,12 +370,6 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
             throw new Error(`Cannot back up symbolic link outside the workspace: ${path}`);
           }
           const portableRel = rel.replaceAll("\\", "/");
-          // Only the app's disposable native-discovery links may be omitted; any other link is user data.
-          if (/^workspaces\/[^/]+\/\.(?:claude|agents|grok)\/skills\/[^/]+$/.test(path) &&
-            portableRel.startsWith(`workspaces/${path.split("/")[1]}/skills/`)) {
-            skippedLinks++;
-            continue;
-          }
           const workspace = /^workspaces\/[^/]+\//.exec(path)?.[0];
           if (!workspace || !portableRel.startsWith(workspace)) {
             throw new Error(`Cannot back up user-created symbolic link; replace it with regular files first: ${path}`);

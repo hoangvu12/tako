@@ -96,15 +96,13 @@ describe("composer slash commands", () => {
     expect(enabledSlashSkills(null)).toEqual([]);
   });
 
-  it("marks the other tools' skills and drops a block scalar's bare marker", () => {
+  it("marks a project's own skills and drops a block scalar's bare marker", () => {
     expect(enabledSlashSkills({ skills: [
-      { name: "standup", description: "Mine.", enabled: true, origin: "private" },
-      { name: "canvas", description: ">-", enabled: true, origin: "imported" },
-      { name: "automate", description: "Codex.", enabled: true, origin: "native" },
+      { name: "standup", description: "Mine.", enabled: true },
+      { name: "canvas", description: ">-", enabled: true, project: true },
     ] })).toEqual([
       { name: "standup", description: "Mine." },
       { name: "canvas", description: "", fromTools: true },
-      { name: "automate", description: "Codex.", fromTools: true },
     ]);
   });
 

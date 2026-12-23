@@ -1,12 +1,14 @@
 # Welcome flow
 
-The first run is two calm screens with back and a progress bar: the hello
+The first run is up to three calm screens with back and a progress bar: the hello
 ("Wah! Meet Takodachi", one Get started button; the free model warms up meanwhile)
-and one AI choice. The AI choice offers the AI already signed in on this
+and one AI choice, then the person's skills. The AI choice offers the AI already signed in on this
 computer in one tap ("Use the Claude you're already signed into"), free
 models, and "Use my plan": a grid of the AIs this server knows from ChatGPT,
 Claude, Grok, Antigravity, Cursor, GitHub Copilot, OpenRouter and a local model
-(`aiTiles` in `funnel.ts`), plus more providers or an API key. An account is a step only
+(`aiTiles` in `funnel.ts`), plus more providers or an API key. Where the AI apps
+on this computer have skills the app does not, "Bring your skills" comes last
+(`SkillsStep.tsx`): what is ticked is on for the bot whose chat opens. An account is a step only
 where the install requires one, and a run on its way to dusk cloud keeps its
 checkout and making steps; where the bots live, bringing in from other apps,
 the phone and the Mac's permissions are not steps. A run saved on a retired
@@ -107,14 +109,14 @@ from a temporary preview entry, not reached through a hosted sign-in.
 
 ## Bring what you already use (Oct 16 2026)
 
-Skills and MCP servers another AI tool keeps on this computer, brought in with
+Memory and MCP servers another AI tool keeps on this computer, brought in with
 one button: in Settings → General → Bring in from other apps, and offered by
-Dusk's first message as a "Bring in my skills" chip when its look around finds
-some within two seconds.
-Desktop app only.
+Dusk's first message as a chip when its look around finds some within two
+seconds. Desktop app only. Skills have their own import, in the first run and in
+Settings → Skills ([skills](../skills.md)).
 
 ```sh
-pnpm exec vp test run apps/server/setup-import.test.ts apps/server/imported-skills.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
+pnpm exec vp test run apps/server/setup-import.test.ts apps/server/app-skills/list.test.ts apps/server/toml-lite.test.ts apps/server/routes/setup-import.test.ts apps/server/setup-import.e2e.test.ts apps/web/src/components/ImportSettings.test.ts apps/web/src/components/HelperIntro.test.ts apps/web/src/lib/setup-import.test.ts
 ```
 
 Every test builds its own temporary home; none reads the real `~/.claude`,
@@ -125,10 +127,9 @@ sentinel reaches no answer, saved server or copied skill. The route test
 refuses a paired device, a service loopback and a hosted or Cloud server; the
 end-to-end test runs the real server from `launchVerificationServer` against a
 planted home, as the desktop app runs it (`DUSK_TEST_DESKTOP_OWNER_TOKEN`), checks
-that a headless server (`tako serve`) refuses the step, and checks that the starter bot and a bot made afterwards both
-get the skills in their turn's index, task folder links and `/name`, that a
-Claude turn with "Also use my Claude Code skills" on sees a Claude Code skill
-once, and that a bot can switch one off for itself. The rows, working, failed
+that a headless server (`tako serve`) refuses the step, and checks that imported skills reach only the bots they are on
+for, in their turn's index, task folder links and `/name`, and that a bot can
+switch one off for itself. The rows, working, failed
 and with their result, are covered in Settings by
 `apps/web/src/components/ImportSettings.test.ts`; the chip by
 `apps/web/src/components/HelperIntro.test.ts`. Not covered here: the packaged Electron

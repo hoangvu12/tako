@@ -50,7 +50,7 @@ describe("Command palette and Settings", () => {
     ["vault", "Settings: Vault"],
     ["voice", "Settings: Voice"],
     ["backup", "Backups"],
-    ["skills", "Skills"],
+    ["skills", "Settings: Skills"],
     ["archive", "Archived bots"],
     ["phone", "Settings: Phone"],
     ["password", "Settings: Vault"],

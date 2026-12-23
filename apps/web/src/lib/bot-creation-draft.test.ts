@@ -52,16 +52,4 @@ describe("isolated creation draft", () => {
     await expect(draft.request("/api/routines", { method: "POST", body: JSON.stringify({ botId: "real-bot" }) })).rejects.toThrow("another bot");
     expect(network).not.toHaveBeenCalled();
   });
-
-  it("imports a preview without installing it, and enables only the reviewed draft copy", async () => {
-    const skill = { name: "fixture", description: "Fixture", source: "example/fixture", warnings: [], text: "synthetic", enabled: false };
-    const network = vi.fn().mockResolvedValue({ skills: [skill] });
-    const draft = new BotCreationDraft(EMPTY_BOT_DEFAULTS, vi.fn(), network as typeof api);
-    await draft.request(`/api/bots/${draft.id}/skills`, { method: "POST", body: JSON.stringify({ source: skill.source }) });
-    expect(network).toHaveBeenCalledWith("/api/bot-defaults/skills/preview", expect.anything());
-    expect(draft.template.skills[0].enabled).toBe(false);
-    await draft.request(`/api/bots/${draft.id}/skills/fixture`, { method: "PATCH", body: JSON.stringify({ enabled: true }) });
-    expect(network).toHaveBeenCalledTimes(1);
-    expect(draft.export().skills[0].enabled).toBe(true);
-  });
 });

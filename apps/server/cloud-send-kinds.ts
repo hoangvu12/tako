@@ -1,28 +1,23 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { z } from "zod";
 
-import { EMPTY, MOVE_BOT_PARTS, itemKey } from "../desktop/cloud-send-parts.mjs";
+import { MOVE_BOT_PARTS, itemKey } from "../desktop/cloud-send-parts.mjs";
 import type { MoveKind } from "../desktop/cloud-send-parts.mjs";
 import { canonicalJson } from "../../packages/shared/package-format.ts";
-import { isSkillName } from "../../packages/shared/skill-md.ts";
 import type { InstalledPlaybook, InstalledPackageMetadata } from "../../packages/shared/wire.ts";
 import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
 import type { CloudOwner } from "./cloud-owner-lines.ts";
 import type { CloudSendItem } from "./cloud-send.ts";
 import { retireUnusedStarter, takeArrivingDefaultBot } from "./default-bot.ts";
 import { watchAsMade } from "./host/default-watch.ts";
-import { IMPORTED_SKILLS_DIR, readImportedSkills, storeImportedSkills, type ImportedSkillInput } from "./imported-skills.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import { withCheckFields } from "./routine-load.ts";
 import type { Routine, RoutineManager, RoutineRun } from "./routines.ts";
 import type { RouteContext } from "./routes/table.ts";
-import { installLibrarySkill, readLibrarySkillFile, readSkillLibraryIndex, setLibrarySkillReviewState, updateLibrarySkill, type SkillLibraryEntry } from "./skill-library.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { exportBotLedger, mergeBotLedger } from "./tracked-task-move.ts";
 import type { WebhookManager } from "./webhooks.ts";
-import { restorePaths, validRelative } from "./workspace-backup-paths.ts";
+import { restorePaths } from "./workspace-backup-paths.ts";
 
 /** Where both servers name their own data folder when they compare a definition, so one moved keeps its hash. */
 const SHARED_ROOT = "/dusk-data";
@@ -40,8 +35,6 @@ export interface MoveKindsDeps {
   store: Pick<Store, "bots" | "bot" | "patchBot" | "setChiefOfStaff" | "appendMessage" | "messagesFor">;
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns" | "adopt"> | null;
   webhooks(): Pick<WebhookManager, "list" | "adopt"> | null;
-  /** The person's Claude Code skills while this server uses them where they are; a move keeps them as imported skills. */
-  claudeCodeSkills(): ImportedSkillInput[];
   instanceExists(id: string): boolean;
   owner(auth: RequestAuth): CloudOwner | null;
   /** A routine that arrived is the owner's, as one the owner made here. */
@@ -71,64 +64,13 @@ function finishedRuns(routines: Pick<RoutineManager, "listRuns">, routineId: str
   return routines.listRuns().filter((run) => run.routineId === routineId && FINISHED.has(run.status) && run.triggerSource !== "webhook");
 }
 
-/** An imported skill's files as they are kept here, SKILL.md apart. */
-function importedSkillFiles(name: string): { skillMd: string; files: Array<{ path: string; content: string; executable: boolean }> } | null {
-  const root = join(IMPORTED_SKILLS_DIR, name);
-  const files: Array<{ path: string; content: string; executable: boolean }> = [];
-  let skillMd: string | null = null;
-  const walk = (folder: string, prefix: string, depth: number): boolean => {
-    if (depth > 8) return false;
-    for (const entry of readdirSync(folder).sort()) {
-      const full = join(folder, entry), path = prefix ? `${prefix}/${entry}` : entry;
-      const info = lstatSync(full);
-      if (info.isDirectory()) { if (!walk(full, path, depth + 1)) return false; continue; }
-      if (!info.isFile()) return false;
-      const content = readFileSync(full, "utf8");
-      if (path === "SKILL.md") skillMd = content;
-      else files.push({ path, content, executable: (info.mode & 0o100) !== 0 });
-    }
-    return true;
-  };
-  try { if (!walk(root, "", 0)) return null; } catch { return null; }
-  return skillMd === null ? null : { skillMd, files };
-}
-
-/** An imported skill by its content: SKILL.md and each file with its executable bit. */
-export function importedSkillHash(skill: { skillMd: string; files: ReadonlyArray<{ path: string; content: string; executable: boolean }> }): string {
-  const lines = [`SKILL.md ${sha256(skill.skillMd)}`, ...[...skill.files].sort((a, b) => a.path.localeCompare(b.path))
-    .map((file) => `${file.executable ? "x" : "-"} ${file.path} ${sha256(file.content)}`)];
-  return sha256(lines.join("\n")).slice(0, 24);
-}
-
-/** The imported skills a move carries: those kept here, and the person's Claude Code skills this server uses where they
- * are, unless one of the same name was imported. */
-function importedSkills(deps: MoveKindsDeps): ImportedSkillInput[] {
-  const out: ImportedSkillInput[] = [];
-  for (const [name, entry] of Object.entries(readImportedSkills())) {
-    const files = importedSkillFiles(name);
-    if (!files) continue;
-    const { filesSha256: _files, importedAt: _at, ...kept } = entry;
-    out.push({ name, entry: kept, ...files });
-  }
-  const held = new Set(out.map((skill) => skill.name));
-  for (const skill of deps.claudeCodeSkills()) if (!held.has(skill.name)) out.push(skill);
-  return out;
-}
-
-function librarySkills(): Array<{ entry: SkillLibraryEntry; text: string }> {
-  return Object.values(readSkillLibraryIndex()).flatMap((entry) => {
-    const text = readLibrarySkillFile(entry.name);
-    return text === null ? [] : [{ entry, text }];
-  });
-}
-
 export function moveBotParts(bot: BotRecord, hash: (value: unknown) => string): Record<string, string> {
   const fields = bot as unknown as Record<string, unknown>;
   return Object.fromEntries(Object.entries(MOVE_BOT_PARTS).map(([part, names]) => [part,
     hash(names.length === 1 ? fields[names[0]!] : Object.fromEntries(names.map((name) => [name, fields[name]])))]));
 }
 
-export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?: Pick<BotRecord, "id" | "assignedSkills">): CloudSendItem[] {
+export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?: Pick<BotRecord, "id">): CloudSendItem[] {
   const items: CloudSendItem[] = [];
   const add = (kind: MoveKind, id: string, label: string, parts: Record<string, string>, bot?: string) =>
     items.push({ key: itemKey.moved(kind, id), kind, label: label.slice(0, 200), id, ...(bot ? { bot } : {}), parts });
@@ -138,11 +80,7 @@ export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?:
     add("routine", routine.id, routine.name, { def: definitionHash(routine, ROUTINE_FIELDS, deps.dataDir),
       runs: hashOf(finishedRuns(routines!, routine.id).map((run) => run.id).sort()) }, routine.botId);
   }
-  if (only) {
-    const uses = new Set(only.assignedSkills ?? []);
-    for (const { entry } of librarySkills()) if (uses.has(entry.name)) add("library-skill", entry.name, entry.name, { text: entry.sha256.slice(0, 24) || EMPTY, state: entry.reviewState });
-    return items;
-  }
+  if (only) return items;
   for (const botId of bots) {
     const ledger = exportBotLedger(botId);
     if (ledger) add("tracked-tasks", botId, deps.store.bot(botId)?.name ?? botId, { ledger: hashOf(ledger) });
@@ -150,8 +88,6 @@ export function moveItems(deps: MoveKindsDeps, bots: ReadonlySet<string>, only?:
   for (const webhook of deps.webhooks()?.list() ?? []) {
     if (bots.has(webhook.botId)) add("webhook", webhook.id, webhook.name, { def: definitionHash(webhook, WEBHOOK_FIELDS, deps.dataDir) }, webhook.botId);
   }
-  for (const skill of importedSkills(deps)) add("imported-skill", skill.name, skill.name, { files: importedSkillHash(skill) });
-  for (const { entry } of librarySkills()) add("library-skill", entry.name, entry.name, { text: entry.sha256.slice(0, 24) || EMPTY, state: entry.reviewState });
   return items;
 }
 
@@ -180,10 +116,8 @@ export function routineRunIds(deps: MoveKindsDeps, bot?: string): Array<{ id: st
 
 type Kind = MoveKind | "bot";
 function parseKey(key: string | null): { kind: Kind; id: string } | null {
-  const match = /^(bot|routine|call|webhook|imported-skill|library-skill|tracked-tasks):([\w-]{1,128})$/u.exec(key ?? "");
-  if (!match) return null;
-  const kind = match[1] as Kind;
-  return (kind === "imported-skill" || kind === "library-skill") && !isSkillName(match[2]!) ? null : { kind, id: match[2]! };
+  const match = /^(bot|routine|call|webhook|tracked-tasks):([\w-]{1,128})$/u.exec(key ?? "");
+  return match && { kind: match[1] as Kind, id: match[2]! };
 }
 
 /** One item's whole record on this server, for a move to carry; null when it is not here. A routine's `changedAt` says
@@ -198,10 +132,8 @@ export function kindRecord(deps: MoveKindsDeps, kind: Kind, id: string): { recor
   // scheduled calls were removed; the kind stays readable for computers that still send it
   if (kind === "call") return null;
   if (kind === "webhook") { const webhook = deps.webhooks()?.list().find((candidate) => candidate.id === id); return webhook ? { record: webhook } : null; }
-  if (kind === "tracked-tasks") { const ledger = exportBotLedger(id); return ledger ? { record: ledger } : null; }
-  if (kind === "imported-skill") { const skill = importedSkills(deps).find((candidate) => candidate.name === id); return skill ? { record: skill } : null; }
-  const skill = librarySkills().find((candidate) => candidate.entry.name === id);
-  return skill ? { record: skill } : null;
+  const ledger = exportBotLedger(id);
+  return ledger ? { record: ledger } : null;
 }
 
 /** `final`: sending it again cannot help until the person changes something, so the move goes on without it. */
@@ -229,20 +161,10 @@ const botFieldsSchema = z.object({
   projects: z.array(z.object({ id: z.string().regex(/^[\w-]{1,128}$/u), name: z.string().min(1).max(80), emoji: z.string().max(16).optional() }).passthrough()).max(200).nullable().optional(),
   playbooks: z.array(playbookSchema).max(50).nullable().optional(),
   installedPackage: z.record(z.string(), z.unknown()).nullable().optional(),
-  assignedSkills: z.array(z.string().max(64)).max(200).nullable().optional(),
   defaultBot: z.object({ person: z.string().max(320).optional() }).strict().nullable().optional(),
   sidebarHidden: z.boolean().nullable().optional(),
   welcomed: z.boolean().nullable().optional(),
 }).strict();
-const skillFileSchema = z.object({ path: z.string().max(400).refine(validRelative), content: z.string().max(512 * 1024), executable: z.boolean() });
-const importedSkillSchema = z.object({ name: z.string().refine(isSkillName), skillMd: z.string().max(512 * 1024), files: z.array(skillFileSchema).max(200),
-  entry: z.object({ description: z.string().max(4000), source: z.enum(["claudeCode", "codex"]), root: z.string().max(4096), origin: z.string().max(4096),
-    label: z.string().max(400), sha256: z.string().regex(/^[a-f0-9]{64}$/u), warnings: z.array(z.string().max(2000)).max(100),
-    license: z.string().max(400).optional(), compatibility: z.string().max(400).optional() }) });
-const librarySkillSchema = z.object({ text: z.string().max(512 * 1024), entry: z.object({ name: z.string().refine(isSkillName), description: z.string().max(4000),
-  source: z.string().max(2000), reviewState: z.enum(["approved", "disabled"]), license: z.string().max(400).optional(), compatibility: z.string().max(400).optional(),
-  tags: z.array(z.string().max(80)).max(40).optional(), warnings: z.array(z.string().max(2000)).max(100).optional() }).passthrough() });
-
 function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   const bot = deps.store.bot(id) ?? refuse(409, "This bot is not on the other computer yet.");
   const parsed = botFieldsSchema.safeParse(raw);
@@ -262,10 +184,6 @@ function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   }
   set("playbooks", (fields.playbooks ?? undefined) as InstalledPlaybook[] | undefined);
   set("installedPackage", (fields.installedPackage ?? undefined) as InstalledPackageMetadata | undefined);
-  if (Object.hasOwn(fields, "assignedSkills")) {
-    const library = readSkillLibraryIndex();
-    patch.assignedSkills = fields.assignedSkills ? fields.assignedSkills.filter((name) => library[name]) : undefined;
-  }
   if (Object.hasOwn(fields, "chiefOfStaff") && fields.chiefOfStaff !== true) patch.chiefOfStaff = fields.chiefOfStaff ?? undefined;
   if (fields.chiefOfStaff === true) delete patch.hidden;
   deps.store.patchBot(id, patch);
@@ -308,36 +226,11 @@ async function adopt(deps: MoveKindsDeps, kind: Kind, id: string, raw: unknown, 
     if (!mergeBotLedger(id, raw)) refuse(400, "send the bot's tasks as this computer holds them");
     return;
   }
-  if (!same(raw) && kind !== "imported-skill" && kind !== "library-skill") refuse(400, "the record names another item");
+  if (!same(raw)) refuse(400, "the record names another item");
   // a scheduled call from a computer that still has them: nothing here runs it, so it arrives as nothing
   if (kind === "call") return;
-  if (kind === "webhook") {
-    const webhooks = deps.webhooks() ?? refuse(503, "The other computer's webhooks are not ready yet.");
-    webhooks.adopt({ ...rebased(raw as unknown as WebhookTrigger, from, deps.dataDir), id });
-    return;
-  }
-  if (kind === "imported-skill") {
-    const parsed = importedSkillSchema.safeParse(raw);
-    if (!parsed.success || parsed.data.name !== id) refuse(400, "send the skill's files as this computer holds them");
-    if (!storeImportedSkills([parsed.data!])[0]?.stored) refuse(500, "The other computer could not keep this skill.");
-    return;
-  }
-  const parsed = librarySkillSchema.safeParse(raw);
-  if (!parsed.success || parsed.data.entry.name !== id) refuse(400, "send the library skill as this computer holds it");
-  const { entry, text } = parsed.data!;
-  const held = readSkillLibraryIndex()[id];
-  const outcome = !held
-    ? installLibrarySkill({ name: id, description: entry.description, instructions: text, source: entry.source, reviewState: entry.reviewState,
-      ...(entry.license ? { license: entry.license } : {}), ...(entry.compatibility ? { compatibility: entry.compatibility } : {}), ...(entry.tags ? { tags: entry.tags } : {}),
-      ...(entry.warnings ? { warnings: entry.warnings } : {}) })
-    : held.sha256 === sha256(text) ? setLibrarySkillReviewState(id, entry.reviewState)
-      : updateLibrarySkill({ name: id, instructions: text, expectSha256: held.sha256, source: entry.source });
-  if ("error" in outcome) refuse(400, outcome.error);
-  if ("stale" in outcome) refuse(409, "The other computer's copy of this library skill changed while it was being replaced.");
-  if (held && held.sha256 !== sha256(text) && held.reviewState !== entry.reviewState) {
-    const state = setLibrarySkillReviewState(id, entry.reviewState);
-    if ("error" in state) refuse(400, state.error);
-  }
+  const webhooks = deps.webhooks() ?? refuse(503, "The other computer's webhooks are not ready yet.");
+  webhooks.adopt({ ...rebased(raw as unknown as WebhookTrigger, from, deps.dataDir), id });
 }
 
 const putSchema = z.object({ v: z.literal(1), key: z.string().max(200), dataDir: z.string().min(1).max(4096), record: z.unknown(), runs: z.array(z.unknown()).max(2_000).optional() });

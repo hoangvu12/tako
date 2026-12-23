@@ -17,7 +17,6 @@ const SETTING_ROWS: readonly SettingRow[] = [
   { id: "send-key", titleKey: "settings.sendKey.title", paneKey: "settings.section.general", icon: "keyboard", target: "general" },
   { id: "import", titleKey: "settings.section.import", paneKey: "settings.section.general", icon: "arrow-bracket-to-down", target: "import" },
   { id: "backups", titleKey: "settings.section.backups", paneKey: "settings.pane.advanced", icon: "database", target: "backups" },
-  { id: "skills", titleKey: "settings.section.skills", paneKey: "settings.pane.advanced", icon: "skills", target: "skills" },
   { id: "archived", titleKey: "settings.advanced.bots.archived", paneKey: "settings.pane.advanced", icon: "archive", target: "advanced" },
 ];
 

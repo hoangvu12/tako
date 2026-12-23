@@ -39,26 +39,26 @@ it("a SKILL.md put in a bot's skills folder shows in its Skills list, another bo
     await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 15_000 }).toBe(true);
     const token = agentsEnv(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN as string;
 
-    await api("POST", "/api/internal/bot-skills", { action: "enable", forBotId: writer.id, name: "blog-writer" }, 200, token);
-    await api("POST", "/api/internal/bot-skills", { action: "install", forBotId: "Content Writer", skillMd: SKILL("seo-check") }, 200, token);
+    await api("POST", "/api/internal/bot-skills", { action: "enable", bots: [writer.id], skills: ["blog-writer"] }, 200, token);
+    await api("POST", "/api/internal/bot-skills", { action: "add", bots: ["Content Writer"], skillMd: SKILL("seo-check") }, 200, token);
     expect(await skills()).toEqual([{ name: "blog-writer", enabled: true }, { name: "seo-check", enabled: true }]);
-    const listed = await api("POST", "/api/internal/bot-skills", { action: "list", forBotId: writer.id }, 200, token);
-    expect(listed.text).toContain("seo-check (on)");
-    await api("POST", "/api/internal/bot-skills", { action: "install", forBotId: "Clive", skillMd: SKILL("seo-check") }, 200, token);
-    await api("POST", "/api/internal/bot-skills", { action: "install", skillMd: SKILL("chief-notes") }, 200, token);
-    await api("POST", "/api/internal/bot-skills", { action: "disable", forBotId: chief.id, name: "seo-check" }, 200, token);
+    const listed = await api("POST", "/api/internal/bot-skills", { action: "list" }, 200, token);
+    expect(listed.text).toContain("seo-check (on for Content Writer)");
+    await api("POST", "/api/internal/bot-skills", { action: "enable", bots: ["Clive"], skills: ["seo-check"] }, 200, token);
+    await api("POST", "/api/internal/bot-skills", { action: "add", skillMd: SKILL("chief-notes") }, 200, token);
+    await api("POST", "/api/internal/bot-skills", { action: "disable", skills: ["seo-check"] }, 200, token);
     const own = await api("POST", "/api/internal/bot-skills", { action: "list" }, 200, token);
-    expect(own.text).toContain("chief-notes (on)");
-    expect(own.text).toContain("seo-check (off)");
-    await api("POST", "/api/internal/bot-skills", { action: "install", forBotId: "nobody-here", skillMd: SKILL("x-skill") }, 404, token);
+    expect(own.text).toContain("chief-notes (on for Clive)");
+    expect(own.text).toContain("seo-check (on for Content Writer)");
+    await api("POST", "/api/internal/bot-skills", { action: "add", bots: ["nobody-here"], skillMd: SKILL("x-skill") }, 404, token);
 
     writeFileSync(gate, "finish");
     await expect.poll(async () => !(await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === chief.id).busy, { timeout: 20_000 }).toBe(true);
     // a finished turn's capability changes nothing
     const after = await fetch(fixture.info.url + "/api/internal/bot-skills", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ action: "disable", forBotId: writer.id, name: "seo-check" }) });
+      body: JSON.stringify({ action: "disable", bots: [writer.id], skills: ["seo-check"] }) });
     expect(after.status).toBe(401);
-    expect(await skills()).toEqual([{ name: "blog-writer", enabled: true }, { name: "seo-check", enabled: true }]);
+    expect(await skills()).toEqual([{ name: "blog-writer", enabled: true }, { name: "chief-notes", enabled: false }, { name: "seo-check", enabled: true }]);
   } finally {
     await fixture.close();
     await removeTempDir(gates);

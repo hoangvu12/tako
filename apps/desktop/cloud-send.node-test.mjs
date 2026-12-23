@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BOT_PARTS, itemKey, parseSendSummary, pendingRows, planSend } from "./cloud-send-parts.mjs";
+import { BOT_PARTS, itemKey, parseSendSummary, planSend } from "./cloud-send-parts.mjs";
 import { botPatch, CloudSendError, createCloudSend, parseSendState, unanswered } from "./cloud-send.mjs";
 
 const CLOUD = "https://dusk-u-1.fly.dev";
@@ -32,16 +32,6 @@ test("a part goes when it changed here and not there; the other computer's own c
   // Unchanged here, changed there: nothing goes.
   const quiet = planSend({ local: summary([bot("ember", { soul: "s1" })]), cloud: summary([bot("ember", { soul: "s5" })]), sent: { "bot:ember": { soul: ["s1", "s1"] } } });
   assert.equal(quiet.rows[0].state, "on-both");
-});
-
-test("a bot's skills go with the bot, follow its switch, and a removed bot's skills read as removed", () => {
-  const skill = { key: itemKey.skill("ember", "notes"), kind: "skill", label: "notes", id: "notes", bot: "ember", parts: { text: "x", on: "on" } };
-  const here = summary([bot("ember", { soul: "s" }), skill]);
-  const plan = planSend({ local: here, cloud: summary([]) });
-  assert.deepEqual(plan.rows.map((row) => row.state), ["only-here", "only-here"]);
-  assert.deepEqual(pendingRows(plan).map((row) => row.key), ["bot:ember"]);
-  assert.deepEqual(planSend({ local: here, cloud: summary([]), off: { "bot:ember": "you" } }).rows.map((row) => row.state), ["off", "off"]);
-  assert.deepEqual(planSend({ local: here, cloud: summary([]), off: { "bot:ember": "removed" } }).rows.map((row) => row.state), ["removed", "removed"]);
 });
 
 test("a server's answer is kept only in the shape main relies on", () => {
@@ -94,7 +84,6 @@ function fakeSides({ cloudItems = [], localItems = [], refuse = {}, library = []
         const route = unscoped(scopedRoute);
         if (route === SUMMARY) return localJson(summary(localItems));
         if (route === "/api/bots?messages=0") return localJson({ bots: [{ id: "ember", threadId: "t-ember", name: "Ember", soul: "Be brief." }] });
-        if (route === "/api/bots/ember/skills") return localJson({ skills: [] });
         if (route === "/api/cloud-send/memory?bot=ember") return localJson({ v: 1, files: [], journal: [], library });
         if (route === "/api/cloud-send/memory" || route === "/api/cloud-send/files" || route.startsWith("/api/cloud-send/chats")) return localJson({ v: 1 });
         return new Response("{}", { status: 404 });
@@ -118,41 +107,6 @@ test("a bot sent for the first time takes its library facts, with their writer, 
   const sides = fakeSides({ localItems: [bot("ember", { soul: "s" })], library: [fact] });
   await createCloudSend(sides.deps).send();
   assert.deepEqual(sides.bodies["POST /api/cloud-send/memory"], { v: 1, bot: "ember", files: [], journal: [], library: [fact] });
-});
-
-test("replacing a skill whose text changed here puts the other computer's copy back when the new one is refused", async () => {
-  const skill = { key: itemKey.skill("ember", "notes"), kind: "skill", label: "notes", id: "notes", bot: "ember", parts: { text: "new", on: "on" } };
-  const calls = [];
-  const reply = (status, body) => ({ status, ok: status < 400, body });
-  let installs = 0;
-  const session = {
-    call: async (method, route, body) => {
-      route = unscoped(route);
-      calls.push(`${method} ${route}${body?.text ? ` ${body.text}` : ""}`);
-      if (route === "/.well-known/duskbot/environment") return TAKES_MOVES;
-      if (route === SUMMARY) return reply(200, summary([bot("ember", { soul: "s" }), { ...skill, parts: { text: "old", on: "on" } }]));
-      if (method === "GET" && route === "/api/bots/ember/skills") return reply(200, { skills: [{ name: "notes", description: "Notes", source: "cloud", enabled: true }] });
-      if (method === "GET" && route === "/api/bots/ember/skills/notes") return reply(200, { text: "OLD" });
-      if (method === "POST" && route.endsWith("/skill-template")) return ++installs === 1 ? reply(422, { error: "SKILL.md is invalid" }) : reply(201, {});
-      return reply(200, {});
-    },
-    upload: async () => reply(201, {}), close: async () => {},
-  };
-  const localJson = (value) => new Response(JSON.stringify(value), { status: 200 });
-  const send = createCloudSend({
-    bot: "ember",
-    local: async (route) => unscoped(route) === SUMMARY ? localJson(summary([bot("ember", { soul: "s" }), skill]))
-      : route === "/api/bots/ember/skills" ? localJson({ skills: [{ name: "notes", description: "Notes", source: "here", enabled: true }] })
-        : localJson({ text: "NEW" }),
-    cloud: { origin: () => CLOUD, open: async () => session },
-    store: { read: () => ({ clouds: { [CLOUD]: { sent: { [skill.key]: { text: ["old", "old"], on: ["on", "on"] } } } } }), write() {} },
-  });
-  const outcome = await send.send();
-  assert.equal(outcome.result.failed[0]?.error, "The other computer said: SKILL.md is invalid");
-  assert.deepEqual(calls.filter((call) => /skill/.test(call)), [
-    "GET /api/bots/ember/skills", "GET /api/bots/ember/skills/notes", "DELETE /api/bots/ember/skills/notes",
-    "POST /api/bots/ember/skill-template NEW", "POST /api/bots/ember/skill-template OLD",
-  ]);
 });
 
 test("chats by row: the cursor moves only past what the other computer took; one removed there is never sent again; one being answered waits", async () => {

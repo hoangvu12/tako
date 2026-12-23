@@ -692,15 +692,6 @@ describe("encrypted full workspace backups", () => {
     writeFileSync(join(root, "regular"), "data");
     symlinkSync(join(root, "regular"), join(root, "internal"));
     await expect(createWorkspaceBackup(root, { password: PASSWORD })).rejects.toThrow(/user-created symbolic link/);
-    rmSync(join(root, "internal"));
-    const skill = join(root, "workspaces", "bot", "skills", "example");
-    mkdirSync(skill, { recursive: true });
-    writeFileSync(join(skill, "SKILL.md"), "# Example");
-    const native = join(root, "workspaces", "bot", ".claude", "skills");
-    mkdirSync(native, { recursive: true });
-    symlinkSync(skill, join(native, "example"), process.platform === "win32" ? "junction" : "dir");
-    const exported = await createWorkspaceBackup(root, { password: PASSWORD });
-    expect(exported.summary.warnings.some((warning) => warning.includes("1 managed skill"))).toBe(true);
   });
 
   it("saves links inside one workspace as copies of what they point to, and refuses loops and links to other workspaces", async () => {
@@ -755,62 +746,28 @@ describe("encrypted full workspace backups", () => {
     await expect(createWorkspaceBackup(root, { password: PASSWORD })).rejects.toThrow(/outside the workspace/);
   });
 
-  it("counts the app's skill links in work folders as managed, not as outside data", async () => {
+  it("carries the app's skills, and counts the links to them in work folders as managed, not as outside data", async () => {
     const root = directory();
     const outside = directory();
-    const skill = join(root, "workspaces", "bot", "skills", "example");
-    mkdirSync(skill, { recursive: true });
-    writeFileSync(join(skill, "SKILL.md"), "# Example");
-    const kind = process.platform === "win32" ? "junction" : "dir";
-    for (const family of [".claude", ".agents", ".grok"]) {
-      const native = join(root, "task-workspaces", "bot", "thread", family, "skills");
-      mkdirSync(native, { recursive: true });
-      symlinkSync(skill, join(native, "example"), kind);
-    }
-    // Same place and name, but another bot's store or outside: an agent's link.
-    mkdirSync(join(root, "workspaces", "other", "skills", "theirs"), { recursive: true });
-    symlinkSync(join(root, "workspaces", "other", "skills", "theirs"), join(root, "task-workspaces", "bot", "thread", ".claude", "skills", "theirs"), kind);
-    symlinkSync(outside, join(root, "task-workspaces", "bot", "thread", ".agents", "skills", "away"), kind);
-    const exported = await createWorkspaceBackup(root, { password: PASSWORD });
-    expect(exported.summary.warnings.some((warning) => warning.startsWith("3 managed skill discovery link(s)"))).toBe(true);
-    expect(exported.summary.warnings.some((warning) => warning.startsWith("2 symbolic link(s) in conversation work folders"))).toBe(true);
-  });
-
-  it("leaves out the link to the person's own Claude Code skills, which the app makes again on each turn", async () => {
-    const root = directory();
-    const outside = directory();
-    writeFileSync(join(outside, "SKILL.md"), "the person's own skill");
-    mkdirSync(join(root, "claude-user-skills", ".claude"), { recursive: true });
-    symlinkSync(outside, join(root, "claude-user-skills", ".claude", "skills"), process.platform === "win32" ? "junction" : "dir");
-    json(join(root, "bots.json"), []);
-    const exported = await createWorkspaceBackup(root, { password: PASSWORD });
-    const target = directory();
-    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
-    expect(existsSync(join(target, ".backups", staged.id, "staged", "data", "claude-user-skills"))).toBe(false);
-  });
-
-  it("carries the skills brought in from this computer, and counts task folder links to them as the app's", async () => {
-    const root = directory();
-    const copy = join(root, "imported-skills", "pdf");
-    mkdirSync(join(copy, "scripts"), { recursive: true });
+    const skill = join(root, "app-skills", "files", "0123456789abcdef", "pdf");
+    mkdirSync(join(skill, "scripts"), { recursive: true });
     // Read-only as the app writes them; on Windows it keeps them writable.
     const readOnly = (mode: number) => (process.platform === "win32" ? {} : { mode });
-    writeFileSync(join(copy, "SKILL.md"), "# pdf", readOnly(0o400));
-    writeFileSync(join(copy, "scripts", "run.sh"), "echo run\n", readOnly(0o500));
+    writeFileSync(join(skill, "SKILL.md"), "# pdf", readOnly(0o400));
+    writeFileSync(join(skill, "scripts", "run.sh"), "echo run\n", readOnly(0o500));
     const kind = process.platform === "win32" ? "junction" : "dir";
     const task = join(root, "task-workspaces", "bot", "thread");
-    for (const family of [".claude", ".agents", ".grok"]) mkdirSync(join(task, family, "skills"), { recursive: true });
-    symlinkSync(copy, join(task, ".claude", "skills", "pdf"), kind);
-    symlinkSync(copy, join(task, ".agents", "skills", "pdf"), kind);
-    // Under another name it is not the app's link.
-    symlinkSync(copy, join(task, ".grok", "skills", "renamed"), kind);
+    for (const family of [".claude", ".agents", ".grok"]) {
+      mkdirSync(join(task, family, "skills"), { recursive: true });
+      symlinkSync(skill, join(task, family, "skills", "pdf"), kind);
+    }
+    symlinkSync(outside, join(task, ".agents", "skills", "away"), kind);
     const exported = await createWorkspaceBackup(root, { password: PASSWORD });
-    expect(exported.summary.warnings.some((warning) => warning.startsWith("2 managed skill discovery link(s)"))).toBe(true);
+    expect(exported.summary.warnings.some((warning) => warning.startsWith("3 managed skill discovery link(s)"))).toBe(true);
     expect(exported.summary.warnings.some((warning) => warning.startsWith("1 symbolic link(s) in conversation work folders"))).toBe(true);
     const target = directory();
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
-    const data = join(target, ".backups", staged.id, "staged", "data");
-    expect(readFileSync(join(data, "imported-skills", "pdf", "scripts", "run.sh"), "utf8")).toBe("echo run\n");
+    expect(readFileSync(join(target, ".backups", staged.id, "staged", "data", "app-skills", "files", "0123456789abcdef", "pdf", "scripts", "run.sh"), "utf8")).toBe("echo run\n");
   });
 
   it("recovers an interrupted top-level swap before any application state is loaded", async () => {

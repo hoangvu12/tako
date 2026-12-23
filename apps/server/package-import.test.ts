@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +16,8 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
   vi.stubEnv("USERPROFILE", home);
   const { Store } = await import("./store.ts");
   const { RoutineManager } = await import("./routines.ts");
-  const skills = await import("./skills.ts");
+  const { createAppSkillsHost } = await import("./host/app-skills.ts");
+  const list = await import("./app-skills/list.ts");
   const workspace = await import("./workspace.ts");
   const { saveImage } = await import("./attachments.ts");
   const { botAvatarUrlFromStoredPath } = await import("../../packages/shared/bot-avatar.ts");
@@ -31,12 +31,13 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
     createTask: () => null,
     startTurn: async () => {},
   });
+  const skills = createAppSkillsHost({ device: "laptop", store });
   const mcp = { servers: { ...options.servers } as Record<string, unknown> };
   const events: string[] = [];
   const deps = {
     store,
     routines,
-    skills: { install: skills.installSkill, setEnabled: skills.setSkillEnabled, installOrg: skills.installOrgSkill },
+    skills,
     memory: { writeIndex: workspace.writeMemoryFile, writeTopic: workspace.writeMemoryTopic },
     mcp: {
       servers: () => mcp.servers,
@@ -46,9 +47,10 @@ async function installation(options: { servers?: Record<string, unknown> } = {})
     broadcast: (event: { kind: string }) => { events.push(event.kind); },
     defaultSelection: () => ({ instanceId: "claude", model: "default-model" }),
   };
-  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id),
+  const snapshot = () => JSON.stringify({ bots: store.bots.map((bot) => bot.id), skills: list.appSkills().map((skill) => skill.name),
     routines: routines.listRoutines().map((routine) => routine.id), sections: store.sections, servers: mcp.servers });
-  return { store, routines, skills, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
+  const skillsOf = (id: string) => skills.listBotSkills(store.bot(id)!);
+  return { store, routines, list, skills, skillsOf, workspace, importer, parsePackageDocument, deps, mcp, events, snapshot };
 }
 
 afterEach(async () => {
@@ -85,10 +87,12 @@ describe("importing a whole team", () => {
       expect.objectContaining({ name: "Daily digest", botId: scout.id, enabled: false, nextRunAt: null, continuity: true, timeoutMinutes: 20 }),
       expect.objectContaining({ name: "Weekly pipeline review", botId: lead.id, enabled: false }),
     ]);
-    expect(app.skills.listSkills(scout.id)).toEqual([
+    expect(app.skillsOf(scout.id)).toEqual([]);
+    expect(app.skills.everySkill(scout)).toEqual([
       expect.objectContaining({ name: "pricing-policy", enabled: false, source: "package:sales-desk" }),
       expect.objectContaining({ name: "research-brief", enabled: false }),
     ]);
+    expect(result.renamedSkills).toEqual({});
     expect(result.offeredSkills).toEqual(["objection-handling"]);
     expect(result.connections).toEqual([{ key: "crm", name: "crm-2", label: "CRM" }]);
     expect(app.mcp.servers["crm-2"]).toEqual({ type: "http", url: "https://mcp.example.com/crm", headers: { Authorization: "" }, enabled: false });
@@ -180,7 +184,7 @@ describe("importing a whole team", () => {
   it("leaves nothing behind when the last step fails", async () => {
     const app = await installation();
     const before = app.snapshot();
-    const failing = { ...app.deps, images: { save: () => { throw new Error("disk full"); } } };
+    const failing = { ...app.deps, memory: { ...app.deps.memory, writeTopic: () => { throw new Error("disk full"); } } };
     expect(() => app.importer.importPackageDocument(app.parsePackageDocument(fixture("full-team.v2.json")), { trust: "file", mode: "add" }, failing))
       .toThrow("disk full");
     expect(app.snapshot()).toBe(before);
@@ -225,7 +229,7 @@ describe("importing a whole team", () => {
     const bot = app.store.bot(result.bots[0]!.id)!;
     expect(bot).toMatchObject({ name: "bot builder", title: "bot designer", color: "pink" });
     expect(bot.soul?.trim()).toBe(source.profile.description);
-    expect(app.skills.listSkills(bot.id).map((skill) => skill.name).sort()).toEqual(["design-a-bot", "quick-setup", "routine-check"]);
+    expect(app.skills.everySkill(bot).map((skill) => skill.name)).toEqual(["design-a-bot", "quick-setup", "routine-check"]);
     expect(app.workspace.readMemoryFile(bot.id).text).toContain(source.memory[0]!.content);
     expect(app.workspace.readMemoryTopic(bot.id, "grok-bot-log.md")).toContain(source.memory[3]!.content);
     expect(result.routines.map((routine) => [routine.enabled, routine.schedule])).toEqual([
@@ -234,21 +238,15 @@ describe("importing a whole team", () => {
     ]);
   });
 
-  it("starts the bots it adds with only their own skills: this computer's stay off for them and on for a bot already here", async () => {
+  it("keeps a skill of the app whose name the package also uses for another text, and says what the package's came in as", async () => {
     const app = await installation();
-    const imported = await import("./imported-skills.ts");
-    const text = "---\nname: csv-tools\ndescription: Cleans CSV files.\n---\n\nSteps.\n";
-    const root = join(home, ".codex", "skills");
-    imported.storeImportedSkills([{ name: "csv-tools", skillMd: text, files: [], entry: {
-      description: "Cleans CSV files.", source: "codex", root, origin: join(root, "csv-tools"), label: "~/.codex/skills/csv-tools",
-      sha256: createHash("sha256").update(text).digest("hex"), warnings: [] } }]);
-    const already = app.store.createBot({ name: "Here" });
+    const mine = "---\nname: pricing-policy\ndescription: My own prices.\n---\n\nAsk me.\n";
+    app.list.addAppSkill({ text: { skillMd: mine, files: [] }, source: "mine", nameSuffix: "mine" });
     const result = app.importer.importPackageDocument(app.parsePackageDocument(fixture("full-team.v2.json")), { trust: "file", mode: "add" }, app.deps);
     if (result.alreadyAdded) throw new Error("unexpected");
-    const on = (botId: string) => imported.importedSkillListings(botId, new Set()).find((skill) => skill.name === "csv-tools")?.enabled;
-    expect(on(already.id)).toBe(true);
-    expect(result.bots.length).toBeGreaterThan(0);
-    for (const bot of result.bots) expect(on(bot.id), bot.name).toBe(false);
+    expect(result.renamedSkills).toEqual({ "pricing-policy": "pricing-policy-sales-desk" });
+    expect(app.list.appSkillText("pricing-policy")?.skillMd).toBe(mine);
+    expect(app.list.appSkillText("pricing-policy-sales-desk")?.skillMd).toContain("name: pricing-policy-sales-desk\n");
   });
 
   it("switches skills on and stamps provenance only for the organization channel, once", async () => {
@@ -263,7 +261,7 @@ describe("importing a whole team", () => {
     const result = app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps);
     if (result.alreadyAdded) throw new Error("unexpected");
     const scout = result.bots.find((bot) => bot.installedPackage?.agentKey === "scout")!;
-    expect(app.skills.listSkills(scout.id)).toEqual([
+    expect(app.skillsOf(scout.id)).toEqual([
       expect.objectContaining({ name: "pricing-policy", enabled: true, source: "org:acme/sales-desk@1.3.0" }),
       expect.objectContaining({ name: "research-brief", enabled: true }),
     ]);

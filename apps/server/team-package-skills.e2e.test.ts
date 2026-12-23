@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlDusk } from "../../scripts/control-dusk.ts";
@@ -34,12 +34,10 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     const before = await request("/api/bots", {}, url);
     const workspaces = join(fixture.info.dataDir, "workspaces");
     const beforeWorkspaces = existsSync(workspaces) ? readdirSync(workspaces).sort() : [];
-    // Fail the protected skill write after bot creation, using only this fixture's disposable filesystem.
-    const obstacle = join(fixture.info.dataDir, "skill-state");
-    expect(existsSync(obstacle)).toBe(false);
-    writeFileSync(obstacle, "fixture-only write failure", { mode: 0o600 });
+    const listFile = join(fixture.info.dataDir, "app-skills", "skills.json"), list = readFileSync(listFile, "utf8");
+    writeFileSync(listFile, "fixture-only broken list");
     await expect(post("/api/teams/import", document)).rejects.toThrow();
-    unlinkSync(obstacle);
+    writeFileSync(listFile, list);
     // the cursor is the live event stream's position, which any broadcast moves; the bots must not change
     const { cursor: _cursor, ...beforeState } = before;
     const { cursor: _afterCursor, ...rolledBack } = await request("/api/bots", {}, url);
@@ -73,7 +71,7 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     const target = copied.bots.find((bot: { name: string }) => bot.name === "Package skill probe 2");
     expect(target).toBeDefined();
     expect((await request(`/api/bots/${target.id}/skills`, {}, url)).skills).toMatchObject([
-      { name: "source-check", enabled: false },
+      { name: "private-notes", enabled: false }, { name: "source-check", enabled: false },
     ]);
     await command("send", "--bot", target.id, "--text", "Confirm this isolated copy is ready.");
     expect(await command("wait", "--bot", target.id, "--timeout", "30")).toMatchObject({ status: "settled" });

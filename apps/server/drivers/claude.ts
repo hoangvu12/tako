@@ -900,7 +900,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         // Without these every turn gets this machine's MCP servers, connectors, skills, hooks and CLAUDE.md (one desktop: 407 tools, ~10k tokens).
         if (claudeCliSupports(cliVersion, "--strict-mcp-config")) args.push("--strict-mcp-config");
         if (claudeCliSupports(cliVersion, "--setting-sources")) args.push("--setting-sources", "project");
-        if (turn.userSkillsDir) args.push("--add-dir", turn.userSkillsDir);
       }
       // --resume keeps the recorded system prompt, so every turn refreshes it.
       if (cliVersionChecked && claudeCliSupports(cliVersion, "--system-prompt-snapshot")) {
@@ -1029,7 +1028,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       // Project-only settings still find the personal memory via ancestors when the bot lives under HOME.
       if (isolated) own.claudeMdExcludes = [join(homedir(), ".claude", "CLAUDE.md")];
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
-      if (turn.nativeSkillsOff?.length) own.skillOverrides = Object.fromEntries(turn.nativeSkillsOff.map((name) => [name, "off"]));
+      const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
+      if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
         const readScope = () => engineReadScope({ dataDir: DATA_DIR, home: homedir(), cwd, botId, threadId, boxed: botBox.enabled(), extraReadable: [...readOnlyBotFolders(cwd), ...lentBotFolders(cwd)] });
@@ -1070,7 +1070,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         secretRun: Boolean(secretRun), takoCli: Boolean(takoCli),
         toolSearch,
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
-        nativeSkillsOff: turn.nativeSkillsOff ?? [],
+        skillsOff,
         // Rotating an account's key/helper must not reuse the old process.
         auth: createHash("sha256").update(JSON.stringify({
           apiKeyHelper: apiKeyHelper ?? null,

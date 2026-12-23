@@ -11,7 +11,7 @@ import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { MovingBot } from "../device-bots/moving-bots.ts";
-import { deviceSupports, KEEPS_DESIGNS } from "../device-bots/serve.ts";
+import { deviceSupports, ONE_SKILL_LIST } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -241,7 +241,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
 
   type Team = { id: string; name: string };
   async function refuseOlder(team: Team): Promise<void> {
-    if (!await deviceSupports(deps.link, team.id, KEEPS_DESIGNS, VERSION_MS)) throw new Error(updateFirst(team.name));
+    if (!await deviceSupports(deps.link, team.id, ONE_SKILL_LIST, VERSION_MS)) throw new Error(updateFirst(team.name));
   }
 
   type MoveSession = ReturnType<typeof failFastSession>;
@@ -332,7 +332,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
       await refuseOlder(team);
-      await whileThere(move.to, moveBegin, { bot, into: move.into, sendsAllPlaces: true }, { timeoutMs: REQUEST_MS });
+      await whileThere(move.to, moveBegin, { bot, into: move.into, carriesSkills: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
       const { parcel, folder } = move.into ? await joinedParcel(bot, team, link, self, told) : await copiedParcel(bot, team, link, self, told);
       await link.stage(PARCEL_UPLOAD, Buffer.from(JSON.stringify(parcel)));

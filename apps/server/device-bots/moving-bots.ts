@@ -10,7 +10,7 @@ import { isRead } from "./places.ts";
 import { policyFor, type Named, type Subject } from "./policy.ts";
 
 const NAMED_BODY_BYTES = 8 * 1024 * 1024;
-const CHANGES_BOTS_IT_DOES_NOT_NAME = /^\/api\/(?:skills-library\/|connectors\/[^/]+\/accounts\/|workspace-backup\/restore)/;
+const CHANGES_BOTS_IT_DOES_NOT_NAME = /^\/api\/(?:app-skills\/|connectors\/[^/]+\/accounts\/|workspace-backup\/restore)/;
 const MOVES_A_BOT = /^\/api\/device-moves\//;
 
 type Write = Pick<RouteContext, "req" | "url" | "method" | "path" | "auth">;

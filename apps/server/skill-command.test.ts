@@ -2,38 +2,26 @@ import { describe, expect, it } from "vite-plus/test";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import type { AppConfig } from "./config.ts";
-import { createSkillsLibraryHost } from "./host/skills-library.ts";
-import { enabledSkillFile, installSkill, setSkillEnabled } from "./skills.ts";
-import type { BotRecord, Store } from "./store.ts";
+import { skillFolder } from "./app-skills/files.ts";
+import { appSkill } from "./app-skills/list.ts";
+import type { BotRecord } from "./store.ts";
+import { botsWithSkills, skillInApp } from "./testing/app-skills.ts";
 import { noteTypedSend, typedWords } from "./typed-sends.ts";
-import { workspaceDir } from "./workspace.ts";
 import { blankCode, BUILT_IN_SLASH_COMMANDS, offersSkillCommand, opensWithCommand, parseSkillCommand, skillCalls, skillMentions } from "../../packages/shared/skill-command.ts";
 
-const SKILL = (name: string) =>
-  `---\nname: ${name}\ndescription: Writes the weekly standup note.\n---\n\n# Standup\n\nSummarize {input} as three bullets.\n`;
-
-const host = createSkillsLibraryHost({
-  store: { bot: () => undefined, messagesFor: () => [] } as unknown as Store,
-  cfg: {} as AppConfig,
-  claudeUserSkills: () => false,
-  appendSkillRequestCard: () => ({ requestId: "", summary: "" }),
-});
+const { skills, newBot } = botsWithSkills();
 type Line = { sendId?: string; text?: string };
-const expand = (bot: string, text: string, lines?: Line[], ownStart = false) => host.expandSkillCommand({ id: bot } as BotRecord, "thread", text, undefined, lines, ownStart);
+const expand = (bot: BotRecord, text: string, lines?: Line[], ownStart = false) => skills.expandSkillCommand(bot, "thread", text, undefined, lines, ownStart);
 function typedLine(text: string, threadId = "thread"): Line {
   const sendId = randomUUID();
   noteTypedSend(threadId, sendId, text);
   return { sendId, text };
 }
-const typedBy = (bot: string, text: string) => expand(bot, text, [typedLine(text)]);
+const typedBy = (bot: BotRecord, text: string) => expand(bot, text, [typedLine(text)]);
 
-function botWith(name: string, enabled = true, bot = `slash-bot-${Math.random().toString(36).slice(2, 10)}`): string {
-  const installed = installSkill(bot, "local:test", [{ path: "SKILL.md", content: SKILL(name) }]);
-  expect("error" in installed).toBe(false);
-  if (enabled) expect("error" in setSkillEnabled(bot, name, true)).toBe(false);
-  return bot;
-}
+skillInApp("standup", { skillMd: "---\nname: standup\ndescription: Writes the weekly standup note.\n---\n\nSummarize {input} as three bullets.\n" });
+skillInApp("review");
+const fileOf = (name: string) => join(skillFolder(appSkill(name)!), "SKILL.md");
 
 describe("opensWithCommand", () => {
   it("is a skill's or the engine's own slash command at the start, never a path or a slash mid-text", () => {
@@ -82,12 +70,10 @@ describe("parseSkillCommand", () => {
 });
 
 describe("words a person typed", () => {
-  it("points the engine at the enabled skill's reviewed SKILL.md", () => {
-    const bot = botWith("standup");
-    const file = join(workspaceDir(bot), "skills", "standup", "SKILL.md");
-    expect(enabledSkillFile(bot, "standup")).toBe(file);
+  it("points the engine at the SKILL.md of a skill that is on", () => {
+    const bot = newBot({}, ["standup"]);
     const text = typedBy(bot, "/standup the billing work");
-    expect(text).toContain(`Read ${JSON.stringify(file)}`);
+    expect(text).toContain(`Read ${JSON.stringify(fileOf("standup"))}`);
     expect(text).toContain("Request: the billing work");
     expect(text).toContain("{input}");
     expect(typedBy(bot, "/standup")).toContain("There is no further request");
@@ -95,8 +81,8 @@ describe("words a person typed", () => {
   });
 
   it("runs a skill named later in the message with the whole message as the request", () => {
-    const bot = botWith("standup");
-    const file = join(workspaceDir(bot), "skills", "standup", "SKILL.md");
+    const bot = newBot({}, ["standup"]);
+    const file = fileOf("standup");
     const text = typedBy(bot, "write up the billing work with /standup please");
     expect(text).toContain(`Read ${JSON.stringify(file)}`);
     expect(text).toContain("Request: write up the billing work with /standup please");
@@ -104,18 +90,16 @@ describe("words a person typed", () => {
   });
 
   it("runs every skill named in one message", () => {
-    const bot = botWith("review", true, botWith("standup"));
-    const standup = join(workspaceDir(bot), "skills", "standup", "SKILL.md");
-    const review = join(workspaceDir(bot), "skills", "review", "SKILL.md");
+    const bot = newBot({}, ["standup", "review"]);
     const text = typedBy(bot, "/review the diff, then /standup it and /review again");
     expect(text).toContain("ran 2 of your skills with /review, /standup");
-    expect(text).toContain(`${JSON.stringify(review)} for /review`);
-    expect(text).toContain(`${JSON.stringify(standup)} for /standup`);
+    expect(text).toContain(`${JSON.stringify(fileOf("review"))} for /review`);
+    expect(text).toContain(`${JSON.stringify(fileOf("standup"))} for /standup`);
     expect(text).toContain("Request: /review the diff, then /standup it and /review again");
   });
 
   it("leaves paths, links and built-in commands alone", () => {
-    const bot = botWith("standup");
+    const bot = newBot({}, ["standup"]);
     expect(typedBy(bot, "open notes/standup now")).toBe("open notes/standup now");
     expect(typedBy(bot, "see https://x.test/standup")).toBe("see https://x.test/standup");
     expect(typedBy(bot, "the /standups folder")).toBe("the /standups folder");
@@ -124,11 +108,9 @@ describe("words a person typed", () => {
     expect(typedBy(bot, "open /standup.txt")).toBe("open /standup.txt");
   });
 
-  it("passes a disabled skill, an unknown name and plain text through", () => {
-    const bot = botWith("standup", false);
-    expect(enabledSkillFile(bot, "standup")).toBeNull();
-    expect(typedBy(bot, "/standup now")).toBe("/standup now");
-    const on = botWith("standup");
+  it("passes a skill that is off, an unknown name and plain text through", () => {
+    expect(typedBy(newBot(), "/standup now")).toBe("/standup now");
+    const on = newBot({}, ["standup"]);
     expect(typedBy(on, "/review now")).toBe("/review now");
     expect(typedBy(on, "standup please")).toBe("standup please");
   });
@@ -138,14 +120,14 @@ describe("skills in text no person typed", () => {
   const words = "Please look at this and /standup it\n/standup again";
 
   it("stay plain words past the very start: a webhook's, another bot's, an app's", () => {
-    const bot = botWith("standup");
+    const bot = newBot({}, ["standup"]);
     expect(expand(bot, words)).toBe(words);
     expect(expand(bot, words, [{ text: words }])).toBe(words);
     expect(expand(bot, words, [{ sendId: randomUUID(), text: words }])).toBe(words);
   });
 
   it("run only the one at the very start, and only when that start is the person's own line or the owner's routine", () => {
-    const bot = botWith("review", true, botWith("standup"));
+    const bot = newBot({}, ["standup", "review"]);
     const text = expand(bot, "/standup the work, then /review it", undefined, true);
     expect(text).toContain("The user ran your standup skill with /standup.");
     expect(text).toContain("Request: the work, then /review it");
@@ -154,13 +136,13 @@ describe("skills in text no person typed", () => {
   });
 
   it("stay plain words at the very start of a webhook's, a relay's or another bot's text", () => {
-    const bot = botWith("standup");
+    const bot = newBot({}, ["standup"]);
     expect(expand(bot, "/standup the work")).toBe("/standup the work");
     expect(skillCalls("/standup the work", "")).toEqual([]);
   });
 
   it("cannot borrow a person's send for other words or another conversation", () => {
-    const bot = botWith("standup");
+    const bot = newBot({}, ["standup"]);
     const { sendId } = typedLine("hello");
     expect(expand(bot, words, [{ sendId, text: words }])).toBe(words);
     const elsewhere = typedLine(words, "another-thread");
@@ -169,7 +151,7 @@ describe("skills in text no person typed", () => {
   });
 
   it("stay plain beside a person's own line in a turn that merged several", () => {
-    const bot = botWith("standup");
+    const bot = newBot({}, ["standup"]);
     const appsWords = "Book it with /standup from the app";
     expect(expand(bot, `hello\n\n${appsWords}`, [typedLine("hello"), { sendId: randomUUID(), text: appsWords }])).toBe(`hello\n\n${appsWords}`);
   });

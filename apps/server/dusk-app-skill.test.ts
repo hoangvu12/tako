@@ -1,28 +1,17 @@
-import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import en from "../web/src/locales/en.json" with { type: "json" };
-import type { AppConfig } from "./config.ts";
-import { createSkillsLibraryHost } from "./host/skills-library.ts";
 import { loadBundledSkills, selectBundledSkills } from "./skill-library.ts";
-import type { BotRecord, Store } from "./store.ts";
-import { workspaceDir } from "./workspace.ts";
+import { botsWithSkills } from "./testing/app-skills.ts";
 
 const bundled = loadBundledSkills(join(import.meta.dirname, "..", "..", "skills"));
-const bot = { id: "dusk-app-reader", threadId: "dusk-app-reader-thread", name: "Ledger", modelSelection: { instanceId: "api" } } as unknown as BotRecord;
-afterEach(() => rmSync(workspaceDir(bot.id), { recursive: true, force: true }));
 
 describe("the dusk-app map", () => {
   it("opens by its name through read_skill and rides no turn by the words of a how-to question", async () => {
-    const reading = createSkillsLibraryHost({
-      store: { bot: () => undefined, messagesFor: () => [], taskByThread: () => undefined } as unknown as Store,
-      cfg: {} as AppConfig,
-      claudeUserSkills: () => false,
-      appendSkillRequestCard: () => ({ requestId: "", summary: "" }),
-      bundled: () => bundled,
-    });
-    const read = await reading.readSkillTool(bot, bot.threadId, { name: "dusk-app" });
+    const { skills, newBot } = botsWithSkills({ bundled: () => bundled });
+    const bot = newBot();
+    const read = await skills.readSkillTool(bot, bot.threadId, { name: "dusk-app" });
     expect(read.isError).toBeUndefined();
     expect(read.text).toContain("name: dusk-app");
     expect(read.text).toContain(`"Where bots work"`);
