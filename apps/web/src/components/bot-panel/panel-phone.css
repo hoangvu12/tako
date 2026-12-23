@@ -2,6 +2,7 @@
    14px semibold grey 16px in, and each group a stack of white segments 2px apart (16px outer corners, 4px inner), rows
    52px tall at 15px type. The docked desktop panel keeps its own cards. */
 @media (max-width: 767.98px) {
+  [data-skin="grok-dark"] .side-panel { --color-menu: #2a2a2d; }
   .side-panel {
     --panel-phone-page: color-mix(in srgb, var(--color-ink) 5%, var(--color-app));
     background-color: var(--panel-phone-page);

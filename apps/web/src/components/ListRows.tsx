@@ -89,7 +89,7 @@ export function Card({ label, action, anchor, footnote, className, children, ...
       <div data-panel-card-surface="" className="flex flex-col overflow-hidden rounded-[12px] border-[0.5px] border-edge bg-composer p-1">
         {children}
       </div>
-      {footnote && <p data-settings-footnote="" className="mt-2 px-3 text-[12px] leading-4 tracking-[0.01em] text-ink-tertiary">{footnote}</p>}
+      {footnote && <p data-settings-footnote="" className="mt-2 px-3 text-[12px] leading-4 tracking-[0.015em] text-ink-tertiary">{footnote}</p>}
     </section>
   );
 }

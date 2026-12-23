@@ -76,8 +76,10 @@ html[data-scheme="dark"] .dusk-mobile :is([data-app-face], [data-service-tile-ba
 /* a row's dropdown is a tonal pill, no hairline, as every other control on the phone */
 .dusk-mobile :is(.mobile-panel-sheet, [data-phone-bot-page]) [data-panel-select] { border-color: transparent; background-color: color-mix(in srgb, var(--color-ink) 6%, transparent); }
 
-/* inside a bot's own sheets a switch that is on wears the bot's colour (apps/web/src/lib/bot-accent.ts keeps it readable) */
+/* inside a bot's own sheets a switch that is on wears the bot's colour (apps/web/src/lib/bot-accent.ts keeps it readable); the
+   rest of the sheet keeps ink */
 .dusk-mobile [data-bot-accent] [data-ui-toggle][aria-checked="true"] { background-color: var(--bot-accent); }
+.dusk-mobile [data-bot-accent] [data-ui-toggle] > span { background-color: #fdfdfd; }
 .dusk-mobile .mobile-panel-sheet [data-panel-tabs] [role="tab"][aria-selected="true"] { color: var(--color-ink); }
 
 /* under the system's sheet the panel's own top row is the system's bar: the row keeps its buttons to be pressed from

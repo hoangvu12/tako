@@ -37,6 +37,7 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={checked}
+      data-ui-toggle=""
       className={cn(
         "group/switch relative cursor-pointer h-6 w-11 shrink-0 rounded-full transition-colors enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
         // a thumb's target on touch: 44px tall around the track, without moving anything
@@ -144,7 +145,7 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
         </div>
       )}
       {children}
-      {footnote && <p data-settings-footnote="" className="-mt-0.5 px-3 text-[12px] leading-4 text-ink-tertiary empty:hidden">{footnote}</p>}
+      {footnote && <p data-settings-footnote="" className="-mt-0.5 px-3 text-[12px] leading-4 tracking-[0.015em] text-ink-tertiary empty:hidden">{footnote}</p>}
     </section>
   );
 }

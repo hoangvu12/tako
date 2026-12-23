@@ -87,9 +87,9 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 .dusk-mobile [data-mobile-chat] [data-chathead-row] { visibility: hidden; }
 .dusk-mobile [data-mobile-chat] main { padding-top: var(--m-safe-top); }
 .dusk-mobile .mobile-switch { position: relative; flex-shrink: 0; width: 51px; height: 31px; border-radius: 9999px; background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); transition: background-color .42s ease; }
-.dusk-mobile .mobile-switch[data-on] { background-color: var(--color-accent-border); }
+.dusk-mobile .mobile-switch[data-on] { background-color: var(--color-ink); }
 .dusk-mobile .mobile-switch > span {
-  position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 9999px; background-color: #fff;
+  position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 9999px; background-color: var(--color-app);
   box-shadow: 0 1px 2px rgb(0 0 0 / .05);
   transition: translate .34s var(--m-ease-release), scale .16s var(--m-ease-out);
 }
@@ -556,11 +556,11 @@ html[data-native-glass-composer] .dusk-mobile [data-mobile-chat] [data-tour="com
 .dusk-mobile [data-mobile-chat] [data-chat-bubble] .chat-md code.ui-code-chip { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .dusk-mobile [data-mobile-chat] [data-media-reactions] > [role="group"] { inset-inline-end: 0; }
 
-/* the shared desktop switch (a bot's own colour, 32 by 20) takes the phone's one switch: 51 by 31 */
+/* the shared desktop switch (a bot's own colour, 32 by 20) takes the phone's one switch: 51 by 31, ink when on */
 .dusk-mobile [data-ui-toggle] { width: 51px; height: 31px; }
-.dusk-mobile [data-ui-toggle][aria-checked="true"] { background-color: var(--color-accent-border); }
+.dusk-mobile [data-ui-toggle][aria-checked="true"] { background-color: var(--color-ink); }
 .dusk-mobile [data-ui-toggle][aria-checked="false"] { background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
-.dusk-mobile [data-ui-toggle] > span { width: 27px; height: 27px; }
+.dusk-mobile [data-ui-toggle] > span { width: 27px; height: 27px; background-color: var(--color-app); }
 .dusk-mobile [data-ui-toggle][aria-checked="true"] > span { translate: 20px 0; }
 
 /* each message's time, beside it in the gutter the transcript uncovers when it is dragged to the left */
