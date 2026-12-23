@@ -387,7 +387,7 @@ export function createBrief(deps: BriefDeps) {
   /** A watch run ended: its answer becomes rows and prep cards, or the run fails and its items go back. */
   async function consume(run: RoutineRun, turnId: string | undefined): Promise<void> {
     const key = run.checkKey;
-    if (!key || run.deliver !== "brief" || run.status !== "completed") return;
+    if (!key || run.deliver !== "brief" || run.status !== "completed" || run.dryRun) return;
     const items = deps.items(key);
     const reply = run.threadId ? turnReply(deps.store.activePath(run.threadId), turnId) : "";
     const given = { mail: new Set(items?.mail.map((email) => email.id) ?? []), prep: new Set(items?.prep.map((one) => one.key) ?? []) };

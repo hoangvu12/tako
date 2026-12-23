@@ -731,6 +731,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
       },
     }));
     expect(skill).toContain(">Added skill file-expense<");
+    expect(skill).toContain(">Undo<");
   });
 
   it("names a model the way its AI's list does, and leads to the bot or the settings a line names", () => {

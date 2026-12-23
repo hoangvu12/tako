@@ -4,6 +4,7 @@ import type { Routine, RoutineRun } from "./routines.ts";
 export const ROUTINE_NOTE_MESSAGES = {
   notInRun: "trigger action=note works only inside a run of an automation: it keeps notes for that automation's next run.",
   confined: "This run only reads and drafts, so it keeps no notes.",
+  test: "This is a test run, so it keeps no notes.",
   text: `note: the whole notes for the next run, at most ${ROUTINE_NOTES_MAX} characters (an empty note clears them).`,
   gone: "That automation no longer exists.",
   failNotInRun: "trigger action=fail works only inside a run of an automation: it ends that run as failed.",
@@ -16,6 +17,7 @@ export function routineNoteRequest(body: unknown, run: RoutineRun | null, setNot
   if (!body || typeof body !== "object" || (body as { action?: unknown }).action !== "note") return null;
   if (!run || run.target !== "bot" || run.triggerSource === "webhook") return { status: 403, body: { error: ROUTINE_NOTE_MESSAGES.notInRun } };
   if (run.access === "read-and-draft") return { status: 403, body: { error: ROUTINE_NOTE_MESSAGES.confined } };
+  if (run.dryRun) return { status: 409, body: { error: ROUTINE_NOTE_MESSAGES.test } };
   const note = (body as { note?: unknown }).note;
   if (typeof note !== "string" || note.length > ROUTINE_NOTES_MAX) return { status: 400, body: { error: ROUTINE_NOTE_MESSAGES.text } };
   const routine = setNotes(run.routineId, note);

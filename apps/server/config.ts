@@ -208,11 +208,6 @@ const browserProfilesSchema = z.array(browserProfileSchema).max(20).superRefine(
 const featureConfigSchema = z.object({
   /** Bots may draft skills for your review. On unless false. */
   skillAuthoring: z.boolean().optional(),
-  /** After substantial work the bot's quick model reviews the conversation and saves at most one skill change, three a day per bot,
-   * only to skills it wrote itself. On unless false; needs skillAuthoring. */
-  skillReview: z.boolean().optional(),
-  /** Tool steps in one conversation between automatic reviews. */
-  skillReviewSteps: z.number().int().min(3).max(100).optional(),
   /** Ignored: chat shows no tool steps outside advanced mode. */
   showToolCalls: z.boolean().optional(),
   /** Settings > Advanced's top switch; each piece below is true, false, or unset to follow it (packages/shared/advanced-features.ts). */
@@ -466,7 +461,7 @@ export interface AppConfig extends HelperConfig {
   context?: { replayToolHistory?: boolean };
   memory?: { tidyHour?: number };
   localVm?: { mode?: "shared" | "per-bot" | "pool"; maxInstances?: number; idleTimeoutMinutes?: number; preserveInstalledApps?: boolean };
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; suggestions?: boolean; suggestionsPerDay?: number; routineWakeAgain?: number };
+  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; suggestions?: boolean; suggestionsPerDay?: number; routineWakeAgain?: number };
   onboarding?: { completedAt?: string; version?: number; reelSeen?: boolean; hintsSeen?: string[]; firstTurnAt?: string };
   browserProfiles?: BrowserProfile[];
   browserEngine?: BrowserEngineConfig;
@@ -602,20 +597,6 @@ export function threadEventLogRetentionDays(cfg: AppConfig): number | null {
 
 export function skillAuthoringEnabled(cfg: AppConfig): boolean {
   return cfg.features?.skillAuthoring !== false;
-}
-
-export const DEFAULT_SKILL_REVIEW_STEPS = 10;
-export const MIN_SKILL_REVIEW_STEPS = 3;
-export const MAX_SKILL_REVIEW_STEPS = 100;
-
-export function skillReviewEnabled(cfg: AppConfig): boolean {
-  return skillAuthoringEnabled(cfg) && cfg.features?.skillReview !== false;
-}
-
-export function skillReviewSteps(cfg: AppConfig): number {
-  const raw = cfg.features?.skillReviewSteps;
-  const value = typeof raw === "number" && Number.isFinite(raw) ? Math.round(raw) : DEFAULT_SKILL_REVIEW_STEPS;
-  return Math.min(MAX_SKILL_REVIEW_STEPS, Math.max(MIN_SKILL_REVIEW_STEPS, value));
 }
 
 export const DEFAULT_TIDY_HOUR = 3;

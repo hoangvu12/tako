@@ -143,6 +143,8 @@ export interface RoutineRequestCardData {
   threadId: string;
   createdAt: number;
   operation: RoutineRequestOperation;
+  /** The bot's own idea, a create nobody asked for: nothing is set up until the person adds it from the card. */
+  suggested?: true;
   /** Written after a successful confirmation. */
   appliedAt?: number;
   resultId?: string;

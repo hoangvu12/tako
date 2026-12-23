@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { botScope, factsIn, userScope } from "./memory-library.ts";
+import { botScope, factsIn, ledgerSince, userScope } from "./memory-library.ts";
 import { memoryProjection, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts";
 import { closeMessageDb } from "./message-db.ts";
 
@@ -19,14 +19,38 @@ const quill: MemoryTurn = { ...direct, scope: botScope("quill"), writer: { id: "
 const person = (name: string) => ({ kind: "person", name });
 
 describe("memory_update", () => {
-  it("corrects a changed fact by writing the new one with its history, then forgetting the exact old line", () => {
+  it("replaces a changed fact in one step, and saves nothing when the old words match no line", () => {
     const meta = person("Mira Rao");
     memoryUpdate(direct, { action: "write", type: "world", fact: "Mira Rao is the owner's editor", meta });
-    memoryUpdate(direct, { action: "write", type: "world", fact: "Mira Rao became publisher on June 8 after serving as editor", meta });
+    const change = { action: "write", type: "world", fact: "Mira Rao became publisher on June 8 after serving as editor", meta };
+    expect(memoryUpdate(direct, { ...change, replaces: "Mira Rao edits for the owner" })).toMatchObject({ ok: false, error: expect.stringContaining("recall_memory") });
+    expect(factsIn([direct.scope]).map((fact) => fact.text)).toEqual(["Mira Rao is the owner's editor"]);
+    expect(memoryUpdate(direct, { ...change, replaces: "Mira Rao is the owner's editor" })).toEqual({ ok: true, status: "saved", path: "/bot/person/mira-rao" });
+    expect(factsIn([direct.scope]).map((fact) => fact.text)).toEqual([change.fact]);
+  });
+
+  it("forgets a line only by its exact words", () => {
+    const meta = person("Mira Rao");
+    memoryUpdate(direct, { action: "write", type: "world", fact: "Mira Rao is the owner's editor", meta });
     expect(memoryUpdate(direct, { action: "forget", type: "world", fact: "Mira Rao is the owners editor", meta })).toMatchObject({ ok: false });
     expect(memoryUpdate(direct, { action: "forget", type: "world", fact: "Mira Rao is the owner's editor", meta })).toEqual({ ok: true, status: "forgotten", path: "/bot/person/mira-rao" });
-    expect(memoryRecall(direct, { path: "/bot/person/mira-rao" }).text).toContain("became publisher on June 8 after serving as editor");
-    expect(memoryRecall(direct, { path: "/bot/person/mira-rao" }).text).not.toContain("is the owner's editor");
+    expect(factsIn([direct.scope])).toEqual([]);
+  });
+
+  it("lets the assistant the person tells replace a shared line another one saved, and no turn that read from outside", () => {
+    memoryUpdate(quill, { action: "write", type: "user_profile", fact: "Lives in Lisbon" });
+    const moved = { action: "write", type: "user_profile", fact: "Lives in Porto since May, before that in Lisbon", replaces: "Lives in Lisbon" };
+    const shared = () => factsIn([direct.shared]).map((fact) => [fact.writerName, fact.text]);
+    const outside: MemoryTurn = { ...direct, trust: { from: "outside", source: "web", personSaid: ["I live in Porto since May, before that in Lisbon"] } };
+    expect(memoryUpdate(outside, moved)).toMatchObject({ ok: false });
+    expect(memoryUpdate({ ...direct, profileWrites: false }, moved)).toMatchObject({ ok: false });
+    expect(shared()).toEqual([["Quill", "Lives in Lisbon"]]);
+
+    expect(memoryUpdate(direct, moved)).toMatchObject({ ok: true, status: "saved" });
+    expect(shared()).toEqual([["Scout", moved.fact]]);
+    expect(ledgerSince(direct.shared).map((entry) => [entry.op, entry.fact.text, entry.fact.writer])).toEqual([
+      ["write", "Lives in Lisbon", "quill"], ["forget", "Lives in Lisbon", "quill"], ["write", moved.fact, "scout"],
+    ]);
   });
 
   it("refuses a world fact that doesn't name its subject, and a contact detail that belongs in the Vault", () => {

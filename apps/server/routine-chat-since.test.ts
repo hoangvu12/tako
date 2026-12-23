@@ -82,7 +82,7 @@ describe("the nudge to save a correction, in the person's turn", () => {
     const note = routineChatNote("main", "smm", "main", [{ ...routine, failureStreak: 5 }], null, readable);
     expect(note).toContain("X promo follow-through");
     expect(note).toContain("trigger_id r1, its last 5 runs did not finish");
-    expect(note).toContain("save that into its instructions now with trigger action=update");
+    expect(note).toContain("the automation's own instructions change with trigger action=update");
     expect(note).toContain("a link exactly as given");
     expect(note).toContain("A secret in a correction (a key= or token= value in a link, a password, an API key) never goes into the instructions");
     expect(note).toContain("name only that label there");

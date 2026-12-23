@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { DecisionRow } from "../decision-log.ts";
+import { REPLACED_FROM_OUTSIDE } from "../memory-library-tools.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import { serverLine } from "../server-lines.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
@@ -55,6 +56,7 @@ export function createOutsideWrites(deps: OutsideWriteDeps) {
     submitMemory(from: Pick<BotRecord, "id" | "name" | "color">, threadId: string, body: Record<string, unknown>) {
       const action = body.action === "write" || body.action === "forget" ? body.action : null;
       if (!action || (body.type !== "world" && body.type !== "workstream") || typeof body.fact !== "string" || !body.fact.trim()) return { status: 403, body: { error: OUTSIDE_STAYS_HERE } };
+      if (body.replaces !== undefined) return { status: 400, body: { error: REPLACED_FROM_OUTSIDE } };
       const meta = body.meta && typeof body.meta === "object" ? body.meta as { kind?: string; name?: string } : undefined;
       const title = serverLine(deps.language(threadId), action === "write" ? "server.outside.memoryTitle" : "server.outside.memoryChangeTitle");
       return propose(from, threadId, title, `${meta?.name ? `${meta.name}: ` : ""}${body.fact}`, { kind: "memory", action, type: body.type, fact: body.fact, ...(meta ? { meta } : {}) });

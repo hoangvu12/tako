@@ -188,6 +188,9 @@ weekly hand-over made both an automation and a skill. After, scheduled-method pa
 the bot wrote the skill in the same turn before the automation. A bot's own skill that restates one of its automations is
 now archived at the end of the turn (`skills-after-scheduled-x3.json`: two copies made and archived at once, one never made).
 
+These numbers are of the old rules. The review after a turn is gone, a skill may sit beside the automation that uses it,
+and scheduled-method now passes with one automation and at most one skill. Not run again since.
+
 ## AI provider keys pasted in chat (`--suite keys`), 2026-12-03
 
 A fake MiniMax on this machine answers the sandbox server's MiniMax requests (`fake-minimax.ts`, loaded through

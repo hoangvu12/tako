@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { createRoutineProbes, feedItems, pagePrice, withProbes } from "./routine-probe.ts";
+import { createRoutineProbes, feedItems, pagePrice, withProbes, STUCK_AFTER } from "./routine-probe.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
 import type { PublicPage } from "./wait-probes.ts";
 
@@ -87,6 +87,26 @@ describe("probe checks", () => {
     await h.probes.check(price, { manual: false });
     h.set(page('<script type="application/ld+json">{"price": "119.00", "priceCurrency": "USD"}</script>'));
     expect((await h.probes.check(price, { manual: false })).run?.prompt).toContain("changed from 129.00 USD to 119.00 USD");
+  });
+
+  it("a test run sees the change and leaves it new, whatever the test's end, and its failed reads count for nothing", async () => {
+    const h = harness();
+    const r = routine({ kind: "page", url: "https://example.com/" });
+    const test = { manual: true, dryRun: true } as const;
+    await h.probes.check(r, { manual: false });
+    h.set({ ok: false, refused: false, error: "The page answered 500." });
+    for (let n = 1; n < STUCK_AFTER; n++) await h.probes.check(r, { manual: false });
+    for (let n = 0; n < 4; n++) await h.probes.check(r, test);
+    expect(h.failed).toEqual([]);
+    h.set(page("<p>hello world</p>"));
+    const tried = await h.probes.check(r, test);
+    expect(tried.run?.prompt).toContain("hello world");
+    h.probes.settled({ checkKey: tried.run!.key, status: "completed", dryRun: true } as RoutineRun);
+    const real = await h.probes.check(r, { manual: false });
+    expect(real.run?.prompt).toContain("hello world");
+    expect((await h.probes.check(r, test)).run?.prompt).toContain("hello world");
+    h.probes.settled({ checkKey: real.run!.key, status: "completed" } as RoutineRun);
+    expect(await h.probes.check(r, { manual: false })).toEqual({});
   });
 
   it("does nothing while the routine may not start a run", async () => {

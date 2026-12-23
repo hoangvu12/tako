@@ -155,6 +155,8 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   /** The headers and events a pending run was handed, while this process holds them: the state keeps only their ids. */
   const handed = new Map<string, { mail: EmailHeader[]; prep: Array<{ key: string; event: CalendarEvent }> }>();
 
+  const unsavedTestRuns = new Map<string, Pending>();
+
   const save = (): void => {
     try {
       writeFileAtomic(file, `${JSON.stringify(state)}\n`, { mode: 0o600 });
@@ -171,9 +173,12 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     return null;
   };
 
+  const pendingOf = (key: string): Pending | undefined => ownerOf(key)?.[1] ?? unsavedTestRuns.get(key);
+
   function release(key: string): void {
     const owner = ownerOf(key);
     handed.delete(key);
+    unsavedTestRuns.delete(key);
     if (!owner) return;
     const entry = of(owner[0]);
     for (const meeting of owner[1].prep) if (entry.meetings?.[meeting]) delete entry.meetings[meeting]!.prepStartedAt;
@@ -217,7 +222,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   };
 
   async function check(routine: Routine, context: RoutineCheckContext): Promise<RoutineCheckResult> {
-    const entry = of(routine.id);
+    const entry: RoutineState = context.dryRun ? { ...structuredClone(of(routine.id)), pending: {} } : of(routine.id);
     const at = now();
     const brief = routine.deliver === "brief";
     const proactive = brief ? nextProactiveAt(at, deps.timeZone(), deps.quietHours?.() ?? null) : undefined;
@@ -341,7 +346,8 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     const work = brief ? items.mail.length + items.prep.length : items.mail.length + items.prep.length + items.runs.length;
     if (work > 0) {
       const key = `chk-${randomUUID()}`;
-      entry.pending = { ...entry.pending, [key]: { at, ...pending } };
+      if (context.dryRun) unsavedTestRuns.set(key, { at, ...pending });
+      else entry.pending = { ...entry.pending, [key]: { at, ...pending } };
       handed.set(key, { mail: items.mail, prep: items.prep.map(({ key: meeting, event }) => ({ key: meeting, event })) });
       run = {
         key,
@@ -355,28 +361,30 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       wakeAt = proactive;
       entry.proactiveWake = true;
     } else delete entry.proactiveWake;
-    save();
-    if (brief) await deps.report(report);
+    if (!context.dryRun) {
+      save();
+      if (brief) await deps.report(report);
+    }
     const sentence = troubleSentence(trouble);
     return { ...(run ? { run } : {}), ...(sentence ? { trouble: sentence } : {}), ...(wakeAt !== undefined ? { wakeAt } : {}) };
   }
 
   function settled(run: RoutineRun): void {
     const key = run.checkKey;
-    if (!key || !ownerOf(key)) return;
-    if (run.status !== "completed") release(key);
+    if (!key) return;
+    if (unsavedTestRuns.has(key) || run.status !== "completed") release(key);
     else if (run.deliver !== "brief") commit(key);
   }
 
   return {
     check, release, settled, commit,
     mayDraft(key, threadId, to) {
-      const pending = ownerOf(key)?.[1];
+      const pending = pendingOf(key);
       const target = pending?.replies.find((reply) => reply.threadId === threadId);
       return Boolean(target && !pending!.drafted?.includes(threadId) && (to === undefined || to.trim().toLowerCase() === target.to));
     },
     drafted(key, threadId) {
-      const pending = ownerOf(key)?.[1];
+      const pending = pendingOf(key);
       if (!pending) return;
       pending.drafted = [...new Set([...(pending.drafted ?? []), threadId])];
       save();

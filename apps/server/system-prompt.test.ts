@@ -325,12 +325,11 @@ describe("shared sentences", () => {
     expect(PROFILE_PROMPT).toContain("change yourself with propose_profile and your engine with propose_model");
     expect(PROFILE_PROMPT).toContain("tako_action when no other tool does it");
     expect(PROFILE_PROMPT).toContain("A result that waits for their OK isn't done: say it waits for them and end the turn.");
-    expect(LEARN_PROMPT).toContain("fix a learned skill that misled you before you finish");
     expect(TRIGGER_PROMPT).toContain("gets set up in this turn, without asking first");
     expect(TRIGGER_PROMPT).toContain("checks more often than every 5 minutes is background_job");
     expect(TRIGGER_PROMPT).toContain("read trigger_info, then trigger action=create, or action=update on the one it shows");
     expect(TRIGGER_PROMPT).toContain("Coming back to this chat later is wait_until kind=time with follow_up");
-    expect(TRIGGER_PROMPT).toContain("Read the automations skill (read_skill name automations) before setting up a series of runs, a nag, a watch or a calendar rule");
+    expect(TRIGGER_PROMPT).toContain("Your own idea for one is only offered: action=create with suggest.");
     expect(CREDENTIAL_PROMPT).toContain("ask for a key, token or password with request_credential, not in chat");
   });
 });
@@ -564,8 +563,9 @@ describe("changing dusk", () => {
     expect(PROFILE_PROMPT).toContain("Never click through the app. Asked how, give the steps read_skill dusk-app or a tako_action search shows without running it (else say you can't confirm where it is), then offer to do it if a tool can.");
   });
 
-  it("lets the bot delete only what was asked, plus the tidying the automations section names", () => {
-    expect(PROFILE_PROMPT).toContain("Delete only what they asked to, plus the automation tidying above.");
-    expect(TRIGGER_PROMPT).toContain("delete what is finished, superseded or a duplicate, fix or delete one that keeps failing");
+  it("lets the bot delete only what was asked, and pause an automation only when its watch is over or its sign-in keeps failing", () => {
+    expect(PROFILE_PROMPT).toContain("Delete only what they asked to.");
+    expect(TRIGGER_PROMPT).toContain("Pause a watch whose goal is met or deadline has passed, or an automation that keeps failing on the same sign-in, and say so in one line with the reason.");
+    expect(TRIGGER_PROMPT).toContain("say what you see and ask; never delete one unasked");
   });
 });
