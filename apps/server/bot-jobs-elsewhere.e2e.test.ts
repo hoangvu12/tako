@@ -162,6 +162,7 @@ it.concurrent("takes the asking bot's words, or the person's on the other device
   expect(Object.fromEntries(cards.map((row) => [row.card!.subtitle, row.id]))).toEqual({ "How long?": lines.find((line) => line.title === "Poster")!.at!.messageId, "Which paper?": lines.find((line) => line.title === "Card")!.at!.messageId });
   const { requestId } = cards.find((row) => row.card!.subtitle === "Which paper?")!.card!;
   expect((await bots.api(there, "POST", `threads/${half!.threadId}/respond`, { requestId, behavior: "answer", message: "Thick paper" })).status).toBe(200);
+  await soon(async () => [bots.answers(desk), (await bots.tasks(desk)).some((task) => task.busy)]).toEqual([["Card: thick paper."], false]);
   bots.script(desk, { key: "query-tell", match: ["QUERY-TELL"], steps: [{ arguments: { job: await jobId(desk, "Poster"), message: "QUERY-TWO: two metres" } }], reply: "Told them." });
   await bots.say(desk, "QUERY-TELL");
 
@@ -198,6 +199,20 @@ it.concurrent("stops a job on the other device with its subagent, and doesn't st
   await soon(async () => (await bots.tasks(press)).find((task) => task.title === "Globe parts")?.busy ?? false).toEqual(false);
   await bots.settled(desk);
   expect(bots.ran("halt-read")).toBe(0);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("ends a job the person stops in the working bot's own chat on the other device, and doesn't start the bot that asked", async () => {
+  const [desk, press] = await pair("Quit");
+  bots.script(desk, { key: "quit-go", match: ["QUIT-GO"], steps: [ask(press, "Sail", "QUIT-SAIL: sew it")], reply: "Asked." });
+  bots.script(press, { key: "quit-sail", match: ["QUIT-SAIL"], readyFile: bots.gate("sail-runs"), gateFile: bots.gate("no-sail"), reply: "Never said." });
+  await bots.say(desk, "QUIT-GO");
+  await bots.reached("sail-runs");
+  const [half] = await bots.half(press, desk);
+  expect((await bots.api(there, "POST", `bots/${press.id}/interrupt`, { threadId: half!.threadId })).status).toBe(200);
+
+  await soon(async () => (await bots.jobLines(desk)).map((line) => [line.state, line.stoppedBy])).toEqual([["stopped", { kind: "person" }]]);
+  await bots.settled(desk);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

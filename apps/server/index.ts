@@ -8500,6 +8500,7 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
           }
           // Invalidate every bot-callable bearer before the first asynchronous teardown step.
           for (const task of store.tasks(bot.id)) revokeInternalCapabilitiesForThread(task.threadId);
+          for (const job of coordinator.active()) if (job.job && job.botId === bot.id) botJobs.stop(job.requester.botId!, job.id, { kind: "person" });
           await interruptAllDirectThreads(bot.id);
           for (const task of store.tasks(bot.id)) {
             purgeTurnAttachmentsForThread(task.threadId);

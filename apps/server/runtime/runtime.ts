@@ -531,6 +531,7 @@ export class Runtime {
     if (terminal(status)) {
       if (output !== undefined) n.output = output;
       if (stoppedBy) n.stoppedBy = stoppedBy;
+      if (stoppedBy?.kind === "person") n.reply = "none";
       if (statusOnly) n.statusOnly = true;
       this.withBatch(() => this.settle(n, status, outcome ?? "done", outcomeDetail));
       return;

@@ -263,6 +263,7 @@ it.concurrent("keeps a chat between two bots while a job in it waits, and ends t
 
   expect((await bots.api(server, "DELETE", `bots/${press.id}`)).status).toBe(200);
   await soon(() => states(desk)).toEqual({ Poster: "stopped" });
+  await bots.settled(desk);
   expect(bots.unplanned(desk)).toEqual([]);
 }, 120_000);
 

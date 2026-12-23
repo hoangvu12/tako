@@ -227,6 +227,7 @@ describe("a bot orchestrates its workers", () => {
       await expect.poll(() => replies(server(), bot.id, worker), { timeout: 60_000 }).toContain("Ready.");
       expect(turnsOf(server(), `${tag}-first`).at(-1)?.system).toContain(OPENED_THREAD_PROMPT.trim());
       expect(turnsOf(desktopD, `OPEN ${tag}`).at(-1)?.system).not.toContain(OPENED_THREAD_PROMPT.trim());
+      await expect.poll(async () => (await lines(desktopD, bot.id, bot.threadId)).some((line) => line.text?.startsWith(`#Helper ${tag}`)), { timeout: 60_000 }).toBe(true);
       await quiet();
 
       const [sent] = await say(`IDLE ${tag}`, [message(worker, `Count to three ${tag}.`)]);

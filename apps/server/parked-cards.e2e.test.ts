@@ -77,6 +77,8 @@ it("a job parked on a card follows the newer card a second job put in its place,
   const parked = () => f.nodes().find((node) => node.assignee.botId === f.bot.id && node.parentId);
   expect(parked()).toMatchObject({ status: "needs_input", cards: [first.id] });
 
+  await f.said(f.chief.threadId, "BACK: noted.");
+  await expect.poll(async () => (await f.owner(f.chief.id)).busy, { timeout: 20_000 }).toBe(false);
   await f.say(f.chief.threadId, "READ-THE-OTHER one please", f.chief.id);
   await f.said(work, "ASKED AGAIN: waiting for the password.");
   await expect.poll(() => f.cards(work).then((rows) => rows.length), { timeout: 20_000 }).toBe(2);
