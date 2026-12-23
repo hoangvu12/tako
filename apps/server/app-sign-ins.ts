@@ -11,13 +11,12 @@ export function createAppSignIns(now: () => number = Date.now, holdMs = APP_SIGN
   return {
     /** a sign-in page went out for this app */
     started(slug: string) {
-      const id = appSlug(slug);
-      if (id) open.set(id, now() + holdMs);
+      open.set(slug.toLowerCase(), now() + holdMs);
     },
     /** apps that are connected now: their sign-in is over. True when one of them was still open. */
     settled(connected: Iterable<string>): boolean {
       let landed = false;
-      for (const slug of connected) { const id = appSlug(slug); if (id && open.delete(id)) landed = true; }
+      for (const slug of connected) if (open.delete(slug.toLowerCase())) landed = true;
       return landed;
     },
     active(): boolean {

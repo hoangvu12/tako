@@ -210,6 +210,13 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/connectors$/ },
   { method: "POST", path: /^\/api\/connectors\/[\w-]+\/authorize$/ },
   { method: "DELETE", path: /^\/api\/connectors\/[\w-]+\/accounts\/[\w-]+$/ },
+  { method: "GET", path: /^\/api\/connectors\/apps$/ },
+  { method: "GET", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/actions$/ },
+  { method: "GET", path: /^\/api\/connectors\/accounts$/ },
+  { method: "DELETE", path: /^\/api\/connectors\/accounts\/[a-f0-9]{16}$/ },
+  { method: "POST", path: /^\/api\/connectors\/apps\/[\w@%][\w.%@-]*\/sign-in$/ },
+  { method: "GET", path: /^\/api\/connectors\/sign-ins\/[a-f0-9]{32}$/ },
+  { method: "POST", path: /^\/api\/connectors\/sign-ins\/[a-f0-9]{32}$/ },
   // Scoped to one pending card: poll, resume or dismiss it.
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/status$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/(?:authorize|resume|dismiss)$/ },
