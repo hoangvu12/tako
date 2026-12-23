@@ -700,7 +700,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "skill_manage",
     description:
-      "Submit a new or updated reusable SKILL.md for one kind of work. Update a learned skill when the person corrected how that work is done, asked you to revise it, or it misled you; never one the person wrote or imported unless they asked for that named skill. Create one rarely: when the person asks, or for a big multi-step workflow or work that keeps coming back with rules you'd get wrong without it; never for an automation, a one-off, a lookup or a preference, and prefer updating a skill that covers it; omit what any model knows. If the result is pending, a create stays inactive and an update leaves the current version unchanged." + APPLIES_OUTCOME,
+      "Save or change a reusable SKILL.md: the general steps of one kind of work. Create one yourself, without asking, when a job with several steps is clearly worth reusing, or when the person asks, and mention it in your reply; ask first only when it isn't clear that it is worth saving. A one-off, a lookup or a preference is no skill. Update the skill that covers the work rather than add another, also when it misled you; never one the person wrote or imported unless they asked for that named skill. Leave out one job's details (which account, who gets it, when), which go in the automation that uses the skill, and what any model knows. If the result is pending, a create stays inactive and an update leaves the current version unchanged." + APPLIES_OUTCOME,
     inputSchema: {
       type: "object",
       additionalProperties: false,

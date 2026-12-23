@@ -14,7 +14,7 @@ import {
 import { bm25Ranker } from "../mcp-directory.ts";
 import { nativeSkillListing, nativeSkills, readNativeSkillFile } from "../native-skills.ts";
 import { redactSecretsInText } from "../redact.ts";
-import { librarySkillDirectory, skillsLibraryRoot, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, skillPages, skillsLibraryEnabled, type BundledSkill } from "../skill-library.ts";
+import { librarySkillDirectory, skillsLibraryRoot, listLibrarySkills, readLibrarySkillFile, skillPages, skillsLibraryEnabled, type BundledSkill } from "../skill-library.ts";
 import {
   conversationAssignedSkills,
   prepareShareNote,
@@ -417,24 +417,12 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
       }
     },
 
-    reviewSkills<T extends { name: string }>(botId: string, own: T[]): Array<T | {
-      name: string; description: string; editable: boolean; enabled: boolean; sha256: string; body?: string | null;
-    }> {
-      const bot = store.bot(botId);
-      if (mode() === "off" || !bot?.assignedSkills?.length) return own;
-      const ownNames = new Set(own.map((skill) => skill.name));
-      const shared = resolveBotSkills(botId, bot.assignedSkills)
-        .filter((skill) => !ownNames.has(skill.name))
-        .map((skill) => {
-          const canEdit = editable(botId, skill.name);
-          return { name: skill.name, description: skill.description, editable: canEdit, enabled: skill.enabled, sha256: skill.sha256,
-            ...(canEdit ? { body: readLibrarySkillFile(skill.name) } : {}) };
-        });
-      return [...own, ...shared];
+    teamSkills(botId: string): SkillListing[] {
+      const assigned = store.bot(botId)?.assignedSkills;
+      if (mode() === "off" || !assigned?.length) return [];
+      const own = new Set(listSkills(botId).map((skill) => skill.name));
+      return resolveBotSkills(botId, assigned).filter((skill) => !own.has(skill.name));
     },
-
-    sharedSha: (botId: string, name: string): string | null =>
-      editable(botId, name) ? readSkillLibraryIndex()[name]?.sha256 ?? null : null,
 
     editable,
 

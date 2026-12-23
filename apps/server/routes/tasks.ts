@@ -8,7 +8,6 @@ import type { Handoffs } from "../delta-context.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
-import type { SkillReview } from "../skill-review.ts";
 import { dropDigestsCiting } from "../memory-digests.ts";
 import { isProjectEmoji, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import { parseSurface } from "../surface.ts";
@@ -32,7 +31,6 @@ export interface TaskRouteDeps {
   routines(): Pick<RoutineManager, "isActiveThread"> | null;
   coordinator: Pick<Coordinator, "active" | "cancelDirect">;
   handoffs: Pick<Handoffs, "forget">;
-  skillReview: Pick<SkillReview, "dropThread">;
   threadStarters: Pick<ThreadStarters, "set">;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasBot" | "hasThread">;
   titleRegenerations: Pick<Set<string>, "has" | "add" | "delete">;
@@ -78,7 +76,7 @@ export interface TaskRouteDeps {
 /** `deleteTasks`: the same deletion for the server's own use (a person leaving a Team Cloud, host/team-member-left.ts). */
 export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTasks(botId: string, threadIds: string[]): ReturnType<TaskRouteDeps["store"]["deleteTasks"]> } {
   const {
-    store, coordinator, handoffs, skillReview, threadStarters, phoneSecretSubmissions, titleRegenerations,
+    store, coordinator, handoffs, threadStarters, phoneSecretSubmissions, titleRegenerations,
     directTurnGenerationByThread, actorKey,
     supportsApprovalMode, threadBusy, broadcast, publicBot, wireBot, wireTask, pageSize, messagePage, checkedModelSelection,
     checkedTaskModelSwitch, threadTitleGate, generateThreadTitle, settleDirectFollowup, clearTurnDigestState,
@@ -106,7 +104,6 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     for (const threadId of result?.deleted ?? []) {
       clearTurnDigestState(threadId);
       dropDigestsCiting(threadId);
-      skillReview.dropThread(threadId);
       revokeInternalCapabilitiesForThread(threadId);
       handoffs.forget(threadId);
       settleDirectFollowup(directTurnGenerationByThread.get(threadId));

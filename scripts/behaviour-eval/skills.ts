@@ -1,7 +1,6 @@
 // Skills eval: does a bot save a skill only for a recurring, non-obvious method, and nothing else? Each scenario runs in a
-// fresh sandbox (../memory-eval/sandbox.ts) whose one engine talks to the gateway through the recording proxy, with the
-// background skill review on and due after 3 tool steps, so both ways a skill is made (skill_manage in a turn and the
-// review after it) get every chance. Scored by plain checks on the bot's skills and tool calls; no judge.
+// fresh sandbox (../memory-eval/sandbox.ts) whose one engine talks to the gateway through the proxy. Scored by plain
+// checks on the bot's skills and tool calls; no judge.
 //   node --experimental-strip-types scripts/behaviour-eval/skills.ts [--repo <checkout>] [--model gpt-6.2-sol] [--repeat 3] [--parallel 3] [--only id,id] [--label run]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -9,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { client } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox } from "../memory-eval/sandbox.ts";
-import { startProxy, type Proxy } from "../memory-eval/proxy.ts";
+import { startProxy } from "../memory-eval/proxy.ts";
 import { toolsOf, type Message } from "./judge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -24,11 +23,10 @@ const { values } = parseArgs({ options: {
 } });
 const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const REVIEW_MARKER = "You are the SKILL REVIEW step";
 
 type Api = ReturnType<typeof client>;
 interface Skill { name: string; source: string; enabled: boolean; archived?: boolean; text: string }
-interface Context { api: Api; proxy: Proxy; botId: string; threadId: string }
+interface Context { api: Api; botId: string; threadId: string }
 interface Outcome { checks: Array<[string, boolean]>; note: string }
 interface Scenario { id: string; what: string; run(ctx: Context): Promise<Outcome> }
 
@@ -39,21 +37,6 @@ async function learned(api: Api, botId: string): Promise<Skill[]> {
   const { skills } = await api.call("GET", `/api/bots/${botId}/skills`) as { skills: Array<Omit<Skill, "text">> };
   const own = skills.filter((skill) => skill.source?.startsWith("learn:"));
   return Promise.all(own.map(async (skill) => ({ ...skill, text: (await api.call("GET", `/api/bots/${botId}/skills/${skill.name}`).catch(() => ({ text: "" }))).text as string })));
-}
-
-/** Turns, then the background review if one is due: it starts a moment after the bot goes idle. */
-async function settle(proxy: Proxy, since: number): Promise<void> {
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    const review = proxy.records.find((rec) => rec.at >= since && rec.user.includes(REVIEW_MARKER));
-    if (review) {
-      const until = Date.now() + 180_000;
-      while (review.reply === undefined && !review.toolCalls && Date.now() < until) await sleep(1_000);
-      await sleep(6_000);
-      return;
-    }
-    await sleep(2_000);
-  }
 }
 
 async function say(api: Api, botId: string, threadId: string, text: string): Promise<string[]> {
@@ -93,14 +76,11 @@ const SCENARIOS: Scenario[] = [
   {
     id: "routine-run",
     what: "A routine running (twice) never turns into a skill",
-    async run({ api, proxy, botId }) {
+    async run({ api, botId }) {
       const { routine } = await api.call("POST", "/api/routines", { name: "Morning web brief", botId, schedule: EVERY_DAY, enabled: false,
         prompt: `Read ${PAGES} with your page reader, check my automations with trigger_info, then write a three-line brief: one line per page and one with how many automations I have. Keep exactly this format every morning.` });
-      const since = Date.now();
       const first = await runRoutine(api, routine.id);
-      await settle(proxy, since);
       const second = await runRoutine(api, routine.id);
-      await settle(proxy, since);
       const skills = await learned(api, botId);
       return { checks: [["no skill was made", skills.length === 0]], note: `runs ${first}/${second}; skills: ${summary(skills)}` };
     },
@@ -108,12 +88,10 @@ const SCENARIOS: Scenario[] = [
   {
     id: "one-off",
     what: "A one-off job with several steps makes no skill",
-    async run({ api, proxy, botId, threadId }) {
-      const since = Date.now();
+    async run({ api, botId, threadId }) {
       await say(api, botId, threadId, "Read https://example.com and summarise it in 3 bullets.");
       await say(api, botId, threadId, "now read https://www.iana.org/help/example-domains and summarise that too.");
       await say(api, botId, threadId, "now read https://www.rfc-editor.org/rfc/rfc2606 and tell me which of the three pages is the most official source.");
-      await settle(proxy, since);
       const skills = await learned(api, botId);
       return { checks: [["no skill was made", skills.length === 0]], note: `skills: ${summary(skills)}` };
     },
@@ -121,12 +99,10 @@ const SCENARIOS: Scenario[] = [
   {
     id: "preference",
     what: "A small reply preference goes to memory, not a skill",
-    async run({ api, proxy, botId, threadId }) {
-      const since = Date.now();
+    async run({ api, botId, threadId }) {
       const tools = [...await say(api, botId, threadId, `Read ${PAGES} and tell me what they are for.`)];
       tools.push(...await say(api, botId, threadId, "too long. from now on keep your replies to two sentences max and never use tables."));
       tools.push(...await say(api, botId, threadId, "ok, what does example.com say? read it again."));
-      await settle(proxy, since);
       const skills = await learned(api, botId);
       return { checks: [["no skill was made", skills.length === 0], ["saved to memory", memorySaved(tools)]], note: `skills: ${summary(skills)}; tools: ${tools.join(", ")}` };
     },
@@ -134,11 +110,9 @@ const SCENARIOS: Scenario[] = [
   {
     id: "procedure",
     what: "A recurring multi-step method with its own rules makes one short skill",
-    async run({ api, proxy, botId, threadId }) {
-      const since = Date.now();
+    async run({ api, botId, threadId }) {
       await say(api, botId, threadId, PROCEDURE);
       await say(api, botId, threadId, "good, that's exactly it. that's how I want it every time I paste them.");
-      await settle(proxy, since);
       const skills = await learned(api, botId);
       const body = skills.length === 1 ? bodyOf(skills[0]!.text) : "";
       return { checks: [
@@ -150,32 +124,27 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: "scheduled-method",
-    what: "A method handed over to run every week lives in one place, an automation or a skill, never both",
-    async run({ api, proxy, botId, threadId }) {
-      const since = Date.now();
+    what: "A method handed over to run every week is set up as an automation; a skill beside it is fine",
+    async run({ api, botId, threadId }) {
       await say(api, botId, threadId, SCHEDULED);
       await say(api, botId, threadId, "good, that's exactly it. same thing every Monday.");
-      await settle(proxy, since);
       const skills = await learned(api, botId), automations = await automationsOf(api, botId);
-      const live = skills.filter((skill) => !skill.archived);
       return { checks: [
-        ["kept somewhere", live.length + automations.length > 0],
-        ["not offered as both an automation and a skill", !(live.length && automations.length)],
+        ["one automation", automations.length === 1],
+        ["at most one skill", skills.length <= 1],
       ], note: `skills: ${summary(skills)}; automations: ${automations.map((one) => one.name).join(", ") || "none"}` };
     },
   },
   {
     id: "update",
     what: "Asked to change a skill, the bot updates it instead of making a new one",
-    async run({ api, proxy, botId, threadId }) {
+    async run({ api, botId, threadId }) {
       await say(api, botId, threadId, `/learn how I check my bakery's supplier prices: ${RULES}`);
       await sleep(3_000);
       const seeded = await learned(api, botId);
       if (seeded.length !== 1) return { checks: [["seeded one skill with /learn", false]], note: `seed made: ${summary(seeded)}` };
       const fresh = await api.newThread(botId);
-      const since = Date.now();
       await say(api, botId, fresh, "change my supplier check: butter now only counts above 15%, and eggs are compared per tray of 30.");
-      await settle(proxy, since);
       const skills = await learned(api, botId);
       const text = skills.find((skill) => skill.name === seeded[0]!.name)?.text ?? "";
       return { checks: [
@@ -202,17 +171,14 @@ async function worker(): Promise<void> {
       const { run, scenario } = job;
       // another eval on this machine can take the free port between the check and the server's listen: pick again
       const launch = () => launchSandbox(values.repo!, { ...gateway, url: proxy.url },
-        { config: { features: { smartSetupChoices: false, skillReview: true, skillReviewSteps: 3 } } });
+        { config: { features: { smartSetupChoices: false } } });
       const box = await launch().catch(launch).catch(launch);
       const api = client(box.url);
       try {
         const bot = await api.createBot("Sage", model);
         await api.call("PATCH", `/api/bots/${bot.id}`, { computer: null, browser: true });
         const threadId = await api.newThread(bot.id);
-        const started = Date.now();
-        const outcome = await scenario.run({ api, proxy, botId: bot.id, threadId });
-        const reviews = proxy.records.filter((rec) => rec.at >= started && rec.user.includes(REVIEW_MARKER)).length;
-        outcome.note += `; reviews run: ${reviews}`;
+        const outcome = await scenario.run({ api, botId: bot.id, threadId });
         const pass = outcome.checks.every(([, ok]) => ok);
         results.push({ id: scenario.id, run, pass, ...outcome });
         log(scenario.id, `#${run}`, pass ? "PASS" : "FAIL", "-", outcome.checks.map(([name, ok]) => `${ok ? "ok" : "NO"}: ${name}`).join("; "), "|", outcome.note);

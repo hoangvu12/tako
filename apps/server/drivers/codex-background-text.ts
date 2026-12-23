@@ -1,4 +1,4 @@
-// One tool-free `codex exec` call for background steps (memory upkeep, skill review): a fresh process,
+// One tool-free `codex exec` call for background steps (memory upkeep): a fresh process,
 // no session saved, never a chat's thread. Isolation is all argv: `--ignore-user-config` (no MCP
 // servers, plugins, notify or profiles; still signed in from CODEX_HOME), tools off, a read-only
 // sandbox, an empty temp folder, `--ephemeral`, the prompt on stdin. Any item besides text or

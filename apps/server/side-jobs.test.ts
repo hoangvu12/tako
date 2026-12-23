@@ -23,7 +23,6 @@ function textEngine(instanceId: string, driverKind: string, reply: (prompt: stri
     driverKind,
     enabled: true,
     models,
-    adapter: { capabilities: { agentsMcp: true } },
     generateText: async (prompt, options) => {
       calls.push({ prompt, options });
       const text = await reply(prompt);
@@ -35,8 +34,8 @@ function textEngine(instanceId: string, driverKind: string, reply: (prompt: stri
 }
 
 /** Pi or Muse Code: turns only, no one-off text call of any kind. */
-const turnsOnly = (instanceId: string, driverKind: string, agentsMcp = true): SideJobInstance =>
-  ({ instanceId, driverKind, enabled: true, models: NO_MODELS, adapter: { capabilities: { agentsMcp } } });
+const turnsOnly = (instanceId: string, driverKind: string): SideJobInstance =>
+  ({ instanceId, driverKind, enabled: true, models: NO_MODELS });
 
 /** Codex or an ACP engine: its only one-off call is the background one,
  * a whole agent process per call. */
@@ -47,7 +46,6 @@ function backgroundEngine(instanceId: string, driverKind: string) {
     driverKind,
     enabled: true,
     models: NO_MODELS,
-    adapter: { capabilities: { agentsMcp: true } },
     generateMemoryText: async (prompt, options) => {
       calls.push({ prompt, options });
       options?.onUsage?.({ model: `${instanceId}-own`, input: 40, output: 10 });
@@ -200,12 +198,12 @@ describe("the setup card's answers", () => {
 describe("who writes a small job", () => {
   it("is the bot's own engine whenever it can: the helper is never called", async () => {
     const { jobs, state, claude, openrouter } = setup({ helper: { instanceId: "openrouter" } });
-    for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) {
+    for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
       const text = jobs.text(job, "claude");
       expect(text?.via, job).toBe("engine");
       expect(await text!.generateText(`${job} prompt`)).toBe("claude wrote this");
     }
-    expect(claude.calls.map((call) => call.prompt)).toEqual(["compaction prompt", "memory prompt", "skill-review prompt", "setup-suggestions prompt"]);
+    expect(claude.calls.map((call) => call.prompt)).toEqual(["compaction prompt", "memory prompt", "setup-suggestions prompt"]);
     expect(openrouter.calls).toEqual([]);
     expect(state.booked.every((entry) => entry.row.instanceId === "claude")).toBe(true);
   });
@@ -213,18 +211,18 @@ describe("who writes a small job", () => {
   it("is the helper for an engine with no text call, Pi and Muse Code alike", async () => {
     const { jobs, claude } = setup();
     for (const botId of ["pi", "muse"]) {
-      for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) {
+      for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
         const text = jobs.text(job, botId);
         expect(text?.via, `${botId} ${job}`).toBe("helper");
         expect(await text!.generateText(`${botId} ${job}`)).toBe("claude wrote this");
       }
     }
-    expect(claude.calls).toHaveLength(8);
+    expect(claude.calls).toHaveLength(6);
   });
 
   it("is nobody when no helper is set: the job keeps the fallback it has today", () => {
     const { jobs, state } = setup({ helper: null });
-    for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) {
+    for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
       expect(jobs.text(job, "pi"), job).toBeNull();
       expect(jobs.text(job, "muse"), job).toBeNull();
     }
@@ -243,12 +241,11 @@ describe("who writes a small job", () => {
     expect(all.jobs.text("representative", "claude")?.via, "an engine's one-off text call has no tools").toBe("engine");
   });
 
-  it.each(["grok", "codex"] as const)("gives %s the helper for the compaction summary only: its own background call keeps memory upkeep and the skill review", async (botId) => {
+  it.each(["grok", "codex"] as const)("gives %s the helper for the compaction summary only: its own background call keeps memory upkeep", async (botId) => {
     const all = setup();
     const { jobs, claude } = all;
     const own = botId === "grok" ? all.acp : all.codex;
     expect(jobs.text("memory", botId)?.via).toBe("engine");
-    expect(jobs.text("skill-review", botId)?.via).toBe("engine");
     expect(await jobs.text("memory", botId)!.generateText("memory prompt")).toBe(`${botId}'s own engine wrote this`);
     expect(own.calls.map((call) => call.prompt)).toEqual(["memory prompt"]);
     expect(claude.calls).toEqual([]);
@@ -347,17 +344,17 @@ describe("what a helper call is booked as", () => {
     const { jobs, state } = setup();
     await jobs.text("memory", "pi")!.generateText("p");
     await jobs.text("compaction", "codex")!.generateText("p");
-    await jobs.text("skill-review", "muse")!.generateText("p");
+    await jobs.text("setup-suggestions", "muse")!.generateText("p");
     expect(state.booked.map((entry) => entry.row)).toEqual([
       expect.objectContaining({ botId: "pi", botName: "Bot pi", instanceId: "claude", driverKind: "claudeAgent", model: "claude-small", input: 120, output: 30, costUsd: 0.002, trigger: { kind: "helper", botId: "pi", job: "memory" } }),
       expect.objectContaining({ botId: "codex", instanceId: "claude", trigger: { kind: "helper", botId: "codex", job: "compaction" } }),
-      expect.objectContaining({ botId: "muse", instanceId: "claude", trigger: { kind: "helper", botId: "muse", job: "skill-review" } }),
+      expect.objectContaining({ botId: "muse", instanceId: "claude", trigger: { kind: "helper", botId: "muse", job: "setup-suggestions" } }),
     ]);
     // one row per call, never two calls under one key
     expect(state.booked.map((entry) => entry.row.threadId)).toEqual([
       expect.stringMatching(/^memory-[0-9a-f-]{36}$/),
       expect.stringMatching(/^compaction-[0-9a-f-]{36}$/),
-      expect.stringMatching(/^skill-review-[0-9a-f-]{36}$/),
+      expect.stringMatching(/^setup-suggestions-[0-9a-f-]{36}$/),
     ]);
     expect(new Set(state.booked.map((entry) => entry.row.threadId)).size).toBe(3);
     expect(state.booked.every((entry) => entry.tokensReported)).toBe(true);
@@ -373,27 +370,13 @@ describe("what a helper call is booked as", () => {
     expect(state.booked[0]).toMatchObject({ row: { input: 0, output: 0, costUsd: null }, tokensReported: false });
   });
 
-  it("runs the skill review on the model the bot chats with, not a quick one", async () => {
-    const { jobs, state, openrouter } = setup({ modelAllowed: (selection) => selection.model !== "banned" });
-    const models = { default: "big-1", options: [{ id: "big-1", label: "Big" }, { id: "mini-1", label: "Mini" }] };
-    state.instances.set("openrouter", { ...state.instances.get("openrouter")!, models });
-    state.bots.set("openrouter", { ...bot("openrouter", "openrouter"), modelSelection: { instanceId: "openrouter", model: "big-1" } });
-    await jobs.text("skill-review", "openrouter")!.generateText("p");
-    expect(openrouter.calls.at(-1)?.options?.model).toBe("big-1");
-    state.bots.set("openrouter", { ...bot("openrouter", "openrouter"), modelSelection: { instanceId: "openrouter", model: "banned" } });
-    await jobs.text("skill-review", "openrouter")!.generateText("p");
-    expect(openrouter.calls.at(-1)?.options?.model).toBeUndefined();
-  });
-
   it("books the bot's own background calls, its summary included, as its upkeep with the job named", async () => {
     const { jobs, state } = setup();
     await jobs.text("memory", "claude")!.generateText("p");
-    await jobs.text("skill-review", "claude")!.generateText("p");
     await jobs.text("compaction", "claude")!.generateText("p");
     await jobs.text("memory", "codex")!.generateText("p");
     expect(state.booked.map((entry) => entry.row)).toEqual([
       expect.objectContaining({ botId: "claude", instanceId: "claude", driverKind: "claudeAgent", threadId: expect.stringMatching(/^memory-/), trigger: { kind: "upkeep", botId: "claude", job: "memory" } }),
-      expect.objectContaining({ botId: "claude", instanceId: "claude", threadId: expect.stringMatching(/^skill-review-/), trigger: { kind: "upkeep", botId: "claude", job: "skill-review" } }),
       expect.objectContaining({ botId: "claude", instanceId: "claude", threadId: expect.stringMatching(/^compaction-/), trigger: { kind: "upkeep", botId: "claude", job: "compaction" } }),
       expect.objectContaining({ botId: "codex", instanceId: "codex", driverKind: "codex", model: "codex-own", threadId: expect.stringMatching(/^memory-/), trigger: { kind: "upkeep", botId: "codex", job: "memory" } }),
     ]);
@@ -404,7 +387,7 @@ describe("when the helper is not used", () => {
   it("never takes over from a bot whose own engine is missing", () => {
     const { jobs, state } = setup();
     state.instances.delete("pi");
-    for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) {
+    for (const job of ["compaction", "memory", "setup-suggestions"] as const) {
       expect(jobs.text(job, "pi"), job).toBeNull();
       expect(jobs.text(job, "no-such-bot"), job).toBeNull();
     }
@@ -459,7 +442,7 @@ describe("when the helper is not used", () => {
     };
     for (const [what, { jobs, logs, claude }] of Object.entries(lookups)) {
       for (let i = 0; i < 3; i += 1) {
-        for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${what} ${job}`).toBeNull();
+        for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${what} ${job}`).toBeNull();
       }
       expect(logs, what).toHaveLength(1);
       expect(logs[0], what).toContain("could not be looked up");
@@ -490,7 +473,7 @@ describe("when the helper is not used", () => {
     const { jobs, state, claude } = setup();
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: false });
     state.bots.set("codex", { ...bot("codex", "codex"), helperModel: false });
-    for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), job).toBeNull();
+    for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), job).toBeNull();
     expect(jobs.text("compaction", "codex")?.via).toBe("engine");
     expect(jobs.text("setup-suggestions", "codex")).toBeNull();
     // nothing was asked of the helper, and nothing is said about it either
@@ -499,7 +482,7 @@ describe("when the helper is not used", () => {
     expect(state.logs).toEqual([]);
 
     // a bot without the switch still gets the helper, beside it
-    for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) expect(jobs.text(job, "muse")?.via, job).toBe("helper");
+    for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "muse")?.via, job).toBe("helper");
     // and switching it back on is all it takes
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: true });
     expect(jobs.text("memory", "pi")?.via).toBe("helper");
@@ -509,7 +492,7 @@ describe("when the helper is not used", () => {
     const { jobs, state, claude } = setup();
     for (const odd of ["false", "true", 0, 1, null, {}, []]) {
       state.bots.set("pi", { ...bot("pi", "pi"), helperModel: odd as unknown as boolean });
-      for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${JSON.stringify(odd)} ${job}`).toBeNull();
+      for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${JSON.stringify(odd)} ${job}`).toBeNull();
     }
     expect(claude.calls).toEqual([]);
     expect(state.logs).toEqual([]);
@@ -524,23 +507,12 @@ describe("when the helper is not used", () => {
     const { jobs, state, claude, codex, openrouter } = setup({ helper: { instanceId: "openrouter" } });
     state.bots.set("claude", { ...bot("claude", "claude"), helperModel: false });
     state.bots.set("codex", { ...bot("codex", "codex"), helperModel: false });
-    for (const job of ["compaction", "memory", "skill-review", "setup-suggestions"] as const) expect(jobs.text(job, "claude")?.via, job).toBe("engine");
+    for (const job of ["compaction", "memory", "setup-suggestions"] as const) expect(jobs.text(job, "claude")?.via, job).toBe("engine");
     await jobs.text("memory", "claude")!.generateText("p");
     await jobs.text("memory", "codex")!.generateText("p");
     expect(claude.calls).toHaveLength(1);
     expect(codex.calls).toHaveLength(1);
     expect(openrouter.calls).toEqual([]);
-  });
-
-  it("does not open the skill review to an engine that cannot mount the bot's skill tools", () => {
-    const { jobs, state } = setup();
-    state.instances.set("pi", turnsOnly("pi", "piAgent", false));
-    expect(jobs.text("skill-review", "pi")).toBeNull();
-    // the other jobs do not depend on those tools
-    expect(jobs.text("memory", "pi")?.via).toBe("helper");
-    // and an engine with its own text call is held to the same gate, as before
-    state.instances.set("claude", { ...state.instances.get("claude")!, adapter: { capabilities: { agentsMcp: false } } });
-    expect(jobs.text("skill-review", "claude")).toBeNull();
   });
 });
 

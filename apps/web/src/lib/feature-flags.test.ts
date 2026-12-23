@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { ADVANCED_FEATURE_KEYS, advancedModePatch } from "../../../../packages/shared/advanced-features";
-import { advancedFeature, advancedModeEnabled, composerStopEnabled, builtInBrowserEnabled, llmThreadTitlesEnabled, parseSkillReviewSteps, phoneAppEnabled, phoneAppPrompted, shareLearnedSkillsMode, showToolCallsEnabled, skillAuthoringEnabled, skillReviewEnabled, skillReviewSteps, skillReviewUnavailableEngines } from "./feature-flags";
+import { advancedFeature, advancedModeEnabled, composerStopEnabled, builtInBrowserEnabled, llmThreadTitlesEnabled, phoneAppEnabled, phoneAppPrompted, shareLearnedSkillsMode, showToolCallsEnabled, skillAuthoringEnabled } from "./feature-flags";
 
 describe("experimental feature flags", () => {
   it("keeps skill authoring on by default, before and after the config arrives", () => {
@@ -13,37 +13,6 @@ describe("experimental feature flags", () => {
 
   it("switches skill authoring off only on an explicit opt-out", () => {
     expect(skillAuthoringEnabled({ features: { skillAuthoring: false } })).toBe(false);
-  });
-
-  it("names the engines in use that cannot run the skill review: no background call, or no agents tools", () => {
-    const instances = [
-      { instanceId: "codex", displayName: "Codex", capabilities: { backgroundText: true, agentsMcp: true } },
-      { instanceId: "pi", displayName: "Pi", capabilities: { backgroundText: false, agentsMcp: true } },
-      { instanceId: "chat", displayName: "Groq", capabilities: { backgroundText: true, agentsMcp: false } },
-      { instanceId: "old", displayName: "Old server engine" },
-      { instanceId: "unused", displayName: "Unused", capabilities: { backgroundText: false } },
-    ];
-    const on = (...ids: string[]) => ids.map((instanceId) => ({ modelSelection: { instanceId } }));
-    expect(skillReviewUnavailableEngines(on("codex", "codex"), instances)).toEqual([]);
-    expect(skillReviewUnavailableEngines(on("codex", "pi", "pi", "chat", "old", "missing"), instances)).toEqual(["Pi", "Groq", "Old server engine"]);
-    expect(skillReviewUnavailableEngines([], instances)).toEqual([]);
-  });
-
-  it("learns skills automatically unless switched off, and never without skill authoring", () => {
-    expect(skillReviewEnabled(null)).toBe(true);
-    expect(skillReviewEnabled({ features: {} })).toBe(true);
-    expect(skillReviewEnabled({ features: { skillReview: false } })).toBe(false);
-    expect(skillReviewEnabled({ features: { skillReview: true } })).toBe(true);
-    expect(skillReviewEnabled({ features: { skillReview: true, skillAuthoring: false } })).toBe(false);
-  });
-
-  it("reviews after ten tool steps by default, within 3 to 100", () => {
-    expect(skillReviewSteps(null)).toBe(10);
-    expect(skillReviewSteps({ features: { skillReviewSteps: 25 } })).toBe(25);
-    expect(skillReviewSteps({ features: { skillReviewSteps: 1 } })).toBe(3);
-    expect(skillReviewSteps({ features: { skillReviewSteps: 500 } })).toBe(100);
-    expect(parseSkillReviewSteps(" 12 ")).toBe(12);
-    for (const bad of ["", "2", "101", "4.5", "-5", "ten"]) expect(parseSkillReviewSteps(bad)).toBeNull();
   });
 
   it("shows and prompts the phone app in a plain build, since both phone apps are out, and hides it only when a build asks", () => {

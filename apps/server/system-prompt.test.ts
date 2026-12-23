@@ -325,7 +325,6 @@ describe("shared sentences", () => {
     expect(PROFILE_PROMPT).toContain("change yourself with propose_profile and your engine with propose_model");
     expect(PROFILE_PROMPT).toContain("tako_action when no other tool does it");
     expect(PROFILE_PROMPT).toContain("A result that waits for their OK isn't done: say it waits for them and end the turn.");
-    expect(LEARN_PROMPT).toContain("fix a learned skill that misled you before you finish");
     expect(TRIGGER_PROMPT).toContain("gets set up in this turn, without asking first");
     expect(TRIGGER_PROMPT).toContain("checks more often than every 5 minutes is background_job");
     expect(TRIGGER_PROMPT).toContain("read trigger_info, then trigger action=create, or action=update on the one it shows");

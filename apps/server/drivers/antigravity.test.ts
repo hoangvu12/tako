@@ -2194,7 +2194,7 @@ describe("Antigravity driver over shared ACP", () => {
     expect(turnPrompt).toContain("/ plan");
     expect(turnPrompt).toContain("/ custom-workflow");
 
-    // Background one-shot calls (skill review, memory upkeep) sanitize transcript prompts too.
+    // Background one-shot calls (memory upkeep) sanitize transcript prompts too.
     const answer = await instance.generateMemoryText!(
       "Transcript:\nMicro: For /learn, I wrote learning_proposal.md\nAlso /custom-workflow and ~/learn",
     );

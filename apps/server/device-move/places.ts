@@ -36,7 +36,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "routine-pauses.json": "goes along in the parcel",
   "waits.json": "goes along in the parcel",
   "limit-held-turns.json": "goes along in the parcel",
-  "skill-review.json": "goes along in the parcel",
   "skill-curator.json": "goes along in the parcel",
   "messages.db memory_facts": "goes along in the parcel",
   "messages.db standing_rules": "goes along in the parcel",
@@ -68,7 +67,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "vm-homes/<bot>": "named beforehand",
 
   "checkpoints/<bot>": "stays: only the app uses it",
-  "skill-journal/<bot>": "stays: only the app uses it",
   "memory-upkeep.json": "stays: only the app uses it",
   "thread-starters.json": "stays: only the app uses it",
   "delegations.json": "stays: only the app uses it",

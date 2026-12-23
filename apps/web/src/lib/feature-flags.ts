@@ -2,7 +2,7 @@ import { t } from "./i18n";
 import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from "../../../../packages/shared/advanced-features";
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean };
+  features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; browser?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; suggestions?: boolean };
   browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; installing?: boolean; installError?: string };
 }
 
@@ -44,38 +44,6 @@ export function browserUnavailableReason(config: FeatureFlagConfig | null | unde
 
 export function skillAuthoringEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.skillAuthoring !== false;
-}
-
-export const DEFAULT_SKILL_REVIEW_STEPS = 10;
-export const MIN_SKILL_REVIEW_STEPS = 3;
-export const MAX_SKILL_REVIEW_STEPS = 100;
-
-export function skillReviewEnabled(config: FeatureFlagConfig | null | undefined): boolean {
-  return skillAuthoringEnabled(config) && config?.features?.skillReview !== false;
-}
-
-export function skillReviewSteps(config: FeatureFlagConfig | null | undefined): number {
-  const raw = config?.features?.skillReviewSteps;
-  const value = typeof raw === "number" && Number.isFinite(raw) ? Math.round(raw) : DEFAULT_SKILL_REVIEW_STEPS;
-  return Math.min(MAX_SKILL_REVIEW_STEPS, Math.max(MIN_SKILL_REVIEW_STEPS, value));
-}
-
-export function skillReviewUnavailableEngines(
-  bots: ReadonlyArray<{ modelSelection?: { instanceId?: string } }>,
-  instances: ReadonlyArray<{ instanceId: string; displayName: string; capabilities?: { backgroundText?: boolean; agentsMcp?: boolean } }>,
-): string[] {
-  const used = new Set(bots.map((bot) => bot.modelSelection?.instanceId).filter(Boolean));
-  return [...new Set(instances
-    .filter((instance) => used.has(instance.instanceId))
-    .filter((instance) => instance.capabilities?.backgroundText !== true || instance.capabilities?.agentsMcp !== true)
-    .map((instance) => instance.displayName))];
-}
-
-export function parseSkillReviewSteps(value: string): number | null {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const steps = Number(trimmed);
-  return steps >= MIN_SKILL_REVIEW_STEPS && steps <= MAX_SKILL_REVIEW_STEPS ? steps : null;
 }
 
 export function builtInBrowserEnabled(config: FeatureFlagConfig | null | undefined): boolean {

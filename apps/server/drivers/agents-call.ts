@@ -745,7 +745,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const skills = Array.isArray(r.skills) ? r.skills : [];
     const staged = Array.isArray(r.staged) ? r.staged : [];
     if (!skills.length && !staged.length) {
-      return { text: "This bot has no imported skills and nothing staged. Use skill_manage action=\"create\" for a user-requested skill, then follow its applied or pending result." };
+      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result." };
     }
     const live = skills.length
       ? skills.map((skill) => {

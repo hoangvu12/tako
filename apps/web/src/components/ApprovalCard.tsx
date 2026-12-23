@@ -6,7 +6,7 @@ import { shareLearnedSkillsMode } from "@/lib/feature-flags";
 import { cn } from "@/lib/cn";
 import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { SkillRequestPreview } from "@/components/SkillRequestPreview";
+import { SkillFiles, SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { composioActionPhrase, outboundSummary } from "@/lib/approval-summary";
 import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
 import { cadenceWhen, niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
@@ -161,7 +161,7 @@ export function appliedLines(card: OptionCardData, instances: readonly InstanceI
   if (skill) {
     const key = skill.learnedBy === "review" ? (skill.action === "create" ? "chat.line.skillLearned" : "chat.line.skillImproved")
       : skill.action === "create" ? "chat.line.skillAdded" : "chat.line.skillUpdated";
-    return [quiet(glyph("skills"), t(key, { name: skill.name }))];
+    return [{ ...quiet(glyph("skills"), t(key, { name: skill.name })), arrow: Boolean(skill.preview) }];
   }
   const profile = card.profileRequest;
   if (profile) return [forBot(leading(quiet(glyph("settings-gear"), t("chat.event.settingsUpdated")), { kind: "settings", botId: profile.targetBotId }), profile.targetBotId !== profile.botId ? { name: profile.targetName } : undefined)];
@@ -215,7 +215,7 @@ function AppliedChangeLine({
       })
       .finally(() => setSharing(false));
   };
-  const undoable = skill?.learnedBy === "review" || card.routineRequest?.operation.action === "delete";
+  const undoable = Boolean(skill && card.autoApplied) || card.routineRequest?.operation.action === "delete";
   const canUndo = Boolean(undoable && !undone && threadId && card.requestId && (skill ? skill.action === "create" || skill.previous : card.routineRequest?.undo?.before));
   const undo = () => {
     if (!threadId || !card.requestId || undoing) return;
@@ -232,7 +232,9 @@ function AppliedChangeLine({
   const note = "shrink-0 whitespace-nowrap text-ink-tertiary";
   return (
     <div className="flex w-full flex-col items-center gap-1" data-applied-change="">
-      {lines.map((line, index) => <EventRow key={index} line={line} botId="" beside={index === last && (
+      {lines.map((line, index) => <EventRow key={index} line={line} botId="" behind={skill?.preview ? (
+        <div className="w-full max-w-[560px] rounded-[12px] bg-(--card-code-fill) px-3 pb-2 text-start"><SkillFiles request={skill} /></div>
+      ) : undefined} beside={index === last && (
         <>
           {shared && !undone && <span className={note}>· {sharedNames.length ? t("approval.applied.sharedSkill", { names: sharedNames.join(", ") }) : t("approval.applied.sharedSkillNobody")}</span>}
           {undone && !card.waitRequest && <span className={note}>· {t("approval.applied.undone")}</span>}

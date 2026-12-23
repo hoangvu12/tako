@@ -635,6 +635,7 @@ export function removeSkill(botId: string, name: string): { removed: true } | { 
   if (entry.storageRevision) removeReviewedRevision(botId, entry.storageRevision, entry.sha256, entry.referencesSha256);
   if (target && targetState === "directory") rmSync(target, { recursive: true, force: true });
   removeReviewedRevisionsNamed(botId, name);
+  skillCurator.forget(botId, name);
   return { removed: true };
 }
 

@@ -41,7 +41,7 @@ export interface SkillRequestCardData {
   previous?: { preview: string; source: string; references?: Array<{ path: string; content: string }> };
   shared?: SkillShareRecord;
   shareError?: string;
-  /** "review": the background skill review wrote this change on its own after the work, not the bot mid-turn. */
+  /** On cards in older chats: a review after the work wrote this change, not the bot mid-turn. */
   learnedBy?: "review";
 }
 

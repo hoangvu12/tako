@@ -5,7 +5,6 @@ import { shareLearnedSkillsMode, skillAuthoringEnabled, skillsLibraryEnabled } f
 import { t } from "@/lib/i18n";
 import { useSystemControl } from "@/lib/system-control";
 import { api, useStore, type ConfigStatus } from "@/state/store";
-import { SkillReviewSettings } from "./SkillReviewSettings";
 import { friendlyError } from "@/lib/plain-error";
 
 const MODES = [
@@ -102,14 +101,5 @@ export function ShareLearnedSkillsSettings() {
       </div>
       {error ? <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p> : null}
     </div>
-  );
-}
-
-export function LearnedSkillsSettings() {
-  return (
-    <>
-      <SkillReviewSettings />
-      <ShareLearnedSkillsSettings />
-    </>
   );
 }
