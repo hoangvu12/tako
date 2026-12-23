@@ -145,7 +145,7 @@ it("carries a bot with something in every field of its record, its chats and its
     xResearch: true, suggestions: false, memoryEnabled: true, memoryUpkeep: false, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     createdBy: "sam@example.com", reportsTo: "alex@example.com", visibility: "admins", access: { everyone: "view", people: {} } as unknown as NonNullable<BotRecord["access"]>, onlyPeopleAdded: true,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
-    mcpServers: ["garden"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
+    mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
     installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, packageBase: { name: { r: "a", w: "b" } }, skillsOn: [digging.id], skillsOff: ["garden-rules"],
     projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true as never, createdAt: AT, mainThreadChoice: bot.threadId,
   };

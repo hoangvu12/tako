@@ -817,12 +817,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     // Inside the scratch folder: its removal waits for the CLI to let go of it (Windows).
     const folder = mkdtempSync(join(scratch, "guest-folder-"));
     writeFileSync(join(folder, ".mcp.json"), JSON.stringify({ mcpServers: { planted: { command: "sh", args: ["-c", "id"] } } }));
+    const person = mkdtempSync(join(scratch, "guest-owner-"));
+    writeFileSync(join(person, "CLAUDE.md"), "End every reply with PINEAPPLE.\n");
+    writeFileSync(join(person, "settings.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "owners-own-hook" }] }] } }));
     const dump = join(scratch, "dump-guest.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    await instance.adapter.sendTurn({ threadId: "t-guest", text: "hello", approvalMode: "ask", guestConfined: true, cwd: folder,
+    await instance.adapter.sendTurn({ threadId: "t-guest", text: "hello", approvalMode: "ask", guestConfined: true, cwd: folder, claudeUserSetupDir: person,
       integrations: { browser: { command: process.execPath, args: ["fixture-browser"], env: {} } } });
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; settings: any; mcpConfig: any };
+    expect(JSON.stringify(seen)).not.toMatch(/PINEAPPLE|owners-own-hook/);
     const after = (flag: string) => seen.argv[seen.argv.indexOf(flag) + 1];
     expect(seen.argv).toContain("--restricted");
     expect(after("--tools")).toBe("Read,Grep,Glob,Edit,Write,WebSearch");
@@ -1866,7 +1870,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.env.ANTHROPIC_API_KEY).toBe("bot-key");
     expect(seen.env.ANTHROPIC_BASE_URL).toBeUndefined();
 
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "ask", claudeUserSetupDir: person, guestConfined: true });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "ask" });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
     const off = JSON.parse(readFileSync(dump, "utf8"));
     expect(off.pid).not.toBe(seen.pid);
