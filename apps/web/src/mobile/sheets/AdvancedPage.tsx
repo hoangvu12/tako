@@ -29,8 +29,8 @@ export function AdvancedPage({ onClose }: { onClose: () => void }) {
         {groups.map((group) => group.id === "developer" ? (
           <SettingsSection key={group.id} card>
             <SettingsRow icon={<SquareTerminal />} label={group.label} expanded={developerOpen} onClick={() => setDeveloperOpen(!developerOpen)} />
-            <div className="settings-fold -mt-[2px]" data-open={developerOpen ? "" : undefined} inert={!developerOpen}>
-              <div className="flex flex-col gap-[2px] pt-[2px]">{switches(group)}</div>
+            <div className="settings-fold -mt-[2px] bg-transparent!" data-open={developerOpen ? "" : undefined} inert={!developerOpen}>
+              <div><div className="flex flex-col gap-[2px] pt-[2px] *:bg-menu">{switches(group)}</div></div>
             </div>
           </SettingsSection>
         ) : <SettingsSection key={group.id} card title={group.label}>{switches(group)}</SettingsSection>)}

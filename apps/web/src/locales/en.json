@@ -7852,7 +7852,7 @@
   "botPanel.ui.permissionsOutboundAllow": "Allow a daily amount",
   "botPanel.ui.botSettingsIdentityName": "Name",
   "botPanel.ui.botSettingsIdentityTitle": "Role",
-  "botPanel.ui.botSettingsIdentityTitlePlaceholder": "Such as Travel planner",
+  "botPanel.ui.botSettingsIdentityTitlePlaceholder": "Such as travel planner",
   "botPanel.ui.botSettingsIdentityBlurb": "Blurb",
   "botPanel.ui.computerSimpleWhereWorks": "Where {name} works",
   "botPanel.ui.computerWhereLink": "Where {name} works: {place}",
