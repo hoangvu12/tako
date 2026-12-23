@@ -65,48 +65,47 @@ describe("addressProblem", () => {
 
 describe("buildConnection", () => {
   it("makes a key provider an OpenAI-compatible connection on its own address", () => {
-    const built = buildConnection(def("groq"), { key: "gsk_test" }, "cloud");
+    const built = buildConnection(def("groq"), { key: "gsk_test" });
     expect(built).toMatchObject({ entry: { driver: "openai-compat", access: "api", displayName: "Groq", config: { key: "gsk_test", url: "https://api.groq.com/openai/v1" } } });
     expect("instanceId" in built && built.instanceId).toMatch(/^openai-compat-/);
   });
 
   it("fills Azure's address from the resource and needs it", () => {
-    expect(buildConnection(def("azure"), { key: "k" }, "computer")).toEqual({ error: "Enter the resource name." });
-    expect(buildConnection(def("azure"), { key: "k", fields: { resource: "acme" }, models: ["gpt-4o-prod"] }, "computer"))
+    expect(buildConnection(def("azure"), { key: "k" })).toEqual({ error: "Enter the resource name." });
+    expect(buildConnection(def("azure"), { key: "k", fields: { resource: "acme" }, models: ["gpt-4o-prod"] }))
       .toMatchObject({ entry: { config: { url: "https://acme.openai.azure.com/openai/v1", managedModels: ["gpt-4o-prod"] } } });
   });
 
-  it("needs no key for a local server, and refuses one on dusk cloud", () => {
-    expect(buildConnection(def("ollama"), {}, "computer")).toMatchObject({ entry: { access: "custom", config: { url: "http://127.0.0.1:11434/v1", key: "local" } } });
-    expect(buildConnection(def("ollama"), {}, "cloud")).toHaveProperty("error");
-    expect(buildConnection(def("groq"), {}, "computer")).toEqual({ error: "Paste your Groq key." });
+  it("needs no key for a local server", () => {
+    expect(buildConnection(def("ollama"), {})).toMatchObject({ entry: { access: "custom", config: { url: "http://127.0.0.1:11434/v1", key: "local" } } });
+    expect(buildConnection(def("groq"), {})).toEqual({ error: "Paste your Groq key." });
   });
 
   it("presets CLIProxyAPI and lets its address be changed", () => {
-    expect(buildConnection(def("cliproxyapi"), { key: "k" }, "computer")).toMatchObject({ entry: { config: { url: "http://127.0.0.1:8317/v1" } } });
-    expect(buildConnection(def("cliproxyapi"), { key: "k", fields: { baseUrl: "http://127.0.0.1:9317/v1" } }, "server"))
+    expect(buildConnection(def("cliproxyapi"), { key: "k" })).toMatchObject({ entry: { config: { url: "http://127.0.0.1:8317/v1" } } });
+    expect(buildConnection(def("cliproxyapi"), { key: "k", fields: { baseUrl: "http://127.0.0.1:9317/v1" } }))
       .toMatchObject({ entry: { config: { url: "http://127.0.0.1:9317/v1" } } });
   });
 
   it("makes a custom OpenAI-compatible endpoint with its model", () => {
-    expect(buildConnection(def("custom-openai"), { key: "k", fields: { baseUrl: "https://llm.example.com/v1", model: "my-model" } }, "cloud"))
+    expect(buildConnection(def("custom-openai"), { key: "k", fields: { baseUrl: "https://llm.example.com/v1", model: "my-model" } }))
       .toMatchObject({ entry: { driver: "openai-compat", access: "custom", config: { url: "https://llm.example.com/v1", managedModels: ["my-model"] } } });
-    expect(buildConnection(def("custom-openai"), { key: "k" }, "cloud")).toEqual({ error: "Enter the base URL." });
+    expect(buildConnection(def("custom-openai"), { key: "k" })).toEqual({ error: "Enter the base URL." });
   });
 
   it("runs an Anthropic-compatible endpoint through Claude Code with its own address and key", () => {
-    const built = buildConnection(def("custom-anthropic"), { key: "sk-test", fields: { baseUrl: "https://gw.example.com", model: "claude-x" } }, "computer");
+    const built = buildConnection(def("custom-anthropic"), { key: "sk-test", fields: { baseUrl: "https://gw.example.com", model: "claude-x" } });
     expect(built).toMatchObject({ entry: { driver: "claudeAgent", access: "api", config: { requireApiKey: true, managedModels: ["claude-x"] },
       environment: { ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_AUTH_TOKEN: "sk-test", ANTHROPIC_BASE_URL: "https://gw.example.com", ANTHROPIC_MODEL: "claude-x" } } });
     expect("instanceId" in built && built.instanceId).toMatch(/^claude-api-/);
-    const official = buildConnection(def("anthropic"), { key: "sk-ant-x" }, "cloud");
+    const official = buildConnection(def("anthropic"), { key: "sk-ant-x" });
     expect(official).toMatchObject({ entry: { driver: "claudeAgent", environment: { ANTHROPIC_API_KEY: "sk-ant-x" } } });
     expect("entry" in official && official.entry.environment).not.toHaveProperty("ANTHROPIC_BASE_URL");
   });
 
   it("refuses a key that is an address or holds spaces", () => {
-    expect(buildConnection(def("groq"), { key: "https://api.groq.com" }, "computer")).toHaveProperty("error");
-    expect(buildConnection(def("groq"), { key: "gsk_a b" }, "computer")).toHaveProperty("error");
+    expect(buildConnection(def("groq"), { key: "https://api.groq.com" })).toHaveProperty("error");
+    expect(buildConnection(def("groq"), { key: "gsk_a b" })).toHaveProperty("error");
   });
 });
 
@@ -140,17 +139,14 @@ describe("listProviderModels", () => {
 });
 
 describe("probeLocalProviders", () => {
-  it("finds the local servers that answer, a key refusal included, and probes nothing on dusk cloud", async () => {
+  it("finds the local servers that answer, a key refusal included", async () => {
     const fetch = vi.fn(async (url: string | URL | Request) => {
       const text = String(url);
       if (text.includes(":11434")) return new Response("{}", { status: 200 });
       if (text.includes(":8317")) return new Response("{}", { status: 401 });
       throw new TypeError("connection refused");
     });
-    expect([...await probeLocalProviders("computer", fetch as unknown as typeof globalThis.fetch)].sort()).toEqual(["cliproxyapi", "ollama"]);
-    fetch.mockClear();
-    expect(await probeLocalProviders("cloud", fetch as unknown as typeof globalThis.fetch)).toEqual(new Set());
-    expect(fetch).not.toHaveBeenCalled();
+    expect([...await probeLocalProviders(fetch as unknown as typeof globalThis.fetch)].sort()).toEqual(["cliproxyapi", "ollama"]);
   });
 });
 
@@ -160,15 +156,15 @@ describe("a local server on the IPv6 loopback or another machine", () => {
       if (String(url).startsWith("http://[::1]:1234/")) return new Response("{}", { status: 200 });
       throw new TypeError("connection refused");
     }) as unknown as typeof globalThis.fetch;
-    expect([...await probeLocalProviders("computer", fetch)]).toEqual(["lmstudio"]);
-    expect(await localBaseUrl(def("lmstudio"), "computer", fetch)).toBe("http://[::1]:1234/v1");
-    expect(await localBaseUrl(def("ollama"), "computer", fetch)).toBeNull();
+    expect([...await probeLocalProviders(fetch)]).toEqual(["lmstudio"]);
+    expect(await localBaseUrl(def("lmstudio"), fetch)).toBe("http://[::1]:1234/v1");
+    expect(await localBaseUrl(def("ollama"), fetch)).toBeNull();
   });
 
   it("takes the address of a server on the person's network for Ollama and LM Studio", () => {
-    expect(buildConnection(def("lmstudio"), { fields: { baseUrl: "http://192.168.1.20:1234/v1" } }, "computer"))
+    expect(buildConnection(def("lmstudio"), { fields: { baseUrl: "http://192.168.1.20:1234/v1" } }))
       .toMatchObject({ entry: { config: { url: "http://192.168.1.20:1234/v1" } } });
-    expect(buildConnection(def("ollama"), { fields: { baseUrl: "http://192.168.1.20:11434/v1" } }, "computer"))
+    expect(buildConnection(def("ollama"), { fields: { baseUrl: "http://192.168.1.20:11434/v1" } }))
       .toMatchObject({ entry: { config: { url: "http://192.168.1.20:11434/v1" } } });
   });
 });

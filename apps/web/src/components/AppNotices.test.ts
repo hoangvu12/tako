@@ -39,11 +39,11 @@ let viewer: WelcomeViewer | null;
 let now: number;
 
 const PRELOAD = readFileSync(join(process.cwd(), "apps", "desktop", "preload.cjs"), "utf8").replace(/\r\n/g, "\n");
-const LOCAL_ORIGIN = "http://127.0.0.1:8799", MY_CLOUD = "https://dusk-u-1.fly.dev", VPS = "https://bots.example.test";
-type Page = "local" | "cloud" | "server";
+const LOCAL_ORIGIN = "http://127.0.0.1:8799", VPS = "https://bots.example.test";
+type Page = "local" | "server";
 type Handler = (event: { page: Page; returnValue?: unknown }, ...args: unknown[]) => unknown;
 interface Desktop {
-  handlers: Map<string, Handler>; listeners: Map<string, Handler>; saved: { seen?: string[] } | null; offered: boolean;
+  handlers: Map<string, Handler>; listeners: Map<string, Handler>; saved: { seen?: string[] } | null;
   /** This computer's own workspace config.json, as main reads it. */
   config: unknown;
 }
@@ -51,18 +51,18 @@ let desk: Desktop;
 
 // Main's own record for this one desktop, behind its real IPC.
 function desktopMachine(): Desktop {
-  const machine: Desktop = { handlers: new Map(), listeners: new Map(), saved: null, offered: true,
+  const machine: Desktop = { handlers: new Map(), listeners: new Map(), saved: null,
     config: { onboarding: { completedAt: "2026-09-01", version: 1, hintsSeen: [] } } };
   registerDesktopPrefs({
     ipcMain: { handle: (channel, handler) => void machine.handlers.set(channel, handler as Handler), on: (channel, listener) => void machine.listeners.set(channel, listener as Handler) },
     read: () => machine.saved, write: value => { machine.saved = JSON.parse(JSON.stringify(value)); }, page: event => (event as { page: Page }).page,
-    cloudOffered: async () => machine.offered, localConfig: () => machine.config,
+    localConfig: () => machine.config,
   });
   return machine;
 }
 
 function windowOn(origin: string, { click = true } = {}) {
-  const page: Page = origin === LOCAL_ORIGIN ? "local" : origin === MY_CLOUD ? "cloud" : "server";
+  const page: Page = origin === LOCAL_ORIGIN ? "local" : "server";
   let duskDesktop: Record<string, unknown> = {};
   vm.runInNewContext(PRELOAD, {
     process: { platform: "darwin", argv: [`--dusk-local-origin=${LOCAL_ORIGIN}`, "--dusk-company-desktop=1"] },
@@ -160,9 +160,9 @@ describe("upstream promotional campaigns", () => {
 });
 
 describe("bots in two places", () => {
-  const GARAGE = { key: "server:https://garage.example.test", name: "Garage server", kind: "server" as const };
+  const GARAGE = { key: "server:https://garage.example.test", name: "Garage server" };
   const BODY = "Your bots live in two places, so they can&#x27;t work together. Bring them together on Garage server?";
-  let suggest: { key: string; name: string; kind: "cloud" | "server" } | null;
+  let suggest: { key: string; name: string } | null;
   let accepted: string[], dismissed: string[];
   beforeEach(() => {
     suggest = GARAGE; accepted = []; dismissed = [];
@@ -182,7 +182,6 @@ describe("bots in two places", () => {
     const asking = await settle();
     expect(accepted, "one tap never moves anyone").toEqual([]);
     expect(asking).toContain("Move this computer&#x27;s bots to Garage server?");
-    expect(asking, "the undo switch is My Cloud's only").not.toContain("keep this computer&#x27;s bots on this computer");
     press("Move bots");
     await flush();
     expect(accepted).toEqual([GARAGE.key]);
@@ -191,12 +190,10 @@ describe("bots in two places", () => {
 
   it("Cancel on the confirm step moves nothing and keeps the card (#4192)", async () => {
     returning();
-    suggest = { key: "cloud:mine", name: "My Cloud", kind: "cloud" };
     await launch();
     press("Bring them together");
     const asking = await settle();
-    expect(asking).toContain("Move this computer&#x27;s bots to My Cloud?");
-    expect(asking, "My Cloud names the way back").toContain("keep this computer&#x27;s bots on this computer");
+    expect(asking).toContain("Move this computer&#x27;s bots to Garage server?");
     press("Cancel");
     const after = await settle();
     expect(accepted).toEqual([]);
@@ -247,15 +244,13 @@ describe("bots in two places", () => {
     expect(await launch(), "main remembers it: never asked again").not.toContain('data-notice="two-places"');
   });
 
-  it("never during the welcome, on a Cloud's or a server's page, or when main suggests nothing", async () => {
+  it("never during the welcome, on a server's page, or when main suggests nothing", async () => {
     returning();
     f.state.welcomeOpen = true;
     expect(await launch()).not.toContain('data-notice="two-places"');
     f.state.welcomeOpen = false;
-    for (const origin of [MY_CLOUD, VPS]) {
-      showWindow(origin);
-      expect(await launch(), origin).not.toContain('data-notice="two-places"');
-    }
+    showWindow(VPS);
+    expect(await launch()).not.toContain('data-notice="two-places"');
     showWindow(LOCAL_ORIGIN);
     suggest = null;
     expect(await launch()).not.toContain('data-notice="two-places"');
@@ -264,9 +259,9 @@ describe("bots in two places", () => {
   it("is this computer's page's alone: no other page gets the bridge, and none would show it", async () => {
     returning();
     expect(windowOn(LOCAL_ORIGIN).twoPlaces).toBeDefined();
-    for (const origin of [MY_CLOUD, VPS]) expect(windowOn(origin).twoPlaces, origin).toBeUndefined();
+    expect(windowOn(VPS).twoPlaces).toBeUndefined();
     const ask = vi.fn(async () => ({ suggest: GARAGE }));
-    vi.stubGlobal("window", { duskDesktop: { ...windowOn(MY_CLOUD), twoPlaces: { state: ask, accept: ask, dismiss: ask, onChanged: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
-    expect(await launch(), "a Cloud's page handed the bridge anyway").not.toContain('data-notice="two-places"');
+    vi.stubGlobal("window", { duskDesktop: { ...windowOn(VPS), twoPlaces: { state: ask, accept: ask, dismiss: ask, onChanged: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    expect(await launch(), "a server's page handed the bridge anyway").not.toContain('data-notice="two-places"');
   });
 });

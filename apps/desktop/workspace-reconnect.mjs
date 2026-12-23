@@ -5,7 +5,7 @@
 //
 // Privacy: the frame keeps bot names and chat titles only, no message text, on this computer, for FRAME_MAX_AGE_MS,
 // and goes when the server is forgotten.
-import { serverLook } from "./saved-server.mjs";
+import { serverAnswers } from "./saved-server.mjs";
 
 export const RECONNECT_PATH = "/reconnect";
 /** Waits between looks: quick at first (a service restart takes seconds), then every 30 s for as long as it takes. */
@@ -55,11 +55,11 @@ export function frameOf(body, at) {
  *   now?(): number,
  *   log?(line: string): void,
  * }} deps `active()`: the chosen workspace when it is a server, else null. `keeps(entry)`: whether its frame is kept (a
- * server connected by hand; a team's Cloud may be another account's on this device, so nothing of it is kept). `choose(id)`:
+ * server connected by hand). `choose(id)`:
  * the person picked another workspace on this page. `remove(id)`: the person removed the server it waits on.
  */
 export function createWorkspaceReconnect(deps) {
-  const { fetch: fetchImpl, store, window, localOrigin, localReady, active, keeps = () => true, places, choose, remove = () => false, publish = () => {}, wake = async () => null,
+  const { fetch: fetchImpl, store, window, localOrigin, localReady, active, keeps = () => true, places, choose, remove = () => false, publish = () => {},
     timers = { set: (work, ms) => setTimeout(work, ms), clear: (timer) => clearTimeout(timer) }, now = Date.now, log = () => {} } = deps;
   /** The server that isn't answering: `{ id, name, origin, attempt, nextAt, checking }`, else null. */
   let lost = null, timer = null;
@@ -98,30 +98,15 @@ export function createWorkspaceReconnect(deps) {
     lost = { ...lost, attempt: lost.attempt + 1, checking: true, nextAt: null };
     tell();
     const entry = lost;
-    const look = await serverLook(entry.origin, fetchImpl);
+    const answers = await serverAnswers(entry.origin, fetchImpl);
     if (lost !== entry || !still()) return lost === entry ? stop() : undefined;
-    // a deleted dusk cloud never comes back: said once, with Remove and the other places, and never looked at again
-    if (look === "gone") {
-      log(`workspace: ${entry.name} was deleted; it is no longer looked at`);
-      lost = { ...lost, gone: true, checking: false, nextAt: null };
-      showPage();
-      tell();
-      return;
-    }
-    if (look === "yes") {
+    if (answers) {
       log(`workspace: ${entry.name} answers again; opening it`);
       const win = window();
       // its page loading is what ends the wait (loaded()); a load that fails comes back through lost()
       if (win && !win.isDestroyed()) void Promise.resolve(win.loadURL(entry.origin)).catch(() => {});
       schedule();
       return;
-    }
-    // a sleeping dusk cloud is never woken by a look (a read): asked once per wait, then looked at quickly while it starts
-    if (look === "asleep" && !entry.wakeAsked) {
-      lost = { ...lost, wakeAsked: true, attempt: 0 };
-      log(`workspace: ${entry.name} is asleep; asking it to wake`);
-      await Promise.resolve().then(() => wake(entry)).catch(() => null);
-      if (!still()) return stop();
     }
     showPage();
     schedule();
@@ -142,7 +127,6 @@ export function createWorkspaceReconnect(deps) {
     let host = "";
     try { host = new URL(lost.origin).host; } catch {}
     return { name: lost.name, host, attempt: lost.attempt, nextAt: lost.nextAt ?? null, checking: lost.checking === true,
-      ...(lost.gone ? { gone: true } : {}),
       ...(neverConnected ? { neverConnected: true } : {}),
       ...(fresh(frame) ? { frame: { at: frame.at, bots: frame.bots ?? [], groups: frame.groups ?? [] } } : {}),
       places: places().filter((place) => place.id !== lost.id) };
@@ -174,9 +158,7 @@ export function createWorkspaceReconnect(deps) {
       if (!again) log(`workspace: ${entry.name} isn't answering; it stays chosen and is looked at again`);
       lost = again ? lost : { id: entry.id, name: entry.name, origin: entry.origin, kept: keeps(entry) === true, attempt: 0, nextAt: null, checking: false };
       showPage();
-      if (lost.gone || lost.checking) return;
-      // a page that answered "gone" is looked at now, so the deleted state shows at once
-      if (entry.gone) void look(); else schedule();
+      if (!lost.checking) schedule();
     },
     /** A page of the main frame finished loading: the chosen server's own ends the wait and refreshes its frame. */
     loaded(url) {
@@ -193,7 +175,7 @@ export function createWorkspaceReconnect(deps) {
     },
     /** The person asked to look again now (the page's button, back online, the window focused). */
     retry() {
-      if (lost && !lost.checking && !lost.gone) { lost = { ...lost, wakeAsked: false }; void look(); }
+      if (lost && !lost.checking) void look();
       return view();
     },
     stop,

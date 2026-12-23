@@ -16,6 +16,5 @@ export function createCleanWorkspace(deps: {
   running(): string | null;
   swap(dir: string): Promise<{ ok: boolean }>;
   allowed?(): boolean;
-  changed?(): void;
   log?(line: string): void;
 }): CleanWorkspace;

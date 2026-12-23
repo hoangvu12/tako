@@ -58,7 +58,6 @@ export function ModelDirectory() {
     const provider = byId.get(providerId);
     if (provider) setConnecting({ provider, ...(model ? { model } : {}) });
   };
-  const localHidden = answer.place === "cloud" && answer.providers.some((provider) => provider.reason === "cloud");
 
   return (
     <>
@@ -86,7 +85,6 @@ export function ModelDirectory() {
               {PROVIDER_SECTIONS.filter((section) => section !== "more").map((section) => (
                 <ProviderSectionRows key={section} section={section} providers={offered.filter((provider) => provider.section === section)} onOpen={open} />
               ))}
-              {localHidden && <p className="m-0 px-3 py-1.5 text-[12px] leading-4 text-ink-tertiary">{t("models.directory.noLocalOnCloud")}</p>}
               {answer.more.length > 0 && (
                 <NavRow title={showMore ? t("models.directory.fewer") : t("models.directory.more", { count: answer.more.length })} drill={false}
                   aria-expanded={showMore} onClick={() => setShowMore((value) => !value)} />

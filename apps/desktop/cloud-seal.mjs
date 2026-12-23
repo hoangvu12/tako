@@ -1,6 +1,6 @@
-// Security: My Cloud takes a password, a 2FA key, a 1Password token or an API key from a remote client only sealed for
-// its server process, so a move seals them as the app's pages do: for the key My Cloud's identity signed, for one
-// purpose and target. No identity is pinned for My Cloud, the same trust its pages get.
+// Security: the other computer takes a password, a 2FA key, a 1Password token or an API key from a remote client only sealed for
+// its server process, so a move seals them as the app's pages do: for the key the other computer's identity signed, for one
+// purpose and target. No identity is pinned for the other computer, the same trust its pages get.
 
 // the sources when they are there (dev, tests), else the bundle package:prepare made (the packaged app has no .ts)
 let loaded = null;
@@ -17,7 +17,7 @@ export function cloudSealer(session) {
   async function sealKey() {
     if (key) return key;
     const answer = await session.call("GET", "/api/seal-key");
-    if (!answer.ok || !record(answer.body?.sealKey)) throw new Error("My Cloud did not offer a key to seal secrets for.");
+    if (!answer.ok || !record(answer.body?.sealKey)) throw new Error("The other computer did not offer a key to seal secrets for.");
     return (key = answer.body.sealKey);
   }
   /** `values` sealed for `purpose` and `target`, sent as `build(sealed)`; none to seal sends `build(null)`. */
@@ -39,7 +39,7 @@ export function cloudSealer(session) {
       const secrets = { password: login.password, ...(login.totp ? { totp: login.totp } : {}) };
       return send("POST", "/api/logins", "login.create", target, secrets, (sealed) => ({ site: login.site, username: login.username, ...rest, ...(sealed ? { sealed } : {}) }));
     },
-    /** A Vault secret, bound to its label; `bots`: those of its bots that are on My Cloud. */
+    /** A Vault secret, bound to its label; `bots`: those of its bots that are on the other computer. */
     vaultSecret(secret, bots) {
       return send("POST", "/api/cloud-send/vault/secret", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
         (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));

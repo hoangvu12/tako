@@ -13,8 +13,6 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
  * @param {() => void} input.onConnect
  * @param {(id: string) => void} input.onForget
  * @param {() => void} input.onOpenSettings
- * @param {{ origin: string, onBack: () => void } | null} [input.home] My Cloud once the person's bots moved there: the
- *   menu lists only the other saved servers, with Back to My Cloud, and is absent without any.
  * @param {{ checked: boolean, onToggle: (on: boolean) => void } | null} [input.openAtLogin] Open at Login, in the app
  *   menu on macOS and the File menu elsewhere; absent when this build cannot add a login item.
  * @param {(all: boolean) => void} [input.onStop] Stop Bot (⌘.) and Stop All Bots (⌥⌘.) in the File menu.
@@ -32,7 +30,7 @@ export function aboutPanelOptions(version) {
   };
 }
 
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, sublabels = {}, home = null, openAtLogin = null, onQuit = null, onStop = null, onExportUsageLog = null }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, openAtLogin = null, onQuit = null, onStop = null, onExportUsageLog = null }) {
   const isMac = process.platform === "darwin";
   const quit = onQuit
     ? { id: "quit", label: isMac ? `Quit ${app.name}` : process.platform === "win32" ? "Exit" : "Quit", ...(process.platform === "win32" ? {} : { accelerator: "CmdOrCtrl+Q" }), click: (_item, _window, event) => onQuit(event?.triggeredByAccelerator === true) }
@@ -43,25 +41,12 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     { type: "separator" },
   ] : [];
   const active = environments.find((e) => e.id === activeId) ?? null;
-  const others = home ? environments.filter((e) => e.origin !== home.origin && e.kind !== "local") : [];
-  const away = Boolean(active && home && active.origin !== home.origin);
-  const homeServer = {
-    label: "Server",
-    submenu: [
-      { id: "back-to-my-cloud", label: "Back to My Cloud", enabled: away, click: () => home?.onBack() },
-      { type: "separator" },
-      ...others.map((e) => ({ label: `${e.name} · ${new URL(e.origin).host}`, type: "radio", checked: e.id === activeId, click: () => onSwitch(e.id) })),
-      { type: "separator" },
-      { label: "Add server from copied pairing link…", click: () => onAddFromClipboard() },
-      { label: away ? `Forget “${active.name}”` : "Forget server", enabled: away, click: () => away && onForget(active.id) },
-    ],
-  };
-  const server = home ? homeServer : {
+  const server = {
     label: "Server",
     submenu: [
       { label: "This computer", type: "radio", checked: !active, click: () => onSwitch("local") },
       ...environments.map((e) => ({
-        label: `${e.name} · ${Object.hasOwn(sublabels, e.id) ? sublabels[e.id] : whereItLives(e)}`,
+        label: `${e.name} · ${whereItLives(e)}`,
         type: "radio",
         checked: e.id === activeId,
         click: () => onSwitch(e.id),
@@ -82,7 +67,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     isMac ? (stops.length ? { label: "File", submenu: [...stops, { role: "close" }] } : { role: "fileMenu" })
       : openAtLogin || onQuit || stops.length ? { label: "File", submenu: [...stops, ...atLogin, ...(atLogin.length ? [{ type: "separator" }] : []), quit] } : { role: "fileMenu" },
     { role: "editMenu" },
-    ...(home && !others.length ? [] : [server]),
+    server,
     { label: "View", submenu: [
       { role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, { type: "separator" },
       { role: "resetZoom" }, { role: "zoomIn" },

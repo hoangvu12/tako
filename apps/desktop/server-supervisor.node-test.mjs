@@ -276,7 +276,7 @@ function runForget(state) {
     desktopDataDir: () => "/Users/me/.duskbot",
     slog: () => {},
     session: { defaultSession: { clearStorageData: async () => {} } },
-    cloudFetch: async () => ({ ok: true }),
+    windowFetch: async () => ({ ok: true }),
   };
   const context = vm.createContext(ctx);
   vm.runInContext(`${MAIN_SOURCE.slice(start, end)}; this.forgetEnvironment = forgetEnvironment;`, context);

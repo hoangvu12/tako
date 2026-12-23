@@ -93,7 +93,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "a dusk cloud's own jobs, and moving to one",
+    because: "a server's own jobs, and moving to one",
     whyNamedIdsStayHere: "the bot is being sent from this device",
     routes: [
       "GET /api/cloud-connections", "POST /api/cloud-connections/connected-apps",

@@ -1,23 +1,23 @@
-// Settings follow the person: every place of their own (this computer, My Cloud, servers of their own) has the same
+// Settings follow the person: every place of their own (this computer, servers of their own) has the same
 // settings, the app's own preferences and the person's keys among them. Each pass reads every place's settings
 // (apps/server/settings-sync.ts, digests and times only) and brings them level, setting by setting:
 //
 //   the last change wins, wherever it was made; the place that has it hands its value to every place that differs
 //   a setting nobody has changed since its place first saw it: a place where it is set beats one where it is not,
-//   then this computer, then My Cloud, then a server (so a new place takes the person's settings, never the reverse)
+//   then this computer, then a server (so a new place takes the person's settings, never the reverse)
 //   a setting one place does not list (an address only it reaches, or a server too old to know it) is left alone there
 //   a place whose bots moved to another place (its copy frozen, refusing every change) takes no part until they come back
 //
 // Secrets travel only between this app's main process and the person's own places: this computer's over its private
-// port, a Cloud's or a server's over this window's own sign-in there. Nothing here logs a value.
+// port, a server's over this window's own sign-in there. Nothing here logs a value.
 //
 //   const result = await syncSettings(places);
 //
-// `places`: [{ key, kind: "local" | "cloud" | "sleeping-cloud" | "server", label, client }], `client` from
+// `places`: [{ key, kind: "local" | "server", label, client }], `client` from
 // localSettingsPlace or remoteSettingsPlace.
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const RANK = { local: 0, cloud: 1, "sleeping-cloud": 1, server: 2 };
+const RANK = { local: 0, server: 1 };
 const KEY = /^[\w.:-]{1,160}$/u;
 const DIGEST = /^[0-9a-f]{64}$/u;
 /** A setting a place would not take is not offered to it again, with the same value, for this long. */
@@ -45,7 +45,7 @@ function must(result, what) {
   return result.body ?? {};
 }
 
-/** A Cloud or a server of the person's own, over this window's own sign-in there: `call(method, route, body?)`. */
+/** A server of the person's own, over this window's own sign-in there: `call(method, route, body?)`. */
 export function remoteSettingsPlace(call) {
   return {
     list: async () => parseSettingsListing(must(await call("GET", "/api/settings-sync"), "list")),
@@ -106,7 +106,7 @@ export async function syncSettings(places, { now = Date.now, log = () => {}, ref
   for (const place of places) {
     if (refused.has(frozenMark(place))) continue;
     const listing = await place.client.list().catch(() => null);
-    if (listing && !listing.frozen) views.push({ ...place, rank: RANK[place.kind] ?? 3, listing });
+    if (listing && !listing.frozen) views.push({ ...place, rank: RANK[place.kind], listing });
   }
   if (views.length < 2) return result;
 

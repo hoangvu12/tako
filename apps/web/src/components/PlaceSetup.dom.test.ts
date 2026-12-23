@@ -118,7 +118,7 @@ it("this computer with no bots names the server they are on and switches there",
 
 it("a switch that fails says so in the dialog", async () => {
   vi.stubGlobal("duskDesktop", { elsewhere: { open: vi.fn(async () => false) } });
-  await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "team", name: "Studio", why: "team" }, onClose: vi.fn() })); });
+  await act(async () => { root.render(createElement(MacEmptyMain, { from: { id: "studio", name: "Studio", why: "server" }, onClose: vi.fn() })); });
   await settle();
   await click(q("[data-mac-empty-open]"));
   expect(q("[role=alert]")?.textContent).toContain("Couldn't reach Studio");

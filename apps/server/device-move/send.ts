@@ -288,8 +288,6 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       local: (route, init) => self.fetch(init?.method ?? "GET", route),
       cloud: {
         origin: () => `http://${team.id}`,
-        asleep: () => false,
-        read: async (route) => { const answer = await link.call("GET", route); return Response.json(answer.body, { status: answer.status }); },
         open: async () => link,
       },
       handoff: async () => { throw new Error("A bot moving between devices carries no secrets."); },

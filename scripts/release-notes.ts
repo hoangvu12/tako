@@ -135,7 +135,6 @@ export function releaseBody(o: { entry: Entry; drafts: readonly Item[]; g: Gathe
     "- **Server installed with the app's one line** (systemd): it updates itself within about 15 minutes, once no bot is working. `tako update` shows what's new and starts it now.",
     `- **Server or CLI installed with npm**: \`tako update\`, or \`npm install -g ${dl(`duskbot-${v}.tgz`)}\`.`,
     "- **Docker**: `docker compose pull dusk && docker compose up -d`.",
-    "- **dusk cloud**: kept up to date for you.",
     "",
     ...(drafts.length || g.prs.length || g.issues.length ? [
       "<details>",

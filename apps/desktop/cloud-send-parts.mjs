@@ -1,4 +1,4 @@
-// Send to My Cloud: what each server reports it has (GET /api/cloud-send), and what this computer sends. One direction,
+// Send to the other computer: what each server reports it has (GET /api/cloud-send), and what this computer sends. One direction,
 // this computer to the person's own Cloud. Shared by the server (which hashes its own records) and main (which plans).
 
 /** A bot, compared and sent part by part: each part is the fields PATCH /api/bots/:id takes for it. */
@@ -16,7 +16,7 @@ export const BOT_PARTS = Object.freeze({
   team: ["section", "approvePeerComms", "peers"],
   habits: ["notifications", "parkDirectMessages", "helperModel", "cacheKeepWarm", "recordBrowserSteps"],
 });
-/** A bot's parts only a move compares and carries: My Cloud sets them over its own move route, under the same ids. */
+/** A bot's parts only a move compares and carries: the other computer sets them over its own move route, under the same ids. */
 export const MOVE_BOT_PARTS = Object.freeze({
   archived: ["hidden"],
   pinned: ["pinned"],
@@ -38,10 +38,6 @@ export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "imported-skill", 
 export const KINDS = Object.freeze(["bot", "skill", "login", "1password", "setting", ...MOVE_KINDS]);
 /** A part a server has no value for. */
 export const EMPTY = "-";
-/** What either page closes the one-time move's own line by (cloud-send:dismiss). */
-export const MOVE_LINE = "one-home";
-/** What My Cloud's page closes the line of a bot moving into a team by. */
-export const TEAM_MOVE_LINE = "team-move";
 /** Logins and 1Password are compared by when they changed, never by their secrets: two sides that both have one were
  * set up on their own, and from then on a change here goes. */
 const CONTENT_COMPARED = new Set(["bot", "skill", "setting", ...MOVE_KINDS]);
@@ -81,15 +77,14 @@ export function parseSendSummary(value) {
 }
 
 /**
- * The one rule, three-way per part. `sent[key][part]` is [this computer's hash, My Cloud's hash] right after the last
+ * The one rule, three-way per part. `sent[key][part]` is [this computer's hash, the other computer's hash] right after the last
  * send, or when both were last seen equal. A part goes when it changed here since and is unchanged there, or when My
- * Cloud has nothing for it ("-"). Any other difference is My Cloud's to keep ("differs") unless the person chooses
- * this computer's (`force`). An item sent before and gone from My Cloud was removed there: it is never brought back,
- * and its switch turns off. `off[key]`: the "Also on My Cloud" switch, off ("you") or off after a removal ("removed").
+ * Cloud has nothing for it ("-"). Any other difference is the other computer's to keep ("differs") unless the person chooses
+ * this computer's (`force`). An item sent before and gone from the other computer was removed there: it is never brought back,
+ * and its switch turns off. `off[key]`: the "Also on the other computer" switch, off ("you") or off after a removal ("removed").
  *
  * @returns {{ rows: Array<{ key: string, kind: string, label: string, detail?: string, id?: string, bot?: string,
  *   state: "only-here" | "on-both" | "to-update" | "differs" | "removed" | "off", parts?: string[], differs?: string[] }>,
- *   cloudOnly: Array<{ key: string, kind: string, label: string, detail?: string, bot?: string }>,
  *   baseline: Record<string, Record<string, [string, string]>>, removed: string[] }}
  */
 export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
@@ -130,9 +125,7 @@ export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
     settled({ ...base, state: parts.length ? "to-update" : differs.length ? "differs" : "on-both",
       ...(parts.length ? { parts } : {}), ...(differs.length ? { differs } : {}) });
   }
-  const cloudOnly = (cloud?.items ?? []).filter((item) => !here.has(item.key))
-    .map((item) => ({ key: item.key, kind: item.kind, label: item.label, ...(item.detail ? { detail: item.detail } : {}), ...(item.bot ? { bot: item.bot } : {}) }));
-  return { rows, cloudOnly, baseline, removed };
+  return { rows, baseline, removed };
 }
 
 /** What waits to go: rows a send would carry. A skill of a bot that goes whole goes with it. */
@@ -140,32 +133,3 @@ export function pendingRows(plan) {
   const adding = new Set(plan.rows.filter((row) => row.kind === "bot" && row.state === "only-here").map((row) => row.key));
   return plan.rows.filter((row) => (row.state === "only-here" || row.state === "to-update") && !(row.bot && adding.has(itemKey.bot(row.bot))));
 }
-
-/** A stable name for one set of differences: the strip on My Cloud hides until it changes. */
-export function differenceSignature(plan) {
-  return pendingRows(plan).map((row) => `${row.key}#${row.state}#${(row.parts ?? []).join(",")}`).sort().join("\n");
-}
-
-const FAILURE_REASONS = 3;
-
-/** What a send did not get across, grouped by reason (bots by name, logins only counted, never a site), and why a send
- * stopped as a whole; the strip on My Cloud and Settings → dusk cloud both say it. */
-export function failedSummary(outcome) {
-  const reasons = new Map();
-  for (const entry of outcome.result.failed) {
-    const reason = reasons.get(entry.error) ?? { what: { bots: [], skills: 0, logins: 0, onePassword: false, settings: 0, connections: 0, chats: false }, error: entry.error };
-    const what = reason.what;
-    if (entry.kind === "bot") what.bots.push(entry.label);
-    else if (entry.kind === "connection") what.connections++;
-    else if (entry.kind === "skill") what.skills++;
-    else if (entry.kind === "login") what.logins++;
-    else if (entry.kind === "setting") what.settings++;
-    else if (entry.kind === "1password") what.onePassword = true;
-    else if (entry.kind === "chats") what.chats = true;
-    reasons.set(entry.error, reason);
-  }
-  return { ...(reasons.size ? { reasons: [...reasons.values()].slice(0, FAILURE_REASONS) } : {}), ...(outcome.error ? { error: outcome.error } : {}) };
-}
-
-/** Close on My Cloud's strip: kept with the send whose result it closed. */
-export const resultKey = (last) => `result:${last.at}`;

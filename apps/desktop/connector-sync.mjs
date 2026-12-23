@@ -1,13 +1,12 @@
-// Connectors follow the person: every place of their own (this computer, My Cloud, servers of their own) has the same
+// Connectors follow the person: every place of their own (this computer, servers of their own) has the same
 // MCP servers reached by address, Composio Connect among them, signed in the same. Each pass reads every place's
 // connectors (apps/server/connector-sync.ts, names and digests only) and brings them level:
 //
 //   servers    one added in a place is added in the others; one removed is removed everywhere (the later wins)
 //   settings   an app's own settings (on or off, its apps in chat, its address, its account) as last changed anywhere
 //   sign-outs  a sign-out in one place ends that sign-in in every place
-//   holder     one place keeps a sign-in's refresh token, which may rotate: My Cloud before a server before this
-//              computer, so a sign-in made here moves to a place that is always on (as a move does). A Cloud on a plan
-//              that sleeps comes after this computer: nothing here wakes it, so it could not lend while asleep. A sign-in
+//   holder     one place keeps a sign-in's refresh token, which may rotate: a server before this computer, so a sign-in
+//              made here moves to a place that is always on (as a move does). A sign-in
 //              the person made somewhere after the one the holder has replaces it there: signing in again may have
 //              ended the older one at the provider, and the holder lends on while this computer is closed
 //   lent       every other place uses the holder's access token, topped up before it runs out
@@ -15,14 +14,14 @@
 //              come back, though a sign-in it holds may still go to the place that is always on
 //
 // Secrets travel only between this app's main process and the person's own places: this computer's over its private
-// port, a Cloud's or a server's over this window's own sign-in there. Nothing here logs one.
+// port, a server's over this window's own sign-in there. Nothing here logs one.
 //
 //   const result = await syncConnectors(places);
 //
-// `places`: [{ key, kind: "local" | "cloud" | "sleeping-cloud" | "server", label, client }], `client` from localPlace or remotePlace.
+// `places`: [{ key, kind: "local" | "server", label, client }], `client` from localPlace or remotePlace.
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const RANK = { cloud: 0, server: 1, local: 2, "sleeping-cloud": 3 };
+const RANK = { server: 0, local: 1 };
 /** A lent token with less than this left is topped up; the holder lends one with at least 15 minutes left. */
 export const TOPUP_MS = 10 * 60_000;
 const NAME = /^[a-z][a-z0-9_-]{0,31}$/u;
@@ -74,7 +73,7 @@ export function writes(call) {
   };
 }
 
-/** A Cloud or a server of the person's own, over this window's own sign-in there. */
+/** A server of the person's own, over this window's own sign-in there. */
 export function remotePlace(call) {
   const route = (name, rest) => `/api/connector-sync/servers/${enc(name)}${rest}`;
   return {
@@ -117,7 +116,7 @@ export async function syncConnectors(places, { now = Date.now, log = () => {} } 
   const views = [];
   for (const place of places) {
     const listing = await place.client.list().catch(() => null);
-    if (listing) views.push({ ...place, rank: RANK[place.kind] ?? 3, listing });
+    if (listing) views.push({ ...place, rank: RANK[place.kind], listing });
   }
   if (views.length < 2) return result;
   const writable = (view) => !view.listing.frozen;
@@ -249,39 +248,4 @@ export async function syncConnectors(places, { now = Date.now, log = () => {} } 
     }
   }
   return result;
-}
-
-/**
- * Coming home from a Cloud that ended (one-home-again.mjs): each sign-in it holds comes to this computer, with its
- * server when this computer lacks it, so nothing needs connecting again. `remote`: remotePlace over the export session;
- * `local`: writes over this computer's loopback. Returns the names brought; a failure leaves that one where it was.
- */
-export async function bringSignInsHome(remote, local, { label = "This computer" } = {}) {
-  const there = await remote.list().catch(() => null), here = await local.list().catch(() => null);
-  if (!there || !here) return [];
-  const brought = [];
-  for (const server of there.servers.filter((entry) => entry.signIn.role === "holder")) {
-    try {
-      let mine = here.servers.find((entry) => entry.url === server.url);
-      if (mine?.signIn.role === "holder") continue;
-      if (!mine) {
-        if (here.servers.some((entry) => entry.name === server.name)) continue;
-        const definition = await remote.definition(server.name);
-        if (!record(definition?.server)) continue;
-        await local.put(server.name, definition.server, Number(definition.addedAt) || Date.now());
-        mine = { name: server.name };
-      }
-      let replaces = null;
-      for (let tries = 0; tries < 3; tries++) {
-        const taken = await remote.take(server.name);
-        if (!record(taken?.record) || typeof taken.digest !== "string") break;
-        const adopted = await local.adopt(mine.name, { record: taken.record, signedInAt: taken.signedInAt }, replaces);
-        if (adopted.kept) break;
-        const released = await remote.release(server.name, taken.digest, label);
-        if (released.released) { brought.push(mine.name); break; }
-        replaces = taken.digest;
-      }
-    } catch { /* stays on the Cloud's copy */ }
-  }
-  return brought;
 }

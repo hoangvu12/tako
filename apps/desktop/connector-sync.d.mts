@@ -27,7 +27,7 @@ export interface PlaceClient extends PlaceWrites {
   take(name: string): Promise<any>;
   release(name: string, digest: string, to: string): Promise<any>;
 }
-export interface Place { key: string; kind: "local" | "cloud" | "sleeping-cloud" | "server"; label: string; client: PlaceClient }
+export interface Place { key: string; kind: "local" | "server"; label: string; client: PlaceClient }
 export interface SyncResult {
   added: Array<{ name: string; place: string }>;
   removed: Array<{ name: string; place: string }>;
@@ -44,4 +44,3 @@ export function writes(call: Call): PlaceWrites;
 export function remotePlace(call: Call): PlaceClient;
 export function localPlace(request: (route: string, init?: RequestInit) => Promise<Response>, handoff: (what: object) => Promise<any>): PlaceClient;
 export function syncConnectors(places: Place[], options?: { now?: () => number; log?: (line: string) => void }): Promise<SyncResult>;
-export function bringSignInsHome(remote: PlaceClient, local: PlaceWrites, options?: { label?: string }): Promise<string[]>;

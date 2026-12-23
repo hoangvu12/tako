@@ -1,16 +1,16 @@
-// Main's side of connector sync (connector-sync.mjs): this computer, My Cloud while it is awake, and each server that
-// says it is the person's alone, the same places the two-places suggestion reads (two-places-main.mjs), brought level
-// every two minutes and soon after the window asks. Never a team's Cloud, nor a server others sign in to.
-import { BACKGROUND_HEADERS } from "./cloud-power.mjs";
+// Main's side of connector sync (connector-sync.mjs): this computer and each server that says it is the person's alone, the
+// same places the two-places suggestion reads (two-places-main.mjs), brought level every two minutes and soon after the
+// window asks. Never a server others sign in to.
 import { localPlace, remotePlace, syncConnectors } from "./connector-sync.mjs";
 import { handSaved, serverRequests } from "./own-home-main.mjs";
 
 const EVERY_MS = 2 * 60_000;
 
-async function answer(response) {
-  const text = await response.text().catch(() => "");
-  try { return { ok: response.ok, status: response.status, body: text ? JSON.parse(text) : null }; }
-  catch { return { ok: response.ok, status: response.status, body: null }; }
+/** The person's own places other than this computer, each with `call(method, route, body?)` over this window's own
+ * sign-in there. Settings sync (settings-sync-main.mjs) reads the same ones. */
+export function ownRemotePlaces({ fetch: fetchImpl, environments, ownHome }) {
+  return environments().filter((entry) => handSaved(entry) && ownHome.owns(entry))
+    .map((place) => ({ key: `server:${place.origin}`, kind: "server", label: place.name, call: serverRequests(place, fetchImpl).call }));
 }
 
 /**
@@ -19,35 +19,14 @@ async function answer(response) {
  *   handoff(what: object): Promise<any>,
  *   fetch: typeof fetch,
  *   environments(): any[],
- *   cloud(): { origin: string | null, asleep: boolean, sleeps?: boolean },
  *   ownHome: { owns(place: any): boolean },
  *   log?(line: string): void,
  * }} deps
  */
-/** The person's own places other than this computer, each with `call(method, route, body?)` over this window's own
- * sign-in there: My Cloud while it is awake, and each server that says it is the person's alone. Settings sync
- * (settings-sync-main.mjs) reads the same ones. */
-export function ownRemotePlaces({ fetch: fetchImpl, environments, cloud, ownHome }) {
-  const out = [];
-  const mine = cloud();
-  if (mine.origin && !mine.asleep) {
-    const call = async (method, route, body) => answer(await fetchImpl(`${mine.origin}${route}`, {
-      method, credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20_000),
-      headers: { accept: "application/json", origin: mine.origin, ...BACKGROUND_HEADERS, ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }));
-    out.push({ key: `cloud:${mine.origin}`, kind: mine.sleeps ? "sleeping-cloud" : "cloud", label: "My Cloud", call });
-  }
-  for (const place of environments().filter((entry) => handSaved(entry) && ownHome.owns(entry))) {
-    out.push({ key: `server:${place.origin}`, kind: "server", label: place.name, call: serverRequests(place, fetchImpl).call });
-  }
-  return out;
-}
-
-export function installConnectorSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, cloud, ownHome, log = () => {} }) {
+export function installConnectorSyncMain({ localRequest, handoff, fetch: fetchImpl, environments, ownHome, log = () => {} }) {
   const places = () => [
     { key: "local", kind: "local", label: "This computer", client: localPlace(localRequest, handoff) },
-    ...ownRemotePlaces({ fetch: fetchImpl, environments, cloud, ownHome }).map(({ call, ...place }) => ({ ...place, client: remotePlace(call) })),
+    ...ownRemotePlaces({ fetch: fetchImpl, environments, ownHome }).map(({ call, ...place }) => ({ ...place, client: remotePlace(call) })),
   ];
   let running = null, again = false;
   const pass = async () => {

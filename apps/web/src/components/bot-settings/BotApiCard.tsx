@@ -6,7 +6,7 @@ import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relative-time";
 import { api, useStore, type Bot } from "@/state/store";
-import { BOT_API_KEY_PLACEHOLDER, BOT_API_UPGRADE, botApiCurl } from "../../../../../packages/shared/bot-api";
+import { BOT_API_KEY_PLACEHOLDER, botApiCurl } from "../../../../../packages/shared/bot-api";
 import { Switch } from "../SettingsPrimitives";
 import { friendlyError } from "@/lib/plain-error";
 
@@ -43,8 +43,7 @@ export function callsLine(view: Pick<BotApiView, "callCount" | "lastCalledAt">, 
 }
 
 export function callWords(call: Pick<BotApiCall, "outcome" | "statusCode" | "repeats" | "reason">): string {
-  const words = call.reason === BOT_API_UPGRADE ? t("botApi.starter")
-    : call.statusCode === 200 ? t("botApi.call.replied")
+  const words = call.statusCode === 200 ? t("botApi.call.replied")
     : call.statusCode === 202 ? t("botApi.call.accepted")
       : call.statusCode === 401 ? t("botApi.call.wrongKey")
         : call.statusCode === 403 ? t("botApi.call.off")

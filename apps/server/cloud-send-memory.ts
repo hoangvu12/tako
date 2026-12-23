@@ -50,8 +50,8 @@ export function memoryLines(text: string): string[] {
   return [...new Set(blocks(body).map((block) => createHash("sha256").update(block.identity).digest("hex").slice(0, 12)))];
 }
 
-/** My Cloud's file with each piece of this computer's it lacks added after its own, in order: the same fact, however it
- * was dated or marked since, counts once. A file My Cloud lacks arrives as it is. */
+/** The other computer's file with each piece of this computer's it lacks added after its own, in order: the same fact, however it
+ * was dated or marked since, counts once. A file the other computer lacks arrives as it is. */
 export function mergeMemoryText(theirs: string, mine: string): string {
   if (!theirs.trim()) return mine;
   const front = FRONTMATTER.exec(mine)?.[0] ?? "";
@@ -111,7 +111,7 @@ const mergeSchema = z.object({
   teams: z.array(z.unknown()).max(200).optional(),
 });
 
-/** Merges what arrived into My Cloud's memory; how many files, journal rows and About me lines changed,
+/** Merges what arrived into the other computer's memory; how many files, journal rows and About me lines changed,
  * and the files it could not keep. */
 async function merge(deps: MoveMemoryDeps, body: z.infer<typeof mergeSchema>) {
   const out = { files: 0, journal: 0, about: 0, library: 0, teams: 0, failed: [] as string[] };
@@ -152,10 +152,10 @@ export async function moveMemoryRoute(deps: MoveMemoryDeps, { req, res, path, me
     return true;
   }
   if (method !== "POST") { json(res, 405, { error: "method not allowed" }); return true; }
-  if (!deps.owner(auth)) { json(res, 403, { error: "Only My Cloud's owner can move memory into it." }); return true; }
+  if (!deps.owner(auth)) { json(res, 403, { error: "Only the other computer's owner can move memory into it." }); return true; }
   const body = mergeSchema.safeParse(await readBody(req, MEMORY_BODY_MAX));
   if (!body.success) { json(res, 400, { error: "send { v: 1, bot, files, journal, library } or { v: 1, about, profile }" }); return true; }
-  if (body.data.bot && !deps.bot(body.data.bot)) { json(res, 409, { error: "This bot is not on My Cloud yet." }); return true; }
+  if (body.data.bot && !deps.bot(body.data.bot)) { json(res, 409, { error: "This bot is not on the other computer yet." }); return true; }
   json(res, 200, { v: 1, ...(await merge(deps, body.data)) });
   return true;
 }

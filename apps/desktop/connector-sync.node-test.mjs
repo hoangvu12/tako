@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 
-import { bringSignInsHome, parseListing, syncConnectors, TOPUP_MS } from "./connector-sync.mjs";
+import { parseListing, syncConnectors, TOPUP_MS } from "./connector-sync.mjs";
 
 const NOW = 1_800_000_000_000;
 const URL_A = "https://mcp.notion.example/mcp", URL_B = "https://connect.composio.example/mcp";
@@ -52,13 +52,13 @@ const holder = (access, signedInAt, expiresAt = NOW + 60 * 60_000) => ({ role: "
 const madeHere = (access, signedInAt) => ({ ...holder(access, signedInAt), madeHere: true });
 const run = (places) => syncConnectors(places, { now: () => NOW });
 
-test("a server signed in on this computer arrives on My Cloud, which holds it, and this computer borrows", async () => {
+test("a server signed in on this computer arrives on Home VPS, which holds it, and this computer borrows", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("a1", 20) } } });
-  const cloud = place("cloud", "My Cloud");
+  const cloud = place("server", "Home VPS");
   const done = await run([mac, cloud]);
   assert.deepEqual(done.failed, []);
-  assert.deepEqual(done.added, [{ name: "notion", place: "My Cloud" }]);
-  assert.deepEqual(done.moved, [{ name: "notion", from: "This computer", to: "My Cloud" }]);
+  assert.deepEqual(done.added, [{ name: "notion", place: "Home VPS" }]);
+  assert.deepEqual(done.moved, [{ name: "notion", from: "This computer", to: "Home VPS" }]);
   assert.equal(cloud.state.servers.notion.signIn.role, "holder");
   assert.equal(cloud.state.servers.notion.signIn.refresh, "r-a1");
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
@@ -68,17 +68,8 @@ test("a server signed in on this computer arrives on My Cloud, which holds it, a
   assert.deepEqual([again.added, again.moved, again.lent, again.failed], [[], [], [], []]);
 });
 
-test("a Cloud whose plan sleeps borrows from this computer rather than holding: nothing here wakes it", async () => {
-  const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("a1", 20) } } });
-  const cloud = place("sleeping-cloud", "My Cloud");
-  const done = await run([mac, cloud]);
-  assert.deepEqual(done.moved, []);
-  assert.equal(mac.state.servers.notion.signIn.role, "holder");
-  assert.equal(cloud.state.servers.notion.signIn.role, "lent");
-});
-
 test("a lent token near its end is topped up from the holder; one with time left is not", async () => {
-  const cloud = place("cloud", "My Cloud", { refreshEvery: true, servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
+  const cloud = place("server", "Home VPS", { refreshEvery: true, servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: { role: "lent", access: "c1", signedInAt: 20, expiresAt: NOW + TOPUP_MS + 60_000 } } } });
   assert.deepEqual((await run([mac, cloud])).lent, []);
   mac.state.servers.notion.signIn.expiresAt = NOW + TOPUP_MS - 1;
@@ -88,49 +79,49 @@ test("a lent token near its end is topped up from the holder; one with time left
 });
 
 test("a sign-out anywhere ends every sign-in made before it, and a later sign-in wins over it", async () => {
-  const cloud = place("cloud", "My Cloud", { servers: { notion: { url: URL_A, addedAt: 10, signIn: { role: "none" } } }, signedOut: { [URL_A]: 50 } });
+  const cloud = place("server", "Home VPS", { servers: { notion: { url: URL_A, addedAt: 10, signIn: { role: "none" } } }, signedOut: { [URL_A]: 50 } });
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: { role: "lent", access: "c1", signedInAt: 20 } } } });
   const server = place("server", "Studio VPS", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("v1", 60) } } });
   const done = await run([mac, cloud, server]);
   assert.deepEqual(done.signedOut, [{ name: "notion", place: "This computer" }]);
-  // the VPS signed in after the sign-out: it stays, and lends to the others (My Cloud holds it from now on)
-  assert.equal(cloud.state.servers.notion.signIn.role, "holder");
+  // Studio VPS signed in after the sign-out: it stays, and lends to the others
+  assert.equal(server.state.servers.notion.signIn.role, "holder");
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
-  assert.equal(server.state.servers.notion.signIn.role, "lent");
+  assert.equal(cloud.state.servers.notion.signIn.role, "lent");
 });
 
 test("a removal wins over an older add, and a newer add wins over an older removal", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: { role: "none" } } } });
-  const cloud = place("cloud", "My Cloud", { removed: { [URL_A]: 30 } });
+  const cloud = place("server", "Home VPS", { removed: { [URL_A]: 30 } });
   assert.deepEqual((await run([mac, cloud])).removed, [{ name: "notion", place: "This computer" }]);
   assert.deepEqual(mac.state.servers, {});
 
   const mac2 = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 40, signIn: { role: "none" } } } });
-  const cloud2 = place("cloud", "My Cloud", { removed: { [URL_A]: 30 } });
-  assert.deepEqual((await run([mac2, cloud2])).added, [{ name: "notion", place: "My Cloud" }]);
+  const cloud2 = place("server", "Home VPS", { removed: { [URL_A]: 30 } });
+  assert.deepEqual((await run([mac2, cloud2])).added, [{ name: "notion", place: "Home VPS" }]);
 });
 
 test("a name another server holds is never overwritten, and places with their own sign-ins keep them", async () => {
   const mac = place("local", "This computer", { servers: { apps: { url: URL_B, addedAt: 10, signIn: holder("m1", 20) } } });
-  const cloud = place("cloud", "My Cloud", { servers: { apps: { url: URL_A, addedAt: 5, signIn: { role: "none" } } } });
+  const cloud = place("server", "Home VPS", { servers: { apps: { url: URL_A, addedAt: 5, signIn: { role: "none" } } } });
   const done = await run([mac, cloud]);
   assert.ok(done.failed.some((line) => /another server has this name/u.test(line)));
   assert.equal(cloud.state.servers.apps.url, URL_A);
 
   // a later time first seen in a listing does not show which sign-in was made later: each keeps its own
   const both = [place("local", "This computer", { servers: { c: { url: URL_B, addedAt: 1, signIn: holder("m1", 20) } } }),
-    place("cloud", "My Cloud", { servers: { c: { url: URL_B, addedAt: 1, signIn: holder("k1", 10) } } })];
+    place("server", "Home VPS", { servers: { c: { url: URL_B, addedAt: 1, signIn: holder("k1", 10) } } })];
   const level = await run(both);
   assert.deepEqual([level.moved, level.lent], [[], []]);
   assert.equal(both[0].state.servers.c.signIn.access, "m1");
 });
 
-test("a sign-in made on this computer after the one My Cloud holds replaces it there, and this computer borrows", async () => {
+test("a sign-in made on this computer after the one Home VPS holds replaces it there, and this computer borrows", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("m2", 100) } } });
-  const cloud = place("cloud", "My Cloud", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
+  const cloud = place("server", "Home VPS", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
   const done = await run([mac, cloud]);
   assert.deepEqual(done.failed, []);
-  assert.deepEqual(done.moved, [{ name: "notion", from: "This computer", to: "My Cloud" }]);
+  assert.deepEqual(done.moved, [{ name: "notion", from: "This computer", to: "Home VPS" }]);
   assert.deepEqual(done.lent, [{ name: "notion", place: "This computer" }]);
   assert.equal(cloud.state.servers.notion.signIn.refresh, "r-m2");
   assert.equal(cloud.state.servers.notion.signIn.signedInAt, 100);
@@ -140,9 +131,9 @@ test("a sign-in made on this computer after the one My Cloud holds replaces it t
   assert.deepEqual([again.moved, again.lent, again.failed], [[], [], []]);
 });
 
-test("a sign-in made on this computer before the one My Cloud holds stays where it is", async () => {
+test("a sign-in made on this computer before the one Home VPS holds stays where it is", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("m1", 20) } } });
-  const cloud = place("cloud", "My Cloud", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("c2", 100) } } });
+  const cloud = place("server", "Home VPS", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("c2", 100) } } });
   const done = await run([mac, cloud]);
   assert.deepEqual([done.moved, done.lent, done.failed], [[], [], []]);
   assert.equal(cloud.state.servers.notion.signIn.refresh, "r-c2");
@@ -151,7 +142,7 @@ test("a sign-in made on this computer before the one My Cloud holds stays where 
 
 test("a Cloud that keeps its own sign-in all the same leaves this computer's newer one where it is", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("m2", 100) } } });
-  const cloud = place("cloud", "My Cloud", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
+  const cloud = place("server", "Home VPS", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
   cloud.client.adopt = async (name) => { cloud.calls.push(["adopt", name]); return { kept: true }; };
   const done = await run([mac, cloud]);
   assert.deepEqual(done.moved, []);
@@ -160,23 +151,23 @@ test("a Cloud that keeps its own sign-in all the same leaves this computer's new
   assert.equal(mac.calls.some(([op]) => op === "release"), false);
 });
 
-test("reconnected on this computer, then closed: My Cloud holds the new sign-in and refreshes it by itself", async () => {
-  // signed in on this computer earlier; it moved to My Cloud, which holds it, and this computer borrows
+test("reconnected on this computer, then closed: Home VPS holds the new sign-in and refreshes it by itself", async () => {
+  // signed in on this computer earlier; it moved to Home VPS, which holds it, and this computer borrows
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: madeHere("a1", 20) } } });
-  const cloud = place("cloud", "My Cloud", { refreshEvery: true });
+  const cloud = place("server", "Home VPS", { refreshEvery: true });
   await run([mac, cloud]);
   assert.equal(cloud.state.servers.notion.signIn.refresh, "r-a1");
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
-  // the person connects it again here: a new sign-in, which may end the one My Cloud has at the provider
+  // the person connects it again here: a new sign-in, which may end the one Home VPS has at the provider
   mac.state.servers.notion.signIn = madeHere("a2", 500);
   const after = await run([mac, cloud]);
   assert.deepEqual(after.failed, []);
-  assert.deepEqual(after.moved, [{ name: "notion", from: "This computer", to: "My Cloud" }]);
-  assert.equal(cloud.state.servers.notion.signIn.refresh, "r-a2", "My Cloud holds the new sign-in, refresh token and all");
+  assert.deepEqual(after.moved, [{ name: "notion", from: "This computer", to: "Home VPS" }]);
+  assert.equal(cloud.state.servers.notion.signIn.refresh, "r-a2", "Home VPS holds the new sign-in, refresh token and all");
   assert.equal(cloud.state.servers.notion.signIn.signedInAt, 500);
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
   assert.equal(mac.state.servers.notion.signIn.refresh, undefined);
-  // this computer closes: nothing syncs any more, and My Cloud needs nothing from it
+  // this computer closes: nothing syncs any more, and Home VPS needs nothing from it
   const listed = (await cloud.client.list()).servers[0].signIn;
   assert.deepEqual([listed.role, listed.signedInAt], ["holder", 500]);
 });
@@ -184,33 +175,24 @@ test("reconnected on this computer, then closed: My Cloud holds the new sign-in 
 test("one place alone has nothing to bring level, and one that does not answer is left out", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("a1", 20) } } });
   assert.deepEqual(await run([mac]), { added: [], removed: [], edited: [], signedOut: [], moved: [], lent: [], failed: [] });
-  const gone = { key: "cloud", kind: "cloud", label: "My Cloud", client: { list: async () => { throw new Error("asleep"); } } };
+  const gone = { key: "vps", kind: "server", label: "Home VPS", client: { list: async () => { throw new Error("asleep"); } } };
   assert.deepEqual((await run([mac, gone])).failed, []);
   assert.deepEqual(mac.calls, []);
 });
 
-test("coming home from a Cloud that ended brings its sign-ins, with servers this computer lacks", async () => {
-  const cloud = place("cloud", "My Cloud", { servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("c1", 20) } } });
-  const mac = place("local", "This computer");
-  assert.deepEqual(await bringSignInsHome(cloud.client, mac.client), ["notion"]);
-  assert.equal(mac.state.servers.notion.signIn.role, "holder");
-  assert.equal(mac.state.servers.notion.signIn.refresh, "r-c1");
-  assert.equal(cloud.state.servers.notion.signIn.role, "lent");
-});
-
 test("an app switched off in one place is switched off in the others, and an older change never wins", async () => {
   const mac = place("local", "This computer", { servers: { notion: { url: URL_A, addedAt: 10, enabled: false, editedAt: 500 } } });
-  const cloud = place("cloud", "My Cloud", { servers: { notion: { url: URL_A, addedAt: 10, editedAt: 300 } } });
+  const cloud = place("server", "Home VPS", { servers: { notion: { url: URL_A, addedAt: 10, editedAt: 300 } } });
   const server = place("server", "vps", { servers: { notion: { url: URL_A, addedAt: 10 } } });
   const done = await run([mac, cloud, server]);
   assert.deepEqual(done.failed, []);
-  assert.deepEqual(done.edited, [{ name: "notion", place: "My Cloud" }, { name: "notion", place: "vps" }]);
+  assert.deepEqual(done.edited, [{ name: "notion", place: "Home VPS" }, { name: "notion", place: "vps" }]);
   assert.equal(cloud.state.servers.notion.enabled, false);
   assert.equal(server.state.servers.notion.enabled, false);
   assert.deepEqual(mac.calls.filter(([op]) => op === "put"), []);
   const again = await run([mac, cloud, server]);
   assert.deepEqual(again.edited, []);
-  // switched on again on My Cloud, later: that wins everywhere
+  // switched on again on Home VPS, later: that wins everywhere
   cloud.state.servers.notion.enabled = true;
   cloud.state.servers.notion.editedAt = 900;
   const later = await run([mac, cloud, server]);
@@ -219,9 +201,9 @@ test("an app switched off in one place is switched off in the others, and an old
   assert.equal(server.state.servers.notion.enabled, true);
 });
 
-test("a place whose bots moved elsewhere is written to no more, and its sign-in still goes to My Cloud", async () => {
+test("a place whose bots moved elsewhere is written to no more, and its sign-in still goes to Home VPS", async () => {
   const mac = place("local", "This computer", { frozen: true, servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("a1", 20) }, gone: { url: URL_B, addedAt: 10 } } });
-  const cloud = place("cloud", "My Cloud", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 } }, removed: { [URL_B]: 50 } });
+  const cloud = place("server", "Home VPS", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 } }, removed: { [URL_B]: 50 } });
   const lines = [];
   for (let pass = 0; pass < 3; pass++) assert.deepEqual((await syncConnectors([mac, cloud], { now: () => NOW, log: (line) => lines.push(line) })).failed, []);
   assert.deepEqual(lines, []);
@@ -232,7 +214,7 @@ test("a place whose bots moved elsewhere is written to no more, and its sign-in 
 
 test("a server too old to list itself frozen says so once a pass, and is written to no more that pass", async () => {
   const mac = place("local", "This computer", { moved: true });
-  const cloud = place("cloud", "My Cloud", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 }, "composio-connect": { url: URL_B, addedAt: 40 } } });
+  const cloud = place("server", "Home VPS", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 }, "composio-connect": { url: URL_B, addedAt: 40 } } });
   const lines = [];
   const done = await syncConnectors([mac, cloud], { now: () => NOW, log: (line) => lines.push(line) });
   assert.deepEqual(lines, ["connector sync: This computer takes no changes while its bots live elsewhere"]);
@@ -242,7 +224,7 @@ test("a server too old to list itself frozen says so once a pass, and is written
 
 test("a name taken here by a server that does not follow the person is not asked for", async () => {
   const mac = place("local", "This computer", { names: ["hindsight"] });
-  const cloud = place("cloud", "My Cloud", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 } } });
+  const cloud = place("server", "Home VPS", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 } } });
   const lines = [];
   const done = await syncConnectors([mac, cloud], { now: () => NOW, log: (line) => lines.push(line) });
   assert.deepEqual([mac.calls, cloud.calls, lines], [[], [], []]);

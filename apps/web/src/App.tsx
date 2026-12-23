@@ -336,7 +336,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       </div>
       </div>
       <AnimatePresence>{state.appSettingsOpen && <SettingsModal key="settings" />}</AnimatePresence>
-      <BootCover busy={loading.busy && !bot && !group && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} first={loading.text === "app.loading.updating" ? t(loading.text) : undefined} say={wakingLine && t(wakingLine)} />
+      <BootCover busy={loading.busy && !bot && !group && !noEngines && !(returning && coverGraceOver)} hold={welcomeIncoming} say={wakingLine && t(wakingLine)} />
       <FailedAnswerToast />
       <ConnectAppsHost />
       <PlaceSetupHost />

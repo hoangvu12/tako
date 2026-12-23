@@ -79,21 +79,13 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "cloudSendPage", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "desktopBots", "requireUserPresence", "trail"]);
-/** My Cloud's own page once it is the person's home (main checks the sender again): it is this app's page then. */
-const HOME_PAGE = ["home", "appUpdate", "onChatLink", "onPackageInstall", "exportDiagnostics", "openLogsFolder", "openAtLogin"];
-/** Any place the person chose, open as this window's server (home too): its calls listen through this computer's speech
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "windowFrame", "ambient", "desktopBots", "requireUserPresence", "trail"]);
+/** Any place the person chose, open as this window's server: its calls listen through this computer's speech
  * and speech services, its Settings shows this app's own update beside the server's, and its Vault copies items to the
  * person's other places. */
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
-function homePage() {
-  try { return ipcRenderer.sendSync("home:page") === true; } catch { return false; }
-}
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
-}
-function reloadedForUpdate() {
-  try { return ipcRenderer.sendSync("home:updating") === true; } catch { return false; }
 }
 function savedLanguageChoice() {
   try { const saved = ipcRenderer.sendSync("desktop-language:read"); return typeof saved === "string" ? saved : null; } catch { return null; }
@@ -105,9 +97,8 @@ ipcRenderer.on("desktop-language:changed", (_event, language) => {
   languageChoice = language;
   for (const listener of languageListeners) listener(language);
 });
-const onHomePage = !isLocalPage && homePage();
-const onPlacePage = !isLocalPage && (onHomePage || placePage());
-const remoteKeys = isLocalPage ? REMOTE_SAFE : new Set([...REMOTE_SAFE, ...(onHomePage ? HOME_PAGE : []), ...(onPlacePage ? PLACE_PAGE : [])]);
+const onPlacePage = !isLocalPage && placePage();
+const remoteKeys = isLocalPage ? REMOTE_SAFE : new Set([...REMOTE_SAFE, ...(onPlacePage ? PLACE_PAGE : [])]);
 
 
 // main passes app.getVersion(): a server's page carries that server's version, so About asks this for the app's own.
@@ -218,7 +209,6 @@ const bridge = {
   elsewhere: {
     state: () => ipcRenderer.invoke("elsewhere:state"),
     open: (id) => ipcRenderer.invoke("elsewhere:open", typeof id === "string" ? id : ""),
-    connect: () => ipcRenderer.invoke("elsewhere:connect"),
     stay: () => ipcRenderer.invoke("elsewhere:stay"),
     counts: () => ipcRenderer.invoke("elsewhere:counts"),
   },
@@ -495,42 +485,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("workspaces:open-settings", handler);
     },
   },
-  // Either page: the one-time move's line.
-  cloudSendPage: process.argv.includes("--dusk-company-desktop=1") ? {
-    notice: () => ipcRenderer.invoke("cloud-send:notice"),
-    dismiss: signature => ipcRenderer.invoke("cloud-send:dismiss", String(signature)),
-    moveRetry: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:move-retry") : Promise.reject(new Error("Choose Try again to move.")),
-    // My Cloud's page: a bot of its moving into one of its person's teams.
-    teams: () => ipcRenderer.invoke("cloud-send:teams"),
-    moveToTeam: (botId, teamId, name) => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:team-move", String(botId), String(teamId), String(name ?? "")) : Promise.reject(new Error("Choose Move to move the bot.")),
-    teamRetry: () => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:team-retry") : Promise.reject(new Error("Choose Try again to move.")),
-    openTeam: teamId => ipcRenderer.invoke("cloud-send:team-open", String(teamId)),
-    // A team's own page: its person's bots on My Cloud, and one moved in once they agree in main's own confirm.
-    teamBring: () => ipcRenderer.invoke("cloud-send:team-bring"),
-    teamBringMove: botId => navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:team-bring-move", String(botId)) : Promise.reject(new Error("Choose Move to move the bot.")),
-    teamBringStatus: () => ipcRenderer.invoke("cloud-send:team-bring-status"),
-    // The offer to move this computer's bots to My Cloud: the sheet, the line at the top and Settings → Computer.
-    moveOfferAccept: from => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:move-offer-accept", ["prompt", "banner", "settings"].includes(from) ? from : "settings")
-      : Promise.reject(new Error("Choose Move to move your bots.")),
-    moveOfferDismiss: which => ipcRenderer.invoke("cloud-send:move-offer-dismiss", which === "banner" ? "banner" : "prompt"),
-    moveOpen: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("cloud-send:move-open") : Promise.reject(new Error("Choose Open dusk cloud to open it.")),
-    // Settings → dusk cloud, Advanced: "Keep this computer's bots on this computer".
-    keepHere: () => ipcRenderer.invoke("one-home:keep"),
-    setKeepHere: on => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("one-home:keep-set", on === true) : Promise.reject(new Error("Turn the switch to keep this computer's bots here.")),
-    onNotice: cb => {
-      const handler = (_event, notice) => cb(notice);
-      ipcRenderer.on("cloud-send:notice-changed", handler);
-      return () => ipcRenderer.removeListener("cloud-send:notice-changed", handler);
-    },
-  } : undefined,
-  // A VPS's own page: its bots straight to My Cloud. Main moves only the server whose page asks; this computer's page reads.
   // Settings > Vault: this computer's page and a place's own page copy chosen items to another of the person's own places.
   // Values stay in main; main answers only those pages.
   vaultCopy: {
@@ -539,7 +493,7 @@ const bridge = {
     run: (items) => navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("vault-copy:run", items) : Promise.reject(new Error("Choose Copy to copy Vault items.")),
   },
-  // This computer's page, My Cloud's once it is home, and a place the person chose: this app's own update (apps/desktop/app-update.mjs).
+  // This computer's page and a place the person chose: this app's own update (apps/desktop/app-update.mjs).
   appUpdate: {
     state: () => ipcRenderer.invoke("app-update:state"),
     restart: () => ipcRenderer.invoke("app-update:restart"),
@@ -583,8 +537,7 @@ const bridge = {
   /** The OS's own check that a person is at this computer (Touch ID, Windows Hello, polkit), else an in-app confirm.
    * Resolves true only when they pass; never rejects for a failed check. */
   requireUserPresence: reason => ipcRenderer.invoke("presence:require", typeof reason === "string" ? reason : ""),
-  /** The window onto My Cloud once it is the person's home: this computer's screen while My Cloud can't be opened, and
-   * on My Cloud's own page a new session when its own has ended. */
+  /** This computer's screen while its server is stopped for a move (home-window.mjs). */
   home: {
     state: () => ipcRenderer.invoke("home:state"),
     onState: cb => {
@@ -593,15 +546,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("home:state-changed", handler);
     },
     retry: () => ipcRenderer.invoke("home:retry"),
-    remove: () => ipcRenderer.invoke("home:remove"),
-    buyBack: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("home:buy-back") : Promise.reject(new Error("Choose Buy back to continue.")),
-    signIn: () => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("home:sign-in") : Promise.reject(new Error("Choose Sign in to sign in again.")),
-    repair: () => ipcRenderer.invoke("home:repair"),
-    wake: (intent, send) => ipcRenderer.invoke("home:wake", String(intent), send ?? null),
-    ...(onHomePage ? { takeHeld: () => ipcRenderer.invoke("home:held") } : {}),
-    updating: onHomePage && reloadedForUpdate(),
   },
   /** This computer's page while the chosen server isn't answering (main refuses any other sender). */
   reconnect: isLocalPage ? {

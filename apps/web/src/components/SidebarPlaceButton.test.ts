@@ -16,7 +16,7 @@ const { SidebarPlaceButton, placeKind, switchPlaceCommand } = await import("./Si
 const { CommandPalette } = await import("./CommandPalette");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-type Current = { local: boolean; name: string; origin?: string; home?: boolean; role?: string };
+type Current = { local: boolean; name: string; origin?: string };
 let current: Current;
 let rail: RailState;
 const workspaces = { state: vi.fn(async () => current), menu: vi.fn(async (): Promise<void> => {}), places: vi.fn(async () => rail), onChanged: vi.fn(() => () => {}) };
@@ -41,12 +41,9 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); document.body.innerHTML = ""; });
 
-it("names what the place on screen is: this computer, a Cloud (My Cloud, a team's, home) or a server connected by hand", () => {
+it("names what the place on screen is: this computer or a server connected by hand", () => {
   expect(placeKind({ local: true })).toBe("computer");
   expect(placeKind(null)).toBe("computer");
-  expect(placeKind({ local: false, role: "member" })).toBe("cloud");
-  expect(placeKind({ local: false }, { team: true })).toBe("cloud");
-  expect(placeKind({ local: false, home: true })).toBe("cloud");
   expect(placeKind({ local: false })).toBe("server");
 });
 
@@ -95,15 +92,7 @@ it("says so when main can't open the list", async () => {
   expect(host.querySelector("[role=alert]")?.textContent).toBe("Could not open the server list. Try the server menu.");
 });
 
-it("My Cloud as home with nothing else still shows the place button, a cloud, which opens the list; nothing in a browser", async () => {
-  current = { local: false, name: "My Cloud", home: true };
-  await mount();
-  const control = button()!;
-  expect(control.getAttribute("data-place-kind")).toBe("cloud");
-  expect(control.innerHTML).toContain("cloud");
-  await act(async () => control.click());
-  expect(workspaces.menu).toHaveBeenCalledTimes(1);
-  await act(async () => root?.unmount());
+it("shows nothing in a browser", async () => {
   Object.assign(window, { duskDesktop: undefined });
   await mount();
   expect(host.querySelector("[data-sidebar-place]")).toBeNull();

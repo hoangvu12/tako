@@ -15,9 +15,8 @@ const { BotsElsewhere } = await import("./BotsElsewhere");
 let host: HTMLDivElement, root: Root;
 let finish: ((value: boolean) => void) | null = null;
 const bridge = {
-  state: vi.fn(async () => ({ places: [{ id: "srv", name: "instance-1", why: "moved" }], known: null })),
+  state: vi.fn(async () => ({ places: [{ id: "srv", name: "instance-1", why: "moved" }] })),
   open: vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; })),
-  connect: vi.fn(async () => null),
   stay: vi.fn(async () => true),
   counts: vi.fn(async () => ({ srv: 3, bogus: -1 })),
 };
@@ -95,7 +94,7 @@ it("this computer's row takes the person into this computer and stops offering t
 });
 
 it("never shows the picker once main says a place was already chosen", async () => {
-  bridge.state.mockResolvedValueOnce({ places: [{ id: "srv", name: "instance-1", why: "moved" }], known: null, chosen: true } as never);
+  bridge.state.mockResolvedValueOnce({ places: [{ id: "srv", name: "instance-1", why: "moved" }], chosen: true } as never);
   await render();
   expect(screen()).toBeNull();
 });

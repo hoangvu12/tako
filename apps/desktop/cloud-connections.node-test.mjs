@@ -24,7 +24,7 @@ function computer({ connections, answers = {}, release = () => ({ released: true
   };
 }
 
-/** My Cloud's own routes over the owner session, each call recorded; `reply` answers anything not set up here. */
+/** The other computer's own routes over the owner session, each call recorded; `reply` answers anything not set up here. */
 function cloud({ connections = [], engines = [], commands = ["npx", "node"], reply = () => ({ status: 200, body: {} }), readyAfter = 0 } = {}) {
   const calls = [];
   let reads = 0;
@@ -46,7 +46,7 @@ function cloud({ connections = [], engines = [], commands = ["npx", "node"], rep
 
 const writes = (target) => target.calls.filter(([method]) => method !== "GET").map(([method, route]) => `${method} ${route}`);
 
-test("moves keys first, then MCP servers with their secrets and connected apps, each over My Cloud's own routes", async () => {
+test("moves keys first, then MCP servers with their secrets and connected apps, each over the other computer's own routes", async () => {
   const local = computer({
     connections: [
       { id: "mcp:dodo", kind: "mcp", label: "dodo", launcher: "npx" },
@@ -75,7 +75,7 @@ test("moves keys first, then MCP servers with their secrets and connected apps, 
   assert.deepEqual(progress.map((step) => `${step.done}/${step.total} ${step.label}`), ["1/3 OpenRouter", "2/3 dodo", "3/3 Connected apps"]);
 });
 
-test("a server that needs this computer goes marked as running on it, and a server already on My Cloud is replaced", async () => {
+test("a server that needs this computer goes marked as running on it, and a server already on the other computer is replaced", async () => {
   const server = (name, extra = {}) => ({ connection: { mcp: { name, server: { type: "http", url: `https://${name}.example/mcp`, headers: {}, enabled: true, ...extra } } } });
   const local = computer({
     connections: [
@@ -124,7 +124,7 @@ test("a sign-in moves and this computer lets go of it; one that refreshed meanwh
   assert.deepEqual(result.release, []);
 });
 
-test("My Cloud keeps a sign-in of its own; with release off the result lists what this computer still holds, for later", async () => {
+test("The other computer keeps a sign-in of its own; with release off the result lists what this computer still holds, for later", async () => {
   const connections = [{ id: "mcp:linear", kind: "mcp", label: "linear", signIn: true }];
   const answers = {
     "mcp:linear": { connection: { mcp: { name: "linear", server: { type: "http", url: "https://mcp.linear.app/sse", headers: {}, enabled: true }, signIn: linearSignIn("r1") } }, digest: D1 },
@@ -159,14 +159,14 @@ test("one connection failing never stops the others; a refusal trying again can'
   } });
   const result = await sendConnections(await collectConnections(local), target, { local, waitMs: 0 });
   assert.deepEqual(result.failed, [
-    { id: "key:openai", label: "OpenAI", message: "My Cloud said: This workspace's AI is managed by its organization.", final: true },
-    { id: "key:groq", label: "Groq", message: "My Cloud did not take the Groq key.", final: false },
+    { id: "key:openai", label: "OpenAI", message: "The other computer said: This workspace's AI is managed by its organization.", final: true },
+    { id: "key:groq", label: "Groq", message: "The other computer did not take the Groq key.", final: false },
     { id: "mcp:gone", label: "gone", message: "gone could not be read on this computer.", final: false },
   ]);
   assert.deepEqual(result.moved.map((item) => item.id), ["mcp:docs"]);
 });
 
-test("waits for My Cloud to run the engines whose keys went, before anything that follows them", async () => {
+test("waits for the other computer to run the engines whose keys went, before anything that follows them", async () => {
   const local = computer({ connections: [{ id: "key:openrouter", kind: "key", label: "OpenRouter", for: ["openrouter"] }, { id: "mcp:docs", kind: "mcp", label: "docs" }],
     answers: { "key:openrouter": { connection: { config: { openrouter: { key: "k" } } } },
       "mcp:docs": { connection: { mcp: { name: "docs", server: { type: "http", url: "https://docs.example/mcp", headers: {}, enabled: false } } } } } });

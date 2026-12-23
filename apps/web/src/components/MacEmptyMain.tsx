@@ -53,7 +53,7 @@ export function MacEmptyMain({ from, onClose }: { from: ElsewherePlace; onClose:
     <GrokDialog
       data-mac-empty={from.id}
       width={560}
-      art={<Icon name={from.why === "cloud" || from.why === "team" ? "cloud" : "server"} size={24} className="text-ink-secondary" />}
+      art={<Icon name="server" size={24} className="text-ink-secondary" />}
       title={<span title={name}>{t("macEmpty.title", { name })}</span>}
       description={t("macEmpty.bodyOpen", { device })}
       onClose={onClose}

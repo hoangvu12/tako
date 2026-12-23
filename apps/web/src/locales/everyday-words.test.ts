@@ -20,10 +20,7 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
     "place.", "computer.tab.", "computer.simple.", "computer.phase.", "computer.badge.", "computer.problem.",
     "computer.screen.", "vm.cloud.", "browser.",
   ],
-  "dusk cloud: buying it, setting it up, moving to it and sharing with it": [
-    "cloudBuy.", "cloudSetup.", "cloudAdd.", "cloudHome.", "cloudAccount.",
-    "files.",
-  ],
+  "files": ["files."],
   "routines and automations": ["routines.", "automations."],
   "a bot's computer steps": ["mapComputer."],
   "Apps": ["apps.", "connectors."],

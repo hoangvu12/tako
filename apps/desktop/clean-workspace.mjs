@@ -1,6 +1,5 @@
-// A computer whose bots moved to a Cloud nobody here can reach (nobody is signed in, or the account signed in has no way to
-// that Cloud) isn't a dead end: its window opens a clean workspace, in a folder of its own beside this computer's data folder,
-// and says the bots are safe in their Cloud. Signing in as the account they moved with goes to that Cloud as ever.
+// A computer whose bots moved to a server of the person's own isn't a dead end: its own view is a clean workspace, in a
+// folder of its own beside this computer's data folder, and says the bots are safe on that server.
 //
 // The folder swap is the one named local environments use (environment-switch.mjs): one server at a time, on the same port.
 // So this computer's frozen copy isn't running while the clean workspace is: nothing in it can run, its freeze isn't touched,
@@ -8,7 +7,7 @@
 // copy empties it, and neither ever reaches this one. Nothing made here is merged anywhere.
 //
 // Security: the move's code knows one server, this computer's own copy. A top-up, a send or a lift pointed at the clean
-// workspace would upload it over the person's Cloud or report a freeze lifted that wasn't, so while the clean workspace runs
+// workspace would upload it over the person's server or report a freeze lifted that wasn't, so while the clean workspace runs
 // `realCopy` answers only what the copy's own files can say, and refuses the rest; `holding` brings the copy back first for
 // the two things that must reach it (lifting the freeze, forgetting the copy).
 import nodeFs from "node:fs";
@@ -18,7 +17,7 @@ import { WELCOME_VERSION } from "./onboarding-record.mjs";
 
 /** This first conversation stays quiet: no corner notices until a reply, no spotlights (apps/web/src/lib/onboarding.ts MET_CHIEF_HINT). */
 const QUIET_HINT = "met-chief-v1";
-/** The popup that offers to bring bots here (apps/web/src/lib/notices.ts GROK_MOVE_NOTICE) would read badly beside a line saying they're safe in the Cloud. */
+/** The popup that offers to bring bots here (apps/web/src/lib/notices.ts GROK_MOVE_NOTICE) would read badly beside a line saying they're safe on that server. */
 const NO_MOVE_POPUP = "grok-move-2026-11";
 const CLEAN = "clean-workspace";
 
@@ -36,14 +35,12 @@ export function cleanWorkspaceConfig(language = null, now = new Date()) {
  *   running(): string | null,
  *   swap(dir: string): Promise<{ ok: boolean }>,
  *   allowed?(): boolean,
- *   changed?(): void,
  *   log?(line: string): void,
  *   fs?: typeof nodeFs,
  * }} deps `dataDir`: this computer's own data folder, the frozen copy's. `running`: the folder its server runs on now.
- * `swap`: starts the server on that folder instead, and moves the window to its page. `changed`: the clean workspace started or
- * ended, so whatever depends on it (lending) looks again.
+ * `swap`: starts the server on that folder instead, and moves the window to its page.
  */
-export function createCleanWorkspace({ dataDir, running, swap, allowed = () => true, changed = () => {}, log = () => {}, fs = nodeFs }) {
+export function createCleanWorkspace({ dataDir, running, swap, allowed = () => true, log = () => {}, fs = nodeFs }) {
   const folder = () => cleanWorkspaceDir(dataDir());
   const active = () => running() === folder();
   let held = 0, swapping = false;
@@ -69,7 +66,6 @@ export function createCleanWorkspace({ dataDir, running, swap, allowed = () => t
     swapping = true;
     const done = await swap(dir).catch((error) => ({ ok: false, error })).finally(() => { swapping = false; });
     if (done?.ok !== true) { log(`clean workspace: could not start on ${dir} (${done?.error?.message ?? done?.error ?? "no answer"})`); return false; }
-    changed();
     return true;
   }
   /** The frozen copy's server again; true once it is the one running. */
@@ -88,7 +84,7 @@ export function createCleanWorkspace({ dataDir, running, swap, allowed = () => t
     ownCopy,
     marker,
     /** This computer's own view can be shown: its copy isn't frozen by a move, or the clean workspace is what runs. A frozen
-     * copy shown as a workspace reads like the bots but refuses every send ("lives on My Cloud now"). */
+     * copy shown as a workspace reads like the bots but refuses every send. */
     showable: () => active() || !marker().frozen,
     /** Opens the clean workspace; true once it runs. False when it can't, and the window says why as before. A named local
      * environment the person chose is no frozen copy, so it stays. */

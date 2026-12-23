@@ -520,7 +520,6 @@
   "apps/web/src/lib/new-bot.test.ts": {"fake": 2},
   "apps/web/src/lib/notes-import.e2e.test.ts": {"fake": 2},
   "apps/web/src/lib/notification-preferences.test.ts": {"fake": 1},
-  "apps/web/src/lib/notify.place.test.ts": {"fake": 1},
   "apps/web/src/lib/notify.test.ts": {"fake": 2},
   "apps/web/src/lib/peer-replies-preference.test.ts": {"fake": 1},
   "apps/web/src/lib/place-banner.test.ts": {"fake": 1},

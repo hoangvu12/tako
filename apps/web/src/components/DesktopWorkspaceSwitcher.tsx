@@ -16,7 +16,7 @@ export type WorkspacePlace = ReturnType<typeof useWorkspacePlace>;
  */
 export function useWorkspacePlace() {
   const bridge = window.duskDesktop?.workspaces;
-  const [current, setCurrent] = useState<{ local: boolean; name: string; origin?: string; color?: string; home?: boolean } | null>(null);
+  const [current, setCurrent] = useState<{ local: boolean; name: string; origin?: string; color?: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -33,13 +33,13 @@ export function useWorkspacePlace() {
     void openServerMenu(bridge).catch(() => setError(t("sidebar.switchServerError")))
       .finally(() => setOpen(false));
   };
-  return { bridge, current, open, error, openMenu, switchable: Boolean(bridge) && current?.home !== true };
+  return { bridge, current, open, error, openMenu, switchable: Boolean(bridge) };
 }
 
 /** The place on screen and the native Server menu. */
 export function DesktopWorkspaceSwitcher() {
   const { bridge, current, open, error, openMenu } = useWorkspacePlace();
-  if (!bridge || current?.home === true) return null;
+  if (!bridge) return null;
   const name = current?.name ?? t("sidebar.servers");
   const Icon = current?.local === false ? Cloud : Laptop;
   return <div className="px-3 py-1.5">

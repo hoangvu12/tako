@@ -98,9 +98,7 @@ function desktopCapabilities({
   frame = true,
   // A remote server's page: this computer's screen, voice and local control are never on offer.
   remote = false,
-  // the person's home page (My Cloud or their own server) is this app's page: it still listens through this computer
-  homeSpeech = false,
-  // another place the person chose, open in this window: its page gets no microphone, so only an on-device recognizer listens
+  // a place the person chose, open in this window: its page gets no microphone, so only an on-device recognizer listens
   placeSpeech = false,
 } = {}) {
   const hostPlatform = normalizedPlatform(platform);
@@ -180,7 +178,7 @@ function desktopCapabilities({
   if (remote) {
     const unavailable = { reasonCode: "remote-server" };
     Object.assign(screenPreview, { available: false, interaction: "none" }, unavailable);
-    const listens = dictation.available && (homeSpeech || (placeSpeech && dictation.onDevice));
+    const listens = dictation.available && placeSpeech && dictation.onDevice;
     if (!listens) Object.assign(dictation, { available: false, engine: "none", onDevice: false }, unavailable);
     Object.assign(localComputer, {
       available: false,

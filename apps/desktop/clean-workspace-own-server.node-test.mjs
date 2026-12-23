@@ -7,21 +7,30 @@ import test from "node:test";
 
 import { cleanWorkspaceDir, createCleanWorkspace } from "./clean-workspace.mjs";
 import { createDevServerChild } from "./dev-server-child.mjs";
-import { LOCAL, connected, world } from "./fixtures/home-window-world.mjs";
+import { createHomeWindow, HOME_SCREEN_PATH, installHomeWindowIpc } from "./home-window.mjs";
 import { installOwnHome } from "./own-home-main.mjs";
 
-// A computer whose bots moved to a server of the person's own: its own view is a clean workspace with a fresh dusk bot, the
+// A computer whose bots moved to a server of the person's own: its own view is a clean workspace with a fresh Takodachi, the
 // frozen copy stays exactly as it was on disk, and moving back runs that copy again.
 const SERVER = "https://garage.example.test";
 const PLACE = "instance-20261103-1451";
+const LOCAL = "http://127.0.0.1:8799";
 const ownFreeze = { frozen: true, cloud: SERVER, place: PLACE };
 
-function cleanSide({ fails = false } = {}) {
-  const side = { on: false, enters: 0, leaves: 0,
+/** The window's own view of this computer, over a server that is frozen by `marker` or not: `local`, what the window was told
+ * of this computer's page each time (true: go back to it whatever is shown). */
+function desk({ marker = ownFreeze, away = true, move = null, url = `${SERVER}/`, fails = false, clean, frozen } = {}) {
+  const side = { on: false, enters: 0,
     active: () => side.on,
-    enter: async () => { side.enters++; if (fails) return false; side.on = true; return true; },
-    leave: async () => { side.leaves++; side.on = false; return true; } };
-  return side;
+    enter: async () => { side.enters++; side.on = !fails; return side.on; },
+    leave: async () => { side.on = false; return true; } };
+  const frame = { url }, contents = { getURL: () => frame.url, mainFrame: frame }, handlers = new Map();
+  const w = { marker, away, move, local: [], side, frame };
+  w.home = createHomeWindow({ frozen: frozen ?? (async () => w.marker), clean: clean ?? side, window: () => ({ isDestroyed: () => false, webContents: contents }), localOrigin: () => LOCAL,
+    showLocal: (leaving) => { w.local.push(leaving); }, ownMove: () => w.move, ownAway: () => w.away });
+  installHomeWindowIpc({ ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) }, homeWindow: w.home });
+  w.ask = async (channel, event = { sender: contents, senderFrame: frame }) => handlers.get(channel)(event);
+  return w;
 }
 
 function tree(dir) {
@@ -51,52 +60,48 @@ function frozenInstall() {
 }
 
 test("a finished move to a server of the person's own opens the clean workspace and leaves the window on that server", async () => {
-  const clean = cleanSide(), w = world({ clean, journal: null, marker: ownFreeze, state: null, url: `${SERVER}/`, deps: { ownAway: () => true } });
+  const w = desk();
   await w.home.show();
-  assert.equal(clean.enters, 1);
-  assert.deepEqual(w.home.current(), { kind: "computer", clean: true, place: PLACE });
+  assert.equal(w.side.on, true);
   assert.deepEqual(w.local, [false], "the server stays on screen");
-  assert.deepEqual([w.went, w.fetched], [[], []]);
 });
 
 test("choosing this computer while viewing a personal server opens the local workspace, or throws when it fails to start", async () => {
-  const clean = cleanSide(), w = world({ clean, journal: null, marker: ownFreeze, state: null, url: `${SERVER}/`, deps: { ownAway: () => true } });
+  const w = desk();
   await w.home.show();
   await w.home.openHere();
   assert.deepEqual(w.local, [false, true]);
   assert.equal(w.home.here(), true);
 
-  const broken = world({ clean: cleanSide({ fails: true }), journal: null, marker: ownFreeze, state: null, url: `${SERVER}/`, deps: { ownAway: () => true } });
+  const broken = desk({ fails: true });
   await assert.rejects(() => broken.home.openHere(), /fresh workspace/);
   assert.equal(broken.home.here(), false);
 });
 
-test("signed in on that server, choosing this computer opens the clean workspace and keeps it until the server is chosen again", async () => {
-  const garage = { id: PLACE, name: "Garage", role: "owner", teamId: null, status: "ready", origin: SERVER, primary: false };
-  const clean = cleanSide(), w = world({ clean, journal: null, marker: ownFreeze, state: { ...connected(), clouds: [garage] }, remembered: { cloud: PLACE }, deps: { ownAway: () => true } });
-  await w.home.show();
-  assert.equal(w.url, SERVER);
-  await w.home.openHere();
-  assert.deepEqual([w.local, w.url, w.home.shown()], [[true], `${LOCAL}/`, null]);
-  await w.home.retry();
-  assert.equal(w.url, `${LOCAL}/`, "a retry or focus stays on this computer");
-  await w.home.show({ place: { cloud: PLACE } });
-  assert.deepEqual([w.home.here(), w.url, w.home.shown()?.id], [false, SERVER, PLACE]);
+test("while that move is still under way, this computer's own copy stays the one that runs, and its screen names the server", async () => {
+  const w = desk({ away: false, move: { phase: "final", name: PLACE }, url: `${LOCAL}${HOME_SCREEN_PATH}` });
+  assert.deepEqual(await w.ask("home:retry"), { screen: "moving", name: PLACE });
+  assert.equal(w.side.enters, 0);
+  assert.deepEqual(w.local, [], "the stopped server would send any page straight back to this screen");
+  w.marker = { frozen: false };
+  w.move = null;
+  await w.ask("home:retry");
+  assert.deepEqual(w.local, [true], "the server goes on again: the window leaves the screen for this computer's page");
 });
 
-test("while that move is still under way, this computer's own copy stays the one that runs", async () => {
-  const clean = cleanSide(), w = world({ clean, journal: null, marker: ownFreeze, state: null, deps: { ownAway: () => false } });
+test("this computer stopped by an old version for a cloud this app no longer opens gets the clean workspace, and its bots' folder stays", async () => {
+  const w = desk({ marker: { frozen: true, cloud: "https://old.example.test" }, away: false, url: `${LOCAL}${HOME_SCREEN_PATH}` });
   await w.home.show();
-  assert.equal(clean.enters, 0);
-  assert.equal(w.home.current().clean, undefined);
-});
-
-test("a clean workspace that can't start shows this computer as before, never a sign-in screen", async () => {
-  const clean = cleanSide({ fails: true }), w = world({ clean, journal: null, marker: ownFreeze, state: null, deps: { ownAway: () => true } });
-  await w.home.show();
-  assert.equal(clean.enters, 1);
+  assert.equal(w.side.on, true);
   assert.deepEqual(w.local, [true]);
-  assert.equal(w.home.view().screen, "opening");
+});
+
+test("this computer's screen answers only this computer's page", async () => {
+  const w = desk();
+  await assert.rejects(w.ask("home:state"), /only available/u, "a server's page is on screen");
+  w.frame.url = `${LOCAL}/`;
+  assert.deepEqual(await w.ask("home:state"), { screen: "opening" });
+  await assert.rejects(w.ask("home:state", { sender: {}, senderFrame: w.frame }), /only available/u);
 });
 
 test("an install already frozen switches on its next launch; the frozen copy stays byte for byte, and moving back runs it again", async () => {
@@ -114,18 +119,16 @@ test("an install already frozen switches on its next launch; the frozen copy sta
       return Response.json(marker ? { frozen: true, cloud: marker.cloud, place: marker.place } : { frozen: false });
     };
     const frozen = async () => (await clean.realCopy(server)("/api/move/freeze")).json();
-    let away = true;
-    const w = world({ clean, journal: null, state: null, url: `${SERVER}/`, deps: { frozen, ownAway: () => away } });
+    const w = desk({ clean, frozen });
 
     await w.home.show();
     const fresh = cleanWorkspaceDir(data);
     assert.deepEqual(swaps, [fresh]);
     assert.equal(clean.active(), true);
-    assert.equal(w.home.current().place, PLACE);
     const config = JSON.parse(fs.readFileSync(path.join(fresh, "config.json"), "utf8"));
     assert.equal(config.language, "de");
     assert.ok(config.onboarding.completedAt, "never the new-user setup");
-    assert.deepEqual(fs.readdirSync(fresh), ["config.json"], "a fresh workspace: its server adds the default dusk bot");
+    assert.deepEqual(fs.readdirSync(fresh), ["config.json"], "a fresh workspace: its server adds the default bot");
     assert.deepEqual(tree(data), before, "the frozen copy is untouched");
 
     // a second launch with the same marker keeps it, and seeds nothing over what the clean workspace made meanwhile
@@ -141,10 +144,9 @@ test("an install already frozen switches on its next launch; the frozen copy sta
       assert.equal(running, data);
       fs.rmSync(path.join(data, "moved.json"));
     });
-    away = false;
-    await w.home.changed();
+    w.away = false;
+    await w.home.show();
     assert.equal(clean.active(), false);
-    assert.equal(w.home.current().clean, undefined);
     const { "moved.json": _marker, ...restored } = before;
     assert.deepEqual(tree(data), restored, "exactly as it was before the move");
     assert.ok(fs.existsSync(path.join(fresh, "bots.json")), "nothing is deleted");
@@ -160,8 +162,8 @@ test("a launch after the move starts straight on the clean workspace, so the fro
     assert.equal(clean.startFolder(), cleanWorkspaceDir(data));
     assert.equal(JSON.parse(fs.readFileSync(path.join(cleanWorkspaceDir(data), "config.json"), "utf8")).language, "de");
     assert.deepEqual(tree(data), before);
-    fs.writeFileSync(path.join(data, "moved.json"), JSON.stringify({ v: 1, at: 1, cloud: "https://dusk-t-1.fly.dev" }));
-    assert.equal(clean.startFolder(), data, "My Cloud's freeze: the window decides, by who is signed in");
+    fs.writeFileSync(path.join(data, "moved.json"), JSON.stringify({ v: 1, at: 1, cloud: "https://old.example.test" }));
+    assert.equal(clean.startFolder(), data, "a freeze that names no server: the window decides");
     fs.rmSync(path.join(data, "moved.json"));
     assert.equal(clean.startFolder(), data);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -182,7 +184,6 @@ test("the move to a server of the person's own reads the frozen copy's own files
       journal: { read: () => null, write: () => {} },
       choice: { read: () => null, write: () => {} },
       sendState: { read: () => null, write: () => {} },
-      cloudJournal: () => null,
     });
     await own.kick();
     own.close();

@@ -17,9 +17,9 @@ export const DESKTOP_APP: readonly Action[] = [
   entry("desktop.firewall.check", C.firewallCheck, "See whether Windows Firewall keeps other devices from reaching this PC", "everyday"),
   entry("desktop.firewall.fix", C.firewallFix, "Let other devices through Windows Firewall to this PC, after one Windows admin prompt", "approval"),
   entry("desktop.set-outputs-here", C.sharedFilesOutputs, "Send bots' outputs to this computer", "everyday"),
-  entry("desktop.answer-cloud-deletes", C.sharedFilesDeletes, "Answer files deleted on the Cloud: remove here too, or keep", "approval"),
+  entry("desktop.answer-cloud-deletes", C.sharedFilesDeletes, "Answer files deleted on the server: remove here too, or keep", "approval"),
   entry("desktop.open-workspace", C.workspaceOpen, "Switch the desktop app to another workspace", "everyday"),
-  entry("desktop.remove-workspace", C.workspaceRemove, "Remove a server or Cloud from the desktop app's workspaces", "approval"),
+  entry("desktop.remove-workspace", C.workspaceRemove, "Remove a server from the desktop app's workspaces", "approval"),
   entry("desktop.set-workspace-color", C.workspaceColor, "Set the colour of the workspace the desktop app shows", "everyday"),
   entry("desktop.set-local-control", C.localControl, "Turn Linux local control on or off", "approval"),
 ];

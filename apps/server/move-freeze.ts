@@ -7,16 +7,16 @@ import type { RoutineManager } from "./routines.ts";
 import type { WaitManager } from "./waits.ts";
 import type { WebhookManager } from "./webhooks.ts";
 
-export const MOVED_REFUSAL = "This bot lives on My Cloud now.";
-/** Why a frozen copy refuses, naming the server of the person's own its bots moved to (`place`), else My Cloud. */
+export const MOVED_REFUSAL = "This bot lives on the other computer now.";
+/** Why a frozen copy refuses, naming the server of the person's own its bots moved to (`place`), else the other computer. */
 export const movedRefusal = (place: string | null): string => (place ? `This bot lives on ${place} now.` : MOVED_REFUSAL);
-/** The one page a frozen copy serves: the desktop app's screen while My Cloud can't be opened (apps/desktop/home-window.mjs). */
+/** The one page a frozen copy serves: the desktop app's screen while the other computer can't be opened (apps/desktop/home-window.mjs). */
 export const HOME_SCREEN = "/home";
 /** The desktop window's own rail of places (apps/desktop/chrome-rail.mjs): this app's page, beside whichever place is open. */
 export const RAIL_PAGE = "/rail";
 /** A path whose last part has an extension is a file of the page (a script, a picture), never a page. */
 const FILE = /\.[A-Za-z0-9]+$/u;
-export const ENDED_REFUSAL = "My Cloud has ended. It is open only so you can take your things home.";
+export const ENDED_REFUSAL = "The other computer has ended. It is open only so you can take your things home.";
 
 /** What a frozen server still changes: the freeze itself, the move's reads and lets-go, signing in and out, the backup
  * that takes things home, a connector's sign-in going home (connector-sync.ts), the Admin's signed routes and Files. */
@@ -69,9 +69,9 @@ export function createMoveFreeze({ dataDir, exportOnly = false }: { dataDir: str
 
   return {
     frozen: () => frozen,
-    /** The Cloud this computer's bots moved to, as the freeze named it. */
+    /** The address this computer's bots moved to, as the freeze named it. */
     cloud: () => movedTo,
-    /** The server of the person's own this computer's bots moved to, by the name they know it by; null for My Cloud. */
+    /** The server of the person's own this computer's bots moved to, by the name they know it by; null for the other computer. */
     place: () => place,
     refusal,
     /** Where a page of this computer's frozen copy goes instead: its home screen, never the frozen workspace. The
@@ -108,9 +108,9 @@ export function createMoveFreeze({ dataDir, exportOnly = false }: { dataDir: str
       for (const name of readdirSync(dataDir)) if (!kept(name)) rmSync(join(dataDir, name), { recursive: true, force: true });
       return true;
     },
-    /** False for a server that may never be lifted: a Cloud that ended. */
+    /** False for a server that may never be lifted: the copy of a home that ended. */
     lifts: () => !exportOnly,
-    /** False when this server may never be lifted: a Cloud that ended. */
+    /** False when this server may never be lifted: the copy of a home that ended. */
     unfreeze(): boolean {
       if (exportOnly) return false;
       if (!frozen) return true;

@@ -1,4 +1,4 @@
-// My Cloud's side of moving one of its bots into one of its person's teams (apps/desktop/team-move.mjs runs the move). While
+// My Cloud's side of moving one of its bots into one of its person's teams. While
 // the bot goes it takes no turns here and its automations are off, and which ones were on is kept, so they come back on
 // if the move stops. Once it lives in the team its routines are gone from here (they run there), and the bot stays here
 // archived, with its notes about the person, as the line that opens it in the team.

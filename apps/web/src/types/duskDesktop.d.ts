@@ -10,7 +10,7 @@ declare global {
     sublabel?: string;
     checked?: boolean;
     enabled?: boolean;
-    kind?: "computer" | "cloud" | "server";
+    kind?: "computer" | "server";
   }
 /** The package.json version, inlined by Vite's define at build time. */
 const __APP_VERSION__: string;
@@ -188,7 +188,7 @@ const __APP_VERSION__: string;
         finish(): Promise<import("../../../desktop/start-fresh.mjs").StartFreshView>;
         onChanged(cb: (view: import("../../../desktop/start-fresh.mjs").StartFreshView) => void): () => void;
       };
-      /** This computer's page, and My Cloud's own page once it is the person's home: the window onto My Cloud. */
+      /** This computer's screen while its server is stopped for a move. */
       home?: import("../../../desktop/home-window.mjs").HomeBridge;
       /** This computer's page while the chosen server isn't answering: its last-seen chats and the next look. */
       reconnect?: import("../../../desktop/workspace-reconnect.mjs").ReconnectBridge;
@@ -203,36 +203,33 @@ const __APP_VERSION__: string;
        * the page beside it comes from main), and the button on the page beside it that hides and shows it. */
       rail?: import("../../../desktop/chrome-rail.mjs").ChromeRailBridge;
       workspaces?: {
-        /** `color`: a saved server's colour name (its owner chose it while setting the Cloud up); `home`: this window's
-         * home is this Cloud, so there is nothing to switch to; `localPath`: a local workspace's folder, absent for This
-         * computer's own. */
-        state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string; home?: boolean; role?: string; localPath?: string }>;
+        /** `color`: a saved server's colour name; `localPath`: a local workspace's folder, absent for This computer's own. */
+        state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string; localPath?: string }>;
         /** The native server menu; resolves when it closes. `from: "howto"`: the Show me how tip opened it. */
         menu: (options?: { from?: "howto" }) => Promise<void>;
         /** The same list as rows for this app's own page to draw as its own menu (absent on any other page): words and
          * the kind of place only. `menuPick` runs a row of the list last served; nothing else. */
         menuRows?: (options?: { from?: "howto" }) => Promise<WorkspaceMenuRow[]>;
         menuPick?: (id: string) => Promise<void>;
-        /** One plain line for the next page, served once: a team this person is no longer in. */
-        line?: () => Promise<{ kind: "left"; name: string } | null>;
-        /** The rail's circles, for this app's page and a hosted Cloud's only (empty elsewhere, and with fewer than two
+        /** On the clean workspace's page: the person's bots went to their own server, `place` by name. */
+        line?: () => Promise<{ place: string } | null>;
+        /** The list of places, for this app's page only (empty elsewhere, and with fewer than two
          * places). Absent on an older app. */
         places?: () => Promise<import("../../../desktop/cloud-rail.mjs").RailState>;
         /** Opens a circle main listed, by its id, through main's own switch: only from the person's click. */
         open?: (id: string) => Promise<unknown>;
-        /** ＋'s fixed choices: buy a Cloud (this computer's own sheet), a server's pairing link (`link`: the one pasted on the
+        /** ＋'s fixed choices: a server's pairing link (`link`: the one pasted on the
          * sheet; without it, the clipboard's), or type its address. Resolves false when the person cancels Connect. */
-        add?: (choice: "cloud" | "link" | "address", link?: string) => Promise<unknown>;
-        /** The colour of the place this page is (This computer's too), and whether it can be changed here. Absent on an
+        add?: (choice: "link" | "address", link?: string) => Promise<unknown>;
+        /** The colour of the place this page is (This computer's too). Absent on an
          * older app. */
         look?: () => Promise<import("../../../desktop/place-look.mjs").PlaceLook | null>;
         /** That place's colour, from the person's click: one of the six swatches, or null for none. */
-        color?: (swatch: import("../../../desktop/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../../desktop/place-look.mjs").PlaceColorOutcome; look: import("../../../desktop/place-look.mjs").PlaceLook | null }>;
+        color?: (swatch: import("../../../desktop/place-look.mjs").PlaceSwatch | null) => Promise<{ outcome: import("../../../desktop/place-look.mjs").PlaceColorOutcome; look: import("../../../desktop/place-look.mjs").PlaceLook | null }>;
         /** The colour of a place the window's rail lists, by its circle's id, from the person's click on the rail's own
          * page (refused on any other page). */
-        recolor?: (id: string, swatch: import("../../../desktop/cloud-list.mjs").CloudSwatch | null) => Promise<{ outcome: import("../../../desktop/place-look.mjs").PlaceColorOutcome; look: import("../../../desktop/place-look.mjs").PlaceLook | null }>;
-        /** Remove from list: a Cloud the window's rail lists as `removable`, by its circle's id, once the person said yes on
-         * the rail's own page (refused on any other page). Absent on an older app. */
+        recolor?: (id: string, swatch: import("../../../desktop/place-look.mjs").PlaceSwatch | null) => Promise<{ outcome: import("../../../desktop/place-look.mjs").PlaceColorOutcome; look: import("../../../desktop/place-look.mjs").PlaceLook | null }>;
+        /** Remove from list: a server listed with `forget`, by its id, once the person said yes. Absent on an older app. */
         remove?: (id: string) => Promise<{ outcome: import("../lib/places").PlaceRemoveOutcome }>;
         /** Make a server of the person's own, which the rail lists with `makeHome`, their bots' home: the move starts. */
         makeHome?: (id: string) => Promise<{ started: true }>;
@@ -263,12 +260,8 @@ const __APP_VERSION__: string;
             origin?: string;
             dataDir?: string;
             missing?: boolean;
-            /** One of the six Cloud colours (environments.cjs ENTRY_COLORS). */
+            /** One of the six colours (environments.cjs ENTRY_COLORS). */
             color?: string;
-            /** The person's own My Cloud. */
-            home?: boolean;
-            /** Another Cloud of the person's own, as the verified session lists it. */
-            cloud?: { id: string; role: string };
           }>;
         }>;
         /** Local targets answer {ok, error?} (error strings are an open set); remote ones answer nothing. */

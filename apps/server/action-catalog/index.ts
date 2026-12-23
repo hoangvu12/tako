@@ -32,23 +32,15 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
     reason: "Done in the desktop app with the person at it: a folder picker, a pairing code, a sign-in, or a file saved or opened there",
     actions: [
       "Add your own server", "Reach the linked server over SSH", "Connect this app to another computer", "Add a workspace",
-      "Locate or open a shared folder", "Share a folder with My Cloud", "Move the app to Applications", "Export diagnostics or open the logs folder",
-      "Export the usage log for support", "Add, switch or sign out of an account", "Cancel a pending Cloud purchase or sign-in",
-      "Open the account dashboard", "Sign in to or out of the dusk cloud account",
+      "Locate or open a shared folder", "Move the app to Applications", "Export diagnostics or open the logs folder",
+      "Export the usage log for support",
     ],
   },
   {
     reason: "A move or backup the desktop app drives step by step between computers",
     actions: [
       "Forget a linked server", "Back up a linked server", "Restore a linked server's backup",
-      "Move this computer's bots to My Cloud", "Move a server's bots to My Cloud", "Bring bots back home",
-    ],
-  },
-  {
-    reason: "Paid in the browser on a real click; there is no server route to call",
-    actions: [
-      "Add a cloud desktop", "Get dusk cloud", "Get more space", "Buy dusk cloud", "Upgrade the plan", "Manage plan or billing",
-      "Get more pages",
+      "Move this computer's bots to a server of the person's own",
     ],
   },
   {
@@ -69,11 +61,9 @@ export const ACTIONS_WITHOUT_ENTRY: readonly { reason: string; actions: readonly
   {
     reason: "The app does it by itself",
     actions: [
-      "Lend this computer's connection to My Cloud", "Delete the frozen copy after a move", "Report that the person is active",
-      "Tell a Cloud its window is focused",
+      "Delete the frozen copy after a move", "Report that the person is active",
     ],
   },
-  { reason: "Carries sign-in tokens, which never go through a bot", actions: ["Carry this computer's AI sign-ins to dusk cloud"] },
   { reason: "Not one Action: every bot and thread route already reaches the Device the bot lives on", actions: ["Use a bot on another device"] },
   { reason: "Driven by an app's frame inside the chat", actions: ["Use an MCP App inside a chat"] },
   { reason: "Happens on an outside website", actions: ["Invite someone to a Team Cloud"] },
@@ -83,7 +73,7 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { prefix: "/api/internal/", reason: "a bot tool's own route" },
   { prefix: "/api/vault/contacts", reason: "personal contact details the person keeps in Settings → Vault; a bot reads one field through vault_contact" },
   { prefix: "/api/testing/", reason: "exists only in tests" },
-  { prefix: "/api/cloud-send/", reason: "the desktop app moving a computer to My Cloud" },
+  { prefix: "/api/cloud-send/", reason: "the desktop app moving a computer to a server" },
   { route: "/api/move/forget", reason: "the desktop app cleaning up after a move" },
   { route: "/api/team-move-in", reason: "a bot arriving on a Team Cloud" },
   { prefix: "/api/team-move-in/", reason: "a bot arriving on a Team Cloud" },

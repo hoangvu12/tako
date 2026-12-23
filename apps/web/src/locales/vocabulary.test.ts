@@ -114,13 +114,12 @@ describe("one name per thing", () => {
   it("copy that points at a control names it exactly as the control is labelled", () => {
     const e = en as Record<string, string>;
     const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
-    const myCloud = /CLOUD_HOME_NAME = "([^"]+)"/.exec(source("apps/desktop/cloud-home.mjs"))?.[1];
     // the places popup says This Mac on macOS, by the coordinator's call; elsewhere it matches the app's copy
     const thisComputer = /platform === "darwin" \? "This Mac" : "([^"]+)"/.exec(source("apps/desktop/environments.cjs"))?.[1];
     const serverMenuLocal = /\{ label: "([^"]+)", type: "radio", checked: !active/.exec(source("apps/desktop/menu.mjs"))?.[1];
     // compared without case: native menus and saved names keep their own capitals
     const lower = (text: string | undefined) => text?.toLowerCase();
-    expect([myCloud, thisComputer, serverMenuLocal].map(lower)).toEqual([e["cloudSetup.myCloud"], e["place.local"], e["place.local"]].map(lower));
+    expect([thisComputer, serverMenuLocal].map(lower)).toEqual([e["place.local"], e["place.local"]].map(lower));
   });
 
   it("the check catches every retired provider mention and lets live env names through", () => {

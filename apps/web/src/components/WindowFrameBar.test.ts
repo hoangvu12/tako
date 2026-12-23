@@ -4,18 +4,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 
-type Place = { local: boolean; name: string; origin?: string; color?: string; home?: boolean; role?: string; localPath?: string };
+type Place = { local: boolean; name: string; origin?: string; color?: string; localPath?: string };
 const fixture = vi.hoisted(() => ({
   windowChrome: "mac-inset" as "mac-inset" | "win-caption" | "native",
   windowFrame: undefined as boolean | undefined,
   dispatch: vi.fn(),
-  config: {} as { team?: { name: string } },
   look: null as { color: string | null } | null,
   frameDrawn: vi.fn(),
 }));
 vi.mock("@/lib/chrome-rail", () => ({ sayFrameDrawn: fixture.frameDrawn }));
 vi.mock("@/lib/place-look", () => ({ usePlaceLook: () => fixture.look }));
-vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: { config: fixture.config }, dispatch: fixture.dispatch }) }));
+vi.mock("@/state/store", async (original) => ({ ...await original<typeof import("@/state/store")>(), useStore: () => ({ state: { config: {} }, dispatch: fixture.dispatch }) }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { windowChrome: fixture.windowChrome, windowFrame: fixture.windowFrame }, ready: true }),
@@ -35,11 +34,10 @@ beforeEach(() => {
   document.body.append(host);
   fixture.windowChrome = "mac-inset";
   fixture.windowFrame = undefined;
-  fixture.config = {};
   fixture.look = null;
   fixture.dispatch.mockClear();
   fixture.frameDrawn.mockClear();
-  place = { local: false, name: "My Cloud", origin: "https://cloud.example", color: "blue" };
+  place = { local: false, name: "Office", origin: "https://office.example", color: "blue" };
   Object.assign(window, { duskDesktop: { workspaces: { state: async () => place, onChanged: () => () => {}, menu: async () => {} } } });
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); delete (window as { duskDesktop?: unknown }).duskDesktop; });
@@ -75,7 +73,7 @@ describe("the window frame's top bar", () => {
 
   it("names the place on screen in its middle, with its mark, quiet and in one line, and keeps it part of the drag region", async () => {
     await mount(createElement(WindowFrameBar));
-    expect(middle()!.textContent).toBe("MCMy Cloud");
+    expect(middle()!.textContent).toBe("OOffice");
     expect(middle()!.className.split(" ")).toEqual(expect.arrayContaining(["text-ink-secondary", "min-w-0"]));
     expect(middle()!.querySelector("span:last-child")!.className).toContain("truncate");
     expect(middle()!.querySelector("[aria-hidden='true']")!.getAttribute("style"), "the rail's tile, small, in the place's colour").toContain("width: 16px; height: 16px");
@@ -83,14 +81,11 @@ describe("the window frame's top bar", () => {
   });
 
   it.each([
-    [{ local: true, name: "Mac mini" }, {}, "This computer"],
-    [{ local: true, name: "Lab", localPath: "/Users/me/lab" }, {}, "Lab"],
-    [{ local: false, name: "saved name", home: true }, {}, "My cloud"],
-    [{ local: false, name: "Acme", role: "admin" }, { team: { name: "Acme" } }, "Acme"],
-    [{ local: false, name: "Office", origin: "https://office.example" }, {}, "Office"],
-  ] as const)("names %o as it should", async (shown, config, name) => {
+    [{ local: true, name: "Mac mini" }, "This computer"],
+    [{ local: true, name: "Lab", localPath: "/Users/me/lab" }, "Lab"],
+    [{ local: false, name: "Office", origin: "https://office.example" }, "Office"],
+  ] as const)("names %o as it should", async (shown, name) => {
     place = { ...shown };
-    fixture.config = config;
     await mount(createElement(WindowFrameBar));
     expect(middle()!.querySelector("span:last-child")!.textContent).toBe(name);
     expect(Boolean(middle()!.querySelector("svg.gi-laptop")), "this computer's laptop").toBe(shown.local);

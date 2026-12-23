@@ -27,7 +27,6 @@ export interface PlanRow {
 }
 export interface SendPlan {
   rows: PlanRow[];
-  cloudOnly: Array<{ key: string; kind: SendKind; label: string; detail?: string; bot?: string }>;
   baseline: Record<string, Record<string, [string, string]>>;
   removed: string[];
 }
@@ -35,8 +34,6 @@ export type SentRecord = Record<string, Record<string, [string, string]>>;
 export type OffReason = "you" | "removed";
 
 export declare const BOT_PARTS: Readonly<Record<string, readonly string[]>>;
-export declare const MOVE_LINE: string;
-export declare const TEAM_MOVE_LINE: "team-move";
 export declare const MOVE_BOT_PARTS: Readonly<Record<string, readonly string[]>>;
 export declare const AUTOMATION_KINDS: readonly MoveKind[];
 export declare const MOVE_KINDS: readonly MoveKind[];
@@ -56,5 +53,3 @@ export declare function parseSendSummary(value: unknown): SendSummary | null;
 export declare function planSend(input: { local: SendSummary | null; cloud: SendSummary | null; sent?: SentRecord; off?: Record<string, OffReason>; force?: string[] }): SendPlan;
 export declare function pendingRows(plan: Pick<SendPlan, "rows">): PlanRow[];
 export declare function differenceSignature(plan: SendPlan): string;
-export function failedSummary(outcome: import("./cloud-send.mjs").CloudSendOutcome): import("./cloud-send.mjs").CloudSendFailure;
-export function resultKey(last: { at: number }): string;

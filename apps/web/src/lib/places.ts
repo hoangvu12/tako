@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CloudSwatch } from "../../../desktop/cloud-list.mjs";
 import type { RailPlace, RailState } from "../../../desktop/cloud-rail.mjs";
-import type { PlaceColorOutcome } from "../../../desktop/place-look.mjs";
-import { ipcErrorText } from "@/lib/plain-error";
-import { t } from "@/lib/i18n";
 
 const NONE: RailState = { places: [], add: { link: false, address: false } };
 let current: RailState = NONE;
@@ -47,40 +43,17 @@ export function usePlaces(): RailState {
   return state;
 }
 
-/** A place's colour, chosen in its menu on the window's rail: main saves it (on the Admin for a Cloud) whatever that
- * place's server runs, and the circle shows it once the list is read again. */
-export async function recolorPlace(id: string, swatch: CloudSwatch | null): Promise<PlaceColorOutcome> {
-  const answer = await bridge()?.recolor?.(id, swatch).catch(() => null);
-  if (!answer) return "failed";
-  if (answer.outcome === "saved") void refreshPlaces();
-  return answer.outcome;
-}
-
-/** Remove from list, from a circle's menu once the person said yes: main takes that Cloud off their list on the Admin, and
- * the circle goes with main's next list. An older app (no such channel) answers `unsupported`. */
-export type PlaceRemoveOutcome = "removed" | "refused" | "gone" | "unsupported" | "failed";
+/** Remove from list, once the person said yes: this app forgets that server, and it goes with main's next list. An older app
+ * (no such channel) answers `unsupported`. */
+export type PlaceRemoveOutcome = "removed" | "unsupported" | "failed";
 
 export async function removePlace(id: string): Promise<PlaceRemoveOutcome> {
   const remove = bridge()?.remove;
   if (!remove) return "unsupported";
   const answer = await remove(id).catch(() => null);
   if (!answer) return "failed";
-  if (answer.outcome === "removed" || answer.outcome === "gone") void refreshPlaces();
+  if (answer.outcome === "removed") void refreshPlaces();
   return answer.outcome;
-}
-
-/** Make … my home, from a server's menu: main starts moving this computer's bots there. True once it started, else main's
- * own words for why not. */
-export async function makeHome(id: string): Promise<true | string> {
-  const start = bridge()?.makeHome;
-  if (!start) return t("rail.makeHomeFailed");
-  try {
-    await start(id);
-    void refreshPlaces();
-    return true;
-  } catch (cause) {
-    return ipcErrorText(cause) ?? t("rail.makeHomeFailed");
-  }
 }
 
 /** A circle's letters: the first of up to two words, so "Client A" is CA and "Acme" is A. */

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { beforeEach, vi } from "vite-plus/test";
-import { choosePlacesHere, dismissKey, elsewhereCovered, macEmptyFrom, parseBotCounts, elsewhereScreen, emptyHere, parseElsewhereView, SIMULATED_FRESH_INSTALL } from "./bots-elsewhere";
+import { choosePlacesHere, dismissKey, elsewhereCovered, macEmptyFrom, parseBotCounts, elsewhereScreen, emptyHere, parseElsewhereView } from "./bots-elsewhere";
 
 const VPS = { id: "srv", name: "my-vps", why: "moved" as const };
-const TEAM = { id: "team", name: "Studio", why: "team" as const };
+const OFFICE = { id: "office", name: "Office", why: "server" as const };
 
 const memoryStorage = () => { const kept = new Map<string, string>(); return { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, String(value)); }, removeItem: (key: string) => { kept.delete(key); }, clear: () => kept.clear() }; };
 
@@ -11,20 +11,19 @@ describe("bots elsewhere", () => {
   beforeEach(() => { vi.stubGlobal("localStorage", memoryStorage()); });
 
   it("offers the places only until the person has picked where to open once", () => {
-    const view = { places: [VPS], known: null };
-    expect(elsewhereScreen({ view, empty: true, dismissed: [] })?.kind).toBe("bots-on");
+    const view = { places: [VPS] };
+    expect(elsewhereScreen({ view, empty: true, dismissed: [] })?.place).toEqual(VPS);
     expect(elsewhereScreen({ view: { ...view, chosen: true }, empty: true, dismissed: [] })).toBeNull();
-    expect(elsewhereScreen({ view: { ...SIMULATED_FRESH_INSTALL, chosen: true }, empty: true, dismissed: [] })).toBeNull();
     choosePlacesHere();
     expect(elsewhereScreen({ view, empty: true, dismissed: [] })).toBeNull();
   });
 
   it("an empty page by choice names where the bots are, for its empty state", () => {
-    const view = { places: [VPS, TEAM], known: null, chosen: true };
+    const view = { places: [VPS, OFFICE], chosen: true };
     expect(macEmptyFrom({ view, empty: true, screen: null })).toEqual(VPS);
     expect(macEmptyFrom({ view, empty: false, screen: null })).toBeNull();
-    expect(macEmptyFrom({ view, empty: true, screen: { kind: "bots-on", place: VPS, others: [] } })).toBeNull();
-    expect(macEmptyFrom({ view: { places: [], known: null }, empty: true, screen: null })).toBeNull();
+    expect(macEmptyFrom({ view, empty: true, screen: { place: VPS, others: [] } })).toBeNull();
+    expect(macEmptyFrom({ view: { places: [] }, empty: true, screen: null })).toBeNull();
   });
 
   it("counts only the person's own bots: Dusk and bots off the sidebar leave a place empty", () => {
@@ -34,27 +33,24 @@ describe("bots elsewhere", () => {
   });
 
   it("an empty page with bots elsewhere names the likeliest place, never a blank first run", () => {
-    const view = { places: [VPS, TEAM], known: null };
-    expect(elsewhereScreen({ view, empty: true, dismissed: [] })).toEqual({ kind: "bots-on", place: VPS, others: [TEAM] });
+    const view = { places: [VPS, OFFICE] };
+    expect(elsewhereScreen({ view, empty: true, dismissed: [] })).toEqual({ place: VPS, others: [OFFICE] });
     expect(elsewhereScreen({ view, empty: false, dismissed: [] })).toBeNull();
     expect(elsewhereScreen({ view: null, empty: true, dismissed: [] })).toBeNull();
-    expect(elsewhereScreen({ view: { places: [], known: null }, empty: true, dismissed: [] })).toBeNull();
+    expect(elsewhereScreen({ view: { places: [] }, empty: true, dismissed: [] })).toBeNull();
   });
 
-  it("a fresh install whose account set up elsewhere offers to connect, until the person starts here instead", () => {
-    const screen = elsewhereScreen({ view: SIMULATED_FRESH_INSTALL, empty: true, dismissed: [] });
-    expect(screen).toEqual({ kind: "set-up-on", setup: { kind: "server", name: "My VPS" } });
-    expect(elsewhereScreen({ view: SIMULATED_FRESH_INSTALL, empty: true, dismissed: [dismissKey(screen!)] })).toBeNull();
-    const bots = elsewhereScreen({ view: { places: [VPS], known: null }, empty: true, dismissed: [] })!;
-    expect(elsewhereScreen({ view: { places: [VPS], known: null }, empty: true, dismissed: [dismissKey(bots)] })).toBeNull();
-    expect(elsewhereScreen({ view: { places: [TEAM], known: null }, empty: true, dismissed: [dismissKey(bots)] })?.kind).toBe("bots-on");
+  it("stays away from a place the person set aside, and still offers another", () => {
+    const bots = elsewhereScreen({ view: { places: [VPS] }, empty: true, dismissed: [] })!;
+    expect(elsewhereScreen({ view: { places: [VPS] }, empty: true, dismissed: [dismissKey(bots)] })).toBeNull();
+    expect(elsewhereScreen({ view: { places: [OFFICE] }, empty: true, dismissed: [dismissKey(bots)] })?.place).toEqual(OFFICE);
   });
 
   it("takes only well-formed places from main", () => {
-    expect(parseElsewhereView({ places: [VPS, { id: 1 }, { id: "x", name: " ", why: "server" }, { id: "y", name: "Y", why: "moon" }], known: { kind: "phone", name: "x" } }))
-      .toEqual({ places: [VPS], known: null, chosen: false });
-    expect(parseElsewhereView(null)).toEqual({ places: [], known: null, chosen: false });
-    expect(parseElsewhereView({ places: [], known: null, chosen: true }).chosen).toBe(true);
+    expect(parseElsewhereView({ places: [VPS, { id: 1 }, { id: "x", name: " ", why: "server" }, { id: "y", name: "Y", why: "moon" }] }))
+      .toEqual({ places: [VPS], chosen: false });
+    expect(parseElsewhereView(null)).toEqual({ places: [], chosen: false });
+    expect(parseElsewhereView({ places: [], chosen: true }).chosen).toBe(true);
   });
 
   it("steps aside for the sheets its ways out open, so adding a place shows its setup rather than this screen", () => {
@@ -70,16 +66,17 @@ describe("bots elsewhere", () => {
   });
 });
 
-describe("the places chooser on a new subscriber's empty computer", () => {
-  const cloud = { places: [{ id: "c1", name: "My Cloud", why: "cloud" as const }], known: null };
+describe("the places chooser on an empty computer", () => {
+  const SERVER = { id: "c1", name: "Office", why: "server" as const };
+  const view = { places: [SERVER] };
   it("waits for main's bot counts, and shows nothing to pick when no place holds bots", () => {
-    expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: null }), "still asking").toBeNull();
-    expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: { c1: 0 } }), "a cloud just made").toBeNull();
-    expect(macEmptyFrom({ view: cloud, empty: true, screen: null, counts: { c1: 0 } })).toBeNull();
+    expect(elsewhereScreen({ view, empty: true, dismissed: [], counts: null }), "still asking").toBeNull();
+    expect(elsewhereScreen({ view, empty: true, dismissed: [], counts: { c1: 0 } }), "a server just set up").toBeNull();
+    expect(macEmptyFrom({ view, empty: true, screen: null, counts: { c1: 0 } })).toBeNull();
   });
   it("still shows for someone whose bots live elsewhere, or whose place couldn't say", () => {
-    expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: { c1: 2 } })?.kind).toBe("bots-on");
-    expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [], counts: {} })?.kind, "asleep or unreachable").toBe("bots-on");
-    expect(elsewhereScreen({ view: cloud, empty: true, dismissed: [] })?.kind, "an app that can't count").toBe("bots-on");
+    expect(elsewhereScreen({ view, empty: true, dismissed: [], counts: { c1: 2 } })?.place).toEqual(SERVER);
+    expect(elsewhereScreen({ view, empty: true, dismissed: [], counts: {} })?.place, "asleep or unreachable").toEqual(SERVER);
+    expect(elsewhereScreen({ view, empty: true, dismissed: [] })?.place, "an app that can't count").toEqual(SERVER);
   });
 });

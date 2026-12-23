@@ -17,7 +17,7 @@ const names = windows => windows.map(win => win?.name ?? null);
 
 function harness({ packaged = true, appleSpeech = true, platform = "darwin", remote = false, register, serve = () => undefined } = {}) {
   const h = { handlers: new Map(), listeners: new Map(), guards: new Map(), started: [], stopped: [], finished: [], requests: [], links: [], reveals: 0, log: [],
-    registered: new Map(), windows: [], busy: false, fail: {}, away: false, starting: false };
+    registered: new Map(), windows: [], busy: false, fail: {}, starting: false };
   const owners = new Map();
   class FakeBrowserWindow {
     static fromWebContents(contents) { return owners.get(contents) ?? null; }
@@ -65,7 +65,7 @@ function harness({ packaged = true, appleSpeech = true, platform = "darwin", rem
   };
   const screen = { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayNearestPoint: () => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) };
   h.start = () => h.talk.start({ globalShortcut, screen, prefs: createDesktopPrefs({ read: () => ({ talkShortcut: true }), write: () => {} }), remote: () => remote,
-    away: failing("away", () => h.away), starting: () => h.starting,
+    starting: () => h.starting,
     localRequest: route => { h.requests.push(["local", route]); return answer(route); }, dataDir: () => "/Users/a/.duskbot" });
   h.handle = (channel, event, ...args) => h.handlers.get(channel)(event, ...args);
   h.press = () => h.registered.get("Control+Alt+Space")();
@@ -88,16 +88,11 @@ test("every list of the app's windows leaves the talk box out", () => {
 });
 
 test("main hands the talk wiring its speech sinks, this computer's own server and window, and closes it first on quit", () => {
-  assert.match(main, /const talk = installTalk\(\{ ipcMain, localOnly, placePage: event => homeWindow\.homePage\(event\) \|\| Boolean\(activePageOrigin\(event\)\), BrowserWindow, appleSpeech: nativeActions\.appleSpeech,\s*speech: \{ start: startSpeech, stop: stopSpeech, finish: finishSpeech, busy: speechBusy \},/);
+  assert.match(main, /const talk = installTalk\(\{ ipcMain, localOnly, placePage: event => Boolean\(activePageOrigin\(event\)\), BrowserWindow, appleSpeech: nativeActions\.appleSpeech,\s*speech: \{ start: startSpeech, stop: stopSpeech, finish: finishSpeech, busy: speechBusy \},/);
   assert.match(main, /packaged: app\.isPackaged, devUrl: DEV_URL, nativeImage, iconPath: APP_ICON, openLink: queueChatLink, reveal: revealForLink, log: slog \}\);/);
-  assert.match(main, /talk\.start\(\{ globalShortcut, screen, prefs: desktopPrefs, remote: \(\) => Boolean\(desktopRemoteAccess\), away: \(\) => homeWindow\.current\(\)\.kind !== "computer", starting: \(\) => !serverReady, localRequest: localServerRequest, dataDir: \(\) => runningDataDir \}\);/);
+  assert.match(main, /talk\.start\(\{ globalShortcut, screen, prefs: desktopPrefs, remote: \(\) => Boolean\(desktopRemoteAccess\), starting: \(\) => !serverReady, localRequest: localServerRequest, dataDir: \(\) => runningDataDir \}\);/);
   assert.match(main, /app\.on\("before-quit", \(e\) => \{\s*talk\.close\(\);/);
   assert.doesNotMatch(main, /ipcMain\.handle\("(?:speech|talk-shortcut|call):/);
-});
-
-test("main tells the talk wiring when home changes and which skin the app painted", () => {
-  assert.match(main, /const homeWindow = createHomeWindow\(\{[^]*?rehomed: \(\) => talk\.homeChanged\(\),[^]*?\}\);\ninstallHomeWindowIpc/);
-  assert.match(main, /ipcMain\.handle\("desktop:skin", \(event, skin\) => \{\s*if \(!isKnownSkin\(skin\)\) return false;\s*if \(chromeRail\.owns\(event\)\) return true;\s*try \{\s*talk\.skin\(skin\);/);
 });
 
 test("the talk bridge keys stay off unknown pages; any place the person chose listens and reports its call", () => {
@@ -107,15 +102,7 @@ test("the talk bridge keys stay off unknown pages; any place the person chose li
   assert.doesNotMatch(list("REMOTE_SAFE"), /speech/i);
   assert.doesNotMatch(list("REMOTE_SAFE"), /voiceInput/);
   assert.doesNotMatch(list("PLACE_PAGE"), /talkShortcut/);
-  assert.doesNotMatch(list("HOME_PAGE"), /talkShortcut/);
-  assert.match(preload, /const onPlacePage = !isLocalPage && \(onHomePage \|\| placePage\(\)\);/);
-});
-
-test("main lets the home page and the window's chosen server listen, and says so in their capabilities", () => {
-  assert.match(main, /homeSpeech: homeWindow\.homePage\(event\), placeSpeech: Boolean\(activePageOrigin\(event\)\),/);
-  assert.match(main, /const kind = isLocal \? "local" : homeWindow\.homePage\(page\) \? "home" : activePageOrigin\(page\) \? "place" : "remote";/);
-  assert.match(main, /build\(true, kind === "home", kind === "place"\)/);
-  assert.match(main, /installVoiceInput\(\{ ipcMain, localOnly, placePage: event => homeWindow\.homePage\(event\) \|\| Boolean\(activePageOrigin\(event\)\),/);
+  assert.match(preload, /const onPlacePage = !isLocalPage && placePage\(\);/);
 });
 
 test("every microphone channel answers only this computer's page or a place the person chose", () => {
@@ -278,28 +265,6 @@ test("clicking the box opens its chat by a link with both ids escaped, or else j
   sink.end({ code: 0, reason: "completed" });
   h.click("open");
   assert.deepEqual(h.links, ["duskbot://thread/t%201%2Fx?bot=b%3F1%26x"]);
-  h.talk.close();
-});
-
-test("while home is My Cloud or this computer's copy is frozen the shortcut is unavailable and the key free; home here again takes it back", () => {
-  const h = harness();
-  h.away = true;
-  h.start();
-  assert.equal(h.handle("talk-shortcut:state", {}).available, false);
-  assert.deepEqual([...h.registered.keys()], []);
-  assert.equal(h.handle("talk-shortcut:set", {}, { enabled: false }).available, false, "a change does nothing meanwhile");
-  h.away = false;
-  h.talk.homeChanged();
-  assert.equal(h.handle("talk-shortcut:state", {}).available, true);
-  assert.deepEqual([...h.registered.keys()], ["Control+Alt+Space"]);
-  h.away = true;
-  h.talk.homeChanged();
-  assert.deepEqual([...h.registered.keys()], []);
-  h.fail.away = "home unknown";
-  assert.doesNotThrow(() => h.talk.homeChanged());
-  assert.deepEqual(h.log, ["talk home change failed: home unknown"]);
-  const early = harness();
-  assert.doesNotThrow(() => early.talk.homeChanged(), "before start");
   h.talk.close();
 });
 

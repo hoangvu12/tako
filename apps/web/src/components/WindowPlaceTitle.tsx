@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { usePlaceLook } from "@/lib/place-look";
-import { useStore } from "@/state/store";
 import { PlaceMark } from "./PlaceMark";
 
 type WorkspaceState = Awaited<ReturnType<NonNullable<NonNullable<typeof window.duskDesktop>["workspaces"]>["state"]>>;
@@ -21,22 +20,11 @@ export function useWindowPlace(): WorkspaceState | null {
   return place;
 }
 
-/** What the window's top bar calls the place: This computer, My Cloud while it is the window's only home (a team's name
- * on a team's Cloud), else the name it was saved under. */
-export function windowPlaceName(place: WorkspaceState, team: string | undefined): string {
-  if (place.home) return team || t("cloudSetup.myCloud");
-  if (place.local && !place.localPath) return t("rail.thisComputer");
-  return place.name;
-}
-
-export function windowPlaceMark(place: WorkspaceState, team: string | undefined, color?: unknown): {
-  kind: "computer" | "cloud" | "team";
-  name: string;
-  color: unknown;
-} {
+/** What the window's top bar calls the place: This computer, else the name it was saved under. */
+export function windowPlaceMark(place: WorkspaceState, color?: unknown): { kind: "computer" | "server"; name: string; color: unknown } {
   return {
-    kind: place.local ? "computer" : place.role ? "team" : "cloud",
-    name: windowPlaceName(place, team),
+    kind: place.local ? "computer" : "server",
+    name: place.local && !place.localPath ? t("rail.thisComputer") : place.name,
     color: color ?? place.color ?? null,
   };
 }
@@ -46,9 +34,8 @@ export function windowPlaceMark(place: WorkspaceState, team: string | undefined,
 export function WindowPlaceTitle() {
   const place = useWindowPlace();
   const look = usePlaceLook();
-  const { state } = useStore();
   if (!place) return <span aria-hidden="true" />;
-  const mark = windowPlaceMark(place, state.config?.team?.name, look?.color);
+  const mark = windowPlaceMark(place, look?.color);
   return <div data-window-place className="flex min-w-0 items-center justify-center gap-1.5 px-2 text-[12px] font-medium text-ink-secondary">
     <PlaceMark place={mark} size={16} />
     <span className="min-w-0 truncate">{mark.name}</span>

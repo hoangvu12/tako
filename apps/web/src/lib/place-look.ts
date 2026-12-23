@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CloudSwatch } from "../../../desktop/cloud-list.mjs";
-import type { PlaceColorOutcome, PlaceLook } from "../../../desktop/place-look.mjs";
+import type { PlaceColorOutcome, PlaceLook, PlaceSwatch } from "../../../desktop/place-look.mjs";
 import { cloudColor } from "@/lib/cloud-look";
 
 let current: PlaceLook | null = null;
@@ -32,7 +31,7 @@ function start() {
   void refreshPlaceLook();
 }
 
-/** The colour of the place this page is, and whether it can be changed here: none in a browser and on an older app.
+/** The colour of the place this page is: none in a browser and on an older app.
  * The sidebar's tint and Settings read the same one. */
 export function usePlaceLook(): PlaceLook | null {
   const [look, setLook] = useState<PlaceLook | null>(current);
@@ -46,9 +45,9 @@ export function usePlaceLook(): PlaceLook | null {
   return look;
 }
 
-/** The person chose a swatch: main saves it (on the Admin for a Cloud) and answers the place's look, which the tint and
+/** The person chose a swatch: main saves it and answers the place's look, which the tint and
  * the rail's circle follow at once. */
-export async function choosePlaceColor(swatch: CloudSwatch | null): Promise<PlaceColorOutcome> {
+export async function choosePlaceColor(swatch: PlaceSwatch | null): Promise<PlaceColorOutcome> {
   const workspaces = bridge();
   if (!workspaces?.color) return "failed";
   const answer = await workspaces.color(swatch).catch(() => null);

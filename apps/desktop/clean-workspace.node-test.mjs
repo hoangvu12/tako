@@ -5,25 +5,23 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { cleanWorkspaceConfig, cleanWorkspaceDir, createCleanWorkspace } from "./clean-workspace.mjs";
-import { installOneHome } from "./one-home-main.mjs";
 import { WELCOME_VERSION } from "./onboarding-record.mjs";
 
-const CLOUD = "https://dusk-t-1.fly.dev";
+const SERVER = "https://garage.example.test";
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 
-/** A computer's data folder on disk, frozen for My Cloud, with the one server the app runs at a time: `running`, and each
+/** A computer's data folder on disk, frozen by a finished move, with the one server the app runs at a time: `running`, and each
  * request as [the folder it reached, method, route]. */
-function computer(t, { frozen = { v: 1, at: 1, cloud: CLOUD } } = {}) {
+function computer(t, { frozen = { v: 1, at: 1, cloud: SERVER } } = {}) {
   const parent = mkdtempSync(join(tmpdir(), "dusk-clean-"));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const dataDir = join(parent, ".duskbot");
-  const w = { dataDir, cleanDir: cleanWorkspaceDir(dataDir), running: dataDir, swaps: [], requests: [], swapFails: false, changes: 0 };
+  const w = { dataDir, cleanDir: cleanWorkspaceDir(dataDir), running: dataDir, swaps: [], requests: [], swapFails: false };
   mkdirSync(dataDir, { recursive: true });
   w.write = (name, text) => { writeFileSync(join(dataDir, name), text); };
   w.clean = createCleanWorkspace({
     dataDir: () => dataDir, running: () => w.running,
     swap: async (dir) => { w.swaps.push(dir); if (w.swapFails) return { ok: false, error: "switch-failed" }; await new Promise((resolve) => setImmediate(resolve)); w.running = dir; return { ok: true }; },
-    changed: () => { w.changes++; },
   });
   w.request = async (route, init) => { w.requests.push([w.running, (init?.method ?? "GET").toUpperCase(), route]); return json({ frozen: w.running === dataDir && Boolean(frozen) }); };
   if (frozen) w.write("moved.json", JSON.stringify(frozen));
@@ -42,7 +40,6 @@ test("opening it starts the server on its own folder, once, set up so the new-us
   assert.equal(await w.clean.enter(), true);
   assert.deepEqual(w.swaps, [w.cleanDir]);
   assert.equal(w.clean.active(), true);
-  assert.equal(w.changes, 1, "what depends on it (lending) looks again");
   const config = JSON.parse(readFileSync(join(w.cleanDir, "config.json"), "utf8"));
   assert.equal(config.language, "de");
   assert.equal(config.onboarding.version, WELCOME_VERSION);
@@ -71,7 +68,6 @@ test("leaving only ever swaps from the clean workspace, and a swap that fails sa
   w.swapFails = true;
   assert.equal(await w.clean.enter(), false, "the window then says why, as before");
   assert.equal(w.clean.active(), false);
-  assert.equal(w.changes, 0);
 });
 
 test("a local environment the person chose is no frozen copy: it stays, and nothing is set up", async (t) => {
@@ -82,7 +78,7 @@ test("a local environment the person chose is no frozen copy: it stays, and noth
   assert.equal(existsSync(w.cleanDir), false);
 });
 
-test("it isn't for an app that can't sign in here", async (t) => {
+test("it isn't for an app that only controls another computer", async (t) => {
   const w = computer(t);
   const off = createCleanWorkspace({ dataDir: () => w.dataDir, running: () => w.running, swap: async (dir) => { w.swaps.push(dir); return { ok: true }; }, allowed: () => false });
   assert.equal(await off.enter(), false);
@@ -98,9 +94,9 @@ test("one swap at a time: open, leave and open again at once end where the last 
 });
 
 test("the marker is the frozen copy's own, read from its folder whichever server runs", async (t) => {
-  const w = computer(t, { frozen: { v: 1, at: 1, cloud: CLOUD, place: "Garage" } });
+  const w = computer(t, { frozen: { v: 1, at: 1, cloud: SERVER, place: "Garage" } });
   await w.clean.enter();
-  assert.deepEqual(w.clean.marker(), { frozen: true, cloud: CLOUD, place: "Garage" });
+  assert.deepEqual(w.clean.marker(), { frozen: true, cloud: SERVER, place: "Garage" });
   w.write("moved.json", "not json");
   assert.deepEqual(w.clean.marker(), { frozen: true }, "as the server reads it: a marker it can't read is still frozen");
   rmSync(join(w.dataDir, "moved.json"));
@@ -114,8 +110,8 @@ test("the move's server, while the clean workspace runs: the copy's own marker a
   assert.deepEqual(w.requests, [[w.dataDir, "GET", "/api/bots?messages=0"]], "its own copy running: passed on");
   w.requests.length = 0;
   await w.clean.enter();
-  assert.deepEqual(await (await request("/api/move/freeze")).json(), { frozen: true, cloud: CLOUD });
-  assert.deepEqual(await (await request("/.well-known/duskbot/environment")).json(), { environmentId: "own-copy-id" }, "the Admin never hears the clean folder's identity as this computer's");
+  assert.deepEqual(await (await request("/api/move/freeze")).json(), { frozen: true, cloud: SERVER });
+  assert.deepEqual(await (await request("/.well-known/duskbot/environment")).json(), { environmentId: "own-copy-id" }, "nobody hears the clean folder's identity as this computer's");
   for (const [route, init] of [["/api/bots?messages=0"], ["/api/cloud-send?move=1"], ["/api/config"], ["/api/move/freeze", { method: "POST" }], ["/api/move/freeze", { method: "DELETE" }], ["/api/move/forget", { method: "POST" }], ["/api/workspace-backup/upload", { method: "POST" }]]) {
     await assert.rejects(request(route, init), { code: "clean-workspace" }, `${init?.method ?? "GET"} ${route}`);
   }
@@ -141,48 +137,8 @@ test("what must reach the frozen copy brings its server back first, and nothing 
   await assert.rejects(w.clean.holding(async () => assert.fail("never on the clean workspace")), /could not go back/u);
 });
 
-/** One home on the real journal and the real clean workspace: every request that reaches this computer's server is recorded,
- * with the folder it reached. `state`: the sign-in. */
-function moved(t, { state, journal = null, marker, gone = null, version = "0.1.141" } = {}) {
-  const w = computer(t, marker === undefined ? {} : { frozen: marker });
-  w.journal = journal;
-  w.state = state;
-  w.lent = [];
-  w.fetches = [];
-  w.main = installOneHome({
-    ipcMain: { handle: () => {} }, cloudPage: () => "local", server: () => null, clean: w.clean,
-    home: () => ({ origin: CLOUD, grant: async () => ({ origin: CLOUD, code: "AAAA", expiresAt: Date.now() + 60_000 }) }),
-    cookieFetch: async (url) => { w.fetches.push(String(url)); return json({ v: 1, items: [], bots: [] }); },
-    reconnect: async () => false, power: { asleep: () => false }, file: () => join(w.dataDir, "..", "cloud-send.json"), window: () => null, localOrigin: () => "http://127.0.0.1:4100",
-    fetch: async (url) => { w.fetches.push(String(url)); return json({ error: "no" }, 500); }, localRequest: w.request,
-    account: () => ({ state: () => w.state, pairHome: async () => ({ origin: CLOUD, code: "AAAA" }), movedTo: async () => gone }),
-    journalFile: () => join(w.dataDir, "..", "one-home.json"), tempRoot: () => join(w.dataDir, "..", "temp"), journal: { read: () => w.journal, write: (value) => { w.journal = value; } },
-    keep: { read: () => null, write: () => {} }, lend: async (projects) => { w.lent.push(projects); }, phone: { paired: () => false, stop: async () => {}, start: async () => {} },
-    version, log: () => {},
-  });
-  t.after(() => w.main.close());
-  return w;
-}
-const owner = { id: "acct-1", email: "a@dusk-test.example" };
-const ready = (extra = {}) => ({ status: "connected", account: owner, deviceId: "d1", entitlement: { plan: "pro", status: "active" }, machine: { status: "ready", origin: CLOUD, moves: true }, ...extra });
-const done = (extra = {}) => ({ v: 1, phase: "done", cloud: { origin: CLOUD, account: owner.id, machine: CLOUD }, startedAt: 1, doneAt: 2, frozenAt: 2, version: "0.1.140", reported: "d1", lent: true, phoneStopped: true, ...extra });
-const onClean = (w) => w.requests.filter(([folder]) => folder === w.cleanDir);
-
-test("a top-up can't read the clean workspace: it waits, with no hour's penalty, and goes once this computer's own copy answers", async (t) => {
-  const w = moved(t, { state: ready(), journal: done({ doneAt: Date.now() }) });
-  await w.clean.enter();
-  await w.main.kick();
-  assert.deepEqual(onClean(w), []);
-  assert.equal(w.journal.version, "0.1.140", "the top-up didn't count as made");
-  assert.equal(w.journal.retryAt, undefined, "and isn't put off");
-  await w.clean.leave();
-  w.requests.length = 0;
-  await w.main.kick();
-  assert.deepEqual(w.requests[0], [w.dataDir, "GET", "/api/cloud-send?move=1"], "its own copy running, the same top-up does read this computer's server");
-});
-
-test("while the server is on its way between the two, nothing reaches it, and a top-up waits for it", async (t) => {
-  const w = moved(t, { state: ready(), journal: done() });
+test("while the server is on its way between the two, nothing reaches it", async (t) => {
+  const w = computer(t);
   let finish;
   const started = new Promise((resolve) => { finish = resolve; });
   const clean = createCleanWorkspace({ dataDir: () => w.dataDir, running: () => w.running, swap: async (dir) => { await started; w.running = dir; return { ok: true }; } });
@@ -198,71 +154,12 @@ test("while the server is on its way between the two, nothing reaches it, and a 
   assert.equal(clean.ownCopy(), true);
 });
 
-test("settling can't record this computer as lent from the clean workspace's empty bot list", async (t) => {
-  const w = moved(t, { state: { status: "signed-out" }, journal: done({ lent: undefined }) });
-  await w.clean.enter();
-  await w.main.kick();
-  assert.deepEqual(onClean(w), []);
-  assert.deepEqual(w.lent, []);
-  assert.equal(w.journal.lent, undefined);
-  await w.clean.leave();
-  await w.main.kick();
-  assert.deepEqual(w.lent, [[]], "its own copy running, it lends what's there");
-  assert.equal(w.journal.lent, true);
-});
-
-test("a send can't read the clean workspace", async (t) => {
-  const w = moved(t, { state: ready(), journal: done() });
-  await w.clean.enter();
-  await assert.rejects(w.main.move({ final: true }));
-  assert.deepEqual(onClean(w), []);
-});
-
-test("no first move and no freeze from the clean workspace: the frozen copy's own marker still says frozen", async (t) => {
-  const w = moved(t, { state: ready(), journal: null });
-  await w.clean.enter();
-  await w.main.kick();
-  assert.equal(w.journal, null, "no move started");
-  assert.deepEqual(onClean(w), []);
-  assert.deepEqual(w.main.oneHome.facts().noted, "frozen_without_move");
-});
-
-test("another account leaves the journal alone, and nothing reaches the clean workspace", async (t) => {
-  const w = moved(t, { state: ready({ account: { id: "acct-2", email: "b@dusk-test.example" } }), journal: done() });
-  await w.clean.enter();
-  const before = structuredClone(w.journal);
-  await w.main.kick();
-  assert.deepEqual(w.journal, before);
-  assert.deepEqual(onClean(w), []);
-});
-
-test("a Cloud that's gone still brings this computer home from the clean workspace: the lift reaches the frozen copy, not the clean one", async (t) => {
-  const elsewhere = "https://dusk-other-2.fly.dev";
-  const w = moved(t, { state: ready({ machine: { status: "ready", origin: elsewhere, moves: true } }), journal: null, gone: "deleted" });
-  await w.clean.enter();
-  await w.main.kick();
-  assert.deepEqual(onClean(w), []);
-  assert.deepEqual(w.requests.filter(([, method]) => method === "DELETE"), [[w.dataDir, "DELETE", "/api/move/freeze"]]);
-  assert.equal(w.running, w.dataDir);
-  assert.equal(w.journal.phase, "back");
-});
-
-test("forgetting the copy reaches the frozen copy only, and never empties the clean workspace", async (t) => {
-  const w = moved(t, { state: ready(), journal: done({ doneAt: 2, version: "0.1.141" }) });
-  await w.clean.enter();
-  writeFileSync(join(w.cleanDir, "made-here.txt"), "mine");
-  await w.main.kick();
-  assert.deepEqual(w.requests.filter(([, , route]) => route === "/api/move/forget"), [[w.dataDir, "POST", "/api/move/forget"]]);
-  assert.deepEqual(onClean(w), []);
-  assert.equal(readFileSync(join(w.cleanDir, "made-here.txt"), "utf8"), "mine");
-});
-
 test("a clean workspace's first config carries the language and that the setup was seen, nothing else", () => {
   assert.deepEqual(Object.keys(cleanWorkspaceConfig("en")).sort(), ["language", "onboarding"]);
   assert.equal(cleanWorkspaceConfig().language, undefined);
 });
 
-test("nothing pops up to bring bots here beside a line saying they're safe in the Cloud: the hint is the one that popup looks for", () => {
+test("nothing pops up to bring bots here beside a line saying they're safe on a server: the hint is the one that popup looks for", () => {
   const notices = readFileSync(new URL("../web/src/lib/notices.ts", import.meta.url), "utf8");
   const popup = /GROK_MOVE_NOTICE = "([^"]+)"/u.exec(notices)?.[1];
   assert.ok(popup);

@@ -55,13 +55,7 @@ describe("where a connection lives", () => {
   it("reads the place from the server's environment", () => {
     expect(placeFromEnv({ DUSK_DESKTOP_PARENT: "1" })).toBe("computer");
     expect(placeFromEnv({ DUSK_DEV_OWN_SERVER: "1" })).toBe("computer");
-    expect(placeFromEnv({ DUSK_CLOUD_ROLE: "team", DUSK_DESKTOP_PARENT: "1" })).toBe("cloud");
     expect(placeFromEnv({})).toBe("server");
-  });
-
-  it("never offers a local model on dusk cloud", () => {
-    expect(providerOffer(def("ollama"), "cloud", new Set(["ollama"]))).toEqual({ offered: false, reason: "cloud" });
-    expect(providerOffer(def("cliproxyapi"), "cloud", new Set())).toEqual({ offered: false, reason: "cloud" });
   });
 
   it("offers a local model on a computer, marked when it isn't running", () => {
@@ -75,7 +69,7 @@ describe("where a connection lives", () => {
   });
 
   it("offers every hosted provider everywhere", () => {
-    for (const place of ["computer", "cloud", "server"] as const) expect(providerOffer(def("openrouter"), place, new Set()).offered).toBe(true);
+    for (const place of ["computer", "server"] as const) expect(providerOffer(def("openrouter"), place, new Set()).offered).toBe(true);
   });
 });
 

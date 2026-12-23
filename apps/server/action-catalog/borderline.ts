@@ -1,7 +1,7 @@
 import type { Risk } from "./action.ts";
 
 export const BORDERLINE: Readonly<Record<string, { risk: Risk; why: string }>> = {
-  "bot.hide": { risk: "approval", why: "Hiding dusk bot clears its default role and a Chief loses the Chief role; unhiding brings neither back" },
+  "bot.hide": { risk: "approval", why: "Hiding the default bot clears its default role and a Chief loses the Chief role; unhiding brings neither back" },
   "bot.set-section": { risk: "everyday", why: "Undone by moving it back; the server itself refuses the move while a shared team computer is busy" },
   "section.set-members": { risk: "everyday", why: "Same as moving one bot between sections" },
   "bot.set-browser": { risk: "approval", why: "Widens what the bot can reach" },
