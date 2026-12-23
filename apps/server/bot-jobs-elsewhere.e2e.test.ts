@@ -123,7 +123,7 @@ it.concurrent("takes changes, words in the working bot's own chat and a stop whi
   expect(bots.prompt("tale-done")).toMatch(/Page made.*TALE-LONGER.*TALE-PICTURES/s);
   expect([(await bots.half(press, desk)).length, bots.ran("tale-read"), bots.ran("tale-page")]).toEqual([1, 1, 1]);
   expect(await bots.jobLines(press)).toHaveLength(2);
-  expect((await bots.api(there, "GET", `bots/${press.id}/tracked-tasks`)).body.tasks).toEqual([]);
+  expect((await bots.api(there, "GET", "tracked-tasks")).body.tasks.filter((task: { botId: string }) => task.botId === press.id)).toEqual([]);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 
