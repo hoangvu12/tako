@@ -22,7 +22,7 @@ const SERVER_PORT = Number(process.env.DUSK_SMOKE_SERVER_PORT || 8799);
 const TUNNEL_PORT = Number(process.env.DUSK_SMOKE_TUNNEL_PORT || 7462);
 const BOT = process.env.DUSK_SMOKE_BOT || "Nova";
 const SERVER_ORIGIN = `http://127.0.0.1:${TUNNEL_PORT}`;
-const PROVIDER_HOSTS = ["connect.composio.dev", "backend.composio.dev", "accounts.google.com", "app.composio.dev"];
+const PROVIDER_HOSTS = ["accounts.google.com"];
 const RAW_ERROR = /\bundefined\b|\bNaN\b|\[object Object\]|TypeError|ReferenceError|SyntaxError|Unexpected token|Something went wrong|Cannot read prop|is not a function|ECONNREFUSED|Internal Server Error/;
 if (OWNER_PORTS.has(TUNNEL_PORT)) throw new Error(`the tunnel port ${TUNNEL_PORT} is the owner's`);
 mkdirSync(out, { recursive: true });

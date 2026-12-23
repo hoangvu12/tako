@@ -22,7 +22,7 @@ function run(tools: string[], mode: "human" | "detailed" | "off"): Array<string 
 
 describe("spokenProgressLine", () => {
   it("rotates two human lines for ordinary steps, never repeating one", () => {
-    expect(run(["Bash", "COMPOSIO_SEARCH_TOOLS", "mcp", "Read"], "human")).toEqual([
+    expect(run(["Bash", "find_app_actions", "mcp", "Read"], "human")).toEqual([
       WORDS.checking, WORDS.stillChecking, WORDS.checking, WORDS.stillChecking,
     ]);
   });
@@ -36,7 +36,7 @@ describe("spokenProgressLine", () => {
   });
 
   it("names known steps in Detailed and never a raw tool id", () => {
-    expect(run(["Read", "COMPOSIO_SEARCH_TOOLS", "mcp__x__weird_tool", "Edit"], "detailed")).toEqual([
+    expect(run(["Read", "find_app_actions", "mcp__x__weird_tool", "Edit"], "detailed")).toEqual([
       "reading a file", WORDS.working, null, "editing a file",
     ]);
   });
@@ -53,6 +53,6 @@ describe("spokenProgressLine", () => {
 
   it("knows tool phrases through an MCP prefix", () => {
     expect(toolPhrase("mcp__agents__ask_bot")).toBe("asking a teammate");
-    expect(toolPhrase("COMPOSIO_SEARCH_TOOLS")).toBeNull();
+    expect(toolPhrase("find_app_actions")).toBeNull();
   });
 });

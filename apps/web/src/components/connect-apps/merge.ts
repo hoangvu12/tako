@@ -1,4 +1,3 @@
-import { directoryKey } from "../../../../../packages/shared/connector-directory";
 import type { AppEntry } from "./catalog";
 
 /** Known pairs that share no slug, name or domain: our id, then the other sources' names for the same app. */
@@ -14,8 +13,11 @@ const SHARED_DOMAINS = new Set(["atlassian.com", "google.com", "microsoft.com", 
 
 const VARIANT = /[_-](mcp|io|ai|us|tool)$/;
 
-const slugKey = (id: string) => directoryKey(id.toLowerCase().replace(/^_+/, "").replace(VARIANT, ""));
-const nameKey = (label: string) => directoryKey(label.replace(/\s+mcp$/i, ""));
+function appKeyFromName(name: string): string {
+  return name.toLowerCase().trim().replace(/\.(com|io|ai|app|dev|so|co)$/, "").replace(/[^a-z0-9]/g, "");
+}
+const slugKey = (id: string) => appKeyFromName(id.toLowerCase().replace(/^_+/, "").replace(VARIANT, ""));
+const nameKey = (label: string) => appKeyFromName(label.replace(/\s+mcp$/i, ""));
 const host = (website: string | undefined) => website?.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^(www|mcp)\./, "");
 
 /** What a row is matched on: its slug and name without the flavour suffixes, its known aliases, and its own domain. */

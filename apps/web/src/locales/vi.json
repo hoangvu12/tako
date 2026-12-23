@@ -1500,11 +1500,6 @@
   "settings.experimental.error": "Không thể lưu cài đặt tính năng thử nghiệm.",
   "settings.experimental.skillAuthoring": "Bot có thể ghi lại các kỹ năng mới học được",
   "settings.experimental.skillAuthoringAria": "Cho phép bot phác thảo kỹ năng",
-  "settings.experimental.skillReview": "Tự động học kỹ năng",
-  "settings.experimental.skillReviewNeedsAuthoring": "Bật “Bot có thể tự viết kỹ năng” trước.",
-  "settings.experimental.skillReviewAria": "Để bot tự động học kỹ năng",
-  "settings.experimental.skillReviewSteps": "Xem lại sau số bước công cụ này",
-  "settings.experimental.skillReviewStepsRange": "Nhập một số nguyên từ {min} đến {max}.",
   "settings.experimental.shareSkillsNeedsAuthoring": "Bật “Bot có thể tự viết kỹ năng” trước.",
   "settings.experimental.shareSkillsOff": "Tắt",
   "settings.experimental.shareSkillsAsk": "Hỏi",
@@ -2481,6 +2476,7 @@
   "connectors.card.mcpSignInHint": "Đăng nhập trên trang được mở ra, đừng bao giờ trong cuộc trò chuyện.",
   "connectors.card.notNow": "Để sau",
   "connectors.card.waiting": "Đang chờ đăng nhập…",
+  "connectors.card.notOffered": "Tako không còn kết nối được {name} nữa.",
   "connectors.card.readyToUse": "Sẵn sàng sử dụng",
   "connectors.card.requested": "Do bot của bạn yêu cầu",
   "connectors.card.openAgain": "Mở lại",
@@ -4076,5 +4072,7 @@
   "settings.simple.language.partial": "Hiện mới chỉ dịch được một phần ứng dụng.",
   "botPanel.closePanel": "Đóng bảng",
   "chat.setupCard.close": "Đóng câu hỏi",
+  "chat.suggestedRoutine.title": "Tác vụ định kỳ được gợi ý",
+  "chat.suggestedRoutine.dismiss": "Bỏ qua",
   "tokenApps.gmail.description": "Đọc, tìm và gửi email"
 }

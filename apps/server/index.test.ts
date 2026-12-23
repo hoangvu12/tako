@@ -658,10 +658,10 @@ beforeAll(async () => {
   );
 
   integrationStub = createServer(async (req, res) => {
-    if (req.headers["x-api-key"] === "ak_slow") {
-      if (slowConfigGate) { slowConfigGate.enter(); await slowConfigGate.wait; }
-      else await new Promise(resolve => setTimeout(resolve, 150));
-      req.headers["x-api-key"] = "ak_good";
+    if (req.headers.authorization === "Token slow-key") {
+      slowConfigGate!.enter();
+      await slowConfigGate!.wait;
+      return res.writeHead(200).end("{}");
     }
     if (req.url?.startsWith("/v1/capabilities/")) {
       let raw = "";
@@ -687,21 +687,6 @@ beforeAll(async () => {
       }
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify(operation === "register" ? { ok: true, expiresAt: body.expiresAt } : { ok: true }));
-    }
-    if (req.url?.startsWith("/api/v3.1/tool_router/session")) {
-      if (req.headers["x-api-key"] !== "ak_good" && req.headers["x-api-key"] !== "fixture-project-token") {
-        res.writeHead(401, { "content-type": "application/json" });
-        return res.end(JSON.stringify({ error: { message: "invalid project key" } }));
-      }
-      let raw = "";
-      for await (const chunk of req) raw += chunk;
-      const body = raw ? JSON.parse(raw) : {};
-      res.writeHead(201, { "content-type": "application/json" });
-      return res.end(JSON.stringify({
-        session_id: "trs_config_test",
-        mcp: { type: "http", url: `http://${req.headers.host}/tool_router/mcp` },
-        config: { user_id: body.user_id },
-      }));
     }
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "no fixture route" }));
@@ -755,8 +740,7 @@ beforeAll(async () => {
       DUSK_WEBHOOK_PORT: String(WEBHOOK_PORT),
       DUSK_EXTRA_PATH: fakeDockerDir,
       DUSK_VPS_DESKTOP: "cua",
-      DUSK_COMPOSIO_API: `http://127.0.0.1:${integrationStubPort}/api/v3.1`,
-      DUSK_COMPOSIO_TOOLKITS_API: `http://127.0.0.1:${integrationStubPort}/api/v3`,
+      DUSK_DEEPGRAM_API: `http://127.0.0.1:${integrationStubPort}`,
       DUSK_STATIC_DIR: staticDir,
       // A stand-in binary the fake engines never run: the turn only has to mount it.
       DUSK_AGENT_BROWSER_PATH: join(home, "fake-agent-browser"),
@@ -775,6 +759,7 @@ beforeAll(async () => {
       // the real CLI runs Manual for these even when asked for auto
       FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS: "claude-haiku-4-5",
       DUSK_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
+      BOX_TOKEN: "must-not-reach-a-probe",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -6064,16 +6049,15 @@ describe("harness HTTP API", () => {
   it("keeps skill authoring on by default and persists an explicit opt-out", async () => {
     const before = await api("GET", "/api/config");
     expect(before.status).toBe(200);
-    expect(before.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: true, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
+    expect(before.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: true, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
     const untouched = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
     expect(untouched.features?.skillAuthoring).toBeUndefined();
-    expect(untouched.features?.skillReview).toBeUndefined();
 
     const saved = await api("PATCH", "/api/config", {
       features: { skillAuthoring: false },
     });
     expect(saved.status).toBe(200);
-    expect(saved.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
+    expect(saved.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
 
     const disk = JSON.parse(readFileSync(join(home, ".duskbot", "config.json"), "utf8"));
     // Earlier browser coverage may have persisted its own toggle: opting out must preserve sibling settings.
@@ -6081,7 +6065,7 @@ describe("harness HTTP API", () => {
 
     const tools = await api("PATCH", "/api/config", { features: { showToolCalls: true } });
     expect(tools.status).toBe(200);
-    expect(tools.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillReview: true, skillReviewSteps: 10, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
+    expect(tools.body.features).toEqual({ advancedMode: false, advancedStopInComposer: false, browser: false, skillAuthoring: false, skillsLibrary: false, shareLearnedSkills: "off", showToolCalls: false, llmThreadTitles: true, quickUpdates: false, suggestions: true, compactIdleChats: true });
 
     const bot = (await api("POST", "/api/bots", {})).body.bot;
     try {
@@ -6513,7 +6497,7 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
 
       removing = api("PATCH", "/api/config", {
-        composio: { apiKey: "ak_slow" },
+        tts: { deepgramKey: "slow-key" },
         browserProfiles: [],
       });
       await gate.entered;
@@ -9338,7 +9322,7 @@ describe("instance CLI override API", () => {
     const script = join(home, "cli-wrapper-probe.mjs");
     writeFileSync(
       script,
-      `if (process.argv.slice(2).join(" ") !== "fixed --version") process.exit(9);\nif (process.env.COMPOSIO_API_KEY) process.exit(8);\nconsole.log("wrapper-ok");\n`,
+      `if (process.argv.slice(2).join(" ") !== "fixed --version") process.exit(9);\nif (process.env.BOX_TOKEN) process.exit(8);\nconsole.log("wrapper-ok");\n`,
     );
     const cli = `${JSON.stringify(process.execPath)} ${JSON.stringify(script)} fixed`;
     const res = await api("POST", "/api/cli-test", { cli });
@@ -9374,7 +9358,7 @@ describe("instance CLI override API", () => {
 
   it("rejects overlapping provider configuration writes", async () => {
     const gate = slowConfigGate = deferredGate();
-    const slowConfigWrite = api("PUT", "/api/config", { composio: { apiKey: "ak_slow" } });
+    const slowConfigWrite = api("PUT", "/api/config", { tts: { deepgramKey: "slow-key" } });
     try {
       await gate.entered;
       const overlapping = await api("PATCH", "/api/instances/ghost", { cli: "/tmp/ghost-overlap" });

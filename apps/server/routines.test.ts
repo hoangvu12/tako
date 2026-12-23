@@ -723,8 +723,8 @@ describe("a run waiting on an approval nobody is there to give", () => {
     const h = harness();
     const at = await started(h);
     h.setNow(at + minutes(1));
-    h.manager.handleRuntimeEvent(opened("thread-1", "r1", "mcp__composio__COMPOSIO_SEARCH_TOOLS"));
-    expect(h.manager.listRuns()[0]).toMatchObject({ status: "waiting", attention: "Waiting for your approval to use COMPOSIO_SEARCH_TOOLS" });
+    h.manager.handleRuntimeEvent(opened("thread-1", "r1", "mcp__apps__find_app_actions"));
+    expect(h.manager.listRuns()[0]).toMatchObject({ status: "waiting", attention: "Waiting for your approval to use find_app_actions" });
 
     h.setNow(at + minutes(12)); await h.manager.tick();
     expect(h.manager.listRuns()[0]).toMatchObject({ status: "waiting" });
@@ -733,7 +733,7 @@ describe("a run waiting on an approval nobody is there to give", () => {
 
     h.setNow(at + minutes(16));
     h.manager.handleRuntimeEvent(resolved("thread-1", "r1", "timeout"));
-    const stopped = "Stopped: nobody answered the approval to use COMPOSIO_SEARCH_TOOLS";
+    const stopped = "Stopped: nobody answered the approval to use find_app_actions";
     expect(h.manager.listRuns()[0]).toMatchObject({ status: "failed", error: stopped, finishedAt: at + minutes(16) });
     expect(h.failed.map((run) => run.error)).toEqual([stopped]);
     await vi.waitFor(() => expect(h.interruptedTurns).toEqual([{ botId: "maus-1", threadId: "thread-1" }]));
@@ -744,7 +744,7 @@ describe("a run waiting on an approval nobody is there to give", () => {
     const h = harness();
     const at = await started(h);
     h.setNow(at + minutes(1));
-    h.manager.handleRuntimeEvent(opened("thread-1", "r1", "COMPOSIO_MULTI_EXECUTE_TOOL"));
+    h.manager.handleRuntimeEvent(opened("thread-1", "r1", "mcp__apps__run_app_action"));
     h.setNow(at + minutes(8));
     h.manager.handleRuntimeEvent(resolved("thread-1", "r1", "user"));
     expect(h.manager.listRuns()[0]).toMatchObject({ status: "running", waitedMs: minutes(7) });
@@ -760,7 +760,7 @@ describe("a run waiting on an approval nobody is there to give", () => {
     const h = harness();
     const at = await started(h);
     h.setNow(at + minutes(1));
-    h.manager.handleRuntimeEvent(opened("thread-1", "r1", "mcp__composio__COMPOSIO_SEARCH_TOOLS"));
+    h.manager.handleRuntimeEvent(opened("thread-1", "r1", "mcp__apps__find_app_actions"));
     h.options.hasPendingDelegations = (threadId) => threadId === "thread-1";
     h.setNow(at + minutes(3));
     const restarted = new RoutineManager(h.options);
@@ -777,8 +777,8 @@ describe("a run waiting on an approval nobody is there to give", () => {
     expect(h.manager.listRuns()[0]!.attention).toBe("Waiting for your approval to run “rm -rf build”");
     h.manager.handleRuntimeEvent(resolved("thread-1", "r1", "user", "deny"));
     expect(h.manager.listRuns()[0]).toMatchObject({ status: "running" });
-    h.manager.handleRuntimeEvent(opened("thread-1", "r2", "other", "composio: COMPOSIO_SEARCH_TOOLS"));
-    expect(h.manager.listRuns()[0]!.attention).toBe("Waiting for your approval for “composio: COMPOSIO_SEARCH_TOOLS”");
+    h.manager.handleRuntimeEvent(opened("thread-1", "r2", "other", "notes: search_notes"));
+    expect(h.manager.listRuns()[0]!.attention).toBe("Waiting for your approval for “notes: search_notes”");
     h.manager.handleRuntimeEvent(resolved("thread-1", "r2", "user"));
     h.manager.handleRuntimeEvent(opened("thread-1", "r3", "ask_user", "Which account should I use?", "question"));
     expect(h.manager.listRuns()[0]).toMatchObject({ status: "waiting", attention: "Which account should I use?" });

@@ -2,7 +2,6 @@
 // only to read. Absent means every connected app, read and write; present, an
 // app not listed is off and "read" refuses anything that is not a read. The
 // server enforces it for each call; the app shows the control.
-import { KNOWN_READ_SLUGS } from "./outbound.ts";
 
 const READ_VERBS = new Set(["GET", "LIST", "FETCH", "SEARCH", "READ", "FIND", "RETRIEVE", "LOOKUP", "DOWNLOAD", "VIEW", "CHECK", "COUNT"]);
 // a write word anywhere after the read verb (FIND_REPLACE, GET_OR_CREATE) makes it a write
@@ -29,7 +28,6 @@ export function toolkitOf(slug: string): string {
 /** A read verb first means the tool reads. Creating a draft writes to the
  * account even though it sends nothing, so it is a write here. */
 export function isReadOnlyAction(slug: string, toolkit?: string): boolean {
-  if (KNOWN_READ_SLUGS.has(slug)) return true;
   const cut = toolkit ? toolkit.length : slug.indexOf("_");
   const action = cut > 0 ? slug.slice(cut + 1) : "";
   const words = action.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);

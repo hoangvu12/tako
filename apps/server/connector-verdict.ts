@@ -15,7 +15,6 @@ export interface ConnectorVerdict {
   rule: string;
 }
 
-/** Composio's upper-snake prefix before the first underscore, lowercased (GMAIL_SEND_EMAIL → gmail); no underscore, no service. */
 export function serviceSlugFor(tool: string): string | null {
   const underscore = tool.indexOf("_");
   if (underscore <= 0) return null;

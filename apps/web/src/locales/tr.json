@@ -1500,11 +1500,6 @@
   "settings.experimental.error": "Deneysel özellik ayarı kaydedilemedi.",
   "settings.experimental.skillAuthoring": "Botlar öğrendikleri yeni becerileri yazıya dökebilir",
   "settings.experimental.skillAuthoringAria": "Botların beceri taslağı oluşturmasına izin ver",
-  "settings.experimental.skillReview": "Becerileri otomatik öğren",
-  "settings.experimental.skillReviewNeedsAuthoring": "Önce “Botlar kendi becerilerini yazabilir” seçeneğini açın.",
-  "settings.experimental.skillReviewAria": "Botların becerileri otomatik öğrenmesine izin ver",
-  "settings.experimental.skillReviewSteps": "Bu kadar araç adımından sonra incele",
-  "settings.experimental.skillReviewStepsRange": "{min} ile {max} arasında bir tam sayı girin.",
   "settings.experimental.shareSkillsNeedsAuthoring": "Önce “Botlar kendi becerilerini yazabilir” seçeneğini açın.",
   "settings.experimental.shareSkillsOff": "Kapalı",
   "settings.experimental.shareSkillsAsk": "Sor",
@@ -2481,6 +2476,7 @@
   "connectors.card.mcpSignInHint": "Açılan sayfada oturum aç — asla sohbette değil.",
   "connectors.card.notNow": "Şimdi değil",
   "connectors.card.waiting": "Oturum açılması bekleniyor…",
+  "connectors.card.notOffered": "Tako artık {name} uygulamasını bağlayamıyor.",
   "connectors.card.readyToUse": "Kullanıma hazır",
   "connectors.card.requested": "Botunuz tarafından talep edildi",
   "connectors.card.openAgain": "Tekrar aç",
@@ -4076,5 +4072,7 @@
   "settings.simple.language.partial": "Şimdilik uygulamanın yalnızca bir kısmı çevrildi.",
   "botPanel.closePanel": "Paneli kapat",
   "chat.setupCard.close": "Soruyu kapat",
+  "chat.suggestedRoutine.title": "Önerilen rutin",
+  "chat.suggestedRoutine.dismiss": "Yoksay",
   "tokenApps.gmail.description": "E-postaları oku, ara ve gönder"
 }

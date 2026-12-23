@@ -53,22 +53,22 @@ it("waits for the person, tells them at once, and stops saying nobody answered t
   expect(launch.argv).toContain("--permission-prompt-tool");
   socket = connect(launch.askSocket);
   await new Promise<void>((resolve, reject) => { socket!.once("connect", resolve); socket!.once("error", reject); });
-  socket.write(`${JSON.stringify({ t: "ask", id: randomUUID(), tool: "mcp__composio__COMPOSIO_SEARCH_TOOLS", input: { queries: [{ use_case: "read my inbox" }] } })}\n`);
+  socket.write(`${JSON.stringify({ t: "ask", id: randomUUID(), tool: "mcp__apps__find_app_actions", input: { queries: [{ use_case: "read my inbox" }] } })}\n`);
 
-  await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "waiting", attention: "Waiting for your approval to use COMPOSIO_SEARCH_TOOLS" });
+  await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "waiting", attention: "Waiting for your approval to use find_app_actions" });
   await expect.poll(notified, { timeout: hostTimeout(15_000) }).toContainEqual(expect.objectContaining({
-    kind: "approval", title: "Inbox bot needs approval", body: "Inbox brief: Waiting for your approval to use COMPOSIO_SEARCH_TOOLS",
+    kind: "approval", title: "Inbox bot needs approval", body: "Inbox brief: Waiting for your approval to use find_app_actions",
   }));
   const waiting = await run();
   const chat = async () => (await api("GET", `/api/threads/${waiting.resultsThreadId ?? bot.threadId}/messages?limit=100`)).messages as any[];
   expect(waiting.threadId).toBe(waiting.resultsThreadId);
-  const card = (await chat()).find((message: any) => message.card?.tool === "mcp__composio__COMPOSIO_SEARCH_TOOLS");
+  const card = (await chat()).find((message: any) => message.card?.tool === "mcp__apps__find_app_actions");
   expect(card).toMatchObject({ card: { requestType: "permission" } });
   expect(card.automation).toBeUndefined();
 
   // Nobody answers: the broker's own deadline passes.
   writeFileSync(join(dataDir, "expire-approvals"), "");
-  const stopped = "Stopped: nobody answered the approval to use COMPOSIO_SEARCH_TOOLS";
+  const stopped = "Stopped: nobody answered the approval to use find_app_actions";
   await expect.poll(run, { timeout: hostTimeout(15_000) }).toMatchObject({ status: "failed", error: stopped });
   await expect.poll(notified, { timeout: hostTimeout(15_000) }).toContainEqual(expect.objectContaining({ kind: "routine-failed", body: `Inbox brief: ${stopped}` }));
   await expect.poll(async () => (await chat()).find((message) => message.id === card.id)?.card?.answered, { timeout: hostTimeout(15_000) }).toBeTruthy();

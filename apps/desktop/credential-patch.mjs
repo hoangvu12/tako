@@ -1,6 +1,5 @@
 // What saving a credential from the desktop changes in the server config, by credential name.
 export const CREDENTIAL_PATCH = {
-  composioApiKey: (value) => ({ composio: { apiKey: value } }),
   xaiApiKey: (value) => ({ xai: { key: value } }),
   opencodeGoApiKey: (value) => ({ opencodeGo: { apiKey: value } }),
   ttsKey: (value) => ({ tts: { key: value } }),
@@ -18,12 +17,6 @@ export const CREDENTIAL_PATCH = {
   openaiLiveKey: (value) => ({ live: { key: value } }),
   tregApiKey: (value) => ({ treg: { key: value } }),
 };
-
-export function receiveComposioKeyCleared(message, clear) {
-  if (message?.type !== "duskbot:composio-key-cleared") return false;
-  void clear();
-  return true;
-}
 
 /** Electron 43's ipcMain.handle sends a thrown error to the page as its toString(), so a key the provider refused travels as its name. */
 export function credentialSaveError(status, body) {

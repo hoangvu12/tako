@@ -37,10 +37,10 @@ const OWN_CHOICES = ["profile", "language", "onboarding", "team", "tts", "live",
 
 export function configWithOwnChoices(there: ConfigStatus | null, here: ConfigStatus | null): ConfigStatus | null {
   if (!there || !here) return there;
-  const { skillAuthoring = false, skillsLibrary, skillReview, browser } = there.features ?? {};
+  const { skillAuthoring = false, skillsLibrary, browser } = there.features ?? {};
   return {
     ...there,
     ...Object.fromEntries(OWN_CHOICES.map((own) => [own, here[own]])),
-    features: { ...here.features, skillAuthoring, skillsLibrary, skillReview, browser },
+    features: { ...here.features, skillAuthoring, skillsLibrary, browser },
   };
 }

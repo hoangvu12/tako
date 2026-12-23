@@ -1638,11 +1638,6 @@
   "settings.experimental.error": "Nie udało się zapisać ustawienia funkcji eksperymentalnej.",
   "settings.experimental.skillAuthoring": "Boty mogą zapisywać nowe umiejętności, których się uczą",
   "settings.experimental.skillAuthoringAria": "Zezwól botom tworzyć wersje robocze umiejętności",
-  "settings.experimental.skillReview": "Automatyczne uczenie się umiejętności",
-  "settings.experimental.skillReviewNeedsAuthoring": "Najpierw włącz „Boty mogą pisać własne umiejętności”.",
-  "settings.experimental.skillReviewAria": "Pozwól botom automatycznie uczyć się umiejętności",
-  "settings.experimental.skillReviewSteps": "Przegląd po tylu krokach narzędzi",
-  "settings.experimental.skillReviewStepsRange": "Wpisz liczbę całkowitą od {min} do {max}.",
   "settings.experimental.shareSkillsNeedsAuthoring": "Najpierw włącz „Boty mogą pisać własne umiejętności”.",
   "settings.experimental.shareSkillsOff": "Wyłączone",
   "settings.experimental.shareSkillsAsk": "Pytaj",
@@ -2976,6 +2971,7 @@
   "connectors.card.mcpSignInHint": "Zaloguj się na stronie, która się otworzy — nigdy na czacie.",
   "connectors.card.notNow": "Nie teraz",
   "connectors.card.waiting": "Oczekiwanie na logowanie…",
+  "connectors.card.notOffered": "Tako nie może już połączyć {name}.",
   "connectors.card.readyToUse": "Gotowe do użycia",
   "connectors.card.requested": "Zażądane przez bota",
   "connectors.card.openAgain": "Otwórz ponownie",
@@ -4831,5 +4827,7 @@
   "settings.simple.language.partial": "Na razie przetłumaczona jest tylko część aplikacji.",
   "botPanel.closePanel": "Zamknij panel",
   "chat.setupCard.close": "Zamknij pytanie",
+  "chat.suggestedRoutine.title": "Proponowana rutyna",
+  "chat.suggestedRoutine.dismiss": "Odrzuć",
   "tokenApps.gmail.description": "Czytaj, wyszukuj i wysyłaj pocztę"
 }

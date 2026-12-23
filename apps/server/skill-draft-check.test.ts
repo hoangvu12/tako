@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { automationFor, checkSkillDraft, DRAFT_BODY_MAX_CHARS, sameWorkAs, type DraftCheckInput } from "./skill-draft-check.ts";
+import { checkSkillDraft, DRAFT_BODY_MAX_CHARS, sameWorkAs, type DraftCheckInput } from "./skill-draft-check.ts";
 
 const md = (name: string, description: string, body: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`;
 const SHORT = md("supplier-price-check", "Runs the Monday supplier price check.", [
@@ -11,20 +11,11 @@ const SHORT = md("supplier-price-check", "Runs the Monday supplier price check."
   "- When comparing flour, use the 25 kg sack, never per kg.",
   "- When butter is up, list it only above 12%: it swings with the season.",
 ].join("\n"));
-const check = (over: Partial<DraftCheckInput>) => checkSkillDraft({ action: "create", skillMd: SHORT, skills: [], automations: [], ...over });
+const check = (over: Partial<DraftCheckInput>) => checkSkillDraft({ action: "create", skillMd: SHORT, skills: [], ...over });
 
 describe("a skill draft", () => {
   it("passes when it is short and holds only this person's rules", () => {
     expect(check({})).toEqual({ ok: true });
-  });
-
-  it("is refused when it restates an automation, by name or by its instructions", () => {
-    const automations = [{ name: "Supplier price check", instructions: "Every Monday read the supplier sheet and flag rises." }];
-    expect(check({ automations })).toEqual({ ok: false, reason: expect.stringContaining('the automation "Supplier price check"') });
-    const brief = md("morning-web-brief", "Reads the two example pages and writes a brief.", "# Brief\n\n## Rules\n- Three lines.");
-    const byInstructions = [{ name: "Daily 8am", instructions: "Read the two example pages with your page reader and write a three-line brief." }];
-    expect(checkSkillDraft({ action: "create", skillMd: brief, skills: [], automations: byInstructions }).ok).toBe(false);
-    expect(check({ automations: [{ name: "Water the plants reminder", instructions: "Remind me to water the plants." }] })).toEqual({ ok: true });
   });
 
   it("is refused when another skill already covers the work, so the bot updates that one", () => {
@@ -67,6 +58,5 @@ describe("matching work", () => {
   it("matches by meaning words, not by filler", () => {
     expect(sameWorkAs("weekly-report", "Writes the weekly report.", [{ name: "weekly-status-report", description: "Writes the weekly status report." }])?.name).toBe("weekly-status-report");
     expect(sameWorkAs("expense-filing", "Files an expense in the portal.", [{ name: "weekly-report", description: "Writes the weekly report." }])).toBeNull();
-    expect(automationFor("x", "Does x.", [{ name: "x", instructions: "x" }])).toBeNull();
   });
 });

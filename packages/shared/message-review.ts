@@ -46,52 +46,26 @@ const handle = (value: string) => /^[A-Za-z][\w.]*$/u.test(value) && !/^\d+$/u.t
 
 const redditUser = (value: string) => value.startsWith("u/") ? value : `u/${value}`;
 
-const SLACK: Fields = { app: "Slack", to: ["channel", "channel_id"], where: slackChannel, text: ["markdown_text", "text"], reply: ["thread_ts"], notShowable: ["blocks"] };
-const TEAMS_CHANNEL: Fields = { app: "Microsoft Teams", to: ["channel_id"], text: ["content"], attachments: ["attachments"], html: "content_type" };
-const TWILIO: Fields = { app: "SMS", to: ["to", "To", "to_number"], text: ["body", "Body", "message"] };
-
-const SLACK_APP: Fields = { app: "Slack", to: ["channel"], where: slackChannel, text: ["text"], reply: ["threadTs"], notShowable: ["blocks"] };
-const TELEGRAM_APP: Fields = { app: "Telegram", to: ["chat_id"], where: handle, text: ["message"], reply: ["reply_to_message_id"], notShowable: ["reply_markup"], html: "format" };
-const TEAMS_APP: Fields = { app: "Microsoft Teams", to: ["channelId"], text: ["content"], html: "contentType", notShowable: ["mentions", "subject"] };
+const SLACK: Fields = { app: "Slack", to: ["channel"], where: slackChannel, text: ["text"], reply: ["threadTs"], notShowable: ["blocks"] };
+const TELEGRAM: Fields = { app: "Telegram", to: ["chat_id"], where: handle, text: ["message"], reply: ["reply_to_message_id"], notShowable: ["reply_markup"], html: "format" };
+const TEAMS: Fields = { app: "Microsoft Teams", to: ["channelId"], text: ["content"], html: "contentType", notShowable: ["mentions", "subject"] };
 
 const SLUGS: Readonly<Record<string, Fields>> = {
-  SLACK_SEND_MESSAGE: SLACK,
-  SLACK_CHAT_POST_MESSAGE: SLACK,
-  SLACK_POST_MESSAGE: SLACK,
-  SLACK_SENDS_A_MESSAGE_TO_A_SLACK_CHANNEL: SLACK,
-  TELEGRAM_SEND_MESSAGE: { app: "Telegram", to: ["chat_id"], where: handle, text: ["text"], reply: ["reply_to_message_id"] },
-  WHATSAPP_SEND_MESSAGE: { app: "WhatsApp", to: ["to_number", "to"], text: ["text", "body"], reply: ["message_id", "reply_to_message_id"] },
-  DISCORDBOT_CREATE_MESSAGE: { app: "Discord", to: ["channel_id"], text: ["content"], reply: ["message_reference"], attachments: ["attachments"], notShowable: ["embeds"] },
-  DISCORDBOT_SEND_MESSAGE: { app: "Discord", to: ["channel_id"], text: ["content"], reply: ["message_reference"], attachments: ["attachments"], notShowable: ["embeds"] },
-  MICROSOFT_TEAMS_TEAMS_POST_CHAT_MESSAGE: { ...TEAMS_CHANNEL, to: ["chat_id"] },
-  MICROSOFT_TEAMS_TEAMS_POST_CHANNEL_MESSAGE: TEAMS_CHANNEL,
-  MICROSOFT_TEAMS_TEAMS_POST_MESSAGE_REPLY: { ...TEAMS_CHANNEL, reply: ["message_id"] },
-  MICROSOFT_TEAMS_POST_MESSAGE_REPLY: { ...TEAMS_CHANNEL, reply: ["message_id"] },
-  TWITTER_CREATION_OF_A_POST: { app: "X", text: ["text"], reply: ["reply_in_reply_to_tweet_id"], attachments: ["media_media_ids"], post: true, notShowable: ["poll_options"] },
-  TWITTER_SEND_A_NEW_MESSAGE_TO_A_USER: { app: "X", to: ["participant_id"], text: ["text"], attachments: ["attachments"] },
-  TWITTER_SEND_DM_TO_CONVERSATION: { app: "X", to: ["dm_conversation_id"], text: ["text"], attachments: ["attachments"] },
-  LINKEDIN_CREATE_LINKED_IN_POST: { app: "LinkedIn", text: ["commentary"], attachments: ["images"], post: true },
-  REDDIT_POST_REDDIT_COMMENT: { app: "Reddit", text: ["text"], reply: ["thing_id"] },
-  REDDIT_SEND_PRIVATE_MESSAGE: { app: "Reddit", to: ["recipient"], where: redditUser, text: ["text"] },
-  TWILIO_SEND_SMS: TWILIO,
-  TWILIO_SEND_MESSAGE: TWILIO,
-  TWILIO_CREATE_MESSAGE: TWILIO,
-
-  "slack/slack_post_message": SLACK_APP,
-  "slack/slack_send_direct_message": { ...SLACK_APP, to: ["userId"], where: undefined },
-  "slack/slack_send_ephemeral_message": { ...SLACK_APP, to: ["user"], where: undefined },
-  "telegram/telegram_send_message": TELEGRAM_APP,
-  "telegram/telegram_send_photo_or_video": { ...TELEGRAM_APP, attachments: ["media"] },
+  "slack/slack_post_message": SLACK,
+  "slack/slack_send_direct_message": { ...SLACK, to: ["userId"], where: undefined },
+  "slack/slack_send_ephemeral_message": { ...SLACK, to: ["user"], where: undefined },
+  "telegram/telegram_send_message": TELEGRAM,
+  "telegram/telegram_send_photo_or_video": { ...TELEGRAM, attachments: ["media"] },
   "whatsapp/sendMessage": { app: "WhatsApp", to: ["to"], text: ["text"] },
   "whatsapp/sendMedia": { app: "WhatsApp", to: ["to"], text: ["caption"], attachments: ["media"] },
   "kapso/send_text_message": { app: "WhatsApp", to: ["to"], text: ["body"] },
   "whatsable/sendMessage": { app: "WhatsApp", to: ["to"], text: ["text"] },
   "whatsscale/whatsscale_send_text_manual": { app: "WhatsApp", to: ["recipient"], text: ["text"] },
   "discord/discord_send_message": { app: "Discord", to: ["channel_id"], text: ["content"], attachments: ["files"] },
-  "microsoft_teams/microsoft_teams_post_chat_message": { ...TEAMS_APP, to: ["chatId"] },
-  "microsoft_teams/microsoft_teams_post_channel_message": TEAMS_APP,
-  "microsoft_teams/microsoft_teams_post_channel_message_reply": { ...TEAMS_APP, reply: ["messageId"] },
-  "microsoft-teams-bot/microsoft_teams_send_channel_message_as_bot": TEAMS_APP,
+  "microsoft_teams/microsoft_teams_post_chat_message": { ...TEAMS, to: ["chatId"] },
+  "microsoft_teams/microsoft_teams_post_channel_message": TEAMS,
+  "microsoft_teams/microsoft_teams_post_channel_message_reply": { ...TEAMS, reply: ["messageId"] },
+  "microsoft-teams-bot/microsoft_teams_send_channel_message_as_bot": TEAMS,
   "mattermost/mattermost_create_post": { app: "Mattermost", to: ["channelId"], text: ["message"], reply: ["rootId"], attachments: ["fileIds"] },
   "matrix/send_text_message": { app: "Matrix", to: ["room"], text: ["text"], reply: ["replyToEventId"] },
   "webex/createMessage": { app: "Webex", to: ["destination"], text: ["text"], reply: ["parentId"], attachments: ["files"], notShowable: ["markdown"] },
@@ -113,7 +87,6 @@ const SLUGS: Readonly<Record<string, Fields>> = {
 const MAX_TEXT = 40_000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const slugOf = (slug: string) => slug.replace(/^mcp__(?:composio|own_apps)__/u, "");
 const present = (value: unknown) => value !== undefined && value !== null && value !== "" && !(Array.isArray(value) && !value.length);
 const scalar = (value: unknown) => typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
 const plain = (html: string) => html.replace(/<br\s*\/?>/giu, "\n").replace(/<\/(?:p|div|li)>/giu, "\n").replace(/<[^>]+>/gu, "")
@@ -130,7 +103,7 @@ function textKey(fields: Fields, args: Record<string, unknown>): string | undefi
  * layout the card cannot show, a send with no text): those keep the generic card. */
 export function messageReviewOf(calls: readonly ConnectorCall[]): MessageReview | null {
   if (calls.length !== 1) return null;
-  const fields = SLUGS[slugOf(calls[0]!.slug)];
+  const fields = SLUGS[calls[0]!.slug];
   const args = calls[0]!.arguments;
   if (!fields || !isRecord(args) || fields.notShowable?.some((name) => present(args[name]))) return null;
   const key = textKey(fields, args);
@@ -162,7 +135,7 @@ export function normalizeMessageEdits(value: unknown): MessageEdits | null {
 
 /** The arguments the send goes out with once the person's edit is in, written where that app reads its text. */
 export function editedMessageArguments(call: ConnectorCall, edits: MessageEdits): Record<string, unknown> | null {
-  const fields = SLUGS[slugOf(call.slug)];
+  const fields = SLUGS[call.slug];
   if (!fields || !isRecord(call.arguments)) return null;
   const key = textKey(fields, call.arguments);
   return key ? { ...call.arguments, [key]: edits.text } : null;

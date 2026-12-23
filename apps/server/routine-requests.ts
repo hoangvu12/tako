@@ -16,6 +16,8 @@ import {
   type RoutineToolScheduleInput,
 } from "./routine-request-schemas.ts";
 import { runsOnce } from "../../packages/shared/limit-reset.ts";
+import { asSchedule, inputFromDefinition } from "./routine-request-input.ts";
+import { withDefaultWindow, closeSuggestion, suggestionRefusal } from "./routine-suggestion.ts";
 import { limitResetOccurrence } from "./routine-schedules.ts";
 import {
   intervalHasRestrictions,
@@ -126,6 +128,7 @@ export interface ProposeRoutineRequestArgs {
   /** Untrusted model output; normalized by routineProposalSchema in propose(). */
   proposal: unknown;
   from?: { botId: string; name: string; color: string };
+  suggested?: true;
   /** Caller/turn lease, checked synchronously right before the durable card append. */
   canCommit?: () => boolean;
 }
@@ -448,23 +451,6 @@ function normalizedOperation(
   };
 }
 
-export function asSchedule(schedule: RoutineRequestSchedule, now: number): RoutineSchedule {
-  if (schedule.type === "cron") return { ...schedule };
-  if (schedule.type === "limit_reset") return { type: "limit_reset", engine: schedule.engine, repeat: schedule.repeat, at: null };
-  if (schedule.type === "once") return { type: "once", at: schedule.at };
-  if (schedule.type === "interval") {
-    return {
-      type: "interval",
-      everyMinutes: schedule.everyMinutes,
-      anchorAt: schedule.anchorAt ?? now,
-      ...(schedule.weekdays === undefined ? {} : { weekdays: [...schedule.weekdays] }),
-      ...(schedule.window === undefined ? {} : { window: { ...schedule.window } }),
-      ...(schedule.endsAt === undefined ? {} : { endsAt: schedule.endsAt }),
-    };
-  }
-  return { type: "daily", time: schedule.time, weekdays: [...schedule.weekdays] };
-}
-
 function schedulePatch(
   schedule: RoutineRequestScheduleChanges,
   now: number,
@@ -709,22 +695,6 @@ function cardCopy(
   };
 }
 
-function inputFromDefinition(definition: RoutineRequestDefinition, botId: string, now: number): RoutineInput {
-  return {
-    name: definition.name,
-    prompt: definition.instructions,
-    botId,
-    runOn: definition.runOn,
-    enabled: true,
-    schedule: asSchedule(definition.schedule, now),
-    durationMinutes: definition.durationMinutes,
-    ...runMinutesOf(definition),
-    ...(definition.continuity ? { continuity: true } : {}),
-    ...(definition.overlap === "queue" ? { overlap: "queue" as const } : {}),
-    ...(definition.runOnStartup ? { runOnStartup: true } : {}), ...(definition.probe ? { probe: definition.probe } : {}), ...(definition.chain ? { chain: definition.chain } : {}),
-  };
-}
-
 function updateFromChanges(
   changes: RoutineRequestChanges,
   now: number,
@@ -948,7 +918,6 @@ export class RoutineRequestService {
     this.engines = options.engines;
   }
 
-  /** Writes the card without applying it, the first half of submit(); no production path stops here since Triggers v2. */
   async propose(args: ProposeRoutineRequestArgs): Promise<RoutineProposalResult> {
     return this.prepare(args);
   }
@@ -971,6 +940,11 @@ export class RoutineRequestService {
       throw new RoutineRequestError(schemaIssue(parsedProposal.error, "Invalid routine proposal"));
     }
     const operation = normalizedOperation(this.routines, botId, threadId, parsedProposal.data, at, this.engines);
+    if (args.suggested && operation.action === "create") {
+      const refusal = suggestionRefusal(operation.routine, this.routines.listRoutines().filter((routine) => routine.botId === botId), this.store.messagesFor(threadId));
+      if (refusal) throw new RoutineRequestError(refusal, 409);
+      operation.routine = withDefaultWindow(operation.routine, botId, at);
+    }
     if (operation.forBot && this.validateTarget) {
       const refusal = this.validateTarget(botId, operation.forBot, threadId);
       if (refusal) throw new RoutineRequestError(refusal, 403);
@@ -987,6 +961,7 @@ export class RoutineRequestService {
       threadId,
       createdAt: cardAt,
       operation,
+      ...(args.suggested ? { suggested: true } : {}),
     };
     const definition = effectiveDefinition(operation, this.routines);
     const timeZone = definition?.schedule.type === "cron" ? definition.schedule.timeZone : this.timeZone();
@@ -1019,7 +994,7 @@ export class RoutineRequestService {
     const before = automatic && (operation.action === "update" || operation.action === "delete")
       ? this.snapshotOf(operation.routineId, owner)
       : undefined;
-    if (automatic) {
+    if (automatic || args.suggested) {
       messageInput.card.options = [];
       messageInput.card.dismissed = true;
     }
@@ -1042,6 +1017,7 @@ export class RoutineRequestService {
     }
     if (result.state === "applied") {
       this.recordAutoApplied(threadId, message.id, definition, before);
+      if (operation.action === "create") closeSuggestion(this.store, threadId, operation.routine);
       return { ...proposal, result, ...(grant ? { appliedBy: grant } : {}) };
     }
     const receipt = this.routines.routineRequestReceipt(requestId);
@@ -1332,6 +1308,7 @@ export class RoutineRequestService {
       card: { ...card, answered: "allow", held: undefined, routineRequest: applied },
     });
     if (!settled) throw new RoutineRequestError("This routine confirmation card is no longer available", 409);
+    if (payload.suggested && payload.operation.action === "create") this.recordAutoApplied(threadId, messageId, payload.operation.routine, undefined);
     this.forgetSettledReceipt(payload, messageId);
     return { claimed: true, state: "applied", action: payload.operation.action, resultId };
   }

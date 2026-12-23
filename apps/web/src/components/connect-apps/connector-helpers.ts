@@ -6,6 +6,6 @@ export function botsUsingService(bots: Bot[], instances: InstanceInfo[], app: st
     !bot.hidden &&
     bot.composio !== false &&
     instances.find((instance) => instance.instanceId === bot.modelSelection.instanceId)
-      ?.capabilities?.composioMcp === true &&
+      ?.capabilities?.appsMcp === true &&
     connectorServiceAccess(bot.connectorTools, app).level !== "none");
 }

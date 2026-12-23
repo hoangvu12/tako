@@ -20,7 +20,7 @@ export declare const LEGACY: Readonly<{
   companionHostSuffixes: readonly string[];
   sentinelUnit: string;
 }>;
-export declare const UPSTREAM: Readonly<{ teamLibrary: { repository: string; raw: string }; composioBroker: string }>;
+export declare const UPSTREAM: Readonly<{ teamLibrary: { repository: string; raw: string }}>;
 export declare const SERVER_LEASE_NAME: string;
 export declare const SERVER_CHILD_DIR: string;
 export declare const SEAL_LABELS: Readonly<{ phoneCredential: string; phoneCredentialInfo: string; cardSecret: string; sealKey: string; sealedValue: string; installation: string; workspaceComputer: string }>;

@@ -219,5 +219,5 @@ the bot's job, as the prompt says.
 - More than one account per app.
 - Quiet hours.
 - A sweep of old run conversations.
-- A run against a real Google account: the Composio slugs and answer shapes
+- A run against a real Google account: the action names and answer shapes
   follow its documentation and the fixtures in `apps/server/testing/fixtures/`.

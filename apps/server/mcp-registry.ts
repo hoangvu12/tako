@@ -132,7 +132,12 @@ function urlError(value: string): string | null {
   }
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "The address must start with http:// or https://.";
   if (parsed.username || parsed.password) return "Put credentials in a header, not in the address.";
+  if (isComposioUrl(value)) return "Tako no longer works with Composio. Connect the app itself in Connect apps.";
   return null;
+}
+
+export function isComposioUrl(url: string): boolean {
+  return URL.canParse(url) && new URL(url).hostname === "connect.composio.dev";
 }
 
 const botSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u);

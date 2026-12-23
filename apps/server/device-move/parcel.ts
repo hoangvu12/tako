@@ -5,7 +5,6 @@ import type { LimitHold } from "../host/limit-hold.ts";
 import type { RoutineGuard } from "../host/routine-guard.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { Clock, SkillCurator } from "../skill-curator.ts";
-import type { SkillReview } from "../skill-review.ts";
 import { carriedCapSchema, type Spend } from "../spend.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { exportBotLedger, mergeBotLedger } from "../tracked-task-move.ts";
@@ -43,7 +42,6 @@ export const parcelSchema = z.object({
   heldTurns: z.array(z.unknown()),
   heldTurnsLeft: z.array(z.string()),
   ledger: z.unknown(),
-  reviewSteps: z.record(z.string(), z.number()),
   skillClocks: z.record(z.string(), z.unknown()),
   memory: memoryRowsSchema,
   notices: noticesSchema,
@@ -61,7 +59,6 @@ export interface ParcelDeps {
   enginesReady(deviceId: string): Promise<ReadonlySet<string>>;
   spend: Pick<Spend, "carriedCap" | "keepCarriedCap">;
   routineGuard: Pick<RoutineGuard, "pauseOf" | "keepPause">;
-  skillReview: Pick<SkillReview, "status" | "noteTurn">;
   skillCurator: Pick<SkillCurator, "clocksOf" | "keepClocks">;
   threadComputers(): { of(botId: string): Record<string, string>; keep(botId: string, choices: Record<string, string>): void };
 }
@@ -91,7 +88,6 @@ export function createParcels(deps: ParcelDeps) {
         heldTurns: held.filter((turn) => ready.has(turn.engine)),
         heldTurnsLeft: held.filter((turn) => !ready.has(turn.engine)).map((turn) => turn.threadId),
         ledger: exportBotLedger(botId),
-        reviewSteps: Object.fromEntries((bot.tasks ?? []).map(({ threadId }) => [threadId, deps.skillReview.status(botId, threadId).steps])),
         skillClocks: deps.skillCurator.clocksOf(botId),
         memory: memoryRowsOf(botId),
         notices: noticesIn((bot.tasks ?? []).map(({ threadId }) => threadId)),
@@ -109,9 +105,8 @@ export function createParcels(deps: ParcelDeps) {
       if (parcel.ledger && !mergeBotLedger(botId, parcel.ledger)) throw new Error("The bot's tasks could not be read.");
       return parcel;
     },
-    startWaiting(botId: string, parcel: Parcel): void {
+    startWaiting(parcel: Parcel): void {
       keepNotices(parcel.notices);
-      for (const [threadId, steps] of Object.entries(parcel.reviewSteps)) deps.skillReview.noteTurn(botId, threadId, steps);
       deps.waits()?.adoptArrived(parcel.waits as WaitRecord[]);
       for (const wait of parcel.waitsLeft as WaitRecord[]) deps.waits()?.closeCardAsCancelled(wait);
       deps.heldTurns.adopt(parcel.heldTurns, parcel.heldTurnsLeft);

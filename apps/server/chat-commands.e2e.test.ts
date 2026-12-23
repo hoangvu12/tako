@@ -78,3 +78,25 @@ it("New chat from /new in the app opens with the bot's greeting and keeps a chat
 
   } finally { await f.session.close(); }
 }, 120_000);
+
+it("greets from the bot's notes, and from none of them once its memory is off", async () => {
+  const textLog = join(tmpdir(), `dusk-greeting-${randomUUID()}.jsonl`);
+  writeFileSync(textLog, "");
+  const f = await setup({ FAKE_CLAUDE_TEXT_LOG: textLog });
+  const newChat = async () => {
+    const { task } = await f.api(`/api/bots/${f.bot.id}/tasks`, { greet: true });
+    await expect.poll(async () => (await f.messages(task.threadId)).length, { timeout: 15_000 }).toBe(1);
+    return (await f.messages(task.threadId))[0];
+  };
+  const asked = () => readFileSync(textLog, "utf8");
+  try {
+    await f.api(`/api/bots/${f.bot.id}/library/facts`, { type: "behavior", fact: "Call the person Captain" });
+    await newChat();
+    expect(asked()).toContain("Call the person Captain");
+
+    writeFileSync(textLog, "");
+    await request(`/api/bots/${f.bot.id}`, { method: "PATCH", body: JSON.stringify({ memoryEnabled: false }) }, f.session.info.url);
+    expect(await newChat()).toMatchObject({ newChatGreeting: true, text: "Fresh start. What are we working on?" });
+    expect(asked()).not.toContain("Call the person Captain");
+  } finally { await f.session.close(); }
+}, 120_000);

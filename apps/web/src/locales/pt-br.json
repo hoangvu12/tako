@@ -1656,11 +1656,6 @@
   "settings.experimental.error": "Não foi possível salvar a preferência do recurso experimental.",
   "settings.experimental.skillAuthoring": "Bots podem registrar novas habilidades que aprendem",
   "settings.experimental.skillAuthoringAria": "Permitir que bots rascunhem habilidades",
-  "settings.experimental.skillReview": "Aprender habilidades automaticamente",
-  "settings.experimental.skillReviewNeedsAuthoring": "Ative “Bots podem escrever as próprias habilidades” primeiro.",
-  "settings.experimental.skillReviewAria": "Deixar os bots aprenderem habilidades automaticamente",
-  "settings.experimental.skillReviewSteps": "Revisar depois desta quantidade de passos de ferramenta",
-  "settings.experimental.skillReviewStepsRange": "Informe um número inteiro de {min} a {max}.",
   "settings.experimental.shareSkillsNeedsAuthoring": "Ative “Bots podem escrever as próprias habilidades” primeiro.",
   "settings.experimental.shareSkillsOff": "Desligado",
   "settings.experimental.shareSkillsAsk": "Perguntar",
@@ -2896,6 +2891,7 @@
   "connectors.card.mcpSignInHint": "Faça login na página que abrir, nunca no chat.",
   "connectors.card.notNow": "Agora não",
   "connectors.card.waiting": "Esperando o login…",
+  "connectors.card.notOffered": "O Tako não consegue mais conectar {name}.",
   "connectors.card.readyToUse": "Pronto para usar",
   "connectors.card.requested": "Pedido pelo seu bot",
   "connectors.card.openAgain": "Abrir de novo",
@@ -4728,5 +4724,7 @@
   "server.hermes.modelGoneDefault": "O Hermes não consegue mais usar {model}, então este chat usa o modelo padrão do Hermes. Escolha outro modelo para parar de ver este aviso.",
   "settings.simple.language.partial": "Por enquanto, só parte do app está traduzida.",
   "botPanel.closePanel": "Fechar painel",
+  "chat.suggestedRoutine.title": "Rotina sugerida",
+  "chat.suggestedRoutine.dismiss": "Dispensar",
   "tokenApps.gmail.description": "Leia, pesquise e envie e-mails"
 }

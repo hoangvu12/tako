@@ -1591,11 +1591,6 @@
   "settings.experimental.error": "Impossibile salvare l'impostazione della funzionalità sperimentale.",
   "settings.experimental.skillAuthoring": "I bot possono annotare le nuove abilità che imparano",
   "settings.experimental.skillAuthoringAria": "Consenti ai bot di scrivere bozze di abilità",
-  "settings.experimental.skillReview": "Impara le abilità in automatico",
-  "settings.experimental.skillReviewNeedsAuthoring": "Prima attiva “I bot possono scrivere le proprie abilità”.",
-  "settings.experimental.skillReviewAria": "Lascia che i bot imparino le abilità in automatico",
-  "settings.experimental.skillReviewSteps": "Rivedi dopo questo numero di passaggi con gli strumenti",
-  "settings.experimental.skillReviewStepsRange": "Inserisci un numero intero da {min} a {max}.",
   "settings.experimental.shareSkillsNeedsAuthoring": "Prima attiva “I bot possono scrivere le proprie abilità”.",
   "settings.experimental.shareSkillsOff": "Disattivato",
   "settings.experimental.shareSkillsAsk": "Chiedi",
@@ -2909,6 +2904,7 @@
   "connectors.card.mcpSignInHint": "Accedi nella pagina che si apre — mai in chat.",
   "connectors.card.notNow": "Non ora",
   "connectors.card.waiting": "In attesa dell'accesso…",
+  "connectors.card.notOffered": "Tako non può più collegare {name}.",
   "connectors.card.readyToUse": "Pronto all'uso",
   "connectors.card.requested": "Richiesto dal tuo bot",
   "connectors.card.openAgain": "Apri di nuovo",
@@ -4705,5 +4701,7 @@
   "settings.simple.language.partial": "Per ora solo una parte dell'app è tradotta.",
   "botPanel.closePanel": "Chiudi pannello",
   "chat.setupCard.close": "Chiudi domanda",
+  "chat.suggestedRoutine.title": "Routine suggerita",
+  "chat.suggestedRoutine.dismiss": "Ignora",
   "tokenApps.gmail.description": "Leggi, cerca e invia email"
 }

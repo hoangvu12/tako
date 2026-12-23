@@ -25,6 +25,13 @@ afterEach(async () => {
 
 const calls = [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Plan" } }];
 
+function appCall<T extends Record<string, unknown>>(slug: string, input: T) {
+  const [id, action] = slug.split("/") as [string, string];
+  return { slug, arguments: input, app: { id, action, label: action, effect: "write" as const, account: "a1", connectedAt: 1, version: "1.0.0" } };
+}
+
+const EMAIL = { receiver: ["ana@example.com"], subject: "Hi", body: "Hello" };
+
 function setup(bot: HoldBot) {
   const dataDir = mkdtempSync(join(tmpdir(), "outbound-hold-"));
   dirs.push(dataDir);
@@ -289,29 +296,29 @@ describe("purchases and emails on their own cards", () => {
   });
 
   it("an app's email goes on its card with what was read from the mailbox: who a reply goes to, or the whole saved draft", async () => {
-    const reply = { slug: "GMAIL_REPLY_TO_THREAD", arguments: { thread_id: "t", message_body: "Yes" } };
+    const reply = appCall("gmail/gmail_reply_to_thread", { message_id: "m1", reply_type: "reply", body: "Yes" });
     const answered = setup(bot(undefined));
     await answered.hold.hold({ ...answered.input, calls: [reply], active: () => true, emailDetails: async () => ({ files: [], reviewOverrides: { to: ["ana@example.com"], from: "me@example.com", inReplyTo: "Lunch · ana@example.com" } }) });
     expect(answered.waiting).toMatchObject([{ call: reply, review: { app: "Gmail", reply: true, to: ["ana@example.com"], from: "me@example.com", inReplyTo: "Lunch · ana@example.com", body: "Yes" } }]);
 
     const draft = { app: "Gmail", to: ["sam@example.com"], subject: "Friday", body: "See you at 5.", files: [{ name: "plan.pdf" }], draft: true as const };
     const saved = setup(bot(undefined));
-    await saved.hold.hold({ ...saved.input, calls: [{ slug: "GMAIL_SEND_DRAFT", arguments: { draft_id: "r-1" } }], active: () => true, emailDetails: async () => ({ files: [], savedDraft: draft }) });
+    await saved.hold.hold({ ...saved.input, calls: [appCall("gmail/gmail_send_draft", { draft_id: "r-1" })], active: () => true, emailDetails: async () => ({ files: [], savedDraft: draft }) });
     expect(saved.waiting).toMatchObject([{ review: draft }]);
   });
 
   it("an email whose turn ended while its mailbox was read makes no card", async () => {
     const held = setup(bot(undefined));
     let live = true;
-    await expect(held.hold.hold({ ...held.input, calls: [{ slug: "GMAIL_SEND_DRAFT", arguments: { draft_id: "r-1" } }], active: () => live, emailDetails: async () => { live = false; return { files: [] }; } }))
+    await expect(held.hold.hold({ ...held.input, calls: [appCall("gmail/gmail_send_draft", { draft_id: "r-1" })], active: () => live, emailDetails: async () => { live = false; return { files: [] }; } }))
       .resolves.toEqual({ ok: false, text: expect.stringMatching(/already ended/) });
     expect(held.waiting).toEqual([]);
   });
 
   it("a message below Full access shows where it goes and its text, and goes out as the person edited it", async () => {
     const held = setup(bot(undefined));
-    const args: Record<string, unknown> = { to_number: "+15551234567", text: "On my way", phone_number_id: "1" };
-    const pending = held.hold.hold({ ...held.input, tool: "WHATSAPP_SEND_MESSAGE", calls: [{ slug: "WHATSAPP_SEND_MESSAGE", arguments: args }], active: () => true });
+    const args: Record<string, unknown> = { to: "+15551234567", text: "On my way", phone_number_id: "1" };
+    const pending = held.hold.hold({ ...held.input, tool: "whatsapp/sendMessage", calls: [appCall("whatsapp/sendMessage", args)], active: () => true });
     expect(held.appended[0]?.message.card).toMatchObject({
       title: "Send this message?", subtitle: "To +15551234567\n\nOn my way", options: ["Send", "Don't send"],
       messageReview: { app: "WhatsApp", to: "+15551234567", text: "On my way" },
@@ -321,16 +328,16 @@ describe("purchases and emails on their own cards", () => {
     expect(args.text).toBe("On my way");
 
     const again = setup(bot(undefined));
-    const sent = again.hold.hold({ ...again.input, tool: "WHATSAPP_SEND_MESSAGE", calls: [{ slug: "WHATSAPP_SEND_MESSAGE", arguments: args }], active: () => true });
+    const sent = again.hold.hold({ ...again.input, tool: "whatsapp/sendMessage", calls: [appCall("whatsapp/sendMessage", args)], active: () => true });
     again.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(again), behavior: "allow", edits: { text: "Running 10 late" } });
     await expect(sent).resolves.toMatchObject({ ok: true, approved: true });
-    expect(args).toEqual({ to_number: "+15551234567", text: "Running 10 late", phone_number_id: "1" });
+    expect(args).toEqual({ to: "+15551234567", text: "Running 10 late", phone_number_id: "1" });
     expect(again.patches.at(-1)!.patch.card).toMatchObject({ messageReview: { text: "Running 10 late" }, subtitle: "To +15551234567\n\nRunning 10 late" });
   });
 
   it("app-formatted text goes out only as the bot wrote it", async () => {
     const held = setup(bot(undefined));
-    const calls = [{ slug: "MICROSOFT_TEAMS_TEAMS_POST_CHAT_MESSAGE", arguments: { chat_id: "19:abc", content: "<p>Hi</p>", content_type: "html" } }];
+    const calls = [appCall("microsoft_teams/microsoft_teams_post_chat_message", { chatId: "19:abc", content: "<p>Hi</p>", contentType: "html" })];
     const pending = held.hold.hold({ ...held.input, tool: calls[0]!.slug, calls, active: () => true });
     held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow", edits: { text: "Changed" } });
     await expect(pending).resolves.toMatchObject({ ok: false, text: expect.stringMatching(/formatted for the app/) });
@@ -339,17 +346,17 @@ describe("purchases and emails on their own cards", () => {
 
   it("by default (Full access, no sending rule) a message sends without a card, an email waits on its card", async () => {
     const held = setup(bot(undefined));
-    const slack = [{ slug: "SLACK_SEND_MESSAGE", arguments: { channel: "launch", markdown_text: "Hi" } }];
-    await expect(held.hold.hold({ ...held.input, tool: "SLACK_SEND_MESSAGE", calls: slack, fullAccess: true, active: () => true })).resolves.toEqual({ ok: true, approved: false });
+    const slack = [appCall("slack/slack_post_message", { channel: "launch", text: "Hi" })];
+    await expect(held.hold.hold({ ...held.input, tool: "slack/slack_post_message", calls: slack, fullAccess: true, active: () => true })).resolves.toEqual({ ok: true, approved: false });
     expect(held.appended).toEqual([]);
-    await expect(held.hold.hold({ ...held.input, fullAccess: true, calls: [{ slug: "GMAIL_SEND_EMAIL", arguments: { to: "ana@example.com", subject: "Hi", body: "Hello" } }], active: () => true })).resolves.toEqual({ ok: false, waits: true, text: "it waits" });
+    await expect(held.hold.hold({ ...held.input, fullAccess: true, calls: [appCall("gmail/gmail_send_email", EMAIL)], active: () => true })).resolves.toEqual({ ok: false, waits: true, text: "it waits" });
     expect(held.waiting).toMatchObject([{ review: { to: ["ana@example.com"], subject: "Hi", body: "Hello" } }]);
     await flushDecisionLog(held.dataDir);
   });
 
   it("an email goes out in a call of its own, whatever the bot's rule: anything beside it sends nothing and shows no card", async () => {
-    const mail = { slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "ana@example.com", subject: "Hi", body: "Hello" } };
-    const post = { slug: "TWITTER_CREATION_OF_A_POST", arguments: { text: "We launched." } };
+    const mail = appCall("gmail/gmail_send_email", EMAIL);
+    const post = appCall("twitter/create-tweet", { text: "We launched." });
     const order = { slug: "SHOPIFY_CREATE_ORDER", arguments: { line_items: [{ title: "Mug", quantity: 2 }] } };
     for (const [batch, nonSendingCalls] of [[[mail, { ...mail }], 0], [[post, mail], 0], [[order, mail], 0], [[mail], 1]] as const) {
       for (const [rule, fullAccess] of [[undefined, true], [undefined, false], [{ policy: "allow", dailyCap: 5 }, true]] as const) {
@@ -363,7 +370,7 @@ describe("purchases and emails on their own cards", () => {
   });
 
   it("the person's switch decides whether an email waits: on holds it under an allowance, off lets it follow the sending rule", async () => {
-    const email = [{ slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "ana@example.com", subject: "Hi", body: "Hello" } }];
+    const email = [appCall("gmail/gmail_send_email", EMAIL)];
     const send = (person: HoldBot, fullAccess: boolean, sent = email) => {
       const held = setup(person);
       return { held, answer: held.hold.hold({ ...held.input, calls: sent, fullAccess, active: () => true }) };
@@ -381,13 +388,13 @@ describe("purchases and emails on their own cards", () => {
       held.hold.reserve({ ...held.input, bot: person, calls: email, fullAccess: true, approved: false });
       expect(held.outboundCounts.today("b1")).toBe(1);
     }
-    const { held, answer } = send({ ...bot(allow), emailReview: false }, true, [{ slug: "GMAIL_SEND_EMAIL", arguments: { ...email[0]!.arguments, reply_to: "other@example.com" } as never }]);
+    const { held, answer } = send({ ...bot(allow), emailReview: false }, true, [appCall("gmail/gmail_send_email", { ...EMAIL, reply_to: "other@example.com" })]);
     await expect(answer, "an email the card can't show whole").resolves.toMatchObject({ ok: false, waits: true });
     expect(held.waiting).toMatchObject([{ review: null }]);
   });
 
   it("a card says sent only once the app answered, and never when nothing went out", async () => {
-    const calls = [{ slug: "WHATSAPP_SEND_MESSAGE", arguments: { to_number: "+15551234567", text: "On my way" } }];
+    const calls = [appCall("whatsapp/sendMessage", { to: "+15551234567", text: "On my way" })];
     const send = async (active: () => boolean) => {
       const held = setup(bot(undefined));
       const answer = held.hold.hold({ ...held.input, calls, active });
@@ -408,7 +415,7 @@ describe("purchases and emails on their own cards", () => {
 
   it("an email allowance the person set still sends on its own", async () => {
     const held = setup(bot({ policy: "allow", dailyCap: 5 }));
-    const send = [{ slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "ana@example.com", subject: "Hi", body: "Hello" } }];
+    const send = [appCall("gmail/gmail_send_email", EMAIL)];
     await expect(held.hold.hold({ ...held.input, calls: send, fullAccess: true, active: () => true })).resolves.toEqual({ ok: true, approved: false });
     expect(held.appended).toEqual([]);
   });

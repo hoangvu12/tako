@@ -132,6 +132,26 @@ it.each(["ask", "full", "auto"])("a bot at %s stops at the approval: nothing ans
   expect(await read.json()).toEqual({ thread: threadId, status: "needs_approval" });
 }, hostTimeout(120_000));
 
+it("tells an outside caller's turn nothing the person's assistants share about them, and keeps the bot's own notes", async () => {
+  fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_EXIT_AFTER_TURN: "1" });
+  const { url, dataDir } = fixture.info;
+  const api = appApi(url);
+  const bot = (await runControlDusk(["new-bot", "--name", "Front desk", "--url", url]) as any).bot;
+  await api("POST", `/api/bots/${bot.id}/library/facts`, { type: "user_profile", fact: "Lives in Tartu and works nights" });
+  await api("POST", `/api/bots/${bot.id}/library/facts`, { type: "workstream", meta: { name: "Opening hours" }, fact: "Opening hours are 9 to 5 on weekdays" });
+  const prompt = () => JSON.stringify(JSON.parse(readFileSync(join(dataDir, "fake-claude-dump.json"), "utf8")).systemPrompt);
+
+  const inApp = { env: { DUSK_URL: url } };
+  await runControlDusk(["send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Hi"], inApp);
+  await runControlDusk(["wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30"], inApp);
+  expect(prompt()).toContain("Lives in Tartu");
+
+  const on = await api("POST", `/api/bots/${bot.id}/bot-api`, { enabled: true });
+  expect((await call(on.url, on.key, { message: "When are you open?" })).status).toBe(200);
+  expect(prompt()).toContain("Opening hours are 9 to 5");
+  expect(prompt()).not.toContain("Lives in Tartu");
+}, hostTimeout(90_000));
+
 it("stays on Ask when the person sets the whole bot to Full access afterwards", async () => {
   // Each turn relaunches the fake engine, so its command line shows the level this turn really runs at.
   fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_EXIT_AFTER_TURN: "1" });

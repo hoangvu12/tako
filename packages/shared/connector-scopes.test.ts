@@ -10,7 +10,7 @@ import {
 } from "./connector-scopes.ts";
 
 describe("toolkitOf", () => {
-  it("takes the toolkit from a Composio slug, lower-cased", () => {
+  it("takes the app from a saved action name, lower-cased", () => {
     expect(toolkitOf("GMAIL_SEND_EMAIL")).toBe("gmail");
     expect(toolkitOf("GOOGLESHEETS_BATCH_UPDATE")).toBe("googlesheets");
   });

@@ -1382,6 +1382,7 @@
   "connectors.card.mcpSignInHint": "खुलने वाले पेज पर साइन इन करें — चैट में कभी नहीं।",
   "connectors.card.notNow": "अभी नहीं",
   "connectors.card.waiting": "साइन इन की प्रतीक्षा…",
+  "connectors.card.notOffered": "Tako अब {name} को कनेक्ट नहीं कर सकता।",
   "connectors.card.readyToUse": "उपयोग के लिए तैयार",
   "connectors.card.requested": "आपके बॉट ने माँगा",
   "connectors.card.openAgain": "फिर से खोलें",
@@ -2597,5 +2598,7 @@
   "settings.simple.language.partial": "अभी ऐप का सिर्फ़ कुछ हिस्सा ही अनुवादित है।",
   "botPanel.closePanel": "पैनल बंद करें",
   "chat.setupCard.close": "सवाल बंद करें",
+  "chat.suggestedRoutine.title": "सुझाया गया रूटीन",
+  "chat.suggestedRoutine.dismiss": "हटाएँ",
   "tokenApps.gmail.description": "मेल पढ़ें, खोजें और भेजें"
 }

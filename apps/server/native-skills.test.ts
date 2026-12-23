@@ -18,8 +18,9 @@ const SHARED = join(TASK_WORKSPACES_DIR, ".claude", "skills");
 const PROJECTS = join(HOME, "projects");
 const PI_AGENT = join(HOME, ".pi", "agent");
 const AGENTS_SKILLS = join(HOME, ".agents", "skills");
+const CODEX_SKILLS = join(HOME, ".codex", "skills");
 afterEach(() => {
-  for (const dir of [TASK_WORKSPACES_DIR, USER_SKILLS, PROJECTS, join(HOME, ".pi"), join(HOME, ".agents")]) rmSync(dir, { recursive: true, force: true });
+  for (const dir of [TASK_WORKSPACES_DIR, USER_SKILLS, PROJECTS, join(HOME, ".pi"), join(HOME, ".agents"), join(HOME, ".codex")]) rmSync(dir, { recursive: true, force: true });
 });
 
 const skillMd = (name: string) => `---\nname: ${name}\ndescription: Works with ${name}.\n---\n\nFollow the steps.\n`;
@@ -29,7 +30,7 @@ function plant(root: string, name: string): string {
   return join(root, name, "SKILL.md");
 }
 
-function hostFor(driverKind: string, options: { claudeUserSkills?: boolean; cwd?: string; threadCwd?: string | null; environment?: Record<string, string> } = {}) {
+function hostFor(driverKind: string, options: { claudeUserSkills?: boolean; cwd?: string; threadCwd?: string | null; environment?: Record<string, string>; config?: unknown } = {}) {
   const id = `bot-${randomUUID().slice(0, 8)}`;
   const bot = { id, threadId: "main", modelSelection: { instanceId: "engine", model: "m" }, ...(options.cwd ? { cwd: options.cwd } : {}) } as BotRecord;
   const host = createSkillsLibraryHost({
@@ -42,7 +43,7 @@ function hostFor(driverKind: string, options: { claudeUserSkills?: boolean; cwd?
     claudeUserSkills: () => options.claudeUserSkills === true,
     appendSkillRequestCard: () => ({ requestId: "", summary: "" }),
     instanceOf: (instanceId) => ({ instanceId, driverKind }),
-    ...(options.environment ? { engineConfig: () => ({ environment: options.environment }) } : {}),
+    engineConfig: () => ({ environment: options.environment, config: options.config }),
   });
   return { host, bot };
 }
@@ -169,6 +170,22 @@ describe("skills the engine loads by itself", () => {
     expect(host.listBotSkills(bot).find((skill) => skill.name === "pi-notes")).toMatchObject({ enabled: true, editable: false });
     expect(host.readBotSkillFile(bot, "pi-notes")).toBe(skillMd("pi-notes"));
     expect(host.expandSkillCommand(bot, "main", "/pi-notes go", undefined, [], true)).toContain(`Read ${JSON.stringify(agentSkill)}`);
+  });
+
+  it("reach a Codex bot once each from ~/.agents/skills and its own CODEX_HOME, and on a ChatGPT plan from ~/.agents/skills", () => {
+    const shared = plant(AGENTS_SKILLS, "agents-notes");
+    plant(AGENTS_SKILLS, "both");
+    plant(CODEX_SKILLS, "both");
+    plant(CODEX_SKILLS, "codex-notes");
+
+    const own = hostFor("codex", { environment: { CODEX_HOME: join(HOME, ".codex") } });
+    expect(listed(own.host.listBotSkills(own.bot))).toEqual(["both:native", "codex-notes:native", "agents-notes:native"]);
+    const plan = hostFor("codex", { config: { authMode: "chatgpt-plan" } });
+    expect(listed(plan.host.listBotSkills(plan.bot))).toEqual(["agents-notes:native", "both:native"]);
+    for (const { host, bot } of [own, plan]) {
+      expect(host.readBotSkillFile(bot, "agents-notes")).toBe(skillMd("agents-notes"));
+      expect(host.expandSkillCommand(bot, "main", "/agents-notes go", undefined, [], true)).toContain(`Read ${JSON.stringify(shared)}`);
+    }
   });
 
   it("reach a Pi instance with its own PI_CODING_AGENT_DIR from that folder, not ~/.pi/agent", () => {

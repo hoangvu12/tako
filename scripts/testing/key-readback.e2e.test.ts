@@ -80,7 +80,6 @@ beforeAll(async () => {
   writeFileSync(configFile, JSON.stringify({ ...JSON.parse(readFileSync(configFile, "utf8")), decider }));
   const env = {
     ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
-    DUSK_COMPOSIO_API: `${origin}/composio`, DUSK_COMPOSIO_TOOLKITS_API: `${origin}/composio`,
     DUSK_GEMINI_TTS_API: `${origin}/gemini`,
     DUSK_ELEVENLABS_API: `${origin}/eleven`, DUSK_FISH_AUDIO_API: `${origin}/fish`,
     DUSK_DEEPGRAM_API: `${origin}/deepgram`, DUSK_CARTESIA_API: `${origin}/cartesia`, DUSK_ASSEMBLYAI_API: `${origin}/assemblyai`,

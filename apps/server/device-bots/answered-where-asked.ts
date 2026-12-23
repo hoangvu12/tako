@@ -31,9 +31,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "DELETE /api/app-tokens/accounts/([a-f0-9]{16})", "POST /api/app-tokens/accounts/([a-f0-9]{16})", "GET /api/app-tokens/accounts/([a-f0-9]{16})",
       "POST /api/app-tokens/callback", "GET /api/app-tokens/callback", "GET /api/app-tokens/device/([a-f0-9]{32})", "POST /api/app-tokens/device/([a-f0-9]{32})",
       "DELETE /api/app-tokens/device/([a-f0-9]{32})",
-      "GET /api/connectors/composio-connect", "POST /api/connectors/composio-connect/apps/([a-z0-9_][a-z0-9_-]{0,63})",
-      "GET /api/connectors/composio-connect/apps/([a-z0-9_][a-z0-9_-]{0,63})", "GET /api/connectors/directory",
-      "GET /api/connectors/tools",
+      "GET /api/connectors/directory", "GET /api/connectors/tools",
     ],
   },
   {

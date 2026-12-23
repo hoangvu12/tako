@@ -542,7 +542,7 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
     process.exit(1);
   }
   // Background one-shots never overwrite the shared turn dump; FAKE_CLAUDE_TEXT_DUMP records them.
-  const backgroundCall = /You are the (?:CAPTURE|TIDY|ORGANIZE) step of a memory system|You are the SKILL REVIEW step|^You check a finished piece of work before it reaches the person|^Name the (?:conversation|voice call)/.test(prompt);
+  const backgroundCall = /You are the (?:CAPTURE|TIDY|ORGANIZE) step of a memory system|^You check a finished piece of work before it reaches the person|^Name the (?:conversation|voice call)/.test(prompt);
   const oneShotDump = process.env.FAKE_CLAUDE_TEXT_DUMP ?? (backgroundCall ? undefined : process.env.FAKE_CLAUDE_DUMP);
   if (oneShotDump) {
     writeDumpAtomic(
@@ -721,7 +721,7 @@ const useCloudComputer = () => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }> } | null)
     ?.mcpServers?.computer;
-  if (server?.url) return callMcpTool("computer", "get_screen_size", {});
+  if (server?.url) return streamMcpToolCall("computer", "get_screen_size", {});
   if (!server?.command) return;
   const scopedGate = server.env?.DUSK_CONTROL_URL && server.env?.DUSK_CONTROL_TOKEN;
   const harnessProxy = server.args?.at(-1) === "computer" && /harness-mcp-proxy/.test(server.args[0] ?? "");
@@ -811,9 +811,7 @@ const mcpToolCall = (serverName: string, name: string, input: Record<string, unk
   return result;
 };
 
-/** COMPOSIO_MANAGE_CONNECTIONS through the launched connected-apps server, if
- * this turn has one: the bridge turns it into a Connect card in the chat. */
-const callMcpTool = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
+const streamMcpToolCall = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> }> } | null)
     ?.mcpServers?.[serverName];
@@ -1358,7 +1356,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   let mcpAnswer: string | undefined;
   if (mcpTools) {
     for (const call of JSON.parse(mcpTools) as Array<{ server?: string; tool: string; arguments?: Record<string, unknown> }>) {
-      mcpAnswer = callMcpTool(call.server ?? "agents", call.tool, call.arguments ?? {})?.text;
+      mcpAnswer = streamMcpToolCall(call.server ?? "agents", call.tool, call.arguments ?? {})?.text;
     }
   }
 

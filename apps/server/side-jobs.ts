@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { helperModelAllowed } from "../../packages/shared/wire.ts";
-import type { ProviderAdapter, ProviderInstance, SmallModelFallback, TextGenerationOptions } from "./contracts.ts";
+import type { ProviderInstance, SmallModelFallback, TextGenerationOptions } from "./contracts.ts";
 import { refusesModel } from "./quick-model-fallback.ts";
 import { fastModelFor } from "./turn-route.ts";
 import type { UsageRow, UsageTrigger } from "./usage-ledger.ts";
@@ -38,11 +38,9 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 /** "turn-beat": the short ack and progress lines sent while a turn works (turn-beats.ts), on the engine's quick model. */
 /** "new-chat-greeting": the bot's first line in a chat the person opened (new-chat-greeting.ts), on the engine's quick model. */
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
-export type SideJob = "compaction" | "memory" | "skill-review" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "suggestions" | "new-chat-greeting" | "thread-title" | "import-schedule";
+export type SideJob = "compaction" | "memory" | "setup-suggestions" | "representative" | "status-reply" | "turn-beat" | "side-reply" | "suggestions" | "new-chat-greeting" | "thread-title" | "import-schedule";
 
-export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable"> & {
-  adapter: { capabilities: Pick<ProviderAdapter["capabilities"], "agentsMcp"> };
-};
+export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable">;
 
 export interface SideJobBot {
   id: string;
@@ -183,8 +181,6 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       const bot = deps.bot(botId);
       const own = at.instance ?? (bot ? deps.instance(bot.modelSelection.instanceId) : null);
       if (!bot || !own) return null;
-      // The review's changes are written with the bot's own skill tools, whoever read the conversation.
-      if (job === "skill-review" && own.adapter.capabilities.agentsMcp !== true) return null;
       const call = ownCall(job, own);
       if (job === "side-reply") {
         const model = at.conversationModel || (bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined) || own.models.default;
@@ -193,11 +189,6 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       }
       if (call) {
         if (job === "compaction") return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({})) };
-        if (job === "skill-review") {
-          const model = bot.modelSelection.instanceId === own.instanceId ? bot.modelSelection.model : undefined;
-          const same = model && (!deps.modelAllowed || deps.modelAllowed({ instanceId: own.instanceId, model })) ? { model } : {};
-          return { via: "engine", generateText: booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...same })) };
-        }
         if (job === "setup-suggestions" || job === "turn-beat" || job === "new-chat-greeting" || job === "thread-title" || job === "import-schedule") {
           const quick = quickModel(bot, own);
           const write = booked(job, bot, own, call, { kind: "upkeep", botId: bot.id, job }, () => ({ fallback: ownFallback(bot, own), ...quick }));

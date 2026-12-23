@@ -177,6 +177,21 @@ describe("skills brought in from this computer", () => {
     expect(pi({ PI_CODING_AGENT_DIR: join(DATA_DIR, "providers", "pi-work") })).toEqual(["pi-one"]);
   });
 
+  it("stays out of a Codex turn, also on a ChatGPT plan, when ~/.agents/skills holds a skill of that name", () => {
+    const agents = join(HOME, ".agents", "skills");
+    store([input("agents-one", { source: "codex", root: agents }), input("both-places"), input("claude-only")]);
+    mkdirSync(join(agents, "agents-one"), { recursive: true });
+    mkdirSync(join(agents, "both-places"), { recursive: true });
+    const bot = newBot();
+    const codex = (config?: unknown, environment?: Record<string, string>) =>
+      names(importedSkillsFor(bot, new Set(), nativeSkillFolders({ driverKind: "codex", config, ...(environment ? { environment } : {}) }, { claudeUserSkills: false, home: HOME, env: {} })));
+    expect(codex()).toEqual(["claude-only"]);
+    expect(codex({ authMode: "chatgpt-plan" })).toEqual(["claude-only"]);
+    expect(codex(undefined, { CODEX_HOME: join(DATA_DIR, "providers", "company", "codex") })).toEqual(["claude-only"]);
+    rmSync(join(agents, "agents-one"), { recursive: true });
+    expect(codex()).toEqual(["agents-one", "claude-only"]);
+  });
+
   it("keeps the links of a task folder to what the turn uses, and never touches a bot's own link or folder", () => {
     store([input("pdf"), input("review")]);
     const bot = newBot();

@@ -1686,11 +1686,6 @@
   "settings.experimental.error": "実験的機能の設定を保存できませんでした。",
   "settings.experimental.skillAuthoring": "ボットが新しく学んだスキルを書き残せるようにする",
   "settings.experimental.skillAuthoringAria": "ボットによるスキルの作成を許可",
-  "settings.experimental.skillReview": "スキルを自動で学習する",
-  "settings.experimental.skillReviewNeedsAuthoring": "先に「ボットが自分のスキルを作成できるようにする」をオンにしてください。",
-  "settings.experimental.skillReviewAria": "ボットによるスキルの自動学習を許可",
-  "settings.experimental.skillReviewSteps": "振り返りまでのツール操作数",
-  "settings.experimental.skillReviewStepsRange": "{min}〜{max} の整数を入力してください。",
   "settings.experimental.shareSkillsNeedsAuthoring": "先に「ボットが独自のスキルを書けるようにする」をオンにしてください。",
   "settings.experimental.shareSkillsOff": "オフ",
   "settings.experimental.shareSkillsAsk": "確認",
@@ -3031,6 +3026,7 @@
   "connectors.card.mcpSignInHint": "開いたページでサインインしてください。チャットには絶対に入力しないでください。",
   "connectors.card.notNow": "今はしない",
   "connectors.card.waiting": "サインインを待っています…",
+  "connectors.card.notOffered": "Tako では {name} を接続できなくなりました。",
   "connectors.card.readyToUse": "使用できます",
   "connectors.card.requested": "ボットからの要求です",
   "connectors.card.openAgain": "もう一度開く",
@@ -4855,5 +4851,7 @@
   "settings.simple.language.partial": "今のところ、アプリの一部だけが翻訳されています。",
   "botPanel.closePanel": "パネルを閉じる",
   "chat.setupCard.close": "質問を閉じる",
+  "chat.suggestedRoutine.title": "おすすめのルーティン",
+  "chat.suggestedRoutine.dismiss": "今回は不要",
   "tokenApps.gmail.description": "メールの閲覧、検索、送信"
 }

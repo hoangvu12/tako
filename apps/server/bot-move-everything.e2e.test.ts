@@ -326,12 +326,10 @@ it("knows every place that holds something of a bot, and brings along what goes 
   const put = (path: string, text: string) => { mkdirSync(dirname(join(laptopC.dataDir, path)), { recursive: true }); writeFileSync(join(laptopC.dataDir, path), text); };
   const generation = "0a1b2c3d-0000-4000-8000-000000000001";
   put(`evidence/${bot.threadId}/${generation}/steps.jsonl`, `${JSON.stringify({ v: 1, step: 1, at: Date.now(), threadId: bot.threadId, generation, image: null })}\n`);
-  put(`skill-journal/${bot.id}.ndjson`, `${JSON.stringify({ id: "1", at: AT, botId: bot.id, name: "digging", kind: "created", actor: "review", before: null, after: "Dig." })}\n`);
   put(`mcp-state/${bot.id}/thread-servers.json`, JSON.stringify({ [bot.threadId]: ["garden"] }));
   put(`checkpoints/${bot.id}/folder/HEAD`, "ref: refs/heads/main\n");
   put(`task-workspaces/${bot.id}/${bot.threadId}/beds.txt`, "beds");
   put(`box-uploads/${bot.id}/${bot.threadId}/seeds.pdf`, "seeds");
-  put("skill-review.json", JSON.stringify({ version: 1, counters: [{ botId: bot.id, threadId: bot.threadId, steps: 4, at: Date.now() }] }));
   put("thread-starters.json", JSON.stringify({ [bot.threadId]: "person-1" }));
   put("memory-upkeep.json", JSON.stringify({ bots: { [bot.id]: { dreamedTo: AT } } }));
   put("skill-curator.json", JSON.stringify({ version: 2, bots: { [bot.id]: { digging: { seenAt: AT, usedAt: AT, uses: 3, pinned: true } } } }));
@@ -373,11 +371,10 @@ it("knows every place that holds something of a bot, and brings along what goes 
       skillUse: JSON.parse(readFileSync(join(server.dataDir, "skill-curator.json"), "utf8")).bots[bot.id],
       history: (await ok(server, "GET", `bots/${bot.id}/history?full=1`)).rows,
       digests: (await ok(server, "GET", `bots/${bot.id}/library/digests?period=day`)).digests,
-      reviewSteps: (JSON.parse(readFileSync(join(server.dataDir, "skill-review.json"), "utf8")).counters as any[]).filter((one) => one.botId === bot.id).map((one) => one.steps),
     };
   };
   const before = await shows(laptopC);
-  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, reviewSteps: [4], digests: [{ spans: [{ text: "Planned the beds." }] }] });
+  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } }, digests: [{ spans: [{ text: "Planned the beds." }] }] });
   expect(before.history).toEqual(expect.arrayContaining([expect.objectContaining({ field: "soul", before: "Water the beds.", canRestore: true })]));
   expect(before.rows).toHaveLength(2);
 

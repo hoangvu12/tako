@@ -17,8 +17,7 @@ It starts a fake-engine server with a loopback stand-in for treg
 (`DUSK_TREG_URL`). It drives the real Apps pop-up and checks:
 
 - X (Twitter), opened from the window's search, asks for a treg key and links
-  to treg.to when there is no key. The managed install's
-  Composio Twitter app, which cannot connect there, is not offered.
+  to treg.to when there is no key.
 - Saving a key tests it at once ("Treg is working ✓ Balance: $4.25."), and
   **Remove key** takes the card back.
 - At 390 px wide the pop-up does not scroll sideways.

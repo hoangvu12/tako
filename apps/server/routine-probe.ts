@@ -229,57 +229,59 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const probe = routine.probe;
       if (!probe) return {};
       if (context.hold) return { held: true };
-      let kept: Kept | undefined = state[routine.id];
+      const entries = context.dryRun ? structuredClone(state) : state;
+      const keep = context.dryRun ? () => {} : save;
+      let kept: Kept | undefined = entries[routine.id];
       const from = probeSource(probe);
       if (kept && (kept.url !== from || kept.kind !== probe.kind)) kept = undefined;
       for (const [key, pending] of Object.entries(kept?.pending ?? {})) if (now() - pending.at > PENDING_MS) delete kept!.pending![key];
       // a run already holds a change: it is that run's to answer
-      if (kept?.pending && Object.keys(kept.pending).length) return { held: true };
+      if (!context.dryRun && kept?.pending && Object.keys(kept.pending).length) return { held: true };
       if (!context.manual && kept?.retryAt !== undefined && now() < kept.retryAt) return { held: true, ...(kept.trouble ? { trouble: kept.trouble } : {}) };
       const reading = await read(routine, probe, context.dryRun === true);
       if (probe.kind === "script" && probe.post) {
         const post = "error" in reading ? { error: reading.error } : "asleep" in reading ? "" : scriptPost(reading.text!);
-        kept ??= state[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
-        if (!post) { kept.at = now(); save(); return {}; }
+        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+        if (!post) { kept.at = now(); keep(); return {}; }
         const key = `${KEY_PREFIX}${randomUUID()}`;
         kept.pending = { [key]: { at: now(), value: "" } };
-        save();
+        keep();
         return { run: { key, prompt: routine.prompt, post } };
       }
       if ("error" in reading) {
         const sentence = `Couldn't check ${where(probe)}: ${reading.error}`;
-        kept ??= state[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+        kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
         const fails = (kept.fails ?? 0) + 1;
         Object.assign(kept, { fails, failing: true as const, trouble: sentence }, fails >= STUCK_AFTER ? { retryAt: now() + Math.min(RETRY_FIRST_MS * 2 ** (fails - STUCK_AFTER), RETRY_MAX_MS) } : {});
-        save();
-        if (fails === STUCK_AFTER) deps.failed?.(routine, sentence, fails);
+        keep();
+        if (fails === STUCK_AFTER && !context.dryRun) deps.failed?.(routine, sentence, fails);
         return { trouble: sentence };
       }
       if (kept) for (const field of ["failing", "fails", "retryAt", "trouble"] as const) delete kept[field];
       if ("asleep" in reading) {
-        if (kept) { kept.at = now(); save(); }
+        if (kept) { kept.at = now(); keep(); }
         return {};
       }
       const last = probe.kind === "script" ? reading.text!.slice(0, LAST_KEPT) : undefined;
       const seen = reading.items?.map((item) => item.id);
       // the first good read is the baseline: nothing to compare yet
       if ((!kept || !kept.value) && !reading.wake) {
-        state[routine.id] = { url: from, kind: probe.kind, value: reading.value, at: now(), ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) };
-        save();
+        entries[routine.id] = { url: from, kind: probe.kind, value: reading.value, at: now(), ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) };
+        keep();
         return {};
       }
-      kept ??= state[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
+      kept ??= entries[routine.id] = { url: from, kind: probe.kind, value: "", at: now() };
       const fresh = reading.items?.filter((item) => !kept!.seen?.includes(item.id)) ?? [];
       const changed = reading.wake || (probe.kind === "feed" ? fresh.length > 0 : reading.value !== kept.value);
       if (!changed) {
         kept.at = now();
         if (seen) kept.seen = seen;
-        save();
+        keep();
         return {};
       }
       const key = `${KEY_PREFIX}${randomUUID()}`;
       kept.pending = { [key]: { at: now(), value: reading.value, ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) } };
-      save();
+      keep();
       return { run: { key, prompt: prompt(routine, probe, kept, reading, fresh) } };
     },
     release(key) {
