@@ -636,7 +636,7 @@ function pasteEntry(source: SetupSource, raw: Record<string, unknown>): Record<s
   };
 }
 
-function identity(server: StoredMcpServer): string {
+export function identity(server: StoredMcpServer): string {
   if (!isRemoteMcpServer(server)) return `command ${JSON.stringify([server.command, ...server.args])}`;
   try {
     return `url ${new URL(server.url).href}`;
@@ -646,7 +646,7 @@ function identity(server: StoredMcpServer): string {
 }
 
 /** The raw {name: entry} map one tool keeps; null when the file is missing or cannot be read. */
-function toolEntries(machine: SetupMachine, tool: ReturnType<typeof setupPaths>["tools"][number]): Record<string, unknown> | null {
+export function toolEntries(machine: SetupMachine, tool: ReturnType<typeof setupPaths>["tools"][number]): Record<string, unknown> | null {
   const bytes = machine.fs.read(tool.path, tool.max);
   const text = bytes ? utf8(bytes) : null;
   if (text === null) return null;
@@ -664,7 +664,7 @@ function toolEntries(machine: SetupMachine, tool: ReturnType<typeof setupPaths>[
 }
 
 /** One tool's entry as Paste config reads it; null for one it cannot, which leaves the others alone. */
-function foundTool(source: SetupSource, rawName: string, raw: Record<string, unknown>): FoundTool | null {
+export function foundTool(source: SetupSource, rawName: string, raw: Record<string, unknown>): FoundTool | null {
   try {
     const parsed = parseMcpServersImport(JSON.stringify({ mcpServers: { [importedMcpServerName(rawName)]: pasteEntry(source, raw) } }));
     if (!parsed.ok) return null;
