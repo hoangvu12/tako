@@ -11,8 +11,7 @@ export interface OwnMcpServerRow {
   problem?: "sign-in" | "value-missing" | "not-starting";
 }
 
-/** The kinds of AI that also read MCP servers from a settings file of their own, whatever a turn gives them. */
-export const ENGINES_WITH_OWN_MCP_FILE: ReadonlySet<string> = new Set([
+export const ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE: ReadonlySet<string> = new Set([
   "codex", "cursorAgent", "geminiAgent", "grokAgent", "piAgent", "antigravityAgent", "qwenAgent", "kimiAgent", "droidAgent",
   "opencodeGo", "hermesAgent", "copilotAgent", "deepseekAgent", "museCode", "customAcp",
 ]);

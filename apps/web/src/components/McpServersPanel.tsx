@@ -123,7 +123,6 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
   const { state: store, dispatch } = useStore();
   const botName = (id: string) => store.bots?.find((bot) => bot.id === id)?.name ?? id;
   const [servers, setServers] = useState<McpServerListing[] | null>(null);
-  const [own, setOwn] = useState<OwnMcpServerRow[]>([]);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | McpMessage | null>(null);
@@ -144,6 +143,7 @@ export function McpServersPanel({ embedded = false, rows = false, hostedCards, h
   const [testing, setTesting] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   /** A failed card action belongs to that card alone: the cards share one instance, and `error` shows on every one. */
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
+  const [own, setOwn] = useState<OwnMcpServerRow[]>([]);
   const loadGeneration = useRef(0);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing | OwnMcpServerRow) => !("source" in server) && isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;

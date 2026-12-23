@@ -1,6 +1,6 @@
 import { useStore, type Bot } from "@/state/store";
 import type { LocaleKey } from "@/locales";
-import { ENGINES_WITH_OWN_MCP_FILE, ownServerForBot, type OwnMcpServerRow } from "../../../../packages/shared/own-mcp-servers";
+import { ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE, ownServerForBot, type OwnMcpServerRow } from "../../../../packages/shared/own-mcp-servers";
 import { t } from "./i18n";
 import { mcpServersForBot, mcpServersOfBot, useMcpServers, type McpServerSummary } from "./mcp-servers";
 
@@ -49,6 +49,6 @@ export function useBotMcpServers(bot: Bot, patch: (patch: { mcpServers?: string[
     servers, error, refresh, locked,
     usesAll: bot.mcpServers == null && !servers?.some((server) => server.ownHint && !server.on),
     useAll: () => patch({ mcpServers: null, mcpServersOff: [] }),
-    alsoStartedByItsAi: engine && ENGINES_WITH_OWN_MCP_FILE.has(engine.driverKind) ? t("mcp.own.startsOthers", { ai: engine.displayName }) : undefined,
+    alsoStartedByItsAi: engine && ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE.has(engine.driverKind) ? t("mcp.own.startsOthers", { ai: engine.displayName }) : undefined,
   };
 }
