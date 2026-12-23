@@ -17,14 +17,12 @@ import { textAreaCls, textFieldCls } from "./ui/GrokDialog";
 
 const ABOUT_ME_MAX = 24_000;
 const FACE_SIZE = 96;
-/** How much of the photo step's square stage the round window spans. */
 const STAGE_WINDOW = 0.93;
 const ZOOM_BUTTON_STEP = 0.2;
 
 type Profile = NonNullable<ConfigStatus["profile"]>;
 type TextField = "name" | "email" | "aboutMe";
 
-/** The picture laid out in a square box so that the kept square fills `span` of it, centred. */
 function FramedPicture({ picture, framing, span }: ProfilePhoto & { span: number }) {
   const { left, top, side } = keptSquare(picture, framing);
   const percent = (pixels: number) => (pixels / side) * span * 100;
@@ -51,7 +49,7 @@ function PhotoStep({ picture, framing, onFrame }: ProfilePhoto & { onFrame: (fra
   const zoomButtonCls = "relative flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary enabled:hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 before:absolute before:-inset-2.5";
   return (
     <div className="mx-auto flex w-full max-w-[300px] flex-col gap-3.5">
-      <div {...drag} data-photo-stage="" className="relative aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-[12px] bg-inset active:cursor-grabbing">
+      <div {...drag} data-photo-stage="" className="relative aspect-square w-full cursor-grab touch-none select-none overflow-hidden rounded-[12px] bg-ink/25 active:cursor-grabbing">
         <FramedPicture picture={picture} framing={framing} span={STAGE_WINDOW} />
         <div aria-hidden="true" style={{ inset: `${(1 - STAGE_WINDOW) * 50}%` }}
           className="pointer-events-none absolute rounded-full shadow-[0_0_0_1.5px_rgb(255_255_255/0.85),0_0_0_300px_color-mix(in_srgb,var(--color-app)_72%,transparent)]" />
@@ -105,13 +103,10 @@ export interface ProfileForm {
   canSubmit: boolean;
   saving: boolean;
   submit: () => void;
-  /** Cancel, Escape, back, a press outside: out of the photo step, or out of the form, asking first when edits would be lost. */
   leave: () => void;
-  /** Leaving now would lose something, so it has to go through `leave`. */
   holds: boolean;
 }
 
-/** "About you", for the window on the computer and the page in the phone app: what it shows, and one save for all of it. */
 export function useProfileForm(onClose: () => void): ProfileForm {
   const { state, dispatch } = useStore();
   const saved = state.config?.profile;

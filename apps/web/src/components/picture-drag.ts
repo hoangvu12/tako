@@ -4,8 +4,6 @@ type Point = { x: number; y: number };
 
 const WHEEL_ZOOM_STEP = 0.08;
 
-/** Moving and zooming a picture inside its frame: `onMove` gets the focus the drag began at and how far it went, as a
- * share of the frame. */
 export function usePictureDrag({ focus, disabled = false, onMove, onZoomBy }: {
   focus: Point;
   disabled?: boolean;

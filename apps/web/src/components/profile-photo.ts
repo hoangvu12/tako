@@ -8,13 +8,11 @@ const PHOTO_MAX_SIDE = 8192;
 const PHOTO_STORED_SIDE = 512;
 
 export type PictureSize = { naturalWidth: number; naturalHeight: number };
-/** The part of a picture that is kept: `x` and `y` are its middle, from 0 to 1 across the picture. */
 export type PhotoFraming = { x: number; y: number; zoom: number };
 export type ProfilePhoto = { picture: HTMLImageElement; framing: PhotoFraming };
 
 export const UNTOUCHED_FRAMING: PhotoFraming = { x: AVATAR_FOCUS_CENTER, y: AVATAR_FOCUS_CENTER, zoom: AVATAR_ZOOM_MIN };
 
-/** Checked before the picture is even decoded; null when the file may be opened. */
 export function profilePhotoFileProblem(file: { type: string; size: number }): LocaleKey | null {
   if (!isImageFile(file)) return "settings.profile.avatar.invalidType";
   if (file.size > IMAGE_MAX_BYTES) return "settings.profile.avatar.tooLarge";
@@ -27,7 +25,6 @@ export function profilePhotoSizeProblem(width: number, height: number): LocaleKe
   return null;
 }
 
-/** The decoded picture, whose `src` is an object URL the caller revokes, or why the file can't be a photo. */
 export async function openProfilePhoto(file: File): Promise<HTMLImageElement | LocaleKey> {
   const fileProblem = profilePhotoFileProblem(file);
   if (fileProblem) return fileProblem;
@@ -43,13 +40,11 @@ export async function openProfilePhoto(file: File): Promise<HTMLImageElement | L
   return problem;
 }
 
-/** The square of the picture a framing keeps, in the picture's own pixels. */
 export function keptSquare({ naturalWidth, naturalHeight }: PictureSize, { x, y, zoom }: PhotoFraming): { left: number; top: number; side: number } {
   const side = Math.min(naturalWidth, naturalHeight) / zoom;
   return { left: x * naturalWidth - side / 2, top: y * naturalHeight - side / 2, side };
 }
 
-/** The nearest framing whose square lies wholly on the picture. */
 export function framingOnPicture(size: PictureSize, framing: PhotoFraming): PhotoFraming {
   const zoom = clampAvatarZoom(framing.zoom);
   const { side } = keptSquare(size, { ...framing, zoom });
@@ -57,7 +52,6 @@ export function framingOnPicture(size: PictureSize, framing: PhotoFraming): Phot
   return { x: within(framing.x, size.naturalWidth), y: within(framing.y, size.naturalHeight), zoom };
 }
 
-/** Uploads the kept square to the app's attachment store. */
 export async function storeProfilePhoto({ picture, framing }: ProfilePhoto): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = PHOTO_STORED_SIDE;

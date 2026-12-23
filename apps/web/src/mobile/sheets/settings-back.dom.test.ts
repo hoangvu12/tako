@@ -88,7 +88,9 @@ describe("Android's back in Settings", () => {
 
     await act(async () => { closeTopSheet(); });
     await press("Discard");
-    await act(async () => { await vi.waitFor(() => expect(pageTitled("About you")).toBeNull()); });
     expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => { closeTopSheet(); });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
