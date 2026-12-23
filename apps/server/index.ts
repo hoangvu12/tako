@@ -591,7 +591,7 @@ import { createThreadRoutes } from "./routes/threads.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
 import { withBrowserFallback, withScopeHint } from "./connector-scope-hint.ts";
 import { connectorRequestItems } from "./connector-request-items.ts";
-import { startDeviceLink } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind, waitTravels } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { homeElsewhere, leaveToHomesMainBot, retireDuskBotOffHome } from "./one-dusk-bot.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startAppSettings } from "./home/app-settings.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { shareComposioKey } from "./home/composio-key.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { winuseExe, winuseHere, winuseNote, winuseRunsThisComputer } from "./winuse.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts";
+import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind, waitTravels } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { homeElsewhere, leaveToHomesMainBot, retireDuskBotOffHome } from "./one-dusk-bot.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startAppSettings } from "./home/app-settings.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { shareComposioKey } from "./home/composio-key.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { winuseExe, winuseHere, winuseNote, winuseRunsThisComputer } from "./winuse.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts";
 
 let recheckRemoteViewers = () => {};
 const PORT = harnessPort(), WEBHOOK_PORT = Number(process.env.DUSK_WEBHOOK_PORT || PORT + 1);
@@ -1499,7 +1499,7 @@ function hostTurnResult(node: HandoffView | undefined, generation: string, outco
   if (!node) return outcome;
   const result: DirectTurnOutcome = { ...outcome, evidence: { ...outcome.evidence, ...turnEvidence(turnRows(node)) } };
   if (outcome.ok) signInSettle.verified(node.botId, node.threadId, node.startedAt ?? node.createdAt);
-  const cards = resumableCards(node.threadId, node.startedAt ?? node.createdAt).filter((card) => !coordinator.active().some((other) => other.id !== node.id && other.threadId === node.threadId && other.status === "waiting" && other.cards?.includes(card.id)));
+  const cards = resumableCards(node.threadId, node.startedAt ?? node.createdAt).filter((card) => node.job || !coordinator.active().some((other) => other.id !== node.id && other.threadId === node.threadId && other.status === "waiting" && other.cards?.includes(card.id)));
   if (result.stalled) stopCards(node.threadId, new Set(cards.map((card) => card.id)));
   if (node.goalRunId) return result;
   if (seat) {
@@ -1529,18 +1529,17 @@ function settleDirectCoordination(generation: string | undefined, outcome: Direc
 const ENDED: ReadonlySet<HandoffView["status"]> = new Set(["completed", "failed", "cancelled"]);
 
 function answerCardNode(threadId: string, messageId: string, text: string): boolean {
-  const node = coordinator.active().find((n) => n.threadId === threadId && n.cards?.includes(messageId) && !ENDED.has(n.status));
-  if (!node) return false;
-  if (coordinator.answerNode(node.id, text)) return true;
-  return node.status === "queued";
+  const waiting = coordinator.active().filter((n) => n.threadId === threadId && n.cards?.includes(messageId) && !ENDED.has(n.status));
+  return waiting.filter((node) => coordinator.answerNode(node.id, text) || node.status === "queued").length > 0;
 }
 
 function releaseCardNode(threadId: string, messageId: string, reason: string): void {
   const live = coordinator.active().filter((n) => n.threadId === threadId && !ENDED.has(n.status));
-  const node = live.find((n) => n.cards?.includes(messageId) && n.status === "waiting");
-  if (!node || coordinator.children(node.id).some((child) => !ENDED.has(child.status))) return;
-  if (node.job) coordinator.releaseParked(node.id, reason);
-  else if (live.length === 1) coordinator.cancelDirect(threadId, reason);
+  for (const node of live) {
+    if (node.status !== "waiting" || !node.cards?.includes(messageId) || coordinator.children(node.id).some((child) => !ENDED.has(child.status))) continue;
+    if (node.job) coordinator.releaseParked(node.id, reason);
+    else if (live.length === 1) coordinator.cancelDirect(threadId, reason);
+  }
 }
 
 /** Call before the Stop cancels the node, while the cards are still its own. */
@@ -3197,11 +3196,13 @@ function queuedBehindPerson(node: HandoffView): { threadId: string; kind: Person
   return undefined;
 }
 
+const sayRerun = (threadId: string) => store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: "Resuming after a restart", ok: true } });
+
 function runRootTurn(node: HandoffView, bot: BotRecord, signal: AbortSignal, composed: ComposedTurn): Promise<HostTurnResult> {
   if (composed.turn === "rerun" && node.goalRunId && !oneOnOneGoals.isLive(node.threadId, node.goalRunId)) {
     return Promise.resolve({ ok: false, text: "The goal run this step belonged to ended with the restart." });
   }
-  if (composed.turn === "rerun") { store.appendMessage(node.threadId, { role: "bot", kind: "activity", tool: { name: "Resuming after a restart", ok: true } }); }
+  if (composed.turn === "rerun") sayRerun(node.threadId);
   parkedSeats.delete(node.id);
   const owner = directRequestOwners.get(node.threadId);
   const ownRequest = owner && !owner.stopped && owner.generations.has(node.id) ? owner : undefined;
@@ -3344,6 +3345,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
       if (!node.job && !resumed) return runRootTurn(node, bot, signal, composed);
       const sender = parent ? store.bot(parent.botId) : undefined;
       if (!resumed) jobLines.said(node, "request", { id: node.id, text: node.text, passedOn: node.passedOn });
+      if (composed.turn === "rerun") sayRerun(node.threadId);
       markInternalTurn(node.threadId, !node.job);
       usageTrace.expect(node.threadId, { node: node.id, ...(resumed ? { resumed } : {}) });
       if (resumed) {
@@ -6216,7 +6218,7 @@ function directContext(bot: BotRecord, threadId: string, messages: Message[]): C
   return messages.filter(isContextMessage).map(m => ({
     id: m.id, role: m.role === "user" || m.botJob ? "user" : "assistant",
     text: m.kind === "compaction" ? ""
-      : m.forModel ? m.text ?? ""
+      : m.forModel ? answerWithReachNow(threadId, m) ?? m.text ?? ""
         : m.botJob ? receivedJobText(m.botJob)
         : m.kind === "digest" && m.digest ? digestPromptLine(m.digest, m.from?.name ?? bot.name)
           : m.peerAsk ? passedOnLead(m.passedOn, m.text ?? "") + peerLineText(m.peerAsk.name, m.text ?? "", "delivered")
@@ -8945,6 +8947,10 @@ function jobAnswerText(job: HandoffView, asker: HandoffView): string {
   if (why) return `${reportNote(bot)}\n${oneLineJson({ bot, job: job.id, title, status: job.status, result: `[withheld: ${why}]` })}`;
   return `${reportNote(bot)}\n${oneLineJson({ bot, job: job.id, title, status: job.status, result: escapeNotes(job.result) })}`;
 }
+function answerWithReachNow(threadId: string, row: Message): string | undefined {
+  const job = row.jobPart && coordinator.node(row.jobPart.id), asker = job?.parentId ? coordinator.node(job.parentId) : undefined;
+  return job && asker?.threadId === threadId ? jobAnswerText(job, asker) : undefined;
+}
 /** The turn that asked for this job, wherever it ran. */
 const askingHop = ({ parentId, requester }: HandoffView): Hop | undefined => parentId ? coordinator.node(parentId)
   : requester.device ? { botId: requester.botId!, threadId: requester.threadId!, ...(requester.level ? { level: requester.level } : {}) } : undefined;
@@ -11297,10 +11303,11 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       type Row = NonNullable<ReturnType<Coordinator["status"]>>["assignment"];
       const lastStepOf = (a: Row) => { const step = a.status !== "running" ? undefined : a.assignee.device ? awayJobs.standing(a.id)?.lastStep : latestSteps.get(a.assignee.destination.threadId); return step ? { lastStep: step } : {}; };
       const queuedWaiting = (id: string) => { const node = coordinator.node(id); return node?.status === "queued" ? { waiting: queuedStatus(node) } : {}; }; const asksThePerson = (a: Row) => { const card = a.status === "running" ? openPersonCard(a.assignee.destination.threadId) : undefined; return card?.kind === "question" ? { asksThePerson: card.label } : {}; };
+      const deviceOff = (a: Row) => { const device = a.finishedAt === undefined && a.assignee.device ? deviceLink.devices().find(({ id }) => id === a.assignee.device) : undefined; return device && !device.online ? { unreachable: whyNotOnline(device) } : {}; };
       const shape = (a: Row) => ({
         id: a.id, botId: a.assignee.botId, botName: nameOfBot(a.assignee.botId), ...(a.title ? { title: a.title } : {}), status: a.status,
         ...(a.outcome !== undefined ? { outcome: a.outcome } : {}), ...(a.outcomeDetail !== undefined ? { outcomeDetail: a.outcomeDetail } : {}),
-        result: a.result, ...(a.output !== undefined ? { output: a.output } : {}), ...(a.question !== undefined ? { question: a.question } : {}), ...(a.decide ? { asksYou: true } : {}), mode: a.mode, reply: a.reply, ...queuedWaiting(a.id), ...asksThePerson(a),
+        result: a.result, ...(a.output !== undefined ? { output: a.output } : {}), ...(a.question !== undefined ? { question: a.question } : {}), ...(a.decide ? { asksYou: true } : {}), mode: a.mode, reply: a.reply, ...queuedWaiting(a.id), ...asksThePerson(a), ...deviceOff(a),
         ...worktreeField(a.folder?.cwd, DATA_DIR), createdAt: a.createdAt, ...(a.startedAt !== undefined ? { startedAt: a.startedAt } : {}), ...(a.finishedAt !== undefined ? { finishedAt: a.finishedAt } : {}),
         ...(a.restarts ? { restarts: a.restarts } : {}), ...lastStepOf(a),
       });

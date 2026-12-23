@@ -443,7 +443,7 @@ afterAll(async () => {
   await new Promise<void>((r) => stub.close(() => r()));
 });
 
-const COORDINATE_FIELDS = ["bot_ids", "message", "title", "job", "reason", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"];
+const COORDINATE_FIELDS = ["bot_ids", "message", "title", "job", "files", "reason", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"];
 
 describe("agents-proxy MCP surface", () => {
   it("describes all configuration tools as result-aware without changing credential requirements", async () => {

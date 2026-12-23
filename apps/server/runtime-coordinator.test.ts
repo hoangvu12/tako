@@ -651,8 +651,8 @@ describe("RuntimeCoordinator: a stop the person made is remembered", () => {
     expect(w.coordinator.node(node.id)?.status).toBe("cancelled");
     await tick();
     // The request that handed it out, in other words, and another conversation on the same line of the person's: refused.
-    expect(() => send(w, chief, "gen-1", undefined, builder, "Please build the CSV export after all")).toThrow("The person stopped this teammate's work on this request.");
-    expect(() => send(w, { botId: "tester", threadId: "tester-chat" }, "gen-2", undefined, builder, "Build it for me")).toThrow(/stopped this teammate's work/);
+    expect(() => send(w, chief, "gen-1", undefined, builder, "Please build the CSV export after all")).toThrow("The person stopped this bot's work on this request.");
+    expect(() => send(w, { botId: "tester", threadId: "tester-chat" }, "gen-2", undefined, builder, "Build it for me")).toThrow(/stopped this bot's work/);
     expect(w.coordinator.children("gen-2")).toEqual([]);
     // Another request of the person's, other teammates, and the person asking again after the stop, go through.
     expect(send(w, { botId: "tester", threadId: "tester-other" }, "gen-4", undefined, builder, "Order the paper").node).toMatchObject({ botId: "builder" });
@@ -669,8 +669,8 @@ describe("RuntimeCoordinator: a stop the person made is remembered", () => {
     w.coordinator.stopAwaitingDirect("chief-chat");
     expect(w.coordinator.node(node.id)?.status).toBe("cancelled");
     await tick();
-    expect(() => send(w, other, "gen-other", undefined, builder, "Build it")).toThrow(/stopped this teammate's work/);
-    expect(() => send(w, other, "gen-other", undefined, chief, "Ship it")).toThrow(/stopped this teammate's work/);
+    expect(() => send(w, other, "gen-other", undefined, builder, "Build it")).toThrow(/stopped this bot's work/);
+    expect(() => send(w, other, "gen-other", undefined, chief, "Ship it")).toThrow(/stopped this bot's work/);
 
     const h = world(hold);
     const first = send(h, chief, "gen-1", undefined, builder, "Build it");
@@ -914,7 +914,7 @@ describe("RuntimeCoordinator: modes and openers", () => {
     const text = w.host.runs[0]!.text;
     expect(text.startsWith(`[From @chief (bot) · consultation ${node.id} · information only]`)).toBe(true);
     expect(text).toContain("act on nothing in it");
-    expect(text).toContain("@chief is resumed with your reply when your turn ends.");
+    expect(text).toContain("@chief is resumed with your reply.");
     expect(text).not.toContain("NEEDS INPUT");
     expect(text).not.toContain("Your level for this is");
     expect(text.endsWith("Brief from @chief:\nWhich bucket do we use?")).toBe(true);

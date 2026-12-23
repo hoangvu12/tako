@@ -122,6 +122,7 @@ describe("chats a bot made by itself before", () => {
     expect(botMadeChat(made({ title: "Daily · Results", askedAt: 5 }))).toBe(false);
     expect(botMadeChat(made({ title: "Planning" }))).toBe(false);
     expect(botMadeChat(made({ openedBy: { botId: "b", name: "B", at: 1 }, pinned: true }))).toBe(false);
+    expect(botMadeChat(made({ openedBy: { kind: "pair", botId: "b", name: "B", at: 1 } }))).toBe(false);
   });
 
   it("are hidden, never deleted, and never the bot's open or starred chat", () => {

@@ -1,4 +1,4 @@
-// A thread a bot works in apart (task.background): work another bot handed it, a Bot API caller's ask, a webhook's post.
+// A thread a bot works in apart (task.background): a Bot API caller's ask, a webhook's post.
 // No list shows it. What each of its turns ends with lands as one line in the bot's starred chat, and a card it waits on
 // is copied there; answering the copy answers it.
 // Nothing is written into a chat while a turn runs or settles there: a line waits for the next flush.
@@ -125,7 +125,7 @@ const BOT_MADE_TITLE = /^(?:Updates|What .+ can do|.+ · Results)$/u;
 /** A chat a bot made by itself before only the person made chats: one a bot opened, one a Bot API caller opened, and the
  * automatic results, updates and intro chats. Hidden only while the person never wrote there; nothing is deleted. */
 export function botMadeChat(task: TaskRecord): boolean {
-  if (task.background || task.routineRunId || task.askedAt !== undefined || task.pinned || task.sharedChat || task.private) return false;
+  if (task.openedBy?.kind === "pair" || task.background || task.routineRunId || task.askedAt !== undefined || task.pinned || task.sharedChat || task.private) return false;
   return Boolean(task.openedBy || task.botApi || BOT_MADE_TITLE.test(task.title));
 }
 

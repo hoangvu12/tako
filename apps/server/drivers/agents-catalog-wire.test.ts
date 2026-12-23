@@ -202,7 +202,7 @@ describe("agents proxy tools/list golden", () => {
       for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(tools.has(alias), `${name}: ${alias}`).toBe(false);
       expect(JSON.stringify([...tools.values()])).not.toMatch(/Deprecated alias|works for this release/);
       const coordinate = tools.get("coordinate_bots")!.inputSchema.properties;
-      expect(Object.keys(coordinate)).toEqual(["bot_ids", "message", "title", "job", "reason", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"]);
+      expect(Object.keys(coordinate)).toEqual(["bot_ids", "message", "title", "job", "files", "reason", "in_my_folder", "isolation", "reply", "consult", "done_when", "expecting", "context", "mode", "output_schema"]);
       expect(coordinate.reply!.enum).toEqual(["resume", "none"]);
       expect(Object.keys(tools.get("assignment_status")!.inputSchema.properties)).toEqual(["id", "wait_ms"]);
       expect(tools.get("start_thread")!.inputSchema.properties.bot_id).toBeUndefined();

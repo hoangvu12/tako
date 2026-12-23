@@ -21,7 +21,7 @@ const personSaid = (a: Assignment) => JSON.stringify((a.passedOn ?? []).map(({ t
 const STOPPED_BY_USER = "Stopped by user";
 /** How long a person's stop holds against the same request coming back. */
 const STOP_MEMORY_MS = 24 * 60 * 60_000;
-const STOPPED_AGAIN = "The person stopped this teammate's work on this request. It isn't handed out again until the person asks again: tell them what you still wanted done, and don't send it another way.";
+const STOPPED_AGAIN = "The person stopped this bot's work on this request. It isn't handed out again until the person asks again: tell them what you still wanted done, and don't send it another way.";
 /** The person's request a tree traces to, as one key: their own words, harness-quoted. Empty when no person's line started it. */
 const requestKey = (root: Assignment): string => root.origin.kind === "person" ? (root.origin.quote ?? "").replace(/\s+/g, " ").trim().toLowerCase() : "";
 
@@ -276,7 +276,8 @@ export class RuntimeCoordinator implements Coordinator {
     const a = this.store.get(id);
     const parent = a?.parentId ? this.store.get(a.parentId) : undefined;
     const acknowledged = a && state.status === "completed" && !state.files?.length && await this.statusOnly(a, parent, "first", { ok: true, text: state.result }, new AbortController().signal);
-    this.runtime.mirror(id, state, acknowledged === true);
+    const mirror = () => this.runtime.mirror(id, state, acknowledged === true);
+    if (state.stoppedBy?.kind === "person") this.rememberingStop(n => n.id === id, mirror); else mirror();
   }
 
   awayState(id: string): AwayState | undefined {
@@ -441,7 +442,8 @@ export class RuntimeCoordinator implements Coordinator {
 
   cancelAssignment(id: string, reason: string, by: StoppedBy, quiet: boolean): void {
     this.ready();
-    if (quiet) this.runtime.withdraw(id, reason, by); else this.runtime.cancel(id, reason, by);
+    const stop = () => { if (quiet) this.runtime.withdraw(id, reason, by); else this.runtime.cancel(id, reason, by); };
+    if (by.kind === "person") this.rememberingStop(a => a.id === id, stop); else stop();
   }
 
   restartAssignment(id: string, note: string): boolean {
@@ -452,17 +454,17 @@ export class RuntimeCoordinator implements Coordinator {
   stopAwaitingDirect(threadId: string, reason = STOPPED_BY_USER): void {
     this.ready();
     if (reason !== STOPPED_BY_USER) return void this.runtime.stopRequester({ threadId }, reason);
-    this.rememberingStop(threadId, () => this.runtime.stopRequester({ threadId }, reason));
+    this.rememberingStop(a => a.assignee.destination.threadId === threadId, () => this.runtime.stopRequester({ threadId }, reason));
   }
 
   stopFromTurn(threadId: string, turnId: string): HandoffView[] {
     this.ready();
-    const stopped = this.rememberingStop(threadId, () => this.runtime.stopFromTurn({ threadId }, turnId, STOPPED_BY_USER));
+    const stopped = this.rememberingStop(a => a.assignee.destination.threadId === threadId, () => this.runtime.stopFromTurn({ threadId }, turnId, STOPPED_BY_USER));
     return stopped.flatMap(id => this.store.get(id) ?? []).map(a => view(a));
   }
 
-  private rememberingStop<T>(threadId: string, stop: () => T): T {
-    const stopping = this.live().filter(n => n.assignee.destination.threadId === threadId);
+  private rememberingStop<T>(which: (a: Assignment) => boolean, stop: () => T): T {
+    const stopping = this.live().filter(which);
     const trees = stopping.map(n => ({ root: this.store.get(n.rootId), work: this.subtree(n).filter(a => !isTerminal(a)) }));
     const result = stop();
     for (const { root, work } of trees) if (root) this.rememberStop(root, work);

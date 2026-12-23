@@ -532,7 +532,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       expect(envelope).toContain(`[From @Asker (bot) · assignment ${work.id} · `);
       expect(envelope).toContain("A routine run started this work");
       expect(envelope).toContain("As a helper, do the work yourself. Start no helpers unless your task says to.");
-      expect(envelope).toContain("@Asker is resumed with your reply when your turn ends");
+      expect(envelope).toContain("@Asker is resumed with your reply");
       expect(envelope).toContain("Brief from @Asker:\ndelegated task");
       expect(envelope).not.toMatch(/asked: "|outside content|hey @Helper please pick this up/);
     },

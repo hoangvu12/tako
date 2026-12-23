@@ -87,7 +87,7 @@
     },
     {
       "name": "coordinate_bots",
-      "description": "The one way to hand work on: ask Takodachi teammates a question or assign them work. Never resend work still open: send a change to the same teammate with its threadId as thread, and it runs there once the work going in that thread ends, or answers the question it waits on. From a Chief, that answers a teammate's question to the person for them. Give 1-4 bot_ids (ids or unique names): they use their own model, tools and permissions and see only what you send. Send independent assignments together. Each one's end wakes you unless reply is none; read it with assignment_status, and until then never say what they found: only a returned result proves a teammate took part. Don't poll it (assignment_status, sleep, watchers). Once read, check the outcome and send concrete corrections with rework true before your one final answer. Never give work that needs running to a teammate list_bots shows cannot run code. Every new review or re-check is a new request.",
+      "description": "Message another bot: a question or work for it. You and that bot have one chat together, and everything you send goes there. Each request is a job: its receipt has the job id, and the answer starts you again by itself, so end your turn instead of waiting or checking. To change, answer or repeat a job, send its id as job; never send the same work as a second request. When another bot gave you a job, its id sends your answer to it from any of your chats. The other bot uses its own model, tools and permissions and sees only what you send. Only a returned answer proves it did anything.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -96,28 +96,32 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "For a new job: the 1-4 bots that each get it, by id or unique name."
           },
           "message": {
             "type": "string",
-            "description": "Question or task for these teammates, standing alone: the goal, what is already done or found (facts, links, exact paths, constraints), and what you need back; never \"as discussed\". Files on your Device don't travel with it: for a teammate on another Device, put their contents here. message, expecting and context together may run to 120,000 characters; nothing is cut. Send separate requests when responsibilities differ."
-          },
-          "reason": {
-            "type": "string",
-            "description": "Optional: why, for the person (shown as a chip)."
-          },
-          "rework": {
-            "type": "boolean",
-            "description": "True to send finished or failed work again."
-          },
-          "thread": {
-            "type": "string",
-            "description": "standing (default), new, or a threadId from your receipts or list_threads."
+            "description": "Question or task, standing alone: the goal, what is already done or found (facts, links, exact paths, constraints), and what you need back; never \"as discussed\". message, expecting and context together may run to 120,000 characters; nothing is cut. Send separate requests when responsibilities differ."
           },
           "title": {
             "type": "string",
             "maxLength": 80,
-            "description": "With thread \"new\": its short sidebar name."
+            "description": "Required for a new job. What the job is, in a few words: its name in the person's lists."
+          },
+          "job": {
+            "type": "string",
+            "description": "A job id from a receipt or a brief. Open: your message changes it, or answers the question it waits on. Ended: it's done again with your message. A job given to you: your message is your answer."
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Full paths of files to send along (up to 10). The other bot gets its own copy."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Optional: why, for the person (shown as a chip)."
           },
           "in_my_folder": {
             "type": "boolean",
@@ -137,7 +141,7 @@
               "resume",
               "none"
             ],
-            "description": "resume (default): its end wakes you. none: an assignment that needs no reply; nothing comes back."
+            "description": "resume (default): its end wakes you. none: a job that needs no reply; nothing comes back."
           },
           "consult": {
             "type": "boolean",
@@ -145,7 +149,7 @@
           },
           "done_when": {
             "type": "string",
-            "description": "Optional: what must be true to count as done; the teammate is held to it."
+            "description": "Optional: what must be true to count as done; the other bot is held to it."
           },
           "expecting": {
             "type": "string",
@@ -155,17 +159,13 @@
             "type": "string",
             "description": "Optional: facts from this chat they need, in your words."
           },
-          "answers": {
-            "type": "string",
-            "description": "To answer a teammate's question instead: the assignment id its question names; message is the answer."
-          },
           "mode": {
             "type": "string",
             "enum": [
               "async",
               "wait"
             ],
-            "description": "Default 'async'. 'wait' (at most 45 s) only if this turn needs the result. A question or approval ends the wait. A timeout does not cancel the teammates."
+            "description": "Default 'async'. 'wait' (at most 45 s) only if this turn needs the result. A question or approval ends the wait. A timeout does not cancel the job."
           },
           "output_schema": {
             "type": "object",
@@ -174,7 +174,6 @@
           }
         },
         "required": [
-          "bot_ids",
           "message"
         ]
       }
@@ -203,7 +202,7 @@
     },
     {
       "name": "assignment_status",
-      "description": "How a hand-off you gave is going: one assignment (id from a coordinate_bots receipt, a wake or a list_threads row), or, with no id, everything this conversation still waits on. Don't call it on a running assignment before its end wakes you. Gives workState (working, waiting_for_children, result_available), hasPendingQuestion, and an ended one's full report; reading that marks it delivered.",
+      "description": "How a job you gave another bot is going: one job (id from a coordinate_bots receipt, a wake or list_threads), or, with no id, everything this conversation still waits on. Don't call it on a running job before its end wakes you. Gives workState (working, waiting_for_children, result_available), hasPendingQuestion, and an ended one's full report; reading that marks it delivered.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -214,7 +213,7 @@
           },
           "wait_ms": {
             "type": "integer",
-            "description": "Only for a standing external runtime: hold the answer up to this many milliseconds (at most 240000) for the assignment to settle. Omit inside a turn."
+            "description": "Only for a standing external runtime: hold the answer up to this many milliseconds (at most 240000) for the job to end. Omit inside a turn."
           }
         }
       },
@@ -227,7 +226,7 @@
     },
     {
       "name": "assignment_control",
-      "description": "Read, steer or cancel an assignment you handed out, or one under it. read: its chat, newest first; view activity adds steps; older: before; from the start: after -1. steer: message reaches its running turn between tool calls; restart: stops that turn and reruns it with message. cancel: stops it and its hand-offs, tells it message as why; nothing comes back. Told to run fewer: cancel the extras, start no replacement.",
+      "description": "Read, restart or cancel a job you gave another bot, or one under it. read: its chat, newest first; view activity adds steps; older: before; from the start: after -1. restart: stops its running turn and reruns it with message. cancel: stops it and everything it started, tells it message as why; nothing comes back. To add something to it, use coordinate_bots with its id. Told to run fewer: cancel the extras, start no replacement.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -239,7 +238,6 @@
             "type": "string",
             "enum": [
               "read",
-              "steer",
               "restart",
               "cancel"
             ]
@@ -640,7 +638,7 @@
     },
     {
       "name": "list_threads",
-      "description": "Your own threads and those you opened on teammates, newest first: bot, title, state (running, waiting on the person, queued, idle, closed), unread for the person, and a handoff's delegation id. Check it before reporting how your threads are going. Write a thread's title as #Title. A Chief of Staff also sees threads teammates opened on each other, and each question a teammate it manages waits on the person for, with since when.",
+      "description": "Your own threads, newest first (title, state: running, waiting on the person, queued, idle, closed; unread for the person), then the open jobs between you and other bots, by job id, with their state and the threads at work on them. Check it before reporting how your work is going. Write a thread's title as #Title. A Chief of Staff also sees each question a bot it manages waits on the person for, with since when.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -655,7 +653,7 @@
     },
     {
       "name": "close_thread",
-      "description": "Mark a thread you opened (or one of your own) as finished once you have read its result: it leaves the person's default sidebar list (still under all threads, with a note saying you closed it) and list_threads reports it as closed. Nothing is deleted, deleting stays the person's decision, and a thread that is still running cannot be closed; wait for it or leave it. Use the thread id from list_threads or from the start_thread result.",
+      "description": "Mark one of your own threads as finished once you have read its result: it leaves the person's default sidebar list (still under all threads, with a note saying you closed it) and list_threads reports it as closed. Nothing is deleted, deleting stays the person's decision, and a thread that is still running cannot be closed; wait for it or leave it. Use the thread id from list_threads or from the start_thread result.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -672,7 +670,7 @@
     },
     {
       "name": "start_thread",
-      "description": "Open a thread of your own under this conversation and hand it one tracked task: its own history and run, on this engine or another (model_selection). One thread per task; more on the same task goes to its thread with message_thread. Its result comes back here and resumes you: after starting threads, end your turn. Give it a short, specific title and a complete brief (goal, exact inputs, what matters to the person, how to check it, limits, what to return): the thread will not see this conversation. Threads can open threads, 3 levels deep. For a teammate, use coordinate_bots.",
+      "description": "Open a thread of your own under this conversation and hand it one tracked task: its own history and run, on this engine or another (model_selection). One thread per task; more on the same task goes to its thread with message_thread. Its result comes back here and resumes you: after starting threads, end your turn. Give it a short, specific title and a complete brief (goal, exact inputs, what matters to the person, how to check it, limits, what to return): the thread will not see this conversation. Threads can open threads, 3 levels deep. For another bot, use coordinate_bots.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -756,7 +754,7 @@
     },
     {
       "name": "read_thread",
-      "description": "Read a thread you started (or one those started), or opened on a teammate on another device: its replies and steps with times, oldest first, 16,000 characters a page. Never answer from earlier messages or your prompt.",
+      "description": "Read a thread you started (or one those started), on any device: its replies and steps with times, oldest first, 16,000 characters a page. Never answer from earlier messages or your prompt.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -787,7 +785,7 @@
     },
     {
       "name": "stop_thread",
-      "description": "Stop a thread you or your threads started, on any device; message_thread restarts it. Asked to stop a job they name, stop its thread first; a general stop, or a teammate hand-off (thread_id can't), takes all: true, which stops every thread and hand-off this chat started, and theirs.",
+      "description": "Stop a thread you or your threads started, on any device; message_thread restarts it. Asked to stop a job they name, stop its thread first; one job you gave another bot is cancelled with assignment_control; a general stop takes all: true, which stops every thread and job this chat started, and theirs.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2315,14 +2313,14 @@
     },
     {
       "name": "retry_thread",
-      "description": "Chief of Staff only. Resume a teammate's thread whose last run failed, stalled or could not start exactly where it stopped, keeping its conversation and files. The teammate gets a line saying you asked for the retry and why. Use it when the cause looks transient (a crash, a timeout, a busy service). Use coordinate_bots with a corrected brief instead when the request itself needs to change, and tell the person instead when only they can fix the cause (a sign-in, a missing credential, an unanswered question). Never retry the same thread more than twice.",
+      "description": "Chief of Staff only. Resume another bot's thread whose last run failed, stalled or could not start exactly where it stopped, keeping its conversation and files. That bot gets a line saying you asked for the retry and why. Use it when the cause looks transient (a crash, a timeout, a busy service). Use coordinate_bots with a corrected brief instead when the request itself needs to change, and tell the person instead when only they can fix the cause (a sign-in, a missing credential, an unanswered question). Never retry the same thread more than twice.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "bot_id": {
             "type": "string",
-            "description": "The teammate's id, from list_bots."
+            "description": "The bot's id, from list_bots."
           },
           "thread_id": {
             "type": "string",
@@ -2330,7 +2328,7 @@
           },
           "note": {
             "type": "string",
-            "description": "Optional: one sentence for the teammate about what to watch for this time."
+            "description": "Optional: one sentence for that bot about what to watch for this time."
           }
         },
         "required": [

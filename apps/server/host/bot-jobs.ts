@@ -186,6 +186,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     if (new Set(botIds).size !== botIds.length) return refuse(400, "bot_ids name the same bot twice: send each bot its job once");
     const folder = await folderFor(turn, call, botIds.some((id) => deps.away(id)));
     if ("error" in folder) return refuse(400, folder.error);
+    const nameAsAsked = new Map(botIds.map((id) => [id, nameOf(id)]));
     const asked = await deps.approval(bot, threadId, botIds, call.message, call.consult);
     turn.assertActive();
     if ("refused" in asked) return asked.refused;
@@ -211,7 +212,7 @@ export function createBotJobs(deps: BotJobsDeps) {
       } catch (error) {
         const why = error instanceof Error ? error.message : String(error);
         refused.push(why);
-        receipts.push(peerDeliveryReceipt({ botId, botName: nameOf(botId), outcome: "failed", detail: why }));
+        receipts.push(peerDeliveryReceipt({ botId, botName: nameAsAsked.get(botId)!, outcome: "failed", detail: why }));
       }
     }
     coordinator.tick();

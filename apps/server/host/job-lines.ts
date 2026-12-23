@@ -80,10 +80,13 @@ export function createJobLines(deps: JobLinesDeps) {
     return needs(job) ?? { state: "working" };
   }
 
-  function put(threadId: string, line: WireBotJob): void {
+  /** False when the line said so already. */
+  function put(threadId: string, line: WireBotJob): boolean {
     const shown = store.messagesFor(threadId).findLast((row) => row.botJob?.id === line.id && row.botJob.side === line.side);
     if (!shown) store.appendMessage(threadId, { role: "bot", kind: "activity", botJob: line });
-    else if (!ENDED.has(shown.botJob!.state) && JSON.stringify(shown.botJob) !== JSON.stringify(line)) store.patchMessage(threadId, shown.id, { botJob: line });
+    else if (ENDED.has(shown.botJob!.state) || JSON.stringify(shown.botJob) === JSON.stringify(line)) return false;
+    else store.patchMessage(threadId, shown.id, { botJob: line });
+    return true;
   }
 
   function sync(job: HandoffView): void {
@@ -96,8 +99,8 @@ export function createJobLines(deps: JobLinesDeps) {
     }
     const { botId, threadId, device } = job.requester;
     if (!device && store.taskByThread(botId!, threadId!)) {
-      put(threadId!, { ...line, side: "asked", peer: worker(job) });
-      if (state.at) store.patchTask(botId!, threadId!, { unread: true });
+      const news = put(threadId!, { ...line, side: "asked", peer: worker(job) });
+      if (news && state.at) store.patchTask(botId!, threadId!, { unread: true });
     }
     const main = job.device || outside(job) ? undefined : deps.mainThread(job.botId);
     if (main) put(main, { ...line, side: "received", peer: asker(job) });
