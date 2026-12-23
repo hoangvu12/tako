@@ -12,7 +12,9 @@ import { Card, CheckRow, FormDialog, FormField, LabelAction, NoteRow, pillPrimar
 import { ClaudeMark, CodexMark, GeminiMark, PiMark } from "../ProviderIcons";
 import { ArtState } from "../ui/Art";
 import { textFieldCls } from "../ui/GrokDialog";
-import { Description, LoadFailed, matchesSearch, NoMatches, SameWidth, SearchSkills } from "./parts";
+import { SearchField } from "../ui/SearchField";
+import { SteadyLabel } from "../ui/SteadyLabel";
+import { Description, LoadFailed, matchesSearch, NoMatches } from "./parts";
 import { skillAppName, type Read } from "./use-skills";
 
 const MARKS: Partial<Record<SkillSource, typeof ClaudeMark>> = { claudeCode: ClaudeMark, codex: CodexMark, gemini: GeminiMark, pi: PiMark };
@@ -73,7 +75,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
 
   return (
     <>
-      {skills.length >= SEARCH_FROM && <SearchSkills value={query} onChange={setQuery} />}
+      {skills.length >= SEARCH_FROM && <SearchField value={query} onChange={setQuery} label={t("appSkills.search")} />}
       {note && <Card><NoteRow tone="warn">{note}</NoteRow></Card>}
       {skills.length === 0 && !note && <Card><ArtState art="cap" title={t("appSkills.import.nothing.title")} className="py-6">{t("appSkills.import.nothing.hint")}</ArtState></Card>}
       {skills.length > 0 && shown.length === 0 && <NoMatches query={query} onClear={() => setQuery("")} />}
@@ -86,7 +88,7 @@ export function ImportSkills({ found, request }: { found: Read<{ skills: Importa
       })}
       {skills.length > 0 && (
         <button type="button" className={cn(pillPrimaryCls, "self-end", chosen.length > 0 && "sticky bottom-10")} disabled={!chosen.length || importing} aria-busy={importing || undefined} onClick={() => void bringIn()}>
-          <SameWidth words={[importLabel(chosen.length), t("appSkills.import.importing")]} shown={importing ? t("appSkills.import.importing") : importLabel(chosen.length)} />
+          <SteadyLabel words={[importLabel(chosen.length), t("appSkills.import.importing")]}>{importing ? t("appSkills.import.importing") : importLabel(chosen.length)}</SteadyLabel>
         </button>
       )}
     </>
