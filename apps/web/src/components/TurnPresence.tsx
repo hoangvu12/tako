@@ -364,8 +364,7 @@ export function TurnPresence({
           presencePhase === "out" && (simple ? "turn-status-out" : "turn-mascot-out"),
         )}
       >
-        {/* a px down: the words' optical middle sits between cap and x-height, below their line box's middle */}
-        {marked && (simple ? <span className="turn-status-mark relative top-px inline-flex shrink-0">{mark}</span> : mark)}
+        {marked && (simple ? <span className="turn-status-mark inline-flex shrink-0">{mark}</span> : mark)}
         {expandable && (!simple || step) ? (
           <button
             ref={toggle}

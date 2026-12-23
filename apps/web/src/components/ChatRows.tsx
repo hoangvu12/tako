@@ -134,7 +134,7 @@ const Bubble = memo(function Bubble({
   onReply: (message: Message) => void;
 }) {
   const { botId, threadId, botName, voiceId, tts, localVoice, bots, mentionPeers, mentionPerson, focus, dispatch, bubbleStyle, conversational, canReact, openedAt, viewerPersonKey } = useChatRows(), busy = onRegenerate || versions ? use(ChatBusyContext) : false;
-  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, replyTarget = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget);
+  const remoteClient = window.duskDesktop?.remoteClient?.active === true, offline = useOtherDevice()?.offline, quoted = useQuotedMessage(threadId, message.replyToId, loadedReplyTarget), replyTarget = message.allowedRequest ? undefined : quoted;
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
   const speaker = user ? otherSpeaker(message, viewerPersonKey ?? null) : null;

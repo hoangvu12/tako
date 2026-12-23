@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { usePhoneLayout } from "@/lib/use-media-query";
 import { phoneOffline } from "@/mobile/network";
 import { useMenuMotion } from "./MenuMotion";
-import { ELEVATED_CARD, ELEVATED_FLOAT } from "./elevated";
+import { ELEVATED_FLOAT } from "./elevated";
 import { activeLocale, t } from "@/lib/i18n";
 import { imeComposing, sendKeyLabel, sendsMessage, useSendKey } from "@/lib/send-key";
 import { phoneApp } from "@/lib/store-app";
@@ -40,7 +40,7 @@ import { SlashCommandMenu } from "./SlashCommandMenu";
 import { MentionTextarea } from "./MentionTextarea";
 import { ComposerAttachments, ComposerAttachmentStrip, pathForFile } from "./ComposerAttachments"; import { ComposerFailedSends, ComposerMarksNotSent } from "./ComposerFailedSends"; import { AttachNoticeCard, PickProblemCard, useComposerFilePickers } from "./ComposerFilePickers";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
-import { takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
+import { pointedChips, takePointedChips } from "@/lib/pointed-chips"; import { canvasInView } from "./designs/picks";
 import { withoutCitationMarkers } from "@/lib/citations";
 import { approvalModeFor } from "../../../../packages/shared/approval-mode";
 import { useOnCall } from "@/lib/call";
@@ -69,11 +69,13 @@ import { removePlacedAttachment, retryPlacedUpload, sendPlacedUpload } from "@/l
 import { takeMarkedPictures } from "@/lib/unsent-marks";
 import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMPLE_CONTROL, slotColors } from "./composer-simple"; import { ComposerSendButton, ComposerStopButton, FollowUpKeyHint } from "./ComposerSendButton"; import { Icon } from "./Icon";
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
-import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
+import { ApprovalDock, useShownApproval } from "./ApprovalPager";
+import { pendingApprovals } from "./PendingApproval";
 import { CallButton } from "./CallView";
 import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { PhoneMicGhost, PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
+import { useTypedYes } from "./use-typed-yes";
 import { usePillHeight, useSlideOnChange, useStackedField } from "./composer-wrap";
 import "@/styles/composer.css";
 import { ComposerReplyStrip, ComposerSelectionQuote } from "./ReplyQuote";
@@ -168,10 +170,7 @@ export const Composer = memo(function Composer({
   const steerInstanceId = bot?.modelSelection.instanceId;
   const canSteer =
     state.instances.find((i) => i.instanceId === steerInstanceId)?.capabilities?.queueing === true;
-  // Visible branch only: an approval left on an abandoned branch must not block the composer.
-  const approvals = pendingApprovals(bot ? visibleMessages(bot) : []);
-  const approval = approvals[0];
-  // A Turn on card can wait while the person walks to their computer: they can still write meanwhile.
+  const shownApproval = useShownApproval(pendingApprovals(bot ? visibleMessages(bot) : []), threadId, bot?.id), approval = shownApproval.shown;
   const blocking = Boolean(approval);
   const approvalBot = state.bots.find((one) => one.id === approval?.message.inbox?.from.botId) ?? bot;
   const busyName = bot?.name ?? t("composer.busy.theBot");
@@ -185,6 +184,7 @@ export const Composer = memo(function Composer({
   const unsentUpload = attachments.some((attachment) => attachment.kind !== "paste" && attachment.uploading);
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
+  const { noteInput, allows: typedYesAllows } = useTypedYes({ pending: approval, threadId, botId: bot?.id, draftId, text });
   const editText = useCallback(
     (next: string) => {
       markDraftEdited(draftId);
@@ -655,6 +655,10 @@ export const Composer = memo(function Composer({
       setSendAfterVoice({ followUp });
       return;
     }
+    if (!attachments.length && !replyTo && !quote && !pointedChips(threadId).length && effectiveChannelMode === "chat" && typedYesAllows()) {
+      stopDictation(); setText(""); refocusInput();
+      return;
+    }
     const composed = composeMessage(serializeThreadRefs(effectiveText, threads, currentBotId), attachments);
     if (!composed) return;
     stopDictation();
@@ -892,20 +896,7 @@ export const Composer = memo(function Composer({
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}
           onPick={pickMention} onHighlight={(index) => { enterGate.moved(); setHighlight(index); }} />
-        {approval && (
-          <div data-approval-dock="" className={cn("mb-2 overflow-hidden rounded-[24px] shadow-[0_10px_32px_-14px_rgb(24_24_32/0.28),0_1px_3px_rgb(24_24_32/0.06)]", ELEVATED_CARD)}>
-            <PendingApprovalPanel
-              key={approval.requestId}
-              pending={approval}
-              botName={approvalBot?.name} asker={approvalBot}
-              count={approvals.length}
-              index={0}
-              locale={activeLocale()}
-              actions={<PendingApprovalActions part="primary" pending={approval} threadId={threadId} bot={approvalBot} onCancelTurn={interruptTurn} />}
-              more={approval.message.inbox ? undefined : <PendingApprovalActions part="more" pending={approval} threadId={threadId} bot={approvalBot} onCancelTurn={interruptTurn} />}
-            />
-          </div>
-        )}
+        {approval && <ApprovalDock approval={shownApproval} threadId={threadId} bot={approvalBot} onCancelTurn={interruptTurn} />}
         <PointedChips threadId={threadId} />{bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         <ComposerAttachments
           items={attachments}
@@ -968,6 +959,7 @@ export const Composer = memo(function Composer({
           value={text}
           onChange={(e) => {
             if (bot) cueMascot(bot.id, "watch");
+            noteInput(e.target.value, (e.nativeEvent as InputEvent).inputType);
             editText(e.target.value);
             setCaret(e.target.selectionStart ?? e.target.value.length);
             setDismissedAt(null);
@@ -1043,7 +1035,7 @@ export const Composer = memo(function Composer({
           }}
           // Not disabled during an upload: a disabled element drops keyboard focus for good. send() refuses while one
           // is pending.
-          disabled={blocking || locked}
+          disabled={locked}
           style={fieldHeightStyle(fieldHeight)}
           aria-busy={bot?.awaitingThreadSnapshot || undefined}
           placeholder={composerPlaceholder({

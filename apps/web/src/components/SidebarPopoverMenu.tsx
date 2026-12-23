@@ -44,13 +44,13 @@ const OPEN_DELAY_MS = 80;
 const CLOSE_DELAY_MS = 250;
 export const MENU_MIN_WIDTH = 237;
 const MENU_MAX_WIDTH = 320;
+const SPLIT_MENU_WIDTH = { min: 260, max: 400 };
 const EDGE_MARGIN = 8;
 const ANCHOR_GAP = 6;
 
 type Box = { left: number; right: number; top: number; bottom: number };
 type Size = { width: number; height: number };
 
-/** `start`: above the trigger on its start edge. `end`: below it on its end edge, for a choice at the end of a row. */
 /** Where an anchored menu grows from: the trigger's centre on the near edge, so it scales out of the trigger; and the
  * side it travels in from, up when it opens below the trigger and down when it opens above. */
 export function menuOrigin(anchor: Box, place: { left: number; top: number }, menu: Size): { transformOrigin: string; "--menu-shift": string } {
@@ -59,9 +59,11 @@ export function menuOrigin(anchor: Box, place: { left: number; top: number }, me
   return { transformOrigin: `${Math.round(x)}px ${above ? "100%" : "0"}`, "--menu-shift": above ? "4px" : "-4px" };
 }
 
-export function anchoredMenuPosition(anchor: Box, menu: Size, viewport: Size, rtl = false, align: "start" | "end" = "start"): { left: number; top: number } {
+export type MenuAlign = "start" | "end" | "above-end";
+
+export function anchoredMenuPosition(anchor: Box, menu: Size, viewport: Size, rtl = false, align: MenuAlign = "start"): { left: number; top: number } {
   const maxLeft = Math.max(EDGE_MARGIN, viewport.width - menu.width - EDGE_MARGIN);
-  const startsOnRight = align === "end" ? !rtl : rtl;
+  const startsOnRight = align === "start" ? rtl : !rtl;
   const left = Math.min(Math.max(startsOnRight ? anchor.right - menu.width : anchor.left, EDGE_MARGIN), maxLeft);
   const above = anchor.top - ANCHOR_GAP - menu.height;
   const below = anchor.bottom + ANCHOR_GAP;
@@ -213,7 +215,7 @@ export function SidebarPopoverMenu({
 }: {
   grok?: boolean;
   placement?: "above" | "below";
-  align?: "start" | "end";
+  align?: MenuAlign;
   items: SidebarMenuItem[];
   ariaLabel: string;
   openOnHover?: boolean;
@@ -260,6 +262,7 @@ export function SidebarPopoverMenu({
   const menuId = useId();
   const motion = useMenuMotion(open);
   const anchored = placement === "above";
+  const width = align === "above-end" ? SPLIT_MENU_WIDTH : { min: grok ? 200 : MENU_MIN_WIDTH, max: MENU_MAX_WIDTH };
   const reportOpen = useRef(onOpenChange);
   reportOpen.current = onOpenChange;
   useEffect(() => { reportOpen.current?.(open); }, [open]);
@@ -395,7 +398,7 @@ export function SidebarPopoverMenu({
       id={menuId}
       role="menu"
       aria-label={ariaLabel}
-      data-sidebar-popover-menu={anchored ? "anchored" : undefined}
+      data-sidebar-popover-menu={anchored ? align === "above-end" ? "split" : "anchored" : undefined}
       {...motion.exitProps}
       onKeyDown={(event) => onMenuKey(event, false)}
       onPointerMove={(event) => intent.move({ x: event.clientX, y: event.clientY }, Boolean(submenu && subRowRef.current?.contains(event.target as Node)))}
@@ -404,7 +407,7 @@ export function SidebarPopoverMenu({
         if (to instanceof Node && (subRef.current?.contains(to) || bridgeRef.current?.contains(to))) return;
         intent.leaveMenu({ x: event.clientX, y: event.clientY });
       }}
-      style={anchored ? { ...position?.origin, position: "fixed", left: position?.left ?? 0, top: position?.top ?? 0, minWidth: grok ? 200 : MENU_MIN_WIDTH, width: "max-content", maxWidth: `min(${MENU_MAX_WIDTH}px, calc(100vw - ${EDGE_MARGIN * 2}px))`, maxHeight: `calc(100vh - ${EDGE_MARGIN * 2}px)`, visibility: position ? undefined : "hidden" } : undefined}
+      style={anchored ? { ...position?.origin, position: "fixed", left: position?.left ?? 0, top: position?.top ?? 0, minWidth: width.min, width: "max-content", maxWidth: `min(${width.max}px, calc(100vw - ${EDGE_MARGIN * 2}px))`, maxHeight: `calc(100vh - ${EDGE_MARGIN * 2}px)`, visibility: position ? undefined : "hidden" } : undefined}
       className={cn(
         sheetClass,
         anchored ? "z-[60] overflow-y-auto" : "absolute z-40",

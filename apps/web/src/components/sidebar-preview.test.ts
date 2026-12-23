@@ -40,6 +40,16 @@ describe("sidebar previews", () => {
     expect(waitingLine(bot, [closing], [])).toBe("Setup's done. Want me to plan another trip?");
   });
 
+  it("keeps quoting a purchase that waits after the person writes something else", () => {
+    const purchase = message({ kind: "options", card: { title: "Confirm purchase", subtitle: "", options: [], requestId: "p1", tool: "confirm_purchase" } } as unknown as Partial<Message>);
+    expect(waitingLine({ ...bot, busy: true }, [purchase, message({ role: "user", text: "yes" })], [])).toBe("Confirm purchase");
+  });
+
+  it("says what an app request would do, as its card does, not the raw input", () => {
+    const request = message({ kind: "options", card: { title: "Approval needed", subtitle: '{"title":"Gym"}', options: [], requestId: "r1", tool: "mcp__apps__run", appAction: { action: "Create event", app: "Google Calendar", target: "Gym" } } } as unknown as Partial<Message>);
+    expect(waitingLine({ ...bot, busy: true }, [request], [])).toBe("Create event in Google Calendar: Gym");
+  });
+
   it("quotes what a job from another bot asks the person, after the bot's own open question", () => {
     const job = (side: "asked" | "received", label?: string) => message({ text: "Banner", botJob: { id: "j1", side, state: "needs-answer", title: "Banner", peer: { botId: "otto", name: "Otto" }, at: { botId: "ada", threadId: "with-otto", messageId: "q9", ...(label ? { label } : {}) } } } as unknown as Partial<Message>);
     const closing = message({ text: "I'll carry on once I know." });

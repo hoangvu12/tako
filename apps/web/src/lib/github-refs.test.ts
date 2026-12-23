@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
-import { githubRefLabel, parseGithubUrl, splitShortRefs } from "./github-refs";
+import { githubRefLabel, parseGithubUrl, pullRequestAlone, splitShortRefs } from "./github-refs";
 
 const render = (text: string) => renderToStaticMarkup(createElement(ChatMarkdown, { text }));
 
@@ -25,6 +25,12 @@ describe("parseGithubUrl", () => {
       "javascript:alert(1)",
     ]) expect(parseGithubUrl(url), url).toBeNull();
   });
+});
+
+it("tells a text that is only a pull request's link from one that says more", () => {
+  const link = "https://github.com/birch/tide-times/pull/118";
+  for (const text of [link, ` ${link}/files\n`, `<${link}>`, `[#118](${link})`]) expect(pullRequestAlone(text), text).toMatchObject({ owner: "birch", repo: "tide-times", number: 118 });
+  for (const text of [`See ${link}`, `${link}\n${link}`, `- ${link}`, `[#118](${link}) is up`, "https://github.com/birch/tide-times/issues/4", ""]) expect(pullRequestAlone(text), text).toBeNull();
 });
 
 describe("owner/repo#N in text", () => {

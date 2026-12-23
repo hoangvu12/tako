@@ -36,11 +36,11 @@ class LoadingImage {
   set src(value: string) { queueMicrotask(() => (value.includes("broken") ? this.onerror : this.onload)?.()); }
 }
 
-function mount(href: string, github = parseGithubUrl(href)) {
+function mount(href: string, github = parseGithubUrl(href), readyCard?: string) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  act(() => root.render(createElement(LinkHoverCard, { href, github, children: (anchor) => createElement("a", { ...anchor, href }, "link") })));
+  act(() => root.render(createElement(LinkHoverCard, { href, github, readyCard, children: (anchor) => createElement("a", { ...anchor, href }, "link") })));
   return { link: () => host.querySelector("a")!, unmount: () => { act(() => root.unmount()); host.remove(); } };
 }
 
@@ -79,6 +79,15 @@ describe("LinkHoverCard", () => {
     expect(card()?.textContent).toContain("goatedgrokbotalternative/duskbot");
     expect(card()?.textContent).toContain("github.com");
     expect(link().getAttribute("aria-describedby")).toBe(card()?.id);
+  });
+
+  it("shows a ready-made card in place of the page's preview, which it never asks for", async () => {
+    view.unmount();
+    view = mount(href, undefined, "Show low tide times");
+    await fire(link(), "pointerover");
+    await advance(HOVER_OPEN_DELAY_MS);
+    expect(card()?.textContent).toBe("Show low tide times");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("stays open while the pointer moves into the card, and closes after leaving it", async () => {

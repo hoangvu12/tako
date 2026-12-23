@@ -248,7 +248,7 @@ describe("ApprovalCard profile proposals", () => {
     expect(spoken).not.toContain("SOUL.md");
     expect(spoken).not.toContain("+Be brief.");
 
-    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending, count: 1, index: 0 }));
+    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending }));
     expect(strip).toContain("Confirm this profile change");
   });
 });
@@ -578,7 +578,7 @@ describe("ApprovalCard outbound holds", () => {
 
   it("heads the composer strip the same way", () => {
     const [pending] = pendingApprovals([outboundMessage()]);
-    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0 }));
+    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending! }));
     expect(strip).toContain("Send to Linear?");
     expect(strip).toContain("Create linear comment ×2");
     expect(strip).not.toContain("approval requested");
@@ -789,7 +789,7 @@ describe("one approval, one card", () => {
     expect(line).not.toContain("<button");
 
     const [pending] = pendingApprovals([command()]);
-    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Dev", more: "Cancel turn" }));
+    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, botName: "Dev", more: "Cancel turn" }));
     const row = visibleRow(panel);
     expect(row).toContain(">Dev</span>");
     expect(row).toContain(">Wants to run a command</p>");
@@ -823,7 +823,7 @@ describe("one approval, one card", () => {
     expect(line).not.toContain("always asks first");
 
     const [pending] = pendingApprovals([proxy()]);
-    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Ursa" }));
+    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, botName: "Ursa" }));
     const row = visibleRow(panel);
     expect(row).toContain("Send a request straight to GitHub?");
     expect(row).not.toContain("/repos/acme/site");
@@ -837,7 +837,7 @@ describe("one approval, one card", () => {
     const send: Message = { ...proxy(), card: { ...proxy().card!, subtitle: 'Slack · Send message\n{"text":"hi"}', tool: "SLACK_SEND_MESSAGE",
       outboundRequest: { tool: "SLACK_SEND_MESSAGE", app: "Slack", calls: [{ app: "Slack", label: "send message" }] } } };
     const [pending] = pendingApprovals([send]);
-    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0 }));
+    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending! }));
     expect(panel).toContain("Send to Slack?");
     expect(panel).toContain("{&quot;text&quot;:&quot;hi&quot;}");
   });
@@ -886,7 +886,7 @@ describe("ApprovalCard MCP server changes", () => {
 
   it("asks in the card's own words, shows where it reaches, and answers Turn on or Cancel", () => {
     const [pending] = pendingApprovals([turnOn()]);
-    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Kiwi" }));
+    const strip = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, botName: "Kiwi" }));
     expect(strip).toContain("turn on linear?");
     expect(strip).toContain("reached over the internet. once on, your bots can use its tools.");
     expect(strip).not.toContain("mcp server");
