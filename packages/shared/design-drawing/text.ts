@@ -34,9 +34,12 @@ interface SetText {
   setAgain(runs: Run[]): Paragraph;
 }
 
+export interface BrokenText { paragraph: Paragraph; runs: Run[]; x: number; y: number; unitsPerPixel: number }
+
 export interface Texts {
   files: DrawingFiles;
   measure: MeasureText;
+  inLines(design: Design, placed: PlacedNode): BrokenText;
   draw(canvas: Canvas, design: Design, placed: PlacedNode): void;
   reach(design: Design, placed: PlacedNode): Reach;
   freeParagraphs(): void;
@@ -149,10 +152,10 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
     return paragraph.getLineMetrics().slice(0, mostLines).reduce((height, line) => height + line.height, 0) / units;
   }
 
-  function clamped(text: SetText, width: number): Paragraph {
+  function clamped(text: SetText, width: number): Pick<SetText, "paragraph" | "runs"> {
     const { paragraph, units, runs, wraps, widest, mostLines, setAgain } = text;
     const fits = paragraph.getNumberOfLines() <= mostLines && (wraps || widest <= width);
-    if (fits) return paragraph;
+    if (fits) return text;
     const lastLine = paragraph.getLineMetricsAt(mostLines - 1);
     let kept = wraps ? lastLine!.endIndex : paragraph.getGlyphPositionAtCoordinate(width * units, 0).pos;
     for (;;) {
@@ -160,9 +163,17 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       cut.push({ text: "…", letters: (cut.findLast((run) => run.text) ?? runs[0]!).letters });
       const shorter = setAgain(cut);
       shorter.layout(width * units + ROUNDING_SLACK);
-      if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return shorter;
+      if (shorter.getNumberOfLines() <= mostLines || kept <= 0) return { paragraph: shorter, runs: cut };
       kept -= 1;
     }
+  }
+
+  function inLines(design: Design, { node, xInScreen, yInScreen, w }: PlacedNode): BrokenText {
+    const text = textOf(design, node);
+    breakLines(text.paragraph, text, w);
+    const { paragraph, runs } = text.mostLines === Infinity ? text : clamped(text, w);
+    // Skia puts half of the letter spacing before each letter, browsers put all of it after
+    return { paragraph, runs, x: xInScreen - lettersOf(node).letterSpacing / 2, y: yInScreen, unitsPerPixel: text.units };
   }
 
   function freeParagraphs(): void {
@@ -180,14 +191,13 @@ export function createTexts(CK: CanvasKit, files: DrawingFiles): Texts {
       breakLines(text.paragraph, text, width);
       return { width, height: known.height ?? heightOf(text) };
     },
-    draw(canvas, design, { node, xInScreen, yInScreen, w }) {
-      const text = textOf(design, node);
-      breakLines(text.paragraph, text, w);
+    inLines,
+    draw(canvas, design, placed) {
+      const { paragraph, x, y, unitsPerPixel } = inLines(design, placed);
       canvas.save();
-      // Skia puts half of the letter spacing before each letter, browsers put all of it after
-      canvas.translate(xInScreen - lettersOf(node).letterSpacing / 2, yInScreen);
-      canvas.scale(1 / text.units, 1 / text.units);
-      canvas.drawParagraph(text.mostLines === Infinity ? text.paragraph : clamped(text, w), 0, 0);
+      canvas.translate(x, y);
+      canvas.scale(1 / unitsPerPixel, 1 / unitsPerPixel);
+      canvas.drawParagraph(paragraph, 0, 0);
       canvas.restore();
     },
     reach(design, { node, xInScreen: x, yInScreen: y, w, h }) {
