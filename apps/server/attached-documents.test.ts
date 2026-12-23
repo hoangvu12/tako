@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ATTACHED_TEXT_MAX_CHARS, DOCUMENT_INLINE_CHARS, withAttachedDocuments, withReplayedDocuments } from "./attached-documents.ts";
 import { whichOnPath } from "./bot-box/detect.ts";
+import { documentText } from "./document-text.ts";
 import { pdfFixture } from "./testing/pdf-fixture.ts";
 import { buildZip } from "./testing/zip-fixture.ts";
 
@@ -40,6 +41,43 @@ describe("attached documents in the turn", () => {
     const result = await read([tag(docx, "cv.docx"), tag(xlsx, "leads.xlsx")].join("\n"));
     expect(result.text).toContain("Notice period:\t60 days & negotiable");
     expect(result.text).toContain("Sheet: Leads\nName\tDeal\nKaveri Foods\t\t4200");
+  });
+
+  it("reads a workbook whose cells carry a prefix and no position, as some business software writes them", async () => {
+    const path = upload(".xlsx", buildZip([
+      { name: "xl/workbook.xml", data: '<x:workbook><x:sheets><x:sheet name="Orders" sheetId="1" r:id="rId1"/></x:sheets></x:workbook>' },
+      { name: "xl/_rels/workbook.xml.rels", data: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>' },
+      { name: "xl/sharedStrings.xml", data: "<x:sst><x:si><x:t>Green tea</x:t></x:si></x:sst>" },
+      { name: "xl/worksheets/sheet1.xml", data: '<x:sheetData><x:row><x:c t="s"><x:v>0</x:v></x:c><x:c/><x:c t="inlineStr"><x:is><x:t>12 boxes</x:t></x:is></x:c><x:c><x:v>4200</x:v></x:c></x:row></x:sheetData>' },
+    ]));
+    expect((await read(tag(path, "orders.xlsx"))).text).toContain(">\nSheet: Orders\nGreen tea\t\t12 boxes\t4200\n<");
+  });
+
+  it("says a small file that unpacks into too much text is too big, and reads the file after it", async () => {
+    const megabytes = (count: number) => "x".repeat(count * 1024 * 1024);
+    const relationships = (target: string) => `<Relationships><Relationship Id="rId1" Target="${target}"/></Relationships>`;
+    const harmful = [
+      tag(upload(".xlsx", buildZip([
+        { name: "xl/workbook.xml", data: '<workbook><sheets><sheet name="A" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+        { name: "xl/_rels/workbook.xml.rels", data: relationships("worksheets/sheet1.xml") },
+        { name: "xl/worksheets/sheet1.xml", data: '<sheetData><row><c r="ZZZZZZZ1"><v>1</v></c></row></sheetData>' },
+      ])), "far-column.xlsx"),
+      tag(upload(".pptx", buildZip([
+        { name: "ppt/presentation.xml", data: `<p:presentation>${'<p:sldId id="256" r:id="rId1"/>'.repeat(2_000)}</p:presentation>` },
+        { name: "ppt/_rels/presentation.xml.rels", data: relationships("slides/slide1.xml") },
+        { name: "ppt/slides/slide1.xml", data: `<a:p><a:r><a:t>${megabytes(9)}</a:t></a:r></a:p>` },
+      ])), "repeated-slide.pptx"),
+      tag(upload(".docx", buildZip([{ name: "word/document.xml", data: `<w:p><w:r><w:t>${megabytes(17)}</w:t></w:r></w:p>` }])), "long.docx"),
+    ];
+    const after = upload(".docx", buildZip([{ name: "word/document.xml", data: "<w:p><w:r><w:t>Agenda: budget review</w:t></w:r></w:p>" }]));
+    const { text } = await read([...harmful, tag(after, "agenda.docx")].join("\n"));
+    for (const name of ["far-column.xlsx", "repeated-slide.pptx", "long.docx"]) expect(text).toContain(`[${name} could not be read: The file has too much in it to read here.`);
+    expect(text).toContain("Agenda: budget review");
+  });
+
+  it("goes on working while a file that takes minutes to go through is being read, and stops when asked", async () => {
+    const endless = buildZip([{ name: "word/document.xml", data: "<w:t ".repeat(1_000_000) }]);
+    await expect(documentText(endless, ".docx", AbortSignal.timeout(1_000))).rejects.toThrow("Reading the file was cancelled.");
   });
 
   it("puts each sheet under its own tab name when the workbook's files are numbered in another order", async () => {

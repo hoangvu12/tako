@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type DragEvent, type KeyboardEvent } from "react";
-import { openBotRow, type Bot } from "@/state/store";
+import type { Bot } from "@/state/store";
+import { openListedBot } from "./open-listed-bot";
 import { avatarCropRadius, botAvatarProfile } from "../../../../packages/shared/bot-avatar";
 import { BotAvatar } from "./Avatar";
 import { useBotMarkState } from "./mascot-presence";
@@ -141,7 +142,7 @@ export const PinnedBotCircle = memo(function PinnedBotCircle({
         aria-keyshortcuts={drag ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
         aria-label={`${bot.name}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`}
         title={bot.name}
-        onClick={() => openBotRow(dispatch, bot, selected)}
+        onClick={() => openListedBot(dispatch, bot, selected)}
         {...pinnedCircleDragHandlers(bot.id, { drag, dragging, prevId, nextId })}
         onContextMenu={(event) => {
           event.preventDefault();
