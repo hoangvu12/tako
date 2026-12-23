@@ -29,8 +29,8 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
   const withCards = new Set<string>();
 
   /** What this conversation rests on: a card older than the Needs you window has been left, and no longer asks. */
-  const restsOn = (threadId: string): PersonWait | undefined => {
-    const wait = restingOnPerson(store.activePath(threadId));
+  const restsOn = (threadId: string, turnStartedAt?: number): PersonWait | undefined => {
+    const wait = restingOnPerson(store.activePath(threadId), turnStartedAt);
     return wait && now() - wait.at < NEEDS_YOU_WINDOW_MS ? wait : undefined;
   };
 
@@ -115,8 +115,8 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
     open: (threadId: string): PersonWait | undefined => openPersonWait(store.activePath(threadId)),
     /** At a turn's end: whether it rests on the person, so it isn't news that it finished. A card the person wrote past no
      * longer rests on them. */
-    atTurnEnd(threadId: string, _reply: string): boolean {
-      return restsOn(threadId) !== undefined;
+    atTurnEnd(threadId: string, turnStartedAt: number | undefined): boolean {
+      return restsOn(threadId, turnStartedAt) !== undefined;
     },
   };
 }

@@ -316,22 +316,31 @@ describe("telling the person", () => {
 
   it("does not call a turn finished when it rests on the person, and does once they wrote past the card", async () => {
     const { store, waits, sent, thread, card } = fixture();
-    expect(waits.atTurnEnd(thread, "Hello")).toBe(false);
+    expect(waits.atTurnEnd(thread, 1)).toBe(false);
     card();
     await flush();
     sent.length = 0;
-    expect(waits.atTurnEnd(thread, "I asked for the password.")).toBe(true);
+    expect(waits.atTurnEnd(thread, 1)).toBe(true);
     expect(sent).toEqual([]);
     store.appendMessage(thread, { role: "user", kind: "text", text: "skip that, check the calendar instead" });
-    expect(waits.atTurnEnd(thread, "You have two meetings today.")).toBe(false);
+    expect(waits.atTurnEnd(thread, 1)).toBe(false);
     expect(waits.open(thread)).toBeUndefined();
+  });
+
+  it("an email that waits keeps only its own turn from reading as finished", () => {
+    const { store, waits, thread } = fixture();
+    const email = store.appendMessage(thread, { role: "bot", kind: "options", card: { title: "Send this email?", options: [], requestId: "e1", tool: "EMAIL_SEND_MESSAGE", waits: true } as never });
+    expect(waits.atTurnEnd(thread, email.at - 5)).toBe(true);
+    store.appendMessage(thread, { role: "user", kind: "text", text: "now look up the venue" });
+    expect(waits.atTurnEnd(thread, email.at + 5)).toBe(false);
+    expect(waits.open(thread)).toMatchObject({ messageId: email.id });
   });
 
   it("calls a turn finished once the card has settled", () => {
     const { store, waits, thread, card } = fixture();
     const asked = card();
     store.patchMessage(thread, asked.id, { secret: { ...SECRET, provided: true } });
-    expect(waits.atTurnEnd(thread, "Read the mail.")).toBe(false);
+    expect(waits.atTurnEnd(thread, 1)).toBe(false);
   });
 
   it("honours a bot whose notifications are off", async () => {

@@ -9,11 +9,14 @@ import type { MessageEdits, MessageReview } from "../../../../packages/shared/me
 import type { PurchaseSummary } from "../../../../packages/shared/purchase";
 import type { ProductsCard } from "../../../../packages/shared/products";
 import { formatAppBytes } from "./app/AppChrome";
+import { AskDetail } from "./AskCard";
 
 const FIELD = "w-full min-w-0 rounded-[10px] bg-(--card-fill) px-2.5 py-1.5 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
 
-export interface EmailDraft { to: string; subject: string; body: string }
+export interface EmailDraft { to: string; cc: string; bcc: string; subject: string; body: string }
+
+export const draftKey = (requestId: string, card: OptionCardData | undefined): string => (card?.revision ? `${requestId}:${card.revision}` : requestId);
 
 const drafts = new Map<string, EmailDraft>();
 const listeners = new Set<() => void>();
@@ -34,21 +37,26 @@ export function useEmailDraft(requestId: string): [EmailDraft | null, (next: Ema
   return [draft, set];
 }
 
-export const draftOf = (email: EmailReview): EmailDraft => ({ to: email.to.join(", "), subject: email.subject, body: email.body });
+const listOf = (addresses: readonly string[] | undefined) => (addresses ?? []).join(", ");
+
+export const draftOf = (email: EmailReview): EmailDraft => ({ to: listOf(email.to), cc: listOf(email.cc), bcc: listOf(email.bcc), subject: email.subject, body: email.body });
 
 /** The edits a draft makes, or null when an address does not read as one or the text is empty. */
 export function draftEdits(email: EmailReview, draft: EmailDraft): EmailEdits | null {
-  const to = draft.to.split(/[,;]/u).map((part) => part.trim()).filter(Boolean);
+  const [to, cc, bcc] = [draft.to, draft.cc, draft.bcc].map((line) => line.split(/[,;]/u).map((part) => part.trim()).filter(Boolean)) as [string[], string[], string[]];
   const noTo = email.reply || (!to.length && !email.to.length);
-  if (!draft.body.trim() || (!noTo && (!to.length || !to.every((address) => ADDRESS.test(address))))) return null;
+  if (!draft.body.trim() || (!noTo && !to.length) || ![...(noTo ? [] : to), ...cc, ...bcc].every((address) => ADDRESS.test(address))) return null;
+  if (!email.reply && !to.length && !cc.length && !bcc.length) return null;
   return {
     ...(noTo ? {} : { to }),
+    ...(email.cc?.length ? { cc } : {}),
+    ...(email.bcc?.length ? { bcc } : {}),
     ...(email.reply ? {} : { subject: draft.subject }),
     body: draft.body,
   };
 }
 
-export const messageDraftOf = (message: MessageReview): EmailDraft => ({ to: message.to, subject: "", body: message.text });
+export const messageDraftOf = (message: MessageReview): EmailDraft => ({ to: message.to, cc: "", bcc: "", subject: "", body: message.text });
 
 /** The edit a message draft makes, or null when its text is empty. */
 export const messageDraftEdits = (draft: EmailDraft): MessageEdits | null => draft.body.trim() ? { text: draft.body } : null;
@@ -62,23 +70,36 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export function EmailReviewView({ email, requestId, editable }: { email: EmailReview; requestId?: string; editable?: boolean }) {
-  const [draft, setDraft] = useEmailDraft(requestId ?? "");
-  const editing = editable && draft;
-  const editingHead = editing && !email.reply;
+function EditRow({ label, dir, value, onChange }: { label: string; dir: "ltr" | "auto"; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="flex min-w-0 items-center gap-3 text-[13px] leading-5">
+      <span className="w-16 shrink-0 text-ink-tertiary">{label}</span>
+      <input aria-label={label} dir={dir} value={value} onChange={(event) => onChange(event.target.value)} className={FIELD} />
+    </label>
+  );
+}
+
+export function EmailReviewView({ email, editKey }: { email: EmailReview; editKey?: string }) {
+  const [draft, setDraft] = useEmailDraft(editKey ?? "");
+  const editing = editKey ? draft : null;
+  const line = (name: "to" | "cc" | "bcc", edits: boolean) => {
+    const label = t(`emailReview.${name}`);
+    if (editing && edits) return <EditRow label={label} dir="ltr" value={editing[name]} onChange={(value) => setDraft({ ...editing, [name]: value })} />;
+    return email[name]?.length ? <Row label={label}>{listOf(email[name])}</Row> : null;
+  };
   return (
     <div data-email-review="" className="space-y-1.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
-      {editingHead
-        ? <input aria-label={t("emailReview.to")} dir="ltr" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className={FIELD} />
-        : email.to.length > 0 && <Row label={t("emailReview.to")}>{email.to.join(", ")}</Row>}
-      {email.cc?.length ? <Row label={t("emailReview.cc")}>{email.cc.join(", ")}</Row> : null}
-      {email.bcc?.length ? <Row label={t("emailReview.bcc")}>{email.bcc.join(", ")}</Row> : null}
-      {editingHead
-        ? <input aria-label={t("emailReview.subject")} dir="auto" value={draft.subject} onChange={(event) => setDraft({ ...draft, subject: event.target.value })} className={FIELD} />
+      {email.from && <Row label={t("emailReview.from")}>{email.from}</Row>}
+      {email.inReplyTo && <Row label={t("emailReview.inReplyTo")}>{email.inReplyTo}</Row>}
+      {email.reply && !email.to.length ? <Row label={t("emailReview.to")}>{t(email.toEveryone ? "emailReview.everyoneThere" : "emailReview.itsSender")}</Row> : line("to", !email.reply)}
+      {line("cc", Boolean(email.cc?.length))}
+      {line("bcc", Boolean(email.bcc?.length))}
+      {editing && !email.reply
+        ? <EditRow label={t("emailReview.subject")} dir="auto" value={editing.subject} onChange={(subject) => setDraft({ ...editing, subject })} />
         : email.subject && <Row label={t("emailReview.subject")}><span className="font-medium">{email.subject}</span></Row>}
       {editing
-        ? <textarea aria-label={t("emailReview.body")} dir="auto" rows={8} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />
-        : <p dir="auto" tabIndex={0} aria-label={t("emailReview.body")} className="max-h-60 overflow-auto whitespace-pre-wrap break-words pt-1.5 text-[14px] leading-[21px] text-ink">{email.body}</p>}
+        ? <textarea aria-label={t("emailReview.body")} dir="auto" rows={8} value={editing.body} onChange={(event) => setDraft({ ...editing, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />
+        : <p dir="auto" tabIndex={0} aria-label={t("emailReview.body")} className="max-h-96 overflow-auto whitespace-pre-wrap break-words pt-1.5 text-[14px] leading-[21px] text-ink">{email.body}</p>}
       {email.files?.length ? (
         <Row label={t("emailReview.files")}>
           {email.files.map((file, index) => (
@@ -87,6 +108,15 @@ export function EmailReviewView({ email, requestId, editable }: { email: EmailRe
         </Row>
       ) : null}
     </div>
+  );
+}
+
+export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardData["emailProblem"]> }) {
+  return (
+    <p role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
+      <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
+      <span className="min-w-0 break-words">{problem.kind === "failed" ? t("emailReview.refused", { reason: problem.reason }) : t(problem.kind === "gone" ? "emailReview.fileGone" : "emailReview.changed", { what: problem.what })}</span>
+    </p>
   );
 }
 
@@ -143,12 +173,14 @@ export function PurchaseSummaryView({ purchase }: { purchase: PurchaseSummary })
 
 type Outcome = { mark: "done" | "not-done" | "waiting" | "warning"; line: string };
 
-function sendOutcome({ sendResult, email, messageReview }: OptionCardData): Outcome {
+const appOf = ({ email, messageReview, outboundRequest }: OptionCardData): string => email?.app ?? messageReview?.app ?? outboundRequest?.app ?? "";
+
+function sendOutcome({ sendResult, ...card }: OptionCardData): Outcome {
   switch (sendResult?.state) {
     case undefined: return { mark: "done", line: t("emailReview.approved") };
     case "sending": return { mark: "waiting", line: t("emailReview.sending") };
     case "failed": return { mark: "not-done", line: t("emailReview.failed") };
-    case "unknown": return { mark: "warning", line: t("emailReview.unknown", { app: email?.app ?? messageReview?.app ?? "" }) };
+    case "unknown": return { mark: "warning", line: t("emailReview.unknown", { app: appOf(card) }) };
     case "sent": return sendResult.refused?.length
       ? { mark: "warning", line: t("emailReview.sentExcept", { addresses: sendResult.refused.join(", ") }) }
       : { mark: "done", line: t("emailReview.sent") };
@@ -163,6 +195,7 @@ function reviewOutcome(card: OptionCardData): Outcome {
     return { mark: allowed ? "done" : "not-done", line: t(allowed ? "purchase.confirmed" : card.answered === "unavailable" || card.expired ? "purchase.expired" : "purchase.cancelled") };
   }
   if (allowed) return sendOutcome(card);
+  if (card.waits && card.answered === "unavailable") return { mark: "not-done", line: t("emailReview.gone") };
   return { mark: "not-done", line: t(card.answered === "unavailable" || card.expired ? "emailReview.expired" : "emailReview.notSent") };
 }
 
@@ -176,7 +209,7 @@ const OUTCOME_MARK = {
 function recordTitle(card: OptionCardData): string {
   if (card.purchase) return t("purchase.recordTitle", { merchant: card.purchase.merchant });
   if (card.messageReview) return t(card.messageReview.post ? "messageReview.postRecordTitle" : "messageReview.recordTitle", { app: card.messageReview.app });
-  return t("emailReview.recordTitle", { app: card.email?.app ?? "" });
+  return card.email && card.email.app === card.email.from ? t("email.title") : t("emailReview.recordTitle", { app: appOf(card) });
 }
 
 /** A purchase, email or message card once answered: what was bought or sent, kept in the chat as the record. */
@@ -185,7 +218,7 @@ export function ReviewRecord({ card }: { card: OptionCardData }) {
   return (
     <div data-review-record={card.purchase ? "purchase" : card.messageReview ? "message" : "email"} className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
       <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{recordTitle(card)}</p>
-      {card.purchase ? <PurchaseSummaryView purchase={card.purchase} /> : card.email ? <EmailReviewView email={card.email} /> : card.messageReview ? <MessageReviewView message={card.messageReview} /> : null}
+      {card.purchase ? <PurchaseSummaryView purchase={card.purchase} /> : card.email ? <EmailReviewView email={card.email} /> : card.messageReview ? <MessageReviewView message={card.messageReview} /> : <AskDetail text={card.subtitle} />}
       <p className="flex items-center gap-1.5 px-1 text-[13px] text-ink-secondary">
         {OUTCOME_MARK[outcome.mark]}
         <span className="min-w-0 break-words">{outcome.line}</span>
@@ -195,7 +228,7 @@ export function ReviewRecord({ card }: { card: OptionCardData }) {
 }
 
 export const showsReviewRecord = (card: OptionCardData | undefined): boolean =>
-  Boolean(card && (card.purchase || card.email || card.messageReview) && (card.answered || card.expired || card.dismissed));
+  Boolean(card && (card.purchase || card.email || card.messageReview || card.waits) && (card.answered || card.expired || card.dismissed));
 
 /** Products a bot found, side by side: photo, name, price, shop and a link. Photos load once the person asks. */
 export function ProductsMessage({ message }: { message: Message }) {

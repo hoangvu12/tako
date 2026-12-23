@@ -1,18 +1,10 @@
 import type { EmailEdits, EmailFile, EmailReview } from "./email-review.ts";
 import type { ConnectorCall } from "./outbound.ts";
 
-/** Holds everything the action would send; what the card can't show makes the review null instead. */
-export interface AppMailReview extends EmailReview {
-  /** The sender the call names, instead of the account's own address. */
-  from?: string;
-  /** A reply to everyone in the conversation, whose addresses the call doesn't name. */
-  toEveryone?: true;
-}
-
 export interface AppMail {
   how: "new" | "reply" | "forward" | "draft";
   /** Null when the call sends mail whose text or recipients can't be read from it. */
-  review: AppMailReview | null;
+  review: EmailReview | null;
   /** The action makes no request after the send, so a 4xx from the app means that nothing went out. */
   certain?: true;
   /** The saved draft that goes out. */
@@ -174,7 +166,7 @@ function senderOf({ from, fromName }: Fields, input: Record<string, unknown>): s
 
 const filledBodies = (fields: Fields, input: Record<string, unknown>) => fields.bodyOneOf.filter((name) => !isEmpty(input[name]));
 
-function reviewOf(action: MailAction, fields: Fields, input: unknown): AppMailReview | null {
+function reviewOf(action: MailAction, fields: Fields, input: unknown): EmailReview | null {
   if (!isRecord(input)) return null;
   const known = new Set([fields.to, fields.cc, fields.bcc, fields.subject, ...fields.bodyOneOf, fields.from, fields.fromName, fields.attached?.list ?? fields.attached?.file,
     fields.attached?.list ? undefined : fields.attached?.name, ...(fields.formatOrThreadFields ?? [])]);
@@ -227,11 +219,17 @@ export function editedAppMail(call: ConnectorCall, edits: EmailEdits): Record<st
   if (!fields || !isRecord(input)) return null;
   const [body] = filledBodies(fields, input);
   if (!body) return null;
-  const before = fields.to ? input[fields.to] : undefined;
-  const to = !Array.isArray(before) ? edits.to?.join(", ")
-    : edits.to?.map((address) => before.find((item) => addressIn(item) === address) ?? (before.some(isRecord) ? { email: address } : address));
+  const lines = (["to", "cc", "bcc"] as const).flatMap((line) => {
+    const name = fields[line], addresses = edits[line];
+    return name && addresses ? [[name, inFieldsShape(input[name], addresses)]] : [];
+  });
   return {
-    ...input, ...(edits.to && fields.to ? { [fields.to]: to } : {}), ...(edits.subject !== undefined && fields.subject ? { [fields.subject]: edits.subject } : {}),
+    ...input, ...Object.fromEntries(lines), ...(edits.subject !== undefined && fields.subject ? { [fields.subject]: edits.subject } : {}),
     ...(edits.body !== undefined ? { [body]: edits.body } : {}),
   };
+}
+
+function inFieldsShape(before: unknown, addresses: string[]): unknown {
+  if (!Array.isArray(before)) return addresses.join(", ");
+  return addresses.map((address) => before.find((item) => addressIn(item) === address) ?? (before.some(isRecord) ? { email: address } : address));
 }

@@ -57,7 +57,9 @@ function setup(bot: HoldBot) {
   };
   const outboundRequests = new OutboundRequestService();
   const outboundCounts = new OutboundCounts(join(dataDir, "outbound-counts.json"));
+  const waiting: unknown[] = [];
   const deps: OutboundHoldDeps = {
+    emailCards: { ask: (email) => { waiting.push(email); return "it waits"; } },
     store: store as unknown as OutboundHoldDeps["store"],
     dataDir,
     outboundRequests,
@@ -66,7 +68,7 @@ function setup(bot: HoldBot) {
     notify: (notification) => notified.push(notification),
   };
   const input = { bot, threadId: "t1", tool: "GOOGLEDRIVE_SHARE_FILE", calls, opaque: false, fullAccess: false };
-  return { hold: createOutboundHold(deps), dataDir, appended, patches, activity, notified, outboundRequests, outboundCounts, input };
+  return { hold: createOutboundHold(deps), waiting, dataDir, appended, patches, activity, notified, outboundRequests, outboundCounts, input };
 }
 
 const bot = (outbound: HoldBot["outbound"], notifications = true): HoldBot => ({ id: "b1", name: "Scout", color: "green", outbound, notifications });
@@ -268,67 +270,42 @@ describe("purchases and emails on their own cards", () => {
     await expect(held.hold.hold({ ...held.input, tool: order[0]!.slug, calls: order, active: () => true })).resolves.toEqual({ ok: false, text: APP_PURCHASE_REFUSAL });
   });
 
-  it("an email from the person's own mailbox is reviewed on the same card, named by its address, and sent as edited", async () => {
+  it("an email from the person's own mailbox goes on a card that waits, with its sender, its files and what it answers", async () => {
     const held = setup(bot(undefined));
-    const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5." } as Record<string, unknown> };
-    const pending = holdOwnEmail(held.hold, { bot: bot(undefined), threadId: "t1", call, mailbox: "me@shop.example", files: [], fullAccess: true, active: () => true });
-    await Promise.resolve();
-    expect(held.appended[0]?.message.card).toMatchObject({
-      title: "Send this email?", options: ["Send email", "Don't send"],
-      email: { app: "me@shop.example", to: ["ana@example.com"], subject: "Friday", body: "See you at 5." },
-    });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow", edits: { to: "ana@example.com, ben@example.com", body: "See you at 6." } });
-    await expect(pending).resolves.toMatchObject({ ok: true });
-    expect(call.arguments).toEqual({ to: ["ana@example.com", "ben@example.com"], subject: "Friday", text: "See you at 6." });
-    expect(held.patches.at(-1)!.patch.card).toMatchObject({ email: { app: "me@shop.example", to: ["ana@example.com", "ben@example.com"] } });
+    const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5.", attachments: ["/work/plan.pdf"] } };
+    const files = [{ filename: "plan.pdf", path: "/work/plan.pdf", size: 2048, sha256: "x" }];
+    const send = { threadId: "t1", call, mail: { files, ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example", inReplyTo: "Lunch · ana@example.com" } }, fullAccess: true, active: () => true };
+    await expect(holdOwnEmail(held.hold, { ...send, bot: bot(undefined) })).resolves.toEqual({ ok: false, waits: true, text: "it waits" });
+    expect(held.waiting).toMatchObject([{
+      threadId: "t1", call, files, ownMailbox: "me@shop.example", inReplyToId: "<1@x>",
+      review: { app: "me@shop.example", from: "me@shop.example", inReplyTo: "Lunch · ana@example.com", to: ["ana@example.com"], subject: "Friday", body: "See you at 5.", files: [{ name: "plan.pdf", size: 2048 }] },
+    }]);
+    expect(held.outboundCounts.today("b1"), "not yet sent").toBe(0);
 
-    const declined = holdOwnEmail(held.hold, { bot: bot(undefined), threadId: "t1", call: { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["zed@example.com"], subject: "Hi", text: "Hello" } }, mailbox: "me@shop.example", files: [], fullAccess: true, active: () => true });
-    await Promise.resolve();
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
-    await expect(declined).resolves.toEqual({ ok: false, text: expect.stringMatching(/did not send this: the user declined/) });
+    await expect(holdOwnEmail(held.hold, { ...send, bot: { ...bot({ policy: "allow", dailyCap: 1 }), emailReview: false } }), "review switched off").resolves.toEqual({ ok: true });
+    expect(held.waiting).toHaveLength(1);
+    expect(held.outboundCounts.today("b1")).toBe(1);
+    await expect(holdOwnEmail(held.hold, { ...send, bot: { ...bot({ policy: "allow", dailyCap: 1 }), emailReview: false } }), "the day is spent").resolves.toEqual({ ok: false, text: expect.stringMatching(/daily limit of 1/) });
   });
 
-  it("an email at Full access shows its recipients, subject and text, and goes out as the person edited it", async () => {
-    const held = setup(bot(undefined));
-    const args: Record<string, unknown> = { user_id: "me", recipient_email: "ana@example.com", subject: "Friday", body: "See you at 5." };
-    const pending = held.hold.hold({ ...held.input, calls: [{ slug: "GMAIL_SEND_EMAIL", arguments: args }], fullAccess: true, active: () => true });
-    expect(held.appended[0]?.message.card).toMatchObject({
-      title: "Send this email?", options: ["Send email", "Don't send"],
-      email: { app: "Gmail", to: ["ana@example.com"], subject: "Friday", body: "See you at 5." },
-    });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow", edits: { to: "ana@example.com, ben@example.com", body: "See you at 6." } });
-    await expect(pending).resolves.toMatchObject({ ok: true, approved: true });
-    expect(args).toEqual({ user_id: "me", recipient_email: "ana@example.com", extra_recipients: ["ben@example.com"], subject: "Friday", body: "See you at 6." });
-    expect(held.patches.at(-1)!.patch.card).toMatchObject({ email: { to: ["ana@example.com", "ben@example.com"], body: "See you at 6." } });
+  it("an app's email goes on its card with what was read from the mailbox: who a reply goes to, or the whole saved draft", async () => {
+    const reply = { slug: "GMAIL_REPLY_TO_THREAD", arguments: { thread_id: "t", message_body: "Yes" } };
+    const answered = setup(bot(undefined));
+    await answered.hold.hold({ ...answered.input, calls: [reply], active: () => true, emailDetails: async () => ({ files: [], reviewOverrides: { to: ["ana@example.com"], from: "me@example.com", inReplyTo: "Lunch · ana@example.com" } }) });
+    expect(answered.waiting).toMatchObject([{ call: reply, review: { app: "Gmail", reply: true, to: ["ana@example.com"], from: "me@example.com", inReplyTo: "Lunch · ana@example.com", body: "Yes" } }]);
+
+    const draft = { app: "Gmail", to: ["sam@example.com"], subject: "Friday", body: "See you at 5.", files: [{ name: "plan.pdf" }], draft: true as const };
+    const saved = setup(bot(undefined));
+    await saved.hold.hold({ ...saved.input, calls: [{ slug: "GMAIL_SEND_DRAFT", arguments: { draft_id: "r-1" } }], active: () => true, emailDetails: async () => ({ files: [], savedDraft: draft }) });
+    expect(saved.waiting).toMatchObject([{ review: draft }]);
   });
 
-  it("edits with an address that is not one send nothing", async () => {
+  it("an email whose turn ended while its mailbox was read makes no card", async () => {
     const held = setup(bot(undefined));
-    const args = { recipient_email: "ana@example.com", subject: "Hi", body: "Hello" };
-    const pending = held.hold.hold({ ...held.input, calls: [{ slug: "GMAIL_SEND_EMAIL", arguments: args }], fullAccess: true, active: () => true });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow", edits: { to: "not an address" } });
-    await expect(pending).resolves.toMatchObject({ ok: false });
-    expect(args.recipient_email).toBe("ana@example.com");
-  });
-
-  it("a saved draft sent by id shows its real text, offers no edits, and asks at Full access", async () => {
-    const held = setup(bot(undefined));
-    const draft = { app: "Gmail", to: ["sam@example.com"], subject: "Friday", body: "See you at 5." };
-    const calls = [{ slug: "GMAIL_SEND_DRAFT", arguments: { user_id: "me", draft_id: "r-1" } }];
-    const readDraft = vi.fn(async () => draft);
-    const pending = held.hold.hold({ ...held.input, tool: "GMAIL_SEND_DRAFT", calls, fullAccess: true, active: () => true, readDraft });
-    await vi.waitFor(() => expect(held.appended).toHaveLength(1));
-    expect(readDraft).toHaveBeenCalledWith("r-1");
-    expect(held.appended[0]?.message.card).toMatchObject({ title: "Send this email?", email: { ...draft, draft: true } });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow", edits: { body: "Changed" } });
-    await expect(pending).resolves.toMatchObject({ ok: false, text: expect.stringMatching(/saved draft goes out as saved/) });
-
-    const unread = setup(bot(undefined));
-    const plain = unread.hold.hold({ ...unread.input, tool: "GMAIL_SEND_DRAFT", calls, fullAccess: true, active: () => true, readDraft: async () => null });
-    await vi.waitFor(() => expect(unread.appended).toHaveLength(1));
-    expect(unread.appended[0]!.message.card).toMatchObject({ title: "Send on your behalf?" });
-    unread.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(unread), behavior: "allow" });
-    await expect(plain).resolves.toMatchObject({ ok: true, approved: true });
+    let live = true;
+    await expect(held.hold.hold({ ...held.input, calls: [{ slug: "GMAIL_SEND_DRAFT", arguments: { draft_id: "r-1" } }], active: () => live, emailDetails: async () => { live = false; return { files: [] }; } }))
+      .resolves.toEqual({ ok: false, text: expect.stringMatching(/already ended/) });
+    expect(held.waiting).toEqual([]);
   });
 
   it("a message below Full access shows where it goes and its text, and goes out as the person edited it", async () => {
@@ -365,10 +342,8 @@ describe("purchases and emails on their own cards", () => {
     const slack = [{ slug: "SLACK_SEND_MESSAGE", arguments: { channel: "launch", markdown_text: "Hi" } }];
     await expect(held.hold.hold({ ...held.input, tool: "SLACK_SEND_MESSAGE", calls: slack, fullAccess: true, active: () => true })).resolves.toEqual({ ok: true, approved: false });
     expect(held.appended).toEqual([]);
-    const email = held.hold.hold({ ...held.input, fullAccess: true, calls: [{ slug: "GMAIL_SEND_EMAIL", arguments: { to: "ana@example.com", subject: "Hi", body: "Hello" } }], active: () => true });
-    expect(held.appended[0]?.message.card).toMatchObject({ title: "Send this email?" });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
-    await email;
+    await expect(held.hold.hold({ ...held.input, fullAccess: true, calls: [{ slug: "GMAIL_SEND_EMAIL", arguments: { to: "ana@example.com", subject: "Hi", body: "Hello" } }], active: () => true })).resolves.toEqual({ ok: false, waits: true, text: "it waits" });
+    expect(held.waiting).toMatchObject([{ review: { to: ["ana@example.com"], subject: "Hi", body: "Hello" } }]);
     await flushDecisionLog(held.dataDir);
   });
 
@@ -396,9 +371,9 @@ describe("purchases and emails on their own cards", () => {
     const allow = { policy: "allow" as const, dailyCap: 5 };
     for (const [person, full] of [[{ ...bot(allow), emailReview: true }, true], [{ ...bot({ policy: "ask", dailyCap: 5 }), emailReview: false }, true], [{ ...bot(undefined), emailReview: false }, false]] as const) {
       const { held, answer } = send(person, full);
-      expect(held.appended[0]?.message.card).toMatchObject({ title: "Send this email?" });
-      held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
-      await expect(answer).resolves.toMatchObject({ ok: false });
+      await expect(answer).resolves.toMatchObject({ ok: false, waits: true });
+      expect(held.waiting).toMatchObject([{ review: { to: ["ana@example.com"] } }]);
+      expect(() => held.hold.reserve({ ...held.input, bot: person, calls: email, fullAccess: full, approved: false })).toThrow(/Ask for approval again/);
     }
     for (const person of [{ ...bot(undefined), emailReview: false }, { ...bot(allow), emailReview: false }]) {
       const { held, answer } = send(person, true);
@@ -407,41 +382,23 @@ describe("purchases and emails on their own cards", () => {
       expect(held.outboundCounts.today("b1")).toBe(1);
     }
     const { held, answer } = send({ ...bot(allow), emailReview: false }, true, [{ slug: "GMAIL_SEND_EMAIL", arguments: { ...email[0]!.arguments, reply_to: "other@example.com" } as never }]);
-    expect(held.appended[0]?.message.card, "an email the card can't show whole").toMatchObject({ title: "Send on your behalf?" });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "deny" });
-    await answer;
+    await expect(answer, "an email the card can't show whole").resolves.toMatchObject({ ok: false, waits: true });
+    expect(held.waiting).toMatchObject([{ review: null }]);
   });
 
-  it("an approved email counts toward the day when it goes out, and a spent allowance never stops it", async () => {
-    const person = { ...bot({ policy: "allow" as const, dailyCap: 1 }), emailReview: true };
-    const held = setup(person);
-    const email = [{ slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: "ana@example.com", subject: "Hi", body: "Hello" } }];
-    held.hold.reserve({ ...held.input, approved: false });
-    const answer = held.hold.hold({ ...held.input, calls: email, active: () => true });
-    held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
-    await expect(answer).resolves.toMatchObject({ ok: true, approved: true });
-    expect(held.outboundCounts.today("b1"), "not yet sent").toBe(1);
-    held.hold.reserve({ ...held.input, calls: email, approved: true });
-    expect(held.outboundCounts.today("b1")).toBe(2);
-    expect(() => held.hold.reserve({ ...held.input, calls: email, approved: false })).toThrow(/Ask for approval again/);
-  });
-
-  it("the card says sent only once the mail server answered, and never when nothing went out", async () => {
-    const call = () => ({ slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], bcc: ["boss@example.com"], subject: "Friday", text: "See you at 5.", attachments: ["/work/plan.pdf"] } });
+  it("a card says sent only once the app answered, and never when nothing went out", async () => {
+    const calls = [{ slug: "WHATSAPP_SEND_MESSAGE", arguments: { to_number: "+15551234567", text: "On my way" } }];
     const send = async (active: () => boolean) => {
       const held = setup(bot(undefined));
-      const answer = holdOwnEmail(held.hold, { bot: bot(undefined), threadId: "t1", call: call(), mailbox: "me@shop.example", files: [{ name: "plan.pdf", size: 2048 }], fullAccess: true, active });
-      await Promise.resolve();
-      const shown = held.appended[0]!.message.card!;
-      expect(shown).toMatchObject({ email: { bcc: ["boss@example.com"], files: [{ name: "plan.pdf", size: 2048 }] }, subtitle: expect.stringMatching(/Bcc boss@example\.com\nFiles plan\.pdf/) });
-      expect(shown).not.toHaveProperty("sendResult");
+      const answer = held.hold.hold({ ...held.input, calls, active });
+      expect(held.appended[0]!.message.card).not.toHaveProperty("sendResult");
       held.outboundRequests.resolve({ threadId: "t1", requestId: requestOf(held), behavior: "allow" });
-      return { answer: await answer, result: () => held.appended[0]!.message.card!.sendResult };
+      return { held, answer: await answer, result: () => held.appended[0]!.message.card!.sendResult };
     };
     const went = await send(() => true);
     expect(went.result()).toEqual({ state: "sending" });
-    if (went.answer.ok) went.answer.showSendResult({ state: "sent", refused: ["boss@example.com"] });
-    expect(went.result()).toEqual({ state: "sent", refused: ["boss@example.com"] });
+    went.held.hold.showSendResult("t1", went.answer.ok ? went.answer.approvedCardId : undefined, { state: "sent" });
+    expect(went.result()).toEqual({ state: "sent" });
     let live = true;
     const stopped = send(() => live);
     live = false;

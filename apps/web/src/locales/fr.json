@@ -115,6 +115,8 @@
   "server.routine.fatigue": "« {routine} » en pause après {count} exécutions ayant échoué de la même façon : {error}. Réactivez la routine une fois le problème résolu.",
   "server.routine.recheck": "Pas encore. Nouvelle vérification à {time}.",
   "server.notify.approval": "{who} a besoin d'une approbation",
+  "server.approval.title": "Approbation nécessaire",
+  "server.approval.charactersLeft": "{count} caractères de plus",
   "server.notify.question": "{who} a une question",
   "server.notify.signIn": "{who} a besoin que vous vous connectiez à {site}",
   "server.notify.signInWebsite": "{who} a besoin que vous vous connectiez à un site web",

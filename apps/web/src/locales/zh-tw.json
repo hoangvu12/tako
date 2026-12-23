@@ -177,6 +177,8 @@
   "server.routine.fatigue": "「{routine}」{count} 次執行因相同原因失敗，已暫停：{error}。問題解決後可重新開啟。",
   "server.routine.recheck": "還沒達到。將在 {time} 再次檢查。",
   "server.notify.approval": "{who} 需要核准",
+  "server.approval.title": "需要核准",
+  "server.approval.charactersLeft": "還有 {count} 個字元",
   "server.notify.question": "{who} 有一個問題",
   "server.notify.signIn": "{who} 需要你登入 {site}",
   "server.notify.signInWebsite": "{who} 需要你登入一個網站",

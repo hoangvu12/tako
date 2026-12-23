@@ -145,6 +145,8 @@
   "server.routine.fatigue": "{count} çalıştırma aynı şekilde başarısız olduğu için “{routine}” duraklatıldı: {error}. Sorun düzeldiğinde tekrar aç.",
   "server.routine.recheck": "Henüz değil. {time} saatinde tekrar kontrol edilecek.",
   "server.notify.approval": "{who} onay bekliyor",
+  "server.approval.title": "Onay gerekiyor",
+  "server.approval.charactersLeft": "{count} karakter daha",
   "server.notify.question": "{who} bir soru soruyor",
   "server.notify.signIn": "{who}, {site} için oturum açmanızı istiyor",
   "server.notify.signInWebsite": "{who}, bir web sitesinde oturum açmanızı istiyor",

@@ -199,6 +199,8 @@
   "server.routine.fatigue": "“{routine}”{count} 次运行因相同原因失败，已暂停：{error}。问题解决后可重新启用。",
   "server.routine.recheck": "还没达到。将在 {time} 再次检查。",
   "server.notify.approval": "{who} 需要批准",
+  "server.approval.title": "需要批准",
+  "server.approval.charactersLeft": "还有 {count} 个字符",
   "server.notify.question": "{who} 有一个问题",
   "server.notify.signIn": "{who} 需要你登录 {site}",
   "server.notify.signInWebsite": "{who} 需要你登录一个网站",

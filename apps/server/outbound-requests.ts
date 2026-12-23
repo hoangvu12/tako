@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { ConnectorCall } from "../../packages/shared/outbound.ts";
 import { describeTool } from "./activity.ts";
-import { normalizeEmailEdits, type EmailEdits } from "../../packages/shared/email-review.ts";
 import { normalizeMessageEdits, type MessageEdits } from "../../packages/shared/message-review.ts";
 
 /** What a card's Edit changes: an email's fields or a message's text. */
-export type CardEdits = EmailEdits | MessageEdits;
 
 /** replied: the person wrote in the chat while the card waited, so the turn reads their words instead of waiting on. */
 export type OutboundAnswer = "allow" | "deny" | "timeout" | "replied";
@@ -16,8 +14,7 @@ interface Held {
   tool: string;
   settle: (answer: OutboundAnswer) => void;
   answered?: OutboundAnswer;
-  reviews: "email" | "message";
-  edits?: CardEdits;
+  edits?: MessageEdits;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -29,8 +26,7 @@ export type OutboundResolution =
 export class OutboundRequestService {
   private held = new Map<string, Held>();
 
-  /** `reviews`: which card's edits the answer may carry; an email card's unless it holds a message. */
-  open(input: { botId: string; threadId: string; tool: string; timeoutMs: number; reviews?: "email" | "message" }): {
+  open(input: { botId: string; threadId: string; tool: string; timeoutMs: number }): {
     requestId: string;
     answer: Promise<OutboundAnswer>;
   } {
@@ -41,7 +37,7 @@ export class OutboundRequestService {
     });
     const timer = setTimeout(() => this.settle(requestId, "timeout"), input.timeoutMs);
     timer.unref?.();
-    this.held.set(requestId, { botId: input.botId, threadId: input.threadId, tool: input.tool, reviews: input.reviews ?? "email", settle, timer });
+    this.held.set(requestId, { botId: input.botId, threadId: input.threadId, tool: input.tool, settle, timer });
     return { requestId, answer };
   }
 
@@ -53,13 +49,13 @@ export class OutboundRequestService {
     entry.settle(answer);
   }
 
-  /** `edits`: what the person changed on an email or message card before Send; edits that do not read as a valid set send nothing: the card is denied rather than sent as the bot wrote it. */
+  /** `edits`: what the person changed on a message card before Send; edits that do not read as a valid set send nothing: the card is denied rather than sent as the bot wrote it. */
   resolve(input: { threadId: string; requestId: string; behavior: "allow" | "deny" | "answer"; edits?: unknown }): OutboundResolution {
     const entry = this.held.get(input.requestId);
     if (!entry || entry.threadId !== input.threadId) return { claimed: false };
     if (entry.answered) return { claimed: true, state: "already_settled", behavior: entry.answered };
     const edits = input.behavior === "allow" && input.edits !== undefined
-      ? entry.reviews === "message" ? normalizeMessageEdits(input.edits) : normalizeEmailEdits(input.edits)
+      ? normalizeMessageEdits(input.edits)
       : null;
     const answer: OutboundAnswer = input.behavior === "allow" && (input.edits === undefined || edits) ? "allow" : "deny";
     if (edits) entry.edits = edits;
@@ -80,7 +76,7 @@ export class OutboundRequestService {
       .map(([requestId]) => requestId);
   }
 
-  edits(requestId: string): CardEdits | null {
+  edits(requestId: string): MessageEdits | null {
     return this.held.get(requestId)?.edits ?? null;
   }
 

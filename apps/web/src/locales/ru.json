@@ -152,6 +152,8 @@
   "server.routine.fatigue": "«{routine}» приостановлена после {count} запусков с одной и той же ошибкой: {error}. Снова включите процедуру, когда проблема будет исправлена.",
   "server.routine.recheck": "Пока нет. Следующая проверка в {time}.",
   "server.notify.approval": "{who} ждёт одобрения",
+  "server.approval.title": "Нужно одобрение",
+  "server.approval.charactersLeft": "{count} симв. ещё",
   "server.notify.question": "У бота {who} есть вопрос",
   "server.notify.signIn": "{who} просит вас войти на {site}",
   "server.notify.signInWebsite": "{who} просит вас войти на сайт",

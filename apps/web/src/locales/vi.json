@@ -145,6 +145,8 @@
   "server.routine.fatigue": "Đã tạm dừng “{routine}” sau {count} lần chạy lỗi giống nhau: {error}. Bật lại khi đã khắc phục.",
   "server.routine.recheck": "Chưa đạt. Sẽ kiểm tra lại lúc {time}.",
   "server.notify.approval": "{who} cần được phê duyệt",
+  "server.approval.title": "Cần phê duyệt",
+  "server.approval.charactersLeft": "{count} ký tự nữa",
   "server.notify.question": "{who} có một câu hỏi",
   "server.notify.signIn": "{who} cần bạn đăng nhập vào {site}",
   "server.notify.signInWebsite": "{who} cần bạn đăng nhập vào một trang web",
