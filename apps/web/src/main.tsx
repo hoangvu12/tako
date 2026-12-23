@@ -24,7 +24,6 @@ import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage } from "./pair/PairPage";
 import { DesktopRefused } from "./pair/DesktopRefused";
 import { recoverDesktopOwner } from "./lib/desktop-owner";
-import { HomeScreen } from "./components/HomeScreen";
 import { ReconnectScreen } from "./components/ReconnectScreen";
 import { PageBoundary } from "./components/PageBoundary";
 import { startBootReads } from "./state/boot-reads";
@@ -54,8 +53,6 @@ const loadApp = () => import("./App").catch((error: unknown) => ({ default: (): 
 const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();
 
 async function chooseRoot(): Promise<React.ReactNode> {
-  const home = window.duskDesktop?.home;
-  if (location.pathname === "/home" && home) return <HomeScreen bridge={home} />;
   const reconnect = window.duskDesktop?.reconnect;
   if (location.pathname === "/reconnect" && reconnect) return <ReconnectScreen bridge={reconnect} />;
   if (location.pathname === "/pair") {

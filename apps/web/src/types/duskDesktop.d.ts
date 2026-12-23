@@ -145,13 +145,6 @@ const __APP_VERSION__: string;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
        * whose page carries that server's version. Absent in desktop builds before it. */
       app?: { version: string; ownPage: boolean };
-      /** This computer's page only: bots in two places, and the one tap that brings them together on one (apps/desktop/two-places.mjs). */
-      twoPlaces?: {
-        state(): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
-        accept(key: string): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
-        dismiss(key: string): Promise<{ suggest: import("../lib/two-places").TwoPlacesSuggestion | null }>;
-        onChanged(callback: () => void): () => void;
-      };
       /** Settings > Vault: copy chosen items to another of the person's own places. Absent on older builds. */
       vaultCopy?: {
         /** This page's place and the person's other places; `here` is null on any page that is not one of their own. */
@@ -177,8 +170,6 @@ const __APP_VERSION__: string;
         finish(): Promise<import("../../../desktop/start-fresh.mjs").StartFreshView>;
         onChanged(cb: (view: import("../../../desktop/start-fresh.mjs").StartFreshView) => void): () => void;
       };
-      /** This computer's screen while its server is stopped for a move. */
-      home?: import("../../../desktop/home-window.mjs").HomeBridge;
       /** This computer's page while the chosen server isn't answering: its last-seen chats and the next look. */
       reconnect?: import("../../../desktop/workspace-reconnect.mjs").ReconnectBridge;
       /** This computer's page only: a downloaded update of this app waiting for a restart. */
@@ -196,8 +187,6 @@ const __APP_VERSION__: string;
         state: () => Promise<{ local: boolean; name: string; origin?: string; color?: string; localPath?: string }>;
         /** The native server menu; resolves when it closes. `from: "howto"`: the Show me how tip opened it. */
         menu: (options?: { from?: "howto" }) => Promise<void>;
-        /** On the clean workspace's page: the person's bots went to their own server, `place` by name. */
-        line?: () => Promise<{ place: string } | null>;
         /** The list of places, for this app's page only (empty elsewhere, and with fewer than two
          * places). Absent on an older app. */
         places?: () => Promise<import("../../../desktop/cloud-rail.mjs").RailState>;
@@ -216,8 +205,6 @@ const __APP_VERSION__: string;
         recolor?: (id: string, swatch: import("../../../desktop/place-look.mjs").PlaceSwatch | null) => Promise<{ outcome: import("../../../desktop/place-look.mjs").PlaceColorOutcome; look: import("../../../desktop/place-look.mjs").PlaceLook | null }>;
         /** Remove from list: a server listed with `forget`, by its id, once the person said yes. Absent on an older app. */
         remove?: (id: string) => Promise<{ outcome: import("../lib/places").PlaceRemoveOutcome }>;
-        /** Make a server of the person's own, which the rail lists with `makeHome`, their bots' home: the move starts. */
-        makeHome?: (id: string) => Promise<{ started: true }>;
         /** Main's word that the places or the sign-in changed: read them again. */
         onChanged?: (callback: () => void) => () => void;
         /** Main's word that a switch to another place began (true) or ended without a new page (false). */

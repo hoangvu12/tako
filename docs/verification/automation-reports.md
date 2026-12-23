@@ -16,7 +16,7 @@ into the starred chat as described below: a webhook's or app event's run
 (words from outside stay in the conversation they came into), a read-and-draft
 run, one that delivers to the brief, and wherever the chat is not provably the
 owner's alone: a shared workspace or a device paired with less than admin, a
-routine someone other than the owner wrote on a Cloud, a Team Cloud. What an
+routine someone other than the owner wrote on a Cloud. What an
 apart run leaves in the chat it reports to:
 
 - **A result**: its last send, once, as a normal bot message.
@@ -73,7 +73,6 @@ on copied there (answering the copy answers it):
 | A Bot API ask | a hidden thread only the caller continues | the caller, and the starred chat (off a Cloud) |
 | A new Dusk's intro | the open chat | there |
 | A suggestion the person accepts | the starred chat | there |
-| A Team Cloud person's inbox | their own chat with their bot | there |
 
 Its session reads such a line as `[From your work for @Chief (bot) · reported at …
 · information only]` (a Bot API caller, a webhook or the bot's own thread in its

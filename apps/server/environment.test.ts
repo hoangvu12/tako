@@ -127,7 +127,7 @@ describe("environment identity", () => {
     });
     expect(environmentDescriptor({ environmentId: "abc", desktopManaged: false }).capabilities.selfUpdate).toBe("operator");
     expect(environmentDescriptor({ environmentId: "abc", desktopManaged: true }).capabilities, "only a server one person owns takes a move").not.toHaveProperty("move");
-    expect(environmentDescriptor({ environmentId: "abc", desktopManaged: false, ownHome: true }).capabilities).toEqual({ api: SERVER_API_LEVEL, minMobile: MIN_MOBILE_APP_LEVEL, remoteSessions: true, move: 1, moveOut: 1, selfUpdate: "operator", jobs: true });
+    expect(environmentDescriptor({ environmentId: "abc", desktopManaged: false, ownHome: true }).capabilities).toEqual({ api: SERVER_API_LEVEL, minMobile: MIN_MOBILE_APP_LEVEL, remoteSessions: true, move: 1, selfUpdate: "operator", jobs: true });
     expect(environmentDescriptor({ environmentId: "abc", desktopManaged: false, ownHome: false }).capabilities).not.toHaveProperty("move");
   });
 

@@ -9,7 +9,6 @@ import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BrowserHostError, SETUP_COMMAND } from "../browser/chrome/host-setup.ts";
-import type { Audience } from "../audience.ts";
 import type { Download } from "../browser/cdp/downloads.ts";
 import type { BrowserService } from "../browser/service.ts";
 import type { Viewer, ViewerOptions, ViewerOutput } from "../browser/viewers/core.ts";
@@ -57,8 +56,6 @@ interface Fixture {
   /** The panel size each v1 view opened at. */
   sizes: Array<{ width: number; height: number } | null | undefined>;
   /** Whose browser each view was opened on, and each check that the view still shows it. */
-  opened: Audience[];
-  checked: Audience[];
   /** The last v1 view's check that it still shows the browser it opened on. */
   isCurrent: () => boolean;
   dataDir: string;
@@ -72,14 +69,13 @@ afterEach(async () => {
   for (const folder of folders.splice(0)) await removeTempDir(folder);
 });
 
-async function serve({ attach, current = () => true, download, audience = () => "team", close }: {
+async function serve({ attach, current = () => true, download, close }: {
   attach?: (options: ViewerOptions, push: (output: ViewerOutput) => void) => Promise<Viewer>;
   current?: () => boolean;
   download?: (id: string) => Download | undefined;
-  audience?: (threadId: string | null) => Audience | null;
   close?: BrowserViewerRouteDeps["close"];
 } = {}): Promise<Fixture> {
-  const fixture = { origin: "", attachments: [], inputs: [], answers: [], pickerChecks: 0, resumes: [], people: [], sizes: [], opened: [], checked: [], dataDir: mkdtempSync(join(tmpdir(), "dusk-browser-viewers-")) } as unknown as Fixture;
+  const fixture = { origin: "", attachments: [], inputs: [], answers: [], pickerChecks: 0, resumes: [], people: [], sizes: [], dataDir: mkdtempSync(join(tmpdir(), "dusk-browser-viewers-")) } as unknown as Fixture;
   folders.push(fixture.dataDir);
   const viewer = { id: "viewer", input: async (message: unknown) => { fixture.inputs.push(message); }, close: async () => {} } as unknown as Viewer;
   const service = {
@@ -119,13 +115,9 @@ async function serve({ attach, current = () => true, download, audience = () => 
       },
       download: (_browser, id) => download?.(id),
     },
-    audience: (_auth, threadId) => audience(threadId),
-    browser: async (botId, opened) => {
-      fixture.opened.push(opened);
-      return botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "dusk-cdp", args: ["bot:pepper"], env: {} } } : { status: 404, error: "no such bot" };
-    },
+    browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "dusk-cdp", args: ["bot:pepper"], env: {} } } : { status: 404, error: "no such bot" }),
     authorize: async () => null,
-    current: (_botId, _session, _auth, checked) => { fixture.checked.push(checked); return current(); },
+    current,
     ...(close ? { close } : {}),
   };
   const route = createBrowserViewerRoutes(deps);
@@ -339,19 +331,17 @@ describe("the v1 live view", () => {
 });
 
 describe("closing the browser from the Computer tab", () => {
-  it("closes the browser of the conversation the person looks at, on a POST only", async () => {
-    const closed: Array<[string, Audience]> = [];
+  it("closes the bot's browser, on a POST only", async () => {
+    const closed: string[] = [];
     const fixture = await serve({
-      audience: (threadId) => (threadId === "hidden" ? null : threadId === "t1" ? "thread-t1" as Audience : "team"),
-      close: async (botId, audience) => { closed.push([botId, audience]); return botId === "pepper" ? { closed: true } : { status: 404, error: "no such bot" }; },
+      close: async (botId) => { closed.push(botId); return botId === "pepper" ? { closed: true } : { status: 404, error: "no such bot" }; },
     });
     const post = (path: string) => fetch(`http://${fixture.origin}${path}`, { method: "POST" });
-    const answer = await post("/api/bots/pepper/browser/close?threadId=t1");
+    const answer = await post("/api/bots/pepper/browser/close");
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual({ closed: true });
-    expect(closed).toEqual([["pepper", "thread-t1"]]);
+    expect(closed).toEqual(["pepper"]);
     expect((await fetch(`http://${fixture.origin}/api/bots/pepper/browser/close`)).status).toBe(405);
-    expect((await post("/api/bots/pepper/browser/close?threadId=hidden")).status).toBe(404);
     expect((await post("/api/bots/basil/browser/close")).status).toBe(404);
     expect(closed).toHaveLength(2);
   });
@@ -441,32 +431,5 @@ describe("the page's file picker and downloads", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await response.text()).toBe("report contents");
     expect((await fetch(`http://${fixture.origin}/api/bots/pepper/browser/download/other`)).status).toBe(404);
-  });
-});
-
-describe("whose browser a view shows on a Team Cloud", () => {
-  it("opens the browser of the conversation shown, the person's own with none named, and nothing for a conversation hidden from them", async () => {
-    const hidden = new Set(["cleo-chat"]);
-    const fixture = await serve({ audience: (threadId) => (threadId === null ? "member:p_ada" : hidden.has(threadId) ? null : threadId === "main-chat" ? "team" : "member:p_ada") });
-    const get = (query: string) => fetch(`http://${fixture.origin}/api/bots/pepper/browser/live${query}`).then((res) => res.status);
-    expect(await get("?threadId=ada-chat")).toBe(204);
-    expect(await get("?threadId=main-chat")).toBe(204);
-    expect(await get("")).toBe(204);
-    expect(await get("?threadId=cleo-chat"), "a member never reaches another member's browser").toBe(404);
-    expect(fixture.opened).toEqual(["member:p_ada", "team", "member:p_ada"]);
-  });
-
-  it("ends a view once its conversation is hidden from the person, and checks the browser for that same audience", async () => {
-    let sees = true;
-    const fixture = await serve({ audience: (threadId) => (threadId === "ada-chat" && sees ? "member:p_ada" : threadId === null ? "team" : null) });
-    const act = () => fetch(`http://${fixture.origin}/api/bots/pepper/browser/action?threadId=ada-chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ viewerId: "v-1", type: "key" }) }).then((res) => res.status);
-    expect(await act()).toBe(200);
-    expect(fixture.checked).toEqual(["member:p_ada"]);
-    expect((await fetch(`http://${fixture.origin}/api/bots/pepper/browser/live?threadId=ada-chat`)).status).toBe(204);
-    expect(fixture.isCurrent()).toBe(true);
-    sees = false;
-    expect(fixture.isCurrent(), "an open view stops showing a conversation the person no longer sees").toBe(false);
-    expect(await act()).toBe(404);
-    expect(fixture.opened).toEqual(["member:p_ada", "member:p_ada"]);
   });
 });

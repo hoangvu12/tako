@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { ownerOnlyConversation } from "./cloud-owner-turns.ts";
 import { stampOwner } from "./cloud-owner-lines.ts";
 import {
   DREAM_CONVERSATION_BYTES, DREAM_MARKER, DREAM_TOTAL_BYTES, MAX_IDEAS,
@@ -81,7 +80,7 @@ describe("the chats a dream reads", () => {
     for (const thread of Object.values(threads)) thread.path = stampOwner(thread.path, owner);
     const ownerPerson = (person: string | undefined) => person === owner.person;
     const after = dreamConversations(source(threads), "bot", 100,
-      (id) => ownerOnlyConversation(threads[id]!.path, ownerPerson, () => undefined),
+      () => true,
       (sender) => ownerPerson(sender?.id));
     expect(after).toEqual(expected);
   });
@@ -99,9 +98,7 @@ describe("the chats a dream reads", () => {
       { id: "continuation", at: 160, role: "bot", kind: "text", text: "More of the external report.", requestMessageId: "external" },
     ];
     const ownerPerson = (person: string | undefined) => person === owner.id;
-    const allowed = () => ownerOnlyConversation(path, ownerPerson, () => undefined);
-    expect(allowed()).toBe(true);
-    expect(dreamConversations(source({ a: { askedAt: 140, path } }), "bot", 0, allowed,
+    expect(dreamConversations(source({ a: { askedAt: 140, path } }), "bot", 0, () => true,
       (sender) => ownerPerson(sender?.id))).toEqual([{
       threadId: "a", lines: [
         { by: "person", text: "Shorter please" },

@@ -1,5 +1,5 @@
 export type MoveKind = "routine" | "call" | "webhook" | "app-event" | "imported-skill" | "library-skill" | "tracked-tasks";
-export type SendKind = "bot" | "skill" | "login" | "1password" | "setting" | MoveKind;
+export type SendKind = "bot" | "skill" | MoveKind;
 
 export interface SendItem {
   key: string;
@@ -38,18 +38,13 @@ export declare const MOVE_BOT_PARTS: Readonly<Record<string, readonly string[]>>
 export declare const AUTOMATION_KINDS: readonly MoveKind[];
 export declare const MOVE_KINDS: readonly MoveKind[];
 export declare const PICTURE_PART: "picture";
-export declare const SETTINGS: readonly ["profile", "language"];
 export declare const KINDS: readonly SendKind[];
 export declare const EMPTY: "-";
 export declare const itemKey: Readonly<{
   bot(id: string): string;
   skill(botId: string, name: string): string;
-  login(site: string, username: string, exactHost?: string): string;
-  onePassword(): string;
-  setting(name: string): string;
   moved(kind: MoveKind, id: string): string;
 }>;
 export declare function parseSendSummary(value: unknown): SendSummary | null;
 export declare function planSend(input: { local: SendSummary | null; cloud: SendSummary | null; sent?: SentRecord; off?: Record<string, OffReason>; force?: string[] }): SendPlan;
 export declare function pendingRows(plan: Pick<SendPlan, "rows">): PlanRow[];
-export declare function differenceSignature(plan: SendPlan): string;

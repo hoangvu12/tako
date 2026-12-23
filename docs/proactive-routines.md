@@ -12,8 +12,8 @@ already has a briefing routine gets no second one, and a watch made earlier on a
 four upgrades every routine can use, plus the helper models for the inbox.
 The bot that is proactive is the one `proactiveOwner` names
 (`apps/server/host/proactive-owner.ts`): the place's Dusk, shown in the sidebar or
-not, and the main Chief only where there is no Dusk. A Team Cloud member's
-Dusk is never the one. There is no second bot and no separate watcher: the
+not, and the main Chief only where there is no Dusk.
+There is no second bot and no separate watcher: the
 routine engine (`apps/server/routines.ts`) runs it like any other routine, on the
 desktop, headless and on a Cloud.
 
@@ -188,7 +188,7 @@ schedule and posts what it prints as the bot's reply. No AI turn runs.
   card from before the brief was a message, works only for the owner or an
   admin, checks thread ownership before reading a widget, and starts no turn.
   Recent dismissals go into the next triage as records.
-- A hosted team workspace or Team Cloud gets no watch and no brief. Presence is
+- A hosted team workspace gets no watch and no brief. Presence is
   recorded for the owner only.
 - An install that can't reach connected apps gets no watch, and so no brief,
   until it can. It checks once a minute, since a Cloud's access arrives after

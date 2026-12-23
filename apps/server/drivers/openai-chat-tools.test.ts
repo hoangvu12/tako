@@ -1840,14 +1840,14 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 14)), device: catalog(syntheticToolNames("phone", 23)) }) });
+      await f.start({ integrations: integrations(51, { composio: catalog(syntheticToolNames("router", 14)) }) });
       expect(await f.completed()).toMatchObject({ ok: true });
     } finally { console.warn = warn; }
     const names = f.requests[0].tools!.map((tool) => tool.function.name);
     expect(names).toHaveLength(128);
     expect(names.at(-1)).toBe("ask_user");
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.notice",
-      message: "Left out some of data and device this time to fit the model's limit." }));
+      message: "Left out some of data this time to fit the model's limit." }));
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
   });
 

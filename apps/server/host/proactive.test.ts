@@ -35,7 +35,7 @@ function setup(options: { driver?: string; configured?: () => boolean; cloud?: b
     composio: { configured: options.configured ?? (() => true), connectedServices: async () => ({ gmail: { connected: true }, googlecalendar: { connected: true } }), relayMcp: relay },
     registry: { get: () => ({ driverKind: options.driver ?? "claudeAgent", adapter: {} as never }) },
     mainThread: (botId) => store.bot(botId)?.threadId, threadBusy: options.busy ?? (() => false), notify: () => {}, engineName: () => "Claude", needsYou: () => [],
-    hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {}, owned: () => {},
+    hostTimeZone: () => "UTC", decide: () => {}, stale: () => false, release: () => {},
     ...(options.cloud !== undefined ? { cloud: options.cloud } : {}),
   });
   const proactive = make();

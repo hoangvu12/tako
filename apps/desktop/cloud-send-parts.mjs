@@ -26,30 +26,22 @@ export const MOVE_BOT_PARTS = Object.freeze({
 });
 /** Each server stores a picture under its own name, so the picture is compared by its bytes. */
 export const PICTURE_PART = "picture";
-export const SETTINGS = Object.freeze(["profile", "language"]);
 /** What only a move carries, each by its own id: automations go last, after the chats, and arrive switched off. */
 export const AUTOMATION_KINDS = Object.freeze(["routine", "call", "webhook", "app-event"]);
 export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "imported-skill", "library-skill", "tracked-tasks"]);
-export const KINDS = Object.freeze(["bot", "skill", "login", "1password", "setting", ...MOVE_KINDS]);
+export const KINDS = Object.freeze(["bot", "skill", ...MOVE_KINDS]);
 /** A part a server has no value for. */
 export const EMPTY = "-";
-/** Logins and 1Password are compared by when they changed, never by their secrets: two sides that both have one were
- * set up on their own, and from then on a change here goes. */
-const CONTENT_COMPARED = new Set(["bot", "skill", "setting", ...MOVE_KINDS]);
 
 export const itemKey = Object.freeze({
   bot: (id) => `bot:${id}`,
   skill: (botId, name) => `skill:${botId}:${name}`,
-  /** A login kept to one exact host is its own account there, so the host is part of its key. */
-  login: (site, username, exactHost) => `login:${site}|${String(username).toLowerCase()}${exactHost ? `|${exactHost}` : ""}`,
-  onePassword: () => "1password",
-  setting: (name) => `setting:${name}`,
   /** A move's kinds: `routine`, `call`, `webhook`, `app-event` by id, `imported-skill` and `library-skill` by name, `tracked-tasks` by bot. */
   moved: (kind, id) => `${kind}:${id}`,
 });
 
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const KEY = /^(?:bot:[\w-]{1,128}|skill:[\w-]{1,128}:[a-z0-9-]{1,64}|login:[^|\s]{1,253}\|[^\n]{0,512}|1password|setting:[a-z]{1,40}|(?:routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}|(?:imported|library)-skill:[a-z0-9-]{1,64})$/u;
+const KEY = /^(?:bot:[\w-]{1,128}|skill:[\w-]{1,128}:[a-z0-9-]{1,64}|(?:routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}|(?:imported|library)-skill:[a-z0-9-]{1,64})$/u;
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;
 
@@ -100,7 +92,7 @@ export function planSend({ local, cloud, sent = {}, off = {}, force = [] }) {
     for (const [part, mine] of Object.entries(item.parts)) {
       const cloudHash = theirs.parts[part] ?? EMPTY;
       const pair = Array.isArray(last?.[part]) ? last[part] : null;
-      if (mine === cloudHash || (!pair && !CONTENT_COMPARED.has(item.kind) && cloudHash !== EMPTY)) {
+      if (mine === cloudHash) {
         if (!pair || pair[0] !== mine || pair[1] !== cloudHash) (baseline[item.key] ??= {})[part] = [mine, cloudHash];
       } else if (pair && mine === pair[0]) continue;
       else if ((pair && cloudHash === pair[1]) || (cloudHash === EMPTY && mine !== EMPTY) || forced.has(item.key)) parts.push(part);

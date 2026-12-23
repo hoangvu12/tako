@@ -26,7 +26,6 @@ export type BotUpdatePatch = Partial<
     | "voice"
     | "voiceNotes"
     | "xResearch"
-    | "macControl"
     | "suggestions"
     | "pinned"
     | "hidden"

@@ -24,7 +24,7 @@ function world(parked?: Partial<HandoffView>) {
     resumableCards: () => [],
     parkedDirect: () => node,
     settleHelp: () => [],
-    handBackBrowser: (_bot, threadId) => { handedBack.push(threadId); },
+    handBackBrowser: (bot) => { handedBack.push(bot.id); },
     releaseComputer: () => {},
     computerKey: () => "computer",
   };
@@ -41,7 +41,7 @@ describe("a sign-in the person answers in the chat", () => {
     expect(w.answered).toEqual([{ messageId: "m1", text: signInChatPrompt("notion.so", "Bin angemeldet") }]);
     expect(w.released).toEqual([]);
     expect(w.rows()[0]!.signIn).toMatchObject({ answeredInChat: true });
-    expect(w.handedBack).toEqual(["work"]);
+    expect(w.handedBack).toEqual(["dachs"]);
   });
 
   it("ends a person's own parked conversation, which goes on with the turn their line starts", () => {

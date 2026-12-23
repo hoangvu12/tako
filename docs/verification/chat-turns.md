@@ -252,7 +252,7 @@ runs up to 16 and its memory gate decides; a machine without the gate runs one p
 chat always starts, and takes a slot. On a Starter Cloud a person's or routine's work runs one thread per bot whatever is
 saved; work a bot's own turn started goes through, so a turn can never wait on a child queued behind itself.
 `apps/server/parallel-threads.e2e.test.ts` holds a turn open in each thread with a gate only
-the test releases, as a desktop, personal Cloud and Team Cloud server, on the Claude CLI, ACP and OpenAI-compatible
+the test releases, as a desktop and a personal Cloud server, on the Claude CLI, ACP and OpenAI-compatible
 engines. What stays one at a time, and what the person sees:
 
 - One thread's own turns stay in order: a later send queues or steers.

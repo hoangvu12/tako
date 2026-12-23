@@ -123,6 +123,36 @@ describe("device link", () => {
     expect(await within(OFFLINE_WITHIN_MS, () => other(desktopD), (device) => device?.online === true)).not.toHaveProperty("unreachablePort");
   }, 90_000);
 
+  describe("when this Device's own Tailscale command fails", () => {
+    const connected = ({ tailnet, devices }: DevicesView) => tailnet && devices.every((device) => device.online);
+    const checked = async (count: () => number, times: number) => {
+      expect(await within(20_000, async () => count(), (failed) => failed >= times)).toBe(times);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    };
+
+    it("keeps the other Devices connected after one failure, and lets in nobody new", async () => {
+      expect(await within(20_000, () => view(desktopD), connected)).toSatisfy(connected);
+      await checked(desktopD.failTailscaleStatus(1), 1);
+      expect(await view(desktopD)).toSatisfy(connected);
+      expect((await linkCall(desktopD.address, serverA.address, "/link/identity")).status).toBe(200);
+      for (const stranger of [STRANGER_ADDRESS, OFF_TAILNET_ADDRESS]) expect((await linkCall(desktopD.address, stranger, "/link/identity")).status).toBe(403);
+    }, 60_000);
+
+    it("counts Tailscale as gone after the second failure in a row, and lets nobody in", async () => {
+      await checked(desktopD.failTailscaleStatus(2), 2);
+      expect(await view(desktopD)).toMatchObject({ tailnet: false, devices: [{ self: true }, { online: false }] });
+      expect((await linkCall(desktopD.address, serverA.address, "/link/identity")).status).toBe(403);
+      expect(await within(20_000, () => view(desktopD), connected)).toSatisfy(connected);
+    }, 60_000);
+
+    it("counts Tailscale as gone at once when it answers that it is signed out", async () => {
+      desktopD.signedOutOfTailscale(true);
+      expect(await within(OFFLINE_WITHIN_MS, () => view(desktopD), ({ tailnet }) => !tailnet)).toMatchObject({ tailnet: false, devices: [{ self: true }, { online: false }] });
+      desktopD.signedOutOfTailscale(false);
+      expect(await within(20_000, () => view(desktopD), connected)).toSatisfy(connected);
+    }, 60_000);
+  });
+
   it("keeps upstream pairing for a caller outside the tailnet", async () => {
     const proxied = { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" };
     const opened = await (await fetch(`${desktopD.url}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Phone", scopes: ["client"] }) })).json() as { code: string };

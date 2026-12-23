@@ -10,7 +10,7 @@ const digest = (access) => createHash("sha256").update(`omb-connector:${access}`
 const settingsOf = (server) => createHash("sha256").update(`settings:${server.enabled !== false}`).digest("hex");
 
 /** One place as apps/server/connector-sync.ts answers it, in memory: its servers, sign-ins and times, every call recorded. */
-function place(kind, label, { servers = {}, removed = {}, signedOut = {}, refreshEvery = false, names = [], frozen = false, moved = false } = {}) {
+function place(kind, label, { servers = {}, removed = {}, signedOut = {}, refreshEvery = false, names = [] } = {}) {
   const calls = [];
   const state = { servers: structuredClone(servers), removed: { ...removed }, signedOut: { ...signedOut } };
   let minted = 0;
@@ -20,7 +20,7 @@ function place(kind, label, { servers = {}, removed = {}, signedOut = {}, refres
     return { role: s.role, digest: digest(s.access), ...(s.expiresAt ? { expiresAt: s.expiresAt } : {}), signedInAt: s.signedInAt, ...(s.role === "holder" && s.madeHere ? { madeHere: true } : {}) };
   };
   const client = {
-    list: async () => parseListing({ place: { id: label, label }, servers: Object.entries(state.servers).map(([name, server]) => ({ name, url: server.url, enabled: server.enabled !== false, addedAt: server.addedAt, editedAt: server.editedAt ?? 0, settings: settingsOf(server), signIn: signIn(server) })), names: [...Object.keys(state.servers), ...names], removed: state.removed, signedOut: state.signedOut, ...(frozen ? { frozen: true } : {}) }),
+    list: async () => parseListing({ place: { id: label, label }, servers: Object.entries(state.servers).map(([name, server]) => ({ name, url: server.url, enabled: server.enabled !== false, addedAt: server.addedAt, editedAt: server.editedAt ?? 0, settings: settingsOf(server), signIn: signIn(server) })), names: [...Object.keys(state.servers), ...names], removed: state.removed, signedOut: state.signedOut }),
     definition: async (name) => { calls.push(["definition", name]); return { server: { type: "http", url: state.servers[name].url, headers: { Authorization: "Bearer k" }, enabled: state.servers[name].enabled !== false }, addedAt: state.servers[name].addedAt, editedAt: state.servers[name].editedAt ?? 0 }; },
     put: async (name, server, addedAt, editedAt = 0) => { calls.push(["put", name]); state.servers[name] = { signIn: { role: "none" }, ...state.servers[name], url: server.url, addedAt, enabled: server.enabled !== false, editedAt: Math.max(editedAt, state.servers[name]?.editedAt ?? 0) }; return {}; },
     remove: async (name, at) => { calls.push(["remove", name]); state.removed[state.servers[name].url] = at; delete state.servers[name]; return {}; },
@@ -42,9 +42,6 @@ function place(kind, label, { servers = {}, removed = {}, signedOut = {}, refres
     },
     release: async (name) => { calls.push(["release", name]); const s = state.servers[name].signIn; state.servers[name].signIn = { role: "lent", access: s.access, signedInAt: s.signedInAt }; return { released: true }; },
   };
-  if (moved) for (const write of ["put", "remove", "signOut", "borrow", "adopt"]) {
-    client[write] = async (name) => { calls.push([write, name]); throw Object.assign(new Error("moved"), { status: 409, code: "moved" }); };
-  }
   return { key: `${kind}:${label}`, kind, label, client, calls, state };
 }
 const holder = (access, signedInAt, expiresAt = NOW + 60 * 60_000) => ({ role: "holder", access, refresh: `r-${access}`, signedInAt, expiresAt });
@@ -194,27 +191,6 @@ test("an app switched off in one place is switched off in the others, and an old
   assert.deepEqual(later.edited.map((entry) => entry.place).sort(), ["This computer", "vps"]);
   assert.equal(mac.state.servers.notion.enabled, true);
   assert.equal(server.state.servers.notion.enabled, true);
-});
-
-test("a place whose bots moved elsewhere is written to no more, and its sign-in still goes to Home VPS", async () => {
-  const mac = place("local", "This computer", { frozen: true, servers: { notion: { url: URL_A, addedAt: 10, signIn: holder("a1", 20) }, gone: { url: URL_B, addedAt: 10 } } });
-  const cloud = place("server", "Home VPS", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 } }, removed: { [URL_B]: 50 } });
-  const lines = [];
-  for (let pass = 0; pass < 3; pass++) assert.deepEqual((await syncConnectors([mac, cloud], { now: () => NOW, log: (line) => lines.push(line) })).failed, []);
-  assert.deepEqual(lines, []);
-  const writes = mac.calls.filter(([op]) => ["put", "remove", "signOut", "borrow", "adopt"].includes(op));
-  assert.deepEqual(writes, [], "nothing written to the frozen copy");
-  assert.equal(cloud.state.servers.notion.signIn.role, "holder", "its sign-in still went to the place that is always on");
-});
-
-test("a server too old to list itself frozen says so once a pass, and is written to no more that pass", async () => {
-  const mac = place("local", "This computer", { moved: true });
-  const cloud = place("server", "Home VPS", { servers: { hindsight: { url: "https://memory.example/mcp", addedAt: 30 }, "composio-connect": { url: URL_B, addedAt: 40 } } });
-  const lines = [];
-  const done = await syncConnectors([mac, cloud], { now: () => NOW, log: (line) => lines.push(line) });
-  assert.deepEqual(lines, ["connector sync: This computer takes no changes while its bots live elsewhere"]);
-  assert.equal(mac.calls.filter(([op]) => op === "put").length, 1);
-  assert.equal(done.failed.length, 1);
 });
 
 test("a name taken here by a server that does not follow the person is not asked for", async () => {

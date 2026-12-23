@@ -11,7 +11,6 @@ import {
   noteDesktopWindowRefusal,
   fromBrowser,
   adminOnlyBotSetting,
-  botProfileSettings,
   clientBotPatchViolation,
   ipcPeer,
   isAllowedOrigin,
@@ -212,17 +211,6 @@ describe("scopes", () => {
     ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("admin");
   });
 
-  it("lets a Team Cloud member reach only their own connections; who connects what stays an admin's", () => {
-    for (const [method, path] of [
-      ["GET", "/api/team/my-connections"],
-      ["POST", "/api/team/my-connections/mcp/mail/sign-in"], ["PUT", "/api/team/my-connections/mcp/mail/key"], ["DELETE", "/api/team/my-connections/mcp/mail"],
-    ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("client");
-    for (const [method, path] of [
-      ["PUT", "/api/team/connection-scopes"], ["GET", "/api/team/my-connections/mcp/mail/key"], ["POST", "/api/team/my-connections/apps/gmail/connect"],
-      ["POST", "/api/connectors/gmail/authorize"], ["POST", "/api/mcp/servers/mail/sign-in"],
-    ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("admin");
-  });
-
   it("limits a client's bot edits to display fields, naming the field it refused", () => {
     expect(clientBotPatchViolation({ unread: true })).toBeNull();
     expect(clientBotPatchViolation({ pinned: true, color: "green" })).toBeNull();
@@ -234,19 +222,13 @@ describe("scopes", () => {
     expect(clientBotPatchViolation({ xResearch: true })).toBe("xResearch");
     expect(clientBotPatchViolation({ recordBrowserSteps: true })).toBe("recordBrowserSteps");
     expect(clientBotPatchViolation([])).toBe("body");
-    // A Team Cloud member changes no team bot's look, which everyone sees; their own Dusk's they do.
-    expect(clientBotPatchViolation({ color: "blue" }, false, true)).toBe("color");
-    expect(clientBotPatchViolation({ avatarUrl: null }, false, true)).toBe("avatarUrl");
-    expect(clientBotPatchViolation({ mascotBody: "cursor" }, false, true)).toBe("mascotBody");
     expect(clientBotPatchViolation({ look: "crown" })).toBeNull();
-    expect(clientBotPatchViolation({ look: "crown" }, false, true)).toBe("look");
-    expect(clientBotPatchViolation({ unread: false, pinned: true }, false, true)).toBeNull();
-    expect(clientBotPatchViolation({ color: "blue", name: "Mine" }, true, true)).toBeNull();
+    expect(clientBotPatchViolation({ color: "blue", name: "Mine" }, true)).toBeNull();
   });
 
   it("refuses a session without the admin scope a bot's move into or out of a department", () => {
-    expect(clientBotPatchViolation({ section: "Work" }, false, true)).toBe("section");
-    expect(clientBotPatchViolation({ section: "" }, false, true)).toBe("section");
+    expect(clientBotPatchViolation({ section: "Work" })).toBe("section");
+    expect(clientBotPatchViolation({ section: "" })).toBe("section");
     for (const method of ["POST", "PUT"]) expect(requiredScope(method, "/api/sidebar-sections"), method).toBe("admin");
   });
 
@@ -256,7 +238,6 @@ describe("scopes", () => {
     for (const field of ["approvalMode", "autoApprove", "alwaysAllow", "chiefOfStaff", "managedSections", "computer", "cwd", "peers", "approvePeerComms",
       "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "visibility", "reportsTo", "preset", "defaultBot", "installedPackage"]) {
       expect(adminOnlyBotSetting({ ...profile, [field]: true }), field).toBe(field);
-      expect(botProfileSettings({ ...profile, [field]: true }), field).toEqual(profile);
     }
   });
 });

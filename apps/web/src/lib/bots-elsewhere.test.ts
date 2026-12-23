@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { beforeEach, vi } from "vite-plus/test";
 import { choosePlacesHere, dismissKey, elsewhereCovered, macEmptyFrom, parseBotCounts, elsewhereScreen, emptyHere, parseElsewhereView } from "./bots-elsewhere";
 
-const VPS = { id: "srv", name: "my-vps", why: "moved" as const };
-const OFFICE = { id: "office", name: "Office", why: "server" as const };
+const VPS = { id: "srv", name: "my-vps" };
+const OFFICE = { id: "office", name: "Office" };
 
 const memoryStorage = () => { const kept = new Map<string, string>(); return { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, String(value)); }, removeItem: (key: string) => { kept.delete(key); }, clear: () => kept.clear() }; };
 
@@ -47,7 +47,7 @@ describe("bots elsewhere", () => {
   });
 
   it("takes only well-formed places from main", () => {
-    expect(parseElsewhereView({ places: [VPS, { id: 1 }, { id: "x", name: " ", why: "server" }, { id: "y", name: "Y", why: "moon" }] }))
+    expect(parseElsewhereView({ places: [VPS, { id: 1 }, { id: "x", name: " " }] }))
       .toEqual({ places: [VPS], chosen: false });
     expect(parseElsewhereView(null)).toEqual({ places: [], chosen: false });
     expect(parseElsewhereView({ places: [], chosen: true }).chosen).toBe(true);
@@ -67,7 +67,7 @@ describe("bots elsewhere", () => {
 });
 
 describe("the places chooser on an empty computer", () => {
-  const SERVER = { id: "c1", name: "Office", why: "server" as const };
+  const SERVER = { id: "c1", name: "Office" };
   const view = { places: [SERVER] };
   it("waits for main's bot counts, and shows nothing to pick when no place holds bots", () => {
     expect(elsewhereScreen({ view, empty: true, dismissed: [], counts: null }), "still asking").toBeNull();

@@ -38,10 +38,6 @@ beforeAll(async () => {
   scout = (await api(laptop, "POST", "bots", { name: "Scout" })).bot;
   await home.stop();
   const sessions = new SessionRegistry({ file: join(home.dataDir, "sessions.json") });
-  const invited = sessions.openPairing({ scopes: ["client"], member: { email: "mate@example.test", role: "member" } });
-  const joined = sessions.exchange({ code: invited.code, label: "A member's laptop", source: "127.0.0.1" });
-  if (!joined.ok) throw new Error(joined.error);
-  tokens.member = joined.token;
   tokens.guest = sessions.issue({ label: "A guest's browser", scopes: ["client"] }).token;
   tokens.phone = sessions.issue({ label: "The owner's phone", scopes: ["admin", "client"] }).token;
   sessions.close();
@@ -55,7 +51,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("another device's bot", () => {
-  it.each(["member", "guest"])("is out of reach for a %s signed in here, named or asked for by device", async (who) => {
+  it("is out of reach for a guest signed in here, named or asked for by device", async () => {
     const { routine } = await api(laptop, "POST", "routines", once(scout, "Scout's own"));
     for (const place of [(path: string) => path, (path: string) => on(laptop, path)]) {
       const attempts: Array<[string, string, unknown?]> = [
@@ -69,8 +65,8 @@ describe("another device's bot", () => {
         ["POST", "teams/export", { botIds: [scout.id] }],
         ["DELETE", `storage/bot-files/${scout.id}/${scout.threadId}`],
       ];
-      for (const [method, path, body] of attempts) expect((await api(home, method, place(path), body, tokens[who])).status, `${method} ${place(path)}`).toBeGreaterThan(401);
-      for (const path of ["bots?messages=0", "routines", "search?q=Scout", "storage/bot-files", "usage"]) expect(JSON.stringify(await api(home, "GET", place(path), undefined, tokens[who])), place(path)).not.toContain(scout.id);
+      for (const [method, path, body] of attempts) expect((await api(home, method, place(path), body, tokens.guest)).status, `${method} ${place(path)}`).toBeGreaterThan(401);
+      for (const path of ["bots?messages=0", "routines", "search?q=Scout", "storage/bot-files", "usage"]) expect(JSON.stringify(await api(home, "GET", place(path), undefined, tokens.guest)), place(path)).not.toContain(scout.id);
     }
     const { bots } = await api(laptop, "GET", on(laptop, "bots?messages=0"));
     expect(bots.find((bot: Bot) => bot.id === scout.id).name).toBe("Scout");

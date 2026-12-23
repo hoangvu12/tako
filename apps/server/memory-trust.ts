@@ -41,9 +41,6 @@ const OUTSIDE_TOOL = /browser|web|fetch|read_pages?|research|search|crawl|scrape
 const OWN_TOOL = /^(?:session_search|memory_update|recall_memory|list_bots|list_threads|ToolSearch|tool_search)$/;
 /** dusk bot's own tools server in each engine's spelling: its tools are judged by their bare names, not as any MCP server. */
 const OWN_SERVER = /^(?:mcp__agents__|agents__|agents_)/;
-/** The person's own Mac acting for them (the device server's mac_ tools): a download there returns only where it saved,
- * and a screen read of a browser or an unnamed window marks the turn itself (apps/server/mac-control/host.ts). */
-const OWN_MAC = /^(?:mcp__device__|device__|device_|device\.)mac_/;
 
 /** A shell tool, or a chip titled with its command line (Codex, ACP): judged by what the command reaches, not its name. */
 const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|exec_command|local_shell|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal|container_exec|COMPOSIO_REMOTE_BASH_TOOL)$/i;
@@ -54,7 +51,7 @@ type PathMessage = { role: string; kind?: string; sender?: { id?: string; name?:
 
 function readsOutside(tool: NonNullable<PathMessage["tool"]>): boolean {
   const name = (tool.name ?? "").replace(OWN_SERVER, "");
-  if (!name || OWN_TOOL.test(name) || OWN_MAC.test(name)) return false;
+  if (!name || OWN_TOOL.test(name)) return false;
   if (OUTSIDE_TOOL.test(name)) return true;
   return (SHELL_TOOL.test(name) || nameIsCommand(name)) && NETWORK_COMMAND.test(`${name} ${typeof tool.input === "string" ? tool.input : JSON.stringify(tool.input ?? "")}`);
 }

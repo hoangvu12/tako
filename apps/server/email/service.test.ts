@@ -117,13 +117,4 @@ describe("connecting a mailbox", () => {
     expect(email.scrub(encodeURIComponent("p&ss w<rd"))).not.toContain("w%3Crd");
     expect(email.scrub("nothing here")).toBe("nothing here");
   });
-
-  it("takes mailboxes moved from a computer, keeping one already here", async () => {
-    const { email } = service(() => ({ messages: 1 }));
-    await email.connect({ address: "here@shop.example", password: "fake-here-password" });
-    const moved = (address: string) => ({ address, username: address, password: PASSWORD, imap: { host: "imap.shop.example", port: 993, secure: true }, connectedAt: 1 });
-    expect(email.adopt([moved("here@shop.example"), moved("new@shop.example"), { address: "broken" }])).toEqual({ adopted: 1, kept: 1 });
-    expect(email.store.get("here@shop.example")?.password).toBe("fake-here-password");
-    expect(email.store.get("new@shop.example")?.password).toBe(PASSWORD);
-  });
 });

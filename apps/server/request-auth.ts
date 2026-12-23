@@ -329,11 +329,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/seal-key$/ },
   { methods: ["POST"], path: /^\/api\/auth\/stream-ticket$/ },
   { methods: ["POST"], path: /^\/api\/auth\/logout$/ },
-  // A Team Cloud member's own phone: the code carries their address and role, never more (routes/team-phone.ts).
-  { methods: ["POST"], path: /^\/api\/team\/phone-pairing$/ },
-  // The phones those codes opened: a member lists and removes their own only (routes/team-phone.ts visiblePhones).
-  { methods: ["GET"], path: /^\/api\/team\/phones$/ },
-  { methods: ["DELETE"], path: /^\/api\/team\/phones\/[\w-]+$/ },
   // A paired phone's own record and push registration (mobile/link.ts checks the device is this session's).
   { methods: ["GET"], path: /^\/api\/mobile\/device$/ },
   { methods: ["PUT", "DELETE"], path: /^\/api\/mobile\/push$/ },
@@ -433,13 +428,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/config$/ },
   // a person's own "About you" on a Team Cloud
   { methods: ["GET", "PUT"], path: /^\/api\/me$/ },
-  // a Team Cloud's member moving a bot of their own in: it answers with a sign-in for that one bot
-  { methods: ["POST"], path: /^\/api\/team-move-in$/ },
-  // a Team Cloud member's own connections: only the session's own person, never a value back
-  { methods: ["GET"], path: /^\/api\/team\/my-connections$/ },
-  { methods: ["POST"], path: /^\/api\/team\/my-connections\/mcp\/[a-z][a-z0-9_-]{0,31}\/sign-in$/ },
-  { methods: ["PUT"], path: /^\/api\/team\/my-connections\/mcp\/[a-z][a-z0-9_-]{0,31}\/key$/ },
-  { methods: ["DELETE"], path: /^\/api\/team\/my-connections\/mcp\/[a-z][a-z0-9_-]{0,31}$/ },
   // the person opened the app: their own brief on a Team Cloud, nothing recorded for anyone else
   { methods: ["POST"], path: /^\/api\/presence\/active$/ },
   // what a bot asks of this person: their own questions and approvals only
@@ -476,17 +464,11 @@ const CLIENT_BOT_PATCH_FIELDS = new Set([
   "unread", "pinned", "pinnedMessageId", "color", "mascotExpression", "mascotBody", "look", "takoBody", "mascotFaceColor",
   "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY", "sidebarHidden", "welcomed",
 ]);
-/** How a bot looks to everyone who sees it. */
-const SHARED_LOOK_FIELDS = new Set([
-  "color", "mascotExpression", "mascotBody", "look", "takoBody", "mascotFaceColor", "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY",
-]);
-/** `ownDusk`: the session's own Dusk on a Team Cloud, which its member may also rename. `teamMember`: a Team Cloud
- * member's session, which changes no other bot's look. */
-export function clientBotPatchViolation(body: unknown, ownDusk = false, teamMember = false): string | null {
+export function clientBotPatchViolation(body: unknown, ownDusk = false): string | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return "body";
   for (const key of Object.keys(body)) {
     if (ownDusk && key === "name") continue;
-    if (!CLIENT_BOT_PATCH_FIELDS.has(key) || (teamMember && !ownDusk && SHARED_LOOK_FIELDS.has(key))) return key;
+    if (!CLIENT_BOT_PATCH_FIELDS.has(key)) return key;
   }
   return null;
 }
@@ -505,10 +487,6 @@ export function adminOnlyBotSetting(fields: Record<string, unknown>): string | n
   return Object.keys(fields).find((key) => !BOT_PROFILE_SETTINGS.has(key)) ?? null;
 }
 
-export function botProfileSettings(fields: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(fields).filter(([key]) => BOT_PROFILE_SETTINGS.has(key)));
-}
-
 /** What a Team Cloud member who can edit a bot may change: its profile and model (as a bot they bring in), and which of
  * the team's connected apps and MCP servers it uses. Never what it may do on its computer, where it runs, its department
  * or whom it answers to or directs: those stay an admin's. */
@@ -518,8 +496,8 @@ const EDITOR_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set([
 /** A member who can only view a bot marks it read, nothing else. */
 const VIEWER_BOT_PATCH_FIELDS: ReadonlySet<string> = new Set(["unread"]);
 
-export function memberBotPatchViolation(body: unknown, level: "view" | "chat" | "edit", ownDusk = false, teamMember = false): string | null {
-  if (level === "chat") return clientBotPatchViolation(body, ownDusk, teamMember);
+export function memberBotPatchViolation(body: unknown, level: "view" | "chat" | "edit", ownDusk = false): string | null {
+  if (level === "chat") return clientBotPatchViolation(body, ownDusk);
   if (!body || typeof body !== "object" || Array.isArray(body)) return "body";
   const allowed = level === "edit" ? EDITOR_BOT_PATCH_FIELDS : VIEWER_BOT_PATCH_FIELDS;
   return Object.keys(body).find((key) => !allowed.has(key)) ?? null;

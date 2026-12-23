@@ -112,9 +112,7 @@ The library is in the data folder's `messages.db` (`apps/server/memory-library.t
 | `library_digests` | the overnight Day / Week / Month updates |
 
 **Scopes.** A bot's own notes are in `bot:<layer>`, where the layer is the bot's
-id (on a Team Cloud, a member's conversations write their own layer). The
-shared profile is `user:<owner>`: the server's owner, or on a Team Cloud the
-member the turn acts for. A turn reads its bot scope and its shared scope,
+id. The shared profile is `user:<owner>`: the server's owner. A turn reads its bot scope and its shared scope,
 never another bot's.
 
 **Types and paths.**
@@ -215,8 +213,7 @@ bot saved it, and is marked as saved facts, not instructions.
 When something is left out the section says how many older lines there are and
 that `recall_memory` finds them. A fact saved or forgotten shows in the next
 turn's section. About me's typed text in **Settings → General** loads
-separately as **About the user**. On a Team Cloud a member's turn also gets
-the bot's team notes, read-only.
+separately as **About the user**.
 
 ## Contacts in the Vault
 
@@ -267,7 +264,7 @@ folder.
   stops asking by hand. They go into the brief for a day. The dream writes
   nothing to memory.
 
-Neither runs on a Team Cloud. Both need an engine with a background text
+Both need an engine with a background text
 call, or a helper model (below); without one they are skipped.
 
 ### The helper model
@@ -413,9 +410,7 @@ transcripts or pasting a summary into every prompt:
 - **Other bots' chats, read only.** A bot may also read the person's other
   bots' chats when that helps with what they asked, unless the person turns
   *Can read other bots' chats* off in its Permissions (on by default for every
-  bot; on dusk cloud too, where it never reads a chat a guest drove; never on
-  a Team Cloud, whose bots hold other people's chats, so the row is hidden
-  there). `session_search` then also takes `bot` (a teammate's id or name) and
+  bot; on dusk cloud too, where it never reads a chat a guest drove). `session_search` then also takes `bot` (a teammate's id or name) and
   searches that bot's one-on-one chats and threads; with `thread_id` and
   `message_id` it reads one of those messages. Only the person's own message
   in their chat with the bot may read: a routine, an outside event or

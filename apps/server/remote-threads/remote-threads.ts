@@ -356,7 +356,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return { states, lastActivityAt };
   });
 
-  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, ask?: (request: AskFirstRequest) => Promise<AskFirstOutcome>): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; startRefusal(): string | null }): Promise<{ status: number; body: Record<string, unknown> }> {
     const wanted = typeof body.device === "string" ? body.device : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -365,11 +365,13 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const device = onlineDevice(link, wanted);
     if (device instanceof DeviceLinkError) return { status: device.status, body: { error: device.message } };
     if (device.self) return { status: 200, body: { here: true, device: device.name } };
+    const refused = scope?.startRefusal();
+    if (refused) return { status: 403, body: { error: refused } };
     if (body.mode === "wait") return { status: 400, body: { error: 'mode "wait" does not reach another device. Send it again without mode; its result resumes you here.' } };
     if (body.isolation === "worktree") return { status: 400, body: { error: 'isolation "worktree" works only for teammates on this computer. Use isolation "shared".' } };
     const worker = body.teammate === undefined ? from : store.bots.find((bot) => bot.id === body.teammate && canReach(from, bot));
     if (!worker) return { status: 403, body: { error: "That teammate is not available to you." } };
-    const asked = await ask?.({ tool: DEVICE_THREAD_CARD, subject: device.name, change: `${worker === from ? "" : `@${worker.name}: `}#${title}\n\n${message}` });
+    const asked = await scope?.ask({ tool: DEVICE_THREAD_CARD, subject: device.name, change: `${worker === from ? "" : `@${worker.name}: `}#${title}\n\n${message}` });
     if (asked === "deny") return { status: 403, body: { error: `The person did not allow starting #${title} on ${device.name}, so it did not start.` } };
     const parent = { botId: from.id, botName: from.name, threadId: fromThreadId };
     const sentOrigin: WorkOrigin = origin.kind === "user" ? { kind: "user", request: origin.request } : origin;
@@ -465,9 +467,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       }
       if (method === "GET") return json(res, 200, { threads: await list(scope.from) });
       if (method !== "POST") return PASS;
-      const refused = scope.startRefusal();
-      if (refused) return json(res, 403, { error: refused });
-      const started = await start(scope.from, scope.fromThreadId, scope.origin(), await readBody(req, 200_000), scope.ask);
+      const started = await start(scope.from, scope.fromThreadId, scope.origin(), await readBody(req, 200_000), scope);
       return json(res, started.status, started.body);
     };
 

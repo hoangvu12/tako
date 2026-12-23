@@ -65,7 +65,7 @@ describe("a human check or bot block, before anyone is asked", () => {
     const run = harness();
     const first = await run.requestSignIn(bot, "t1", "pastebin.com", "", true);
     expect(first).toMatchObject({ outcome: "other-routes", homeTried: false });
-    expect((first as { hint: string }).hint).toMatch(/Pastebin has an API[\s\S]*GitHub gist[\s\S]*official API[\s\S]*connected app[\s\S]*mac_exec/);
+    expect((first as { hint: string }).hint).toMatch(/Pastebin has an API[\s\S]*GitHub gist[\s\S]*official API[\s\S]*connected app/);
     expect(cards(run.messages)).toEqual([]);
     // the second call only looks once more: the wait already ran for this site in this task
     const made = await run.requestSignIn(bot, "t1", "pastebin.com", "", true, "the person asked for pastebin itself and has no API key");

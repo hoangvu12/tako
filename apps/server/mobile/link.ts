@@ -463,15 +463,14 @@ export function createMobileLink(deps: MobileLinkDeps) {
     return true;
   }
 
-  /** A session signed in with a link (the old `tako pair` invite, a dusk cloud's sign-in) is not a phone yet, so it
-   * could never get a push. It may make itself one: only its own native bearer session, never a browser's cookie, a
-   * person's email sign-in, a team member's or a move-in's, whose notifications are not the workspace's to fan out. */
+  /** Only a session's own native bearer sign-in may make itself a phone: never a browser's cookie, or a person's email
+   * sign-in, whose notifications are not the workspace's to fan out. */
   function adoptSelf(auth: RequestAuth, body: Record<string, unknown>): { status: number; body: unknown } {
     const own = deviceOf(auth);
     if (own) return { status: 200, body: { device: publicDevice(own) } };
     if (auth.kind !== "session" || auth.via !== "bearer") return { status: 403, body: { error: "Only the phone app's own sign-in can become a paired phone.", code: "not_adoptable" } };
     const session = auth.session;
-    if (!deps.adoptSessions && (session.email || session.owner || session.membershipAuthority || session.cookieOnly || session.moveIn)) {
+    if (!deps.adoptSessions && (session.email || session.owner || session.cookieOnly)) {
       return { status: 403, body: { error: "This sign-in cannot become a paired phone. Pair the phone from the computer instead.", code: "not_adoptable" } };
     }
     prune();

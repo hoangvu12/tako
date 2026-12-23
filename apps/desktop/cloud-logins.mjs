@@ -1,7 +1,4 @@
-// The private ask for one login's secrets, or one connection's (cloud-connections.mjs), which the one-time move
-// (cloud-send.mjs) carries to the person's own Cloud.
-//
-// The secret leaves this computer's server only over Electron's private utility-process port (apps/server/login-handoff.ts)
+// Security: a login's, connector's or setting's secret leaves this computer's server only over Electron's private utility-process port (apps/server/login-handoff.ts)
 // and is answered only to the process it was asked of; nothing here keeps or logs it.
 import { randomUUID } from "node:crypto";
 
@@ -39,7 +36,7 @@ export function createLoginHandoffClient({ timeoutMs = 10_000, randomId = random
       const waiting = typeof message.requestId === "string" ? pending.get(message.requestId) : undefined;
       if (!waiting || waiting.proc !== proc) return true;
       settle(message.requestId, ({ resolve, reject }) => {
-        if (message.ok === true && [message.onePassword, message.login, message.connection, message.share, message.release, message.secrets, message.connector, message.settings, message.vault].some(record)) resolve(message);
+        if (message.ok === true && [message.onePassword, message.login, message.connector, message.settings, message.vault].some(record)) resolve(message);
         else reject(new Error(sentence(message.error) ?? "Takodachi on this computer could not read that login."));
       });
       return true;

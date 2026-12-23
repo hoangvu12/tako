@@ -15,13 +15,13 @@ describe("built-in send routes", () => {
     const declined = (tool: string, args: unknown): SendRow => ({ role: "bot", kind: "options", card: { send: { key: outboundSendKey(tool, args)!, declined: true } } });
     const cases: Array<[string, string, unknown, unknown]> = [
       ["/api/internal/email/mcp", "mcp__email__EMAIL_SEND_MESSAGE", { to: "a@b.c", text: "late rent" }, { method: "tools/call", params: { name: "EMAIL_SEND_MESSAGE", arguments: { to: "a@b.c", text: "late rent" } } }],
-      ["/api/internal/people/message", "mcp__agents__message_person", { to: "Ana", message: "late" }, { to: "Ana", message: "late" }],
+      ["/api/internal/people/message", "mcp__agents__message_person", { message: "late" }, { message: "late" }],
     ];
     for (const [path, tool, input, body] of cases) {
       const rows = [declined(tool, input)];
       expect(declinedInternalSend(path, body, () => rows), path).toEqual({ status: 409, error: DECLINED_BEFORE });
       expect(declinedInternalSend(path, body, () => [...rows, { role: "user", kind: "text", text: "go ahead and send it" }]), path).toBeNull();
     }
-    expect(declinedInternalSend("/api/internal/people/message", { to: "Ana", message: "something else" }, () => [declined("message_person", { to: "Ana", message: "late" })])).toBeNull();
+    expect(declinedInternalSend("/api/internal/people/message", { message: "something else" }, () => [declined("message_person", { message: "late" })])).toBeNull();
   });
 });

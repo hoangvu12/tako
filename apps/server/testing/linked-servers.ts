@@ -1,6 +1,7 @@
 // Real fake-engine servers that find and trust each other over the device link, with only the Tailscale CLI faked.
 // Linux and Windows route all of 127.0.0.0/8 to loopback, so each server takes its own 127.0.0.x as its tailnet address.
-import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +39,9 @@ export interface LinkedServer extends RestartableServer {
   relink(): void;
   inTailnet(present: boolean): void;
   signInToTailscale(user: number): void;
+  signedOutOfTailscale(signedOut: boolean): void;
+  /** Its next `times` status commands fail; the result tells how many have. */
+  failTailscaleStatus(times: number): () => number;
   takeAddressOf(wire: LinkWire): void;
 }
 
@@ -119,6 +123,13 @@ export async function launchLinkedServers(hosts: string[], options: { readyMs?: 
           },
           inTailnet: (present: boolean) => { nodes[index]!.missing = !present; writeTailnet(); },
           signInToTailscale: (user: number) => { nodes[index]!.user = user; writeTailnet(); },
+          signedOutOfTailscale: (signedOut: boolean) => { nodes[index]!.signedOut = signedOut; writeTailnet(); },
+          failTailscaleStatus: (times: number) => {
+            const log = join(root, `failed-${randomUUID()}`);
+            nodes[index]!.statusFails = { times, log };
+            writeTailnet();
+            return () => (existsSync(log) ? readFileSync(log, "utf8").length : 0);
+          },
           takeAddressOf: (wire: LinkWire) => {
             wire.leadTo(addresses[index]!);
             Object.assign(nodes[index]!, { peersReachItAt: wire.address, missing: false });

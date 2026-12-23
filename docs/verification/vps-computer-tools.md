@@ -27,7 +27,7 @@ model), and a person taking control stops it and clears the password from the pa
 With no saved login for the site the bot calls `request_credential` with `credential_id: "login"` and `site`. The card
 (a custom secret card with `delivery: "login"`) takes a username, a password and an optional 2FA key; the password and
 key leave the app sealed for this server and card, as one JSON value. Save to Vault is on by default and keeps the login
-for this bot in the encrypted login store; off (and always for a Team Cloud member), the login is held in memory for that
+for this bot in the encrypted login store; off, the login is held in memory for that
 bot only, until a fill succeeds with it or an hour passes. The bot is then told to call `fill_login`, never the value.
 `request_sign_in` stays for what no login fills: a CAPTCHA, a passkey, a phone approval, an OAuth consent.
 

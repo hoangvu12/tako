@@ -1,6 +1,6 @@
 # Dusk, everyone's helper
 
-Dusk is the bot every place and every Team Cloud member gets once: a new
+Dusk is the bot every place gets once: a new
 install's first bot and its Chief of Staff, or, for an install that already has
 bots, a helper beside them. It can be deleted or archived like any other bot
 once it is not the Chief of Staff and another bot remains, and is not made
@@ -21,8 +21,7 @@ pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2
   install's renamed Dusk is adopted, not duplicated; the intro shows once,
   not after it was answered or dismissed; delete and archive are refused
   while it is the Chief or the only bot and allowed after; a
-  move to My Cloud and coming home leave exactly one; each Team Cloud member
-  gets their own; a Team User's Dusk holds no Chief tools.
+  move to My Cloud and coming home leave exactly one.
 - `apps/server/default-bot.e2e.test.ts`: on a real fixture server, `DELETE
   /api/bots/:id` answers 409 while it is the Chief, the switch hides and
   shows it, a Dusk that is not the Chief creates a bot with `create_bot`, and

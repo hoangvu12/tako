@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Audience } from "../audience.ts";
 import type { AppConfig } from "../config.ts";
 import { browserEngineAttachCdpUrl, browserProfilePartitionId, browserProfilePartitionTarget, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
 import { BrowserRuntime, TransportError, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
@@ -30,7 +29,6 @@ import {
   setBrowserViewport,
 } from "../browser-engine.ts";
 import { BrowserSweep, browserIdleMs, type BrowserCleanupWireRequest } from "../browser-lifecycle-cleanup.ts";
-import { AudienceBrowsers, audienceBrowserSuffix } from "../browser/audience.ts";
 import type { BrowserSitesTarget } from "../browser-sites.ts";
 import { namedUploadPaths } from "../browser-upload.ts";
 import type { BrowserSitesRef } from "../routes/browser-sites.ts";
@@ -72,7 +70,6 @@ export interface BrowserHostDeps {
   engineMemory?: { useBrowsers(browsers: EngineBrowsers): void };
   /** Whose browser a conversation's turns use on a Team Cloud: the member's or the team's. Every
    * browser is the bot's own without it. */
-  audienceOf?(threadId: string): Audience;
   /** The box every Chrome of the bots' browsers runs in (a Team Cloud's), or none. */
   browserBox?(seccompFd: number, ro: readonly string[]): LauncherBox | null;
   /** Chromium on this turn's assigned VPS computer. Null permits a host browser; false omits structured browsing on a
@@ -178,15 +175,11 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   });
   const browserLive = new LiveRouter(agentBrowserLive, chromeEngine);
   const usedBrowserSessions = new Map<string, Spec>();
-  const audiences = new AudienceBrowsers(join(DATA_DIR, "browser", "audiences.json"));
-  const browserAudience = (threadId: string | undefined): Audience => (threadId && deps.audienceOf ? deps.audienceOf(threadId) : "team");
   const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
   const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
-  /** A live bot's, profile's or temporary browser of this data dir, for any audience. */
-  const belongs = (session: string) => isTemporaryBrowserSession(session) || audiences.variants().some((suffix) =>
-    store.bots.some((bot) => browserSessionId(bot.id + suffix, "") === session)
-    || (cfg.browserProfiles ?? []).some((profile) => !usesMyChrome(profile.id) && browserSessionId("", browserProfilePartitionId(profile) + suffix) === session));
+  const belongs = (session: string) => isTemporaryBrowserSession(session) || store.bots.some((bot) => browserSessionId(bot.id, "") === session)
+    || (cfg.browserProfiles ?? []).some((profile) => !usesMyChrome(profile.id) && browserSessionId("", browserProfilePartitionId(profile)) === session);
   const agentBrowserSweep = new BrowserSweep({
     engine: () => { const engine = browserEngineStatus(); return engine.kind === "ready" ? engine.binaryPath : null; },
     owns: belongs,
@@ -211,43 +204,27 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   }
   // The viewer and the agent must address the SAME temporary browser.
   const temporaryBrowserSessions = new Map<string, string>();
-  /** The suffix an audience gives a browser's name, remembered so a deletion erases every audience's browser. */
-  function noted(audience: Audience): string {
-    const suffix = audienceBrowserSuffix(audience);
-    audiences.note(suffix);
-    return suffix;
-  }
-  function sessionFor(botId: string, profile: string | undefined, suffix: string): string {
+  function currentBrowserSession(botId: string, profile: string | undefined): string {
     if (profile === "guest") {
-      const key = botId + suffix;
-      let session = temporaryBrowserSessions.get(key);
+      let session = temporaryBrowserSessions.get(botId);
       if (!session) {
-        session = browserSessionId(key, "guest");
-        temporaryBrowserSessions.set(key, session);
+        session = browserSessionId(botId, "guest");
+        temporaryBrowserSessions.set(botId, session);
       }
       return session;
     }
     const target = profile ? browserProfilePartitionTarget(cfg, profile) : null;
-    return browserSessionId(botId + suffix, target ? target.partitionId + suffix : "");
+    return browserSessionId(botId, target ? target.partitionId : "");
   }
-  function currentBrowserSession(botId: string, profile: string | undefined, audience: Audience = "team"): string {
-    return sessionFor(botId, profile, noted(audience));
-  }
-  /** Every audience's browser of a bot as it is named now; a temporary one only once it started. */
   function browserSessionsOf(botId: string, profile: string | undefined): string[] {
-    return audiences.variants().flatMap((suffix) => {
-      if (profile !== "guest") return [sessionFor(botId, profile, suffix)];
-      const session = temporaryBrowserSessions.get(botId + suffix);
-      return session ? [session] : [];
-    });
+    if (profile !== "guest") return [currentBrowserSession(botId, profile)];
+    const session = temporaryBrowserSessions.get(botId);
+    return session ? [session] : [];
   }
   async function forgetTemporaryBrowser(botId: string): Promise<void> {
-    await Promise.all(audiences.variants().map((suffix) => forgetTemporaryKey(botId + suffix)));
-  }
-  async function forgetTemporaryKey(key: string): Promise<void> {
-    const session = temporaryBrowserSessions.get(key);
+    const session = temporaryBrowserSessions.get(botId);
     if (!session) return;
-    temporaryBrowserSessions.delete(key);
+    temporaryBrowserSessions.delete(botId);
     const spec = usedBrowserSessions.get(session);
     usedBrowserSessions.delete(session);
     if (chromeTarget(session, spec)) {
@@ -290,27 +267,26 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function onChrome(profile: string | undefined): boolean {
     return browserEngineKind(cfg) === "chrome" && !usesMyChrome(browserProfileIdOf(profile));
   }
-  function chromeSpec(botId: string, profile: string | undefined, audience: Audience): { session: string; spec: ReturnType<ChromeEngine["spec"]> } {
-    const suffix = noted(audience);
-    const session = sessionFor(botId, profile, suffix);
+  function chromeSpec(botId: string, profile: string | undefined): { session: string; spec: ReturnType<ChromeEngine["spec"]> } {
+    const session = currentBrowserSession(botId, profile);
     const target = profile && profile !== "guest" ? browserProfilePartitionTarget(cfg, profile) : null;
-    return { session, spec: chromeEngine.spec(session, profileKey(botId + suffix, session, { guest: profile === "guest", partitionId: target ? target.partitionId + suffix : null })) };
+    return { session, spec: chromeEngine.spec(session, profileKey(botId, session, { guest: profile === "guest", partitionId: target ? target.partitionId : null })) };
   }
   /** The kept browser profile x_search may read X through for this bot (apps/server/x-providers/session.ts), on either engine:
    * dusk bot's own Chrome, or agent-browser's Chrome reached over its DevTools socket. Never a temporary browser, the
    * person's own Chrome or a bot's own box. */
   const xAgentBrowsers = new Map<string, BrowserSitesTarget>();
-  async function xSessionTarget(botId: string, threadId?: string): Promise<XSessionTarget | null> {
+  async function xSessionTarget(botId: string): Promise<XSessionTarget | null> {
     const bot = store.bot(botId);
     if (!bot || bot.browser === false || bot.computer === "off" || !builtInBrowserEnabled(cfg) || bot.browserProfile === "guest") return null;
     if ((await boxChromeOf(botId)) !== null) return null;
     if (onChrome(bot.browserProfile)) {
       if (chromeEngine.summary().kind !== "engine") return null;
-      const { session, spec } = chromeSpec(botId, bot.browserProfile, browserAudience(threadId));
+      const { session, spec } = chromeSpec(botId, bot.browserProfile);
       return chromeTarget(session, spec);
     }
     if (usesMyChrome(browserProfileIdOf(bot.browserProfile))) return null;
-    const sites = await signedInSitesTarget({ bot: botId }, browserAudience(threadId));
+    const sites = await signedInSitesTarget({ bot: botId });
     if (!("session" in sites) || !sites.env.AGENT_BROWSER_PROFILE) return null;
     const key = `agent-browser:${sites.session}`;
     xAgentBrowsers.set(key, sites);
@@ -341,16 +317,16 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       },
     };
   }
-  async function browserIntegration(botId: string, profile: string | undefined, turn?: BrowserTurn, audience = browserAudience(turn?.threadId)) {
+  async function browserIntegration(botId: string, profile: string | undefined, turn?: BrowserTurn) {
     const profileTarget = profile && profile !== "guest" ? browserProfilePartitionTarget(cfg, profile) : null;
     const partitionId = profile === "guest" ? "guest" : (profileTarget?.partitionId ?? "");
     const browserProfileId = profileTarget?.profileId ?? profile;
-    const session = currentBrowserSession(botId, profile, audience);
+    const session = currentBrowserSession(botId, profile);
     const assignedProfile = store.bot(botId)?.browserProfile;
     const isCurrent = () => {
       const current = store.bot(botId);
       return !!current && current.browser !== false && current.computer !== "off" && builtInBrowserEnabled(cfg)
-        && current.browserProfile === assignedProfile && currentBrowserSession(current.id, profile, audience) === session
+        && current.browserProfile === assignedProfile && currentBrowserSession(current.id, profile) === session
         && (!turn || activeInternalGenerationByThread.get(turn.threadId) === turn.generation);
     };
     const assertCurrent = () => {
@@ -363,7 +339,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     // tools that could only answer "Chrome not found" are not offered at all
     if (!inBox && !hostBrowserUsable(profile)) return null;
     if (!inBox && onChrome(profile)) {
-      const { session, spec } = chromeSpec(botId, profile, audience);
+      const { session, spec } = chromeSpec(botId, profile);
       usedBrowserSessions.set(session, spec);
       return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
     }
@@ -382,14 +358,14 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     return { profile: partitionId, session, spec, integration: turnIntegration(botId, session, turn) };
   }
   /** A bot's browser as it runs or would run now, without preparing it; null while its engine is not installed. */
-  async function currentBrowserSpec(botId: string, profile: string | undefined, audience: Audience = "team"): Promise<{ session: string; spec: Spec } | null> {
+  async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec } | null> {
     const inBox = await boxChromeOf(botId);
     if (inBox === false) return null;
     if (!inBox && !hostBrowserUsable(profile)) return null;
-    if (!inBox && onChrome(profile)) return chromeSpec(botId, profile, audience);
+    if (!inBox && onChrome(profile)) return chromeSpec(botId, profile);
     const engine = browserEngineStatus();
     if (engine.kind !== "ready") return null;
-    const session = currentBrowserSession(botId, profile, audience);
+    const session = currentBrowserSession(botId, profile);
     const used = usedBrowserSessions.get(session);
     const profileId = browserProfileIdOf(profile);
     const cdpUrl = inBox ?? undefined;
@@ -439,8 +415,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function threadBrowser(threadId: string): { session: string | undefined; spec: Spec | undefined } | null {
     const bot = store.botByThread(threadId);
     if (!bot || bot.browser === false || bot.computer === "off" || !builtInBrowserEnabled(cfg) || usesMyChrome(bot.browserProfile)) return null;
-    const audience = browserAudience(threadId);
-    const session = bot.browserProfile === "guest" ? temporaryBrowserSessions.get(bot.id + audienceBrowserSuffix(audience)) : currentBrowserSession(bot.id, bot.browserProfile, audience);
+    const session = bot.browserProfile === "guest" ? temporaryBrowserSessions.get(bot.id) : currentBrowserSession(bot.id, bot.browserProfile);
     return { session, spec: session === undefined ? undefined : usedBrowserSessions.get(session) };
   }
   /** Tried until no turn holds the browser and no call runs in it, or for 30 s: the stopped turn may still be settling. */
@@ -484,15 +459,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const managed = browserEngineStatus({ managedOnly: true });
     return managed.kind === "ready" ? managed : null;
   }
-  /** A deleted bot's or profile's browser on both engines, for every audience: stopped and its saved sign-ins erased;
-   * true once that is done. */
   async function eraseDeletedBrowser(request: BrowserCleanupWireRequest): Promise<boolean> {
-    const results = await Promise.all(audiences.variants().map((suffix) => eraseOneBrowser({
-      ...request, ...(request.botId ? { botId: request.botId + suffix } : {}), ...(request.partitionId ? { partitionId: request.partitionId + suffix } : {}),
-    })));
-    return results.every(Boolean);
-  }
-  async function eraseOneBrowser(request: BrowserCleanupWireRequest): Promise<boolean> {
     const session = request.type === "duskbot:browser-bot-deleted" && request.botId ? browserSessionId(request.botId, "")
       : request.partitionId ? browserSessionId("", request.partitionId) : null;
     const engine = cleanupEngine();
@@ -509,26 +476,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const results = await Promise.all([eraseChromeBrowser(request), ...session ? [erased(session)] : []]);
     return results.every(Boolean);
   }
-  /** A person who left a Team Cloud: their own browser of every bot and every shared profile, stopped and its saved
-   * sign-ins and profile folder erased. True once that is done. */
-  async function eraseAudienceBrowsers(audience: Audience): Promise<boolean> {
-    const suffix = audienceBrowserSuffix(audience);
-    if (!suffix || !audiences.variants().includes(suffix)) return true;
-    const requests: BrowserCleanupWireRequest[] = [
-      ...store.bots.map((bot) => ({ type: "duskbot:browser-bot-deleted" as const, requestId: "team-member-left", botId: bot.id + suffix })),
-      ...(cfg.browserProfiles ?? []).filter((profile) => !usesMyChrome(profile.id)).map((profile) => ({
-        type: "duskbot:browser-profile-deleted" as const, requestId: "team-member-left", partitionId: browserProfilePartitionId(profile) + suffix })),
-    ];
-    return (await Promise.all(requests.map((request) => eraseOneBrowser(request)))).every(Boolean);
-  }
   /** Chrome receives private copies; a boxed agent-browser reads them from its own profile's folder. */
   function uploadPaths(files: ReadonlyArray<{ file: string; name: string | null }>, session: string, spec: Spec): Promise<string[]> {
     const chrome = chromeTarget(session, spec);
     const folder = boxed && !chrome ? join(browserProfileDirectory(session), "dusk-uploads") : join(DATA_DIR, "browser-uploads");
     return namedUploadPaths(files, folder, Date.now(), { everyFile: boxed || Boolean(chrome) });
   }
-  /** The saved sign-ins of a bot's or a shared profile's browser, for one audience. */
-  async function signedInSitesTarget(which: BrowserSitesRef, audience: Audience = "team"): Promise<BrowserSitesTarget | { status: number; error: string }> {
+  async function signedInSitesTarget(which: BrowserSitesRef): Promise<BrowserSitesTarget | { status: number; error: string }> {
     const engine = browserEngineStatus();
     if (engine.kind !== "ready") return { status: 409, error: engine.reason };
     let session: string;
@@ -536,13 +490,13 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     if ("profile" in which) {
       const target = browserProfilePartitionTarget(cfg, which.profile);
       if (!target) return { status: 404, error: "This browser profile was removed." };
-      session = browserSessionId("", target.partitionId + noted(audience));
+      session = browserSessionId("", target.partitionId);
       profile = target.profileId;
     } else {
       const bot = store.bot(which.bot);
       if (!bot) return { status: 404, error: "no such bot" };
       if (bot.browserProfile === "guest") return { status: 409, error: "A temporary browser saves no sign-ins." };
-      session = currentBrowserSession(bot.id, bot.browserProfile, audience);
+      session = currentBrowserSession(bot.id, bot.browserProfile);
       profile = bot.browserProfile;
     }
     const refusal = signedInSitesRefusal(profile);
@@ -560,7 +514,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     browserRuntime, browserLive, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, myChromeAvailable, usesMyChrome, browserSessionSpec, browserIntegration,
     browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, browserEngineSwitched,
-    eraseDeletedBrowser, engineSummary, engineBrowsers, browserAudience, browserSessionsOf, signedInSitesTarget, uploadPaths,
-    eraseAudienceBrowsers, flushBrowsers,
+    eraseDeletedBrowser, engineSummary, engineBrowsers, browserSessionsOf, signedInSitesTarget, uploadPaths,
+    flushBrowsers,
   };
 }

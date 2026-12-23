@@ -11,28 +11,23 @@ function circle(entry, kind, activeId) {
   return { id: entry.id, name, color, kind, paint: { swatch }, ...(entry.id === activeId ? { active: true } : {}) };
 }
 
-export function railPlaces({ saved, home = null, offers = () => false }) {
+export function railPlaces({ saved }) {
   const servers = saved.environments.filter(entry => entry.kind !== "local" && entry.origin)
-    .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true, ...(offers(entry) ? { makeHome: true } : {}) }));
-  const all = home ? servers : [circle(environments.savedPlace(saved, environments.LOCAL_ID), "computer", saved.activeId), ...servers];
+    .map(entry => ({ ...circle(entry, "server", saved.activeId), forget: true }));
+  const all = [circle(environments.savedPlace(saved, environments.LOCAL_ID), "computer", saved.activeId), ...servers];
   return all.length < RAIL_MIN_PLACES ? [] : all;
 }
 
 const plain = value => (typeof value === "string" ? value : "");
 const CHOICES = Object.freeze(["link", "address"]);
 
-export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, places, open, add, targets, makeHome, forget }) {
+export function installCloudRail({ ipcMain, guard, trusted, places, open, add, targets, forget }) {
   let sent = "";
-  const allowed = (channel, handler) => guard((event, ...args) => {
+  const handle = (channel, handler) => ipcMain.handle(channel, guard((event, ...args) => {
     if (!trusted(event)) throw new Error(`${channel} is only available in this app's window`);
     return handler(event, ...args);
-  });
-  const handle = (channel, handler) => ipcMain.handle(channel, allowed(channel, handler));
-  const listed = (channel, handler) => ipcMain.handle(channel, guard((event, ...args) => {
-    if (!lists(event)) throw new Error(`${channel} is only available in this app's window`);
-    return handler(event, ...args);
   }));
-  ipcMain.handle("workspaces:places", guard((event) => (lists(event) ? { places: places(), add: add.choices() }
+  ipcMain.handle("workspaces:places", guard((event) => (trusted(event) ? { places: places(), add: add.choices() }
     : { places: [], add: { link: false, address: false } })));
   const openPlace = id => {
     if (plain(id) === environments.LOCAL_ID) return open(environments.LOCAL_ID);
@@ -41,7 +36,7 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     return open(place.id);
   };
   ipcMain.handle("workspaces:open", guard((event, id) => {
-    if (plain(id) !== environments.LOCAL_ID && !lists(event)) throw new Error("workspaces:open is only available in this app's window");
+    if (plain(id) !== environments.LOCAL_ID && !trusted(event)) throw new Error("workspaces:open is only available in this app's window");
     return openPlace(id);
   }));
   const removePlace = async id => {
@@ -49,13 +44,7 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, pla
     if (!place) throw new Error("That place isn't here any more.");
     return { outcome: (await forget(place.id)) === false ? "failed" : "removed" };
   };
-  listed("workspaces:remove", (_event, id) => removePlace(id));
-  // Make … my home, from a circle's menu: only a server main listed with it, by main's own word for it.
-  listed("workspaces:make-home", (_event, id) => {
-    const place = places().find(entry => entry.id === plain(id) && entry.makeHome);
-    if (!place) throw new Error("That server can't be your bots' home now.");
-    return makeHome(place.id);
-  });
+  handle("workspaces:remove", (_event, id) => removePlace(id));
   // A link pasted on ＋'s sheet goes to main's own Connect dialog, which checks it and names its host before connecting.
   // This computer's own page adds too: its add-a-server sheet (the Server menu's Connect to a server…) has no rail to ask.
   handle("workspaces:add", (_event, choice, link) => {

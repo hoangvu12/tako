@@ -30,9 +30,7 @@ says why (*Couldn't connect, so it stays off*). A click on a server's switch in 
 moment after a passing test turned it on keeps it on (*it passed its test a
 moment ago*): it was aimed at the Off you saw, never at switching it straight
 back off.
-Compatible bots get it on their next task; no app restart is needed. On a
-Team Cloud everyone on the team can use a server an Admin adds; **Only for
-me**, offered for a server with one key, keeps that key as the Admin's own.
+Compatible bots get it on their next task; no app restart is needed.
 
 A server you run as a command keeps running between a bot's tasks. A bot that
 changes the server's code reloads it with `mcp_server` action `restart`, which
