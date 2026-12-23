@@ -7,6 +7,7 @@ import { splitTranscriptAttachments, type ImageAttachment } from "@/lib/composer
 import { appendDraftAttachments, getDraftAttachments, isDraftAttachmentPending } from "@/lib/drafts";
 import { setLocale } from "@/lib/i18n";
 import { removePlacedAttachment } from "@/lib/placed-upload";
+import { forgetMarkedPictures } from "@/lib/unsent-marks";
 import { BotEditorStore, initialState, type Bot, type InstanceInfo } from "@/state/store";
 import { sealKeySigningInput } from "../../../../packages/shared/saved-secrets";
 import { ComposerMarksNotSent } from "./ComposerFailedSends";
@@ -128,6 +129,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  forgetMarkedPictures();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
