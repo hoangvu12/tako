@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
 /** The bot's own settings that open as a centred dialog over the panel instead of a page inside it. */
-export const MODAL_PAGES = ["instructions", "memory", "skills", "folder", "backups"] as const;
+export const MODAL_PAGES = ["instructions", "memory", "folder", "backups"] as const;
 export type ModalPage = (typeof MODAL_PAGES)[number];
 
 export const SHEET_PAGES = ["instructions", "memory", "skills", "identity", "tools", "permissions", "folder", "where", "backups"] as const;

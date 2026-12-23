@@ -5,7 +5,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Routine } from "@/lib/routines";
 import type { Bot, BotSettingsSection, InstanceInfo } from "@/state/store";
-import type { ManagedSkill } from "./bot-settings/SkillsSection";
 import type { BotApps } from "./bot-settings/useBotApps";
 import { LookGrid, lookName } from "./LookGrid";
 
@@ -26,17 +25,6 @@ const fixture = vi.hoisted(() => {
     storeState: {} as Record<string, unknown>,
     otherServer: null as string | null,
     capabilities: undefined as unknown,
-    skills: {
-      skills: [] as ManagedSkill[],
-      loading: false,
-      working: "",
-      error: "",
-      reviewing: null as null | { skill: ManagedSkill; text: string },
-      toggle: (() => Promise.resolve()) as (skill: ManagedSkill) => Promise<void>,
-      setWorking: (() => {}) as (name: string) => void,
-      setError: (() => {}) as (error: string) => void,
-      refresh: (() => Promise.resolve()) as () => Promise<void>,
-    },
     openExternal: (() => Promise.resolve()) as (url: string) => Promise<void>,
     derived: {} as Record<string, unknown>,
     apps: { phase: "ready", apps: [], connectedSlugs: [] } as BotApps,
@@ -86,10 +74,6 @@ vi.mock("./ModelPicker", async (importOriginal) => ({
   ModelPicker: (props: Record<string, unknown>) => createElement("div", { "data-stub-model-picker": true, "data-thread": props.threadId, "data-contained": props.contained }),
   ModelVariantRow: () => createElement("div", { "data-stub-variants": true }),
 }));
-vi.mock("./bot-settings/SkillsSection", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./bot-settings/SkillsSection")>()),
-  useManagedSkills: () => ({ ...fixture.skills, setReviewing: () => {}, enableReviewed: () => Promise.resolve() }),
-}));
 vi.mock("./PlaceChip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./PlaceChip")>()),
   usePlaceViews: () => Object.fromEntries(Object.entries(fixture.places).map(([place, [offered, reachable, short]]) =>
@@ -124,7 +108,7 @@ const { LibraryPage, LibrarySection, libraryEmptyLine } = await import("./bot-pa
 const { ComputerTab } = await import("./bot-panel/ComputerTab");
 const { OwnComputer } = await import("./bot-panel/OwnComputer");
 const { WhereModal } = await import("./bot-panel/modals/WhereModal");
-const { PageBody, AppsPage, RoutinesPage, MemoryPage, SkillsPage, FolderPage, BrowserPage } = await import("./bot-panel/pages");
+const { PageBody, AppsPage, RoutinesPage, MemoryPage, FolderPage, BrowserPage } = await import("./bot-panel/pages");
 const { BrowserLogins } = await import("./bot-panel/browser-logins");
 const { PAGES, sectionTarget } = await import("./bot-panel/page-registry");
 const { isModalPage, pendingPanelModal, takePanelModalRequest } = await import("./bot-panel/modals/panel-modal");
@@ -228,7 +212,6 @@ const header = (rendered: Rendered) => ({
   title: find(rendered, "data-panel-page-title").props.children as string,
 });
 const goBack = (rendered: Rendered) => click(find(rendered, "data-panel-back"));
-const skill = (name: string, enabled: boolean): ManagedSkill => ({ name, description: `${name} helper`, enabled, source: "github:x/y", warnings: [] });
 const routine = (extra: Partial<Routine> = {}): Routine => ({
   id: "r1", name: "Morning brief", prompt: "Brief me", target: "bot", botId: "scout", runOn: "maus", enabled: true,
   schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15,
@@ -254,10 +237,6 @@ beforeEach(() => {
   fixture.openExternal = vi.fn(() => Promise.resolve());
   fixture.storeState = { settingsOpen: true, botSettingsSection: "overview", botSettingsExpandAccordion: false, routinesLoadState: "ready" };
   fixture.otherServer = null;
-  fixture.skills = {
-    skills: [], loading: false, working: "", error: "", reviewing: null, toggle: vi.fn(() => Promise.resolve()),
-    setWorking: vi.fn(), setError: vi.fn(), refresh: vi.fn(() => Promise.resolve()),
-  };
   patch.mockReset();
   onOpen.mockReset();
   onClose.mockReset();
@@ -381,7 +360,7 @@ describe("the bot panel in Simple mode", () => {
 
   it.each([
     ["overview", "details", undefined], ["identity", "advanced", undefined],
-    ["soul", "details", "instructions"], ["skills", "advanced", "skills"], ["memory", "advanced", "memory"],
+    ["soul", "details", "instructions"], ["skills", "advanced", undefined], ["memory", "advanced", "memory"],
     ["routines", "details", "routines"], ["access", "advanced", undefined], ["model", "details", undefined],
     ["permissions", "advanced", undefined], ["voice", "advanced", undefined], ["visibility", "details", undefined],
     ["history", "details", undefined], ["usage", "details", undefined], ["library", "advanced", undefined],
@@ -612,7 +591,6 @@ describe("the Bot settings page", () => {
     const rendered = settingsPage(makeBot({ memoryEnabled: false }));
     const row = (page: string) => find(rendered, "data-panel-page", page).props;
     expect(row("memory").value).toBe("Off");
-    expect(row("skills").value).toBe("None");
     expect(row("backups").value).toBe("None");
     for (const page of ["instructions", "memory", "skills", "folder", "backups"]) expect(row(page).hint, page).toBeUndefined();
     // instructions already written need no value; an empty one says None
@@ -944,7 +922,7 @@ describe("the Where it works sheet", () => {
 
 describe("the drill-in pages", () => {
   const PAGE = {
-    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, skills: SkillsPage, folder: FolderPage, browser: BrowserPage,
+    settings: SettingsPage, apps: AppsPage, routines: RoutinesPage, memory: MemoryPage, folder: FolderPage, browser: BrowserPage,
   } as const;
   // The walker reads only what a component returns, so each page is called as the function PageBody picks.
   const body = (page: keyof typeof PAGE, bot = makeBot()) => capture(() => PAGE[page]({ bot, derived: derived() }) as ReactNode);
@@ -955,7 +933,6 @@ describe("the drill-in pages", () => {
       expect(picked.props.bot, page).toMatchObject({ id: "scout" });
     }
   });
-  const row = (rendered: { nodes: Node[] }, id: string) => find(rendered, "data-panel-row", id);
 
   it("gives each connected app one switch that writes the same scopes as Access, with no scopes or tool grants", () => {
     fixture.apps = { phase: "ready", connectedSlugs: ["github", "gmail", "slack"], apps: [app("github", "write"), app("gmail", "write"), app("slack", "write")] };
@@ -1012,34 +989,6 @@ describe("the drill-in pages", () => {
     expect(rendered.html).not.toContain("open schedules");
     expect(has(rendered, "data-panel-action", "routine-logs")).toBe(false);
     expect(rendered.html).not.toContain('data-panel-action="new-routine"');
-  });
-
-  it("switches skills, removes one, adds one from a link and browses skills.sh", async () => {
-    const off = skill("summarise", false);
-    fixture.skills.skills = [skill("triage", true), off];
-    const rendered = body("skills");
-    expect(row(rendered, "skill:summarise").props).toMatchObject({ checked: false, label: "Use summarise", hint: "summarise helper", disabled: false });
-    (row(rendered, "skill:summarise").props.onChange as () => void)();
-    expect(fixture.skills.toggle).toHaveBeenCalledWith(off);
-    expect(rendered.html).not.toContain("Write a command");
-
-    const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
-    click(find(rendered, "data-panel-action", "remove-skill:summarise"));
-    await settle();
-    expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout/skills/summarise", { method: "DELETE" });
-    expect(fixture.skills.refresh).toHaveBeenCalled();
-
-    (find(rendered, "data-panel-form", "skill-import").props.onChange as (value: string) => void)("owner/repo");
-    (find(body("skills"), "data-panel-form", "skill-import").props.onSubmit as () => void)();
-    await Promise.resolve();
-    expect(fixture.api).toHaveBeenCalledWith("/api/bots/scout/skills", { method: "POST", body: JSON.stringify({ source: "owner/repo" }) });
-
-    click(find(rendered, "data-panel-link", "browse-skills"));
-    expect(fixture.openExternal).toHaveBeenCalledWith("https://skills.sh");
-    fixture.skills.working = "triage";
-    expect(row(body("skills"), "skill:summarise").props.disabled).toBe(true);
-    fixture.skills.skills = [];
-    expect(body("skills").html).toContain('data-art-state="skills"');
   });
 
   it("keeps the bot's own private folder, or a folder chosen with the native picker, saved through the bot route", async () => {

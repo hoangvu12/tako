@@ -54,7 +54,7 @@ const filesRoute = linkRoute("skill-files", z.object({ revision: appSkillSchema.
 const AGAIN_MS = 5_000;
 
 /** Brings the files of skills another device put in the list, from whichever device has them. */
-export function startSkillFiles(link: Pick<DeviceLink, "devices" | "call" | "handle">): void {
+export function startSkillFiles(link: Pick<DeviceLink, "devices" | "call" | "handle">, arrived: () => void): void {
   link.handle(filesRoute, async ({ revision }) => {
     const text = appSkillsEver().filter((skill) => skill.revision === revision).map(readKeptText).find((one) => one !== null);
     return { text: text ? { skillMd: text.skillMd, files: [...text.files] } : null };
@@ -63,7 +63,9 @@ export function startSkillFiles(link: Pick<DeviceLink, "devices" | "call" | "han
   async function fetchFiles(skill: AppSkill): Promise<void> {
     for (const device of link.devices().filter((one) => !one.self && one.online)) {
       const text = (await link.call(device.id, filesRoute, { revision: skill.revision }).catch(() => null))?.text;
-      if (text && revisionOf(text) === skill.revision) return keepSkillFiles(skill, text);
+      if (!text || revisionOf(text) !== skill.revision) continue;
+      keepSkillFiles(skill, text);
+      return arrived();
     }
   }
   let timer: NodeJS.Timeout | undefined, running = false;

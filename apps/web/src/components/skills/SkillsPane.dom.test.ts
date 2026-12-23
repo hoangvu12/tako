@@ -1,0 +1,216 @@
+// @vitest-environment happy-dom
+import { createElement, useMemo, useReducer } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { withSwitch, type AppSkillList, type AppSkillWire, type ImportableSkill } from "../../../../../packages/shared/app-skills";
+import type { AppState, Bot } from "@/state/store";
+
+const { SkillsSheet } = await import("./SkillsSheet");
+const { publishLiveFrame } = await import("@/lib/live-events");
+const { BotEditorStore, initialState, reducer } = await import("@/state/store");
+
+const bot = (name: string, change: Partial<Bot> = {}) => ({ id: name.toLowerCase(), name, color: "blue", modelSelection: { instanceId: "fake", model: "fake" }, threadId: `${name.toLowerCase()}-main`, tasks: [], messages: [], ...change }) as unknown as Bot;
+const skill = (name: string, change: Partial<AppSkillWire> = {}): AppSkillWire => ({ id: name, name, description: `Does ${name}`, source: "test", addedAt: 1, warnings: [], ...change });
+
+interface Device { skills: AppSkillWire[]; found: ImportableSkill[] }
+let bots: Bot[], here: Device, laptop: Device, shared: boolean;
+let refused: Partial<Record<string, string>>;
+let root: Root, screen: HTMLElement;
+
+/** The server's routes over the lists above: `on` names another device's list. */
+function answer(method: string, path: string, on: string | null, body: any): { status?: number; body: object } {
+  const device = on ? laptop : here;
+  if (refused[`${method} ${path}`]) return { status: 409, body: { error: refused[`${method} ${path}`] } };
+  if (path === "/api/app-skills") return { body: { skills: device.skills, shared } satisfies AppSkillList };
+  if (path === "/api/app-skills/import") {
+    if (method === "GET") return { body: { skills: device.found } };
+    const taken = device.found.filter((one) => body.ids.includes(one.id));
+    device.skills = [...device.skills, ...taken.map(({ name }) => skill(name))];
+    device.found = device.found.filter((one) => !taken.includes(one));
+    return { body: { skills: [], failed: [], filesLeftOut: 0 } };
+  }
+  const [, id, rest] = /^\/api\/app-skills\/([^/]+)(\/update)?$/.exec(path) ?? [];
+  const change = (to: (one: AppSkillWire) => AppSkillWire) => { device.skills = device.skills.map((one) => (one.id === id ? to(one) : one)); return { body: {} }; };
+  if (rest) return change(({ update: _update, ...one }) => ({ ...one, description: "The newer text" }));
+  if (id && method === "GET") return { body: { text: `The whole text of ${id}`, files: [] } };
+  if (id && method === "DELETE") { device.skills = device.skills.filter((one) => one.id !== id); return { body: {} }; }
+  if (id && body.read) return change(({ waiting: _waiting, ...one }) => one);
+  if (id) return change((one) => ({ ...one, everyBot: body.everyBot || undefined }));
+  const [, botId, ref] = /^\/api\/bots\/([^/]+)\/skills\/?(.*)$/.exec(path) ?? [];
+  if (ref) bots = bots.map((one) => (one.id === botId ? { ...one, ...withSwitch(one, [...here.skills, ...laptop.skills].find((two) => two.id === ref)!, body.enabled) } : one));
+  return { body: { skills: [] } };
+}
+
+function App({ botId }: { botId?: string }) {
+  const [state, dispatch] = useReducer(reducer, { ...initialState, hydrated: true, connected: true, bots, config: { features: {} } as AppState["config"] });
+  const value = useMemo(() => ({ state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }), [state]);
+  return createElement(BotEditorStore, { value, children: createElement(SkillsSheet, { botId }) });
+}
+
+beforeEach(() => {
+  bots = [bot("Nova", { skillsOn: ["travel"] }), bot("Quill", { skillsOn: ["travel", "review"] })];
+  here = { skills: [skill("notes", { everyBot: true }), skill("pdf"), skill("review"), skill("travel")], found: [] };
+  laptop = { skills: [], found: [] };
+  shared = true;
+  refused = {};
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), "http://app");
+    const { status = 200, body } = answer(init?.method ?? "GET", url.pathname, url.searchParams.get("onDevice"), init?.body ? JSON.parse(String(init.body)) : {});
+    if (init?.method && init.method !== "GET") setTimeout(() => publishLiveFrame({ kind: "skills" }));
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  });
+  screen = document.createElement("div");
+  document.body.append(screen);
+  root = createRoot(screen);
+});
+afterEach(() => {
+  root.unmount();
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
+
+async function until<Found>(find: () => Found | null | undefined | false): Promise<Found> {
+  for (let tries = 0; tries < 200; tries++) {
+    const found = find();
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  return expect.fail(`never showed; on screen: ${document.body.textContent}`);
+}
+const named = (element: Element) => element.getAttribute("aria-label") ?? element.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ") ?? element.textContent!;
+const control = (name: string | RegExp) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((one) => !one.closest("[inert]") && (typeof name === "string" ? named(one).trim() === name : name.test(named(one))));
+const press = async (name: string | RegExp) => { const found = await until(() => control(name)); flushSync(() => found.click()); };
+const says = (text: string) => until(() => document.body.textContent!.includes(text));
+const rows = () => [...screen.querySelectorAll('[data-panel-row^="skill:"]')].map((row) => row.getAttribute("data-panel-row")!.slice(6));
+const isOn = (name: string) => control(name)!.getAttribute("aria-checked") === "true";
+const usedBy = (name: string) => { const row = screen.querySelector(`[data-panel-row="skill:${name}"]`)!; return row.querySelector('[role="img"]')?.getAttribute("aria-label") ?? row.textContent!.replace(`${name}Does ${name}`, ""); };
+const type = (into: string, text: string) => {
+  const field = document.querySelector<HTMLInputElement>(`input[placeholder="${into}"]`)!;
+  flushSync(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, text); field.dispatchEvent(new Event("input", { bubbles: true })); });
+};
+async function open(botId?: string): Promise<void> {
+  flushSync(() => root.render(createElement(App, { botId })));
+  await until(() => rows().length);
+}
+
+describe("the app's skills for all bots", () => {
+  it("say who uses each one, those with something to do first", async () => {
+    here.skills = [skill("notes", { everyBot: true }), skill("pdf"), skill("risky", { waiting: "read" }), skill("travel", { update: { app: "claudeCode", changedHere: false } })];
+    await open();
+    expect(rows()).toEqual(["travel", "risky", "notes", "pdf"]);
+    expect([usedBy("notes"), usedBy("pdf"), usedBy("travel")]).toEqual(["Every bot", "Off", "Nova and Quill"]);
+  });
+
+  it("follow a change made elsewhere without a reload", async () => {
+    await open();
+    here.skills = [...here.skills, skill("made-by-a-bot")];
+    publishLiveFrame({ kind: "skills" });
+    await until(() => rows().includes("made-by-a-bot"));
+  });
+
+  it("take the newer text of an original at once, and ask first when it was changed here too", async () => {
+    here.skills = [skill("review", { update: { app: "codex", changedHere: true } }), skill("travel", { update: { app: "claudeCode", changedHere: false } })];
+    await open();
+    await press("Update travel");
+    await until(() => !control("Update travel"));
+    await press("Update review");
+    await says("Replace your changes to review?");
+    await press("Cancel");
+    expect(here.skills.find((one) => one.name === "review")!.update).toBeDefined();
+    await until(() => !document.querySelector('[role="alertdialog"], [role="dialog"]'));
+    await press("Update review");
+    await press("Replace");
+    await until(() => !control("Update review"));
+    expect(here.skills.map((one) => one.description)).toEqual(["The newer text", "The newer text"]);
+  });
+
+  it("leave the app after a warning that names who loses one", async () => {
+    await open();
+    await press(/^travel/);
+    await press("Remove from the app");
+    await says("Nova and Quill will no longer have it.");
+    await press("Remove");
+    await until(() => rows().length === 3);
+    expect(rows()).toEqual(["notes", "pdf", "review"]);
+  });
+
+  it("tell an app with none from a search that finds none, and from a list that did not load", async () => {
+    await open();
+    type("Search skills", "zebra");
+    await says("No skill matches “zebra”");
+    await press("Clear search");
+    await until(() => rows().length === 4);
+    here.skills = [];
+    here.found = [{ id: "one", name: "one", description: "", app: "codex" }];
+    publishLiveFrame({ kind: "skills" });
+    await says("No skills yet");
+    expect(control("Import from your AI apps")).toBeDefined();
+    root.unmount();
+    root = createRoot(screen);
+    refused["GET /api/app-skills"] = "busy";
+    flushSync(() => root.render(createElement(App, {})));
+    await says("Couldn't load your skills.");
+    refused = {};
+    await press("Try again");
+    await says("No skills yet");
+  });
+});
+
+describe("one bot's switches", () => {
+  it("show what it has, on first, and save for that bot only", async () => {
+    await open("nova");
+    expect(rows()).toEqual(["notes", "travel", "pdf", "review"]);
+    expect(["notes", "travel", "pdf", "review"].map(isOn)).toEqual([true, true, false, false]);
+    await press("pdf");
+    await until(() => rows().join() === "notes,pdf,travel,review");
+    await press("notes");
+    await until(() => rows().join() === "pdf,travel,notes,review");
+    expect(bots.map((one) => [one.skillsOn, one.skillsOff])).toEqual([[["travel", "pdf"], ["notes"]], [["travel", "review"], undefined]]);
+  });
+
+  it("go back with the reason when the change is refused", async () => {
+    refused["PATCH /api/bots/nova/skills/pdf"] = "Nova is busy right now.";
+    await open("nova");
+    await press("pdf");
+    await says("Nova is busy right now.");
+    expect(isOn("pdf")).toBe(false);
+  });
+
+  it("stay off for a flagged skill until the person has read it", async () => {
+    here.skills = [skill("risky", { waiting: "read", warnings: ["run.sh: pipes a download straight into a shell (curl|sh); never enable without understanding why"] })];
+    await open("nova");
+    expect(control("risky")!.disabled).toBe(true);
+    await press("Read risky");
+    await says("The whole text of risky");
+    await says("run.sh: Downloads something and runs it right away");
+    await press("I've read it");
+    await until(() => control("risky")?.disabled === false);
+  });
+
+  it("are of the bot's own device while the devices have no list in common", async () => {
+    shared = false;
+    bots = [bot("Nova", { skillsOn: ["travel"] }), bot("Echo", { device: { id: "laptop", name: "Laptop" }, skillsOn: ["garden"] })];
+    laptop.skills = [skill("garden"), skill("weather")];
+    await open("echo");
+    await until(() => rows().includes("garden"));
+    expect(rows()).toEqual(["garden", "weather"]);
+    await press(/^Import from your AI apps/);
+    await says("Nothing new to import");
+  });
+});
+
+it("an import brings in what is ticked and leaves the rest where it is", async () => {
+  here.found = [{ id: "1", name: "plan", description: "Plans", app: "claudeCode" }, { id: "2", name: "draft", description: "Drafts", app: "claudeCode" }, { id: "3", name: "ship", description: "Ships", app: "codex" }];
+  await open();
+  await press(/^Import from your AI apps/);
+  const tick = (name: string) => until(() => [...screen.querySelectorAll<HTMLElement>('[role="checkbox"]')].find((one) => one.textContent!.startsWith(name))).then((box) => flushSync(() => box.click()));
+  await until(() => control("Import skills")?.disabled);
+  await tick("plan");
+  await press("Import 1 skill");
+  await until(() => rows().includes("plan"));
+  expect(rows()).toEqual(["notes", "pdf", "review", "travel", "plan"]);
+  await press(/^Import from your AI apps/);
+  await until(() => screen.querySelector('[role="checkbox"]'));
+  expect([...screen.querySelectorAll('[role="checkbox"]')].map((one) => one.textContent)).toEqual(["draftDrafts", "shipShips"]);
+});

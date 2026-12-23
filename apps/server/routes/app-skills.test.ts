@@ -21,7 +21,7 @@ beforeEach(async () => {
   for (const skill of appSkills()) removeAppSkill(skill.id);
   home = mkdtempSync(join(tmpdir(), "dusk-app-skills-home-"));
   const imports = createSkillImport({ link: aloneLink, machine: () => ({ ...thisMachine(), home, env: {} }) });
-  const routes = [createBotSkillsRoutes({ store, skills, imports, stagedSkillListing: (staged) => staged })];
+  const routes = [createBotSkillsRoutes({ store, skills, imports, shared: () => false, stagedSkillListing: (staged) => staged })];
   server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (!(await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin", "client"] }, json, readBody }))) json(res, 404, {});

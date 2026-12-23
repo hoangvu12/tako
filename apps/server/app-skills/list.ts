@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import type { AppSkillWire } from "../../../packages/shared/app-skills.ts";
-import { isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, withSkillName } from "../../../packages/shared/skill-md.ts";
+import { isSkillName, parseSkillMd, readSkillFrontmatter, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, SKILL_WARNINGS, withSkillName } from "../../../packages/shared/skill-md.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
 import { UNDO_STALE } from "../direct-apply.ts";
@@ -136,8 +136,6 @@ export const appSkillsEver = (): AppSkill[] => {
   return [...skills, ...earlier.map((one) => one.skill)];
 };
 
-export const CHANGED_OUTSIDE = "Its files were changed outside the app, so no bot uses it. Import it again, or remove it.";
-
 export const waitsFor = (skill: AppSkill): AppSkillWire["waiting"] =>
   !filesHere(skill) ? "files" : (skill.warnings.length && skill.readRevision !== skill.revision) || !filesIntact(skill) ? "read" : skill.foundBy ? "ask" : undefined;
 
@@ -146,7 +144,7 @@ export function appSkillWire(skill: AppSkill): AppSkillWire {
   const waiting = waitsFor(skill);
   return {
     id, name, description, source, addedAt,
-    warnings: waiting === "files" || filesIntact(skill) ? skill.warnings : [CHANGED_OUTSIDE],
+    warnings: waiting === "files" || filesIntact(skill) ? skill.warnings : [SKILL_WARNINGS.changed],
     ...(aliases ? { aliases } : {}),
     ...(everyBot ? { everyBot } : {}),
     ...(personOnly ? { personOnly } : {}),
@@ -243,8 +241,10 @@ export function patchAppSkill(id: string, patch: (skill: AppSkill) => void): App
 }
 
 export const setEveryBot = (id: string, everyBot: boolean): AppSkill | Refused => patchAppSkill(id, (skill) => {
-  if (everyBot) skill.everyBot = true;
-  else delete skill.everyBot;
+  delete skill.everyBot;
+  if (!everyBot) return;
+  skill.everyBot = true;
+  delete skill.foundBy;
 });
 
 /** The person read the flagged text, or asked for a skill a bot had found by itself. */
@@ -311,7 +311,7 @@ export function takeInSkill({ text, everyBot: _everyBotThere, ...skill }: Carrie
   return change((list) => {
     const here = list.skills.find((one) => one.id === skill.id || one.aliases?.includes(skill.id));
     if (here) return here;
-    if (!text) return { error: CHANGED_OUTSIDE };
+    if (!text) return { error: SKILL_WARNINGS.changed };
     const placed = place(list.skills, skill, from).skill;
     keepSkillFiles(placed, text);
     return placed;

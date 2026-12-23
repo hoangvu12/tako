@@ -321,10 +321,8 @@ import { readyBotTemplate, templateRoutineHints } from "./ready-bot-templates.ts
 import {
   readSections,
 } from "./section-context.ts";
-import { fetchSkillFromSource } from "./skill-fetch.ts";
-import { parseSkillMd, scanSkillText } from "../../packages/shared/skill-md.ts";
 import { taskFolderWithSkills } from "./app-skills/links.ts";
-import { forgetEarlierSkills } from "./app-skills/list.ts"; import { createSkillImport } from "./app-skills/import.ts"; import { skillsDoc, startSkillFiles } from "./home/skills.ts";
+import { forgetEarlierSkills, onAppSkillsChange } from "./app-skills/list.ts"; import { SKILLS_FRAME } from "../../packages/shared/app-skills.ts"; import { createSkillImport } from "./app-skills/import.ts"; import { skillsDoc, startSkillFiles } from "./home/skills.ts";
 import { moveOldSkills } from "./app-skills/move.ts";
 import {
   applyStagedSkillWrite, getStagedSkillWrite, listStagedSkillWrites, rejectStagedSkillWrite, skillReferencesSha256, stageSkillWrite, undoSkillWrite,
@@ -334,7 +332,7 @@ import { parseSkillManageReferences, previousSkillVersion, skillCardCopy, skillR
 import { createAppSkillsHost } from "./host/app-skills.ts";
 import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
-import { botMadeDefaults, botSkillTemplateSchema, newBotDefaultsSchema } from "./new-bot-defaults.ts";
+import { botMadeDefaults, newBotDefaultsSchema } from "./new-bot-defaults.ts";
 import { namedByPerson, expandLearnTurnText, learnSource } from "./skill-learn.ts";
 import { skillCurator, skillsReadInTurn } from "./skill-curator.ts"; import { createSkillLearning } from "./host/skill-learning.ts"; import { setThreadSkills, withThreadMcp } from "./thread-picks.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
@@ -9907,7 +9905,7 @@ ROUTES.push(createBotPatchRoutes({
 ROUTES.push(createBotLifecycleRoutes({
   store, routines: () => routines, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread, deleteBotWithLifecycle,
 }));
-const skillImport = createSkillImport({ link: deviceLink }); startSkillFiles(deviceLink); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, imports: skillImport, stagedSkillListing }));
+const skillImport = createSkillImport({ link: deviceLink }); const skillsChanged = () => broadcast({ kind: SKILLS_FRAME }); onAppSkillsChange(skillsChanged); startSkillFiles(deviceLink, skillsChanged); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, imports: skillImport, shared: () => Boolean(home?.home()), stagedSkillListing }));
 ROUTES.push(createEmailRoutes({ service: emailService }), messengerHost.routes);
 ROUTES.push(createMemoryLibraryRoutes({
   dataDir: DATA_DIR, bot: (id) => store.bot(id), owner: () => aboutOwner(), today: () => memoryDate(),
@@ -11937,27 +11935,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         modelSelection: await defaultSelection(),
         suggestedName: pickBotName(store.bots.map(bot => bot.name)),
       });
-    }
-    if (method === "POST" && path === "/api/bot-defaults/skills/preview") {
-      const checked = z.object({ source: z.string().min(1).max(2000) }).strict().safeParse(await readBody(req));
-      if (!checked.success) return json(res, 400, { error: checked.error.message });
-      const input = checked.data;
-      const fetched = await fetchSkillFromSource(input.source);
-      if ("error" in fetched) return json(res, 422, { error: fetched.error });
-      const skills = [];
-      for (const skill of fetched.skills) {
-        const file = skill.files.find(file => file.path === "SKILL.md" || file.path.endsWith("/SKILL.md"));
-        if (!file) continue;
-        const parsed = parseSkillMd(file.content);
-        if ("error" in parsed) return json(res, 422, { error: parsed.error });
-        const skippedWarnings = skill.files.filter(candidate => candidate !== file)
-          .map(candidate => `skipped supporting file "${candidate.path}": v1 imports only SKILL.md`);
-        const template = botSkillTemplateSchema.safeParse({ name: parsed.name, description: parsed.description, source: skill.source, text: file.content,
-          enabled: false, warnings: [...scanSkillText(file.content), ...skippedWarnings] });
-        if (!template.success) return json(res, 422, { error: template.error.message });
-        skills.push(template.data);
-      }
-      return json(res, 200, { skills });
     }
     if (method === "POST" && path === "/api/bot-defaults/avatar") {
       const body = await readBody(req);

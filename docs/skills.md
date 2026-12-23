@@ -1,7 +1,8 @@
 # Skills
 
 The app keeps one list of skills (`<data>/app-skills`), and every bot has a
-switch for each of them. There are no copies per bot.
+switch for each of them. There are no copies per bot. **Settings > Skills** is
+that list, for all bots or for one; a bot's Skills row opens it on that bot.
 
 - **A new skill is off**, except one a bot wrote (on for that bot) or was asked
   to add (on for the bot meant). **Every bot** turns one on for all of them,

@@ -8,6 +8,7 @@ import type { AppSkillWire } from "../../packages/shared/app-skills.ts";
 import { runControlDusk } from "../../scripts/control-dusk.ts";
 import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { openSse } from "./testing/sse.ts";
 import { launchLinkedServers, recentlyOfflineError, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
 type Bot = { id: string; threadId: string };
@@ -73,18 +74,37 @@ afterAll(async () => {
   await removeTempDir(site);
 }, 60_000);
 
+/** The names on a Skills page left open on `server`: read again only when the server says the list changed. */
+async function openPage(server: LinkedServer): Promise<{ names: () => Promise<string[]>; close: () => void }> {
+  const live = await openSse(`${server.url}/api/events`);
+  let read = 0, onScreen = await names(server);
+  return {
+    async names() {
+      const told = live.frames.filter(({ kind }) => kind === "skills").length;
+      if (told > read) [read, onScreen] = [told, await names(server)];
+      return onScreen;
+    },
+    close: () => live.close(),
+  };
+}
+
 describe("asking a bot about the app's skills, for bots here and on another Device", () => {
   it("does everything the Skills page does, in one message each, and Undo takes it back", async () => {
     for (const name of ["pdf", "travel", "changelog"]) claudeCodeSkill(name);
+    const onDeviceB = await openPage(deviceB);
 
     await ask("import my pdf skill from Claude Code", [{ action: "import", skills: ["pdf"], source: "Claude Code" }]);
     expect(await switches()).toEqual({ Lead: ["pdf"], Nova: [], Courier: [] });
 
     await ask("import all of them for Courier", [{ action: "import", bots: ["Courier"] }]);
     expect(await switches()).toEqual({ Lead: ["pdf"], Nova: [], Courier: ["changelog", "travel"] });
+    const courierOnDeviceA = async () => (await api(deviceA, "GET", "/api/bots?messages=0")).bots.find((bot: { id: string }) => bot.id === courier.id);
+    await expect.poll(async () => (await courierOnDeviceA()).skillsOn?.length, POLL).toBe(2);
 
     await ask(`add this skill: ${LINK}`, [{ action: "add", source: LINK }]);
     expect(await switches()).toEqual({ Lead: ["packing", "pdf"], Nova: [], Courier: ["changelog", "travel"] });
+    await expect.poll(onDeviceB.names, POLL).toEqual(["changelog", "packing", "pdf", "travel"]);
+    onDeviceB.close();
 
     claudeCodeSkill("pdf", skillMd("pdf", "Reads and fills in PDFs."));
     claudeCodeSkill("changelog", skillMd("changelog", "Writes a short changelog."));

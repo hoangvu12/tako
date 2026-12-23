@@ -82,7 +82,6 @@ export const SECTION_PAGES: Partial<Record<AppSettingsSection, { id: string; tit
   botAccess: { id: "botAccess", title: "settings.section.botAccess" },
   activity: { id: "activity", title: "settings.section.activity" },
   connections: { id: "keys", title: "settings.section.connections" },
-  skills: { id: "skills", title: "settings.section.skills" },
   backups: { id: "backups", title: "settings.section.backups" },
 };
 

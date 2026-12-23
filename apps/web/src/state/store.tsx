@@ -249,7 +249,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "mascotFaceColor" | "look" | "takoBody" | "access" | "yourAccess" | "onlyPeopleAdded" | "skillsOn" | "skillsOff"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean; waitingOnStarted?: true;
   id: string;

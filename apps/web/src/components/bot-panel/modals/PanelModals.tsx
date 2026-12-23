@@ -1,12 +1,12 @@
 import type { Bot } from "@/state/store";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
+import { SkillsSheet } from "../../skills/SkillsSheet";
 import { BackupsModal } from "./BackupsModal";
 import { FolderModal } from "./FolderModal";
 import { InstructionsModal } from "./InstructionsModal";
 import { MemoryModal } from "./MemoryModal";
 import type { SheetPage } from "./panel-modal";
 import { IdentityModal, PermissionsModal, ToolsModal } from "./SectionModals";
-import { SkillsModal } from "./SkillsModal";
 import { WhereModal } from "./WhereModal";
 
 export function PanelModal({ page, bot, derived, onClose }: {
@@ -21,7 +21,7 @@ export function PanelModal({ page, bot, derived, onClose }: {
     case "memory":
       return <MemoryModal bot={bot} derived={derived} />;
     case "skills":
-      return <SkillsModal bot={bot} onClose={onClose} />;
+      return <SkillsSheet botId={bot.id} />;
     case "identity":
       return <IdentityModal bot={bot} derived={derived} onClose={onClose} />;
     case "tools":

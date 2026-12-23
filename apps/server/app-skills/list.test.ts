@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { botsWithSkills, skillInApp, skillMd } from "../testing/app-skills.ts";
 import { APP_SKILLS_DIR } from "./files.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, clearWait, forgetEarlierSkills, putBackAppSkill, removeAppSkill, replaceAppSkill } from "./list.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, clearWait, forgetEarlierSkills, putBackAppSkill, removeAppSkill, replaceAppSkill, setEveryBot } from "./list.ts";
 
 const named = () => appSkills().map((skill) => skill.name);
 const text = (md: string) => ({ skillMd: md, files: [] });
@@ -35,6 +35,14 @@ describe("skills with one name", () => {
     skillInApp("pdf", { files: { "scripts/fill.py": "print(2)\n" }, from: "Codex" });
     expect(named()).toEqual(["pdf", "pdf-codex"]);
   });
+});
+
+it("a skill a bot found by itself waits for the person, who can turn it on for every bot", () => {
+  const { id } = skillInApp("found", { foundBy: "nova" });
+  expect(appSkillWire(appSkill(id)!).waiting).toBe("ask");
+  setEveryBot(id, true);
+  expect(appSkillWire(appSkill(id)!)).toMatchObject({ everyBot: true });
+  expect(appSkillWire(appSkill(id)!).waiting).toBeUndefined();
 });
 
 describe("a removed skill", () => {

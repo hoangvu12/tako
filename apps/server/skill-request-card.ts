@@ -41,7 +41,7 @@ const DID: Record<SkillsChange["did"], string> = { import: "Imported", add: "Add
 
 /** The chat's line for a change made with manage_bot_skills. Its words here are for clients that do not know it yet. */
 export function skillsChangeCard(change: SkillsChange): OptionCardData {
-  const { did, skills, bots } = change, whom = bots === "everyone" ? " for every bot" : bots?.length ? ` for ${bots.join(", ")}` : "";
+  const { did, skills, bots } = change, whom = Array.isArray(bots) && bots.length ? ` for ${bots.join(", ")}` : "";
   return { title: `${DID[did]} ${skills.length > 1 ? `${skills.length} skills` : `skill ${skills[0]}`}${whom}`, subtitle: skills.join(", "), options: [], answered: "allow", autoApplied: true, requestId: randomUUID(), tool: "manage_bot_skills", skillsChange: change };
 }
 

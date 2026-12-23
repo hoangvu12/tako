@@ -6,10 +6,9 @@ import { OfflineLine, OffWhileOffline } from "./OfflineDevice";
 import { OnBotDevice } from "./OnBotDevice";
 import { t } from "@/lib/i18n";
 import { startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
-import { type BotSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
+import { openBotSettings, type BotSettingsRow, type SettingsBotTarget } from "@/lib/open-settings";
 import { shortPath } from "@/lib/short-path";
 import { api, BotEditorStore, useStore, type Bot, type ModelSelection } from "@/state/store";
-import { useManagedSkills } from "./bot-settings/SkillsSection";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { usePlaceChoices } from "./bot-panel/use-place-choices";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
@@ -23,12 +22,12 @@ import { effortLevelsFor } from "./model-picker-reasoning";
 import { ModelSelectRow } from "./native/ModelSelectRow";
 import { SettingRow, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
+import { useSkillsOnLine } from "./skills/use-skills";
 import { DialogPane } from "./ui/GrokDialog";
 import { NewBotEffortRow } from "./AppSettingsRows";
 
 const BOT_HINTS: Partial<Record<BotSettingsRow, () => string>> = {
   backups: () => t("settings.bots.hint.backups"),
-  skills: () => t("settings.bots.hint.skills"),
   tools: () => t("settings.bots.hint.tools"),
   permissions: () => t("settings.bots.hint.permissions"),
   folder: () => t("settings.bots.hint.folder"),
@@ -169,13 +168,13 @@ function ReasoningRow({ bot }: { bot: Bot }) {
 function BotRows({ bot }: { bot: Bot }) {
   const { open } = useSubPage();
   const derived = useBotSettingsDerived(bot);
-  const skills = useManagedSkills(bot);
+  const { dispatch } = useStore();
+  const skillsLine = useSkillsOnLine(bot, { on: "settings.bots.panel.botPanelSkillsOn", none: "settings.bots.panel.botPanelNone" });
   const { capabilities } = useDesktopCapabilities();
   const { currentLabel } = usePlaceChoices(bot);
   const memoryLine = useMemoryLine(bot);
   const editable = bot.yourAccess !== "view";
   const memoryOn = bot.memoryEnabled !== false;
-  const skillsOn = skills.skills.filter((skill) => skill.enabled).length;
   const backupOn = bot.fallback === undefined || bot.fallback.length > 0;
   const soul = (bot.soul ?? "").trim();
   const row = (page: BotSettingsRow, value?: string, hint: string | undefined = BOT_HINTS[page]?.(), tooltip?: string) => (
@@ -196,7 +195,7 @@ function BotRows({ bot }: { bot: Bot }) {
         <SwitchRow title={t("settings.bots.panel.botPanelMemoryRow")} hint={memoryOn ? memoryLine : t("settings.bots.panel.botPanelMemoryOff")} label={t("memory.enable")} checked={memoryOn}
           disabled={Boolean(bot.busy) || !editable} onChange={() => derived.patch({ memoryEnabled: !memoryOn })} />
         {memoryOn && <NavRow data-panel-page="memory" title={t("sheet.rows.notes")} hint={t("settings.bots.hint.notes")} onClick={() => open("bot:memory", sheetLabel("memory", bot))} />}
-        {row("skills", skills.loading ? undefined : skills.loadFailed ? t("botPanel.skills.notLoaded") : skillsOn > 0 ? t("settings.bots.panel.botPanelSkillsOn", { count: skillsOn }) : t("settings.bots.panel.botPanelNone"))}
+        <NavRow data-panel-page="skills" title={sheetLabel("skills", bot)} value={skillsLine} hint={t("settings.bots.hint.skills")} onClick={() => dispatch(openBotSettings({ id: bot.id, row: "skills" }))} />
       </Card>
       <Card label={t("botSettings.sections.access")} data-settings-block="bot-access">
         {row("tools", bot.toolScope !== undefined ? t("settings.bots.panel.botPanelToolsCustom") : undefined)}

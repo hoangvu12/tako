@@ -43,7 +43,7 @@ it("applies independent creation templates through the real isolated HTTP routes
     expect(explicit.computer ?? null).toBe(null);
     const optOut = (await api("POST", "/api/bots", { useDefaults: false, name: "Resolved draft" }, 201)).bot;
     expect(optOut.title).toBe("");
-    expect((await api("GET", `/api/bots/${optOut.id}/skills`)).skills).toHaveLength(0);
+    expect((await api("GET", `/api/bots/${optOut.id}/skills`)).skills.filter((skill: { enabled: boolean }) => skill.enabled)).toEqual([]);
     const restricted = (await api("POST", "/api/bots", { useDefaults: false, name: "Restricted draft", visibility: "admins" }, 201)).bot;
     expect(restricted.visibility).toBe("admins");
     const beforeInvalid = (await api("GET", "/api/bots")).bots.length;
@@ -57,7 +57,6 @@ it("applies independent creation templates through the real isolated HTTP routes
     expect(blank.name).not.toBe("");
     expect(blank.section ?? "").toBe("");
     for (const body of [null, [], {}, { source: 42 }, { source: "x".repeat(2001) }]) {
-      await api("POST", "/api/bot-defaults/skills/preview", body, 400);
       await api("POST", `/api/bots/${first.id}/skill-template`, body, 400);
     }
     for (const body of [null, [], {}, { profile: {}, prompt: 42 }]) {

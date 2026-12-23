@@ -13,7 +13,6 @@ export const BOTS: readonly Action[] = [
   action("bot.overview", "GET /api/bots/:id/overview", "See a bot's overview", {}, { risk: "everyday" }),
   action("bot.create", "POST /api/bots", "Create a bot", { name: z.string(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(), color: z.string().optional(), section: z.string().optional(), modelSelection: z.unknown().optional(), requireAvailableModel: z.boolean().optional(), preset: z.string().optional() }, { risk: "everyday", writesInstructions: givesInstructions }),
   action("bot-defaults.get", "GET /api/bot-defaults", "Read the new-bot defaults and a suggested name", {}, { risk: "everyday" }),
-  action("bot-defaults.preview-skills", "POST /api/bot-defaults/skills/preview", "Preview skills from a link for a new bot", { source: z.string() }, { risk: "everyday" }),
   action("bot-defaults.avatar", "POST /api/bot-defaults/avatar", "Make an AI avatar preview for a new bot", { profile: z.strictObject({ name: z.string().optional(), title: z.string().optional(), description: z.string().optional() }), prompt: z.string().optional() }, { risk: "approval" }),
   action("preset.list", "GET /api/bot-presets", "List bot presets", {}, { risk: "everyday" }),
   action("preset.delete", "DELETE /api/bot-presets/:id", "Delete a file preset", {}, { risk: "approval" }),

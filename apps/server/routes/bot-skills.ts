@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { AppSkillList } from "../../../packages/shared/app-skills.ts";
 import { parseSkillMd, scanSkillText } from "../../../packages/shared/skill-md.ts";
 import type { SkillImport } from "../app-skills/import.ts";
 import { addSkillsFromLink } from "../app-skills/from-link.ts";
@@ -14,6 +15,8 @@ export interface BotSkillsRouteDeps {
   store: Store;
   skills: AppSkillsHost;
   imports: SkillImport;
+  /** The person's devices have one list. */
+  shared(): boolean;
   stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseRevision">;
 }
 
@@ -27,12 +30,15 @@ function templateFromSkillMd(text: string) {
   return { name: parsed.name, description: parsed.description, source: "written:app action", text, enabled: scanSkillText(text).length === 0 };
 }
 
-export function createBotSkillsRoutes({ store, skills, imports, stagedSkillListing }: BotSkillsRouteDeps): RouteHandler {
+export function createBotSkillsRoutes({ store, skills, imports, shared, stagedSkillListing }: BotSkillsRouteDeps): RouteHandler {
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (path === "/api/app-skills" && method === "GET") {
       skills.takeInFolderSkills();
       const updates = await imports.updates();
-      return json(res, 200, { skills: appSkills().map((skill) => ({ ...appSkillWire(skill), ...(updates.has(skill.id) ? { update: updates.get(skill.id) } : {}) })) });
+      return json(res, 200, {
+        skills: appSkills().map((skill) => ({ ...appSkillWire(skill), ...(updates.has(skill.id) ? { update: updates.get(skill.id) } : {}) })),
+        shared: shared(),
+      } satisfies AppSkillList);
     }
     if (path === "/api/app-skills" && method === "POST") {
       const body = newSkillSchema.safeParse(await readBody(req));
@@ -107,12 +113,6 @@ export function createBotSkillsRoutes({ store, skills, imports, stagedSkillListi
         skills: skills.everySkill(bot, asked && store.taskByThread(bot.id, asked) ? asked : bot.threadId),
         staged: listStagedSkillWrites(bot.id).map(stagedSkillListing),
       });
-    }
-    if (m && method === "POST") {
-      const body = z.object({ source: z.string().min(1).max(2000) }).safeParse(await readBody(req));
-      if (!body.success) return json(res, 400, { error: "source must be a GitHub or skills.sh URL, or owner/repo" });
-      const fetched = await addSkillsFromLink(body.data.source);
-      return "error" in fetched ? json(res, 422, fetched) : json(res, 201, { installed: fetched.skills.map(appSkillWire), errors: fetched.errors });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills\/([a-z0-9-]+)$/);
     if (m) {

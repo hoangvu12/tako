@@ -1,5 +1,15 @@
 import type { SkillSource } from "./setup-import.ts";
 
+/** The app's list of skills, or what a skill in it waits for, changed: read it again. */
+export const SKILLS_FRAME = "skills";
+
+/** The answer of GET /api/app-skills. */
+export interface AppSkillList {
+  skills: AppSkillWire[];
+  /** One list for every device; otherwise only the bots of the device that answered use this one. */
+  shared: boolean;
+}
+
 /** Where a skill was imported from; "folder" is a bot's own workspace. */
 export type SkillOriginApp = SkillSource | "folder";
 
@@ -51,6 +61,14 @@ export const switchSet = (bot: SkillSwitches, skill: SwitchedSkill): boolean =>
   skill.everyBot ? !names(bot.skillsOff, skill) : names(bot.skillsOn, skill);
 
 export const switchedOn = (bot: SkillSwitches, skill: SwitchedSkill): boolean => !skill.waiting && switchSet(bot, skill);
+
+/** A project folder's own skill is on until the bot's switch for its name is off. */
+export const projectSwitchedOn = (bot: SkillSwitches, name: string): boolean => !bot.skillsOff?.includes(name);
+
+export function withProjectSwitch(bot: SkillSwitches, name: string, on: boolean): Pick<SkillSwitches, "skillsOff"> {
+  const others = (bot.skillsOff ?? []).filter((one) => one !== name);
+  return { skillsOff: on ? others : [...others, name] };
+}
 
 export function withSwitch(bot: SkillSwitches, skill: SwitchedSkill, on: boolean): Required<SkillSwitches> {
   const without = (ids: readonly string[] = []) => ids.filter((id) => !names([id], skill));

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { switchedOn, switchSet, withSwitch } from "../../../packages/shared/app-skills.ts";
+import { projectSwitchedOn, switchedOn, switchSet, withProjectSwitch, withSwitch } from "../../../packages/shared/app-skills.ts";
 import { skillCalls, skillCommandTurnText, skillMentions, skillReadingHow, type SkillReading } from "../../../packages/shared/skill-command.ts";
 import { allowsTool } from "../../../packages/shared/tool-scope.ts";
 import { readFileNoFollow, skillFolder } from "../app-skills/files.ts";
@@ -90,7 +90,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     const engine = engineOf(instance), folder = threadFolder(bot, threadId);
     return engine && folder ? projectSkills(engine, folder) : [];
   };
-  const projectOff = (bot: BotRecord, name: string) => Boolean(live(bot).skillsOff?.includes(name));
+  const projectOff = (bot: BotRecord, name: string) => !projectSwitchedOn(live(bot), name);
 
   const listing = (bot: BotRecord, skill: AppSkill): SkillListing => {
     const wire = appSkillWire(skill), switches = live(bot);
@@ -133,8 +133,7 @@ export function createAppSkillsHost(deps: AppSkillsHostDeps) {
     if (!skill) {
       const project = projectOf(bot).find((one) => one.name === name);
       if (!project) return { error: `There is no skill "${name}" in the app.` };
-      const others = (switches.skillsOff ?? []).filter((one) => one !== name);
-      store.patchBot(bot.id, { skillsOff: on ? others : [...others, name] });
+      store.patchBot(bot.id, withProjectSwitch(switches, name, on));
       return projectListing(bot, project);
     }
     if (on && skill.foundBy) {

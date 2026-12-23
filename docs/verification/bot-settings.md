@@ -23,13 +23,12 @@ Check these user paths:
 3. Open Memory, expand it, type an unsaved note, visit another section,
    and return. The draft must remain. Save, return to Overview, and expand
    Prompt preview → Memory; it must contain the new note.
-4. In Atlas's Skills, disable fixture-check and return to Overview. Its
-   Does line and prompt index must disappear. Re-enable it after reviewing
-   the full text; both must return on revisiting Overview.
-5. Open a skill's full text or its enable-review dialog. Tab must remain
-   inside that layer and Escape must close only it. Identity → View full
-    must also close without closing settings. The settings sidebar itself is
-    non-modal: Tab may return to chat, while nested dialogs retain focus.
+4. Open Atlas's Skills row: Settings > Skills opens with Atlas picked. Switch
+   fixture-check off and return to Overview. Its Does line and prompt index
+   must disappear, and return once it is on again.
+5. Identity → View full must close without closing settings. The settings
+   sidebar itself is non-modal: Tab may return to chat, while nested dialogs
+   retain focus.
 6. Change Soul twice, then Undo this change from History. Cancel must be
    focused by default, and cancelling must leave the profile unchanged.
    Confirm Restore instructions. The appropriate
