@@ -7,8 +7,9 @@ import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { MESSENGER_LABELS, type MessengerPlatform, type MessengerStatus } from "../../../../../../packages/shared/messengers";
 import { useAskOnBotDevice } from "../../AskConfirm";
-import { Card, CopyRow, FormDialog, FormField, ItemRow, NavRow, NoteRow, pillCls, rowCls, SheetPane, useSubPage } from "../../ListRows";
+import { Card, CopyRow, fieldRowCls, FormDialog, FormField, ItemRow, NavRow, NoteRow, pillCls, SheetPane, useSubPage } from "../../ListRows";
 import { textFieldCls } from "../../ui/GrokDialog";
+import { SteadyLabel } from "../../ui/SteadyLabel";
 import { useChatApps, type ChatAppChange } from "../use-chat-apps";
 
 const READ_EVERY_MS = 2_500;
@@ -76,12 +77,12 @@ function ToConnect({ app, change }: AppProps) {
           : <ItemRow title={t("chatApps.discord.reset")} hint={t("chatApps.discord.resetHint")} />}
       </Card>
       <Card label={t(telegram ? "chatApps.telegram.paste" : "chatApps.discord.paste")} data-sheet-group="key" footnote={t(telegram ? "chatApps.telegram.keyHint" : "chatApps.discord.keyHint")}>
-        <div className={rowCls}>
-          <form className="contents" onSubmit={(event) => { event.preventDefault(); if (key.trim() && !busy) void run({ connect: key }); }}>
-            <KeyField app={app.platform} value={key} onChange={setKey} />
-            <SteadyButton type="submit" label={busy ? t("placeSetup.connecting") : t("placeSetup.connect")} labels={[t("placeSetup.connect"), t("placeSetup.connecting")]} disabled={busy || !key.trim()} />
-          </form>
-        </div>
+        <form className={cn(fieldRowCls, "flex-row items-center")} onSubmit={(event) => { event.preventDefault(); if (key.trim() && !busy) void run({ connect: key }); }}>
+          <KeyField app={app.platform} value={key} onChange={setKey} />
+          <button type="submit" className="ui-button shrink-0" disabled={busy || !key.trim()}>
+            <SteadyLabel words={[t("placeSetup.connect"), t("placeSetup.connecting")]}>{t(busy ? "placeSetup.connecting" : "placeSetup.connect")}</SteadyLabel>
+          </button>
+        </form>
         {error && <NoteRow tone="danger">{error}</NoteRow>}
       </Card>
     </>
@@ -137,8 +138,8 @@ function Groups({ bot, app, change }: AppProps) {
         const label = inside ? t("chatApps.remove") : waiting ? t("chatApps.letIn") : t("chatApps.removed");
         return (
           <ItemRow key={id} data-sheet-row={`group:${id}`} title={name} value={waiting ? t("chatApps.waiting") : undefined}>
-            <SteadyButton label={label} labels={labels} aria-label={`${label}: ${name}`} disabled={busy || !(inside || waiting)}
-              onClick={() => void run(inside ? { remove: id } : { letIn: id })} />
+            <button type="button" className={pillCls} aria-label={`${label}: ${name}`} disabled={busy || !(inside || waiting)}
+              onClick={() => void run(inside ? { remove: id } : { letIn: id })}><SteadyLabel words={labels}>{label}</SteadyLabel></button>
           </ItemRow>
         );
       })}
@@ -195,22 +196,5 @@ function KeyField({ app, value, onChange, ...rest }: { app: MessengerPlatform; v
   return (
     <input {...rest} type="password" autoComplete="off" spellCheck={false} aria-label={t("chatApps.key")} placeholder={KEY_EXAMPLE[app]}
       value={value} onChange={(event) => onChange(event.target.value)} className={textFieldCls} />
-  );
-}
-
-function SteadyButton({ label, labels, type = "button", ...rest }: {
-  label: string;
-  labels: readonly string[];
-  type?: "button" | "submit";
-  disabled?: boolean;
-  onClick?: () => void;
-  "aria-label"?: string;
-}) {
-  return (
-    <button {...rest} type={type} className={pillCls}>
-      <span className="grid text-center">
-        {labels.map((one) => <span key={one} className={cn("col-start-1 row-start-1", one !== label && "invisible")}>{one}</span>)}
-      </span>
-    </button>
   );
 }

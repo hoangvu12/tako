@@ -292,12 +292,13 @@ function SheetView({ title, description, art, width = 440, onClose, alwaysOnFoot
 }
 
 /** A small action on a row, shown on hover, on touch and whenever the row holds focus. */
-export function RowIconButton({ icon, label, onClick, disabled, reveal = false, ...rest }: {
+export function RowIconButton({ icon, label, onClick, disabled, reveal = false, endsRow = false, ...rest }: {
   icon: IconName;
   label: string;
   onClick: () => void;
   disabled?: boolean;
   reveal?: boolean;
+  endsRow?: boolean;
   "data-modal-action"?: string;
 }) {
   return (
@@ -311,6 +312,7 @@ export function RowIconButton({ icon, label, onClick, disabled, reveal = false, 
       className={cn(
         "flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[6px] text-ink/66 transition-[background-color,color,opacity] duration-[120ms] ease-[ease] enabled:hover:bg-ink/6 enabled:hover:text-ink focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus disabled:cursor-default disabled:text-ink/24",
         reveal && "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100",
+        endsRow && "-me-[7px]",
       )}
     >
       <Icon name={icon} size={14} />

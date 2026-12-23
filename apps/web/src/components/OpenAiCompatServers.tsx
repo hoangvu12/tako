@@ -163,7 +163,7 @@ function AddedServers({ servers }: { servers: Array<InstanceInfo & { url?: strin
           />
           <RowIconButton icon="refresh" label={t("apiInstances.refreshModels", { name: server.displayName })} disabled={busy !== null}
             onClick={() => run("other", () => api(`/api/instances/${encodeURIComponent(server.instanceId)}/refresh-models`, { method: "POST" }))} />
-          <RowIconButton icon="trash" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} />
+          <RowIconButton endsRow icon="trash" label={t("apiInstances.remove", { name: server.displayName })} disabled={busy !== null} onClick={() => void remove(server)} />
         </ItemRow>
       ))}
       <div className={fieldRowCls}>

@@ -365,7 +365,7 @@ export function CopyRow({ title, text, copyLabel, multiline = false, ...rest }: 
         <code data-copy-text="" className={cn("block font-mono text-[12px] leading-4 text-ink-secondary select-all", multiline ? "overflow-x-auto whitespace-pre" : "truncate")}>{text}</code>
       </div>
       <button type="button" onClick={copy} aria-label={label} title={label}
-        className={cn("flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink", focusCls)}>
+        className={cn("-me-[7.5px] flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary hover:bg-ink/[0.035] hover:text-ink", focusCls)}>
         {state === "copied" ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
       </button>
     </div>
