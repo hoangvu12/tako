@@ -60,6 +60,8 @@ export function approvalModeWidens(from: ApprovalMode, to: ApprovalMode): boolea
   return APPROVAL_RANK[to] > APPROVAL_RANK[from];
 }
 
+export const narrowerApprovalMode = (a: ApprovalMode, b: ApprovalMode): ApprovalMode => approvalModeWidens(a, b) ? a : b;
+
 export function isApprovalMode(value: unknown): value is ApprovalMode {
   return typeof value === "string" && (APPROVAL_MODES as readonly string[]).includes(value);
 }

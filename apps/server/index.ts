@@ -265,7 +265,7 @@ import { createOpenedLines } from "./host/opened-lines.ts";
 import { createBotJobRoutes } from "./routes/bot-jobs.ts";
 import { createCoordinateBotsRoute } from "./routes/internal-coordinate-bots.ts";
 import { createSubagentViews } from "./host/subagent-views.ts";
-import { createDelegatedLevel, type Hop } from "./host/delegated-level.ts";
+import { createDelegatedLevel } from "./host/delegated-level.ts";
 import { createLiveApprovalMode } from "./host/live-approval.ts";
 import { escapeNotes, labelledLine, oneLineJson, OUTSIDE, peerLineText, reportNote, requestWorkOrigin, type WorkOrigin } from "./peer-provenance.ts"; import { passedOnFrom, passedOnIn, passedOnLead, passOn, type PersonWords } from "./passed-on.ts"; import { PROVENANCE_PROMPT } from "./provenance-label.ts"; import { createLineLabels } from "./host/line-labels.ts";
 import { messagePages, pageMessage, pageSize, slimMessage } from "./host/message-pages.ts";
@@ -2734,11 +2734,13 @@ const approvalModeForTurn = (bot: BotRecord, peerInitiated = false, threadId = b
   return mode;
 };
 
-function sourceApprovalMode(botId: string, threadId: string): ApprovalMode {
+function ownApprovalMode(botId: string, threadId: string): ApprovalMode {
   const owner = connectorThread(botId, threadId);
-  if (!owner) return "ask";
-  const bot = store.projectBotForTask(botId, threadId) ?? owner.bot;
-  return approvalModeForTurn(bot, false, threadId);
+  return owner ? approvalModeForTurn(store.projectBotForTask(botId, threadId) ?? owner.bot, false, threadId) : "ask";
+}
+function sourceApprovalMode(botId: string, threadId: string): ApprovalMode {
+  const bot = store.bot(botId), own = ownApprovalMode(botId, threadId);
+  return bot ? delegatedLevel.narrowedByJob(bot, threadId, directTurnGenerationByThread.get(threadId), own) : own;
 }
 
 function fullAccessForSource(botId: string, threadId: string): boolean {
@@ -2754,9 +2756,9 @@ function routineAppliesDirectly(botId: string, threadId: string, targetBotId: st
   return directApply({ fullAccess: fullAccessForSource(botId, threadId), botId, targetBotId, blocked: cloudGuestDriven(threadId) || !connectorThread(botId, threadId) });
 }
 
-const delegatedLevel = createDelegatedLevel({ store, node: id => coordinator.node(id), sourceLevel: sourceApprovalMode, turnLevel: approvalModeForTurn,
+const delegatedLevel = createDelegatedLevel({ store, node: id => coordinator.node(id), active: () => coordinator.active(), sourceLevel: ownApprovalMode, turnLevel: approvalModeForTurn,
   driverKind: bot => registry.cliTarget(bot.modelSelection.instanceId)?.driverKind, guestDriven: cloudGuestDriven, handsNoLevel: outsideLineage.handsNoLevel });
-const liveApprovalMode = createLiveApprovalMode({ store, turnLevel: (bot, peer, threadId) => delegatedLevel.ridingLevel(bot, threadId, directTurnGenerationByThread.get(threadId), approvalModeForTurn(bot, peer, threadId)) });
+const liveApprovalMode = createLiveApprovalMode({ store, turnLevel: (bot, peer, threadId) => delegatedLevel.levelUnderJob(bot, threadId, directTurnGenerationByThread.get(threadId), approvalModeForTurn(bot, peer, threadId)) });
 
 /** Custom transitions never go over loopback HTTP (a bot's shell could curl it); only Electron's private utility-process channel delivers them. */
 function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
@@ -7809,7 +7811,7 @@ async function beginTurn(
       if (opts?.coordination && (!coordinationNode || coordinationNode.status !== "running" || localHandoffProblem(coordinationNode,
         coordinationNode.parentId ? coordinator.node(coordinationNode.parentId) : undefined))) {
         throw new DirectTurnSetupCancelled("Coordination access changed before dispatch");
-      } delegatedLevel.handOffTurn(bot, threadId, dispatchClaimId, coordinationNode?.job ? askingHop(coordinationNode) : undefined, coordinationNode?.id);
+      } delegatedLevel.handOffTurn(bot, threadId, dispatchClaimId, coordinationNode?.job ? delegatedLevel.askingHop(coordinationNode) : undefined, coordinationNode?.id);
       // The tool bridge is decided here: the folder the turn is launched in is known, and the prompt is not built yet.
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd));
       const confined = proactive.fence.confines(threadId), apiFenced = botApiThread(threadId); if (confined || apiFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(apiFenced ? BOT_API_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
@@ -8943,9 +8945,6 @@ function answerWithReachNow(threadId: string, row: Message): string | undefined 
   const job = row.jobPart && coordinator.node(row.jobPart.id), asker = job?.parentId ? coordinator.node(job.parentId) : undefined;
   return job && asker?.threadId === threadId ? jobAnswerText(job, asker) : undefined;
 }
-const askingHop = ({ parentId, requester }: HandoffView): Hop | undefined => parentId ? coordinator.node(parentId)
-  : requester.device ? { botId: requester.botId!, threadId: requester.threadId!, ...(requester.level ? { level: requester.level } : {}) } : undefined;
-
 // no autoApply: "Ask before contacting other bots" holds at Full access too (apps/server/peer-approval.ts)
 const approvalBus: ApprovalBus = { store, broadcast, notify };
 
@@ -11421,7 +11420,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         const inherited = picked?.ok ? { modelSelection: picked.selection, approvalMode: undefined } : parentThreadModel(from.id, fromThreadId);
         const jobId = jobHelpers.jobOf(internalCapability.handoffId);
         const task = store.createTask(from.id, title, false, projectId, { botId: from.id, name: from.name, threadId: fromThreadId, ...(jobId ? { delegationId: jobId } : {}), at: Date.now() }, inherited.approvalMode, inherited.modelSelection, folder ? undefined : jobId && await jobHelpers.ensureFolder(jobId), false, true);
-        if (!task) return json(res, 500, { error: "couldn't create that thread" }); outsideLineage.carry(fromThreadId, task.threadId); if (jobId) delegatedLevel.forSubagent(coordinator.node(jobId)!, from, task.threadId); if (skills.length) setThreadSkills(from.id, task.threadId, skills);
+        if (!task) return json(res, 500, { error: "couldn't create that thread" }); outsideLineage.carry(fromThreadId, task.threadId); if (skills.length) setThreadSkills(from.id, task.threadId, skills);
         const mcp = servers.length ? await askMcpServersForThread(from, fromThreadId, { id: task.threadId, title: task.title }, servers) : [];
         threadStarters.set(task.threadId, threadPersonKey(fromThreadId));
         openedLines.opened(fromThreadId, { botId: from.id, threadId: task.threadId, title: task.title });

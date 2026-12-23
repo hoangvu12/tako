@@ -4,6 +4,7 @@ import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { escapeNotes } from "../peer-provenance.ts";
 import type { Message, Store } from "../store.ts";
+import { openedFrom } from "./opened-from.ts";
 import { CARD_ROWS } from "./person-waits.ts";
 
 const WHY_MAX = 2_000;
@@ -104,15 +105,10 @@ export function createJobLines(deps: JobLinesDeps) {
   }
 
   function jobIn(threadId: string): HandoffView | undefined {
-    const bot = store.botByThread(threadId);
     const active = deps.active();
-    const seen = new Set<string>();
-    for (let at: string | undefined = threadId; bot && at && !seen.has(at);) {
-      seen.add(at);
-      const task = store.taskByThread(bot.id, at);
-      const job = active.find((one) => one.id === task?.openedBy?.delegationId || (one.job && one.threadId === at && one.status === "running"));
+    for (const { threadId: at, openedBy } of openedFrom(store, threadId)) {
+      const job = active.find((one) => one.id === openedBy?.delegationId || (one.job && one.threadId === at && one.status === "running"));
       if (job) return job;
-      at = task?.openedBy?.threadId ?? task?.parent?.threadId;
     }
     return undefined;
   }
