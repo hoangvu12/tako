@@ -120,7 +120,7 @@ export async function fixture(test: (f: any) => Promise<void>, options: { env?: 
       if (pid) await expect.poll(() => alive(pid), { timeout: 30_000 }).toBe(false);
     };
     const delegate = (key: string, to: any[], message: string, extra: Record<string, unknown> = {}) =>
-      ({ steps: [{ arguments: { bot_ids: to.map((b) => b.id), request_key: key, message } }], reply: "Assigned", resumeReply: "Done", ...extra });
+      ({ steps: [{ arguments: { title: "Work", bot_ids: to.map((b) => b.id), request_key: key, message } }], reply: "Assigned", resumeReply: "Done", ...extra });
     const gate = (name: string) => join(dataDir, `${name}.gate`);
     const holdDelegation = (promptIncludes: string, gateFile: string) =>
       writeFileSync(`${planPath}.gates.json`, JSON.stringify([{ promptIncludes, gateFile }]));

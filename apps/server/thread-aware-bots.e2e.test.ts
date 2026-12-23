@@ -99,7 +99,7 @@ const taskOf = async (botId: string, threadId: string) => (await botState(botId)
 const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).body.messages as any[];
 const handoffs = (): any[] => readHandoffs(join(home, ".duskbot"));
 const coordinated = async (headers: Record<string, string>, botId: string, message: string) => {
-  const response = await api("POST", "/api/internal/coordinate-bots", { botIds: [botId], message }, headers);
+  const response = await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [botId], message }, headers);
   expect(response.status, JSON.stringify(response.body)).toBe(200);
   expect(response.body.receipts).toHaveLength(1);
   return handoffs().find(node => node.id === response.body.receipts[0].requestId);
@@ -439,7 +439,7 @@ describe("coordinate_bots on a teammate", () => {
       expect(job).toBe(near.threadId);
       expect((await botState(near.id)).tasks).toHaveLength(1);
       expect(handoffs().find(node => node.threadId === job)).toMatchObject({ botId: near.id, mode: "work", reply: "resume", text: "go" });
-      const send = (botIds: string[]) => api("POST", "/api/internal/coordinate-bots", { botIds, message: "Check it." }, token);
+      const send = (botIds: string[]) => api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds, message: "Check it." }, token);
       const outside = await send([other.id]);
       expect(outside.status).toBe(403);
       expect(outside.body.error).toContain("Other is not one of the bots Pam is set to talk to");
@@ -469,7 +469,7 @@ describe("coordinate_bots on a teammate", () => {
       const originalConversation = await messages(qa.threadId);
       expect((await api("PATCH", `/api/bots/${pm.id}`, { approvePeerComms: true, approvalMode: "ask" })).status).toBe(200);
       const token = await heldTurn(pm, "Hand it to QA.");
-      const pending = api("POST", "/api/internal/coordinate-bots", { botIds: [qa.id], message: "Test it." }, token);
+      const pending = api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [qa.id], message: "Test it." }, token);
       await expect.poll(async () => (await messages(pm.threadId)).some((message) => message.card?.tool === "delegate_bot"), { timeout: 15_000 }).toBe(true);
       const card = (await messages(pm.threadId)).find((message) => message.card?.tool === "delegate_bot");
       expect((await botState(qa.id)).tasks).toHaveLength(1);

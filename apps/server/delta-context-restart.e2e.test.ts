@@ -132,7 +132,7 @@ it("tells the requester when a teammate's review a restart cut runs again", () =
   await warmUp(f);
   f.plan[f.qa.id] = { reply: "QA_VERIFIED" };
   f.plan[f.lead.id] = { turns: [
-    { steps: [{ arguments: { bot_ids: [f.qa.id], request_key: "verify", message: "Verify the export" } }], reply: "Sent to QA" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.qa.id], request_key: "verify", message: "Verify the export" } }], reply: "Sent to QA" },
     { reply: "LEAD_REVIEW_RERUN", gateFile: f.gate("lead-review") },
   ] };
   f.plan[f.chief.id] = f.delegate("build", [f.lead], "Build the export", { resumeReply: "CHIEF_DONE" });

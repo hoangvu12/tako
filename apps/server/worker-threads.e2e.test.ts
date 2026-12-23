@@ -138,7 +138,7 @@ describe("a bot orchestrates its workers", () => {
     const mate = (await runControlDusk(["new-bot", "--name", "Counter", "--url", serverA.url]) as { bot: { id: string } }).bot.id;
     script(serverA, mate, [{ key: "count", match: ["Count slowly."], gateFile: gate("count"), reply: "Forty." }]);
     script(serverA, bot.id, [
-      { key: "count-top", match: ["Get the count."], steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [mate], message: "Count slowly." } }], reply: "Asked Counter." },
+      { key: "count-top", match: ["Get the count."], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [mate], message: "Count slowly." } }], reply: "Asked Counter." },
       { key: "count-back", match: ["report on assignment"], reply: "The count is forty." },
     ]);
     await say("COUNT JOB", [start("Counting", "Get the count.", "server-a")]);

@@ -84,7 +84,7 @@ it("marks a failed one-way send so restart recovery cannot duplicate its notice"
 it("lets a bot ask a bot in another sidebar section directly, with nothing set up first", () => fixture(async f => {
   // Engineering lead and Clive, the Chief in Leadership: different sidebar sections, no peers list, nothing set up.
   f.plan[f.lead.id] = {
-    steps: [{ arguments: { bot_ids: ["Clive"], message: "Can we upgrade to the latest PHP version?", consult: true } }],
+    steps: [{ arguments: { title: "Work", bot_ids: ["Clive"], message: "Can we upgrade to the latest PHP version?", consult: true } }],
     reply: "Asked Clive", resumeReply: "Clive says yes: the latest PHP is fine for us.",
   };
   f.plan[f.chief.id] = { reply: "Yes, the latest PHP version is fine for us." };

@@ -14,11 +14,11 @@ const sendReceipts = (f: any, botId: string) => f.evidence().filter((turn: any) 
 it("sends every follow-up from the same conversation to the recipient's one chat", () => fixture(async f => {
   f.plan[f.lead.id] = { turns: [{ reply: "Export implemented" }, { reply: "Header row added" }, { reply: "Write-up published" }] };
   f.plan[f.chief.id] = { turns: [
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned the build" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned the build" },
     { reply: "The export is implemented" },
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Add the header row to that export" } }], reply: "Assigned the header row" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Add the header row to that export" } }], reply: "Assigned the header row" },
     { reply: "The header row is in" },
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Document the export you just built" } }], reply: "Assigned the write-up" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Document the export you just built" } }], reply: "Assigned the write-up" },
     { reply: "It is documented" },
   ] };
   f.save();
@@ -61,8 +61,8 @@ it.each<[string, NodeJS.ProcessEnv]>([
   const gate = join(f.session.info.dataDir, "first-request.gate");
   f.plan[f.lead.id] = { turns: [{ gateFile: gate, reply: "Export implemented, with the header row" }] };
   f.plan[f.chief.id] = { turns: [
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned the build" },
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Also add a header row to that export" } }], reply: "Sent the change" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned the build" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Also add a header row to that export" } }], reply: "Sent the change" },
     { reply: "Reviewed" },
   ] };
   const chiefTurns = () => f.evidence().filter((turn: any) => turn.botId === f.chief.id);
@@ -92,8 +92,8 @@ it.each<[string, NodeJS.ProcessEnv]>([
 it("runs two assignments to one teammate from one turn in its one chat, one after the other", () => fixture(async f => {
   f.plan[f.lead.id] = { turns: [{ reply: "Export implemented" }, { reply: "Benchmark finished" }] };
   f.plan[f.chief.id] = { steps: [
-    { arguments: { bot_ids: [f.lead.id], message: "Implement the CSV export" } },
-    { arguments: { bot_ids: [f.lead.id], message: "Benchmark the exporter on the large fixture" } },
+    { arguments: { title: "Work", bot_ids: [f.lead.id], message: "Implement the CSV export" } },
+    { arguments: { title: "Work", bot_ids: [f.lead.id], message: "Benchmark the exporter on the large fixture" } },
   ], reply: "Both assignments are out", resumeReply: "Both came back" };
   await f.start();
   expect((await f.wait()).status).toBe("settled");
@@ -112,9 +112,9 @@ it("runs two assignments to one teammate from one turn in its one chat, one afte
 it("sends work from another conversation of the same Chief to the same one chat of the teammate", () => fixture(async f => {
   f.plan[f.lead.id] = { turns: [{ reply: "Export implemented" }, { reply: "Invoices exported" }] };
   f.plan[f.chief.id] = { turns: [
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned" },
     { reply: "Done" },
-    { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Export the invoices" } }], reply: "Assigned" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Export the invoices" } }], reply: "Assigned" },
     { reply: "Done" },
   ] };
   await f.start();
@@ -243,7 +243,7 @@ it("runs a teammate's hand-off to the Chief in the Chief's one chat, cancelling 
     { key: "review", match: [". Read it with assignment_status"], reply: "The requested CSV export is implemented and verified" },
   ] };
   f.plan[ops.id] = { script: [
-    { key: "send", match: ["Send the nightly note."], steps: [{ arguments: { bot_ids: [f.chief.id], message: "Nightly note: confirm the export owner." } }], reply: "Delegated the nightly note" },
+    { key: "send", match: ["Send the nightly note."], steps: [{ arguments: { title: "Work", bot_ids: [f.chief.id], message: "Nightly note: confirm the export owner." } }], reply: "Delegated the nightly note" },
     { key: "resume", match: [". Read it with assignment_status"], reply: "Recorded the outcome of the nightly note" },
   ] };
   await f.start();
@@ -356,7 +356,7 @@ it("runs the owed direct follow-up while the same bot works in another thread", 
   f.plan[f.chief.id] = { script: [
     { key: "hold", match: ["Run the long independent check."], gateFile: gate, reply: "The hold finished" },
     { key: "assign", match: ["Assign the check"], steps: [
-      { tool: "coordinate_bots", arguments: { bot_ids: [f.specialist.id], message: "Independently verify the CSV export" } },
+      { tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [f.specialist.id], message: "Independently verify the CSV export" } },
     ], reply: "Assigned the check" },
     { key: "resume", match: [". Read it with assignment_status"], reply: "The follow-up ran while the hold worked" },
   ] };
@@ -389,7 +389,7 @@ it("sends each teammate result once in the turn that reviews it", () => fixture(
 it("gives a teammate each request once, never also as a bare assistant line", () => fixture(async f => {
   f.plan[f.lead.id] = { reply: "round result" };
   for (const key of ["first", "second"]) {
-    f.plan[f.chief.id] = { steps: [{ arguments: { bot_ids: [f.lead.id], message: `REQUEST_${key.toUpperCase()} please do it` } }], reply: "Assigned", resumeReply: "Done" };
+    f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: `REQUEST_${key.toUpperCase()} please do it` } }], reply: "Assigned", resumeReply: "Done" };
     f.save();
     await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", `Delegate the ${key} request.`);
     expect((await f.wait()).status).toBe("settled");
@@ -472,7 +472,7 @@ const withStatusAnswer = (answer: string) => {
 };
 
 it("spends no requester turn on a reply that only acknowledged, and the reply stays in its thread", () => fixture(async f => {
-  f.plan[f.chief.id] = { steps: [{ arguments: { bot_ids: [f.lead.id], message: "FYI: the mailbox moved." } }], reply: "I told the lead.", resumeReply: "This is just a confirmation, no action needed." };
+  f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "FYI: the mailbox moved." } }], reply: "I told the lead.", resumeReply: "This is just a confirmation, no action needed." };
   f.plan[f.lead.id] = { reply: "Noted, thanks." };
   await f.start();
   expect((await f.wait()).status).toBe("settled");
@@ -484,7 +484,7 @@ it("spends no requester turn on a reply that only acknowledged, and the reply st
 }, withStatusAnswer("ACK")));
 
 it("wakes the requester for a reply that carries something, in any language", () => fixture(async f => {
-  f.plan[f.chief.id] = { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Hast du die IMAP-Zugangsdaten?" } }], reply: "Ich habe gefragt.", resumeReply: "Es sind keine hinterlegt." };
+  f.plan[f.chief.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], message: "Hast du die IMAP-Zugangsdaten?" } }], reply: "Ich habe gefragt.", resumeReply: "Es sind keine hinterlegt." };
   f.plan[f.lead.id] = { reply: "Nein, ich habe nichts gespeichert." };
   await f.start();
   expect((await f.wait()).status).toBe("settled");

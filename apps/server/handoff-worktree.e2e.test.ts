@@ -45,7 +45,7 @@ it("with isolation worktree, a teammate works in a new git worktree from the ask
     const cliff = (await cli("new-bot", "--name", "Cliff")).bot;
     await api("PATCH", `/api/bots/${sam.id}`, { cwd: site });
     await api("PATCH", `/api/bots/${ned.id}`, { cwd: plain });
-    const ask = (expectError = false) => ({ arguments: { bot_ids: [cliff.id], message: "Fix the README.", isolation: "worktree" }, ...(expectError ? { expectError } : {}) });
+    const ask = (expectError = false) => ({ arguments: { title: "Work", bot_ids: [cliff.id], message: "Fix the README.", isolation: "worktree" }, ...(expectError ? { expectError } : {}) });
     const writePlan = (samTurns: unknown[]) => writeFileSync(plan, JSON.stringify({
       [sam.id]: { turns: samTurns },
       [ned.id]: { steps: [ask(true)], reply: "Could not hand it over" },

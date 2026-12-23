@@ -187,11 +187,11 @@ it("carries a consult-and-implement job over several teammate turns, through a s
   const request = "PHASE-A-JOB: Build a CSV export for invoices. Ask Mira how to approach it, have Eli implement and test it, and own the result.";
   f.script(f.clive.id,
     { key: "A0", match: ["PHASE-A-JOB"], steps: [
-      { arguments: { bot_ids: [f.mira.id], message: "CONSULT-ONE: Which CSV approach and which edge cases should we handle?" } },
-      { arguments: { bot_ids: [f.eli.id], message: "IMPLEMENT-CAP: Build the invoice CSV export end to end, run the tests, and report." } },
+      { arguments: { title: "Work", bot_ids: [f.mira.id], message: "CONSULT-ONE: Which CSV approach and which edge cases should we handle?" } },
+      { arguments: { title: "Work", bot_ids: [f.eli.id], message: "IMPLEMENT-CAP: Build the invoice CSV export end to end, run the tests, and report." } },
     ], reply: "A0: Mira is consulting and Eli is implementing." },
     { key: "A1", match: [SETTLED, "IMPLEMENT-FINISHED"], steps: [
-      { arguments: { bot_ids: [f.mira.id], message: "REVIEW: review Eli's finished export.", rework: true } },
+      { arguments: { title: "Work", bot_ids: [f.mira.id], message: "REVIEW: review Eli's finished export.", rework: true } },
     ], reply: "A1: Mira will review." },
     { key: "A2", match: [SETTLED, "REVIEW-RESULT"], reply: "A-FINAL: the CSV export is implemented and reviewed." },
     { key: "A-HEARD", match: [SETTLED, "CONSULT-RESULT"], reply: "A-HEARD: noted Mira's approach; Eli is still building." });
@@ -264,9 +264,9 @@ it("carries a consult-and-implement job over several teammate turns, through a s
 
 it("tells the Chief what happened to each approval: allowed, denied, or never answered and not run", () => chiefJob(async (f) => {
   f.script(f.clive.id,
-    { key: "B0", match: ["PHASE-APPROVALS-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "CHECK-HISTORY: check the export module's recent history." } }], reply: "B0: Mira is checking." },
-    { key: "B1", match: [SETTLED, "HISTORY-RESULT"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "PUSH-BRANCH: push the export branch.", rework: true } }], reply: "B1: pushing." },
-    { key: "B2", match: [SETTLED, "PUSH-RESULT"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "RUN-TESTS: run the test suite.", rework: true } }], reply: "B2: testing." },
+    { key: "B0", match: ["PHASE-APPROVALS-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "CHECK-HISTORY: check the export module's recent history." } }], reply: "B0: Mira is checking." },
+    { key: "B1", match: [SETTLED, "HISTORY-RESULT"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "PUSH-BRANCH: push the export branch.", rework: true } }], reply: "B1: pushing." },
+    { key: "B2", match: [SETTLED, "PUSH-RESULT"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "RUN-TESTS: run the test suite.", rework: true } }], reply: "B2: testing." },
     { key: "B3", match: [SETTLED, "TESTS-RESULT"], reply: "APPROVALS-FINAL: history checked, push not done, tests not run." });
   f.script(f.mira.id,
     { key: "MA", match: ["CHECK-HISTORY"], approve: { tool_name: "Bash", input: { command: "git log --oneline -5 -- src/export" } },
@@ -314,8 +314,8 @@ it("tells the Chief what happened to each approval: allowed, denied, or never an
 it.each(["SIGTERM", "SIGKILL"] as const)("wakes the Chief after a restart cuts its teammates mid-job, and it reports (%s)", (signal) => chiefJob(async (f) => {
   f.script(f.clive.id,
     { key: "R0", match: ["PHASE-RESTART-JOB"], steps: [
-      { arguments: { bot_ids: [f.mira.id], message: "CONSULT-SCHEMA: consult on the export schema." } },
-      { arguments: { bot_ids: [f.eli.id], message: "MIGRATE: implement the schema migration." } },
+      { arguments: { title: "Work", bot_ids: [f.mira.id], message: "CONSULT-SCHEMA: consult on the export schema." } },
+      { arguments: { title: "Work", bot_ids: [f.eli.id], message: "MIGRATE: implement the schema migration." } },
     ], reply: "R0: Mira and Eli are on it." },
     { key: "R1", match: [SETTLED], repeat: true, reply: "RESTART-WOKE: a result is in." });
   f.script(f.mira.id, { key: "MR", match: ["CONSULT-SCHEMA"], progress: "MIRA-WORKING", gateFile: f.gate("mira"), reply: "SCHEMA-RESULT: one row per invoice line." });
@@ -364,8 +364,8 @@ it.each(["SIGTERM", "SIGKILL"] as const)("wakes the Chief after a restart cuts i
 it("keeps a job running through a provider settings save that changes nothing", () => chiefJob(async (f) => {
   f.script(f.clive.id,
     { key: "F0", match: ["PHASE-SAVE-JOB"], steps: [
-      { arguments: { bot_ids: [f.mira.id], message: "RESEARCH-FORMAT: research the export format." } },
-      { arguments: { bot_ids: [f.eli.id], message: "DRAFT-SCHEMA: draft the export schema." } },
+      { arguments: { title: "Work", bot_ids: [f.mira.id], message: "RESEARCH-FORMAT: research the export format." } },
+      { arguments: { title: "Work", bot_ids: [f.eli.id], message: "DRAFT-SCHEMA: draft the export schema." } },
     ], reply: "F0: both are working." },
     { key: "F1", match: [SETTLED], repeat: true, reply: "SAVE-WOKE: a result is in." });
   f.script(f.mira.id, { key: "MF", match: ["RESEARCH-FORMAT"], gateFile: f.gate("mira"), reply: "FORMAT-RESULT: RFC 4180 with a UTF-8 BOM." });
@@ -398,7 +398,7 @@ it("keeps a job running through a provider settings save that changes nothing", 
 
 it("tells the Chief a teammate's turn stalled, in the watchdog's words", () => chiefJob(async (f) => {
   f.script(f.clive.id,
-    { key: "D0", match: ["PHASE-STALL-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "LONG-SUITE: run the full integration suite; it prints nothing until it finishes." } }], reply: "D0: Mira is running the suite." },
+    { key: "D0", match: ["PHASE-STALL-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "LONG-SUITE: run the full integration suite; it prints nothing until it finishes." } }], reply: "D0: Mira is running the suite." },
     { key: "D1", match: [SETTLED], reply: "STALL-FINAL: the suite run stalled; I will tell the person." });
   f.script(f.mira.id, { key: "MD", match: ["LONG-SUITE"], progress: "SUITE-STARTED", gateFile: f.gate("suite"), reply: "SUITE-RESULT: passed." });
   const job = await f.newJob("Integration suite");
@@ -430,11 +430,11 @@ it("tells the Chief a teammate's turn stalled, in the watchdog's words", () => c
 
 it("holds other jobs behind a card in the teammate's one chat, and says once whose card they wait behind", () => chiefJob(async (f) => {
   f.script(f.clive.id,
-    { key: "G0", match: ["PHASE-G-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "SHIP-CHECK: run the test suite and say whether the export can ship." } }], reply: "G0: Mira is checking." },
+    { key: "G0", match: ["PHASE-G-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "SHIP-CHECK: run the test suite and say whether the export can ship." } }], reply: "G0: Mira is checking." },
     { key: "G1", match: [SETTLED, "SHIP-RESULT"], reply: "G-FINAL: the export can ship." },
-    { key: "H0", match: ["PHASE-H-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "RELEASE-NOTES: draft the release notes." } }], reply: "H0: Mira is drafting." },
+    { key: "H0", match: ["PHASE-H-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "RELEASE-NOTES: draft the release notes." } }], reply: "H0: Mira is drafting." },
     { key: "H1", match: [SETTLED, "NOTES-RESULT"], reply: "H-FINAL: release notes drafted." },
-    { key: "K0", match: ["PHASE-K-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "CHANGELOG: update the changelog." } }], reply: "K0: Mira will update it." },
+    { key: "K0", match: ["PHASE-K-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "CHANGELOG: update the changelog." } }], reply: "K0: Mira will update it." },
     { key: "K1", match: [SETTLED, "CHANGELOG-RESULT"], reply: "K-FINAL: changelog updated." });
   f.script(f.mira.id,
     { key: "MG", match: ["SHIP-CHECK"], approve: { tool_name: "Bash", input: { command: "pnpm test" } }, reply: "SHIP-RESULT: tests pass.", replyIfDenied: "SHIP-RESULT: not run." },
@@ -515,9 +515,9 @@ it("tells a teammate the person's job is its task, and a routine's handoff is no
   await f.restart("SIGTERM", { DUSK_TEST_DESKTOP_CUA_CONNECTION: join(userData, "cua-connection.json"), DUSK_COMPUTER_CALL_ACT_WITHIN_MS: "1000" });
   const kai = await f.bot("Kai", "Engineering");
   f.script(f.clive.id,
-    { key: "S0", match: ["PHASE-SCREEN-MARCH"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "EXPORT-MARCH: export March from the invoice app on screen." } }], reply: "S0: Mira is exporting March." },
+    { key: "S0", match: ["PHASE-SCREEN-MARCH"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "EXPORT-MARCH: export March from the invoice app on screen." } }], reply: "S0: Mira is exporting March." },
     { key: "S1", match: [SETTLED, "MARCH-EXPORTED"], reply: "MARCH-FINAL: March is exported." },
-    { key: "S2", match: ["PHASE-SCREEN-APRIL"], steps: [{ arguments: { bot_ids: [kai.id], message: "EXPORT-APRIL: export April from the invoice app on screen." } }], reply: "S2: Kai is exporting April." },
+    { key: "S2", match: ["PHASE-SCREEN-APRIL"], steps: [{ arguments: { title: "Work", bot_ids: [kai.id], message: "EXPORT-APRIL: export April from the invoice app on screen." } }], reply: "S2: Kai is exporting April." },
     { key: "S3", match: [SETTLED, "APRIL-EXPORTED"], reply: "APRIL-FINAL: April is exported." });
   f.script(f.mira.id, { key: "MS", match: ["EXPORT-MARCH"], screenCalls: 1, progress: "MIRA-ON-SCREEN", gateFile: f.gate("mira"), reply: "MARCH-EXPORTED" });
   f.script(kai.id, { key: "KS", match: ["EXPORT-APRIL"], screenCalls: 2, reply: "APRIL-EXPORTED" });

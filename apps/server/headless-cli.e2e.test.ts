@@ -112,7 +112,7 @@ bots:
     const priyaRead = join(dir, "priya-read");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
       [lead.id]: { script: [
-        { key: "brief", match: ["Rehearse the launch"], steps: [{ arguments: { bot_ids: [priya.id, marcus.id], message: "Visit https://example.com as yourself and report what stopped you." } }], reply: "Briefed both visitors." },
+        { key: "brief", match: ["Rehearse the launch"], steps: [{ arguments: { title: "Work", bot_ids: [priya.id, marcus.id], message: "Visit https://example.com as yourself and report what stopped you." } }], reply: "Briefed both visitors." },
         { key: "priya", match: ["@Priya finished"], readyFile: priyaRead, reply: "Priya is in; waiting on Marcus." },
         { key: "report", match: ["@Marcus finished"],
           writeFiles: { "report.md": "# Launch report\n\n- Priya could not find pricing.\n- Marcus left after the hero.\n" },
@@ -206,7 +206,7 @@ bots:
   it("stops a job whose teammate hangs when its time runs out, the teammate included", async () => {
     const never = join(dir, "never-opened");
     writeFileSync(join(session.info.dataDir, "room-plan.json"), JSON.stringify({
-      [lead.id]: { script: [{ key: "hold", match: ["Hold the line."], steps: [{ arguments: { bot_ids: [priya.id], message: "Hold the line until told." } }], reply: "Asked Priya to hold." }] },
+      [lead.id]: { script: [{ key: "hold", match: ["Hold the line."], steps: [{ arguments: { title: "Work", bot_ids: [priya.id], message: "Hold the line until told." } }], reply: "Asked Priya to hold." }] },
       [priya.id]: { turns: [{}, { readyFile: join(dir, "priya-holding"), gateFile: never, reply: "Released." }] },
     }));
     const run = await cli(["run", "Room Lead", "Hold the line.", "--timeout", "15s", "--on-timeout", "stop", "--json"]);

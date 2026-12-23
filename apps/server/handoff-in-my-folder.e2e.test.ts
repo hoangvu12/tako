@@ -35,7 +35,7 @@ it("starts a teammate's thread in the delegating bot's project folder by default
     await api("PATCH", `/api/bots/${cliff.id}`, { cwd: own });
 
     const ask = (thread: string, inMyFolder?: boolean, expectError = false) =>
-      ({ arguments: { bot_ids: [cliff.id], message: "Draft the launch post.", thread, ...(inMyFolder === undefined ? {} : { in_my_folder: inMyFolder }) }, ...(expectError ? { expectError } : {}) });
+      ({ arguments: { title: "Work", bot_ids: [cliff.id], message: "Draft the launch post.", thread, ...(inMyFolder === undefined ? {} : { in_my_folder: inMyFolder }) }, ...(expectError ? { expectError } : {}) });
     writeFileSync(join(dataDir, "room-plan.json"), JSON.stringify({
       [sam.id]: { steps: [ask("standing")], reply: "Assigned", resumeReply: "Done" },
       // Pip has no folder of its own: its conversation runs in a private task folder.

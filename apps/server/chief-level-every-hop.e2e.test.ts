@@ -29,7 +29,7 @@ it("carries a Chief's level down every hop it hands out, in threads, and never a
   const chips = async (threadId: string) => (await messages(threadId))
     .filter(message => message.kind === "activity" && /: handed on by /.test(message.tool?.name ?? "")).map(message => message.tool.name);
   const coordinate = (botId: string, key: string, message: string) =>
-    ({ tool: "coordinate_bots", arguments: { bot_ids: [botId], request_key: key, message }, expectError: false });
+    ({ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [botId], request_key: key, message }, expectError: false });
   const plan = (botId: string, ...turns: any[]) => { (plans[botId] ??= { turns: [] }).turns.push(...turns); writeFileSync(planPath, JSON.stringify(plans)); };
   const turnOf = (botId: string, index = 0) => providerTurns().filter(turn => turn.botId === botId)[index];
   try {

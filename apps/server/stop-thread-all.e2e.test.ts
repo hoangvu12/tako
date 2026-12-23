@@ -21,11 +21,11 @@ it("stops a running thread and a teammate's hand-off with one stop_thread all ca
         { key: "S1-SWEEP", match: ["S1-SWEEP"], readyFile: sweeping, gateFile: never, reply: "S1-SWEEP late: swept." },
         { key: "S1", match: ["S1-JOB"], steps: [
           { tool: "start_thread", arguments: { title: "Mail sweep", message: "S1-SWEEP: go through the inbox" } },
-          { tool: "coordinate_bots", arguments: { bot_ids: [research.id], message: "S1-ASK: find the mailbox host" } },
+          { tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [research.id], message: "S1-ASK: find the mailbox host" } },
         ], reply: "S1: on it." },
         { key: "S2", match: ["S2-DROP"], steps: [
           { tool: "stop_thread", arguments: { all: true } },
-          { tool: "coordinate_bots", arguments: { bot_ids: [research.id], message: "S2-ASK: check my calendar instead" } },
+          { tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [research.id], message: "S2-ASK: check my calendar instead" } },
         ], reply: "Stopped, and asked Research for the calendar." },
         { key: "S2-BACK", match: ["S2-ASK: the calendar is clear"], reply: "Your calendar is clear." },
       ] },

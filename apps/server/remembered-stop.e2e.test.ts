@@ -20,10 +20,10 @@ it("keeps a teammate the person stopped from getting the same request back, unti
     const research = (await cli("new-bot", "--name", "Research")).bot;
     const planPath = join(session.info.dataDir, "room-plan.json");
     const started = join(session.info.dataDir, "research-started");
-    const again = (expectError: boolean) => ({ arguments: { bot_ids: [research.id], message: "R1-AGAIN: please still look up the mail host" }, expectError });
+    const again = (expectError: boolean) => ({ arguments: { title: "Work", bot_ids: [research.id], message: "R1-AGAIN: please still look up the mail host" }, expectError });
     writeFileSync(planPath, JSON.stringify({
       [post.id]: { script: [
-        { key: "R1", match: ["R1-JOB"], steps: [{ arguments: { bot_ids: [research.id], message: "R1-ASK: look up the mail host" } }], reply: "R1: asked Research." },
+        { key: "R1", match: ["R1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [research.id], message: "R1-ASK: look up the mail host" } }], reply: "R1: asked Research." },
         { key: "R1-BACK", match: [SETTLED, "stopped assignment"], steps: [again(true)], reply: "R1-BACK: Research was stopped; say if you want it looked up." },
         { key: "R2", match: ["R1-JOB"], steps: [again(false)], reply: "R2: asked Research again." },
         { key: "R2-DONE", match: [SETTLED, "R2-WORK"], reply: "R2-DONE: the host is imap.example.test." },

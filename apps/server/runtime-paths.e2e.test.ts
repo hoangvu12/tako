@@ -137,7 +137,7 @@ async function scenario(test: (f: any) => Promise<void>) {
 it("R1 a routine run coordinates a teammate, waits, and completes through a routine resume turn", () => scenario(async (f) => {
   const brief = "R1-BRIEF: produce the fixture report and give the row count.";
   f.script(f.owner.id,
-    { key: "O0", match: ["R1-ROUTINE"], steps: [{ arguments: { bot_ids: [f.peer.id], message: brief, reason: "nightly check" } }], reply: "O0: handed to Peer." },
+    { key: "O0", match: ["R1-ROUTINE"], steps: [{ arguments: { title: "Work", bot_ids: [f.peer.id], message: brief, reason: "nightly check" } }], reply: "O0: handed to Peer." },
     { key: "O1", match: [SETTLED], reply: "R1-FINAL: the fixture report has 42 rows." });
   f.script(f.peer.id, { key: "P1", match: ["R1-BRIEF"], gateFile: f.gate("r1-peer"), readyFile: f.ready("r1-peer"), reply: "R1-RESULT: 42 rows." });
   const { routine, run } = await f.startRoutine("R1 report", "R1-ROUTINE: have Peer produce the fixture report, then summarise it.");
@@ -186,7 +186,7 @@ it("R3 a consultation reaches a teammate without waiting, and the asker is woken
   const token = await f.tokenOf(job);
 
   const started = Date.now();
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: question, consult: true }, token);
+  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: question, consult: true }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(Date.now() - started).toBeLessThan(5_000);
   expect(asked.body.deprecation).toBeUndefined();
@@ -217,7 +217,7 @@ it("R3w a short wait returns the answer in the tool result, and the asker is not
   await f.awaitReady("r3w-owner");
   const token = await f.tokenOf(job);
 
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: "R3W-QUESTION: which port?", consult: true, mode: "wait" }, token);
+  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3W-QUESTION: which port?", consult: true, mode: "wait" }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: false, message: "Every teammate finished: each result is in results, and nothing more comes back for them.",
     results: [{ botId: f.peer.id, status: "completed", result: "R3W-ANSWER: port 4242." }] });
@@ -239,7 +239,7 @@ it("R3t a wait that times out leaves the teammate running, and its result still 
   await f.awaitReady("r3t-owner");
   const token = await f.tokenOf(job);
 
-  const asked = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token);
+  const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: "R3T-QUESTION: which port?", consult: true, mode: "wait" }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(asked.body).toMatchObject({ waitTimedOut: true, results: [{ botId: f.peer.id, status: expect.stringMatching(/^(queued|running)$/) }] });
   expect(asked.body.message).not.toContain("Every teammate finished");
@@ -292,7 +292,7 @@ it("R5 an external runtime delegates, long-polls assignment_status for the settl
   const gateway = { id: f.owner.id, threadId: f.owner.activeTaskId };
   writeFileSync(join(f.dataDir, "external-runtimes.json"), JSON.stringify({ [gateway.id]: { token: TOKEN, threadId: gateway.threadId } }), { mode: 0o600 });
 
-  const handed = await f.api("POST", "/api/internal/coordinate-bots", { botIds: [f.peer.id], message: brief }, TOKEN);
+  const handed = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: brief }, TOKEN);
   expect(handed.status, JSON.stringify(handed.body)).toBe(200);
   expect(handed.body.rootId).toEqual(expect.any(String));
   expect(handed.body.message).toContain("assignment_status");
@@ -330,7 +330,7 @@ it("R5 an external runtime delegates, long-polls assignment_status for the settl
 it("R6 a restart while a routine's teammate runs reruns the teammate once and the run still completes", () => scenario(async (f) => {
   const brief = "R6-BRIEF: rebuild the search index and report the document count.";
   f.script(f.owner.id,
-    { key: "O0", match: ["R6-ROUTINE"], steps: [{ arguments: { bot_ids: [f.peer.id], message: brief } }], reply: "O0: handed to Peer." },
+    { key: "O0", match: ["R6-ROUTINE"], steps: [{ arguments: { title: "Work", bot_ids: [f.peer.id], message: brief } }], reply: "O0: handed to Peer." },
     { key: "O1", match: [SETTLED], reply: "R6-FINAL: the index holds 1200 documents." });
   // The same entry serves the cut turn and its rerun after the restart.
   f.script(f.peer.id, { key: "P1", match: ["R6-BRIEF"], repeat: true, gateFile: f.gate("r6-peer"), readyFile: f.ready("r6-peer"), reply: "R6-RESULT: 1200 documents." });

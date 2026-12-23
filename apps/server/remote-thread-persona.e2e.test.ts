@@ -223,7 +223,7 @@ describe("a bot's thread on another device", () => {
       const created = await fetch(`${desktopD.url}/api/bots`, { method: "POST", ...json({ name }) });
       ids.push(((await created.json()) as { bot: Bot }).bot.id);
     }
-    const [receipt] = await desktopDTurn([{ bot_ids: ids, device: "server-a", message: "Review the garden." }], "coordinate_bots");
+    const [receipt] = await desktopDTurn([{ title: "Work", bot_ids: ids, device: "server-a", message: "Review the garden." }], "coordinate_bots");
     expect(receipt?.match(/Started thread/g)).toHaveLength(2);
     await expect.poll(() => readdirSync(files().serverADumps).map((name) => readFileSync(join(files().serverADumps, name), "utf8"))
       .filter((dump) => dump.includes("Review the garden.")).map((dump) => /You are (Luna|Sol|Nova)/.exec(dump)?.[1]).sort(), { timeout: 15_000 }).toEqual(["Luna", "Sol"]);
@@ -232,12 +232,12 @@ describe("a bot's thread on another device", () => {
   it("coordinates here when the device it names is its own, whatever only works here", async () => {
     const created = await fetch(`${desktopD.url}/api/bots`, { method: "POST", ...json({ name: "Vega" }) });
     const vega = ((await created.json()) as { bot: Bot }).bot;
-    await desktopDTurn([{ bot_ids: [vega.id], device: "desktop-d", mode: "wait", message: "Count the seedlings." }], "coordinate_bots");
+    await desktopDTurn([{ title: "Work", bot_ids: [vega.id], device: "desktop-d", mode: "wait", message: "Count the seedlings." }], "coordinate_bots");
     await expect.poll(async () => (await messages(desktopD, vega.id, vega.threadId)).some((message) => message.text?.includes("Count the seedlings.")), { timeout: 15_000 }).toBe(true);
   }, 90_000);
 
   it("refuses to wait in the turn for a teammate on another device", async () => {
-    const [receipt] = await desktopDTurn([{ bot_ids: [nova], device: "server-a", mode: "wait", message: "Count the pots." }], "coordinate_bots");
+    const [receipt] = await desktopDTurn([{ title: "Work", bot_ids: [nova], device: "server-a", mode: "wait", message: "Count the pots." }], "coordinate_bots");
     expect(receipt).toContain('mode "wait" does not reach another device');
   }, 90_000);
 

@@ -107,7 +107,7 @@ async function scenario(test: (f: any) => Promise<void>) {
 it("Q1 takes Clive's later answers reply as the answer to the question Mira's work waits on, not as new work", () => scenario(async (f) => {
   await f.askMeFirst();
   f.script(f.clive.id,
-    { key: "C0", match: ["Q1-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "Q1-BRIEF: tag the release and report the tag." } }], reply: "C0: Mira is tagging it." },
+    { key: "C0", match: ["Q1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "Q1-BRIEF: tag the release and report the tag." } }], reply: "C0: Mira is tagging it." },
     { key: "C-ASKED", match: [QUESTION_FROM_MIRA, "which repository?"], reply: "C-ASKED: Mira asks which repository; I asked you." },
     { key: "C1", match: [SETTLED], reply: "Q1-FINAL: the release is tagged." });
   f.script(f.mira.id,
@@ -139,7 +139,7 @@ it("Q2 takes Clive's answers reply as the answer to the card Mira's ask tool wai
   await f.askMeFirst();
   const question = "Should the fix cover only the footer text?";
   f.script(f.clive.id,
-    { key: "C0", match: ["Q2-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "Q2-BRIEF: apply the fix to the pricing page." } }], reply: "C0: Mira is on it." },
+    { key: "C0", match: ["Q2-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "Q2-BRIEF: apply the fix to the pricing page." } }], reply: "C0: Mira is on it." },
     { key: "C1", match: [SETTLED], reply: "Q2-FINAL: the fix is in." });
   f.script(f.mira.id, { key: "M1", match: ["Q2-BRIEF"], timeoutMs: 90_000,
     steps: [{ server: "dusk", tool: "ask_user", arguments: { question, choices: ["Only the footer text", "The footer and the welcome text"] }, capture: { answer: "([\\s\\S]+)" } }],
@@ -165,8 +165,8 @@ it("Q2 takes Clive's answers reply as the answer to the card Mira's ask tool wai
 
 it("F1 hands Clive's correction to the turn Mira is running for him, and her one result carries it", () => scenario(async (f) => {
   f.script(f.clive.id,
-    { key: "C0", match: ["F1-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "F1-BRIEF: export the invoices to CSV." } }], reply: "C0: Mira is exporting." },
-    { key: "C-MORE", match: ["F1-MORE"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "F1-ADD: also include the tax column." } }], reply: "C-MORE: told Mira." },
+    { key: "C0", match: ["F1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "F1-BRIEF: export the invoices to CSV." } }], reply: "C0: Mira is exporting." },
+    { key: "C-MORE", match: ["F1-MORE"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "F1-ADD: also include the tax column." } }], reply: "C-MORE: told Mira." },
     { key: "C1", match: [SETTLED], reply: "F1-FINAL: exported with the tax column." });
   f.script(f.mira.id, { key: "M1", match: ["F1-BRIEF"], readyFile: f.ready("mira"), gateFile: f.gate("mira"), echoSteered: true, reply: "F1-RESULT: exported 42 rows." });
   try {
@@ -226,8 +226,8 @@ it("F2 keeps Clive's two briefs and his follow-up in Mira's one chat, opens no t
 it("F4 keeps a second assignment Clive hands Mira in the same turn its own job, though the first is already running", () => scenario(async (f) => {
   f.script(f.clive.id,
     { key: "C0", match: ["F4-JOB"], steps: [
-      { arguments: { bot_ids: [f.mira.id], message: "F4-A-BRIEF: export the invoices." } },
-      { delayMs: 2_000, arguments: { bot_ids: [f.mira.id], message: "F4-B-BRIEF: export the receipts." } }], reply: "C0: two exports under way." },
+      { arguments: { title: "Work", bot_ids: [f.mira.id], message: "F4-A-BRIEF: export the invoices." } },
+      { delayMs: 2_000, arguments: { title: "Work", bot_ids: [f.mira.id], message: "F4-B-BRIEF: export the receipts." } }], reply: "C0: two exports under way." },
     { key: "C1", match: [SETTLED], repeat: true, reply: "F4-WOKE: an export is in." });
   f.script(f.mira.id,
     { key: "MA", match: ["F4-A-BRIEF"], readyFile: f.ready("mira"), gateFile: f.gate("mira"), reply: "F4-A-RESULT: invoices exported." },

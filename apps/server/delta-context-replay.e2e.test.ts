@@ -40,7 +40,7 @@ it("credits a replacement session only with its rebuild, and its return is woken
   f.plan[f.chief.id] = { turns: [
     {},
     f.delegate("r1", [f.lead], "REQUEST_ONE build it"),
-    { steps: [{ arguments: { bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO also test it", rework: true } }], reply: "Round two sent" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO also test it", rework: true } }], reply: "Round two sent" },
     ...Array.from({ length: chat }, (_, i) => ({ reply: `chat reply ${i}` })),
     { reply: "recovered reply" },
     { reply: "Final" },

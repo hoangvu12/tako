@@ -64,7 +64,7 @@ it.each(["already busy", "became busy during approval"])(
       // The route asks the person before it queues anything, so the call stays open; a rejection handler is attached at once so
       // teardown never turns a failed assertion into an unhandled HTTP rejection.
       if (scenario === "already busy") await occupy();
-      const pendingAsk = api("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: requestText, consult: true }, true)
+      const pendingAsk = api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: requestText, consult: true }, true)
         .then(value => ({ value }), error => ({ error }));
       await expect.poll(async () => (await sourceCards()).length, { timeout: 15_000 }).toBe(1);
       const [card] = await sourceCards();

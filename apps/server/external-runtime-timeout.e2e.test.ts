@@ -31,7 +31,7 @@ it("answers an external caller's long ask at once and lets it poll the slow peer
     writeFileSync(join(session.info.dataDir, "external-runtimes.json"), JSON.stringify({ [source.id]: { token: TOKEN, threadId: sourceThread } }), { mode: 0o600 });
 
     const started = Date.now();
-    const asked = await api("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Only this long question.", consult: true }, true);
+    const asked = await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Only this long question.", consult: true }, true);
     // Immediate: the peer's turn is held open by the gate the whole time.
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(asked).toMatchObject({ rootId: expect.any(String), receipts: [{ botId: peer.id, outcome: "started", requestId: expect.any(String) }] });

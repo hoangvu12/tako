@@ -140,7 +140,7 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
   const request = "S1-JOB: have Mira export the invoices to CSV and own the result.";
   const brief = "S1-BRIEF: export the invoices to CSV and report the row count.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S1-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is on it." },
+    { key: "C0", match: ["S1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is on it." },
     { key: "C1", match: [SETTLED], reply: "S1-FINAL: Mira exported the invoices." });
   f.script(f.mira.id, { key: "M1", match: ["S1-BRIEF"], reply: "S1-RESULT: exported 42 rows to invoices.csv." });
   const job = f.clive.activeTaskId;
@@ -183,7 +183,7 @@ it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, c
   await askMeFirst(f);
   const brief = "S2-BRIEF: tag the release in the repository and report the tag.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S2-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
+    { key: "C0", match: ["S2-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
     { key: "C-ASKED", match: ["stopped on a question for", "[From @Mira (bot) · question on assignment", "which repository?"], reply: "C-ASKED: Mira needs the repository." },
     { key: "C1", match: [SETTLED], reply: "S2-FINAL: the release is tagged." });
   f.script(f.mira.id,
@@ -228,7 +228,7 @@ it("S2b resumes the Chief once with a parked question, keeps one question chip a
   await askMeFirst(f);
   const brief = "S2B-BRIEF: tag the release in the repository and report the tag.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S2B-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
+    { key: "C0", match: ["S2B-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
     { key: "C-ASKED", match: ["stopped on a question for", "[From @Mira (bot) · question on assignment", "which repository?"], reply: "C-ASKED: Mira needs the repository." });
   f.script(f.mira.id, { key: "M1", match: ["S2B-BRIEF"], reply: "I can tag it once I know where.\nNEEDS INPUT: which repository?" });
   const job = f.clive.activeTaskId;
@@ -270,7 +270,7 @@ it("S2b resumes the Chief once with a parked question, keeps one question chip a
 it("S3 runs a cut teammate turn again once after a restart and resumes the Chief with the report", () => scenario(async (f) => {
   const brief = "S3-BRIEF: run the migration and report.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S3-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is migrating." },
+    { key: "C0", match: ["S3-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is migrating." },
     { key: "C1", match: [SETTLED], reply: "S3-FINAL: migrated after the restart." });
   // The rerun is the more specific entry and sits first, so the cut turn (which may leave no evidence) never swallows it.
   f.script(f.mira.id,
@@ -314,7 +314,7 @@ it("S3 runs a cut teammate turn again once after a restart and resumes the Chief
 it("S4 cancels queued work and the Chief's record when the person stops the conversation, and resumes nothing", () => scenario(async (f) => {
   expect((await f.api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 1 } })).status).toBe(200);
   f.script(f.clive.id,
-    { key: "C0", match: ["S4-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "S4-BRIEF: audit the dependencies and report." } }], reply: "C0: Mira will audit." },
+    { key: "C0", match: ["S4-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "S4-BRIEF: audit the dependencies and report." } }], reply: "C0: Mira will audit." },
     { key: "C1", match: [SETTLED], reply: "S4-FINAL: never" });
   f.script(f.mira.id,
     { key: "M-HOLD", match: ["S4-HOLD"], readyFile: f.ready("hold"), gateFile: f.gate("hold"), reply: "S4-HELD: released." },

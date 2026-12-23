@@ -21,8 +21,8 @@ it("keeps a question about which of the person's accounts to use for the person,
     const planPath = join(session.info.dataDir, "room-plan.json");
     writeFileSync(planPath, JSON.stringify({
       [rules.id]: { script: [
-        { key: "M1", match: ["M1-JOB"], steps: [{ arguments: { bot_ids: [mail.id], message: "M1-ASK: get email working for the person" } }], reply: "M1: asked Mail." },
-        { key: "M1-ASKED", match: ["M1-JOB", "Which email account should be connected"], steps: [{ arguments: { bot_ids: [mail.id], message: "Gmail, with the person's own address" }, expectError: true }],
+        { key: "M1", match: ["M1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [mail.id], message: "M1-ASK: get email working for the person" } }], reply: "M1: asked Mail." },
+        { key: "M1-ASKED", match: ["M1-JOB", "Which email account should be connected"], steps: [{ arguments: { title: "Work", bot_ids: [mail.id], message: "Gmail, with the person's own address" }, expectError: true }],
           reply: "M1-ASKED: Mail needs you to say which email account to connect." },
       ] },
       [mail.id]: { script: [

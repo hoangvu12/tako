@@ -82,7 +82,7 @@ async function launch() {
     play(pesto.id, "usage-limit", weekly(Math.floor(Date.now() / 1000) + 3 * 86_400));
     await send();
     const call = await agentTools(threadId, chief.id);
-    const handed = await call("coordinate_bots", { bot_ids: [pesto.id], message: "Draft the launch note.", request_key: "launch-note" });
+    const handed = await call("coordinate_bots", { title: "Work", bot_ids: [pesto.id], message: "Draft the launch note.", request_key: "launch-note" });
     expect(JSON.stringify(handed)).not.toContain('"isError":true');
     const before = told(threadId, chief.id);
     play(`${threadId}:${chief.id}`, "happy");

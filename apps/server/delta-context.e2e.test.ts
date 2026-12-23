@@ -147,7 +147,7 @@ it("keeps provenance and exactly-once delivery across rework rounds to the same 
   f.plan[f.chief.id] = { turns: [
     {},
     f.delegate("r1", [f.lead], "REQUEST_ONE please build it"),
-    { steps: [{ arguments: { bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO please also test it", rework: true } }], reply: "" },
+    { steps: [{ arguments: { title: "Work", bot_ids: [f.lead.id], request_key: "r2", message: "REQUEST_TWO please also test it", rework: true } }], reply: "" },
     { reply: "" },
   ] };
   await f.send("Please have Engineering build and then test it.");
@@ -187,7 +187,7 @@ it("keeps provenance and exactly-once delivery across rework rounds to the same 
 
 it("keeps the person's request on work a one-way notice's recipient hands on", () => fixture(async (f) => {
   f.plan[f.chief.id] = { steps: [{ arguments: { bot_ids: [f.lead.id], message: "SEND_BRIEF own the export", thread: "new", reply: "none" } }], reply: "Sent" };
-  f.plan[f.lead.id] = { steps: [{ arguments: { bot_ids: [f.qa.id], request_key: "check", message: "QA_BRIEF check the export" } }], reply: "Assigned", resumeReply: "Done" };
+  f.plan[f.lead.id] = { steps: [{ arguments: { title: "Work", bot_ids: [f.qa.id], request_key: "check", message: "QA_BRIEF check the export" } }], reply: "Assigned", resumeReply: "Done" };
   f.plan[f.qa.id] = { reply: "QA_RESULT" };
   await f.send("PERSON_LINEAGE please get the export owned and checked");
   await f.wait();

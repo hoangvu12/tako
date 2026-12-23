@@ -88,7 +88,7 @@ describe("work a bot hands on brings the person's own words", () => {
     const mate = await newBot(there, `Mate ${device}`);
     await expect.poll(async () => { const row = await listed(desktopD, mate.id); return Boolean(row) && row!.deviceOffline !== true; }, { timeout: 60_000 }).toBe(true);
     script(there, mate, { key: `mate-${device}`, match: ["Rework the sign-up form."], reply: "Done." });
-    script(desktopD, lead, { key: `lead-${device}`, match: ["Fix the sign-up page"], steps: [{ arguments: { bot_ids: [mate.id], message: "Rework the sign-up form." } }], reply: "Handed on." });
+    script(desktopD, lead, { key: `lead-${device}`, match: ["Fix the sign-up page"], steps: [{ arguments: { title: "Work", bot_ids: [mate.id], message: "Rework the sign-up form." } }], reply: "Handed on." });
     await say(lead, "Fix the sign-up page, but don't touch the colours");
     const text = received(await turnOf(there, `mate-${device}`));
     expect(text).toMatch(/> Fix the sign-up page, but don't touch the colours\n\nBrief from @Lead [\w-]+:\nRework the sign-up form\.$/);
@@ -101,7 +101,7 @@ describe("work a bot hands on brings the person's own words", () => {
       { key: `shared-${name}`, match: [brief], steps: [start(name, `Part of ${name}.`)], reply: "Started." },
       { key: `part-${name}`, match: [`Part of ${name}.`], reply: "Done." }];
     script(desktopD, mate, { key: "dentist", match: ["Book the dentist"], reply: "Booked." }, ...work("form", "Rework the form."), ...work("trip", "Plan my trip"));
-    script(desktopD, lead, { key: "lead-form", match: ["Keep the colours"], steps: [{ arguments: { bot_ids: [mate.id], message: "Rework the form." } }], reply: "Handed on." });
+    script(desktopD, lead, { key: "lead-form", match: ["Keep the colours"], steps: [{ arguments: { title: "Work", bot_ids: [mate.id], message: "Rework the form." } }], reply: "Handed on." });
 
     await say(mate, "Book the dentist");
     await say(lead, "Keep the colours");

@@ -144,7 +144,7 @@ describe("teammates on another Device", () => {
   it("closes the work thread it opened on the other Device once that work's result is back", async () => {
     script(serverB, archivist, { key: "tally", match: ["Tally the shelf 7e1f."], reply: "The shelf holds 9 boxes 2d6a." });
     script(serverA, planner,
-      { key: "tally-hand", match: ["Get the shelf tallied 4c0b"], steps: [{ arguments: { bot_ids: [archivist.id], message: "Tally the shelf 7e1f." } }], reply: "Handed over." },
+      { key: "tally-hand", match: ["Get the shelf tallied 4c0b"], steps: [{ arguments: { title: "Work", bot_ids: [archivist.id], message: "Tally the shelf 7e1f." } }], reply: "Handed over." },
       { key: "tally-back", match: ["The shelf holds 9 boxes 2d6a."], reply: "Archivist tallied 9 boxes." });
     const handed = JSON.parse(replies(await say(serverA, planner, "Get the shelf tallied 4c0b", "tally-hand"))[0]!.text) as { receipts: Array<{ threadId: string }> };
     const { threadId } = handed.receipts[0]!;
@@ -223,7 +223,7 @@ describe("teammates on another Device", () => {
   it("keeps a bot set to talk only to certain bots to those, on any Device", async () => {
     script(serverA, narrow,
       { key: "narrow-list", match: ["Check the team 7c1b"], steps: [{ tool: "list_bots", arguments: {} }], reply: "Listed." },
-      { key: "narrow-send", match: ["Send it to the courier 3e9f"], steps: [{ arguments: { bot_ids: [courier.id], message: "Carry the parcel 5a2d." }, expectError: true }], reply: "Refused." });
+      { key: "narrow-send", match: ["Send it to the courier 3e9f"], steps: [{ arguments: { title: "Work", bot_ids: [courier.id], message: "Carry the parcel 5a2d." }, expectError: true }], reply: "Refused." });
     const [listedText] = replies(await say(serverA, narrow, "Check the team 7c1b", "narrow-list")).map((one) => one.text);
     expect(listedText).toContain(`Archivist [id: ${archivist.id}`);
     expect(listedText).not.toContain("Courier");
@@ -257,7 +257,7 @@ describe("teammates on another Device", () => {
     }, { timeout: 60_000, interval: 500 });
     script(serverA, planner,
       { key: "list-offline", match: ["Check the team 9a6e"], steps: [{ tool: "list_bots", arguments: {} }], reply: "Listed." },
-      { key: "send-offline", match: ["Hand the index over 4f8b"], steps: [{ arguments: { bot_ids: [archivist.id], message: "Rebuild the index 0c5e." }, expectError: true }], reply: "Refused." });
+      { key: "send-offline", match: ["Hand the index over 4f8b"], steps: [{ arguments: { title: "Work", bot_ids: [archivist.id], message: "Rebuild the index 0c5e." }, expectError: true }], reply: "Refused." });
     const [listedText] = replies(await say(serverA, planner, "Check the team 9a6e", "list-offline")).map((one) => one.text);
     expect(listedText).toMatch(new RegExp(`^- Archivist \\[id: ${archivist.id}\\] · server-b · offline \\(last seen \\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ, (just now|\\d+ min ago)\\)$`, "m"));
 

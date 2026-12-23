@@ -280,7 +280,7 @@ it("recovers a coordinated specialist and returns its result to the Chief exactl
     const planPath = join(dataDir, "room-plan.json");
     writeFileSync(planPath, JSON.stringify({
       [chief.id]: { turns: [
-        { steps: [{ arguments: { bot_ids: [specialist.id], request_key: "recovery-check", message: brief } }], reply: "Assigned the recovery check" },
+        { steps: [{ arguments: { title: "Work", bot_ids: [specialist.id], request_key: "recovery-check", message: brief } }], reply: "Assigned the recovery check" },
         { expectContextIncludes: [specialistReply], reply: finalReply },
       ] },
       [specialist.id]: { turns: [{ expectContextIncludes: [brief], reply: specialistReply }] },

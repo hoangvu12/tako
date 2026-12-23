@@ -664,7 +664,7 @@ it("T10 parks a teammate's turn on its credential card, tells the Chief at once,
   expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { chiefOfStaff: true })).status).toBe(200);
   const brief = "T10-BRIEF: set up the Grok model for the export; ask for the key you need.";
   f.script(f.clive.id,
-    { key: "C0", match: ["T10-JOB"], steps: [{ arguments: { bot_ids: [mira.id], message: brief } }], reply: "C0: Mira is on it." },
+    { key: "C0", match: ["T10-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [mira.id], message: brief } }], reply: "C0: Mira is on it." },
     { key: "C-WAITS", match: ["[From @Mira (bot) · note on assignment", "T10-JOB"], reply: "C-WAITS: Mira waits on the key; nothing else is open." },
     { key: "C1", match: [SETTLED], reply: "T10-FINAL: the export model is set up." });
   f.script(mira.id,

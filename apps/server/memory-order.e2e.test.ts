@@ -29,7 +29,7 @@ it("starts the person's own line ahead of a hand-off that was already waiting fo
   await f.api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
   const gate = join(f.dataDir, "first-may-finish"), firstRunning = join(f.dataDir, "first-running");
   writeFileSync(f.planPath, JSON.stringify({
-    [chief.id]: { steps: [{ arguments: { bot_ids: [first.id], message: "First job" } }, { arguments: { bot_ids: [second.id], message: "Second job" } }], reply: "Sent", resumeReply: "Done" },
+    [chief.id]: { steps: [{ arguments: { title: "Work", bot_ids: [first.id], message: "First job" } }, { arguments: { title: "Work", bot_ids: [second.id], message: "Second job" } }], reply: "Sent", resumeReply: "Done" },
     [first.id]: { gateFile: gate, readyFile: firstRunning, reply: "First done" },
     [second.id]: { reply: "Second done" },
     [person.id]: { reply: "Yours" },
@@ -61,7 +61,7 @@ it("with 13 bots, a hand-off to a busy bot waits in its one chat while one to a 
   await f.api(`/api/bots/${chief.id}`, { chiefOfStaff: true }, "PATCH");
   const gate = join(f.dataDir, "target-may-finish");
   writeFileSync(f.planPath, JSON.stringify({
-    [chief.id]: { steps: [{ arguments: { bot_ids: [target.id], message: "While you are busy" } }, { arguments: { bot_ids: [other.id], message: "Also while busy" } }], reply: "Sent", resumeReply: "Done" },
+    [chief.id]: { steps: [{ arguments: { title: "Work", bot_ids: [target.id], message: "While you are busy" } }, { arguments: { title: "Work", bot_ids: [other.id], message: "Also while busy" } }], reply: "Sent", resumeReply: "Done" },
     [target.id]: { gateFile: gate, reply: "Done" },
     [other.id]: { reply: "Done" },
   }));

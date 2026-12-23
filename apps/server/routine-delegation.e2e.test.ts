@@ -63,7 +63,7 @@ describe("routine delegation through the isolated harness", () => {
     return await runState(run.id);
   };
   const delegate = async (threadId: string, outcome: "queued" | "started" = "started") => {
-    const result = await api("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Produce the fixture report." }, await token(threadId));
+    const result = await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(threadId));
     expect(result.receipts).toHaveLength(1);
     expect(result.receipts[0]).toMatchObject({ botId: peer.id, outcome, requestId: expect.any(String) });
     expect(result.message).toBe("Sent.");
@@ -139,7 +139,7 @@ describe("routine delegation through the isolated harness", () => {
     await api("PATCH", `/api/bots/${source.id}`, { approvePeerComms: true, approvalMode: "ask" });
     const run = await start();
     // The route asks the person before anything is queued, so the call stays open until the card is answered.
-    const pending = raw("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
+    const pending = raw("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
     await expect.poll(async () => (await messages(run.threadId)).some((message) => message.card?.tool === "delegate_bot"), { timeout: 15_000 }).toBe(true);
     const card = (await messages(run.threadId)).find((message) => message.card?.tool === "delegate_bot");
     expect(rows().map((node) => [Boolean(node.parentId), node.threadId])).toEqual([[false, run.threadId]]);
@@ -210,7 +210,7 @@ describe("routine delegation through the isolated harness", () => {
     unlinkSync(file(run.threadId, "json"));
     await api("POST", `/api/bots/${source.id}/messages`, { threadId: run.threadId, text: "A new request: ask the peer for a fresh report." });
     const coordinated = await api("POST", "/api/internal/coordinate-bots", {
-      botIds: [peer.id], message: "Produce a fresh fixture report.",
+      title: "Work", botIds: [peer.id], message: "Produce a fresh fixture report.",
     }, await token(run.threadId));
     expect(coordinated.receipts).toHaveLength(1);
     const requestId = coordinated.receipts[0].requestId;
@@ -230,7 +230,7 @@ describe("routine delegation through the isolated harness", () => {
   it("does not dispatch an approved handoff after the routine was cancelled", async () => {
     await api("PATCH", `/api/bots/${source.id}`, { approvePeerComms: true, approvalMode: "ask" });
     const run = await start();
-    const pending = raw("POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
+    const pending = raw("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
     await expect.poll(async () => (await messages(run.threadId)).some((message) => message.card?.tool === "delegate_bot"), { timeout: 15_000 }).toBe(true);
     const card = (await messages(run.threadId)).find((message) => message.card?.tool === "delegate_bot");
     await api("POST", `/api/routine-runs/${run.id}/cancel`);

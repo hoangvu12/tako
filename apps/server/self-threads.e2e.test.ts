@@ -16,7 +16,7 @@ it("opens threads from a hand-off and from a thread it opened, and refuses the f
     const open = (title: string, message: string, expectError = false) => ({ tool: "start_thread", arguments: { title, message }, expectError });
     writeFileSync(planPath, JSON.stringify({
       [asker.id]: { script: [
-        { key: "J1", match: ["J1-JOB"], steps: [{ arguments: { bot_ids: [books.id], message: "J1-ASK: check each ledger, one thread per ledger" } }], reply: "J1: asked Books." },
+        { key: "J1", match: ["J1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [books.id], message: "J1-ASK: check each ledger, one thread per ledger" } }], reply: "J1: asked Books." },
         { key: "J1-DONE", match: ["J1-BACK: ledger 1 balances"], reply: "J1-DONE: Books checked the ledgers." },
       ] },
       [books.id]: { script: [

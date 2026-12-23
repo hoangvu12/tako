@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import type { LinkedServer } from "./testing/linked-servers.ts";
@@ -169,6 +171,32 @@ it.concurrent("takes the person's answer from the working bot's own chat, by the
   expect(await states(desk)).toEqual({ Colour: "replied" });
   const [half] = await bots.half(press, desk);
   expect((await bots.messages(server, half!.threadId)).filter((row) => row.jobPart?.part === "answer" && !row.forModel).map((row) => row.text)).toEqual(["Green, they said."]);
+  expect(bots.unplanned(desk, press)).toEqual([]);
+}, 120_000);
+
+it.concurrent("gives the asking bot its own copy of every file, and overwrites none of an earlier job with the same title", async () => {
+  const [desk, press] = await pair("Copies");
+  const flyer = bots.file(press, "flyer.txt", "First flyer.");
+  bots.script(desk,
+    { key: "copies-go", match: ["COPIES-GO"], steps: [ask(press, "Flyer", "COPIES-FLYER: draw it")], reply: "Asked." },
+    { key: "copies-again", match: ["COPIES-AGAIN"], steps: [ask(press, "Flyer", "COPIES-ASK: ask your person first")], reply: "Asked." },
+    { key: "copies-question", match: ["is blocked on a question"], reply: "They'll say." },
+    { key: "copies-read", ...ended });
+  bots.script(press,
+    { key: "copies-flyer", match: ["COPIES-FLYER"], steps: [{ tool: "attach_file", arguments: { path: flyer } }], reply: "Drawn." },
+    { key: "copies-ask", match: ["COPIES-ASK"], reply: "NEEDS INPUT: Which one?" });
+  await bots.say(desk, "COPIES-GO");
+  await soon(() => bots.answers(desk).length).toEqual(1);
+  bots.file(press, "flyer.txt", "Second flyer.");
+  await bots.say(desk, "COPIES-AGAIN");
+  await soon(() => bots.ran("copies-question")).toEqual(1);
+  const second = (await bots.jobLines(press)).at(-1)!.id;
+  bots.script(press, { key: "copies-own", match: ["COPIES-OWN"], steps: [{ arguments: { job: second, message: "This one.", files: [flyer] } }], reply: "Passed on." });
+  await bots.say(press, "COPIES-OWN");
+
+  await soon(() => bots.answers(desk).length).toEqual(2);
+  const folder = join(server.dataDir, "workspaces", desk.id, "from-bots");
+  expect(bots.answers(desk).map((answer) => bots.copies(answer))).toEqual([{ [join(folder, "Flyer", "flyer.txt")]: "First flyer." }, { [join(folder, "Flyer 2", "flyer.txt")]: "Second flyer." }]);
   expect(bots.unplanned(desk, press)).toEqual([]);
 }, 120_000);
 

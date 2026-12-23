@@ -274,7 +274,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       const asked = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [peer.id], message: "Vellum, is the branch green?", consult: true },
+        { title: "Work", botIds: [peer.id], message: "Vellum, is the branch green?", consult: true },
         await capability(asker.id, asker.threadId),
       );
       expect(asked.status, JSON.stringify(asked.body)).toBe(200);
@@ -312,7 +312,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       const asked = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [peer.id], message: "Folio, still there?", consult: true },
+        { title: "Work", botIds: [peer.id], message: "Folio, still there?", consult: true },
         await capability(asker.id, asker.threadId),
       );
       expect(asked.status, JSON.stringify(asked.body)).toBe(200);
@@ -349,7 +349,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
     const asking = api(
       "POST",
       "/api/internal/coordinate-bots",
-      { botIds: [peer.id], message: "Dot, can you take the deploy?", consult: true },
+      { title: "Work", botIds: [peer.id], message: "Dot, can you take the deploy?", consult: true },
       await capability(asker.id, asker.threadId),
     );
     try {
@@ -394,7 +394,7 @@ describe("bot-to-bot coordination is recorded, not announced", () => {
       const asked = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [peer.id], message: "Sage, which colour?", consult: true },
+        { title: "Work", botIds: [peer.id], message: "Sage, which colour?", consult: true },
         await capability(asker.id, asker.threadId),
       );
       expect(asked.status, JSON.stringify(asked.body)).toBe(200);

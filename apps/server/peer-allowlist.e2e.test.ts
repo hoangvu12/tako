@@ -187,7 +187,7 @@ describe("peer allow-list", () => {
       await warmUp(clive.id);
       const token = await mintCapability(clive.id, clive.threadId);
       expect(await peerNames(clive.id, token)).toEqual(["Engineer"]);
-      const outcome = await api("POST", "/api/internal/coordinate-bots", { botIds: [specialist.id], message: "Review this small test plan", consult: true }, { authorization: `Bearer ${token}` });
+      const outcome = await api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [specialist.id], message: "Review this small test plan", consult: true }, { authorization: `Bearer ${token}` });
       expect(outcome.status, JSON.stringify(outcome.body)).toBe(200);
       expect(outcome.body.receipts).toEqual([expect.objectContaining({ botId: specialist.id, outcome: "started" })]);
       await expect.poll(() => botBusy(specialist.id), { timeout: 15_000 }).toBe(false);
@@ -239,7 +239,7 @@ describe("peer allow-list", () => {
       const openAsk = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [patch.id], message: "Patch, still there?", consult: true },
+        { title: "Work", botIds: [patch.id], message: "Patch, still there?", consult: true },
         { authorization: `Bearer ${token}` },
       );
       expect(openAsk.status).toBe(200);
@@ -251,7 +251,7 @@ describe("peer allow-list", () => {
       const refusedAsk = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [patch.id], message: "Patch, one more thing", consult: true },
+        { title: "Work", botIds: [patch.id], message: "Patch, one more thing", consult: true },
         { authorization: `Bearer ${token}` },
       );
       expect(refusedAsk.status).toBe(403);
@@ -259,7 +259,7 @@ describe("peer allow-list", () => {
       const refusedDelegation = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [patch.id], message: "Patch, take this" },
+        { title: "Work", botIds: [patch.id], message: "Patch, take this" },
         { authorization: `Bearer ${token}` },
       );
       expect(refusedDelegation.status).toBe(403);
@@ -268,7 +268,7 @@ describe("peer allow-list", () => {
       const allowedAsk = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [quill.id], message: "Quill, still there?", consult: true },
+        { title: "Work", botIds: [quill.id], message: "Quill, still there?", consult: true },
         { authorization: `Bearer ${token}` },
       );
       expect(allowedAsk.status).toBe(200);
@@ -278,7 +278,7 @@ describe("peer allow-list", () => {
       const allowedDelegation = await api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [quill.id], message: "Quill, take this" },
+        { title: "Work", botIds: [quill.id], message: "Quill, take this" },
         { authorization: `Bearer ${token}` },
       );
       expect(allowedDelegation.status, JSON.stringify(allowedDelegation.body)).toBe(200);
@@ -310,7 +310,7 @@ describe("peer allow-list", () => {
       const parked = api(
         "POST",
         "/api/internal/coordinate-bots",
-        { botIds: [helper.id], message: "Hedge, a quick one", consult: true },
+        { title: "Work", botIds: [helper.id], message: "Hedge, a quick one", consult: true },
         { authorization: `Bearer ${token}` },
       );
 

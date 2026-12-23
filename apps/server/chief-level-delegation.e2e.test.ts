@@ -27,7 +27,7 @@ it("starts a thread a Chief opens with a teammate at the Chief's level, and a Ch
   const bringIn = async (chief: any, threadId: string, teammate: any, requestKey: string) => {
     plans[teammate.id] = { turns: [{ reply: `${teammate.name} checked the fixture report.` }] };
     (plans[chief.id] ??= { turns: [] }).turns.push(
-      { steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [teammate.id], request_key: requestKey, message: "Check the fixture report and say what you found." } }],
+      { steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [teammate.id], request_key: requestKey, message: "Check the fixture report and say what you found." } }],
         reply: `Asked ${teammate.name} to check the report.` },
       { reply: `${teammate.name} checked the report.` },
     );
