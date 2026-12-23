@@ -37,6 +37,12 @@ export function removeOwnSkill(botId: string, name: string): ReturnType<typeof r
   return result;
 }
 
+function templateFromSkillMd(text: string) {
+  const parsed = parseSkillMd(text);
+  if ("error" in parsed) return parsed;
+  return { name: parsed.name, description: parsed.description, source: "written:app action", text, enabled: scanSkillText(text).length === 0 };
+}
+
 export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
   const { store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing } = deps;
   return async ({ req, res, url, path, method, json, readBody }) => {
@@ -45,18 +51,21 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
     m = path.match(/^\/api\/bots\/([\w-]+)\/skill-template$/);
     if (m && method === "POST") {
       if (!store.bot(m[1])) return json(res, 404, { error: "no such bot" });
-      const checked = botSkillTemplateSchema.safeParse(await readBody(req));
+      const body = await readBody(req);
+      const written = z.strictObject({ text: z.string() }).safeParse(body);
+      const template = written.success ? templateFromSkillMd(written.data.text) : null;
+      if (template && "error" in template) return json(res, 400, { error: template.error });
+      const checked = botSkillTemplateSchema.safeParse(template ?? body);
       if (!checked.success) return json(res, 400, { error: checked.error.message });
       const input = checked.data;
       const parsed = parseSkillMd(input.text);
       if ("error" in parsed || parsed.name !== input.name) return json(res, 400, { error: "Skill name does not match its contents" });
       const installed = installSkill(m[1], input.source, [{ path: "SKILL.md", content: input.text }]);
       if ("error" in installed) return json(res, 422, { error: installed.error });
-      if (input.enabled) {
-        const enabled = setSkillEnabled(m[1], input.name, true);
-        if ("error" in enabled) return json(res, 422, { error: enabled.error });
-      }
-      return json(res, 201, { installed });
+      if (!input.enabled) return json(res, 201, { installed });
+      const enabled = setSkillEnabled(m[1], input.name, true);
+      if ("error" in enabled) return json(res, 422, { error: enabled.error });
+      return json(res, 201, { installed: enabled });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills$/);
     if (m && method === "GET") {

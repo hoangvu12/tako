@@ -10205,7 +10205,7 @@ const duskActions = createDuskActions({ refusal: ownerControl, answer: answerAs.
     if (kind === "device") return deviceLink.devices().find((device) => device.id === id)?.name;
     return registry.get(id)?.displayName;
   },
-  decided: logDecided }); const botSkillManage = createBotSkillManage({ bots: () => store.bots, ownerControl, skills: (bot) => listBotSkills(bot), switchSkill: skillsHost.setBotSkillEnabled });
+  decided: logDecided }); const botSkillManage = createBotSkillManage({ link: deviceLink, botsHere, everyBot: botDirectory.members, ownerControl, skills: (bot) => listBotSkills(bot), switchSkill: skillsHost.setBotSkillEnabled });
 // after the save's own reload of cfg, which the same tick finishes
 onConfigSaved(() => { setImmediate(() => settingsSync.touch()); });
 onAccountChoice(() => settingsSync.touch());
