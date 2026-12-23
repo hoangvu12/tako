@@ -242,8 +242,8 @@ it.concurrent("keeps a job at the level it was given, also in what its threads o
   bots.script(press,
     { key: "cap-first", match: ["CAP-FIRST"], steps: [start("Old", "CAP-OLD: go", there.host)], reply: "Started." }, { key: "cap-old", match: ["CAP-OLD"], reply: "Old." },
     { key: "cap-chart", match: ["CAP-CHART"], steps: [start("Far", "CAP-FAR: go", there.host)], reply: "Started." },
-    { key: "cap-far", match: ["CAP-FAR"], steps: [start("Far kid", "CAP-FARKID: go"), start("Back", "CAP-BACK: go", here.host)], reply: "Far." }, { key: "cap-farkid", match: ["CAP-FARKID"], reply: "Far kid." },
-    { key: "cap-back", match: ["CAP-BACK"], steps: [start("Back kid", "CAP-BACKKID: go")], reply: "Back." }, { key: "cap-backkid", match: ["CAP-BACKKID"], reply: "Back kid." },
+    { key: "cap-far", match: ["CAP-FAR"], steps: [start("Far kid", "CAP-NEAR: go"), start("Back", "CAP-BACK: go", here.host)], reply: "Far." }, { key: "cap-farkid", match: ["CAP-NEAR"], reply: "Far kid." },
+    { key: "cap-back", match: ["CAP-BACK"], steps: [start("Back kid", "CAP-LAST: go")], reply: "Back." }, { key: "cap-backkid", match: ["CAP-LAST"], reply: "Back kid." },
     { key: "cap-results", match: [" finished"], repeat: true, reply: "Noted." });
   await bots.say(press, "CAP-FIRST");
   await soon(() => bots.levels("cap-old")).toEqual(["bypassPermissions"]);
