@@ -5,10 +5,12 @@ import { Loader2 } from "../icons";
 
 import type { LoginBots, LoginSummary, OnePasswordStatus, OnePasswordVault } from "../../../../packages/shared/logins";
 import { t } from "@/lib/i18n";
-import { addLogin, changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
+import { changeLogin, connectOnePassword, deleteLogin, disconnectOnePassword, grantVault, listLogins, refreshOnePassword } from "@/lib/logins";
 import { relativeTime } from "@/lib/relative-time";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStore } from "@/state/store";
+import { AddLoginDialog, ExactHostChoice } from "./AddLoginDialog";
+import { askConfirm } from "./ConfirmDialog";
 import { LoginBotPicker, LoginForm } from "./LoginForm";
 import { SavedSecretDialog, useSavedSecrets } from "./SavedSecretsSettings";
 import type { SavedSecretSummary } from "../../../../packages/shared/saved-secrets";
@@ -136,9 +138,6 @@ export function LoginsSettings() {
   const [onePassword, setOnePassword] = useState<OnePasswordStatus>({ connected: false });
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [site, setSite] = useState("");
-  const [addBots, setAddBots] = useState<LoginBots>("all");
-  const [addExact, setAddExact] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [editBots, setEditBots] = useState<LoginBots>("all");
   const [editExact, setEditExact] = useState(false);
@@ -158,6 +157,7 @@ export function LoginsSettings() {
   if (request && request.nonce !== seen) {
     setSeen(request.nonce);
     if (request.kind === "login") { setEditing(null); setDeleting(null); setAdding(true); }
+    else if (onePassword.connected) setTab("onepassword");
     else setConnectNonce(request.nonce);
   }
 
@@ -303,21 +303,7 @@ export function LoginsSettings() {
       </section>
       <AnimatePresence>{openSecret && <SavedSecretDialog key="saved-secret" secret={openSecret} hint={secretHint(openSecret)} onClose={() => setOpenSecret(null)}
         onRemove={async () => { await saved_secrets.remove(openSecret); setOpenSecret(null); }} />}</AnimatePresence>
-      <AnimatePresence>{adding && loginForm(t("settings.logins.add"), () => setAdding(false),
-        <LoginForm site={{ value: site, onChange: setSite }} compact submitLabel={t("settings.logins.save")} autoFocus
-          onCancel={() => setAdding(false)}
-          onSubmit={async (fields) => {
-            await addLogin(site, fields, addBots, addExact);
-            setAdding(false);
-            setSite("");
-            setAddBots("all");
-            setAddExact(false);
-            await load();
-          }}>
-          <ExactHostChoice checked={addExact} onChange={setAddExact} label={t("settings.logins.exactHost")} />
-          <LoginBotPicker value={addBots} onChange={setAddBots} bots={bots} />
-        </LoginForm>,
-      )}</AnimatePresence>
+      <AnimatePresence>{adding && <AddLoginDialog bots={bots} onAdded={load} onClose={() => setAdding(false)} />}</AnimatePresence>
       <AnimatePresence>{editingLogin && loginForm(editingLogin.site, () => setEditing(null),
         <>
           <LoginForm username={false} replacing compact submitLabel={t("settings.logins.saveChange")} autoFocus
@@ -490,15 +476,6 @@ function signInHostsLine(login: LoginSummary): string | null {
   return elsewhere.length ? t("settings.logins.signsInOn", { hosts: elsewhere.join(", ") }) : null;
 }
 
-function ExactHostChoice({ checked, onChange, label }: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
-  return (
-    <label className="flex items-start gap-2 text-[13px] leading-[18px] text-ink">
-      <input type="checkbox" name="exactHost" className="mt-[2px]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      {label}
-    </label>
-  );
-}
-
 function VaultAccess({ vault, bots, botNames, disabled, onChange }: {
   vault: OnePasswordVault;
   bots: ReadonlyArray<{ id: string; name: string }>;
@@ -550,7 +527,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
   const [error, setError] = useState<string | null>(null);
   // New item → 1Password opens the token dialog; nothing about 1Password shows until it is connected.
   const [seenNonce, setSeenNonce] = useState(openNonce);
-  if (openNonce !== seenNonce) { setSeenNonce(openNonce); if (!status.connected) setConnecting(true); }
+  if (openNonce !== seenNonce) { setSeenNonce(openNonce); setConnecting(true); }
   const run = async (kind: NonNullable<typeof busy>, work: () => Promise<OnePasswordStatus>) => {
     if (busy) return;
     setBusy(kind);
@@ -558,6 +535,14 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
     try { await onChange(await work()); if (kind === "connect") { setToken(""); setConnecting(false); } }
     catch (cause) { setError(friendlyError(cause, t("settings.logins.onePassword.error"))); }
     finally { setBusy(null); }
+  };
+  const disconnect = async () => {
+    const sure = await askConfirm({
+      title: t("settings.logins.onePassword.disconnectTitle"),
+      body: t("settings.logins.onePassword.disconnectBody"),
+      confirmLabel: t("settings.logins.onePassword.disconnect"),
+    });
+    if (sure) await run("disconnect", disconnectOnePassword);
   };
   const connect = (event: FormEvent) => {
     event.preventDefault();
@@ -598,7 +583,7 @@ function OnePasswordConnection({ status, disabled, bots, botNames, onChange, ope
               )}
               <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.refresh")}
                 value={busy === "refresh" ? <Loader2 size={13} className="animate-spin" /> : undefined} onClick={() => void run("refresh", refreshOnePassword)} />
-              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void run("disconnect", disconnectOnePassword)} />
+              <NavRow drill={false} disabled={disabled || busy !== null} title={t("settings.logins.onePassword.disconnect")} onClick={() => void disconnect()} />
           </>
         </SettingsRows>
         {error && !connecting && <p role="alert" className="mt-2 px-3 text-[12px] leading-4 text-danger">{error}</p>}

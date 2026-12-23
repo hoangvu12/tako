@@ -2672,6 +2672,8 @@
   "settings.logins.onePassword.connected": "Conectado a {vaults} · {count} inicios de sesión con sitio web",
   "settings.logins.onePassword.refresh": "Actualizar",
   "settings.logins.onePassword.disconnect": "Desconectar",
+  "settings.logins.onePassword.disconnectTitle": "¿Desconectar 1Password?",
+  "settings.logins.onePassword.disconnectBody": "Los bots no podrán usar sus inicios de sesión hasta que vuelvas a pegar un token.",
   "settings.logins.onePassword.vaults": "Bóvedas de 1Password",
   "settings.logins.onePassword.vaultUse": "{count} inicios de sesión · {who}",
   "settings.logins.onePassword.changeVault": "Cambiar quién puede usar {vault}",

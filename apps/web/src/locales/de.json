@@ -2763,6 +2763,8 @@
   "settings.logins.onePassword.connected": "Verbunden mit {vaults} · {count} Logins mit Website",
   "settings.logins.onePassword.refresh": "Aktualisieren",
   "settings.logins.onePassword.disconnect": "Trennen",
+  "settings.logins.onePassword.disconnectTitle": "1Password trennen?",
+  "settings.logins.onePassword.disconnectBody": "Bots können die Logins daraus erst wieder nutzen, wenn du erneut ein Token einfügst.",
   "settings.logins.onePassword.vaults": "1Password-Tresore",
   "settings.logins.onePassword.vaultUse": "{count} Logins · {who}",
   "settings.logins.onePassword.changeVault": "Ändern, wer {vault} verwenden kann",

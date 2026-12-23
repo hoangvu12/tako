@@ -1645,6 +1645,8 @@
   "settings.logins.onePassword.connected": "Đã kết nối với {vaults} · {count} thông tin đăng nhập có trang web",
   "settings.logins.onePassword.refresh": "Làm mới",
   "settings.logins.onePassword.disconnect": "Ngắt kết nối",
+  "settings.logins.onePassword.disconnectTitle": "Ngắt kết nối 1Password?",
+  "settings.logins.onePassword.disconnectBody": "Các bot không thể dùng thông tin đăng nhập trong đó cho đến khi bạn dán lại token.",
   "settings.logins.onePassword.vaults": "Kho lưu trữ 1Password",
   "settings.logins.onePassword.vaultUse": "{count} thông tin đăng nhập · {who}",
   "settings.logins.onePassword.changeVault": "Thay đổi ai có thể sử dụng {vault}",

@@ -1066,6 +1066,8 @@
   "settings.profiles.removed": "Цей профіль було видалено. Оберіть інший профіль браузера.",
   "settings.profiles.deleteUsers": "Ці боти перейдуть на власний браузер: {names}.",
   "settings.profiles.myChromeUnavailable": "Мій Chrome — для настільного застосунку, де боти працюють на вашому власному комп’ютері. Будь-де інде, як-от на сервері, вашого Chrome немає, тож кожен профіль використовує вбудований браузер.",
+  "settings.logins.onePassword.disconnectTitle": "Від’єднати 1Password?",
+  "settings.logins.onePassword.disconnectBody": "Боти не зможуть використовувати логіни з нього, доки ви знову не вставите токен.",
   "settings.connections.title": "API-ключі",
   "settings.connections.ready": "Сервіс підключених застосунків готовий",
   "settings.engines.title": "Провайдери моделей та акаунти",

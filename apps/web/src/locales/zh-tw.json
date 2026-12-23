@@ -1799,6 +1799,8 @@
   "settings.logins.onePassword.connected": "已連接 {vaults} · {count} 筆附網站的登入資訊",
   "settings.logins.onePassword.refresh": "重新整理",
   "settings.logins.onePassword.disconnect": "中斷連線",
+  "settings.logins.onePassword.disconnectTitle": "中斷 1Password 連線？",
+  "settings.logins.onePassword.disconnectBody": "在你重新貼上權杖之前，機器人無法使用其中的登入資訊。",
   "settings.logins.onePassword.vaults": "1Password 密碼庫",
   "settings.logins.onePassword.vaultUse": "{count} 筆登入資訊 · {who}",
   "settings.logins.onePassword.changeVault": "變更誰能使用 {vault}",

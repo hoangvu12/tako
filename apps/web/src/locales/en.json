@@ -2985,6 +2985,8 @@
   "settings.logins.onePassword.connected": "Connected to {vaults} · {count} logins with a website",
   "settings.logins.onePassword.refresh": "Refresh",
   "settings.logins.onePassword.disconnect": "Disconnect",
+  "settings.logins.onePassword.disconnectTitle": "Disconnect 1Password?",
+  "settings.logins.onePassword.disconnectBody": "Bots can't use its logins until you paste a token again.",
   "settings.logins.onePassword.vaults": "1Password vaults",
   "settings.logins.onePassword.vaultUse": "{count} logins · {who}",
   "settings.logins.onePassword.changeVault": "Change who can use {vault}",

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { ChevronRight, KeyRound, Plus } from "../../icons";
 import { t } from "@/lib/i18n";
 import { deleteLogin, listLogins } from "@/lib/logins";
@@ -9,6 +10,7 @@ import type { SavedSecretSummary } from "../../../../../packages/shared/saved-se
 import { Sheet } from "../Sheet";
 import { SheetPush } from "../SheetPush";
 import { EmptyState } from "../Illustration";
+import { AddLoginDialog } from "@/components/AddLoginDialog";
 import { contactCounts, useVaultContacts } from "@/components/VaultContacts";
 import { SettingsRow, SettingsSection } from "./SettingsRow";
 import { haptic } from "../haptics";
@@ -51,7 +53,7 @@ function VaultContactsSection({ active }: { active: boolean }) {
 }
 
 export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
-  const { state, dispatch } = useStore();
+  const { state } = useStore();
   const [entries, setEntries] = useState<VaultEntry[]>([]);
   const [selected, setSelected] = useState<VaultEntry | null>(null);
   const lastSelected = useRef<VaultEntry | null>(null);
@@ -62,6 +64,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const deleting = useRef(false);
+  const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const requestVersion = useRef(0);
   const load = useCallback(async () => {
@@ -84,7 +87,6 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
   };
   const title = (entry: VaultEntry) => entry.kind === "login" ? entry.value.site : entry.value.label;
   const account = (entry: VaultEntry) => entry.kind === "login" ? entry.value.username || t("mobile.vault.noAccount") : t("mobile.vault.secret");
-  const addLogin = () => { dispatch({ type: "toggleAppSettings", open: true, section: "logins" }); onClose(); };
   const view = vaultView({ loaded, loading, error: Boolean(error), count: entries.length });
   const back = () => { setSelected(null); setConfirming(false); setError(null); };
   const remove = async () => {
@@ -120,13 +122,14 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
         {view === "skeleton" ? <div role="status" aria-label={t("mobile.vault.loading")}>{[0, 1, 2].map((key) => <div key={key} aria-hidden className="flex min-h-[84px] items-center gap-3 px-3 py-3"><span className="size-10 shrink-0 rounded-full bg-ink/[0.06]" /><span className="flex-1 space-y-2"><span className="block h-4 w-2/5 rounded-full bg-ink/[0.06]" /><span className="block h-3 w-3/5 rounded-full bg-ink/[0.05]" /></span></div>)}</div>
           : view === "list" ? <>
             <ul data-settings-card="" className="flex flex-col gap-[2px] overflow-hidden rounded-[16px] [&>*]:bg-menu [&_.mobile-row]:rounded-none">{entries.map((entry) => <li key={`${entry.kind}:${entry.value.id}`}><button type="button" onClick={() => { setSelected(entry); setConfirming(false); setError(null); }} className="mobile-row flex min-h-[84px] w-full items-center gap-3 rounded-2xl px-3 py-3 text-left"><VaultTile /><span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-[16px] font-semibold text-ink">{title(entry)}</span><span dir="auto" className="mt-0.5 block truncate text-[14px] font-medium text-ink-secondary">{account(entry)}</span><span className="block truncate text-[14px] text-ink-secondary">{who(entry.value.bots)}</span></span><ChevronRight aria-hidden size={18} className="shrink-0 text-ink-tertiary" /></button></li>)}</ul>
-            <button type="button" onClick={addLogin} className="mobile-row mt-1 flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-[16px] font-semibold text-ink"><span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-ink/[0.06]"><Plus size={20} /></span>{t("mobile.vault.addLogin")}</button>
+            <button type="button" onClick={() => setAdding(true)} className="mobile-row mt-1 flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-[16px] font-semibold text-ink"><span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-ink/[0.06]"><Plus size={20} /></span>{t("mobile.vault.addLogin")}</button>
           </>
-          : view === "empty" ? <EmptyState art="key" title={t("mobile.vault.empty")} body={t("mobile.vault.emptyHint")} action={{ label: t("mobile.vault.addLogin"), onClick: addLogin, icon: <Plus aria-hidden size={18} /> }} className="pt-16" />
+          : view === "empty" ? <EmptyState art="key" title={t("mobile.vault.empty")} body={t("mobile.vault.emptyHint")} action={{ label: t("mobile.vault.addLogin"), onClick: () => setAdding(true), icon: <Plus aria-hidden size={18} /> }} className="pt-16" />
           : <EmptyState tone="error" art="key" title={t("mobile.vault.loadErrorTitle")} body={t("mobile.vault.loadErrorBody")} action={{ label: t("mobile.vault.retry"), onClick: () => void load() }} className="pt-16" />}
         {error && !selected && view === "list" && <p role="alert" className="px-3 py-4 text-[15px] text-danger">{error}</p>}
       </div>
       <VaultContactsSection active={open} />
+      <AnimatePresence>{adding && <AddLoginDialog bots={state.bots} onAdded={load} onClose={() => setAdding(false)} />}</AnimatePresence>
       <SheetPush open={Boolean(selected)} onClose={back} title={shown ? title(shown) : undefined}>
         {shown && (
           <div className="px-3 pt-2">

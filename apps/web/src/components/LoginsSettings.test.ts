@@ -172,6 +172,10 @@ describe("Settings → Logins", () => {
     expect(row.getAttribute("data-login-detail")).toContain("From 1Password · All bots");
     expect(row.querySelectorAll("button")).toHaveLength(0);
     await click("Disconnect");
+    const sure = document.body.querySelector('[role="alertdialog"]')!;
+    expect(sure.textContent).toContain("Bots can't use its logins until you paste a token again.");
+    expect(fixture.api, "nothing is disconnected before the answer").toHaveBeenCalledTimes(3);
+    await act(async () => { [...sure.querySelectorAll("button")].find((candidate) => candidate.textContent === "Disconnect")!.click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fixture.api).toHaveBeenNthCalledWith(4, "/api/logins/1password", { method: "DELETE" });
     await openOnePassword();
@@ -197,6 +201,15 @@ describe("Settings → Logins", () => {
     expect(fixture.api).toHaveBeenNthCalledWith(2, "/api/logins/1password/vaults/v1", { method: "PATCH", body: JSON.stringify({ bots: ["quill"] }) });
     expect(row().textContent).toContain("2 logins · Quill");
     expect(document.body.querySelector('[data-login-row="example.com"]')!.getAttribute("data-login-detail")).toContain("From 1Password · Quill");
+  });
+
+  it("New item › 1Password shows the connected 1Password", async () => {
+    fixture.api.mockResolvedValueOnce({ logins: [VAULT_LOGIN], onePassword: { connected: true, vaults: [{ id: "v1", title: "Shared with dusk bot", items: 1, bots: "all" }], items: 1 } });
+    await render();
+    const tab = () => [...document.body.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent?.startsWith("1Password"))!;
+    expect(tab().getAttribute("aria-selected")).toBe("false");
+    await openOnePassword();
+    expect(tab().getAttribute("aria-selected")).toBe("true");
   });
 
   it("says why 1Password refused a token", async () => {

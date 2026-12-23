@@ -1855,6 +1855,8 @@
   "settings.logins.onePassword.connected": "Подключено к {vaults} · {count} учётных данных с сайтом",
   "settings.logins.onePassword.refresh": "Обновить",
   "settings.logins.onePassword.disconnect": "Отключить",
+  "settings.logins.onePassword.disconnectTitle": "Отключить 1Password?",
+  "settings.logins.onePassword.disconnectBody": "Боты не смогут использовать логины из него, пока вы снова не вставите токен.",
   "settings.logins.onePassword.vaults": "Хранилища 1Password",
   "settings.logins.onePassword.vaultUse": "{count} учётных данных · {who}",
   "settings.logins.onePassword.changeVault": "Изменить, кто может пользоваться {vault}",

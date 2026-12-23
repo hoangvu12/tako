@@ -965,6 +965,8 @@
   "settings.profiles.busyMany": "{names} अब भी चल रहे हैं। यह ब्राउज़र प्रोफ़ाइल हटाने से पहले उन बॉट को रोकें।",
   "settings.profiles.temporaryHint": "अस्थायी सेशन लॉगिन तभी तक रखते हैं जब तक ऐप चल रहा है। वे डिस्क पर सेव नहीं होते।",
   "settings.profiles.myChromeUnavailable": "My Chrome डेस्कटॉप ऐप के लिए है, जहाँ बॉट आपके अपने कंप्यूटर पर चलते हैं। बाकी हर जगह, जैसे सर्वर पर, आपका कोई Chrome इस्तेमाल के लिए नहीं होता, इसलिए हर प्रोफ़ाइल बिल्ट-इन ब्राउज़र इस्तेमाल करती है।",
+  "settings.logins.onePassword.disconnectTitle": "1Password डिस्कनेक्ट करें?",
+  "settings.logins.onePassword.disconnectBody": "जब तक आप फिर से टोकन पेस्ट नहीं करते, बॉट इसके लॉगिन इस्तेमाल नहीं कर सकते।",
   "settings.connections.title": "API कुंजियाँ",
   "settings.connections.ready": "जुड़े हुए ऐप की सेवा तैयार है",
   "keys.opencode.label": "OpenCode API कुंजी",

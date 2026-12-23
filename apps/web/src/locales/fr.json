@@ -965,6 +965,8 @@
   "settings.profiles.busyMany": "{names} sont encore en cours. Arrêtez ces bots avant de supprimer ce profil de navigateur.",
   "settings.profiles.temporaryHint": "Les sessions temporaires gardent les identifiants seulement tant que l'app tourne. Elles ne sont pas enregistrées sur le disque.",
   "settings.profiles.myChromeUnavailable": "Mon Chrome est destiné à l’app de bureau, où les bots tournent sur votre propre ordinateur. Partout ailleurs, comme sur un serveur, il n’y a pas de Chrome à vous à utiliser, donc chaque profil utilise le navigateur intégré.",
+  "settings.logins.onePassword.disconnectTitle": "Déconnecter 1Password ?",
+  "settings.logins.onePassword.disconnectBody": "Les bots ne pourront plus utiliser ses identifiants tant que vous n’aurez pas collé un nouveau jeton.",
   "settings.connections.title": "Clés API",
   "settings.connections.ready": "Le service d'applications connectées est prêt",
   "keys.opencode.label": "Clé API OpenCode",

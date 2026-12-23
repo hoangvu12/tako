@@ -2204,6 +2204,8 @@
   "settings.logins.onePassword.connected": "已连接 {vaults} · {count} 条带网站的登录信息",
   "settings.logins.onePassword.refresh": "刷新",
   "settings.logins.onePassword.disconnect": "断开连接",
+  "settings.logins.onePassword.disconnectTitle": "断开 1Password？",
+  "settings.logins.onePassword.disconnectBody": "在你重新粘贴令牌之前，机器人无法使用其中的登录信息。",
   "settings.logins.onePassword.vaults": "1Password 密码库",
   "settings.logins.onePassword.vaultUse": "{count} 条登录信息 · {who}",
   "settings.logins.onePassword.changeVault": "更改谁能使用 {vault}",

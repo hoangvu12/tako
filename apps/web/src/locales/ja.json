@@ -1881,6 +1881,8 @@
   "settings.logins.onePassword.connected": "{vaults}に接続済み · Webサイト付きのログイン情報{count}件",
   "settings.logins.onePassword.refresh": "更新",
   "settings.logins.onePassword.disconnect": "接続を解除",
+  "settings.logins.onePassword.disconnectTitle": "1Passwordの接続を解除しますか？",
+  "settings.logins.onePassword.disconnectBody": "もう一度トークンを貼り付けるまで、ボットは1Passwordのログインを使えません。",
   "settings.logins.onePassword.vaults": "1PasswordのVault",
   "settings.logins.onePassword.vaultUse": "ログイン情報{count}件 · {who}",
   "settings.logins.onePassword.changeVault": "{vault}を使用できるボットを変更",

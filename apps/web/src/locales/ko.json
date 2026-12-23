@@ -2020,6 +2020,8 @@
   "settings.logins.onePassword.connected": "{vaults}에 연결됨 · 웹사이트가 있는 로그인 {count}개",
   "settings.logins.onePassword.refresh": "새로고침",
   "settings.logins.onePassword.disconnect": "연결 해제",
+  "settings.logins.onePassword.disconnectTitle": "1Password 연결을 해제할까요?",
+  "settings.logins.onePassword.disconnectBody": "토큰을 다시 붙여넣기 전까지 봇이 1Password 로그인을 사용할 수 없어요.",
   "settings.logins.onePassword.vaults": "1Password 보관함",
   "settings.logins.onePassword.vaultUse": "로그인 {count}개 · {who}",
   "settings.logins.onePassword.changeVault": "{vault} 사용 대상 변경",

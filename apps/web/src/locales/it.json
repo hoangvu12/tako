@@ -1781,6 +1781,8 @@
   "settings.logins.onePassword.connected": "Connesso a {vaults} · {count} accessi con un sito",
   "settings.logins.onePassword.refresh": "Aggiorna",
   "settings.logins.onePassword.disconnect": "Disconnetti",
+  "settings.logins.onePassword.disconnectTitle": "Disconnettere 1Password?",
+  "settings.logins.onePassword.disconnectBody": "I bot non potranno usare i suoi accessi finché non incolli di nuovo un token.",
   "settings.logins.onePassword.vaults": "Casseforti di 1Password",
   "settings.logins.onePassword.vaultUse": "{count} accessi · {who}",
   "settings.logins.onePassword.changeVault": "Cambia chi può usare {vault}",
