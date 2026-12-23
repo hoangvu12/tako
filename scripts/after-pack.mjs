@@ -1,4 +1,4 @@
-import { chmod, lstat, readFile } from "node:fs/promises";
+import { chmod, lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { LICENSE_FILES } from "./cua-linux-release.mjs";
 import {

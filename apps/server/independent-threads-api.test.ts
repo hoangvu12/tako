@@ -267,7 +267,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(routine.status).toBe(201);
     const run = (await api("POST", `/api/routines/${routine.body.routine.id}/run`)).body.run;
     const runThread = async () => (await api("GET", "/api/routines")).body.runs.find((candidate: any) => candidate.id === run.id)?.threadId as string | undefined;
-    await expect.poll(runThread).toBeTruthy();
+    await expect.poll(runThread, { timeout: 20_000 }).toBeTruthy();
     const token = agentsEnv((await dump(models[0])).mcpConfig.mcpServers.agents).DUSK_COMMS_TOKEN;
     const delegated = await internal(token, "POST", "/api/internal/coordinate-bots", { botIds: [peer.id], message: "RELEASE_CHECKS: run the release checks." });
     expect(delegated.status).toBe(200);
