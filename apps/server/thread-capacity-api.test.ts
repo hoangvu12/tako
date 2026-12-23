@@ -322,7 +322,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
     }
   }, 90_000);
 
-  it("dispatches a hand-off into the bot's idle chat without waiting for whole-bot idle, and holds the next in that chat", async () => {
+  it("starts a job while the bot works in another chat, holds the next job of the same bot, and ends each routine's run with its own answer", async () => {
     await limit(2);
     const target = await botWithThreads(2);
     const source = await botWithThreads(1);
@@ -355,40 +355,33 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
           authorization: `Bearer ${turn.token}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ botIds: [target.botId], message: "Delegated slot probe" }),
+        body: JSON.stringify({ botIds: [target.botId], title: "Slot probe", message: "Delegated slot probe" }),
       });
       const result = { status: response.status, body: await response.json() as any };
       evidence.push({ authority: "existing provider capability", path: "/api/internal/coordinate-bots", threadId: turn.threadId, result });
       expect(result.status, JSON.stringify(result.body)).toBe(200);
-      expect(result.body.receipts).toEqual([expect.objectContaining({ botId: target.botId, outcome, threadId: expect.any(String), requestId: expect.any(String) })]);
-      return { workThread: result.body.receipts[0].threadId as string, requestId: result.body.receipts[0].requestId as string };
+      expect(result.body.receipts).toEqual([expect.objectContaining({ botId: target.botId, outcome, requestId: expect.any(String) })]);
+      return result.body.receipts[0].requestId as string;
     };
     // Read it from the conversation, not the run record: a run keeps only the first 2,000 characters of its output.
     const expectWokenByCompletion = async (turn: { runId: string; threadId: string }, requestId: string) => {
       const replies = (await messages(turn.threadId)).filter((message) => message.role === "bot" && message.kind === "text");
       const reply = String(replies.at(-1)?.text ?? "");
       expect(reply.startsWith((await runState(turn.runId)).output)).toBe(true);
-      expect(reply).toContain(`@Capacity fixture finished assignment ${requestId}. Read it with assignment_status "${requestId}".`);
-      expect((await messages(turn.threadId)).some((message) => message.tool?.name === "Capacity fixture replied")).toBe(true);
+      expect(reply).toContain(`@Capacity fixture finished job ${requestId}. Read it with assignment_status "${requestId}".`);
+      expect((await messages(turn.threadId)).some((message) => message.botJob?.id === requestId && message.botJob.state === "replied")).toBe(true);
     };
     try {
-      // Every turn here runs from its thread's task folder, so the cwd-keyed gates cover the work threads too.
-      // One chat per bot (bc47760cb3): a hand-off lands in the thread the person wrote in last, here the idle threads[0].
       const fresh = (threadId: string) => { rmSync(threadFile(threadId, "gate"), { force: true }); rmSync(threadFile(threadId, "json"), { force: true }); };
       expect((await send(target.botId, target.threads[1], "HOLD_ONE_SLOT")).body.queued).toBeUndefined();
       await dump(target.threads[1]);
-      expect((await send(target.botId, target.threads[0], "QUICK_ONE")).body.queued).toBeUndefined();
-      await dump(target.threads[0]);
-      finish(target.threads[0]);
-      await expect.poll(() => busyThreads(target.botId), { timeout: 15_000 }).toEqual([target.threads[1]]);
-      fresh(target.threads[0]);
-      expect((await botState(target.botId)).busy).toBe(true);
 
       const first = await delegatorTurn();
       const dispatched = await delegate(first, "started");
-      expect(dispatched.workThread).toBe(target.threads[0]);
-      await dump(dispatched.workThread);
-      expect((await busyThreads(target.botId)).sort()).toEqual([...target.threads].sort());
+      await expect.poll(async () => (await busyThreads(target.botId)).length).toBe(2);
+      const between = (await busyThreads(target.botId)).find((threadId) => threadId !== target.threads[1])!;
+      expect(target.threads).not.toContain(between);
+      await dump(between);
       finish(first.threadId);
       await expect.poll(async () => (await runState(first.runId))?.status, { timeout: 15_000 }).toBe("waiting");
       expect((await runState(first.runId)).attention).toContain("handed on");
@@ -396,18 +389,17 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
 
       const second = await delegatorTurn();
       const held = await delegate(second, "queued");
-      expect(held.workThread, "the next hand-off waits in the same chat").toBe(dispatched.workThread);
       finish(second.threadId);
       await expect.poll(async () => (await runState(second.runId))?.status, { timeout: 15_000 }).toBe("waiting");
       expect((await runState(second.runId)).attention).toContain("handed on");
-      expect((await busyThreads(target.botId)).sort()).toEqual([...target.threads].sort());
+      expect((await busyThreads(target.botId)).sort()).toEqual([between, target.threads[1]].sort());
 
-      finish(dispatched.workThread);
+      finish(between);
       finish(first.threadId);
       await expect.poll(async () => (await runState(first.runId))?.status, { timeout: 20_000 }).toBe("completed");
-      await expectWokenByCompletion(first, dispatched.requestId);
+      await expectWokenByCompletion(first, dispatched);
       await expect.poll(async () => (await runState(second.runId))?.status, { timeout: 20_000 }).toBe("completed");
-      await expectWokenByCompletion(second, held.requestId);
+      await expectWokenByCompletion(second, held);
       await expect.poll(() => busyThreads(target.botId), { timeout: 15_000 }).toEqual([target.threads[1]]);
     } finally {
       for (const bot of [target, source]) {

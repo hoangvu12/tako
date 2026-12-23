@@ -1,59 +1,28 @@
-// Who answers a bot's question. At Full access ("Just do it") a question asked with an ask tool in work handed on that the
-// person started is not put to them: the bot takes its default, or hands a real choice to its requester.
-// Otherwise a question waits for the person, and an answer counts wherever it is given, also when their Chief or another
-// bot passes it on to the bot that asks, naming the question it answers. What the bot that handed work on sends to the
-// thread that work runs in goes into that work: it answers the question the work waits on, or reaches its running turn.
-// A Chief may also answer, for the person, a question a teammate it manages puts to them in a thread the Chief did not open.
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
-import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
+import type { BotRef } from "../../../packages/shared/bot-work.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "../peer-delivery.ts";
-import { newSinceLastHandOver, passedOnLead } from "../passed-on.ts";
-import { escapeNotes } from "../peer-provenance.ts";
-import { AUTHORITY } from "../provenance-label.ts";
-import { composeAddition } from "../runtime/envelope.ts";
-import { asksThePerson, ownChoice, personOnly, withDefault } from "../runtime/questions.ts";
-import type { Answerer } from "../runtime/types.ts";
-import { conversationLanguage, serverLine } from "../server-lines.ts";
+import { asksThePerson, ownChoice, personOnly } from "../runtime/questions.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { answerableInWords } from "./ask-cards.ts";
-import { sentRow } from "./handoff-sent.ts";
 
 export interface QuestionRoutingDeps {
-  store: Pick<Store, "bot" | "tasks" | "messagesFor" | "patchMessage" | "appendMessage" | "taskByThread">;
+  store: Pick<Store, "tasks" | "messagesFor" | "patchMessage" | "appendMessage" | "taskByThread">;
   active(): HandoffView[];
-  node(id: string): HandoffView | undefined;
-  parkedFor(botId: string): HandoffView[];
-  answerNode(id: string, text: string, by: Answerer, passedOn: PassedOnMessage[]): boolean;
+  name(botId: string): string | undefined;
   /** The bot's turn in `threadId` waits on this card's live request. */
   live(threadId: string, requestId: string): boolean;
   /** The bot's work in `threadId` was started by an outside event or runs with no person behind it. */
   unattended(botId: string, threadId: string): boolean;
   /** Answers the live question request a turn waits on; true when the turn took the answer. */
   answerLive(threadId: string, requestId: string, text: string): Promise<boolean>;
-  /** The open sign-in cards this work waits on were answered elsewhere: they settle, and the place goes back to its bot. */
-  settleSignIns(node: HandoffView): void;
   /** Hands `text` to the turn running in `threadId`, read at its next step as a person's line sent mid-turn is; false when
    * its engine cannot take it now. */
   steer(threadId: string, text: string): Promise<boolean>;
-  /** Work the sender's conversation carries may reach this thread: confined work reaches only what is confined already. */
-  mayReach(fromThreadId: string, toThreadId: string): boolean;
   /** The bot's owner drove this turn (owner-control.ts), so a choice the bot can make is its own to make. */
   ownerDriven(botId: string, threadId: string): boolean;
   /** The request a turn in `threadId` runs for; a second question in the same request reaches the person. */
   request(threadId: string): string | undefined;
-}
-
-type Teammate = Pick<BotRecord, "id" | "name" | "color">;
-
-const ENDED: ReadonlySet<HandoffView["status"]> = new Set(["completed", "failed", "cancelled"]);
-
-/** A question a bot waits on: parked work (its own question, or only sign-ins), or a turn waiting on its question card. */
-interface Waiting {
-  threadId: string;
-  question: string;
-  node?: HandoffView;
-  card?: Message;
 }
 
 export type WaitingQuestion = { botId: string; bot: string; threadId: string; thread: string; question: string; since: number };
@@ -67,11 +36,10 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
    * does every question in work an outside event started or in work that runs in their private chat. */
   function notAsked(input: { botId: string; threadId: string; level: ApprovalMode; question: string; asked?: Parameters<typeof ownChoice>[0] }): string | undefined {
     if (input.level !== "full" || personOnly(input.question)) return undefined;
-    const node = deps.active().find((n) => n.threadId === input.threadId && n.botId === input.botId && n.status === "running" && n.parentId !== undefined);
+    const node = deps.active().find((n) => n.threadId === input.threadId && n.botId === input.botId && n.status === "running" && n.job);
     if (!node) return ownChoice(input.asked) ? ownersChoice(input) : undefined;
-    const requester = node?.parentId ? deps.node(node.parentId) : undefined;
-    if (!node || !requester || node.origin?.kind === "outside") return undefined;
-    return `Not asked: at this level nobody is interrupted. Take the sensible default yourself, carry on, and say in one plain line what you chose. If you truly cannot choose, end your turn with NEEDS INPUT: and the question: @${store.bot(requester.botId)?.name ?? "your requester"} answers it, or asks the person.`;
+    if (node.origin?.kind === "outside") return undefined;
+    return `Not asked: at this level nobody is interrupted. Take the sensible default yourself, carry on, and say in one plain line what you chose. If you truly cannot choose, end your turn with NEEDS INPUT: and the question: @${deps.name(node.requester.botId!) ?? "your requester"} answers it, or asks the person.`;
   }
 
   const decided = new Map<string, string>();
@@ -86,91 +54,24 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
     return "Not asked: the person wants you to decide choices like this yourself. Pick what best fits their request, what they said before and your memory, carry on, and say in one plain line what you chose so they can change it. Ask again only for something only they know that you cannot look up.";
   }
 
-  const signInsOnly = (node: HandoffView): boolean => {
-    const rows = store.messagesFor(node.threadId);
-    return Boolean(node.cards?.length) && node.cards!.every((id) => rows.some((row) => row.id === id && row.signIn));
-  };
-
-  function waitingOn(target: Teammate): Waiting[] {
-    const parked = deps.parkedFor(target.id).filter((node) => node.parentId && (!node.cards?.length || signInsOnly(node)))
-      .map((node) => ({ threadId: node.threadId, question: withDefault(node.question ?? "").question, node }));
-    const live = store.tasks(target.id).flatMap((task) => {
-      const card = store.messagesFor(task.threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.live(task.threadId, row.card!.requestId!));
-      if (!card) return [];
-      const node = deps.active().find((n) => n.threadId === task.threadId && n.botId === target.id && n.status === "running");
-      return [{ threadId: task.threadId, question: card.card!.subtitle || card.card!.title, card, ...(node ? { node } : {}) }];
-    });
-    return [...parked, ...live];
+  async function intoTurn(job: HandoffView, from: BotRef, text: string, noted: (asked?: string) => string): Promise<boolean> {
+    if (job.status !== "running") return false;
+    const card = store.messagesFor(job.threadId).findLast((row) => !row.inbox && answerableInWords(row.card) && deps.live(job.threadId, row.card!.requestId!));
+    if (!card) return deps.steer(job.threadId, noted());
+    const question = card.card!.subtitle || card.card!.title;
+    if (personOnly(question) || !(await deps.answerLive(job.threadId, card.card!.requestId!, noted(question)))) return false;
+    answeredBy(job.threadId, card.id, from, text);
+    return true;
   }
 
-  /** `sender` handed this work on: its requester is a turn of that bot, still waiting for it. */
-  const handedOnBy = (node: HandoffView, senderId: string): boolean => {
-    const requester = node.parentId ? deps.node(node.parentId) : undefined;
-    return requester?.botId === senderId && !ENDED.has(requester.status);
-  };
-
-  async function relay(input: { sender: BotRecord; senderThreadId: string; senderNode?: HandoffView; target: Teammate; message: string; passedOn?: PassedOnMessage[]; answers?: string;
-    threadId?: string; sentThisTurn?: ReadonlySet<string> }): Promise<PeerDeliveryReceipt | undefined> {
-    const { sender, target, message } = input;
-    const waiting = waitingOn(target).filter((one) => deps.mayReach(input.senderThreadId, one.threadId));
-    // only work this very conversation handed on: a bot's one chat also runs what the sender's other conversations sent
-    const ownWork = (node: HandoffView | undefined): node is HandoffView => node !== undefined && node.threadId === input.threadId
-      && !input.sentThisTurn?.has(node.id) && handedOnBy(node, sender.id) && deps.node(node.parentId!)?.threadId === input.senderThreadId
-      && deps.mayReach(input.senderThreadId, node.threadId);
-    const pick = input.answers !== undefined ? waiting.find((one) => one.node?.id === input.answers)
-      : waiting.find((one) => one.node !== undefined && input.senderNode?.carrying?.includes(one.node.id) === true)
-        ?? waiting.find((one) => ownWork(one.node) && (one.card !== undefined || !one.node.cards?.length));
-    const refused = () => input.answers === undefined ? undefined : peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "failed",
-      detail: `nothing of ${target.name}'s waits on an answer as ${input.answers}: it was answered or its work ended. Send it without answers if it still needs doing` });
-    // A question in words only the person can answer; a wait on a card (a sign-in) is still settled from elsewhere.
-    if (pick && personOnly(pick.question) && !pick.node?.cards?.length) {
-      return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "failed",
-        detail: `only the person can answer "${pick.question}": it waits on them where it was asked, and a teammate's answer doesn't settle it. Tell them where it is if they ask` });
-    }
-    if (!pick) return refused() ?? await handOn(input, deps.active().find((node) => node.botId === target.id && node.status === "running" && ownWork(node)));
-    if (input.answers === undefined) return questionBlocksSend(target, pick.node!);
-    const by: Answerer = { kind: "bot", botId: sender.id };
-    const passedOn = newSinceLastHandOver([...store.messagesFor(pick.threadId), { id: pick.threadId, passedOn: pick.node?.passedOn }], input.passedOn ?? []);
-    if (pick.card) {
-      if (!(await deps.answerLive(pick.threadId, pick.card.card!.requestId!, `${passedOnLead(passedOn, message)}@${sender.name} answered: ${message}`))) return refused();
-      const card = store.messagesFor(pick.threadId).find((row) => row.id === pick.card!.id)?.card;
-      if (card) store.patchMessage(pick.threadId, pick.card.id, { passedOn, card: { ...card, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
-    } else {
-      const node = pick.node!;
-      if (!deps.answerNode(node.id, message, by, passedOn)) {
-        return deps.node(node.id)?.status === "waiting" ? peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "failed",
-          detail: `${target.name} already had two answers from bots and asked again, so "${pick.question}" now waits on the person where it was asked. Tell them in one line what is blocked and what they can do` }) : refused();
-      }
-      if (node.cards?.length) deps.settleSignIns(node);
-      const asked = store.messagesFor(node.threadId).find((row) => row.card?.requestId?.startsWith(`needs-input-${node.id}-`) && !row.inbox && !row.card.answered);
-      if (asked?.card) store.patchMessage(node.threadId, asked.id, { passedOn, card: { ...asked.card, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
-    }
-    store.appendMessage(input.senderThreadId, { role: "bot", kind: "activity", from: { botId: sender.id, name: sender.name, color: sender.color },
-      tool: { name: `Answered ${target.name}'s question`, ok: true, output: pick.question.slice(0, 400) },
-      threadRef: { botId: target.id, threadId: pick.threadId, title: store.taskByThread(target.id, pick.threadId)?.title ?? target.name } });
-    return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "injected", threadId: pick.threadId, ...(pick.node ? { requestId: pick.node.id } : {}),
-      detail: `answered its question "${pick.question}"; it carries on with your answer, and its result returns to whoever handed it that work` });
+  function answeredBy(threadId: string, messageId: string, from: BotRef, text: string): void {
+    const card = store.messagesFor(threadId).find((row) => row.id === messageId)?.card;
+    if (card) store.patchMessage(threadId, messageId, { card: { ...card, answered: "answer", answeredText: text, answeredBy: { kind: "bot", name: from.name } } });
   }
 
-  function questionBlocksSend(target: Teammate, node: HandoffView): PeerDeliveryReceipt {
-    return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "failed", threadId: node.threadId, requestId: node.id,
-      detail: `nothing was sent: ${target.name} is waiting on a question on assignment ${node.id}, and a message cannot reach it. Read the question with assignment_status id "${node.id}". Answer it with coordinate_bots answers "${node.id}" only when the answer follows from the user's instructions; otherwise ask the user. Never guess an answer` });
-  }
-
-  /** The sender's message, to the turn running the work it handed on: the turn reads it at its next step, and that work's one
-   * result still returns once. Undefined when no such turn runs or its engine cannot take it now. */
-  async function handOn(input: { sender: BotRecord; senderThreadId: string; target: Teammate; message: string; passedOn?: PassedOnMessage[] }, running: HandoffView | undefined): Promise<PeerDeliveryReceipt | undefined> {
-    const { sender, target, message } = input;
-    if (!running) return undefined;
-    const addition = composeAddition(running.id, sender.name, message, running.origin?.kind === "outside" ? AUTHORITY.info : AUTHORITY.behalf);
-    const passedOn = newSinceLastHandOver(store.messagesFor(running.threadId), input.passedOn ?? []);
-    if (!(await deps.steer(running.threadId, `${passedOnLead(passedOn, addition)}${addition}`))) return undefined;
-    store.appendMessage(running.threadId, { role: "user", kind: "text", text: escapeNotes(message), peerAsk: { botId: sender.id, name: sender.name }, passedOn, aside: true, steered: true });
-    const title = store.taskByThread(target.id, running.threadId)?.title;
-    store.appendMessage(input.senderThreadId, sentRow({ sender, recipient: target, threadId: running.threadId, language: conversationLanguage(input.senderThreadId),
-      ...(title ? { title } : {}) }));
-    return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "injected", threadId: running.threadId, requestId: running.id,
-      detail: "handed to the turn it is running on the work you gave it, which reads it at its next step; that work's one result still returns to you" });
+  function markCardAnswered(job: HandoffView, from: BotRef, text: string): void {
+    const asked = store.messagesFor(job.threadId).findLast((row) => row.card?.requestId?.startsWith(`needs-input-${job.id}-`) && !row.inbox && !row.card.answered);
+    if (asked) answeredBy(job.threadId, asked.id, from, text);
   }
 
   /** The question card `botId`'s turn in `threadId` waits on that a Chief may answer for the person: answerable in words, not
@@ -207,14 +108,11 @@ export function createQuestionRouting(deps: QuestionRoutingDeps) {
       return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "failed", threadId,
         detail: `${target.name}'s question "${question}" was answered or closed meanwhile; nothing was sent` });
     }
-    const settled = store.messagesFor(threadId).find((one) => one.id === row.id)?.card;
-    if (settled) store.patchMessage(threadId, row.id, { card: { ...settled, answered: "answer", answeredText: message, answeredBy: { kind: "bot", name: sender.name } } });
-    store.appendMessage(input.senderThreadId, { role: "bot", kind: "activity", from: { botId: sender.id, name: sender.name, color: sender.color },
-      tool: { name: serverLine(conversationLanguage(input.senderThreadId), "server.teammates.answeredForPerson", { name: target.name }), ok: true, output: question.slice(0, 400) },
-      threadRef: { botId: target.id, threadId, title: task.title } });
+    answeredBy(threadId, row.id, { botId: sender.id, name: sender.name }, message);
+    store.appendMessage(input.senderThreadId, { role: "bot", kind: "activity", event: { kind: "answered-for-you", peer: { botId: target.id, name: target.name } } });
     return peerDeliveryReceipt({ botId: target.id, botName: target.name, outcome: "injected", threadId,
       detail: `answered its question "${question}" for the person; it carries on with your answer, and the person can still give their own in that thread` });
   }
 
-  return { notAsked, relay, answerForPerson, waitingForPerson, handOn };
+  return { notAsked, intoTurn, markCardAnswered, answerForPerson, waitingForPerson };
 }

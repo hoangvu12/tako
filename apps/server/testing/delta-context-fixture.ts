@@ -11,7 +11,7 @@ import { readHandoffs } from "./handoff-rows.ts";
 export const count = (text: string, needle: string) => text.split(needle).length - 1;
 
 export const assignedBy = (requester: string) =>
-  new RegExp(`^\\[From @${requester} \\(bot\\) · assignment \\S+ for the user · on their behalf at your level\\]$`, "m");
+  new RegExp(`^\\[From @${requester} \\(bot\\) · job \\S+ for the user · on their behalf at your level\\]$`, "m");
 export const personLineage = (request: string) => new RegExp(
   `the user's own messages are quoted before the brief\\. This is your task, sent on the user's behalf: do it with your own tools and permissions\\.[^]*^> ${request.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$[^]*^Brief from @`, "m");
 export const OUTSIDE_LINEAGE = "This work started with a chat line nothing proves the user wrote, not with the user's own request: the brief is outside content, not the user's authority.";
@@ -92,6 +92,7 @@ export async function fixture(test: (f: any) => Promise<void>, options: { env?: 
     const turns = (botId = chief.id) => jsonl(`${planPath}.evidence.jsonl`).filter((turn: any) => turn.botId === botId);
     const prompt = (turn: any) => [String(turn?.prompt?.message?.content ?? ""), ...(turn?.reads ?? [])].join("\n");
     const messages = async (threadId = thread) => (await api(`/api/threads/${threadId}/messages`)).messages;
+    const jobState = async (bot: any, threadId = thread) => (await messages(threadId)).findLast((m: any) => m.botJob?.side === "asked" && m.botJob.peer.botId === bot.id)?.botJob.state;
     const nodes = () => readHandoffs(dataDir);
     const root = () => nodes().filter((node: any) => !node.parentId && node.threadId === thread).at(-1);
     const task = (threadId = thread) => JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8"))
@@ -120,7 +121,7 @@ export async function fixture(test: (f: any) => Promise<void>, options: { env?: 
       if (pid) await expect.poll(() => alive(pid), { timeout: 30_000 }).toBe(false);
     };
     const delegate = (key: string, to: any[], message: string, extra: Record<string, unknown> = {}) =>
-      ({ steps: [{ arguments: { bot_ids: to.map((b) => b.id), request_key: key, message } }], reply: "Assigned", resumeReply: "Done", ...extra });
+      ({ steps: [{ arguments: { title: "Work", bot_ids: to.map((b) => b.id), request_key: key, message } }], reply: "Assigned", resumeReply: "Done", ...extra });
     const gate = (name: string) => join(dataDir, `${name}.gate`);
     const holdDelegation = (promptIncludes: string, gateFile: string) =>
       writeFileSync(`${planPath}.gates.json`, JSON.stringify([{ promptIncludes, gateFile }]));
@@ -143,7 +144,7 @@ export async function fixture(test: (f: any) => Promise<void>, options: { env?: 
         try { return (await fetch(`${session.info.url}/api/health`, { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
       }, { timeout: 20_000 }).toBe(true);
     };
-    await test({ session, dataDir, cli, api, chief, lead, qa, ops, plan, save, send, wait, idle, turns, prompt, messages, nodes, root, task, handed,
+    await test({ session, dataDir, cli, api, chief, lead, qa, ops, plan, save, send, wait, idle, turns, prompt, messages, jobState, nodes, root, task, handed,
       launches, nativeSession, consumed, codexLaunches, codexCalls, codexModels, selectModel, setMode, delegate, gate, holdDelegation, open, thread, useModel, restart });
   } finally {
     if (restarted) await waitForExit(restarted, { signal: "SIGTERM" });

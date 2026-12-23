@@ -37,6 +37,7 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> 
   sessions: SelfSessions;
   loopbackUrl: string;
   dataDir: string;
+  openJob(botId: string): { title: string; peer: string } | undefined;
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;
   staysBehind(bot: BotRecord, deviceId: string, joinsMainBot?: boolean): Promise<StaysBehind[]>;
@@ -415,6 +416,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       if (device.self) return { status: 400, error: `${record.name} is on ${device.name} already.` };
       if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device dusk can reach.` };
       if (record.defaultBot) return { status: 409, error: `${record.name} is this device's own bot, so it stays here.` };
+      const job = deps.openJob(bot);
+      if (job) return { status: 409, error: `${record.name} has an open job with ${job.peer}, "${job.title}". It can move once that is done or stopped.` };
       const under = journal.get(bot);
       const moving = under ? `${record.name} is moving to ${under.name}.` : botMoveRefusal(record);
       return moving ? { status: 409, error: moving } : null;

@@ -31,7 +31,7 @@ const file = (path: string, text = "x") => { mkdirSync(join(path, ".."), { recur
 const assignment = (id: string, threadId: string): Assignment => ({
   id, rootId: id, depth: 0, origin: { kind: "person", source: "chat", quote: "Ship it" }, requester: { kind: "person", threadId },
   assignee: { botId: "bot", destination: { kind: "standing_thread", threadId: `${threadId}-work` } }, mode: "work", reply: "resume", brief: "Ship it",
-  status: "completed", outcome: "done", level: "ask", levelSource: "own", executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, finishedAt: 2_000, result: "Built", rework: false, version: 1,
+  status: "completed", outcome: "done", level: "ask", levelSource: "own", executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 2_000, finishedAt: 2_000, result: "Built", version: 1,
 });
 
 /** A Team Cloud's data folder: Bob's private chat with the bot, the bot's main chat, and what each leaves behind. */

@@ -199,7 +199,7 @@ describe("resolveTeammate", () => {
   it("refuses a name two reachable teammates share instead of picking one", () => {
     const twins = [...fleet, { id: "writer2", name: "quill", title: "Analyst", section: "Work" }, { id: "writer3", name: "QUILL", chiefOfStaff: true, section: "Work" }];
     expect(resolveTeammate(twins, self, "Quill")).toEqual({
-      error: '3 teammates you can reach are named "Quill", so nothing was sent: '
+      error: '3 bots you can reach are named "Quill", so nothing was sent: '
         + `${fleet.filter((bot) => bot.name === "Quill").map((bot) => `Quill${bot.title ? `, ${bot.title}` : ""} (id ${bot.id})`).join("; ")}; quill, Analyst (id writer2); QUILL, Chief of Staff (id writer3). `
         + "Send it again with the id of the one you mean.",
     });
@@ -214,16 +214,16 @@ describe("resolveTeammate", () => {
 });
 
 describe("peerRosterSystemPrompt", () => {
-  it("says how to reach teammates, granting no new authority", () => {
+  it("says how to reach other bots, granting no new authority", () => {
     const prompt = peerRosterSystemPrompt(self);
 
     expect(prompt).not.toMatch(/department/i);
     expect(prompt).toContain("Bring one in with coordinate_bots when the person asked you to");
-    expect(prompt).toContain("check your own tools and hand-off results");
+    expect(prompt).toContain("check your own tools and the answers you already have");
     expect(prompt).not.toMatch(/allowed peer|team membership|under Permissions/i);
-    expect(prompt).toContain("Never message a teammate just to inform, thank or acknowledge");
+    expect(prompt).toContain("Never message a bot just to inform, thank or acknowledge");
     expect(prompt).not.toMatch(/\b(delegate_bot|ask_bot|send_to_bot|check_delegation|wait_delegation)\b/);
-    expect(prompt).toContain("Teammates are peers with their own permissions");
+    expect(prompt).toContain("Other bots are peers with their own permissions");
     expect(prompt).not.toContain("create_bot");
     expect(prompt).not.toContain("Chief of Staff for the");
   });

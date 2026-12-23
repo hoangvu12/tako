@@ -1651,7 +1651,7 @@ describe("§5 outward / §2 continuing in place", () => {
     expect(resume).toHaveLength(1);
     expect(resume[0].input!.turn).toBe("resume");
     expect(resume[0].input!.settled?.map((a) => [a.id, a.outcome, a.outcomeDetail])).toEqual([[child.id, "interrupted", cut.outcomeDetail]]);
-    expect(resume[0].input!.restartNote).toBe("A restart cut these teammates' turns: Dev (cut after an outward action, not resumed: see its result). Check their results as usual.\n");
+    expect(resume[0].input!.restartNote).toBe("A restart cut these bots' turns: Dev (cut after an outward action, not resumed: see its result). Check their results as usual.\n");
     expect(get(v, vroot.id)).toMatchObject({ status: "completed", result: "reviewed" });
     invariants(v);
 

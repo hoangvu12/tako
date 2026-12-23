@@ -13,7 +13,7 @@ it("gives a lead's requester its last reply when that reply repeats the one befo
     ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
   const cli = (...args: string[]) => runControlDusk([...args, "--url", url]) as Promise<any>;
   const coordinate = (botId: string, key: string, message: string) =>
-    ({ tool: "coordinate_bots", arguments: { bot_ids: [botId], request_key: key, message }, expectError: false });
+    ({ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [botId], request_key: key, message }, expectError: false });
   const plan = (botId: string, ...turns: any[]) => { (plans[botId] ??= { turns: [] }).turns.push(...turns); writeFileSync(planPath, JSON.stringify(plans)); };
   const turnsOf = (botId: string) => providerTurns().filter(turn => turn.botId === botId);
   try {

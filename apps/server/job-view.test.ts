@@ -9,7 +9,7 @@ const base: Assignment = {
   requester: { kind: "person", threadId: "lead-chat", botId: "lead" },
   assignee: { botId: "lead", destination: { kind: "standing_thread", threadId: "lead-chat" } },
   mode: "work", reply: "resume", brief: "Rehearse the launch", status: "running", level: "full", levelSource: "own",
-  executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", rework: false, version: 1,
+  executions: 1, restarts: 0, createdAt: 1_000, lastActivityAt: 1_000, result: "", version: 1,
 };
 const root = (patch: Partial<Assignment> = {}): Assignment => ({ ...base, ...patch });
 const child = (id: string, botId: string, patch: Partial<Assignment> = {}): Assignment => ({

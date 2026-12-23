@@ -45,13 +45,11 @@ async function fixture(server: RestartableServer) {
   const turns = () => existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
   const handOff = async () => {
     await say(chief.threadId, "GET-MAIL please", chief.id);
-    // one chat per bot: the work runs in Postie's own chat
     let work: string | undefined;
     await expect.poll(async () => {
       work = nodes().find((node) => node.assignee.botId === bot.id)?.assignee.destination.threadId;
       return Boolean(work) && (await cards(work!)).length === 1;
     }, { timeout: 20_000 }).toBe(true);
-    expect(work).toBe(bot.threadId);
     await expect.poll(() => nodes().find((node) => node.assignee.botId === bot.id)?.status, { timeout: 20_000 }).toBe("needs_input");
     return work!;
   };
@@ -60,26 +58,28 @@ async function fixture(server: RestartableServer) {
 
 const plans = (f: Awaited<ReturnType<typeof fixture>>) => ({
   [f.chief.id]: { script: [
-    { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { bot_ids: [f.bot.id], message: "WORK: read the mail", thread: "new" } }], reply: "HANDED: Postie is on it." },
+    { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { title: "Mail", bot_ids: [f.bot.id], message: "WORK: read the mail" } }], reply: "HANDED: Postie is on it." },
+    { key: "more", match: ["READ-THE-OTHER"], steps: [{ arguments: { title: "Other mail", bot_ids: [f.bot.id], message: "AGAIN: the other mailbox" } }], reply: "HANDED: that one too." },
     { key: "any", match: [], repeat: true, reply: "BACK: noted." },
   ] },
   [f.bot.id]: { script: [
     { key: "ask", match: ["WORK"], steps: [ASK], reply: "ASKED: waiting for the password." },
     { key: "again", match: ["AGAIN"], steps: [ASK], reply: "ASKED AGAIN: waiting for the password." },
-    { key: "resume", match: ["secret update"], reply: "DONE: the mail is read." },
+    { key: "resume", match: ["secret update"], repeat: true, reply: "DONE: the mail is read." },
     { key: "any", match: [], repeat: true, reply: "OK" },
   ] },
 });
 
-it("work parked on a card follows the newer card that replaced it, and saving that one carries the work on", () => scenario(async (f) => {
+it("a job parked on a card follows the newer card a second job put in its place, and saving that one carries both on", () => scenario(async (f) => {
   f.plan(plans(f));
   const work = await f.handOff();
   const first = (await f.cards(work))[0];
   const parked = () => f.nodes().find((node) => node.assignee.botId === f.bot.id && node.parentId);
   expect(parked()).toMatchObject({ status: "needs_input", cards: [first.id] });
 
-  // The person writes in the thread and the bot asks again: the first card is replaced while the hand-off stays parked.
-  await f.say(work, "AGAIN please");
+  await f.said(f.chief.threadId, "BACK: noted.");
+  await expect.poll(async () => (await f.owner(f.chief.id)).busy, { timeout: 20_000 }).toBe(false);
+  await f.say(f.chief.threadId, "READ-THE-OTHER one please", f.chief.id);
   await f.said(work, "ASKED AGAIN: waiting for the password.");
   await expect.poll(() => f.cards(work).then((rows) => rows.length), { timeout: 20_000 }).toBe(2);
   const [older, newer] = await f.cards(work);
@@ -87,15 +87,12 @@ it("work parked on a card follows the newer card that replaced it, and saving th
   await expect.poll(() => parked()?.cards, { timeout: 15_000 }).toEqual([newer.id]);
   await expect.poll(async () => (await f.task(work)).busy, { timeout: 15_000 }).toBe(false);
 
-  // A card has one waiting turn: the person's own turn ended when it asked, and doesn't park on the hand-off's card.
-  const others = f.nodes().filter((node) => node.status === "needs_input" && node.id !== parked()!.id);
-  expect(others).toEqual([]);
+  const jobs = () => f.nodes().filter((node) => node.assignee.botId === f.bot.id && node.parentId);
+  expect(jobs().map((job) => [job.status, job.cards])).toEqual([["needs_input", [newer.id]], ["needs_input", [newer.id]]]);
 
   await f.api(`/api/bots/${f.bot.id}/secret-cards/${newer.id}/save`, { threadId: work, value: "not-a-real-password" });
   await f.said(work, "DONE: the mail is read.");
-  await expect.poll(() => parked()?.status, { timeout: 20_000 }).toBe("completed");
-  expect((await f.messages(work)).filter((message) => message.text === "DONE: the mail is read.")).toHaveLength(1);
-  await expect.poll(() => f.nodes().filter((node) => node.status === "needs_input"), { timeout: 15_000 }).toEqual([]);
+  await expect.poll(() => jobs().map((job) => [job.status, job.result]), { timeout: 20_000 }).toEqual([["completed", "DONE: the mail is read."], ["completed", "DONE: the mail is read."]]);
 }), hostTimeout(90_000));
 
 it("at start, work left parked on a card nothing can answer is let go, and work on an open card stays", () => scenario(async (f) => {

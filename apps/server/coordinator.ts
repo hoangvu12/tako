@@ -1,31 +1,10 @@
 import { RuntimeCoordinator } from "./runtime-coordinator.ts";
+import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import type { OutputSchema } from "./runtime/output.ts";
-import type { Answerer, Assignment, EnvelopeNames, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
-
-/** One coordinate_bots call, as the internal route hands it to the server. */
-export type CoordinateBotsCall = {
-  botIds: string[];
-  message: string;
-  reason?: string;
-  rework: boolean;
-  /** "standing" (the conversation's one work thread with each teammate), "new", or the id of a thread the caller opened on
-   * that teammate. */
-  thread: string;
-  reply: "resume" | "none";
-  consult: boolean;
-  inMyFolder?: boolean;
-  isolation?: "shared" | "worktree";
-  doneWhen?: string;
-  expecting?: boolean;
-  outputSchema?: OutputSchema;
-  title?: string;
-  projectId?: string;
-  /** The assignment whose question the message answers, instead of new work. */
-  answers?: string;
-};
+import type { Assignment, AwayState, Change, EnvelopeNames, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
 
 export type { LegacyThreadResolver };
 
@@ -37,7 +16,11 @@ export interface HandoffView {
   parentId?: string;
   threadId: string;
   botId: string;
-  key: string;
+  job: boolean;
+  requester: Requester;
+  runsOnDevice?: string;
+  title?: string;
+  redoOf?: string;
   text: string;
   createdAt: number;
   status: HandoffStatus;
@@ -58,14 +41,14 @@ export interface HandoffView {
   level: Level;
   outcome?: Outcome;
   outcomeDetail?: string;
+  stoppedBy?: StoppedBy;
+  helpers: { threadId: string; title: string }[];
+  unfinishedNewsIds: string[];
+  folder?: JobFolder;
   question?: string;
   /** Parked at Full access on a question its requester answers, not the person (`Assignment.decide`). */
   decide?: true;
-  /** The answer its next turn carries, and who gave it when the person did not. */
   answer?: string;
-  answeredBy?: Answerer;
-  /** While its turn runs: the teammates' questions that turn was resumed with. */
-  carrying?: string[];
   cards?: string[];
   continuation?: { note: string; handoffPath?: string; count: number };
   goalRunId?: string;
@@ -100,15 +83,26 @@ export interface HandoffOpener {
 }
 
 export interface HandoffOptions {
+  title?: string;
   mode?: Mode;
   reply?: Reply;
-  thread?: "standing" | "new";
   approvalGranted?: boolean;
-  rework?: boolean;
+  redoOf?: string;
+  folder?: JobFolder;
   passedOn?: PassedOnMessage[];
   doneWhen?: string;
   expecting?: boolean;
   outputSchema?: OutputSchema;
+  files?: JobFile[];
+}
+
+export interface JobFromAway extends Pick<HandoffOptions, "title" | "redoOf" | "passedOn" | "doneWhen" | "expecting" | "outputSchema" | "files"> {
+  id: string;
+  text: string;
+  mode: Mode;
+  reply: Reply;
+  origin: Origin;
+  from: { botId: string; threadId: string; device: string; level: Level };
 }
 
 export type ConversationAddress = Pick<HandoffView, "threadId" | "botId">;
@@ -138,7 +132,7 @@ export interface CoordinatorHost {
   /** For a root this is the person's own conversation continuing: person-visible, never internal. */
   run(node: HandoffView, resumed: boolean, signal: AbortSignal, composed: ComposedTurn): Promise<HostTurnResult>;
   report(child: HandoffView, parent?: HandoffView): void;
-  changed(threadIds: ReadonlySet<string>): void;
+  changed(nodes: readonly HandoffView[]): void;
   names(node: HandoffView, parent?: HandoffView): EnvelopeNames;
   /** `restored` shows the question again only if the first showing never happened; a root parked on its own cards shows nothing more. */
   park(node: HandoffView, question: string, restored?: boolean): void;
@@ -150,11 +144,12 @@ export interface CoordinatorHost {
   outward?(node: HandoffView): string[];
   /** What the cut turn already did, as short lines, so its rerun carries on instead of starting over. */
   progress?(node: HandoffView): string[];
+  lostHelperText?(thread: { threadId: string; title: string }): string | undefined;
+  answered?(node: HandoffView, helpers: readonly string[]): { files: JobFile[]; note?: string };
+  stopHelpers?(node: HandoffView, threadIds: readonly string[]): void;
   /** Whether `joiner`'s requester may read the answer `first` gives its own (the same people see both conversations),
    * so the same request from two teammates is answered once. Absent: never. */
   shareAnswer?(first: HandoffView, joiner: HandoffView): boolean;
-  /** `node` waits for `first`'s answer instead of running its own turn. */
-  joined?(node: HandoffView, first: HandoffView): void;
   /** One word from a small model about a teammate's reply (runtime/status-reply.ts), on `requesterBotId`'s own engine: the
    * requester's turn is what the answer may save, and the teammate's engine is busy with the teammate's work. Absent,
    * undefined or a throw: the requester wakes. */
@@ -163,16 +158,24 @@ export interface CoordinatorHost {
 
 export interface Coordinator {
   node(id: string): HandoffView | undefined;
-  /** The conversation the running assignment `id` may answer with a one-way notice: its requester, when it was handed
-   * with reply none. */
-  answersTo(id: string): { botId: string; threadId: string } | undefined;
   has(id: string): boolean;
   all(): HandoffView[];
   active(): HandoffView[];
   children(id: string): HandoffView[];
   /** A generation with no root is refused; throws an Error whose message is the typed refusal shown to the model. */
-  enqueue(source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress, text: string,
+  enqueue(source: ConversationAddress, generation: string, parentId: string | undefined, target: ConversationAddress & { device?: string }, text: string,
     options?: HandoffOptions): HandoffView;
+  admit(target: ConversationAddress, job: JobFromAway): HandoffView;
+  change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean;
+  changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string;
+  hasChange(id: string, changeId: string): boolean;
+  worksIn(id: string, cwd: string): void;
+  answerFromOtherChat(id: string, text: string): boolean;
+  away(): Assignment[];
+  mirror(id: string, state: AwayState): Promise<void>;
+  awayState(id: string): AwayState | undefined;
+  changeTold(id: string, changeId: string): void;
+  stopTold(id: string): void;
   status(id: string): StatusView | undefined;
   takeReport(id: string): string | undefined;
   submitOutput(id: string, json: string): string | undefined;
@@ -185,11 +188,7 @@ export interface Coordinator {
   outstandingFor(threadId: string): HandoffView[];
   beginTurn(req: BeginTurnRequest): HandoffView;
   endTurn(id: string, result: HostTurnResult): void;
-  /** The parked node's next turn carries `text`, given by the person unless `by` says otherwise. */
-  answerNode(id: string, text: string, by?: Answerer, passedOn?: PassedOnMessage[]): boolean;
-  answerRoot(id: string, text: string): boolean;
-  /** Live nodes assigned to this bot that are parked on the person or on their requester. */
-  parkedFor(botId: string): HandoffView[];
+  answerNode(id: string, text: string): boolean;
   parkedDirect(threadId: string): HandoffView | undefined;
   /** A newer card replaced `from`: work parked on it in this conversation waits on `to`. */
   followCard(threadId: string, from: string, to: string): void;
@@ -197,28 +196,27 @@ export interface Coordinator {
   releaseParked(id: string, reason: string): void;
   prune(before: number): number;
   cancelDirect(threadId: string, reason?: string): void;
-  cancelAssignment(id: string, reason: string, byItsRequester: boolean): void;
+  cancelAssignment(id: string, reason: string, by: StoppedBy, byItsRequester: boolean): void;
   restartAssignment(id: string, note: string): boolean;
   activeDirect(threadId: string): boolean;
-  assignerOf(threadId: string): HandoffView | undefined;
-  outstandingDirect(threadId: string): HandoffView[];
+  worksForBot(threadId: string): boolean;
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
+  waitForHelper(id: string, thread: { threadId: string; title: string }): boolean;
+  helperNotStarted(id: string, threadId: string): void;
+  helperResult(threadId: string, result: { id: string; text: string }): boolean;
   liveEdges(): LiveHandoffEdge[];
   /** The conversation stopped: its work and everything that work handed out end, and nothing resumes it. */
   stopAwaitingDirect(threadId: string, reason?: string): void;
   stopFromTurn(threadId: string, turnId: string): HandoffView[];
   /** The next start goes on with this thread's turn, so a shutdown's "cut" line would be false. */
   continuesAfterRestart(threadId: string): boolean;
-  note(id: string): string | undefined;
   tick(): void;
   /** How soon the next tick() matters (Runtime.pace). */
   pace(): "busy" | "parked" | "idle";
   close(): void;
   /** What the turn this thread is running waits for, for the record. */
   held(threadId: string, why: string): void;
-  /** True when a parked assignment took the text as its answer: the host must not start an ordinary turn. */
-  answer(threadId: string, text: string): boolean;
   awaitingAnswer(threadId: string): boolean;
 }
 

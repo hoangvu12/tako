@@ -12,7 +12,6 @@ const PLAIN_PROPERTY = {
 };
 const LIST_ON_A_DEVICE = { type: "string", description: "Optional: another of your devices, by name, for its own list: what a thread started there accepts." };
 const START_THREAD_ON_A_DEVICE = " With device, the thread runs on another of your devices instead, and its result resumes you the same way.";
-const COORDINATE_ON_A_DEVICE = { type: "string", description: "Run each named teammate's work on this other device, with its own instructions and memory." };
 
 type CatalogTool = { name: string; description: string; inputSchema: { properties: Record<string, unknown>; required?: readonly string[] } };
 
@@ -20,27 +19,13 @@ export function withDeviceOption<T extends CatalogTool>(profile: Pick<CatalogPro
   if (profile.devices !== true) return [...tools];
   return tools.map((tool) => {
     if (tool.name === "list_engines" || tool.name === "list_models") return { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, device: LIST_ON_A_DEVICE } } };
-    if (tool.name !== "start_thread" && tool.name !== "coordinate_bots") return tool;
-    const properties = { ...tool.inputSchema.properties, device: DEVICE_PROPERTY, plain: PLAIN_PROPERTY };
-    if (tool.name === "coordinate_bots") return { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...properties, device: COORDINATE_ON_A_DEVICE } } };
-    return { ...tool, description: `${tool.description}${START_THREAD_ON_A_DEVICE}`, inputSchema: { ...tool.inputSchema, properties } };
+    if (tool.name !== "start_thread") return tool;
+    return { ...tool, description: `${tool.description}${START_THREAD_ON_A_DEVICE}`, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, device: DEVICE_PROPERTY, plain: PLAIN_PROPERTY } } };
   });
 }
 
-export async function coordinateRemoteBots(device: string, ids: string[], args: Record<string, unknown>, brief: string, context: ToolCallContext): Promise<ToolCallResult | { here: string }> {
-  if (ids.length > 4 || new Set(ids).size !== ids.length) return { text: "Choose 1-4 distinct teammates.", isError: true };
-  const message = String(args.message);
-  const title = typeof args.title === "string" && args.title.trim() ? args.title.trim() : message.trim().split("\n")[0]!.slice(0, 80);
-  const results: ToolCallResult[] = [];
-  for (const result of await Promise.all(ids.map((teammate) => callRemoteThread({ device, teammate, title, message: brief, plain: args.plain === true, mode: args.mode, isolation: args.isolation }, context)))) {
-    if ("here" in result) return result;
-    results.push(result);
-  }
-  return { text: results.map((result, i) => `${ids[i]}: ${result.text}`).join("\n"), ...(results.some((result) => result.isError) ? { isError: true } : {}) };
-}
-
 export async function callRemoteThread(
-  request: { device: string; teammate?: string; title: string; message: string; plain: boolean; mode?: unknown; isolation?: unknown; modelSelection?: { instanceId: string; model: string } },
+  request: { device: string; title: string; message: string; plain: boolean; modelSelection?: { instanceId: string; model: string } },
   context: ToolCallContext,
 ): Promise<ToolCallResult | { here: string }> {
   const { ok, body } = await context.client.apiResponse(PATH, { method: "POST", body: JSON.stringify(request) });
@@ -70,8 +55,4 @@ export async function remoteThreadLines(context: ToolCallContext): Promise<strin
   if (!ok) return [`(Couldn't read the threads you started on other devices: ${String(body.error ?? "unknown reason")})`];
   if (!Array.isArray(body.threads)) return [];
   return body.threads.map((row: Record<string, unknown>) => `- #${String(row.title)} (on device ${String(row.device)}, ${threadState(row)}) [thread id: ${String(row.threadId)}]`);
-}
-
-export function awayThreadLines(rows: readonly Record<string, unknown>[]): string[] {
-  return rows.map((row) => `- #${String(row.title)} (on @${String(row.botName)} on ${String(row.device)}, ${threadState(row)}) [thread id: ${String(row.threadId)}]`);
 }

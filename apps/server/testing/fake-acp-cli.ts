@@ -146,7 +146,7 @@ const peerIdOf = (list: string): string => /id: ([\w-]+)/.exec(list)?.[1] ?? "";
 function handoffCall(message: string, options: { consult?: boolean; reason?: string; doneWhen?: string } = {}): { name: string; args: (list: string) => object } {
   const reason = options.reason ? { reason: options.reason } : {};
   const doneWhen = options.doneWhen ? { done_when: options.doneWhen } : {};
-  return { name: "coordinate_bots", args: (list) => ({ bot_ids: [peerIdOf(list)], message, ...(options.consult ? { consult: true } : {}), ...reason, ...doneWhen }) };
+  return { name: "coordinate_bots", args: (list) => ({ bot_ids: [peerIdOf(list)], title: message.split("\n")[0]!.slice(0, 80), message, ...(options.consult ? { consult: true } : {}), ...reason, ...doneWhen }) };
 }
 const handoffIdOf = (reply: string): string => /"requestId":"([\w-]+)"/.exec(reply)?.[1] ?? "";
 const statusCall = (id: string): { name: string; args: () => object } => ({ name: "assignment_status", args: () => ({ id }) });
@@ -1303,14 +1303,14 @@ function handle(msg: any) {
       // the teammates' work list quotes what the person said to other bots; their test keywords are not this turn's
       const promptText = String(msg.params?.prompt?.[0]?.text ?? "").replace(/^- [^\n]* · they said: [^\n]*$/gm, "");
       // A hand-off result wake is synthesized: the mode's usual flow would loop on an unprompted turn.
-      const pointers = [...promptText.matchAll(/ (finished|failed|stopped) assignment ([\w-]+)\. Read it with assignment_status/g)];
+      const pointers = [...promptText.matchAll(/ (finished|failed|stopped) job ([\w-]+)\. Read it with assignment_status/g)];
       const wokeFromDelegation = promptText.includes("[A delegated task just completed]")
         || promptText.includes("[A delegated task failed]")
         || pointers.length > 0;
       if (wokeFromDelegation) {
         fakeLog("branch: wokeFromDelegation");
         const respond = (reports: string) => {
-          const outcome = /report on assignment [^\]\n·]*?: ([a-z_]+)/.exec(reports)?.[1];
+          const outcome = /report on job [^\]\n·]*?: ([a-z_]+)/.exec(reports)?.[1];
           const failed = promptText.includes("[A delegated task failed]")
             || pointers.some((m) => m[1] !== "finished")
             || (outcome !== undefined && outcome !== "done" && outcome !== "completed");

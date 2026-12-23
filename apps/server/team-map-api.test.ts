@@ -15,7 +15,7 @@ it("shows coordinate_bots work on the team map while it runs, with ids only", as
     const gate = join(fixture.info.dataDir, "map-teammate.gate");
     writeFileSync(join(fixture.info.dataDir, "room-plan.json"), JSON.stringify({
       [sender.id]: {
-        steps: [{ arguments: { bot_ids: [teammate.id], request_key: "map-check", message: "PRIVATE_REQUEST_TEXT" } }],
+        steps: [{ arguments: { bot_ids: [teammate.id], title: "Map check", message: "PRIVATE_REQUEST_TEXT" } }],
         reply: "Sent.", resumeReply: "The teammate finished.",
       },
       [teammate.id]: { gateFile: gate, reply: "PRIVATE_RESULT_TEXT" },

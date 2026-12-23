@@ -26,7 +26,7 @@ const SEAT_FREE = "the computer this conversation waited for is free again";
 const SIGNED_IN = "Takodachi sign-in update: the person finished signing in to";
 const INTERRUPTED_OUTWARD = "Interrupted by a Takodachi restart after it already";
 const SETTLED = ". Read it with assignment_status";
-const REPORT_FROM_MIRA = "[From @Mira (bot) · report on assignment";
+const REPORT_FROM_MIRA = "[From @Mira (bot) · report on job";
 
 const jsonl = (path: string): any[] => existsSync(path)
   ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
@@ -172,6 +172,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { env?: Record
     const own = (record: any): string => ownTurnText(record?.prompt);
     const body = (record: any): string => own(record).replace(/^\s*Current time when this message was sent:[^\n]*\n+/, "");
     const messages = async (threadId: string): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=300`)).body.messages ?? [];
+    const jobStates = async (threadId: string) => (await messages(threadId)).filter((message) => message.botJob?.side === "asked").map((message) => message.botJob.state);
     const chips = async (threadId: string, text: string) => (await messages(threadId)).filter((message) => chipText(message).includes(text));
     const said = async (threadId: string, text: string) => (await messages(threadId))
       .filter((message) => message.role === "bot" && message.kind === "text" && String(message.text).includes(text)).length;
@@ -197,7 +198,7 @@ async function scenario(test: (f: any) => Promise<void>, options: { env?: Record
       return { status: response.status, body: await response.json() as any };
     };
     try {
-      await test({ api, cli, clive, dataDir, script, say, db, roots, eventsOf, turns, turn, own, body, messages, chips, said, final, task,
+      await test({ api, cli, clive, dataDir, script, say, db, roots, eventsOf, turns, turn, own, body, messages, jobStates, chips, said, final, task,
         gate, open, ready, settle, restart, token, internal });
     } catch (error) {
       const summary = {
@@ -664,8 +665,8 @@ it("T10 parks a teammate's turn on its credential card, tells the Chief at once,
   expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { chiefOfStaff: true })).status).toBe(200);
   const brief = "T10-BRIEF: set up the Grok model for the export; ask for the key you need.";
   f.script(f.clive.id,
-    { key: "C0", match: ["T10-JOB"], steps: [{ arguments: { bot_ids: [mira.id], message: brief } }], reply: "C0: Mira is on it." },
-    { key: "C-WAITS", match: ["[From @Mira (bot) · note on assignment", "T10-JOB"], reply: "C-WAITS: Mira waits on the key; nothing else is open." },
+    { key: "C0", match: ["T10-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [mira.id], message: brief } }], reply: "C0: Mira is on it." },
+    { key: "C-WAITS", match: ["[From @Mira (bot) · note on job", "T10-JOB"], reply: "C-WAITS: Mira waits on the key; nothing else is open." },
     { key: "C1", match: [SETTLED], reply: "T10-FINAL: the export model is set up." });
   f.script(mira.id,
     { key: "M2", match: ["T10-BRIEF", SECRET_PROVIDED], reply: "T10-RESULT: the key is in and the export runs." },
@@ -680,8 +681,7 @@ it("T10 parks a teammate's turn on its credential card, tells the Chief at once,
   expect(card).toBeDefined();
   expect(child).toMatchObject({ status: "needs_input", cards: [card.id], executions: 1, question: expect.stringContaining("provide") });
   expect(f.eventsOf(child.id)).toContain("parked");
-  await expect.poll(async () => (await f.chips(job, "needs your input")).length, { timeout: 15_000 }).toBe(1);
-  expect(chipText((await f.chips(job, "needs your input"))[0])).toContain("provide");
+  await expect.poll(() => f.jobStates(job), { timeout: 15_000 }).toEqual(["needs-answer"]);
   // At Full access the Chief hears of it at once and carries on; the teammate's work stays parked on the card.
   await expect.poll(() => f.turns(f.clive.id).map((record: any) => record.planKey), { timeout: 30_000 }).toEqual(["C0", "C-WAITS"]);
   expect(f.own(f.turn("C-WAITS"))).toContain("it is already in front of them: do not ask them again");
@@ -701,7 +701,7 @@ it("T10 parks a teammate's turn on its credential card, tells the Chief at once,
   expect(f.turn("C1").reads.join("\n")).toContain("T10-RESULT");
   expect(f.roots()[0]).toMatchObject({ status: "completed", executions: 3 });
   expect((await f.messages(work)).find((message: any) => message.id === card.id).secret).toMatchObject({ provided: true, resumed: true });
-  expect(await f.chips(job, "needs your input")).toHaveLength(1);
+  expect(await f.jobStates(job)).toEqual(["replied"]);
 }), hostTimeout(90_000));
 
 it("T11 does not rerun a cut turn that already pushed: the root ends with what it did, said once", async () => {

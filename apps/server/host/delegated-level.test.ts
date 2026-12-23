@@ -9,13 +9,11 @@ function world(levels: Record<string, ApprovalMode>, nodes: Record<string, Hop>,
   const bots: Record<string, Partial<BotRecord>> = {
     clive: { id: "clive", name: "Clive", chiefOfStaff: true }, ada: { id: "ada", name: "Ada" }, bea: { id: "bea", name: "Bea" }, ola: { id: "ola", name: "Ola" },
   };
-  const patched: Array<{ botId: string; threadId: string; approvalMode?: ApprovalMode }> = [];
   const lines: string[] = [];
   const store = {
     bot: (id: string) => bots[id],
     projectBotForTask: () => undefined,
     taskByThread: () => undefined,
-    patchTask: (botId: string, threadId: string, patch: { approvalMode?: ApprovalMode }) => { patched.push({ botId, threadId, ...patch }); },
     appendMessage: (_threadId: string, message: { tool?: { name: string } }) => { lines.push(message.tool!.name); },
   } as unknown as DelegatedLevelDeps["store"];
   const level = (botId: string, threadId: string) => levels[`${botId}:${threadId}`] ?? levels[botId] ?? "ask";
@@ -23,7 +21,7 @@ function world(levels: Record<string, ApprovalMode>, nodes: Record<string, Hop>,
     store, node: id => nodes[id], sourceLevel: level, turnLevel: (bot, _peer, threadId) => level(bot.id, threadId),
     driverKind: () => "claudeAgent", guestDriven: threadId => guest.has(threadId), handsNoLevel: threadId => outside.has(threadId),
   });
-  return { ...delegated, patched, lines, bot: (id: string) => bots[id] as BotRecord };
+  return { ...delegated, lines, bot: (id: string) => bots[id] as BotRecord };
 }
 
 const chain: Record<string, Hop> = {
@@ -33,30 +31,29 @@ const chain: Record<string, Hop> = {
 };
 
 describe("a Chief's level, every hop down", () => {
-  it("switches the thread of a teammate's teammate to the Chief conversation's level, and an ordinary bot passes nothing", () => {
+  it("raises the turn that runs a Chief's work, however far down, says so once per job, and an ordinary bot passes nothing", () => {
     const w = world({ "clive:clive-chat": "auto", ola: "full" }, chain);
-    w.apply(w.bot("clive"), "clive-chat", "root", w.bot("ada"), "ada-work");
-    w.apply(w.bot("ada"), "ada-work", "to-ada", w.bot("bea"), "bea-work");
-    w.apply(w.bot("ola"), "ola-chat", "loop", w.bot("bea"), "bea-other");
-    expect(w.patched).toEqual([
-      { botId: "ada", threadId: "ada-work", approvalMode: "auto", autoApprove: false, alwaysAllow: [] },
-      { botId: "bea", threadId: "bea-work", approvalMode: "auto", autoApprove: false, alwaysAllow: [] },
-    ]);
-    expect(w.lines).toEqual([
-      "Approve for me: handed on by Clive, a Chief of Staff on Approve for me",
-      "Approve for me: handed on by Ada, from Clive, a Chief of Staff on Approve for me",
-    ]);
+    const bea = w.bot("bea");
+    w.handOffTurn(bea, "bea-ada", "turn-1", chain["to-ada"], "job-1");
+    expect(w.ridingLevel(bea, "bea-ada", "turn-1", "ask")).toBe("auto");
+    w.handOffTurn(bea, "bea-ada", "turn-2", chain["to-ada"], "job-1");
+    expect(w.lines).toEqual(["Approve for me: handed on by Ada, from Clive, a Chief of Staff on Approve for me"]);
+    w.handOffTurn(bea, "bea-ada", "turn-3", undefined);
+    expect(w.ridingLevel(bea, "bea-ada", "turn-3", "ask"), "a turn that runs no job").toBe("ask");
+    w.handOffTurn(bea, "bea-ola", "turn-4", chain.loop, "job-2");
+    expect(w.ridingLevel(bea, "bea-ola", "turn-4", "ask")).toBe("ask");
+    expect(w.lines).toHaveLength(1);
   });
 
-  it("brings nothing down from work that came in from outside: the teammate keeps its own level", () => {
+  it("brings nothing down from work that came in from outside: the other bot keeps its own level", () => {
     const w = world({ "clive:clive-chat": "full" }, chain, new Set(), new Set(["clive-chat"]));
-    w.apply(w.bot("clive"), "clive-chat", "root", w.bot("ada"), "ada-work");
-    expect(w.patched).toEqual([]);
+    w.handOffTurn(w.bot("ada"), "ada-work", "turn-1", chain.root, "job-1");
+    expect(w.ridingLevel(w.bot("ada"), "ada-work", "turn-1", "ask")).toBe("ask");
     expect(w.lines).toEqual([]);
     expect(w.levelOf({ botId: "ada", threadId: "ada-work" }, chain["to-ada"]).chief).toBeUndefined();
     const below = world({ "clive:clive-chat": "full", "ada:ada-work": "ask" }, chain, new Set(), new Set(["ada-work"]));
-    below.apply(below.bot("ada"), "ada-work", "to-ada", below.bot("bea"), "bea-work");
-    expect(below.patched).toEqual([]);
+    below.handOffTurn(below.bot("bea"), "bea-ada", "turn-1", chain["to-ada"], "job-1");
+    expect(below.ridingLevel(below.bot("bea"), "bea-ada", "turn-1", "ask")).toBe("ask");
   });
 
   it("gives the runtime the Chief conversation's level only when the target runs at what the chain brought down", () => {
@@ -81,8 +78,5 @@ describe("a Chief's level, every hop down", () => {
     w.handOffTurn(w.bot("bea"), "bea-work", "gen-1", asked["to-ada"], "work-1");
     expect(w.ridingLevel(w.bot("bea"), "bea-work", "gen-1", "full")).toBe("edits");
     expect(w.ridingLevel(w.bot("bea"), "bea-work", "gen-1", "ask")).toBe("edits");
-    const down = world({ "clive:clive-chat": "full" }, asked);
-    down.apply(down.bot("ada"), "ada-work", "to-ada", down.bot("bea"), "bea-work");
-    expect(down.patched).toEqual([{ botId: "bea", threadId: "bea-work", approvalMode: "edits", autoApprove: false, alwaysAllow: [] }]);
   });
 });

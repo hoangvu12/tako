@@ -242,7 +242,7 @@ it("reads another bot's Design in work a bot handed over, and not when the reade
   const { id } = await designOf(owner, "Shop app");
   script([
     [lead, [
-      { key: "ask", match: ["Get the shop built."], steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [builder.id], message: "Build Jo's shop.", request_key: "build-shop" } }], reply: "Lou is on it." },
+      { key: "ask", match: ["Get the shop built."], steps: [{ tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [builder.id], message: "Build Jo's shop.", request_key: "build-shop" } }], reply: "Lou is on it." },
       { key: "back", match: ["Built it."], repeat: true, reply: "The shop is built." },
     ]],
     [builder, [{ key: "build", match: ["Build Jo's shop."], steps: [read({ bot: "Jo", design: "Shop app" })], reply: "Built it." }]],

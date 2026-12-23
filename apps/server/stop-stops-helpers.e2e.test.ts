@@ -20,7 +20,7 @@ it("stops the teammates working for a request when the person stops the chat tha
     const planPath = join(session.info.dataDir, "room-plan.json");
     const started = join(session.info.dataDir, "helpers-started");
     writeFileSync(planPath, JSON.stringify({
-      [post.id]: { script: [{ key: "S1", match: ["S1-JOB"], steps: [{ arguments: { bot_ids: [cos.id, research.id], message: "S1-ASK: find the mailbox settings" } }], reply: "S1: asked two teammates." }] },
+      [post.id]: { script: [{ key: "S1", match: ["S1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [cos.id, research.id], message: "S1-ASK: find the mailbox settings" } }], reply: "S1: asked two teammates." }] },
       [cos.id]: { script: [{ key: "S1-ASK", match: ["S1-ASK"], readyFile: started, delayMs: 8_000, reply: "S1-ASK late: the settings are in the old notes." }] },
       [research.id]: { script: [{ key: "S1-ASK", match: ["S1-ASK"], delayMs: 8_000, reply: "S1-ASK late: the host is imap.example.test." }] },
     }));

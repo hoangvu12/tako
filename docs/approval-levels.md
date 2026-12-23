@@ -144,20 +144,14 @@ when such a turn asked.
 
 Teammates start at Full access like every bot, but a person may have set one
 lower, and switching each thread a Chief opens back up by hand was where a
-team's owner spent their day. So **a Chief of Staff's level flows down**. Work
-it hands out with `coordinate_bots` — into the work thread the Chief's
-conversation has with a teammate, a fresh thread with `thread: "new"`, or a
-thread it opened earlier, named by its id —
-starts at the level of the Chief conversation it came from: Auto-accept edits,
-Approve for me, or Full access. The teammate's thread is switched to that
-level, keeps it, and opens with a line saying so ("Approve for me — delegated
-by Clive, a Chief of Staff on Approve for me"); you can still change it in
-that thread. It flows down every hop, not just the first: when Ada, working
-for Clive, hands part of it to Bea, Bea's work runs at Clive's level too
-("Approve for me — delegated by Ada, from Clive, a Chief of Staff on Approve
-for me"). Each hand-off looks up its chain to the
+team's owner spent their day. So **a Chief of Staff's level flows down**. A
+job it gives another bot with `coordinate_bots` runs at the level of the Chief
+conversation it came from: Auto-accept edits, Approve for me, or Full access.
+The conversation between the two bots keeps its own level. It flows down every
+hop, not just the first: when Ada, working for Clive, hands part of it to Bea,
+Bea's work runs at Clive's level too. Each hand-off looks up its chain to the
 nearest Chief conversation (`apps/server/host/delegated-level.ts`). The level is
-computed once when the assignment is written and recorded on it
+computed once when the job is written and recorded on it
 (docs/runtime-contract.md §3); the turn runs with exactly that level.
 
 It only ever raises: a teammate already on a higher level keeps it, a teammate

@@ -1,6 +1,6 @@
 // "Since this turn began" is read from event ids (one global order), never timestamps: a clock can step back.
 import type { RuntimeStore } from "./store.ts";
-import { terminal, type Assignment, type Owner } from "./types.ts";
+import { terminal, type Assignment, type Change, type Helper, type HelperResult, type Owner } from "./types.ts";
 
 export const CUT_TWICE = "Interrupted by another Takodachi restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
@@ -45,6 +45,26 @@ export const owed = (children: readonly Assignment[]): Assignment[] => awaited(c
 /** Parked on something its requester hears of at once: a question answered in words, or, at Full access, a card too, so
  * the rest of the work moves on while the person acts on it. Another card park waits on its card. */
 export const asking = (a: Assignment): boolean => a.status === "needs_input" && (!(a.cards && a.cards.length > 0) || a.level === "full");
+
+export const helperResults = (n: Assignment): HelperResult[] => (n.helpers ?? []).flatMap(h => h.results);
+export const unreadHelperResults = (n: Assignment): HelperResult[] => helperResults(n).filter(r => !r.inTurn);
+export const helping = (n: Assignment): Helper[] => (n.helpers ?? []).filter(h => h.owed);
+
+export const unreadChanges = (n: Assignment): Change[] => (n.changes ?? []).filter(c => !c.inTurn && !c.read);
+export const hasNews = (n: Assignment): boolean => unreadHelperResults(n).length > 0 || unreadChanges(n).length > 0;
+
+export function takeBackNews(n: Assignment): void {
+  for (const one of [...helperResults(n), ...n.changes ?? []]) delete one.inTurn;
+}
+
+export function newsRead(n: Assignment): void {
+  for (const helper of n.helpers ?? []) helper.results = helper.results.filter(r => !r.inTurn);
+  if (n.changes) n.changes = n.changes.map(c => c.inTurn ? { id: c.id, text: "", read: true } : c);
+}
+
+export const isJob = (a: Pick<Assignment, "parentId" | "requester">): boolean => a.parentId !== undefined || a.requester.device !== undefined;
+
+export const runsAway = (a: Pick<Assignment, "assignee">): boolean => a.assignee.device !== undefined;
 
 export function path(store: RuntimeStore, n: Assignment): Assignment[] {
   const out: Assignment[] = [];
@@ -109,13 +129,13 @@ export function restartNote(n: Assignment, children: readonly Assignment[], name
     ? `Takodachi restarted while your previous turn here was running and cut it off; this turn continues it. That turn had already done this: ${progress.map((line, index) => `${index + 1}. ${line}`).join("; ")}. Carry on from where it stopped instead of starting over. Never repeat a step that changed something (sent, posted, saved, created, booked, paid); if one was cut off, check its state first. Looking something up again is fine when you need its result. Then finish and report as usual. A restart alone is not a blocker.`
     : n.restart === "rerun"
     ? "Takodachi restarted while your previous turn here was running and cut it off; this turn continues it. First check what that turn already did (files, commits, messages, anything sent or started) and verify anything uncertain, so nothing is done twice; then finish and report as usual. A restart alone is not a blocker."
-    : n.restart === "cut" ? "Takodachi restarted before your previous turn here finished, after it sent work to teammates. Check what that turn already did before repeating any of it." : "";
+    : n.restart === "cut" ? "Takodachi restarted before your previous turn here finished, after it handed out work. Check what that turn already did before repeating any of it." : "";
   const cut = children.filter(child => child.restarts > 0 || outwardInterrupted(child)).map(child => `${nameOf(child)} (${
     outwardInterrupted(child) ? "cut after an outward action, not resumed: see its result"
       : child.outcome === "interrupted" ? "cut again while resuming, so not resumed a second time: it may be partly done"
       : child.status === "completed" ? "resumed once in place and told to check what it had already done"
       : !isTerminal(child) ? "resuming once in place, told to check what it had already done"
       : `set to resume once but ended ${child.status} before finishing, so it may be partly done: see its result`})`);
-  const teammates = cut.length ? `A restart cut these teammates' turns: ${cut.join("; ")}. Check their results as usual.` : "";
-  return own || teammates ? `${[own, teammates].filter(Boolean).join(" ")}\n` : "";
+  const others = cut.length ? `A restart cut these bots' turns: ${cut.join("; ")}. Check their results as usual.` : "";
+  return own || others ? `${[own, others].filter(Boolean).join(" ")}\n` : "";
 }

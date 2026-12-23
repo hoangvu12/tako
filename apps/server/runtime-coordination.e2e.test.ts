@@ -13,9 +13,9 @@ import { ownTurnText } from "./testing/room-handoff-agent.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SETTLED = ". Read it with assignment_status";
-const REPORT_FROM_MIRA = "[From @Mira (bot) · report on assignment";
+const REPORT_FROM_MIRA = "[From @Mira (bot) · report on job";
 const RERUN_NOTE = "Takodachi restarted while your previous turn here was running";
-const TEAMMATES_CUT = "A restart cut these teammates' turns";
+const TEAMMATES_CUT = "A restart cut these bots' turns";
 
 const jsonl = (path: string): any[] => existsSync(path)
   ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
@@ -91,6 +91,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     const chips = async (threadId: string, text: string) => (await messages(threadId)).filter((message) => chipText(message).includes(text));
     const said = async (threadId: string, text: string) => (await messages(threadId))
       .filter((message) => message.role === "bot" && message.kind === "text" && String(message.text).includes(text)).length;
+    const jobStates = async (threadId: string) => (await messages(threadId)).filter((message) => message.botJob?.side === "asked").map((message) => message.botJob.state);
     const final = async (threadId: string, text: string, timeout = 30_000) => {
       const ended = () => roots().find((row) => row.status === "failed" || row.status === "cancelled");
       await expect.poll(async () => (await said(threadId, text)) === 1 || ended() !== undefined, { timeout }).toBe(true);
@@ -113,7 +114,7 @@ async function scenario(test: (f: any) => Promise<void>) {
       }, { timeout: 30_000 }).toBe(true);
     };
     try {
-      await test({ api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, chips, said, final,
+      await test({ api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, chips, jobStates, said, final,
         gate, open, ready, settle, restart });
     } catch (error) {
       // What the fakes were told and what the chats hold, for a failure that only says a poll never matched.
@@ -140,7 +141,7 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
   const request = "S1-JOB: have Mira export the invoices to CSV and own the result.";
   const brief = "S1-BRIEF: export the invoices to CSV and report the row count.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S1-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is on it." },
+    { key: "C0", match: ["S1-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is on it." },
     { key: "C1", match: [SETTLED], reply: "S1-FINAL: Mira exported the invoices." });
   f.script(f.mira.id, { key: "M1", match: ["S1-BRIEF"], reply: "S1-RESULT: exported 42 rows to invoices.csv." });
   const job = f.clive.activeTaskId;
@@ -151,7 +152,7 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
   expect(assignment).toContain(ENVELOPE_MARK);
   expect(assignment).toContain("Clive");
   expect(assignment).toContain(brief);
-  await expect.poll(async () => (await f.messages(job)).filter((message: any) => message.tool?.name === "Mira replied").length, { timeout: 30_000 }).toBe(1);
+  await expect.poll(() => f.jobStates(job), { timeout: 30_000 }).toEqual(["replied"]);
   await f.final(job, "S1-FINAL", 45_000);
   await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("completed");
   expect(f.turns(f.mira.id).map((record: any) => record.planKey)).toEqual(["M1"]);
@@ -160,7 +161,7 @@ it("S1 assigns a teammate under the envelope, wakes the Chief once with a pointe
   expect(f.told(f.turn("C1"))).not.toContain("S1-RESULT");
   expect(f.read(f.turn("C1"))).toContain(REPORT_FROM_MIRA);
   expect(f.read(f.turn("C1"))).toContain("S1-RESULT: exported 42 rows");
-  expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Mira replied")).toHaveLength(1);
+  expect(await f.jobStates(job)).toEqual(["replied"]);
   expect(existsSync(join(f.dataDir, "runtime.db"))).toBe(true);
   const { assignments } = f.db();
   expect(assignments).toHaveLength(2);
@@ -183,8 +184,8 @@ it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, c
   await askMeFirst(f);
   const brief = "S2-BRIEF: tag the release in the repository and report the tag.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S2-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
-    { key: "C-ASKED", match: ["stopped on a question for", "[From @Mira (bot) · question on assignment", "which repository?"], reply: "C-ASKED: Mira needs the repository." },
+    { key: "C0", match: ["S2-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
+    { key: "C-ASKED", match: ["stopped on a question for", "[From @Mira (bot) · question on job", "which repository?"], reply: "C-ASKED: Mira needs the repository." },
     { key: "C1", match: [SETTLED], reply: "S2-FINAL: the release is tagged." });
   f.script(f.mira.id,
     { key: "M2", match: ["S2-BRIEF", "The person answered"], reply: "S2-RESULT: tagged v1.2.0 in the main repository." },
@@ -197,14 +198,13 @@ it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, c
   expect(parked).toMatchObject({ status: "needs_input", question: expect.stringContaining("which repository?") });
   expect(parked.outcome).toBeUndefined();
   const work = parked.assignee.destination.threadId as string;
-  expect(work).toBe(f.mira.activeTaskId);
-  await expect.poll(async () => (await f.chips(job, "needs your input")).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
-  expect((await f.chips(job, "needs your input")).some((message: any) => chipText(message).includes("which repository?"))).toBe(true);
+  await expect.poll(() => f.jobStates(job), { timeout: 15_000 }).toEqual(["needs-answer"]);
   await expect.poll(async () => await f.said(job, "C-ASKED: Mira needs the repository.") === 1 && f.roots()[0]?.status === "waiting", { timeout: 30_000 }).toBe(true);
   const chiefTurns = () => (f.turns(f.clive.id) as Array<{ planKey?: string; resumed?: boolean }>).map((record) => [record.planKey, record.resumed]);
   expect(chiefTurns()).toEqual([["C0", false], ["C-ASKED", false]]);
 
-  await f.say(f.mira.id, work, "the main one");
+  const asked = (await f.messages(work)).findLast((message: any) => message.kind === "options" && message.card?.requestId);
+  expect((await f.api("POST", `/api/bots/${f.mira.id}/respond`, { threadId: work, requestId: asked.card.requestId, behavior: "answer", message: "the main one" })).status).toBe(200);
   await expect.poll(() => f.turns(f.mira.id).map((record: any) => record.planKey), { timeout: 30_000 }).toEqual(["M1", "M2"]);
   expect(f.turns(f.mira.id).map((record: any) => record.threadId)).toEqual([work, work]);
   const answered = f.own(f.turn("M2"));
@@ -214,29 +214,29 @@ it("S2 parks a teammate on NEEDS INPUT, passes her question to the Chief once, c
   await expect.poll(() => f.roots()[0]?.status, { timeout: 15_000 }).toBe("completed");
   expect(f.turns(f.mira.id).map((record: any) => record.planKey)).toEqual(["M1", "M2"]);
   expect(chiefTurns()).toEqual([["C0", false], ["C-ASKED", false], ["C1", true]]);
-  expect(f.told(f.turn("C1"))).not.toContain("[From @Mira (bot) · question on assignment");
+  expect(f.told(f.turn("C1"))).not.toContain("[From @Mira (bot) · question on job");
   expect(f.read(f.turn("C1"))).toContain(REPORT_FROM_MIRA);
   expect(f.read(f.turn("C1"))).toContain("S2-RESULT: tagged v1.2.0");
   expect(f.children()[0]).toMatchObject({ status: "completed", outcome: "done", executions: 2 });
   expect(f.children()[0].answer).toBeUndefined();
   expect(f.children()[0].question).toBeUndefined();
   expect(f.eventsOf(parked.id).map((event: any) => event.kind)).toEqual(expect.arrayContaining(["parked", "answered", "settled", "reported"]));
-  expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Mira replied")).toHaveLength(1);
+  expect(await f.jobStates(job)).toEqual(["replied"]);
 }), hostTimeout(60_000));
 
-it("S2b resumes the Chief once with a parked question, keeps one question chip across a restart, and the Chief cannot close the teammate's own chat", () => scenario(async (f) => {
+it("S2b resumes the Chief once with a parked question, keeps one line for it across a restart, and the Chief cannot close the conversation it runs in", () => scenario(async (f) => {
   await askMeFirst(f);
   const brief = "S2B-BRIEF: tag the release in the repository and report the tag.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S2B-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
-    { key: "C-ASKED", match: ["stopped on a question for", "[From @Mira (bot) · question on assignment", "which repository?"], reply: "C-ASKED: Mira needs the repository." });
+    { key: "C0", match: ["S2B-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is tagging it." },
+    { key: "C-ASKED", match: ["stopped on a question for", "[From @Mira (bot) · question on job", "which repository?"], reply: "C-ASKED: Mira needs the repository." });
   f.script(f.mira.id, { key: "M1", match: ["S2B-BRIEF"], reply: "I can tag it once I know where.\nNEEDS INPUT: which repository?" });
   const job = f.clive.activeTaskId;
   await f.say(f.clive.id, job, "S2B-JOB: have Mira tag the release and own the result.");
   await expect.poll(() => f.children()[0]?.status, { timeout: 30_000 }).toBe("needs_input");
   const parked = f.children()[0];
   const work = parked.assignee.destination.threadId as string;
-  await expect.poll(async () => (await f.chips(job, "needs your input")).length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => f.jobStates(job), { timeout: 15_000 }).toEqual(["needs-answer"]);
   await expect.poll(async () => await f.said(job, "C-ASKED: Mira needs the repository.") === 1 && f.roots()[0]?.status === "waiting", { timeout: 30_000 }).toBe(true);
 
   const unread = async (botId: string, threadId: string) => ((await f.api("GET", "/api/bots?messages=0")).body.bots as any[])
@@ -250,7 +250,7 @@ it("S2b resumes the Chief once with a parked question, keeps one question chip a
   expect((f.turns(f.clive.id) as Array<{ planKey?: string }>).filter((record) => record.planKey === "C-ASKED")).toHaveLength(1);
   const resumes = (f.eventsOf(f.roots()[0].id) as Array<{ kind: string; detail?: string }>).filter((event) => event.kind === "resume_due");
   expect(resumes.map((event) => event.detail)).toEqual(["resume: a teammate asks"]);
-  expect(await f.chips(job, "needs your input")).toHaveLength(1);
+  expect(await f.jobStates(job)).toEqual(["needs-answer"]);
   expect(await unread(f.clive.id, job)).toBe(false);
   expect(await unread(f.mira.id, work)).toBe(false);
 
@@ -262,15 +262,14 @@ it("S2b resumes the Chief once with a parked question, keeps one question chip a
   await f.say(f.clive.id, check, "S2B-CHECK: how is Mira's tagging going?");
   await expect.poll(() => f.turn("C1")?.evidence?.length ?? 0, { timeout: 30_000 }).toBeGreaterThanOrEqual(4);
   const [listed, refused] = f.turn("C1").evidence.slice(-2).map((entry: any) => entry.response.result.content[0].text as string);
-  // one chat per bot: Mira's work runs in her own chat, which is hers, not one of the Chief's threads
   expect(listed).not.toContain(work);
-  expect(refused).toContain("not yours to close");
+  expect(refused).toContain("no such thread");
 }), hostTimeout(90_000));
 
 it("S3 runs a cut teammate turn again once after a restart and resumes the Chief with the report", () => scenario(async (f) => {
   const brief = "S3-BRIEF: run the migration and report.";
   f.script(f.clive.id,
-    { key: "C0", match: ["S3-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is migrating." },
+    { key: "C0", match: ["S3-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: brief } }], reply: "C0: Mira is migrating." },
     { key: "C1", match: [SETTLED], reply: "S3-FINAL: migrated after the restart." });
   // The rerun is the more specific entry and sits first, so the cut turn (which may leave no evidence) never swallows it.
   f.script(f.mira.id,
@@ -308,13 +307,13 @@ it("S3 runs a cut teammate turn again once after a restart and resumes the Chief
     || f.eventsOf(root.id).some((event: any) => event.kind === "restart_reconciled" && /teammates/.test(event.detail ?? ""));
   expect(rootHeard, `resume prompt: ${resume.slice(0, 400)}; root events: ${JSON.stringify(f.eventsOf(root.id))}`).toBe(true);
   expect(root).toMatchObject({ status: "completed", outcome: "done" });
-  expect((await f.messages(job)).filter((message: any) => message.tool?.name === "Mira replied")).toHaveLength(1);
+  expect(await f.jobStates(job)).toEqual(["replied"]);
 }), hostTimeout(90_000));
 
 it("S4 cancels queued work and the Chief's record when the person stops the conversation, and resumes nothing", () => scenario(async (f) => {
   expect((await f.api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 1 } })).status).toBe(200);
   f.script(f.clive.id,
-    { key: "C0", match: ["S4-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "S4-BRIEF: audit the dependencies and report." } }], reply: "C0: Mira will audit." },
+    { key: "C0", match: ["S4-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "S4-BRIEF: audit the dependencies and report." } }], reply: "C0: Mira will audit." },
     { key: "C1", match: [SETTLED], reply: "S4-FINAL: never" });
   f.script(f.mira.id,
     { key: "M-HOLD", match: ["S4-HOLD"], readyFile: f.ready("hold"), gateFile: f.gate("hold"), reply: "S4-HELD: released." },

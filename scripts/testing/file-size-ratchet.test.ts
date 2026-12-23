@@ -16,14 +16,11 @@ const HARD_CAP = 2000;
 const LISTED_FROM = 1000;
 
 const LINES: Record<string, number> = {
-  "apps/server/drivers/claude.ts": 2101,
-  "apps/server/routines.ts": 1565,
-  "apps/server/config.ts": 1272,
-  "apps/server/routine-requests.ts": 1469,
-  "apps/web/src/components/GroupView.tsx": 1182,
-  "apps/server/skills.ts": 1385,
-  "apps/web/src/components/PhoneSetupFlow.tsx": 1091,
-  "apps/web/src/components/AttachmentPreview.tsx": 1073,
+  "apps/server/drivers/claude.ts": 2099,
+  "apps/server/routines.ts": 1522,
+  "apps/server/config.ts": 1221,
+  "apps/server/routine-requests.ts": 1468,
+  "apps/server/skills.ts": 1357,
   // DELIBERATE EXCEPTION (2026-11-14): these files were over their limit while several agents were editing them at
   // once, so splitting them now would have caused conflicts. Their numbers were raised to the size then plus a small
   // margin to get CI green; they still may not grow past these numbers, and tighten-ratchets.mjs lowers them at the
@@ -36,29 +33,21 @@ const LINES: Record<string, number> = {
   // Raised again on 2026-11-16 to get the main gate green for release 0.2.13 while agents are still editing these
   // files: the numbers in this block are the sizes then plus a small margin, and the four files below joined the list
   // (browser-live, the viewers core, message-db and setup-import arrived over 1,000 lines). Same rules: never grow.
-  "apps/server/index.ts": 16977,
-  "apps/desktop/main.mjs": 3817,
-  "apps/web/src/state/store.tsx": 3450,
-  "apps/server/drivers/codex.ts": 1839,
-  "apps/server/vps-computer.ts": 1499,
-  "scripts/mcp-server.ts": 1427,
-  "apps/desktop/vps-link-protocol.mjs": 1360,
-  "apps/desktop/vps-link.mjs": 1356,
-  "apps/server/container-computer.ts": 1234,
-  "apps/server/composio.ts": 1107,
+  "apps/server/index.ts": 12748,
+  "apps/desktop/main.mjs": 2653,
+  "apps/web/src/state/store.tsx": 3028,
+  "apps/server/drivers/codex.ts": 1805,
+  "apps/server/vps-computer.ts": 1416,
+  "scripts/mcp-server.ts": 1161,
+  "apps/server/container-computer.ts": 1224,
   "apps/server/browser-runtime.ts": 1132,
-  "packages/shared/wire.ts": 1067,
-  "apps/server/drivers/acp/core.ts": 1920,
-  "apps/web/src/components/Composer.tsx": 1229,
-  "apps/server/memory-upkeep.ts": 1400,
+  "apps/server/drivers/acp/core.ts": 1914,
+  "apps/web/src/components/Composer.tsx": 1168,
   "apps/server/browser-live.ts": 1100,
   "apps/server/browser/viewers/core.ts": 1030,
-  "apps/server/setup-import.ts": 1207,
-  "apps/desktop/preload.cjs": 1005,
-  "apps/server/drivers/agents-catalog.ts": 1005,
-  "apps/server/store.ts": 2363,
-  "apps/web/src/components/Sidebar.tsx": 1447,
-  "apps/web/src/components/ChatView.tsx": 1523,
+  "apps/server/setup-import.ts": 1201,
+  "apps/server/store.ts": 1936,
+  "apps/web/src/components/Sidebar.tsx": 1091,
 };
 
 function sourceFiles(): string[] {

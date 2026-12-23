@@ -69,14 +69,13 @@ on copied there (answering the copy answers it):
 | A routine, a Run now, a wait's follow-up | the starred chat | there |
 | A webhook or app event's run, read-and-draft, brief | a hidden run thread | the starred chat (off a Cloud) |
 | A webhook's `post` delivery | a hidden "Updates" thread | the starred chat (off a Cloud) |
-| Another bot's hand-off | the starred chat, or a hidden work thread where it must stay apart | the sender, and the starred chat |
+| Another bot's job | the conversation between the two bots | the chat that asked |
 | A Bot API ask | a hidden thread only the caller continues | the caller, and the starred chat (off a Cloud) |
 | A new Dusk's intro | the open chat | there |
 | A suggestion the person accepts | the starred chat | there |
 
-Its session reads such a line as `[From your work for @Chief (bot) · reported at …
-· information only]` (a Bot API caller, a webhook or the bot's own thread in its
-place), never as the person's words, and the line never marks the starred chat
+Its session reads such a line as `[From a Bot API caller's ask · reported at … ·
+information only]` (a webhook or the bot's own thread in its place), never as the person's words, and the line never marks the starred chat
 as outside. On a Cloud home a hidden thread whose words came from outside or
 from a guest keeps its result to itself.
 

@@ -84,7 +84,7 @@ it("a card in the person's own conversation: they are told, it waits on them unt
 it("a card in work a bot handed on reaches the person, and saving it carries the work on", () => scenario(async (f) => {
   f.plan({
     [f.chief.id]: { script: [
-      { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { bot_ids: [f.bot.id], message: "WORK: read the mail", thread: "new" } }], reply: "HANDED: Postie is on it." },
+      { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { title: "Mail", bot_ids: [f.bot.id], message: "WORK: read the mail" } }], reply: "HANDED: Postie is on it." },
       { key: "any", match: [], repeat: true, reply: "BACK: noted." },
     ] },
     [f.bot.id]: { script: [
@@ -94,8 +94,9 @@ it("a card in work a bot handed on reaches the person, and saving it carries the
     ] },
   });
   await f.say(f.chief.threadId, "GET-MAIL please", f.chief.id);
-  // one chat per bot: the work runs in Postie's own chat
-  const work = { threadId: f.bot.threadId as string };
+  const theirChat = async () => (await f.owner()).tasks.find((task: any) => task.openedBy?.kind === "pair");
+  await expect.poll(theirChat, { timeout: 20_000 }).toBeTruthy();
+  const work = { threadId: (await theirChat()).threadId as string };
   await expect.poll(async () => (await f.card(work.threadId)) !== undefined, { timeout: 20_000 }).toBe(true);
   await f.said(work.threadId, "ASKED: waiting for the password.");
   await f.settled(work.threadId);
@@ -153,7 +154,7 @@ it("work queued for a bot busy elsewhere does not blame a card that holds no slo
   const gate = join(f.server.dataDir, "free-the-slot");
   f.plan({
     [f.chief.id]: { script: [
-      { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { bot_ids: [f.bot.id], message: "WORK: read the mail", thread: "new" } }], reply: "HANDED: Postie is on it." },
+      { key: "hand", match: ["GET-MAIL"], steps: [{ arguments: { title: "Mail", bot_ids: [f.bot.id], message: "WORK: read the mail" } }], reply: "HANDED: Postie is on it." },
       { key: "any", match: [], repeat: true, reply: "BACK: noted." },
     ] },
     [f.bot.id]: { script: [

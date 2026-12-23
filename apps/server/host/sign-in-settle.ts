@@ -25,11 +25,6 @@ export interface SignInSettleDeps {
 
 export type SignInSettled = { status: number; body: Record<string, unknown> };
 
-/** The line that resumes work handed on when the person answered its sign-in in the chat instead of pressing Done. */
-export function signInChatPrompt(site: string, line: string): string {
-  return `Takodachi sign-in update: instead of pressing Done on the sign-in to ${site}, the person wrote in the chat: ${JSON.stringify(line.slice(0, 400))}. Check you are signed in, then continue the task that paused for it. Never ask them for a password or a one-time code in chat.`;
-}
-
 const DECLINES_SIGN_IN = /\b(skip|cancel|never ?mind|forget it|stop|no thanks)\b/iu;
 
 /** The note on the turn a person's own line starts when that line answered open sign-in cards. */
@@ -81,11 +76,11 @@ export function createSignInSettle(deps: SignInSettleDeps) {
   };
 
   /** Settles these sign-in cards as answered in the chat, and returns the ids it settled. */
-  const answered = (bot: BotRecord, threadId: string, only?: readonly string[]): Array<{ id: string; site: string }> => {
+  const answered = (bot: BotRecord, threadId: string): Array<{ id: string; site: string }> => {
     const settled: Array<{ id: string; site: string }> = [];
     for (const message of store.activePath(threadId)) {
       const card = message.signIn;
-      if (message.kind !== "signin" || !card || card.stopped || !signInWaits(card) || (only && !only.includes(message.id))) continue;
+      if (message.kind !== "signin" || !card || card.stopped || !signInWaits(card)) continue;
       handPlaceBack(bot, message.id, card.place);
       store.patchMessage(threadId, message.id, { signIn: { ...card, answeredInChat: true, error: undefined } });
       settled.push({ id: message.id, site: card.site });
@@ -93,29 +88,16 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     return settled;
   };
 
-  /** The person's own line answers every sign-in request still open in their conversation, as Done would. Work handed on
-   * that waited on those cards carries the line on (true: no new turn starts for it); a person's own conversation goes on
-   * with the turn the line starts, so the work parked there ends and nothing resumes it twice. */
-  const answerInChat = (botId: string, threadId: string, line?: string, noteForTurn?: (note: string) => void): boolean => {
+  const settleForNewTurn = (botId: string, threadId: string, line: string): string => {
     const bot = store.bot(botId);
-    if (!bot) return false;
+    if (!bot) return "";
     const settled = answered(bot, threadId);
-    const ownTurn = (): false => {
-      if (settled.length && line !== undefined) noteForTurn?.(signInAnsweredNote([...new Set(settled.map((one) => one.site))], line));
-      return false;
-    };
     const parked = deps.parkedDirect(threadId);
     const card = settled.find((one) => parked?.cards?.includes(one.id));
-    if (!parked || !card || deps.resumableCards(threadId, parked.startedAt ?? parked.createdAt).some((open) => parked.cards!.includes(open.id))) return ownTurn();
-    if (parked.parentId && line !== undefined) return deps.answerCardNode(threadId, card.id, signInChatPrompt(card.site, line));
-    deps.releaseCardNode(threadId, card.id, "The person answered in the chat");
-    return ownTurn();
-  };
-
-  /** Another bot passed an answer on to the work parked on these cards: they no longer wait on the person. */
-  const answeredElsewhere = (node: HandoffView): void => {
-    const bot = store.bot(node.botId);
-    if (bot) answered(bot, node.threadId, node.cards ?? []);
+    if (parked && card && !deps.resumableCards(threadId, parked.startedAt ?? parked.createdAt).some((open) => parked.cards!.includes(open.id))) {
+      deps.releaseCardNode(threadId, card.id, "The person answered in the chat");
+    }
+    return settled.length ? signInAnsweredNote([...new Set(settled.map((one) => one.site))], line) : "";
   };
 
   /** The bot asked for a sign-in, then went on with that site in the same turn: the sign-in went through. */
@@ -134,5 +116,5 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     });
   };
 
-  return { settle, answerInChat, answeredElsewhere, verified };
+  return { settle, settleForNewTurn, verified };
 }

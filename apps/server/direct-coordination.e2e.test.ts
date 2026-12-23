@@ -11,10 +11,10 @@ import { fixture } from "./testing/direct-coordination-fixture.ts";
 it("sends cross-bot work onward without resuming either sender", () => fixture(async f => {
   const gate = join(f.session.info.dataDir, "sent-work-ready");
   f.plan[f.chief.id] = { steps: [{ arguments: {
-    bot_ids: [f.lead.id], message: "Own the release and send final QA to Reviewer.", thread: "new", reply: "none",
+    title: "Release", bot_ids: [f.lead.id], message: "Own the release and send final QA to Reviewer.", reply: "none",
   } }], reply: "Release sent" };
   f.plan[f.lead.id] = { steps: [{ arguments: {
-    bot_ids: [f.specialist.id], message: "Own final release QA.", thread: "new", reply: "none",
+    title: "Release QA", bot_ids: [f.specialist.id], message: "Own final release QA.", reply: "none",
   } }], reply: "QA sent onward" };
   f.plan[f.specialist.id] = { gateFile: gate, reply: "Release QA complete" };
 
@@ -25,66 +25,33 @@ it("sends cross-bot work onward without resuming either sender", () => fixture(a
   const leadSend = () => sendOf(f.lead.id);
   await expect.poll(leadSend, { timeout: 15_000 }).toBeTruthy();
   expect(leadSend().isError).toBeFalsy();
-  const sentThread = (botId: string) => JSON.parse(sendOf(botId).content[0].text).receipts[0].threadId;
   await expect.poll(async () => (await f.api("/api/bots?messages=0")).bots
     .find((bot: any) => bot.id === f.specialist.id)?.busy, { timeout: 15_000 }).toBe(true);
   await f.api(`/api/bots/${f.lead.id}`, { peers: [] }, "PATCH");
   writeFileSync(gate, "finish detached work");
   await expect.poll(() => f.evidence().filter((turn: any) => turn.botId === f.specialist.id).length, { timeout: 15_000 }).toBe(1);
-  const bots = (await f.api("/api/bots")).bots;
-  const leadThread = bots.find((bot: any) => bot.id === f.lead.id).tasks.find((task: any) => task.threadId === sentThread(f.chief.id));
-  const qaThread = bots.find((bot: any) => bot.id === f.specialist.id).tasks.find((task: any) => task.threadId === sentThread(f.lead.id));
-  expect(leadThread.threadId).toBe(f.lead.activeTaskId);
-  expect(qaThread.threadId).toBe(f.specialist.activeTaskId);
-  const qaMessages = await f.messages(qaThread.threadId);
+  const qaMessages = await f.messages(f.workOf(f.specialist.id));
   expect(qaMessages.some((message: any) => message.text === "Release QA complete")).toBe(true);
-  expect(qaMessages.some((message: any) => message.tool?.name?.includes("Send failed"))).toBe(false);
-  expect((await f.messages(leadThread.threadId)).some((message: any) => message.text?.includes("Release QA complete"))).toBe(false);
+  expect((await f.messages(f.workOf(f.lead.id))).some((message: any) => message.text?.includes("Release QA complete"))).toBe(false);
   expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text?.includes("QA sent") || message.text?.includes("Release QA complete"))).toBe(false);
 }), 60_000);
 
-it("lets a teammate answer a one-way ask in the thread that asked, with a notice and nothing more", () => fixture(async f => {
-  const asking = f.chief.activeTaskId;
-  f.plan[f.chief.id] = { steps: [{ arguments: {
-    bot_ids: [f.lead.id], message: `Ask the person which day suits, then tell me in thread ${asking}.`, thread: "new", reply: "none",
-  } }], reply: "Asked Engineering", byPrompt: [{ promptIncludes: "Tuesday suits", plan: { reply: "Got Tuesday from Engineering" } }] };
-  f.plan[f.lead.id] = { steps: [
-    { arguments: { bot_ids: [f.chief.id], message: "Tuesday suits, please plan for it", thread: asking }, expectError: true },
-    { arguments: { bot_ids: [f.chief.id], message: "Tuesday suits", thread: asking, reply: "none" } },
-  ], reply: "Told Clive" };
-  await f.start();
-  const sends = () => f.evidence().find((turn: any) => turn.botId === f.lead.id)?.evidence.filter((entry: any) => entry.step?.arguments?.thread === asking);
-  await expect.poll(() => sends()?.length, { timeout: 15_000 }).toBe(2);
-  const [work, notice] = sends().map((entry: any) => entry.response.result);
-  expect(JSON.stringify(work)).toContain("handed you work: answer it there with reply");
-  expect(notice.isError).toBeFalsy();
-  expect(JSON.parse(notice.content[0].text).receipts[0]).toMatchObject({ threadId: asking });
-  await expect.poll(async () => (await f.messages(asking)).some((message: any) => message.text === "Got Tuesday from Engineering"), { timeout: 15_000 }).toBe(true);
-  expect((await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.chief.id).tasks.filter((task: any) => task.title?.includes("Tuesday"))).toEqual([]);
-}), 60_000);
-
-it("marks a failed one-way send so restart recovery cannot duplicate its notice", () => fixture(async f => {
+it("shows the asking bot's chat that a one-way message failed, and sends it once", () => fixture(async f => {
   // The failed send reports an incident to Clive, the lead's Chief; answering it must not send the task again.
   f.plan[f.chief.id] = { steps: [{ arguments: {
-    bot_ids: [f.lead.id], message: "Try the task", thread: "new", reply: "none",
+    title: "Task", bot_ids: [f.lead.id], message: "Try the task", reply: "none",
   } }], reply: "Sent", byPrompt: [{ promptIncludes: "[From dusk bot · incident report", plan: { reply: "Noted the failed send" } }] };
   f.plan[f.lead.id] = { fail: true };
   await f.start();
   expect((await f.wait()).status).toBe("settled");
-  const failureNotice = async () => {
-    const lead = (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.lead.id);
-    expect(lead.tasks).toHaveLength(1);
-    const messages = await f.messages(f.lead.activeTaskId);
-    return messages.find((message: any) => message.tool?.name?.startsWith("Send failed")) ?? null;
-  };
-  await expect.poll(failureNotice, { timeout: 15_000 }).toBeTruthy();
-  expect((await failureNotice())?.tool?.handoffId).toEqual(expect.any(String));
+  await expect.poll(() => f.jobState(f.chief.activeTaskId, f.lead.id), { timeout: 15_000 }).toBe("failed");
+  expect(f.nodes().filter((node: any) => node.job)).toHaveLength(1);
 }), 45_000);
 
 it("lets a bot ask a bot in another sidebar section directly, with nothing set up first", () => fixture(async f => {
   // Engineering lead and Clive, the Chief in Leadership: different sidebar sections, no peers list, nothing set up.
   f.plan[f.lead.id] = {
-    steps: [{ arguments: { bot_ids: ["Clive"], message: "Can we upgrade to the latest PHP version?", consult: true } }],
+    steps: [{ arguments: { title: "Work", bot_ids: ["Clive"], message: "Can we upgrade to the latest PHP version?", consult: true } }],
     reply: "Asked Clive", resumeReply: "Clive says yes: the latest PHP is fine for us.",
   };
   f.plan[f.chief.id] = { reply: "Yes, the latest PHP version is fine for us." };
@@ -99,7 +66,7 @@ it("lets a bot ask a bot in another sidebar section directly, with nothing set u
   const child = f.nodes().find((node: any) => node.parentId);
   expect(child).toMatchObject({ botId: f.chief.id, mode: "consult", status: "completed" });
   const said = await f.messages(f.lead.activeTaskId);
-  expect(said.some((message: any) => message.tool?.name === "Sent to Clive")).toBe(true);
+  expect(await f.jobState(f.lead.activeTaskId, f.chief.id)).toBe("replied");
   expect(said.some((message: any) => message.text === "Clive says yes: the latest PHP is fine for us.")).toBe(true);
 }), 45_000);
 
@@ -130,30 +97,24 @@ it.each([false, true])("starts independent work immediately and frees the Chief 
   }, { timeout: 15_000 }).toEqual({ busy: false, waitingForTeammates: false });
 }), 60_000);
 
-it("coordinates a lead and its specialist from ordinary chat, each in its one chat, and returns to Clive", () => fixture(async f => {
+it("coordinates a lead and its specialist from ordinary chat, each in its chat with the bot that asked, and returns to Clive", () => fixture(async f => {
   await f.start();
   expect((await f.wait()).status).toBe("settled");
   expect(f.evidence().map((turn: any) => turn.botId)).toEqual([f.chief.id, f.lead.id, f.specialist.id, f.lead.id, f.chief.id]);
   expect(f.nodes().every((node: any) => node.status === "completed")).toBe(true);
-  expect((await f.messages(f.lead.activeTaskId)).some((message: any) => message.text?.includes("Implement and independently verify the CSV export"))).toBe(true);
-  expect((await f.messages(f.specialist.activeTaskId)).some((message: any) => message.text === "CSV boundary cases verified")).toBe(true);
-  const receipt = (await f.messages(f.chief.activeTaskId)).find((message: any) => message.tool?.name === "Sent to Engineering lead");
-  expect(receipt.threadRef).toMatchObject({ botId: f.lead.id, threadId: f.lead.activeTaskId });
-  expect(f.nodes().find((node: any) => node.botId === f.lead.id).threadId).toBe(f.lead.activeTaskId);
+  expect((await f.messages(f.workOf(f.lead.id))).some((message: any) => message.text?.includes("Implement and independently verify the CSV export"))).toBe(true);
+  expect((await f.messages(f.workOf(f.specialist.id))).some((message: any) => message.text === "CSV boundary cases verified")).toBe(true);
   expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "The requested CSV export is implemented and verified")).toBe(true);
-  const bots = (await f.api("/api/bots")).bots;
   const turn = f.evidence().find((entry: any) => entry.botId === f.lead.id);
   const leadTools = turn.evidence[0].result.tools;
   const tools = leadTools.map((tool: any) => tool.name);
   expect(tools).toContain("coordinate_bots");
   expect(tools).toContain("assignment_status");
   for (const alias of ["delegate_bot", "ask_bot", "send_to_bot", "check_delegation", "wait_delegation"]) expect(tools).not.toContain(alias);
-  expect(bots.find((bot: any) => bot.id === f.lead.id).tasks).toHaveLength(1);
-  expect(bots.find((bot: any) => bot.id === f.specialist.id).tasks).toHaveLength(1);
   expect(turn.system).toContain("only an actual coordinate_bots result proves it took part");
 }), 45_000);
 
-it("shows a settled delegation and its resume in the parent thread, and notifies once, with the answer", () => fixture(async f => {
+it("shows an ended job in the chat that asked, and notifies once, with the answer", () => fixture(async f => {
   const stream = await openSse(`${f.session.info.url}/api/events`);
   try {
     await f.start();
@@ -165,14 +126,12 @@ it("shows a settled delegation and its resume in the parent thread, and notifies
     expect(notes.map(note => [note.kind, note.botId]), JSON.stringify(notes)).toEqual([["done", f.chief.id]]);
     expect(notes[0]).toMatchObject({ threadId: f.chief.activeTaskId, title: "Clive finished" });
     const { bots } = await f.api("/api/bots?messages=0");
-    const work = bots.find((bot: any) => bot.id === f.lead.id).tasks.find((task: any) => task.threadId === f.lead.activeTaskId);
+    const work = bots.find((bot: any) => bot.id === f.lead.id).tasks.find((task: any) => task.threadId === f.workOf(f.lead.id));
     expect(work.unread, "no unread mark, on the desktop or the phone's To review, for a teammate's own step").toBeFalsy();
     expect(bots.find((bot: any) => bot.id === f.chief.id).tasks.find((task: any) => task.threadId === f.chief.activeTaskId).unread, "the person's own conversation still is").toBe(true);
     expect(stream.frames.some(frame => frame.kind === "notify" && frame.notification?.kind === "done"
       && (frame.notification.botId === f.lead.id || frame.notification.botId === f.specialist.id))).toBe(false);
-    const chips = (await f.messages(f.chief.activeTaskId))
-      .filter((message: any) => message.kind === "activity" && message.tool?.name.startsWith("Resumed with "));
-    expect(chips.map((message: any) => message.tool.name)).toEqual(["Resumed with Engineering lead results, reviewing"]);
+    expect(await f.jobState(f.chief.activeTaskId, f.lead.id)).toBe("replied");
   } finally { stream.close(); }
 }), 45_000);
 
@@ -292,27 +251,6 @@ it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a gu
   }
 }), 45_000);
 
-it("puts a teammate's message, even one asking for a new thread, in the recipient's one chat and gets the answer back", () => fixture(async f => {
-  f.plan[f.chief.id] = { steps: [{ arguments: { bot_ids: [f.lead.id], message: "NEW_THREAD_BRIEF verify the CSV export yourself", thread: "new" } }],
-    reply: "Opened a fresh thread", resumeReply: "The fresh thread reported back" };
-  f.plan[f.lead.id] = { reply: "NEW_THREAD_RESULT verified" };
-  await f.start();
-  expect((await f.wait()).status).toBe("settled");
-  const answered = f.evidence()[0].evidence.find((entry: any) => entry.step?.arguments?.thread === "new").response.result;
-  expect(answered.isError).toBeFalsy();
-  expect(answered.content[0].text).not.toMatch(/Deprecated|alias/);
-  const child = f.nodes().find((node: any) => node.botId === f.lead.id);
-  expect(child).toMatchObject({ mode: "work", reply: "resume", status: "completed", text: expect.stringContaining("NEW_THREAD_BRIEF") });
-  const lead = (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.lead.id);
-  expect(child.threadId).toBe(f.lead.activeTaskId);
-  expect(lead.tasks).toHaveLength(1);
-  const asked = await f.messages(f.lead.activeTaskId);
-  expect(asked.find((message: any) => message.roomRequest?.phase === "request")).toMatchObject({ from: { botId: f.chief.id, name: "Clive" }, text: expect.stringContaining("NEW_THREAD_BRIEF") });
-  expect(asked.some((message: any) => message.text === "NEW_THREAD_RESULT verified")).toBe(true);
-  expect(f.evidence().map((turn: any) => turn.botId)).toEqual([f.chief.id, f.lead.id, f.chief.id]);
-  expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.tool?.name === "Engineering lead replied" && message.tool.output === "NEW_THREAD_RESULT verified")).toBe(true);
-}), 45_000);
-
 it("finishes a self-opened job after its human branch is abandoned", () => fixture(async f => {
   await f.api("/api/config", { threads: { maxConcurrentPerBot: 1 } }, "PUT");
   const chiefId: string = f.chief.id, home: string = f.chief.activeTaskId;
@@ -390,17 +328,3 @@ it("returns nested results after Claude rejects the source's prior resume cursor
   expect(transcript.some((message: any) => message.tool?.name === `notice: ${rebuiltSessionNotice()}`)).toBe(true);
 }, { FAKE_CLAUDE_MODE: "dead-session", FAKE_CLAUDE_EXIT_AFTER_TURN: "1" }), 45_000);
 
-it("runs a teammate's work with the recipient chat's own model, and never writes the Chief's level onto that chat", () => fixture(async f => {
-  const models = await f.cli("models");
-  const options = models.instances.find((instance: any) => instance.instanceId === f.lead.modelSelection.instanceId).models.options;
-  const selected = options.find((model: any) => model.id !== f.lead.modelSelection.model);
-  await f.api(`/api/bots/${f.lead.id}/tasks/${f.lead.activeTaskId}`, { modelSelection: { instanceId: f.lead.modelSelection.instanceId, model: selected.id }, approvalMode: "edits" }, "PATCH");
-  await f.start(); expect((await f.wait()).status).toBe("settled");
-  const node = f.nodes().find((entry: any) => entry.botId === f.lead.id);
-  const lead = (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.lead.id);
-  expect(node.threadId).toBe(f.lead.activeTaskId);
-  expect(lead.tasks).toHaveLength(1);
-  expect(lead.tasks[0]).toMatchObject({ modelSelection: { model: selected.id }, approvalMode: "edits" });
-  // the Chief's level rides only the hand-off's own turn (aa13f2c8c7); the chat keeps "edits" above
-  expect(f.evidence().filter((turn: any) => turn.botId === f.lead.id).every((turn: any) => turn.model === selected.id)).toBe(true);
-}), 45_000);

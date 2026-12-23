@@ -2,14 +2,16 @@
 import { randomUUID } from "node:crypto";
 import { plainComputerFailure } from "../../../packages/shared/computer-unreachable.ts";
 
-import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
+import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { askerCap, assignmentLevel } from "./level.ts";
+import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
-import { asking, awaited, childrenSince, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote, wakeOwner } from "./tree.ts";
-import { DEFAULT_LIMITS, type Answerer, type Assignment, type Assignee, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
-  type EventKind, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
-  type Reply, type Requester, type RunInput, type RunResult, type StatusView, type TurnRunner } from "./types.ts";
+import { asking, awaited, childrenSince, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
+  takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
+import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
+  type EventKind, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
+  type Reply, type Requester, type RunInput, type RunResult, type StatusView, terminal, type TerminalStatus, type TurnRunner } from "./types.ts";
 
 export interface RuntimeOptions {
   /** Default: Date.now and performance.now. */
@@ -47,7 +49,6 @@ const defaultClock: Clock = { now: () => Date.now(), monotonic: () => performanc
 type TurnPurpose = "answers_question" | "work";
 interface LiveTurn { controller: AbortController; purpose: TurnPurpose }
 
-type TerminalStatus = "completed" | "failed" | "cancelled";
 
 export class Runtime {
   readonly limits: Limits;
@@ -63,6 +64,7 @@ export class Runtime {
   private readonly turns = new Map<string, LiveTurn>();
   private readonly heldFor = new Map<string, string>();
   private readonly reportDue = new Set<string>();
+  private readonly stopNotTold = new Set<string>();
   private batch: Map<string, Assignment> | null = null;
   private lastThrew = false;
 
@@ -86,7 +88,7 @@ export class Runtime {
     this.withBatch(() => {
       for (const snapshot of live) {
         const n = this.store.get(snapshot.id);
-        if (!n || isTerminal(n)) continue;
+        if (!n || isTerminal(n) || runsAway(n)) continue;
         if (n.status === "needs_input") {
           this.store.update(n, { kind: "restart_reconciled", at: now, detail: "needs_input: parked again" });
           this.touch(n);
@@ -94,7 +96,8 @@ export class Runtime {
           continue;
         }
         if (n.status !== "running") continue;
-        const handedOut = childrenSince(this.store, n).length > 0;
+        takeBackNews(n);
+        const handedOut = childrenSince(this.store, n).length > 0 || (n.helpers ?? []).some(h => h.openedIn === n.executions);
         const outward = handedOut ? [] : this.outwardOf(n);
         if (handedOut) {
           n.status = "waiting"; n.restart = "cut"; n.lastActivityAt = now;
@@ -108,7 +111,7 @@ export class Runtime {
           this.settle(n, "failed", "interrupted", CUT_TWICE);
         } else {
           n.restart = "rerun"; n.restarts += 1; n.lastActivityAt = now;
-          n.status = this.store.children(n.id).length ? "resume" : "queued";
+          n.status = n.helpers || this.store.children(n.id).length ? "resume" : "queued";
           this.store.update(n, { kind: "restart_reconciled", at: now, detail: `${n.status}: rerun ${n.restarts}` });
           this.touch(n);
         }
@@ -119,7 +122,10 @@ export class Runtime {
           this.touch(parent);
         }
       }
-      for (const n of this.store.all()) if (isTerminal(n) && n.reportedAt === undefined) this.reportDue.add(n.id);
+      for (const n of this.store.all()) {
+        if (isTerminal(n) && n.reportedAt === undefined) this.reportDue.add(n.id);
+        if (n.stopNotTold) this.stopNotTold.add(n.id);
+      }
     });
   }
 
@@ -131,7 +137,7 @@ export class Runtime {
       id, rootId: id, depth: 0, origin: req.origin, requester: req.requester, assignee: req.assignee,
       mode: "work", reply: req.reply ?? "resume", brief: clip(req.brief, BRIEF_MAX), status: "running",
       level: req.level, levelSource: "own", executions: 1, restarts: 0, createdAt: now, startedAt: now, lastActivityAt: now,
-      result: "", rework: false, version: 1,
+      result: "", version: 1,
       ...(req.goalRunId ? { goalRunId: req.goalRunId } : {}),
     };
     this.store.transaction(() => {
@@ -183,9 +189,10 @@ export class Runtime {
   private admit(req: EnqueueRequest): EnqueueResult {
     const refuse = (reason: string): EnqueueResult => ({ ok: false, reason });
     const now = this.clock.now();
+    const known = req.id ? this.store.get(req.id) : undefined;
+    if (known) return { ok: true, assignment: known };
     const parent = req.parentId ? this.store.get(req.parentId) : undefined;
     if (req.parentId && (!parent || parent.status !== "running")) return refuse(PARENT_NOT_ACTIVE);
-    const brief = clip(req.brief, BRIEF_MAX);
     const mode = req.mode ?? "work";
     const lineage = parent ? path(this.store, parent) : [];
     const root = lineage[0];
@@ -193,15 +200,15 @@ export class Runtime {
     const chiefLineage = Boolean(req.requester.chief) || lineage.some(a => a.requester.chief === true);
     const granted = this.level({ own: req.levels.own, chief: req.levels.chief, origin: (root ?? req).origin.kind, chiefLineage,
       driverKind: req.driverKind });
-    const level = askerCap(granted.level, parent?.level, req.driverKind);
+    const level = askerCap(granted.level, parent?.level ?? req.requester.level, req.driverKind);
     const source = level === granted.level ? granted.source : "asker";
     const node: Assignment = {
-      id: randomUUID(), rootId: parent ? parent.rootId : "", ...(parent ? { parentId: parent.id } : {}), depth: parent ? parent.depth + 1 : 0,
+      id: req.id ?? randomUUID(), rootId: parent ? parent.rootId : "", ...(parent ? { parentId: parent.id } : {}), depth: parent ? parent.depth + 1 : 0,
       origin: root ? root.origin : req.origin, requester: req.requester, assignee: target, mode,
-      reply: req.reply ?? (mode === "notify" ? "none" : "resume"), brief, ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
+      reply: req.reply ?? (mode === "notify" ? "none" : "resume"), ...(req.title ? { title: req.title } : {}), brief: req.brief, ...(req.files ? { files: req.files } : {}), ...(req.passedOn ? { passedOn: req.passedOn } : {}), ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(req.expecting ? { expecting: true } : {}),
       ...(req.outputSchema ? { outputSchema: req.outputSchema } : {}),
       status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
-      rework: Boolean(req.rework), ...(req.approved !== undefined ? { approved: req.approved } : {}),
+      ...(req.redoOf ? { redoOf: req.redoOf } : {}), ...(req.folder ? { folder: req.folder } : {}), ...(req.approved !== undefined ? { approved: req.approved } : {}),
       version: 1,
     };
     if (!parent) node.rootId = node.id;
@@ -219,7 +226,7 @@ export class Runtime {
     if (!this.opened) this.open();
     if (this.turns.size > 0 || this.reportDue.size > 0) return "busy";
     const live = this.store.all({ nonTerminal: true });
-    if (live.some(n => n.status === "queued" || n.status === "resume" || n.status === "running")) return "busy";
+    if (live.some(n => !runsAway(n) && (n.status === "queued" || n.status === "resume" || n.status === "running"))) return "busy";
     return live.length > 0 ? "parked" : "idle";
   }
 
@@ -242,7 +249,7 @@ export class Runtime {
     for (const snapshot of [...live].sort((a, b) => b.depth - a.depth)) {
       const n = this.store.get(snapshot.id);
       if (!n || isTerminal(n)) continue;
-      if (n.status === "needs_input" && this.inputExpires(n) && now - this.since(n.lastActivityAt) > this.limits.inputWaitMs) {
+      if (n.status === "needs_input" && !runsAway(n) && this.inputExpires(n) && now - this.since(n.lastActivityAt) > this.limits.inputWaitMs) {
         this.cancelTree(n, "the person did not answer", "failed", "expired");
       }
     }
@@ -261,9 +268,10 @@ export class Runtime {
       this.report(n, false);
     }
     for (const snapshot of live) {
-      if (snapshot.status !== "waiting") continue;
+      if (snapshot.status !== "waiting" || runsAway(snapshot)) continue;
       const n = this.store.get(snapshot.id);
       if (!n || n.status !== "waiting") continue;
+      this.noteLostHelpers(n);
       const due = this.resumeReason(n);
       if (!due) continue;
       if (due === "done") {
@@ -280,7 +288,7 @@ export class Runtime {
   }
 
   private dispatchDue(): void {
-    const live = this.store.all({ nonTerminal: true });
+    const live = this.store.all({ nonTerminal: true }).filter(n => !runsAway(n));
     const busyThreads = new Set(live.filter(n => n.status === "running").map(n => n.assignee.destination.threadId));
     for (const snapshot of live) {
       if (snapshot.status !== "queued" && snapshot.status !== "resume") continue;
@@ -325,7 +333,8 @@ export class Runtime {
       const fresh = new Set(inbox.filter(i => i.kind === "needs_input").map(i => i.assignmentId));
       const again = new Set(n.restart === "rerun" ? n.carrying : undefined);
       const asked = awaited(children).filter(c => asking(c) && (fresh.has(c.id) || again.has(c.id)));
-      purpose = resumed && n.restart !== "rerun" && asked.length > 0 ? "answers_question" : "work";
+      const news = unreadHelperResults(n), changes = unreadChanges(n);
+      purpose = resumed && n.restart !== "rerun" && asked.length > 0 && news.length === 0 && changes.length === 0 ? "answers_question" : "work";
       const names = this.names(n, parent);
       const turn: RunInput["turn"] = resumed ? "resume" : n.restart === "rerun" ? "rerun" : n.answer !== undefined ? "answered"
         : n.continuation ? "continued" : "first";
@@ -338,10 +347,13 @@ export class Runtime {
         ...(n.continuation ? { continuation: { note: n.continuation.note, ...(n.continuation.handoffPath ? { handoffPath: n.continuation.handoffPath } : {}) } } : {}),
         ...(settled.length ? { settled } : {}),
         ...(asked.length ? { asked } : {}),
+        ...(n.helpers ? { helpers: { results: news.map(r => r.text), open: helping(n) } } : {}),
+        ...(changes.length ? { changes } : {}),
         level: n.level, mode: n.mode,
       };
       delivered = inbox.map(i => i.id);
       carrying = asked.map(c => c.id);
+      for (const one of [...news, ...changes]) one.inTurn = true;
     } catch (error) {
       this.log(`dispatch(${n.id}) could not compose the turn: ${String(error)}`);
       return false;
@@ -402,7 +414,8 @@ export class Runtime {
   private settleTurn(n: Assignment, result: RunResult, live?: LiveTurn): void {
     const now = this.clock.now();
     if (live?.purpose !== "answers_question") delete n.restart;
-    delete n.answer; delete n.answeredBy; delete n.carrying;
+    delete n.answer; delete n.carrying;
+    newsRead(n);
     // Access is rechecked as the turn ends: a reply that lands after the route closed is never retained.
     const parentRow = n.parentId ? this.store.get(n.parentId) : undefined;
     const problem = this.safe("validate", () => this.runner.validate(n, parentRow));
@@ -424,7 +437,7 @@ export class Runtime {
     if (result.kind === "needs_input") {
       n.status = "needs_input"; n.question = clip(result.question, BRIEF_MAX); n.lastActivityAt = now;
       if (result.cards?.length) n.cards = result.cards; else delete n.cards;
-      if (result.decide && n.parentId && !n.cards && this.decidable(n)) n.decide = true; else delete n.decide;
+      if (result.decide && isJob(n) && !n.cards && this.decidable(n)) n.decide = true; else delete n.decide;
       this.store.update(n, { kind: "parked", at: now, detail: `needs_input${n.decide ? " (its requester decides)" : ""}: ${clip(result.question, DETAIL_MAX)}` });
       this.touch(n);
       this.safe("park", () => this.runner.park(n, n.question ?? ""));
@@ -435,7 +448,8 @@ export class Runtime {
     if (result.kind === "completed" && result.statusOnly) n.statusOnly = true;
     const children = this.store.children(n.id);
     const unread = new Set(this.unread(n, children).map(i => i.assignmentId));
-    if (owed(children).some(c => !isTerminal(c) || c.reportedAt === undefined || unread.has(c.id))) {
+    if (helping(n).length || hasNews(n)
+      || owed(children).some(c => !isTerminal(c) || c.reportedAt === undefined || unread.has(c.id))) {
       n.status = "waiting"; n.lastActivityAt = now;
       if (root) root.lastActivityAt = now;
       this.store.transaction(() => {
@@ -445,7 +459,7 @@ export class Runtime {
       this.touch(n, ...root && root.id !== n.id ? [root] : []);
       return;
     }
-    const ownTurn = !n.parentId;
+    const ownTurn = !isJob(n);
     if (result.kind === "completed") this.settle(n, "completed", "done", undefined, ownTurn);
     else this.settle(n, "failed", result.outcome, undefined, ownTurn);
   }
@@ -464,21 +478,89 @@ export class Runtime {
     this.store.update(n, { kind: "held", at: this.clock.now(), detail: clip(why, DETAIL_MAX) });
   }
 
-  /** A parked question is answered, by the person unless `by` says otherwise; the next turn carries it. */
-  answer(id: string, text: string, by?: Answerer, passedOn: PassedOnMessage[] = []): boolean {
+  answer(id: string, text: string): boolean {
     const n = this.store.get(id);
-    if (!n || n.status !== "needs_input") return false;
+    if (!n || n.status !== "needs_input" || runsAway(n)) return false;
     const now = this.clock.now();
     n.answer = clip(text, BRIEF_MAX); delete n.question; delete n.decide; n.status = "queued"; n.lastActivityAt = now;
-    if (by) n.answeredBy = by; else delete n.answeredBy;
-    if (passedOn.length) n.passedOn = [...n.passedOn ?? [], ...passedOn];
     const root = n.parentId ? this.store.get(n.rootId) : undefined;
     this.store.transaction(() => {
-      this.store.update(n, { kind: "answered", at: now, detail: `queued: answered${by ? ` by ${by.botId}` : ""}` });
+      this.store.update(n, { kind: "answered", at: now, detail: "queued: answered" });
       if (root && !isTerminal(root)) { root.lastActivityAt = now; this.store.update(root); }
     });
     this.touch(n, ...root ? [root] : []);
     return true;
+  }
+
+  change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn = false): boolean {
+    const n = this.store.get(id);
+    if (!n || isTerminal(n)) return false;
+    if (n.changes?.some(c => c.id === change.id)) return true;
+    const goesOn = !runsAway(n) && requesterMayAnswer(n);
+    n.changes = [...n.changes ?? [], { ...change, ...(goesOn ? { asked: n.question } : {}), ...(inTurn ? { inTurn: true } : {}) }];
+    if (goesOn) { n.status = "resume"; delete n.question; delete n.decide; }
+    n.lastActivityAt = this.clock.now();
+    this.store.update(n, { kind: goesOn ? "resume_due" : "progress", at: n.lastActivityAt, detail: `${n.status}: changed by its requester` });
+    this.touch(n);
+    return true;
+  }
+
+  worksIn(id: string, cwd: string): void {
+    const n = this.store.get(id);
+    if (!n) return;
+    n.folder = { cwd };
+    this.store.update(n);
+  }
+
+  answerFromOtherChat(id: string, text: string): boolean {
+    const n = this.store.get(id);
+    if (!n || isTerminal(n)) return false;
+    n.result = clip(text, RESULT_MAX);
+    this.withBatch(() => this.settle(n, "completed", "done"));
+    return true;
+  }
+
+  mirror(id: string, state: AwayState, statusOnly: boolean): void {
+    const n = this.store.get(id);
+    if (!n || isTerminal(n) || !runsAway(n)) return;
+    const before = JSON.stringify(n);
+    const { status, threadId, outcome, outcomeDetail, stoppedBy, output, result, startedAt, ...open } = state;
+    n.assignee.destination.threadId = threadId;
+    n.result = result;
+    if (startedAt !== undefined) n.startedAt = startedAt;
+    if (terminal(status)) {
+      if (output !== undefined) n.output = output;
+      if (stoppedBy) n.stoppedBy = stoppedBy;
+      if (stoppedBy?.kind === "person") n.reply = "none";
+      if (statusOnly) n.statusOnly = true;
+      this.withBatch(() => this.settle(n, status, outcome ?? "done", outcomeDetail));
+      return;
+    }
+    const asks = status === "needs_input" && (n.status !== "needs_input" || n.question !== open.question);
+    const next: Assignment = { ...n, status, level: open.level, question: open.question, decide: open.decide, cards: open.cards };
+    if (JSON.stringify(next) === before) return;
+    this.store.update(next, n.status === status ? undefined : { kind: asks ? "parked" : "progress", at: this.clock.now(), detail: `${status} on its Device` });
+    this.touch(next);
+    if (asks) this.wake(next, "needs_input");
+  }
+
+  changeTold(id: string, changeId: string): void {
+    const n = this.store.get(id);
+    if (!n?.changes) return;
+    n.changes = n.changes.map(c => c.id === changeId ? { id: c.id, text: "", read: true } : c);
+    this.store.update(n);
+  }
+
+  stopTold(id: string): void {
+    this.stopNotTold.delete(id);
+    const n = this.store.get(id);
+    if (!n?.stopNotTold) return;
+    delete n.stopNotTold;
+    this.store.update(n);
+  }
+
+  away(): Assignment[] {
+    return [...this.store.all({ nonTerminal: true }).filter(runsAway), ...[...this.stopNotTold].flatMap(id => this.store.get(id) ?? [])];
   }
 
   /** A newer card replaced one this parked turn waits on: it waits on the newer one. */
@@ -491,18 +573,18 @@ export class Runtime {
   }
 
   /** Cancel this node and everything under it; abort running turns. */
-  cancel(id: string, reason = "Stopped by user", outcome: "stopped" | "failed" = "stopped"): void {
+  cancel(id: string, reason = "Stopped by user", by?: StoppedBy): void {
     const n = this.store.get(id);
     if (!n) return;
-    this.withBatch(() => outcome === "failed" ? this.cancelTree(n, reason, "failed", "interrupted") : this.cancelTree(n, reason, "cancelled", "stopped"));
+    this.withBatch(() => this.cancelTree(n, reason, "cancelled", "stopped", by));
   }
 
-  withdraw(id: string, reason: string): void {
+  withdraw(id: string, reason: string, by?: StoppedBy): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return;
     n.reply = "none";
     this.store.update(n);
-    this.withBatch(() => this.cancelTree(n, reason, "cancelled", "stopped"));
+    this.withBatch(() => this.cancelTree(n, reason, "cancelled", "stopped", by));
   }
 
   restart(id: string, note: string): boolean {
@@ -514,10 +596,58 @@ export class Runtime {
     const now = this.clock.now();
     n.status = "queued"; n.lastActivityAt = now;
     delete n.carrying;
+    takeBackNews(n);
     n.continuation = { note, count: continuations(this.store, n.id) + 1 };
     this.store.update(n, { kind: "continued", at: now, detail: "queued: restarted by its requester" });
     this.touch(n);
     return true;
+  }
+
+  waitForHelper(id: string, thread: { threadId: string; title: string }): boolean {
+    const n = this.store.get(id);
+    if (!n || n.status !== "running") return false;
+    const known = n.helpers?.find(h => h.threadId === thread.threadId);
+    if (known) Object.assign(known, { owed: true, openedIn: n.executions });
+    else n.helpers = [...n.helpers ?? [], { ...thread, openedIn: n.executions, owed: true, results: [] }];
+    this.store.update(n, { kind: "progress", at: this.clock.now(), detail: `waits for thread ${thread.threadId}` });
+    this.touch(n);
+    return true;
+  }
+
+  helperNotStarted(id: string, threadId: string): void {
+    const n = this.store.get(id);
+    if (!n || isTerminal(n) || !n.helpers) return;
+    n.helpers = n.helpers.filter(h => h.threadId !== threadId);
+    this.store.update(n);
+    this.touch(n);
+  }
+
+  helperResult(threadId: string, result: HelperResult): boolean {
+    const opened = this.store.all({ nonTerminal: true }).filter(a => a.helpers?.some(h => h.threadId === threadId));
+    const waiting = opened.filter(a => helping(a).some(h => h.threadId === threadId));
+    const takers = waiting.length ? waiting : opened.slice(-1);
+    this.store.transaction(() => {
+      for (const n of takers) {
+        const helper = n.helpers!.find(h => h.threadId === threadId)!;
+        helper.owed = false;
+        if (!helper.results.some(r => r.id === result.id)) helper.results.push(result);
+        this.store.update(n, { kind: "progress", at: this.clock.now(), detail: `result of thread ${threadId}` });
+      }
+    });
+    this.touch(...takers);
+    return takers.length > 0;
+  }
+
+  private noteLostHelpers(n: Assignment): void {
+    let lost = false;
+    for (const helper of helping(n)) {
+      const text = this.safe("lostHelperText", () => this.runner.lostHelperText?.(helper));
+      if (!text) continue;
+      lost = true;
+      helper.owed = false;
+      helper.results.push({ id: randomUUID(), text });
+    }
+    if (lost) this.store.update(n, { kind: "progress", at: this.clock.now(), detail: "a thread it waited for ended without a result" });
   }
 
   /** The person stopped the requester's conversation, and stop means stop: everything it handed out ends with it, work
@@ -630,14 +760,17 @@ export class Runtime {
     this.closing = true;
   }
 
-  private cancelTree(n: Assignment, reason: string, status: "failed" | "cancelled", outcome: Outcome): void {
+  private cancelTree(n: Assignment, reason: string, status: "failed" | "cancelled", outcome: Outcome, by: StoppedBy = { kind: "person" }): void {
     for (const child of this.store.children(n.id)) {
       if (isTerminal(child)) continue;
       const fresh = this.store.get(child.id);
-      if (fresh && !isTerminal(fresh)) this.cancelTree(fresh, reason, status, outcome);
+      if (fresh && !isTerminal(fresh)) this.cancelTree(fresh, reason, status, outcome, by);
     }
     const fresh = this.store.get(n.id);
-    if (fresh && !isTerminal(fresh)) this.settle(fresh, status, outcome, reason);
+    if (!fresh || isTerminal(fresh)) return;
+    if (status === "cancelled") fresh.stoppedBy = by;
+    if (runsAway(fresh)) { fresh.stopNotTold = true; this.stopNotTold.add(fresh.id); }
+    this.settle(fresh, status, outcome, reason);
   }
 
   private settle(n: Assignment, status: TerminalStatus, outcome: Outcome, detail?: string, ownTurn = false): void {
@@ -647,7 +780,16 @@ export class Runtime {
     if (detail !== undefined) n.outcomeDetail = clip(detail, DETAIL_MAX); else delete n.outcomeDetail;
     if (status !== "completed" && detail !== undefined && n.result === "") n.result = clip(detail, RESULT_MAX);
     if (outcome === "refused" && detail !== undefined) { n.result = clip(detail, RESULT_MAX); }
-    delete n.question; delete n.decide; delete n.answer; delete n.answeredBy; delete n.restart; delete n.carrying;
+    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying;
+    const unfinished = helping(n).map(h => h.threadId);
+    if (status === "completed" && isJob(n) && !runsAway(n)) {
+      const along = this.safe("answered", () => this.runner.answered?.(n, (n.helpers ?? []).map(h => h.threadId)));
+      if (along?.files.length) n.answerFiles = along.files;
+      if (along?.note) n.result = `${n.result}\n\n${along.note}`.trim();
+    }
+    delete n.helpers;
+    newsRead(n);
+    n.changes = n.changes?.filter(c => c.read);
     const kind: EventKind = status === "cancelled" ? "cancelled" : outcome === "refused" ? "refused" : "settled";
     const root = n.parentId ? this.store.get(n.rootId) : n;
     this.store.transaction(() => {
@@ -658,6 +800,7 @@ export class Runtime {
     this.turns.delete(n.id);
     this.heldFor.delete(n.id);
     this.touch(n, ...root && root.id !== n.id ? [root] : []);
+    if (unfinished.length) this.safe("stopHelpers", () => this.runner.stopHelpers?.(n, unfinished));
     this.report(n, ownTurn);
   }
 
@@ -711,9 +854,9 @@ export class Runtime {
   }
 
   private resumeReason(n: Assignment): "settled" | "asked" | "done" | undefined {
+    if (hasNews(n)) return "settled";
     const kids = owed(this.store.children(n.id));
-    if (kids.length === 0) return undefined;
-    const allIn = kids.every(c => isTerminal(c) && c.reportedAt !== undefined);
+    const allIn = helping(n).length === 0 && kids.every(c => isTerminal(c) && c.reportedAt !== undefined);
     if (!n.parentId && n.reply === "poll") return allIn ? "done" : undefined;
     const items = this.unread(n, kids);
     if (items.some(i => i.kind !== "needs_input")) return "settled";
@@ -733,7 +876,8 @@ export class Runtime {
 
   /** Whether its requester takes a turn for its question: a one-way notice's never does, nor a `poll` root. */
   private decidable(n: Assignment): boolean {
-    const parent = n.parentId ? this.store.get(n.parentId) : undefined;
+    if (!n.parentId) return n.reply === "resume";
+    const parent = this.store.get(n.parentId);
     return n.reply !== "none" && parent !== undefined && !isTerminal(parent) && !(!parent.parentId && parent.reply === "poll");
   }
 

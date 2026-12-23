@@ -29,10 +29,9 @@ export interface JobAtHand {
   openedForOneJob: boolean;
 }
 
-const isHandOver = (row: WireMessage): boolean => row.roomRequest?.phase === "request" || (row.role === "user" && row.passedOn !== undefined && !row.steered);
+const isHandOver = (row: WireMessage): boolean => row.role === "user" && row.passedOn !== undefined && !row.steered;
 
-function jobStart(rows: readonly WireMessage[], { origin, handoffId, requestId }: JobAtHand): WireMessage | undefined {
-  if (handoffId) return rows.find((row) => row.roomRequest?.id === handoffId && row.roomRequest.phase === "request");
+function jobStart(rows: readonly WireMessage[], { origin, requestId }: JobAtHand): WireMessage | undefined {
   const asked = rows.find((row) => row.id === requestId);
   if (asked && (isHandOver(asked) || !asked.peerAsk)) return asked;
   const startedBy = (text: string | undefined) => {
@@ -44,6 +43,7 @@ function jobStart(rows: readonly WireMessage[], { origin, handoffId, requestId }
 
 function personWords(path: readonly WireMessage[], threadId: string, job: JobAtHand, newest: number): PassedOnMessage[] {
   if (job.origin.kind !== "user") return [];
+  if (job.handoffId) return passedOnIn(path.filter((row) => row.jobPart?.id === job.handoffId));
   const rows = sinceCleared(path);
   const start = job.openedForOneJob ? rows[0] : jobStart(rows, job);
   if (!start) return [];

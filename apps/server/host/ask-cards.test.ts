@@ -10,7 +10,7 @@ import { askToolName, createAskCards, TYPED_WHILE_ASKED_NOTE, type AskCardsDeps 
 const AUTH = { kind: "session", scopes: ["client"], session: { id: "s", email: "cleo@acme.test" } } as unknown as RequestAuth;
 const QUESTION = "What wording should the new footer text use?";
 
-function world(options: { inboxThread?: string; live?: string[] } = {}) {
+function world(options: { live?: string[] } = {}) {
   const threads = new Map<string, Message[]>();
   let ids = 0;
   const bots = [
@@ -33,8 +33,6 @@ function world(options: { inboxThread?: string; live?: string[] } = {}) {
       list[at] = { ...list[at]!, ...patch };
       return list[at]!;
     },
-    taskByThread: (botId: string, threadId: string) => (bots.find((bot) => bot.id === botId)?.tasks ?? []).find((task) => task.threadId === threadId),
-    patchTask: () => null,
   };
   const nodes = new Map<string, HandoffView>();
   const answered: Array<{ id: string; text: string }> = [];
@@ -44,9 +42,8 @@ function world(options: { inboxThread?: string; live?: string[] } = {}) {
   const deps: AskCardsDeps = {
     store: store as unknown as AskCardsDeps["store"],
     node: (id) => nodes.get(id),
-    delegatorOf: (threadId) => (threadId === "work" ? { threadId: "inbox", botId: "scout" } : undefined),
+    name: (id) => bots.find((bot) => bot.id === id)?.name,
     notify: (notification) => { if (notification) notified.push(notification); },
-    copiedInto: (inboxThreadId) => inboxThreadId === options.inboxThread,
     live: (_threadId, requestId) => (options.live ?? []).includes(requestId),
     answerCard: vi.fn(async (input) => {
       if (refuse) return { ok: false as const, ...refuse };
@@ -54,7 +51,6 @@ function world(options: { inboxThread?: string; live?: string[] } = {}) {
       return { ok: true as const };
     }),
     answeredIn: (threadId, requestId) => (threadId === "inbox" && requestId.startsWith("req") ? "work" : threadId),
-    elsewhere: () => undefined,
     answerNode: (id, text) => {
       const parked = nodes.get(id);
       if (!parked || parked.status !== "waiting") return false;
@@ -65,27 +61,25 @@ function world(options: { inboxThread?: string; live?: string[] } = {}) {
   };
   const cards = createAskCards(deps);
   const node = (over: Partial<HandoffView> = {}): HandoffView => {
-    const made = { id: "as_1", rootId: "root", parentId: "root", threadId: "work", botId: "ledger", key: "ledger", text: "Fix it", createdAt: 1_000,
+    const made = { id: "as_1", rootId: "root", parentId: "root", threadId: "work", botId: "ledger", job: true, requester: { kind: "bot_turn", botId: "scout", threadId: "inbox" }, text: "Fix it", createdAt: 1_000,
       startedAt: 1_000, status: "waiting", result: "", reported: false, executions: 1, lastProgressAt: 1_000, approvalGranted: false, kind: "work",
       restarts: 0, mode: "work", reply: "resume", ...over } as HandoffView;
     nodes.set(made.id, made);
     return made;
   };
-  nodes.set("root", { id: "root", rootId: "root", threadId: "inbox", botId: "scout" } as HandoffView);
   const say = (threadId: string, text: string) => store.appendMessage(threadId, { role: "bot", kind: "text", text });
   return { cards, store, rows, notified, answers, answered, node, say, deps, refuse: (value: typeof refuse) => { refuse = value; } };
 }
 
-describe("a teammate's NEEDS INPUT question", () => {
-  it("becomes a question card in its conversation, its line keeps the words before it, and the requester's chat gets one chip", () => {
+describe("the NEEDS INPUT question of a job", () => {
+  it("becomes a question card in its conversation, and its line keeps the words before it", () => {
     const w = world();
     w.say("work", `The footer text still uses the old template.\nNEEDS INPUT: ${QUESTION}`);
     w.cards.park(w.node(), QUESTION);
     const [line, card] = w.rows("work");
     expect(line).toMatchObject({ kind: "text", text: "The footer text still uses the old template." });
     expect(card).toMatchObject({ role: "bot", kind: "options", text: QUESTION,
-      card: { subtitle: QUESTION, options: [], requestId: "needs-input-as_1-1", requestType: "question" } });
-    expect(w.rows("inbox").map((row) => row.tool?.name)).toEqual([`Ledger needs your input: ${QUESTION}`]);
+      card: { subtitle: QUESTION, options: [], requestId: "needs-input-as_1-1", requestType: "question" }, jobPart: { id: "as_1", part: "question" } });
     expect(w.notified.map((notification) => [notification.kind, notification.threadId])).toEqual([["question", "work"]]);
   });
 
@@ -97,14 +91,6 @@ describe("a teammate's NEEDS INPUT question", () => {
     expect(w.rows("work")[0]).toMatchObject({ kind: "options", text: QUESTION, card: { requestId: "needs-input-as_1-1" } });
   });
 
-  it("leaves the person's inbox to the card's copy: no chip there", () => {
-    const w = world({ inboxThread: "inbox" });
-    w.say("work", `Checked.\nNEEDS INPUT: ${QUESTION}`);
-    w.cards.park(w.node(), QUESTION);
-    expect(w.rows("inbox")).toEqual([]);
-    expect(w.notified.map((notification) => notification.kind)).toEqual(["question"]);
-  });
-
   it("shows it once across a restart, and still once when the restart came before the first showing", () => {
     const w = world();
     w.say("work", `Checked.\nNEEDS INPUT: ${QUESTION}`);
@@ -112,7 +98,6 @@ describe("a teammate's NEEDS INPUT question", () => {
     w.cards.park(parked, QUESTION);
     w.cards.park(parked, QUESTION, true);
     expect(w.rows("work").filter((row) => row.card)).toHaveLength(1);
-    expect(w.rows("inbox")).toHaveLength(1);
     expect(w.notified).toHaveLength(1);
 
     const fresh = world();
@@ -125,24 +110,18 @@ describe("a teammate's NEEDS INPUT question", () => {
   it("asks again with a new card after an answer, on the node's next execution", () => {
     const w = world();
     w.say("work", `NEEDS INPUT: ${QUESTION}`);
-    w.cards.park(w.node(), QUESTION);
-    w.cards.answeredInWords("work", "Short and friendly");
+    w.cards.park(w.node({ question: QUESTION }), QUESTION);
+    w.cards.answerParked("work", "needs-input-as_1-1", "Short and friendly");
     w.say("work", "NEEDS INPUT: With a logo?");
     w.cards.park(w.node({ executions: 2 }), "With a logo?");
     expect(w.rows("work").map((row) => row.card?.requestId)).toEqual(["needs-input-as_1-1", "needs-input-as_1-2"]);
   });
 
-  it("keeps a parked card's chip, and leaves telling the person to the card itself", () => {
-    const card = world({ inboxThread: "inbox" });
-    card.cards.park(card.node({ cards: ["m9"] }), "Waiting on the person: connect Gmail");
-    expect(card.rows("inbox").map((row) => row.tool?.name)).toEqual(["Ledger needs your input: Waiting on the person: connect Gmail"]);
-    expect(card.notified).toEqual([]);
-  });
 });
 
-describe("at Full access a teammate's question goes to its requester", () => {
-  it("shows who decides, in place of the line, open and waiting on that bot, not on the person: no chip, notification or inbox line", () => {
-    const w = world({ inboxThread: "inbox" });
+describe("at Full access a job's question goes to the bot that asked for it", () => {
+  it("shows who decides, in place of the line, open and waiting on that bot, not on the person: no notification", () => {
+    const w = world();
     w.say("work", `Checked.\nNEEDS INPUT: CSV or Excel?`);
     const node = w.node({ decide: true, question: "CSV or Excel?" });
     w.cards.park(node, "CSV or Excel?");
@@ -152,7 +131,6 @@ describe("at Full access a teammate's question goes to its requester", () => {
     expect(card().answered).toBeUndefined();
     expect(card().answeredBy).toBeUndefined();
     expect(personWait(w.rows("work").find((row) => row.card)!), "nothing waits on the person").toBeNull();
-    expect(w.rows("inbox")).toEqual([]);
     expect(w.notified).toEqual([]);
     w.cards.park(node, "CSV or Excel?", true);
     expect(w.rows("work").filter((row) => row.card)).toHaveLength(1);
@@ -182,16 +160,6 @@ describe("nothing stale waits on the person", () => {
   const ask = (w: ReturnType<typeof world>, threadId: string, requestId: string, at?: { from?: Message["from"] }) =>
     w.store.appendMessage(threadId, { role: "bot", kind: "options", text: "Should I?", ...(at?.from ? { from: at.from } : {}),
       card: { title: "Your bot has a question", subtitle: "Should I?", options: ["Yes"], requestId, requestType: "question" } });
-
-  it("a parked card's chip is not posted again after a restart, even when other lines came after it", () => {
-    const w = world();
-    const node = w.node({ cards: ["m9"] });
-    w.cards.park(node, "Waiting on the person: sign in to notion.so");
-    w.say("inbox", "Scout: something else");
-    w.cards.park(node, "Waiting on the person: sign in to notion.so", true);
-    expect(w.rows("inbox").filter((row) => row.tool?.name.includes("needs your input"))).toHaveLength(1);
-    expect(w.notified).toEqual([]);
-  });
 
   it("a newer question closes the bot's older one that no turn waits on any more, but not one a turn still waits on", () => {
     const w = world({ live: ["req-2", "req-3"] });
@@ -253,17 +221,11 @@ describe("how an open question card settles", () => {
   const parked = () => {
     const w = world();
     w.say("work", `Checked.\nNEEDS INPUT: ${QUESTION}`);
-    const node = w.node();
+    const node = w.node({ question: QUESTION });
     w.cards.park(node, QUESTION);
     const card = () => w.rows("work").find((row) => row.card)!.card!;
     return { w, node, card };
   };
-
-  it("takes the person's own words as the answer", () => {
-    const { w, card } = parked();
-    w.cards.answeredInWords("work", "Short and friendly");
-    expect(card()).toMatchObject({ answered: "answer", answeredText: "Short and friendly" });
-  });
 
   it("says Stop ended it, or that the wait ran out, and leaves an answered or finished one alone", () => {
     const stopped = parked();
@@ -281,7 +243,7 @@ describe("how an open question card settles", () => {
     expect(failed.card().stopped).toBeUndefined();
 
     const done = parked();
-    done.w.cards.answeredInWords("work", "Yes");
+    done.w.cards.answerParked("work", "needs-input-as_1-1", "Yes");
     done.w.cards.closed({ ...done.node, status: "cancelled", outcome: "stopped" });
     expect(done.card()).toMatchObject({ answered: "answer", answeredText: "Yes" });
     const finished = parked();
@@ -292,8 +254,8 @@ describe("how an open question card settles", () => {
   it("closes a question the work asked with its question tool once that work ends, unless a turn still waits on it", () => {
     const w = world({ live: ["req-live"] });
     const node = w.node();
-    w.store.appendMessage("work", { role: "bot", kind: "options", text: "Should I?", card: { title: "Your bot has a question", subtitle: "Should I?", options: ["Yes"], requestId: "req-1", requestType: "question" } });
-    w.store.appendMessage("work", { role: "bot", kind: "options", text: "Really?", card: { title: "Your bot has a question", subtitle: "Really?", options: ["Yes"], requestId: "req-live", requestType: "question" } });
+    w.store.appendMessage("work", { role: "bot", kind: "options", text: "Should I?", card: { title: "Your bot has a question", subtitle: "Should I?", options: ["Yes"], requestId: "req-1", requestType: "question" }, jobPart: { id: node.id, part: "question" } });
+    w.store.appendMessage("work", { role: "bot", kind: "options", text: "Really?", jobPart: { id: node.id, part: "question" }, card: { title: "Your bot has a question", subtitle: "Really?", options: ["Yes"], requestId: "req-live", requestType: "question" } });
     w.cards.closed({ ...node, status: "completed", outcome: "done" });
     expect(w.rows("work").map((row) => [row.card!.requestId, row.card!.answered ?? null])).toEqual([["req-1", "unavailable"], ["req-live", null]]);
   });
@@ -396,19 +358,6 @@ describe("a typed line answers a question card", () => {
     w.refuse({ status: 403, error: "This question is Ben's to answer." });
     expect(await w.cards.typed(AUTH, "work", "Yes", undefined, {})).toEqual({ status: 403, error: "This question is Ben's to answer." });
     expect(w.rows("work").filter((row) => row.role === "user")).toEqual([]);
-  });
-});
-
-describe("the chip in the conversation that handed the work on", () => {
-  const asker = { id: "ledger", name: "Ledger", color: "teal" } as BotRecord;
-
-  it("says the work waits on the person, unless that conversation is the person's inbox, which has the card", () => {
-    const desk = world();
-    desk.cards.showWaitingOnPersonChip("work", "req-1", asker, "answer");
-    expect(desk.rows("inbox").map((row) => row.tool?.name)).toEqual(["Waiting on your answer in @Ledger"]);
-    const team = world({ inboxThread: "inbox" });
-    team.cards.showWaitingOnPersonChip("work", "req-1", asker, "answer");
-    expect(team.rows("inbox")).toEqual([]);
   });
 });
 

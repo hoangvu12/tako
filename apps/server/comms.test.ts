@@ -92,7 +92,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   const ASKER = { instanceId: "grok", model: "fake-model" };
   const DELEGATOR = { instanceId: "askerDelegate", model: "fake-model" };
   const lastText = (messages: any[]): any => messages.findLast((m: any) => m.kind === "text" && m.role === "bot");
-  const chip = (messages: any[], name: string): any => messages.find((m: any) => m.kind === "activity" && m.tool?.name === name);
+  const jobLine = (messages: any[], name: string): any => messages.find((m: any) => m.botJob?.side === "asked" && m.botJob.peer.name === name)?.botJob;
 
   const startRoutine = async (botId: string, text: string) => {
     const created = await api("POST", "/api/routines", {
@@ -366,20 +366,12 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       expect((await runState(run.id)).status).toBe("completed");
       expect((await runState(run.id)).output).toBe(WOKE_WITH_RESULT);
 
-      const sent = chip(askerBot.messages, "Sent to Helper");
-      expect(sent).toBeTruthy();
-      expect(sent.threadRef).toMatchObject({ botId: helper.id, threadId: consult.threadId });
-      const replied = chip(askerBot.messages, "Helper replied");
-      expect(replied).toBeTruthy();
-      expect(replied.from?.botId).toBe(helper.id);
-      expect(replied.tool.output).toBe("hello from fake acp");
-      expect(replied.roomRequest).toEqual({ id: consult.id, phase: "result" });
-      expect(chip(askerBot.messages, "Resumed with Helper results, reviewing")).toBeTruthy();
+      expect(jobLine(askerBot.messages, "Helper")).toMatchObject({ id: consult.id, state: "replied" });
 
       const work = await threadMessages(consult.threadId);
-      const inbound = work.find((m: any) => m.roomRequest?.id === consult.id && m.roomRequest.phase === "request");
+      const inbound = work.find((m: any) => m.jobPart?.id === consult.id && m.jobPart.part === "request");
       expect(inbound).toBeTruthy();
-      expect(inbound.from?.botId).toBe(asker.id);
+      expect(inbound.peerAsk?.botId).toBe(asker.id);
       expect(inbound.text).toContain("ping from fake");
       expect(work.some((m: any) => m.role === "bot" && m.kind === "text" && m.text?.includes("hello from fake acp"))).toBe(true);
       const envelope = helperPrompt();
@@ -417,12 +409,12 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         return asked && woke && !askerBot.busy && !helperBot.busy;
       }, 45_000, "Gemini never got its peer reply");
 
-      expect(chip(askerBot.messages, "GeminiHelper replied")?.tool.output).toBe("hello from fake acp");
+      expect(jobLine(askerBot.messages, "GeminiHelper")?.state).toBe("replied");
       const [consult] = assignments(helper.id, asker.id);
       expect(consult).toMatchObject({ mode: "consult", status: "completed", result: "hello from fake acp" });
       const work = await threadMessages(consult.threadId);
-      const inbound = work.find((m: any) => m.roomRequest?.id === consult.id && m.roomRequest.phase === "request");
-      expect(inbound.from?.botId).toBe(asker.id);
+      const inbound = work.find((m: any) => m.jobPart?.id === consult.id && m.jobPart.part === "request");
+      expect(inbound.peerAsk?.botId).toBe(asker.id);
       expect(inbound.text).toContain("ping from fake");
       expect(work.some((m: any) => m.role === "bot" && m.kind === "text" && m.text?.includes("hello from fake acp"))).toBe(true);
 
@@ -458,7 +450,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       let work: any[] = [];
       await waitUntil(async () => {
         const sent = (await api("GET", `/api/threads/${threadId}/messages?limit=50`)).body.messages ?? [];
-        if (!sent.some((message: any) => message.kind === "activity" && message.tool?.name === "Sent to Pixel")) return false;
+        if (!jobLine(sent, "Pixel")) return false;
         operator = (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.name === "Pixel" && bot.section === "Launch");
         work = [];
         for (const task of operator?.tasks ?? []) {
@@ -512,27 +504,18 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       expect(queueAck.text).not.toContain("hello from fake acp");
       const [work] = assignments(helper.id, asker.id);
       expect(work).toMatchObject({ mode: "work", reply: "resume", status: "completed", text: "delegated task", result: "hello from fake acp" });
-      const sent = chip(askerBot.messages, "Sent to Helper");
-      expect(sent).toBeTruthy();
-      expect(sent.tool.output).toBe("followup");
-      expect(sent.doneWhen).toBe("the export opens in Numbers");
-      expect(sent.threadRef).toMatchObject({ botId: helper.id, threadId: work.threadId });
-      const replied = chip(askerBot.messages, "Helper replied");
-      expect(replied.from?.botId).toBe(helper.id);
-      expect(replied.tool.output).toBe("hello from fake acp");
-      expect(chip(askerBot.messages, "Resumed with Helper results, reviewing")).toBeTruthy();
+      expect(jobLine(askerBot.messages, "Helper")).toMatchObject({ id: work.id, state: "replied" });
 
-      expect(helperBot.tasks.map((task: any) => task.threadId)).toEqual([work.threadId]);
       const workMessages = await threadMessages(work.threadId);
-      const inbound = workMessages.find((m: any) => m.roomRequest?.id === work.id && m.roomRequest.phase === "request");
-      expect(inbound.from?.botId).toBe(asker.id);
+      const inbound = workMessages.find((m: any) => m.jobPart?.id === work.id && m.jobPart.part === "request");
+      expect(inbound.peerAsk?.botId).toBe(asker.id);
       expect(inbound.text).toContain("delegated task");
       expect(workMessages.some((m: any) => m.role === "bot" && m.kind === "text" && m.text?.includes("hello from fake acp"))).toBe(true);
       const envelope = helperPrompt();
-      expect(envelope).toContain(`[From @Asker (bot) · assignment ${work.id} · `);
+      expect(envelope).toContain(`[From @Asker (bot) · job ${work.id} · `);
       expect(envelope).toContain("A routine run started this work");
-      expect(envelope).toContain("As a helper, do the work yourself. Start no helpers unless your task says to.");
-      expect(envelope).toContain("@Asker is resumed with your reply when your turn ends");
+      expect(envelope).toContain('Done when: "the export opens in Numbers".');
+      expect(envelope).toContain("@Asker is resumed with your reply");
       expect(envelope).toContain("Brief from @Asker:\ndelegated task");
       expect(envelope).not.toMatch(/asked: "|outside content|hey @Helper please pick this up/);
     },
@@ -540,7 +523,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "never quotes a routine's prompt as the user's request, and takes the resumed turn's next task to the finished teammate as new work",
+    "never quotes a routine's prompt as the user's request, and takes the resumed turn's next task to the same bot as a new job",
     async () => {
       await hideAll();
       const helper = await named("Helper", { modelSelection: HELPER });
@@ -555,7 +538,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
 
       const [work] = assignments(helper.id, asker.id);
       expect(work).toMatchObject({ status: "completed", text: "delegated task", result: "hello from fake acp" });
-      const inbound = (await threadMessages(work.threadId)).filter((m: any) => m.roomRequest?.phase === "request" && m.from?.botId === asker.id);
+      const inbound = (await threadMessages(work.threadId)).filter((m: any) => m.jobPart?.part === "request" && m.peerAsk?.botId === asker.id);
       expect(inbound.map((m: any) => m.text)).toEqual([expect.stringContaining("delegated task"), expect.stringContaining("second delegated task")]);
       const envelope = helperPrompt();
       expect(envelope).toContain("A routine run started this work");
@@ -582,7 +565,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
 
       const [work] = assignments(helper.id, asker.id);
       const woke = JSON.parse(readFileSync(join(home, "asker-no-load.json.prompt.json"), "utf8")).map((block: any) => String(block.text ?? "")).join("\n");
-      expect(woke).toContain(`@Helper finished assignment ${work.id}. Read it with assignment_status "${work.id}".`);
+      expect(woke).toContain(`@Helper finished job ${work.id}. Read it with assignment_status "${work.id}".`);
       expect(woke).toContain("ORCHID_EARLIER_CONTEXT");
       expect(woke).not.toContain("hello from fake acp");
     },
@@ -590,7 +573,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "keeps a Chief available while its delegated teammate is still working",
+    "keeps a Chief available while the bot it gave a job is still working",
     async () => {
       await hideAll();
       rmSync(gateFile, { force: true });
@@ -628,12 +611,11 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         writeFileSync(gateFile, "go");
         await waitUntil(async () => {
           chiefBot = await bot(chief.id);
-          const replied = chip(chiefBot.messages, "LongWorker replied");
-          return Boolean(replied && replied.from?.botId === helper.id && replied.tool.ok === true);
+          return jobLine(chiefBot.messages, "LongWorker")?.state === "replied";
         }, 20_000, "worker result did not return to the Chief conversation");
         const [work] = assignments(helper.id, chief.id);
         expect(work).toMatchObject({ status: "completed", text: "long delegated task" });
-        const inbound = (await threadMessages(work.threadId)).find((m: any) => m.roomRequest?.id === work.id && m.roomRequest.phase === "request");
+        const inbound = (await threadMessages(work.threadId)).find((m: any) => m.jobPart?.id === work.id && m.jobPart.part === "request");
         expect(inbound.text).toContain("long delegated task");
         expect(work.result.startsWith("echo: ")).toBe(true);
 
@@ -655,7 +637,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "tells a Chief, and shows it, when its delegated teammate is waiting on an approval",
+    "shows in a Chief's chat that its job waits on an approval, until the person gives it",
     async () => {
       await hideAll();
       const helper = await named("Gatekeeper", { section: "Approvals", approvalMode: "ask", modelSelection: { instanceId: "helperPermission", model: "fake-model" } });
@@ -685,14 +667,12 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         let sourceThreadId = "";
         await waitUntil(async () => {
           for (const thread of await chiefThreads()) {
-            const candidate = thread.messages.find((message: any) =>
-              message.kind === "activity" && message.threadRef?.threadId === waitingThreadId && message.tool?.name?.startsWith("Waiting on your"));
+            const candidate = thread.messages.find((message: any) => message.botJob?.state === "needs-ok");
             if (candidate) { found = candidate; sourceThreadId = thread.threadId; }
           }
           return Boolean(found);
-        }, 10_000, "no waiting-on-approval chip in the Chief's conversation");
-        expect(found.tool.name).toBe("Waiting on your approval in @Gatekeeper");
-        expect(found.threadRef.botId).toBe(helper.id);
+        }, 10_000, "the job in the Chief's chat never showed that it waits on an approval");
+        expect(found.botJob.peer).toMatchObject({ botId: helper.id, name: "Gatekeeper" });
 
         const taskId = readFileSync(join(home, "chief-task-id"), "utf8").trim();
         expect(taskId).toBeTruthy();
@@ -721,8 +701,8 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         await waitUntil(async () => {
           const thread = (await chiefThreads()).find((candidate) => candidate.threadId === sourceThreadId);
           return Boolean(thread?.messages.some((message: any) =>
-            message.id === found.id && message.tool?.name === "@Gatekeeper got your approval"));
-        }, 20_000, "the chip did not settle once the approval was answered");
+            message.id === found.id && ["working", "replied"].includes(message.botJob?.state)));
+        }, 20_000, "the job still showed an approval after it was given");
       } finally {
         await api("POST", `/api/bots/${helper.id}/interrupt`);
         await waitUntil(async () => {
@@ -776,7 +756,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "releases the asker at once when the peer is busy and delivers the answer once the peer's turn ends",
+    "releases the asker at once while the other bot works and delivers the answer once it is done",
     async () => {
       // determinism: the ask-peer CLI asks the FIRST visible bot, so hide
       // everything previous tests left behind before creating the pair.
@@ -804,18 +784,18 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const [consult] = assignments(helper.id, asker.id);
       expect(consult).toMatchObject({ mode: "consult" });
       expect(["queued", "running"]).toContain(consult.status);
-      expect(chip(askerBot.messages, "GateHelper replied")).toBeUndefined();
+      expect(jobLine(askerBot.messages, "GateHelper")?.state).not.toBe("replied");
 
       writeFileSync(gateFile, "go");
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
-        return chip(askerBot.messages, "GateHelper replied")?.tool.ok === true && lastText(askerBot.messages)?.text === WOKE_WITH_RESULT && !askerBot.busy;
+        return jobLine(askerBot.messages, "GateHelper")?.state === "replied" && lastText(askerBot.messages)?.text === WOKE_WITH_RESULT && !askerBot.busy;
       }, 30_000, "the peer's answer never resumed the asker");
       expect(assignments(helper.id, asker.id)[0]).toMatchObject({ status: "completed", text: "ping from fake" });
       expect(assignments(helper.id, asker.id)[0].result.startsWith("echo: ")).toBe(true);
       expect((await runState(run.id)).status).toBe("completed");
-      const inbound = (await threadMessages(consult.threadId)).find((m: any) => m.roomRequest?.id === consult.id && m.roomRequest.phase === "request");
-      expect(inbound.from?.botId).toBe(asker.id);
+      const inbound = (await threadMessages(consult.threadId)).find((m: any) => m.jobPart?.id === consult.id && m.jobPart.part === "request");
+      expect(inbound.peerAsk?.botId).toBe(asker.id);
       expect(inbound.text).toContain("ping from fake");
     },
     60_000,
@@ -868,7 +848,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       let finalAsker: any;
       await waitUntil(async () => {
         finalAsker = await bot(asker.id);
-        return Boolean(chip(finalAsker.messages, "ReloadHelper replied")?.tool.output?.includes("ping from fake"));
+        return jobLine(finalAsker.messages, "ReloadHelper")?.state === "replied";
       }, 30_000, "provider reload left the queued consultation stranded");
       await waitUntil(async () => {
         finalAsker = await bot(asker.id);
@@ -885,31 +865,26 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "reports a successful teammate turn with no text reply as a completed chip and resumes the requester",
+    "reports a job that ended with a picture and no text as replied, and gives the asker its own copy",
     async () => {
       await hideAll();
       const helper = await named("Helper", { modelSelection: { instanceId: "helperImage", model: "fake-model" } });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 
       expect((await startRoutine(asker.id, "hey @Helper please pick this up")).status).toBe(201);
-      const NO_TEXT = "The bot finished without a text reply";
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
-        return Boolean(chip(askerBot.messages, "Helper replied")) && lastText(askerBot.messages)?.text === WOKE_WITH_RESULT && !askerBot.busy;
-      }, 30_000, "no completed chip or resume for the text-less turn");
-      const replied = chip(askerBot.messages, "Helper replied");
-      expect(replied.tool.ok).toBe(true);
-      expect(replied.tool.output).toBe(NO_TEXT);
-      expect(replied.from?.botId).toBe(helper.id);
-      expect(assignments(helper.id, asker.id)[0]).toMatchObject({ status: "completed", outcome: "done", result: NO_TEXT });
+        return jobLine(askerBot.messages, "Helper")?.state === "replied" && lastText(askerBot.messages)?.text === WOKE_WITH_RESULT && !askerBot.busy;
+      }, 30_000, "no answer or resume for the text-less turn");
+      expect(assignments(helper.id, asker.id)[0]).toMatchObject({ status: "completed", outcome: "done", result: expect.stringMatching(/^The bot finished without a text reply\n[^]*from-bots\/delegated task\/[\w-]+\.png$/) });
       expect(askerBot.messages.some((m: any) => m.kind === "text" && m.text === WOKE_WITHOUT_RESULT)).toBe(false);
     },
     45_000,
   );
 
   it(
-    "fails a teammate turn interrupted by a provider reload and resumes the requester with the failure",
+    "fails a job interrupted by a provider reload and resumes the asker with the failure",
     async () => {
       compatAnswer = "hang";
       await hideAll();
@@ -928,13 +903,10 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
-        return askerBot.messages.some((m: any) => m.kind === "activity" && m.tool?.ok === false && m.tool?.name?.startsWith("Helper · failed:"))
+        return jobLine(askerBot.messages, "Helper")?.state === "failed"
           && lastText(askerBot.messages)?.text === WOKE_WITH_FAILURE && !askerBot.busy;
       }, 30_000, "provider reload did not fail the hand-off");
-      const failed = askerBot.messages.filter((m: any) => m.kind === "activity" && m.tool?.ok === false && m.tool?.name?.startsWith("Helper · failed:"));
-      expect(failed).toHaveLength(1);
-      expect(failed[0].tool.name).toBe("Helper · failed: Turn interrupted: provider settings changed. No tool calls were seen before it stopped.");
-      expect(failed[0].from?.botId).toBe(helper.id);
+      expect(jobLine(askerBot.messages, "Helper").why).toBe("Turn interrupted: provider settings changed. No tool calls were seen before it stopped.");
       expect(assignments(helper.id, asker.id)[0]).toMatchObject({ status: "failed" });
     },
     60_000,
@@ -990,7 +962,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "tells an asker why its teammate's turn failed, in the provider's words",
+    "tells an asker why its job failed, in the provider's words",
     async () => {
       compatAnswer = "limit";
       try {
@@ -1001,10 +973,10 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         let failed: any;
         await waitUntil(async () => {
           const current = await bot(asker.id);
-          failed = current.messages.find((m: any) => m.kind === "activity" && m.tool?.ok === false && m.from?.botId === helper.id);
-          return Boolean(failed) && lastText(current.messages)?.text === WOKE_WITH_FAILURE && !current.busy;
+          failed = jobLine(current.messages, "LimitHelper");
+          return failed?.state === "failed" && lastText(current.messages)?.text === WOKE_WITH_FAILURE && !current.busy;
         }, 30_000, "the asker never heard back");
-        expect(failed.tool.name).toContain("Rate limit reached for fake-model: 30 requests per minute");
+        expect(failed.why).toContain("Rate limit reached for fake-model: 30 requests per minute");
         expect(assignments(helper.id, asker.id)[0].result).toContain("Rate limit reached for fake-model: 30 requests per minute");
       } finally {
         compatAnswer = "hang";
@@ -1014,7 +986,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
   );
 
   it(
-    "reports a crashed teammate turn as a failed chip and resumes the requester",
+    "reports a crashed turn as a failed job and resumes the asker",
     async () => {
       await hideAll();
       const helper = await named("Helper", { modelSelection: { instanceId: "helperCrash", model: "fake-model" } });
@@ -1024,18 +996,18 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
-        return askerBot.messages.some((m: any) => m.kind === "activity" && m.tool?.ok === false && m.tool?.name?.startsWith("Helper · failed:"))
+        return jobLine(askerBot.messages, "Helper")?.state === "failed"
           && lastText(askerBot.messages)?.text === WOKE_WITH_FAILURE && !askerBot.busy;
-      }, 30_000, "no failed chip for the crashed turn");
+      }, 30_000, "the crashed turn did not fail the job");
       const [work] = assignments(helper.id, asker.id);
       expect(work.status).toBe("failed");
-      expect((await threadMessages(work.threadId)).some((m: any) => m.from?.botId === asker.id && m.text?.includes("delegated task"))).toBe(true);
+      expect((await threadMessages(work.threadId)).some((m: any) => m.peerAsk?.botId === asker.id && m.text?.includes("delegated task"))).toBe(true);
     },
     45_000,
   );
 
   it(
-    "reports a hand-off whose turn could not start as a failed chip",
+    "reports a job whose turn could not start as failed",
     async () => {
       await hideAll();
       // no such instance and No backup (one with a backup moves to it), so startTurn rejects and B's turn never starts
@@ -1046,7 +1018,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
-        return askerBot.messages.some((m: any) => m.kind === "activity" && m.tool?.ok === false && m.tool?.name?.startsWith("Helper · failed:"))
+        return jobLine(askerBot.messages, "Helper")?.state === "failed"
           && lastText(askerBot.messages)?.text === WOKE_WITH_FAILURE && !askerBot.busy;
       }, 30_000, "could-not-start was not reported");
       expect(assignments(helper.id, asker.id)[0]).toMatchObject({ status: "failed" });
@@ -1095,7 +1067,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       }, 30_000, "B never ran after allow");
       expect(askerBot.messages.some((m: any) => m.kind === "text" && m.role === "bot" && m.text?.startsWith("peer says:") && m.text.includes('"requestId"'))).toBe(true);
       expect(assignments(helper.id, asker.id)[0]).toMatchObject({ mode: "consult", status: "completed", approvalGranted: true, result: "hello from fake acp" });
-      expect(chip(askerBot.messages, "Helper replied")?.tool.output).toBe("hello from fake acp");
+      expect(jobLine(askerBot.messages, "Helper")?.state).toBe("replied");
     },
     60_000,
   );
@@ -1155,7 +1127,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     expect(helperBot.messages.some((m: any) => m.role === "bot" && m.kind === "text" && m.text?.includes("hello from fake acp"))).toBe(false);
   }, 50_000);
 
-  it("gives a delegated teammate's turn the agents integration with the one tool surface", async () => {
+  it("gives the turn of a job the agents integration with the one tool surface", async () => {
     await hideAll();
     const helper = await named("Helper", { modelSelection: { instanceId: "helperTools", model: "fake-model" } });
     const asker = await named("Asker", { modelSelection: DELEGATOR });
@@ -1166,7 +1138,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     let askerBot: any;
     await waitUntil(async () => {
       askerBot = await bot(asker.id);
-      return Boolean(chip(askerBot.messages, "Helper replied")) && lastText(askerBot.messages)?.text === WOKE_WITH_RESULT && !askerBot.busy;
+      return jobLine(askerBot.messages, "Helper")?.state === "replied" && lastText(askerBot.messages)?.text === WOKE_WITH_RESULT && !askerBot.busy;
     }, 30_000, "B never replied with its tool list");
     const [work] = assignments(helper.id, asker.id);
     expect(work.status).toBe("completed");

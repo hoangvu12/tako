@@ -21,11 +21,11 @@ it("stops a running thread and a teammate's hand-off with one stop_thread all ca
         { key: "S1-SWEEP", match: ["S1-SWEEP"], readyFile: sweeping, gateFile: never, reply: "S1-SWEEP late: swept." },
         { key: "S1", match: ["S1-JOB"], steps: [
           { tool: "start_thread", arguments: { title: "Mail sweep", message: "S1-SWEEP: go through the inbox" } },
-          { tool: "coordinate_bots", arguments: { bot_ids: [research.id], message: "S1-ASK: find the mailbox host" } },
+          { tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [research.id], message: "S1-ASK: find the mailbox host" } },
         ], reply: "S1: on it." },
         { key: "S2", match: ["S2-DROP"], steps: [
           { tool: "stop_thread", arguments: { all: true } },
-          { tool: "coordinate_bots", arguments: { bot_ids: [research.id], message: "S2-ASK: check my calendar instead" } },
+          { tool: "coordinate_bots", arguments: { title: "Work", bot_ids: [research.id], message: "S2-ASK: check my calendar instead" } },
         ], reply: "Stopped, and asked Research for the calendar." },
         { key: "S2-BACK", match: ["S2-ASK: the calendar is clear"], reply: "Your calendar is clear." },
       ] },
@@ -51,7 +51,7 @@ it("stops a running thread and a teammate's hand-off with one stop_thread all ca
     await expect.poll(() => turns().some((turn) => turn.planKey === "S2"), { timeout: 30_000 }).toBe(true);
     const [stopped] = turns().find((turn) => turn.planKey === "S2").evidence.filter((entry: any) => entry.step?.tool).map((entry: any) => entry.response.result);
     expect(stopped.isError).toBeFalsy();
-    expect(stopped.content[0].text).toMatch(/^Stopped: the hand-off to Research; #Mail sweep on [^\n]+\.$/);
+    expect(stopped.content[0].text).toMatch(/^Stopped: the job for Research; #Mail sweep on [^\n]+\.$/);
     await expect.poll(async () => (await tasks()).find((task) => task.threadId === sweep.threadId)?.busy, { timeout: 15_000 }).toBeFalsy();
 
     await expect.poll(() => texts(post.activeTaskId), { timeout: 30_000 }).toContain("Your calendar is clear.");

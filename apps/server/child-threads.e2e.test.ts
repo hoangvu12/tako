@@ -23,7 +23,7 @@ let scratch: string;
 let helper: Bot;
 
 const bots = async (server: LinkedServer): Promise<Bot[]> => ((await (await fetch(`${server.url}/api/bots?messages=0`)).json()) as { bots: Bot[] }).bots;
-const messages = async (server: LinkedServer, threadId: string): Promise<Array<{ role: string; kind: string; text?: string; threadRef?: Child }>> =>
+const messages = async (server: LinkedServer, threadId: string): Promise<Array<{ role: string; kind: string; text?: string; threadRef?: Child; opened?: Child }>> =>
   ((await (await fetch(`${server.url}/api/threads/${threadId}/messages?limit=200`)).json()) as { messages: never[] }).messages;
 
 async function childrenOf(server: LinkedServer, parentThreadId: string): Promise<Child[]> {
@@ -95,8 +95,8 @@ describe("child threads", () => {
     expect((await bots(desktopD)).filter((bot) => bot.hidden)).toEqual([]);
     expect((await bots(desktopD)).filter((bot) => bot.defaultBot).map((bot) => bot.id)).toEqual([helper.id]);
 
-    const chip = (await messages(desktopD, parent)).find((message) => message.threadRef?.threadId === remote);
-    expect(chip).toMatchObject({ kind: "activity", threadRef: { botId: helper.id, title: "Count files", device: "server-a" } });
+    const line = (await messages(desktopD, parent)).find((message) => message.opened?.threadId === remote);
+    expect(line?.opened).toMatchObject({ botId: helper.id, title: "Count files", device: "server-a" });
     const opened = await fetch(`${desktopD.url}/api/bots/${helper.id}/tasks/${remote}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     expect(opened.status).toBe(200);
     expect(((await opened.json()) as { bot: Bot }).bot).toMatchObject({ id: helper.id, name: helper.name, threadId: remote });

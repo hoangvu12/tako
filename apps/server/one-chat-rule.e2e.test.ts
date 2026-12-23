@@ -20,7 +20,7 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
     const waitFile = join(dataDir, "build-done");
     writeFileSync(planPath, JSON.stringify({
       [asker.id]: { script: [
-        { key: "HAND", match: ["HAND-JOB"], steps: [{ tool: "coordinate_bots", arguments: { bot_ids: [books.id], message: "HAND-ASK: count the ledgers", thread: "new" } }], reply: "HAND: asked Books." },
+        { key: "HAND", match: ["HAND-JOB"], steps: [{ tool: "coordinate_bots", arguments: { title: "Ledgers", bot_ids: [books.id], message: "HAND-ASK: count the ledgers" } }], reply: "HAND: asked Books." },
         { key: "HAND-DONE", match: [SETTLED, "HAND-ASK: 3 ledgers"], reply: "HAND-DONE: Books counted 3 ledgers." },
         { key: "WAIT", match: ["WAIT-JOB"], steps: [{ tool: "wait_until", arguments: { label: "the build", kind: "file_exists", path: waitFile, follow_up: "WAIT-FOLLOW: say the build is done" } }], reply: "WAIT: I'll come back when the build is done." },
         { key: "WAIT-FOLLOW", match: ["WAIT-FOLLOW"], reply: "WAIT-FOLLOW: the build is done." },
@@ -35,17 +35,15 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
       ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
     const ran = (key: string) => turns().some((turn) => turn.planKey === key);
     const bots = async () => (await api("/api/bots", undefined, "GET")).bots as any[];
-    const listed = async (botId: string) => (await bots()).find((bot) => bot.id === botId).tasks.filter((task: any) => !task.background && !task.routineRunId).map((task: any) => task.threadId);
+    const listed = async (botId: string) => (await bots()).find((bot) => bot.id === botId).tasks.filter((task: any) => !task.background && !task.routineRunId && task.openedBy?.kind !== "pair").map((task: any) => task.threadId);
     const starred = async (botId: string) => (await bots()).find((bot) => bot.id === botId).mainThreadId as string;
     const said = async (botId: string) => ((await api(`/api/threads/${await starred(botId)}/messages?limit=200`, undefined, "GET")).messages as any[])
       .filter((line) => line.role === "bot" && line.kind === "text").map((line) => line.text as string);
     const askerChat = asker.activeTaskId as string, booksChat = books.activeTaskId as string;
     expect([await starred(asker.id), await starred(books.id)]).toEqual([askerChat, booksChat]);
 
-    // a teammate's hand-off in a fresh thread
     await cli("send", "--bot", asker.id, "--task", askerChat, "--text", "HAND-JOB: have Books count the ledgers");
     await expect.poll(() => ran("HAND-DONE"), { timeout: 30_000 }).toBe(true);
-    await expect.poll(async () => (await said(books.id)).some((text) => text.includes("HAND-ASK: 3 ledgers.")), { timeout: 20_000 }).toBe(true);
 
     // a wait and its follow-up
     await cli("send", "--bot", asker.id, "--task", askerChat, "--text", "WAIT-JOB: tell me when the build is done");
