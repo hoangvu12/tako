@@ -52,7 +52,6 @@ static class PointHelper {
     if (IsRefused(window)) return Answer("refused", null);
     Budget budget = new Budget(isPicked ? TakeAtMostMs : LookAtMostMs);
     Thing thing = WebThings.Handles(window.Class) ? WebThings.At(window, at, isPicked, budget) : AppThings.At(window, at, isPicked, budget);
-    if (thing == null) return Answer("nothing", null);
     if (thing.IsPassword) return Answer("refused", null);
     if (IsDesktop(window) && (thing.IsWholeWindow || thing.Bounds.Contains(window.Frame))) return Answer("nothing", null);
     if (thing.IsWholeWindow) return Answer("window", window);
@@ -83,7 +82,7 @@ static class PointHelper {
     Budget budget = new Budget(TakeAtMostMs);
     List<Rectangle> covered = new List<Rectangle>();
     foreach (ScreenWindow each in windows) {
-      if (!IsRefused(each) && !IsDesktop(each)) covered.AddRange(WebThings.Handles(each.Class) ? WebThings.PasswordsIn(each, Rectangle.Intersect(area, each.Frame), budget) : AppThings.PasswordsIn(each));
+      if (!IsRefused(each) && !IsDesktop(each)) covered.AddRange(WebThings.Handles(each.Class) ? WebThings.PasswordsIn(each, Rectangle.Intersect(area, each.Frame), budget) : AppThings.PasswordsIn(each.Handle));
       if (each.Frame.Contains(area)) break;
     }
     Dictionary<string, object> answer = Answer("area", window);

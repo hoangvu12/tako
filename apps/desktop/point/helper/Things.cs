@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
 using Accessibility;
@@ -42,7 +43,7 @@ static class WebThings {
   const string PageClass = "Chrome_RenderWidgetHostHWND";
   const uint Client = 0xFFFFFFFC;
   const int Document = 15, Link = 30, Editable = 42, Protected = 0x20000000;
-  const int MostNodes = 4000, Deepest = 60, ClimbAtMost = 4;
+  const int Deepest = 60, ClimbAtMost = 4, UnreadPauseMs = 20;
   // menu item, cell, link, list item, tree item, tab, button, check box, radio button, combo box
   static readonly HashSet<int> Whole = new HashSet<int> { 12, 29, 30, 34, 36, 37, 43, 44, 45, 46 };
   // text, picture, and the plain groups and paragraphs around them
@@ -81,9 +82,18 @@ static class WebThings {
     return (IAccessible)found;
   }
 
-  static IntPtr PageAt(ScreenWindow window, Point at) {
-    IntPtr page = Desktop.ChildAt(window.Handle, PageClass, at);
-    return page == IntPtr.Zero ? window.Handle : page;
+  // Chromium (Edge 149) leaves a page's accessibility tree empty and busy until UI Automation has asked its window for its contents.
+  static void Wake(IntPtr page) {
+    AutomationElement.FromHandle(page).FindFirst(TreeScope.Children, Condition.TrueCondition);
+  }
+
+  static IAccessible Read(IntPtr page, Budget budget) {
+    for (; ; Thread.Sleep(UnreadPauseMs)) {
+      IAccessible root = Root(page);
+      if (root.accChildCount > 0) return root;
+      if (budget.Spent) throw new TimeoutException("The page did not say what is in it");
+      Wake(page);
+    }
   }
 
   static Node? Hit(IAccessible from, Point at) {
@@ -116,14 +126,16 @@ static class WebThings {
   }
 
   public static Thing At(ScreenWindow window, Point at, bool isPicked, Budget budget) {
-    Node? hit = Hit(Root(PageAt(window, at)), at);
-    if (hit == null) return null;
+    IntPtr page = Desktop.ChildAt(window.Handle, PageClass, at);
+    Node? hit = Hit(page == IntPtr.Zero ? Root(window.Handle) : Read(page, budget), at);
+    if (hit == null) return new Thing { IsWholeWindow = true };
     Node node = WholeOf(hit.Value);
     int role = node.Role;
+    if (role == Document) return new Thing { IsWholeWindow = true };
     Thing thing = new Thing { Kind = RoleName(role), Bounds = node.Bounds, IsPassword = node.IsPassword };
     if (thing.IsPassword) return thing;
     thing.Label = Try(() => node.Name);
-    if (role != Document) thing.Value = Words.Cut(Try(() => node.Value));
+    thing.Value = Words.Cut(Try(() => node.Value));
     for (Node? around = node; around != null; around = around.Value.Parent) {
       Node here = around.Value;
       int kind = here.Role;
@@ -135,21 +147,19 @@ static class WebThings {
     }
     if (thing.Value == thing.Link) thing.Value = "";
     if (!isPicked) return thing;
-    StringBuilder text = new StringBuilder();
-    Read(node, thing.Bounds, text, thing.Passwords, budget);
-    thing.Text = Words.Cut(text.ToString());
+    thing.Text = TextIn(node, thing.Bounds, budget);
+    thing.Passwords = page == IntPtr.Zero ? PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, thing.Bounds, budget) : AppThings.PasswordsIn(page);
     return thing;
   }
 
-  static void Read(Node start, Rectangle inside, StringBuilder text, List<Rectangle> passwords, Budget budget) {
+  static IEnumerable<Node> LeavesOf(Node start, Rectangle inside) {
     Stack<Node> left = new Stack<Node>();
     left.Push(start);
-    for (int seen = 0; left.Count > 0; seen++) {
-      if (seen > MostNodes || budget.Spent) throw new TimeoutException("Too much to read");
+    while (left.Count > 0) {
       Node node = left.Pop();
       if ((int)node.Child == 0) {
-        int count = node.Owner.accChildCount, found = 0;
-        object[] children = new object[Math.Min(count, MostNodes)];
+        int found = 0;
+        object[] children = new object[node.Owner.accChildCount];
         if (children.Length > 0) AccessibleChildren(node.Owner, 0, children.Length, children, out found);
         for (int index = found - 1; index >= 0; index--) {
           IAccessible owner = children[index] as IAccessible;
@@ -157,18 +167,33 @@ static class WebThings {
         }
         if (found > 0) continue;
       }
-      Rectangle bounds = node.Bounds;
-      if (!bounds.IntersectsWith(inside)) continue;
-      if (node.IsPassword) passwords.Add(bounds);
-      else Words.Add(text, Try(() => node.Name));
+      if (node.Bounds.IntersectsWith(inside)) yield return node;
     }
   }
 
-  public static List<Rectangle> PasswordsIn(ScreenWindow window, Rectangle area, Budget budget) {
+  static string TextIn(Node start, Rectangle inside, Budget budget) {
+    StringBuilder text = new StringBuilder();
+    foreach (Node leaf in LeavesOf(start, inside)) {
+      if (budget.Spent || text.Length >= Words.Longest) break;
+      if (!leaf.IsPassword) Words.Add(text, Try(() => leaf.Name));
+    }
+    return Words.Cut(text.ToString());
+  }
+
+  static List<Rectangle> PasswordsUnder(Node start, Rectangle inside, Budget budget) {
     List<Rectangle> passwords = new List<Rectangle>();
-    Node page = new Node { Owner = Root(PageAt(window, new Point(area.X + area.Width / 2, area.Y + area.Height / 2))), Child = 0 };
-    Read(page, area, new StringBuilder(), passwords, budget);
+    foreach (Node leaf in LeavesOf(start, inside)) {
+      if (budget.Spent) throw new TimeoutException("Too much to look through for passwords");
+      if (leaf.IsPassword) passwords.Add(leaf.Bounds);
+    }
     return passwords;
+  }
+
+  public static List<Rectangle> PasswordsIn(ScreenWindow window, Rectangle area, Budget budget) {
+    IntPtr page = Desktop.ChildAt(window.Handle, PageClass, new Point(area.X + area.Width / 2, area.Y + area.Height / 2));
+    if (page == IntPtr.Zero) return PasswordsUnder(new Node { Owner = Root(window.Handle), Child = 0 }, area, budget);
+    Read(page, budget);
+    return AppThings.PasswordsIn(page);
   }
 }
 
@@ -265,10 +290,10 @@ static class AppThings {
     return Words.Cut(text.ToString());
   }
 
-  public static List<Rectangle> PasswordsIn(ScreenWindow window) {
+  public static List<Rectangle> PasswordsIn(IntPtr window) {
     using (Details().Activate()) {
       List<Rectangle> passwords = new List<Rectangle>();
-      foreach (AutomationElement field in AutomationElement.FromHandle(window.Handle).FindAll(TreeScope.Descendants, IsPassword)) passwords.Add(BoundsOf(field));
+      foreach (AutomationElement field in AutomationElement.FromHandle(window).FindAll(TreeScope.Descendants, IsPassword)) passwords.Add(BoundsOf(field));
       return passwords;
     }
   }

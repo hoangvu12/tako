@@ -2,10 +2,11 @@ import { z } from "zod";
 
 import { numbersOf, POINT_LIMITS, pointedLabel } from "../../packages/shared/app-frame/point.ts";
 import { isDesignPick, type PointedRef } from "../../packages/shared/design/pick.ts";
+import { isScreenPick, SCREEN_PICK_LIMITS, type ScreenPick } from "../../packages/shared/screen-pick.ts";
 import { appRow } from "./chat-apps.ts";
 import type { AgentCardStore } from "./chat-widgets.ts";
 import { designPick, pickNumber, SAME_NUMBERS, type DesignPicks } from "./designs/picks.ts";
-import { clean, recordsBlock } from "./records-block.ts";
+import { clean, recordsBlock, recordsText } from "./records-block.ts";
 
 const part = z.object({
   appId: z.string().regex(/^[\w-]{1,128}$/),
@@ -17,12 +18,32 @@ const part = z.object({
   html: z.string().max(POINT_LIMITS.html * 2),
   number: pickNumber.optional(),
 }).strict();
-const parts = z.array(z.union([part, designPick])).min(1).max(POINT_LIMITS.perMessage);
+const name = z.string().max(SCREEN_PICK_LIMITS.name), address = z.string().max(SCREEN_PICK_LIMITS.address), words = z.string().max(SCREEN_PICK_LIMITS.words);
+const screenPick = z.object({
+  source: z.literal("screen"),
+  app: name, window: name, page: name, url: address, kind: name, label: name, value: words, link: address, text: words, selection: words,
+  picture: name,
+  number: pickNumber.optional(),
+}).strict();
+const parts = z.array(z.union([part, designPick, screenPick])).min(1).max(POINT_LIMITS.perMessage);
 
-const BAD = `pointed must list 1 to ${POINT_LIMITS.perMessage} parts of a page or Design in this conversation.`;
+const BAD = `pointed must list 1 to ${POINT_LIMITS.perMessage} parts of a page or Design in this conversation, or things on the person's screen.`;
 const NOTE = "While writing this message the person pointed at parts of your page. To change them, call show_html with that page's app_id.";
 
-export type Pointed = { ok: true; pagesNote: string; refs: PointedRef[] } | { ok: false; status: 400 | 404; error: string };
+const SCREEN_NOTE = `While writing this message the person pointed at something on their own screen; "this" or "here" in it means that.`;
+const SCREEN_FIELDS = [
+  ["App", "app"], ["Window", "window"], ["Page", "page"], ["Web address", "url"], ["Kind", "kind"], ["Label", "label"], ["Value", "value"], ["Link", "link"],
+  ["Text", "text"], ["Selected text", "selection"],
+] as const satisfies ReadonlyArray<readonly [string, keyof ScreenPick]>;
+const ONE_SCREEN_PICK = 20_000;
+
+function screenBlock(pick: ScreenPick, number: number | null): string {
+  const lines = SCREEN_FIELDS.flatMap(([title, field]) => (pick[field] ? [`${title}: ${pick[field]}`] : []));
+  const which = `${number ? `${number}. ` : ""}${pick.picture ? `The attached picture "${clean(pick.picture, 80)}" shows only it.` : "No picture of it came along."}`;
+  return `${which}\n${recordsText("the person's screen, describing what they pointed at", lines.join("\n"), ONE_SCREEN_PICK)}`;
+}
+
+export type Pointed = { ok: true; note: string; refs: PointedRef[] } | { ok: false; status: 400 | 404; error: string };
 
 /** Security invariant: a pick's words reach the model only through recordsBlock. null when nothing was pointed at. */
 export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, designPicks: Pick<DesignPicks, "checked">, botId: string, threadId: string, value: unknown): Pointed | null {
@@ -30,12 +51,18 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
   const parsed = parts.safeParse(value);
   if (!parsed.success) return { ok: false, status: 400, error: BAD };
   const byPage = new Map<string, Array<{ pick: z.infer<typeof part>; number: number | null }>>();
+  const screenBlocks: string[] = [];
   const refs: PointedRef[] = [], numbers = numbersOf(parsed.data);
   for (const [index, each] of parsed.data.entries()) {
     if (isDesignPick(each)) {
       const checked = designPicks.checked(botId, each);
       if (!checked) return { ok: false, status: 404, error: "This bot has no such Design. Remove what you pointed at in it." };
       refs.push(checked);
+      continue;
+    }
+    if (isScreenPick(each)) {
+      screenBlocks.push(screenBlock(each, numbers[index]!));
+      refs.push({ source: "screen", app: each.app, label: each.label, ...(each.number && { number: each.number }) });
       continue;
     }
     byPage.set(each.appId, [...(byPage.get(each.appId) ?? []), { pick: each, number: numbers[index]! }]);
@@ -55,5 +82,7 @@ export function preparePointed(store: Pick<AgentCardStore, "messagesFor">, desig
       recordsBlock(`the page "${title}", describing what the person pointed at`, lines),
     ].join("\n"));
   }
-  return { ok: true, pagesNote: blocks.length ? `${NOTE}${numbers[0] ? ` ${SAME_NUMBERS}` : ""}\n${blocks.join("\n")}\n\n` : "", refs };
+  const pagesNote = blocks.length ? `${NOTE}${numbers[0] ? ` ${SAME_NUMBERS}` : ""}\n${blocks.join("\n")}\n\n` : "";
+  const screenNote = screenBlocks.length ? `${SCREEN_NOTE}\n${screenBlocks.join("\n")}\n\n` : "";
+  return { ok: true, note: pagesNote + screenNote, refs };
 }

@@ -1,5 +1,6 @@
 import type { AppPointedRef } from "../app.ts";
 import { clipped, POINT_LIMITS, type PointedElement } from "../app-frame/point.ts";
+import type { ScreenPick, ScreenPickRef } from "../screen-pick.ts";
 import type { Design, DesignNode } from "./design.ts";
 import { plainDesign } from "./plain.ts";
 
@@ -25,10 +26,10 @@ export interface DesignInView {
 }
 
 /** What a send carries (POST /api/bots/:id/messages `pointed`). `number` is there when it isn't the pick's place in the list. */
-export type Pointed = PointedElement | DesignPick;
+export type Pointed = PointedElement | DesignPick | ScreenPick;
 
 /** What the person's row keeps. */
-export type PointedRef = AppPointedRef | DesignPick;
+export type PointedRef = AppPointedRef | DesignPick | ScreenPickRef;
 
 export const PICK_NAME_CHARS = 80;
 
