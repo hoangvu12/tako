@@ -16,7 +16,7 @@ import { setDressUp, useDressUp } from "@/lib/halloween-dress";
 import type { LocaleKey } from "@/locales";
 import { productName } from "../lib/brand";
 import { AboutDialog } from "./AboutDialog";
-import { AppVersionRow, showsOtherServer } from "./AppVersionRow";
+import { AppVersionRow, showsOtherServer, UpdateRow } from "./AppVersionRow";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 import { AdminOnly } from "./AdminOnly";
 import { AmbientRows } from "./AmbientSettingsRows";
@@ -275,7 +275,7 @@ function ServerUpdatesRow() {
   const title = entry.check && (other || entry.check.install === "docker") ? t("settings.updates.serverVersion", { version: entry.check.current })
     : other ? t("settings.updates.server") : versionTitle();
   return <>
-    <NavRow data-settings-open="server-update" title={title} hint={status} value={action} drill={false} disabled={entry.item.disabled} onClick={entry.item.onSelect} />
+    <UpdateRow data-settings-open="server-update" title={title} hint={status} action={action} disabled={entry.item.disabled} onClick={entry.item.onSelect} />
     {entry.toggleAutomatic && <SwitchRow title={t("settings.updates.automaticServer")} checked={entry.check?.compose?.automatic === true}
       disabled={entry.item.disabled} onChange={entry.toggleAutomatic} />}
   </>;

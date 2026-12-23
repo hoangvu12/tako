@@ -42,7 +42,7 @@ export interface TypedStop {
   /** This thread's turn is running now. */
   busy: boolean;
   /** The rest of the person's message row, as the busy branch would have recorded it. */
-  row: Pick<Message, "replyToId" | "sendId" | "sender" | "via" | "callId">;
+  row: Pick<Message, "replyToId" | "sendId" | "sender" | "via" | "callId" | "relayed">;
 }
 
 export function createPersonStop(deps: PersonStopDeps) {
@@ -70,8 +70,8 @@ export function createPersonStop(deps: PersonStopDeps) {
   async function stopOnTypedCommand(input: TypedStop): Promise<{ ok: true; threadId: string; message: Message } | null> {
     const { botId, threadId, text, trigger, busy } = input;
     if (input.fromApp || (trigger.kind !== "user" && trigger.kind !== "owner") || !isStopCommand(text, store.bot(botId)?.name)) return null;
-    const everyone = addressesEveryone(text);
-    if (!busy && !everyone && (input.row.via || deps.asking(threadId) || !deps.working(botId, threadId))) return null;
+    const everyone = addressesEveryone(text) && !input.row.relayed;
+    if (!busy && !everyone && (input.row.via === "call" || deps.asking(threadId) || !deps.working(botId, threadId))) return null;
     if (input.personPresent) deps.clearUnattended(threadId);
     const message = store.appendMessage(threadId, { role: "user", kind: "text", text, ...input.row });
     const stopping = (everyone ? store.tasks(botId).map((task) => task.threadId) : [threadId]).filter((id) => (id === threadId && busy) || deps.working(botId, id));

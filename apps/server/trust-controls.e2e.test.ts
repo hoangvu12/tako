@@ -341,7 +341,7 @@ it("sends 25 a day at Full access with no sending rule, refuses the 26th, and a 
   expect((await api("GET", `/api/bots/${b.id}/outbound`)).body.today).toBe(25);
   const refused = await act(token, "slack/slack_post_message", message("late"));
   expect(refused.failed).toBe(true);
-  expect(refused.text).toMatch(/did not send this\. Full default cap fixture has reached its daily limit of 25 outbound actions at Full access/);
+  expect(refused.text).toMatch(/did not send this\. Full default cap fixture has reached its daily limit of 25 outbound actions at “Just do it”/);
   expect(sent(), "nothing was sent").toBe(25);
 
   expect((await api("PATCH", `/api/bots/${b.id}`, { modelSelection: { instanceId: "gmailFixture", model: "claude-sonnet-5" }, threadId: b.threadId })).status).toBe(200);

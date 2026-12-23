@@ -129,9 +129,9 @@ function AlwaysPage({ bot, patch }: { bot: Bot; patch: Derived["patch"] }) {
     <Card footnote={t("botAccess.always.description")} data-sheet-group="always">
       {entries.length === 0 && <NoteRow>{t("botAccess.always.empty")}</NoteRow>}
       {entries.map((entry) => (
-        <div key={entry} className={cn(rowCls, "group/row py-0.5 pr-0.5")}>
+        <div key={entry} className={cn(rowCls, "group/row py-0.5")}>
           <span className="min-w-0 flex-1 truncate font-mono text-[12px] leading-4 text-ink">{entry}</span>
-          <RowIconButton reveal icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
+          <RowIconButton reveal endsRow icon="trash" label={t("botPanel.ui.botAccessAlwaysRemove", { entry })} onClick={() => patch({ alwaysAllow: entries.filter((key) => key !== entry) })} />
         </div>
       ))}
     </Card>

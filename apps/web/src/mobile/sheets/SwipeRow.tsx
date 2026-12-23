@@ -63,7 +63,7 @@ export function SwipeRow({ children, actions, onOpen }: {
       </motion.div>
       <motion.div style={{ x }} className="relative flex items-center bg-menu" onClickCapture={(event) => { if (opened.current) { event.preventDefault(); event.stopPropagation(); settle(0); } }}>
         {onOpen ? <button type="button" onClick={onOpen} className="mobile-row min-h-11 min-w-0 flex-1 text-left">{children}</button> : <div className="min-w-0 flex-1">{children}</div>}
-        {actions.length > 0 && <button type="button" data-swipe-control aria-label={t("mobile.routines.actions")} aria-expanded={isOpen} onClick={() => settle(isOpen ? 0 : -width)} className="mobile-press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><MoreHorizontal size={20} /></button>}
+        {actions.length > 0 && <button type="button" data-swipe-control aria-label={t("mobile.routines.actions")} aria-expanded={isOpen} onClick={() => settle(isOpen ? 0 : -width)} className="mobile-press me-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><MoreHorizontal size={20} /></button>}
       </motion.div>
     </div>
   );

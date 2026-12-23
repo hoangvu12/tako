@@ -131,7 +131,7 @@ it("carries a bot with something in every field of its record, its chats and its
     threadId: "chat-everything", title: "Everything", titleFromFirstMessage: true, createdAt: AT, updatedAt: AT + 7, lastThreadOrderAt: AT + 7, askedAt: AT + 6,
     openedBy: { botId: friend.id, name: "Finch", delegationId: "work-1", kind: "work", at: AT }, closedBy: { botId: friend.id, name: "Finch", at: AT + 9 }, archivedAt: AT + 10,
     pinned: true, pinnedMessageId: "m1", snoozedUntil: AT + 40 * 86_400_000, projectId: "garden", unread: true, lastReadMessageId: "m2", rewound: true, link: "https://example.com/beds", linkAuto: true,
-    parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, botApi: true, private: true, inbox: true,
+    parent: { botId: friend.id, threadId: friend.threadId }, subagent: { status: "done" }, side: true, background: true, routineRunId: "run-1", outside: true, botApi: true, chatGroup: { app: "telegram", chatId: "-100200" }, private: true, inbox: true,
     modelSelection: { ...bot.modelSelection, model: "chat-model" }, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], approvalMode: "ask", autoApprove: false, alwaysAllow: ["read_file"],
     surface: "cloud", surfaceSource: "user", cwd: join(laptopC.dataDir, "workspaces", bot.id, "inside"), usage: { input: 10, output: 4, cachedInput: 2, costUsd: 0.5, turns: 3, lastTurn: { input: 3, output: 1, costUsd: 0.1 } },
     compactIdle: false, setupRequest: { at: AT, by: "person-1" },

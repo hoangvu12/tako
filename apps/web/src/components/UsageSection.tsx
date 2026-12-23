@@ -140,20 +140,18 @@ function startedLabel(at: number): string {
 export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () => void }) {
   const { state } = useStore();
   const title = traceRootTitle(root);
+  const lead = root.bots[0];
+  const bot = state.bots.find((item) => item.id === lead?.id);
   return (
     <li>
-      <button type="button" onClick={onOpen} className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")} data-testid="usage-run">
-        <span className="flex w-[38px] shrink-0 -space-x-1.5 sm:w-[74px]">
-          {root.bots.slice(0, 4).map((entry, index) => {
-            const bot = state.bots.find((item) => item.id === entry.id);
-            return bot
-              ? <span key={entry.id} className={cn("rounded-full ring-2 ring-card", index > 1 && "hidden sm:block")}><BotAvatar bot={bot} state="idle" size={20} animated={false} /></span>
-              : <span key={entry.id} className={cn("flex size-5 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary ring-2 ring-card", index > 1 && "hidden sm:flex")}>{entry.name.slice(0, 1).toUpperCase()}</span>;
-          })}
-        </span>
-        <span className="min-w-0">
-          <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{title}</span>
-          <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((bot) => bot.name).join(", ")}</span>
+      <button type="button" onClick={onOpen} className={cn(rowCls, "grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] text-start hover:bg-ink/[0.035] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")} data-testid="usage-run">
+        <span className="flex min-w-0 items-center gap-2">
+          {lead && (bot ? <BotAvatar bot={bot} state="idle" size={18} animated={false} />
+            : <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-raised text-[10px] font-semibold text-ink-secondary">{lead.name.slice(0, 1).toUpperCase()}</span>)}
+          <span className="min-w-0">
+            <span data-row-title="" className="block truncate text-[13px] leading-[18px] text-ink">{title}</span>
+            <span data-row-hint="" className="block truncate text-[12px] leading-4 text-ink-secondary">{startedLabel(root.startedAt)} · {root.bots.map((entry) => entry.name).join(", ")}</span>
+          </span>
         </span>
         <span className="flex items-center gap-3 text-[13px] leading-[18px] tabular-nums text-ink-secondary">
           {root.running && <LiveBadge />}

@@ -2,7 +2,9 @@ import { motion, useReducedMotion } from "motion/react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { rowShare, usageRows, windowLabel, type EngineLimit } from "@/lib/limit-resets";
+import { rowShare, usageRow, usageRows, windowLabel, type EngineLimit, type UsageRow } from "@/lib/limit-resets";
+import { lowerFirst } from "@/lib/lower-first";
+import { formatPlanSpend } from "@/lib/plan-spend";
 import { useUsageDisplay, type UsageDisplay } from "@/lib/usage-display";
 import { EASE } from "@/lib/motion-presets";
 import { Card as RowsCard } from "../ListRows";
@@ -41,6 +43,14 @@ function Meter({ percent, out, label }: { percent: number; out: boolean; label: 
   );
 }
 
+function Share({ label, row, display }: { label: string; row: UsageRow; display: UsageDisplay }) {
+  return (
+    <span data-usage-window={row.window} className={cn("tabular-nums", row.tone === "out" ? "text-danger" : "text-ink-tertiary")}>
+      {label} {row.tone === "out" ? t("usage.summary.atLimit") : `${rowShare(row, display)}%`}
+    </span>
+  );
+}
+
 function ProviderCell({ limit, now, display }: { limit: EngineLimit; now: number; display: UsageDisplay }) {
   const rows = usageRows(limit);
   const lead = rows.find((row) => row.window === limit.window) ?? rows[0];
@@ -69,11 +79,11 @@ function ProviderCell({ limit, now, display }: { limit: EngineLimit; now: number
       <Meter percent={share} out={out} label={t("nativeUsage.title", { engine: limit.name })} />
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12px] leading-4 text-ink-secondary">
         {when && <span className="tabular-nums">{t("planUsage.resetsIn", { when })}</span>}
-        {rest.map((row) => (
-          <span key={row.window} data-usage-window={row.window} className={cn("tabular-nums", row.tone === "out" ? "text-danger" : "text-ink-tertiary")}>
-            {windowLabel(row.window)} {row.tone === "out" ? t("usage.summary.atLimit") : `${rowShare(row, display)}%`}
-          </span>
+        {rest.map((row) => <Share key={row.window} label={windowLabel(row.window)} row={row} display={display} />)}
+        {limit.models?.map((model) => (
+          <Share key={`${model.name} ${model.window}`} label={model.window === "other" ? model.name : `${model.name} ${lowerFirst(windowLabel(model.window))}`} row={usageRow(model)} display={display} />
         ))}
+        {limit.spend && <span className="tabular-nums text-ink-tertiary">{formatPlanSpend(limit.spend)}</span>}
       </div>
     </div>
   );

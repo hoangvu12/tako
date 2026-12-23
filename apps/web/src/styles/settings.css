@@ -465,6 +465,7 @@
   transition: none;
 }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) .list-row { transition: none; }
+:root .settings-dialog .settings-pane :is([data-settings-open="app-update"], [data-settings-open="server-update"]) { --row-min: 52px; }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(ol, ul, div):not(.contents, .list-row):has(> .list-row, > li > .list-row) { display: flex; flex-direction: column; gap: 2px; }
 :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, [data-select-row]) { background-color: transparent; }
 /* the docs' hover: a soft grey rounded fill on rows you click as a whole, instant; rows holding their own control
@@ -697,6 +698,7 @@
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows], :has(.list-row)) { background-color: var(--color-menu); }
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
 
+  :root .settings-dialog .settings-pane :is([data-settings-open="app-update"], [data-settings-open="server-update"]) { --row-min: 66px; }
   .settings-dialog .settings-pane .text-\[13px\] { font-size: 15px; line-height: 20px; }
   :root .settings-dialog .settings-pane :is(input, textarea) { font-size: 16px; line-height: 22px; }
   .settings-dialog .settings-pane .text-\[12px\] { font-size: 14px; line-height: 20px; }

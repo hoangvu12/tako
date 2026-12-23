@@ -23,7 +23,7 @@ const uses = (bot: BotRecord) => skills.turnSkills(store.bot(bot.id)!).map((skil
 const named = () => appSkills().map((skill) => skill.name);
 
 const OWNER_TURN: ControlTurn = {
-  owned: true, chatApp: false, guest: false, botApi: false,
+  owned: true, guest: false, locked: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -84,13 +84,13 @@ function site(pages: Record<string, string>) {
 const LINK = "https://raw.githubusercontent.com/acme/skills/main/SKILL.md";
 
 describe("manage_bot_skills: which turns and bots", () => {
-  it("shares the owner gate: webhook, API, guest, Team Cloud, chat apps and handed-off work are refused", () => {
+  it("shares the owner gate: webhook, API, guest, locked and handed-off work are refused", () => {
     expect(ownerControlRefusal(OWNER_TURN)).toBeNull();
     expect(ownerControlRefusal({ ...OWNER_TURN, personStarted: false, routineRun: { triggerSource: "schedule" } })).toBeNull();
     for (const [over, refusal] of [
       [{ personStarted: false, routineRun: { triggerSource: "webhook" as const } }, CONTROL_REFUSALS.notOwner],
-      [{ botApi: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner],
-      [{ chatApp: true }, CONTROL_REFUSALS.chatApp], [{ handedOn: true }, CONTROL_REFUSALS.handedOn],
+      [{ locked: true }, CONTROL_REFUSALS.notOwner], [{ guest: true }, CONTROL_REFUSALS.notOwner],
+      [{ handedOn: true }, CONTROL_REFUSALS.handedOn],
     ] as const) expect(ownerControlRefusal({ ...OWNER_TURN, ...over })).toBe(refusal);
   });
 

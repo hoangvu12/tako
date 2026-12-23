@@ -114,7 +114,7 @@ there is no brief at all. Its row says
    says so in the brief, and still does what needs no AI.
 5. **Helper models sort the inbox** (`apps/server/host/inbox-triage.ts`). With a
    decision model set up (Settings → Decision and extraction: the person's own
-   Cloudflare Workers AI or Jev key, or Cloud's included one), new mail is
+   Jev or OpenRouter key, or Cloud's included one), new mail is
    sorted with no AI turn, on every engine: Clairic reads each email (sender,
    the ask, any deadline or amount, whether it waits on a reply, what kind of
    mail it is) and Clef decides important, needs a reply, or skip, hearing the

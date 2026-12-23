@@ -2,14 +2,16 @@
 //
 //   [From <who> · <what> · <authority>]
 //
-// `who` names the sender and what it is: "Ada (person)", "Ada (person, Admin)", "Ada (person, relayed by another
-// app)", "@Sales (bot)", "an app, through the API", "routine \"Daily brief\"", "webhook \"Stripe\"", "dusk bot".
+// `who` names the sender and what it is: "Ada (person)", "Ada (person, Admin)", "@Sales (bot)",
+// "an app, through the API", "routine \"Daily brief\"", "webhook \"Stripe\"", "dusk bot".
 // `what` says what the line is: message, assignment, consultation, report, question, answer, event, run, notice.
 // `authority` is exactly one of three. Only a person's own typed or spoken line is their own request; work handed on
 // that traces to a person's request or their routine is on their behalf at the reader's level; everything else is
 // information only. Only the harness opens a note: escapeNotes (peer-provenance.ts) defuses every imitation, because
 // "from" is one of the openings it knows, so a bot, a relay, an API caller or a webhook cannot write one that survives.
 import type { WireMessage as Message } from "../../packages/shared/wire.ts";
+import { MESSENGER_LABELS, isMessengerPlatform } from "../../packages/shared/messengers.ts";
+import { chatAppStyle } from "./messengers/channel-prompt.ts";
 import { clip } from "./peer-roster.ts";
 
 export const AUTHORITY = {
@@ -66,7 +68,9 @@ export const PRIVATE_CHAT: LineLabels = { shared: false, name: (line) => line.se
  * (`peerAsk`) carry their own notes and are not this function's. */
 export function lineNote(line: ProvenanceLine, labels: LineLabels): string | undefined {
   if (line.role !== "user" || line.peerAsk || line.aside) return undefined;
-  const what = line.reaction ? "reaction" : "message";
+  const what = line.reaction ? "reaction" : "message", app = isMessengerPlatform(line.via) ? line.via : undefined;
+  if (app && line.relayed) return fromNote(`${labels.name(line) || "someone"} (person, in a ${MESSENGER_LABELS[app]} group)`, what, AUTHORITY.info);
+  if (app) return fromNoteWith(`${labels.name(line) || "your person"} (on ${MESSENGER_LABELS[app]})`, what, AUTHORITY.own, chatAppStyle(app));
   if (line.relayed) return fromNote(relayedWho(labels.name(line)), what, AUTHORITY.info);
   if (line.via === "api") return fromNote(API_WHO, what, AUTHORITY.info);
   if (labels.shared) return fromNote(personWho(labels.name(line) || "someone", labels.role?.(line)), what, AUTHORITY.own);

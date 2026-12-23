@@ -102,7 +102,6 @@ export const NOT_ACTIONS: readonly ({ route: string; reason: string } | { prefix
   { route: "/api/bots/[\\w-]+/import-note", reason: "posted by the app after an import" },
   { route: "/api/bots/([\\w-]+)/helper-followup", reason: "posted by the app after a key is added" },
   { route: "/api/bots/[\\w-]+/helper-followup", reason: "posted by the app after a key is added" },
-  { route: "/api/bots/[\\w-]+/messages/guarded", reason: "for outside interfaces such as the Slack worker" },
   { route: "/api/boot", reason: "app start" },
   { route: "/api/health", reason: "health check" },
   { route: "/api/version", reason: "app start" },

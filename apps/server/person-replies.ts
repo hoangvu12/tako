@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { ResolvedSender } from "../../packages/shared/wire.ts";
+import type { LineVia, ResolvedSender } from "../../packages/shared/wire.ts";
 import type { ReplyTarget } from "./replies.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import { acceptedSendMatch, sendFingerprint, type SendSequencer } from "./send-idempotency.ts";
@@ -14,7 +14,7 @@ export interface PersonReplyDeps {
   messageSender(auth: RequestAuth): ResolvedSender | undefined;
   usageTriggerFor(auth: RequestAuth): UsageTrigger;
   startOrQueueDirectMessage(botId: string, threadId: string, text: string, replyTo: ReplyTarget, sendId: string,
-    sender?: ResolvedSender, trigger?: UsageTrigger, via?: "call", callId?: string): Promise<{ queued?: true }>;
+    sender?: ResolvedSender, trigger?: UsageTrigger, via?: LineVia, callId?: string): Promise<{ queued?: true }>;
 }
 
 /** A person's answer to one message: it becomes their next message to the bot that wrote it. It
@@ -29,7 +29,7 @@ export interface PersonReply {
   sendId: string;
   /** What `target` is, as the refusals name it. */
   about: "question" | "message";
-  via?: "call";
+  via?: LineVia;
   callId?: string;
   /** Checked once the reply holds its send slot: why it may no longer go, or null. */
   refusal?(): string | null;
@@ -74,7 +74,7 @@ export function createPersonReplies(deps: PersonReplyDeps) {
 
   async function deliverLateQuestionAnswer(
     auth: RequestAuth, threadId: string, requestId: string, answer: string, cardMessage: Message, owner: BotRecord,
-    via?: "call", callId?: string,
+    via?: LineVia, callId?: string,
   ): Promise<{ queued: boolean }> {
     const latestCard = () => store.messagesFor(threadId).find((message) => message.id === cardMessage.id)?.card;
     const receipt = await deliver({

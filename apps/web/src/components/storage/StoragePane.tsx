@@ -25,7 +25,7 @@ const REMOVED_BOT_INK = "color-mix(in srgb, var(--color-ink) 35%, transparent)";
 const rowButtonFocusCls = "outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 const sizeCls = "min-w-[4.5rem] shrink-0 text-end text-[13px] leading-[18px] tabular-nums";
 const actionSlotCls = "flex min-w-24 shrink-0 items-center justify-end";
-const arrowSlotCls = cn(actionSlotCls, "max-sm:min-w-3");
+const arrowSlotCls = "flex min-w-3 shrink-0 items-center justify-end";
 const trailingCls = "flex shrink-0 items-center gap-2";
 const nestedRowCls = cn(rowCls, "ps-[calc(var(--row-x,8px)+24px+var(--row-gap,8px))]");
 

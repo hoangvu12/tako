@@ -14,7 +14,7 @@ export { backgroundSyncing, loadSnapshotBoundary } from "./startup-reads";
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, SteerQueueReason, WireBot, WireTask, OptionCardData as WireOptionCard } from "../../../../packages/shared/wire";
-import { movesThreadToTop } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
+import { movesThreadToTop, onBotRow } from "../../../../packages/shared/wire"; import type { DefaultBotFields } from "../../../../packages/shared/default-bot";
 import { reorderStable } from "../../../../packages/shared/bot-order"; import { withStartedWorkWaits } from "@/lib/started-work";
 import type { DeviceName, MissingDevices } from "../../../../packages/shared/device-link"; import type { RoutinesAnswer } from "@/lib/routines"; import { missingDevicesText } from "@/lib/missing-devices";
 import type { SharedListGap } from "../../../../packages/shared/home";
@@ -38,7 +38,7 @@ import { savedStateAction, type SavedSnapshot } from "./saved-state";
 import { reduceSwitchBranch, reduceTruncateFrom } from "./branch-actions";
 import { firstLivePage, heldTranscript, keepBotNavigation, navigatedSince, openElsewhere, pendingSendFollows, visibleMessages } from "./snapshot-navigation";
 import { createTranscriptCache, foldSnapshotOntoStreamed, indexedDbShelf, reconcileTranscript, takeSavedStart, type CachedTranscript, type SavedStart } from "./transcript-cache";
-import { savedSelection, showSaved, withSavedStart, type DataSource } from "./saved-chat-list";
+import { rowPreviewFor, savedSelection, showSaved, withSavedStart, type DataSource } from "./saved-chat-list";
 import { TranscriptShelfScope } from "./transcript-scope";
 export { shownTranscript, visibleMessages } from "./snapshot-navigation";
 export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
@@ -157,7 +157,8 @@ export interface Message extends Pick<import("../../../../packages/shared/wire")
   channelMode?: "chat" | "goal";
   tool?: { name: string; ok?: boolean; spoken?: string; setup?: boolean; signIn?: boolean; pickModel?: boolean; newSession?: true; claudeUpdate?: boolean; place?: PlaceRow; resolvedAt?: number; limitResetsAt?: number; limitHold?: import("../../../../packages/shared/wire").LimitHoldState; partial?: boolean; owned?: boolean; reason?: import("../../../../packages/shared/failed-turn").FailedReplyReason; blocker?: import("../../../../packages/shared/failed-turn").BrowserBlocker; errorRef?: string; verifyUrl?: string; summary?: string; input?: string; output?: string ; itemId?: string; outputPath?: string; fullResult?: boolean; savedOutput?: { file: string; bytes: number; lines: number; cut: boolean }; clipped?: boolean; ms?: number; rescue?: import("../../../../packages/shared/first-reply-rescue").FirstReplyRescue; step?: import("../../../../packages/shared/turn-progress").LiveStep; whose?: { person: string; app: string }; label?: string };
   steered?: boolean;
-  via?: "api" | "call";
+  via?: import("../../../../packages/shared/wire").WireMessage["via"];
+  notSent?: import("../../../../packages/shared/wire").WireMessage["notSent"];
   callId?: string;
   requestMessageId?: string;
   turnId?: string;
@@ -190,7 +191,7 @@ export interface ModelSelection {
   variant?: string;
 }
 
-export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt"> {
+export interface Task extends Pick<WireTask, "private" | "setupRequest" | "inbox" | "openAsks" | "backup" | "fallback" | "background" | "parent" | "subagent" | "commands" | "botJobs" | "compactIdle" | "cacheExpiresAt" | "chatGroup"> {
   waitingForTeammates?: boolean; waitingOnStarted?: true; sharedChat?: true;
   threadId: string;
   routineRunId?: string;
@@ -1311,7 +1312,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       if (bot && threadOpensUnread(bot)) {
         const divider = action.away ? firstUnreadMessageId(visibleMessages(bot), threadReadCursor(bot)) : null;
         return updateBot({ ...state, ...(divider ? { unreadDivider: { threadId: action.threadId, messageId: divider } } : {}) }, bot.id,
-          (b) => ({ ...b, unread: Boolean(b.tasks?.some((task) => task.threadId !== b.threadId && task.unread)), tasks: b.tasks?.map((task) => task.threadId === b.threadId ? { ...task, unread: false } : task) }));
+          (b) => ({ ...b, unread: Boolean(b.tasks?.some((task) => task.threadId !== b.threadId && task.unread && onBotRow(task))), tasks: b.tasks?.map((task) => task.threadId === b.threadId ? { ...task, unread: false } : task) }));
       }
       return state;
     }
@@ -1504,7 +1505,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       const { [action.threadId]: _old, ...backgroundThreadEvents } = state.backgroundThreadEvents;
       // a conversation the cache holds current shows at once; the switch's own page then confirms the same rows
       const { cached } = action, moved = updateBot({ ...state, backgroundThreadEvents, selectedId: action.botId, activeView: "chat", revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } }, action.botId,
-        (bot) => (cached ? { ...bot, threadId: action.threadId, messages: cached.messages, hasMore: cached.hasMore, activeLeafId: cached.activeLeafId, transcriptLoaded: true, transcriptStale: undefined, switchingTo: action.threadId } : { ...bot, switchingTo: action.threadId }));
+        (bot) => (cached ? { ...bot, ...rowPreviewFor(bot, action.threadId), threadId: action.threadId, messages: cached.messages, hasMore: cached.hasMore, activeLeafId: cached.activeLeafId, transcriptLoaded: true, transcriptStale: undefined, switchingTo: action.threadId } : { ...bot, switchingTo: action.threadId }));
       const shown = cached && moved.bots.find((bot) => bot.id === action.botId);
       return shown ? { ...moved, unreadDivider: openedUnreadDivider(moved, shown.threadId, threadOpensUnread(shown), visibleMessages(shown), threadReadCursor(shown)) } : moved;
     }
@@ -1528,6 +1529,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
       let switched = updateBot(bumpTranscriptGeneration(state, action.bot.threadId), action.bot.id, (bot) => ({
         ...bot,
         ...action.bot,
+        ...rowPreviewFor(bot, action.bot.threadId),
         computer: action.bot.computer,
         toolScope: action.bot.toolScope,
         vpsAlias: action.bot.vpsAlias,
@@ -1547,7 +1549,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         switched = { ...switched, unreadDivider: state.unreadDivider?.threadId === opened.threadId ? state.unreadDivider : openedUnreadDivider(switched, opened.threadId, threadOpensUnread(opened), visibleMessages(opened), threadReadCursor(opened)) };
         // The snapshot predates the switch's own announcement and must not put the unread dot back.
         if (switched.activeView === "chat") switched = updateBot(switched, opened.id, (bot) => ({ ...bot,
-          unread: Boolean(bot.tasks?.some((task) => task.threadId !== bot.threadId && task.unread)),
+          unread: Boolean(bot.tasks?.some((task) => task.threadId !== bot.threadId && task.unread && onBotRow(task))),
           tasks: bot.tasks?.map((task) => task.threadId === bot.threadId ? { ...task, unread: false } : task) }));
       }
       return reconcileModelVariantSessions(reconcileSnapshotQueues(switched, [action.bot]));

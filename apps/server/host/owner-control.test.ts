@@ -4,7 +4,7 @@ import { readOutsideContent } from "../memory-trust.ts";
 import { CONTROL_REFUSALS, ownerControlRefusal, type ControlTurn } from "./owner-control.ts";
 
 const ownersLine: ControlTurn = {
-  owned: true, chatApp: false, guest: false, botApi: false,
+  owned: true, guest: false, locked: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -18,14 +18,13 @@ describe("who may change dusk through a bot", () => {
     }
   });
 
-  it("refuses webhook, API and app-event runs, guests, chat apps and work another bot handed on", () => {
+  it("refuses webhook, API and app-event runs, guests, locked conversations and work another bot handed on", () => {
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "webhook" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ personStarted: false, routineRun: { triggerSource: "api" } }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ outsideDriven: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ guest: true }))).toBe(CONTROL_REFUSALS.notOwner);
-    expect(ownerControlRefusal(turn({ botApi: true }))).toBe(CONTROL_REFUSALS.notOwner);
+    expect(ownerControlRefusal(turn({ locked: true }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ fenced: true }))).toBe(CONTROL_REFUSALS.notOwner);
-    expect(ownerControlRefusal(turn({ chatApp: true }))).toBe(CONTROL_REFUSALS.chatApp);
     expect(ownerControlRefusal(turn({ handedOn: true }))).toBe(CONTROL_REFUSALS.handedOn);
     expect(ownerControlRefusal(turn({ personStarted: false }))).toBe(CONTROL_REFUSALS.notOwner);
     expect(ownerControlRefusal(turn({ owned: false }))).toBe(CONTROL_REFUSALS.notOwned);
