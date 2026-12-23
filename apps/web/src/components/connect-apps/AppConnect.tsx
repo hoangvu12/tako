@@ -10,7 +10,6 @@ import { AppFieldsForm } from "./app-fields";
 import type { Primary } from "./PrimaryButton";
 import { keyWay, signInWay, type AppConnections, type AppPhase } from "./use-app-connections";
 
-/** What a connect is for: a first account, one more, or an account to sign in to again. */
 export interface ConnectTarget { label?: string; replaces?: ConnectedAccount }
 
 function HelpText({ text }: { text: string }) {
@@ -26,7 +25,6 @@ function HelpText({ text }: { text: string }) {
   );
 }
 
-/** The way out when the app's page did not send the person back by itself. */
 function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
   const id = useId();
   const [address, setAddress] = useState("");
@@ -57,19 +55,17 @@ function PasteAddress({ flow, name }: { flow: AppSignInFlow; name: string }) {
 function statusLine(phase: AppPhase, name: string): ConnectLine | null {
   if (phase.kind === "failed") return { text: phase.problem, tone: "alert" };
   if (phase.kind !== "waiting") return null;
-  if (phase.flow.blocked) return { text: t("connectApps.signIn.blocked"), tone: "alert" };
+  if (phase.flow.popupBlocked) return { text: t("connectApps.signIn.blocked"), tone: "alert" };
   if (phase.flow.step === "finishing") return { text: t("connectApps.address.finishing"), tone: "status" };
   return { text: t("connectApps.signIn.finish", { name }), tone: "status" };
 }
 
-/** One way in for an app in the list: its sign-in, its key, or a line that it needs neither. */
 export function AppConnect({ listing, way: kind, phase, target = {}, connections, onDone }: {
   listing: AppListing;
   way: AppWayIn["kind"];
   phase: AppPhase;
   target?: ConnectTarget;
   connections: AppConnections;
-  /** An account came in, or the person left the form. */
   onDone?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -107,7 +103,7 @@ export function AppConnect({ listing, way: kind, phase, target = {}, connections
   if (!way) return null;
   const start = (values?: Record<string, unknown>) => connections.signIn({ app: listing.id, ...(values ? { values } : {}), ...request });
   if (phase.kind === "waiting") {
-    const reopen: Primary = { label: t("connectApps.via.openAgain"), onClick: reopenAppSignIn, onCancel: connections.cancel, waiting: true, quiet: !phase.flow.blocked };
+    const reopen: Primary = { label: t("connectApps.via.openAgain"), onClick: reopenAppSignIn, onCancel: connections.cancel, cancellable: true, quiet: !phase.flow.popupBlocked };
     return (
       <ConnectBlock data-app-sign-in="waiting" primary={reopen} line={statusLine(phase, name)}>
         {phase.flow.askAddress && <PasteAddress flow={phase.flow} name={name} />}

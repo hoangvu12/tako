@@ -5,7 +5,6 @@ import { api } from "@/state/store";
 import { lacksAdminScope, unlessRefused } from "@/lib/admin-scope";
 import type { ConnectedAccount } from "../../../../packages/shared/connected-apps";
 
-/** `home-offline` and `failed` mean nobody could look: `accounts` is the last answer, and an empty one proves nothing. */
 export type ConnectedAppsState = "unread" | "ready" | "home-offline" | "failed" | "refused";
 export interface ConnectedApps { state: ConnectedAppsState; accounts: ConnectedAccount[] }
 
@@ -25,7 +24,6 @@ function publish(next: ConnectedApps): ConnectedApps {
 
 export const homeIsOffline = (cause: unknown): boolean => cause instanceof ApiError && cause.body?.code === "home_offline";
 
-/** Every answer that carries the whole list lands here, so each screen shows it at once. */
 export function noteConnectedAccounts(accounts: ConnectedAccount[]): ConnectedApps {
   readAt = Date.now();
   return publish({ state: "ready", accounts });
@@ -67,7 +65,6 @@ export function useConnectedApps(): ConnectedApps {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** The apps a bot can use now: one with at least one account that still works. */
 export function connectedAppIds(accounts: readonly ConnectedAccount[]): string[] {
   return [...new Set(accounts.filter((account) => !account.needsReconnect).map((account) => account.app))].sort();
 }

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { siteIconUrl } from "@/lib/site-icon";
 
-/** An app's name and art, wherever one is drawn. */
 export interface AppCard {
   slug: string;
   label: string;

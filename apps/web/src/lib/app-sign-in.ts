@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { api } from "@/state/store";
 import { externalOpener } from "@/lib/app-links";
 import { homeIsOffline, noteConnectedAccount } from "@/lib/connected-apps";
+import { opensPagesExternally } from "@/lib/connector-oauth";
 import { t } from "@/lib/i18n";
 import { mcpSignInLink } from "@/lib/mcp-sign-in";
 import { friendlyError } from "@/lib/plain-error";
@@ -10,7 +11,6 @@ import type { AppSignIn, ConnectedAccount } from "../../../../packages/shared/co
 
 /** Where every app sends the person back to: this page hands the code to the window that opened it. */
 const RETURN_ORIGIN = "https://secrets.activepieces.com";
-/** The server's own limit for one sign-in. */
 export const SIGN_IN_MS = 15 * 60_000;
 const CHECK_MS = 2_500;
 const RETURN_GRACE_MS = 4_000;
@@ -26,11 +26,8 @@ export interface AppSignInRequest {
 export interface AppSignInFlow {
   request: AppSignInRequest;
   step: "opening" | "waiting" | "finishing" | "connected" | "failed";
-  /** Nothing came back by itself: ask for the address the person ended on. */
   askAddress: boolean;
-  /** The browser kept the page from opening. */
-  blocked: boolean;
-  /** Why the last code or address was not taken, or why the sign-in ended. */
+  popupBlocked: boolean;
   problem?: string;
   account?: ConnectedAccount;
 }
@@ -57,25 +54,22 @@ function keep(): void {
   } catch { /* site data is blocked: a reload starts over */ }
 }
 
-const place = (): "desktop" | "phone" | "browser" => window.duskDesktop ? "desktop" : externalOpener() ? "phone" : "browser";
+const place = (): "desktop" | "phone" | "browser" => opensPagesExternally() ? "desktop" : externalOpener() ? "phone" : "browser";
 
-/** The provider's page keeps its opener: that is how the code comes back. */
 const openWindow = (url: string) => window.open(url, "dusk-app-sign-in", "popup,width=520,height=720");
 
-/** The page for this place. Once nothing came back on the desktop, the app's own page is the one whose address can be copied. */
-function addressToOpen(start: SignInStart, asking: boolean): string | null {
-  if (place() !== "desktop" || asking) return mcpSignInLink(start.url);
-  const page = new URL(start.page, window.location.origin);
-  return page.protocol === "https:" || page.protocol === "http:" ? page.href : null;
+function addressToOpen(start: SignInStart, page: "one-button" | "provider"): string | null {
+  if (place() !== "desktop" || page === "provider") return mcpSignInLink(start.url);
+  const oneButton = new URL(start.page, window.location.origin);
+  return oneButton.protocol === "https:" || oneButton.protocol === "http:" ? oneButton.href : null;
 }
 
-async function openPage(start: SignInStart, asking: boolean): Promise<boolean> {
-  const address = addressToOpen(start, asking);
+async function openPage(start: SignInStart, page: "one-button" | "provider"): Promise<boolean> {
+  const address = addressToOpen(start, page);
   if (!address) throw new Error(t("connectors.invalidAuthorizationUrl"));
   const external = externalOpener();
   if (external) { await external(address); return true; }
-  // a workspace page inside the desktop app has no opener of its own: window.open is handed to the system browser and returns null
-  if (window.duskDesktop) { window.open(address, "_blank", "noopener,noreferrer"); return true; }
+  if (opensPagesExternally()) { window.open(address, "_blank", "noopener,noreferrer"); return true; }
   if (popup && !popup.closed) popup.location.replace(address);
   else popup = openWindow(address);
   return popup !== null;
@@ -87,7 +81,7 @@ function settle(step: "connected" | "failed", part: Partial<AppSignInFlow>): voi
   if (step === "connected") popup?.close();
   popup = null;
   attempt = null;
-  update({ step, askAddress: false, blocked: false, problem: undefined, ...part });
+  update({ step, askAddress: false, popupBlocked: false, problem: undefined, ...part });
   keep();
 }
 
@@ -126,7 +120,7 @@ function wait(mine: Attempt): void {
     try {
       const answer = await api<AppSignIn>(`/api/connectors/sign-ins/${encodeURIComponent(mine.handle)}`);
       if (attempt === mine && flow?.step === "waiting") take(answer);
-    } catch { /* the next check asks again */ } finally { reading = false; }
+    } catch {} finally { reading = false; }
   };
   const onCode = (event: MessageEvent) => {
     if (event.origin !== RETURN_ORIGIN || !popup || event.source !== popup) return;
@@ -155,12 +149,11 @@ function wait(mine: Attempt): void {
   };
 }
 
-/** Starts an app's sign-in. Home keeps one at a time, so this ends the one still open. Call it from the click itself: a
- * browser opens a window only then. */
+/** Call it from the click itself: a browser opens a window only then. */
 export async function startAppSignIn(request: AppSignInRequest): Promise<void> {
   cancelAppSignIn();
   if (place() === "browser") popup = openWindow("");
-  const mine: AppSignInFlow = { request, step: "opening", askAddress: false, blocked: false };
+  const mine: AppSignInFlow = { request, step: "opening", askAddress: false, popupBlocked: false };
   show(mine);
   const { app, ...body } = request;
   try {
@@ -168,9 +161,9 @@ export async function startAppSignIn(request: AppSignInRequest): Promise<void> {
     if (flow !== mine) return;
     const started = { ...start, since: Date.now() };
     attempt = started;
-    const opened = await openPage(start, false);
+    const opened = await openPage(start, "one-button");
     if (attempt !== started) return;
-    show({ ...mine, step: "waiting", blocked: !opened, askAddress: place() === "phone" });
+    show({ ...mine, step: "waiting", popupBlocked: !opened, askAddress: place() === "phone" });
     keep();
     wait(started);
   } catch (cause) {
@@ -183,8 +176,8 @@ export async function startAppSignIn(request: AppSignInRequest): Promise<void> {
 export function reopenAppSignIn(): void {
   const mine = attempt;
   if (!mine || !flow) return;
-  openPage(mine, flow.askAddress).then(
-    (opened) => { if (attempt === mine) update({ blocked: !opened }); },
+  openPage(mine, flow.askAddress ? "provider" : "one-button").then(
+    (opened) => { if (attempt === mine) update({ popupBlocked: !opened }); },
     (cause: unknown) => { if (attempt === mine) update({ problem: signInProblem(cause) }); },
   );
 }
@@ -193,7 +186,6 @@ export function sendAppSignInAddress(address: string): void {
   void finish({ address: address.trim() });
 }
 
-/** Leaves the sign-in, or puts away how it ended. */
 export function cancelAppSignIn(): void {
   stopWaiting?.();
   stopWaiting = null;
@@ -204,15 +196,14 @@ export function cancelAppSignIn(): void {
   keep();
 }
 
-/** A reload lost the window that would have brought the code back, so the kept sign-in goes on by asking for the address. */
-function resumeKept(): void {
+function resumeAfterReload(): void {
   try {
     const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as { attempt: Attempt; app: string; label?: string; replaces?: string } | null;
     if (!kept || Date.now() - kept.attempt.since >= SIGN_IN_MS) return;
     attempt = kept.attempt;
-    flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}) }, step: "waiting", askAddress: true, blocked: false };
+    flow = { request: { app: kept.app, ...(kept.label ? { label: kept.label } : {}), ...(kept.replaces ? { replaces: kept.replaces } : {}) }, step: "waiting", askAddress: true, popupBlocked: false };
     wait(kept.attempt);
-  } catch { /* nothing usable was kept */ }
+  } catch {}
 }
 
 let resumed = false;
@@ -220,18 +211,16 @@ const subscribe = (watch: () => void) => {
   watchers.add(watch);
   if (!resumed) {
     resumed = true;
-    if (!flow) { resumeKept(); if (flow) watch(); }
+    if (!flow) { resumeAfterReload(); if (flow) watch(); }
   }
   return () => { watchers.delete(watch); };
 };
 const snapshot = () => flow;
 
-/** The one sign-in under way, or how the last one ended. It goes on while the window that started it is closed. */
 export function useAppSignIn(): AppSignInFlow | null {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** Forgets a finished sign-in once a screen has shown its result. */
 export function clearSettledSignIn(): void {
   if (flow?.step === "connected" || flow?.step === "failed") show(null);
 }

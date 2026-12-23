@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 
-export interface Primary { label: string; busy?: boolean; busyLabel?: string; disabled?: boolean; quiet?: boolean; onClick?: () => void; onCancel?: () => void; /** a sign-in is out: Open page again, with Cancel beside it */ waiting?: boolean }
+export interface Primary { label: string; busy?: boolean; busyLabel?: string; disabled?: boolean; quiet?: boolean; onClick?: () => void; onCancel?: () => void; cancellable?: boolean }
 
 export function PrimaryButton({ primary }: { primary: Primary }) {
   const labels = [primary.label, primary.busyLabel ?? t("connectApps.connecting")];

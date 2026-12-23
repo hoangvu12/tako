@@ -56,7 +56,6 @@ const SLACK = account("acc_1", "slack", { label: "Acme", identity: "ada@acme.tes
 const STRIPE_SERVER = { id: "stripe", source: "remote-mcp", label: "Stripe", description: "Payments", categories: ["finance"], domain: "stripe.com", logo: null, url: "https://mcp.stripe.com", auth: "oauth" };
 const RETURN_PAGE = "https://secrets.activepieces.com";
 
-/** Home as the routes describe it: one sign-in at a time, the accounts, and each app's default. */
 const home = {
   answer: { status: "waiting" } as AppSignIn,
   offline: false,
@@ -107,7 +106,6 @@ async function serve(path: string, init?: RequestInit): Promise<unknown> {
   return {};
 }
 
-/** The provider's window: what it was sent to, and closing it. */
 const popup = { closed: false, at: [] as string[], close() { popup.closed = true; }, location: { replace: (url: string) => { popup.at.push(url); } } };
 
 let root: Root;

@@ -26,7 +26,6 @@ export interface BotApps {
   connectedSlugs: string[];
 }
 
-/** Every listed app's name and art; empty when the list could not be read. */
 export async function loadAppCards(): Promise<Map<string, AppCard>> {
   const listings = await appListingsById().catch(() => null);
   return new Map([...(listings?.values() ?? [])].map((listing) => [listing.id, {
@@ -38,7 +37,6 @@ function slugLabel(slug: string): string {
   return slug.charAt(0).toUpperCase() + slug.slice(1).replace(/[_-]+/g, " ");
 }
 
-/** Email is connected natively, not through an app's sign-in, so it brings its own card. */
 export function emailAppCard(): Pick<AppCard, "logo" | "domain" | "label"> & { blurb: string } {
   return { logo: null, domain: null, label: t("email.title"), blurb: t("email.description") };
 }
@@ -72,7 +70,6 @@ export function botAppsFrom(
   return { phase: "ready", apps, connectedSlugs };
 }
 
-/** Accounts are kept on Home, so every device's bots share them; the mailbox is each device's own. */
 export function useBotApps(bot: Bot): BotApps {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
   const connected = useConnectedApps();

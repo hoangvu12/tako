@@ -7,10 +7,8 @@ export function siteIconUrl(domain: string | null | undefined): string | null {
   return DOMAIN.test(name) ? `/api/site-icon?domain=${encodeURIComponent(name)}` : null;
 }
 
-/** The logo Tako keeps for an app in its list, drawn once as a small PNG. */
 export const appLogoAddress = (app: string): string => `/api/site-icon?app=${encodeURIComponent(app.toLowerCase())}`;
 
-/** The site name in an app's website address. */
 export function listingDomain(website: string | undefined): string | null {
   if (!website) return null;
   try { return new URL(/^https?:\/\//i.test(website) ? website : `https://${website}`).hostname.replace(/^www\./, ""); } catch { return null; }

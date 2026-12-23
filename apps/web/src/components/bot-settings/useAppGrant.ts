@@ -9,8 +9,6 @@ import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 
 type Patch = ReturnType<typeof useBotSettingsDerived>["patch"];
 
-/** One app's exact actions for one bot. `lost` are saved names the app no longer has: they allow nothing until the person
- * picks again. */
 export function useAppGrant({ bot, patch, app, apps }: { bot: Bot; patch: Patch; app: string; apps: string[] }) {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
   const [actions, setActions] = useState<AppActionListing[] | null>(null);
@@ -28,8 +26,8 @@ export function useAppGrant({ bot, patch, app, apps }: { bot: Bot; patch: Patch;
   const record = bot.connectorTools;
   const access = connectorServiceAccess(record, app);
   const grant = record?.[app];
-  const lost = actions ? unknownGrantActions(record, app, actions) : [];
-  const selected = grant && grant.tools !== "*" ? grant.tools.filter((name) => !lost.includes(name)) : [];
+  const removedActions = actions ? unknownGrantActions(record, app, actions) : [];
+  const selected = grant && grant.tools !== "*" ? grant.tools.filter((name) => !removedActions.includes(name)) : [];
   const all = access.level === "all";
   const apply = (next: { tools: "*" | string[] } | null) => {
     const value = withServiceGrant(record, app, next, apps);
@@ -42,8 +40,8 @@ export function useAppGrant({ bot, patch, app, apps }: { bot: Bot; patch: Patch;
   const needle = search.trim().toLowerCase();
   const matches = (actions ?? []).filter((action) => !needle || `${action.label} ${action.about}`.toLowerCase().includes(needle));
   return {
-    actions, failed, access, all, selected, lost, search, setSearch, matches,
-    needsPicking: lost.length > 0 && selected.length === 0,
+    actions, failed, access, all, selected, removedActions, search, setSearch, matches,
+    needsPicking: removedActions.length > 0 && selected.length === 0,
     retry: () => setTries((count) => count + 1),
     toggleAll: () => { if (all) choose(lastChosen); else apply({ tools: "*" }); },
     toggle: (name: string) => choose(selected.includes(name) ? selected.filter((one) => one !== name) : [...selected, name]),

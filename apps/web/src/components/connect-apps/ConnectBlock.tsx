@@ -32,7 +32,7 @@ export function ConnectBlock({ note, primary, connected, line, lineMarker = "dat
       {(primary || showMark || line) && (
         <div className="ca-connect-row">
           {primary ? <PrimaryButton primary={primary} /> : showMark && <ConnectedMark />}
-          {primary?.onCancel && (primary.busy || primary.waiting) && <CancelLink onCancel={primary.onCancel} />}
+          {primary?.onCancel && (primary.busy || primary.cancellable) && <CancelLink onCancel={primary.onCancel} />}
           {line && <ConnectStatus line={line} marker={lineMarker} />}
         </div>
       )}

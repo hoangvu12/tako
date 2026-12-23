@@ -125,8 +125,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   // the token app whose page leads with its token over its ready sign-in
   const [tokenFirst, setTokenFirst] = useState<string | null>(null);
-  // the app whose own card was picked from under the other ways
-  const [ownPicked, setOwnPicked] = useState<string | null>(null);
+  const [ownCardPickedFor, setOwnCardPickedFor] = useState<string | null>(null);
   const [natives, setNatives] = useState<Record<NativeId, boolean | null>>(() => memory.natives);
   const [hosted, setHosted] = useState<HostedConnections | null>(() => memory.hosted);
   const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => memory.onePassword);
@@ -275,19 +274,18 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const vendorOf = (entry: AppEntry) => entry.kind === "remote" ? remoteApps.get(entry.id) : entry.remote ? remoteApps.get(entry.remote) : undefined;
   const hasOwnCard = (entry: AppEntry) => OWN_KINDS.has(entry.kind);
   const ownConnected = (entry: AppEntry) => hasOwnCard(entry) && ownConnection(entry) === "connected";
-  /** An app's ways in, the one its row and page lead with first: one already in use, then the fewest steps. */
   const waysOf = (entry: AppEntry): WayKey[] => {
     const listing = listingOf(entry);
     const accounts = listing ? connections.accountsOf(listing.id) : [];
     const own = hasOwnCard(entry);
-    const ownFirst = own && entry.oneClick === true && (entry.kind !== "token" || tokens.status?.native[entry.id] !== false);
+    const ownFirst = own && entry.ownCardInOneClick === true && (entry.kind !== "token" || tokens.status?.native[entry.id] !== false);
+    const ownCardTakesKey = own && !accounts.some((account) => account.way === "key");
     const ordered: WayKey[] = [];
     if (ownFirst) ordered.push("own");
     if (vendorOf(entry)) ordered.push("remote");
     if (listing && signInWay(listing)) ordered.push("sign-in");
     if (own && !ownFirst) ordered.push("own");
-    // our own card already takes this app's key or token
-    if (listing && keyWay(listing) && (!own || accounts.some((account) => account.way === "key"))) ordered.push("key");
+    if (listing && keyWay(listing) && !ownCardTakesKey) ordered.push("key");
     if (listing?.ways.some((way) => way.kind === "none")) ordered.push("none");
     const inUse = (key: WayKey) => key === "own" ? ownConnected(entry) : key === "remote" ? (remote.accounts(vendorOf(entry)!.id).some((account) => account.signedIn || account.stale))
       : accounts.some((account) => account.way === key);
@@ -297,12 +295,9 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
     const listing = listingOf(entry);
     const lead = waysOf(entry)[0];
     if (lead === "remote") return void remote.connect(vendorOf(entry)!);
-    // the page goes with it: it says where the sign-in stands and takes the address when nothing comes back
     if (lead === "sign-in" && listing && connectsInOneClick(listing)) connections.signIn({ app: listing.id });
     go({ kind: "detail", id: entry.id });
   };
-  /** An app whose sign-in was refused and has no other way in that works: one click signs in again in its place, so every
-   * bot keeps its access. */
   const reconnectOf = (entry: AppEntry): Extract<RowAction, { kind: "button" }> | null => {
     if (connection(entry.id) === "connected" && !(entry.kind === "token" && !listConnected(entry))) return null;
     const label = t("connectors.action.reconnect");
@@ -493,7 +488,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
   const detailWays = detailEntry ? waysOf(detailEntry) : [];
   // the own card under the other ways shows once picked there, or while it holds an account
   const ownLeads = detailWays[0] === "own" || detailWays.length === 0;
-  const ownShown = ownLeads || (detailEntry !== undefined && (ownPicked === detailEntry.id || ownConnected(detailEntry)));
+  const ownShown = ownLeads || (detailEntry !== undefined && (ownCardPickedFor === detailEntry.id || ownConnected(detailEntry)));
   const tokenShown = detailEntry?.kind === "token" && ownShown ? detailEntry.id as TokenAppId : null;
   const gmailShown = detailEntry?.id === GMAIL && ownShown;
   const sub = page.kind === "detail" || page.kind === "yours";
@@ -531,7 +526,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
           const own: LocaleKey = detailEntry.kind === "logins" ? "connectApps.way.vault" : spec ? (byToken ? "connectApps.way.token" : "connectApps.way.device")
             : detailEntry.id === GMAIL ? "connectApps.way.appPassword" : "connectApps.way.builtIn";
           return { key, label: bothOwn && !byToken ? signInLabel : t(own), connected: ownConnected(detailEntry),
-            ...(ownShown ? {} : { action: { kind: "button", label: t("connectors.action.connect"), onClick: () => setOwnPicked(detailEntry.id) } }) };
+            ...(ownShown ? {} : { action: { kind: "button", label: t("connectors.action.connect"), onClick: () => setOwnCardPickedFor(detailEntry.id) } }) };
         }
         if (key === "remote" && vendor) {
           const stale = remote.toReconnect(vendor.id);
@@ -547,7 +542,7 @@ export function ConnectAppsWindow({ page: requested, nonce, onClose, onTemplates
       if (bothOwn) {
         ways.push({ key: "token", label: byToken ? signInLabel : t("connectApps.way.token"), connected: false,
           action: { kind: "button", label: t("connectors.action.connect"), disabled: tokens.device?.app === spec.id,
-            onClick: () => { setOwnPicked(spec.id); setTokenFirst(byToken ? null : spec.id); } } });
+            onClick: () => { setOwnCardPickedFor(spec.id); setTokenFirst(byToken ? null : spec.id); } } });
       }
       const appBots = listing ? botsUsingService(state.bots, state.instances, listing.id) : [];
       const model: AppPageModel = {

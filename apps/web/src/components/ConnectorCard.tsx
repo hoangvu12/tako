@@ -104,7 +104,6 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
 
   const notSent = (showInCard: () => void) => answerFailed({ botId, threadId, messageId: message.id }, showInCard);
 
-  // an app's own sign-in: the server hears of the account and moves this card on, whichever window finished it
   const connectApp = async () => {
     if (flow?.step === "waiting") { if (flow.askAddress) openApp(); else reopenAppSignIn(); return; }
     setLocalError(null);
@@ -173,7 +172,7 @@ export function ConnectorCard({ botId, threadId, message, hideNote = false }: { 
 
   const connected = connector.status === "connected";
   const authorizing = connector.status === "authorizing" || flow?.step === "waiting" || flow?.step === "finishing";
-  const error = localError ?? (flow?.blocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
+  const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
   const stopped = connector.stopped === true;
 
   const logo = appLogo(connector.slug, connector.label);

@@ -1,8 +1,6 @@
 import type { LocaleKey } from "@/locales";
 import type { IconName } from "../Icon";
 
-/** Grok's marketplace categories, in its order, then AI. The first five are chips; the
- * rest wait under More. */
 export const CATEGORIES = [
   "credentials", "productivity", "communication", "design", "code",
   "data", "sales", "marketing", "finance", "research", "support", "ai", "other",
@@ -57,9 +55,6 @@ export function grokCategories(names: readonly string[] | undefined): Category[]
   return found.length ? found : ["other"];
 }
 
-/** app: one from the app list. remote: the vendor's own hosted MCP server, signed in with dynamic client
- * registration. native, hosted, logins: dusk bot's own cards. token: connected with the person's own token or a device
- * code. custom: an MCP server the person added by its URL. */
 export type AppKind = "app" | "remote" | "native" | "hosted" | "logins" | "token" | "custom";
 
 /** Apps from a provider's catalog, as opposed to dusk bot's own cards. */
@@ -89,15 +84,11 @@ export interface AppEntry {
   website?: string;
   /** Words besides the label that find it. */
   keywords?: string;
-  /** The same app in the app list, when this row is our own card: its second way in. */
   app?: string;
   /** The same app's own MCP server, from the directory: another way in. */
   remote?: string;
-  /** Other listings of the same app, which count toward its connected state. */
   aliases?: string[];
-  /** Our own card connects in one click: a sign-in page, then it is on. Without it, an app the list also has leads with
-   * the list's sign-in, and our card waits under the other ways. */
-  oneClick?: boolean;
+  ownCardInOneClick?: boolean;
 }
 
 export type Connection = "connected" | "disconnected" | "unknown";

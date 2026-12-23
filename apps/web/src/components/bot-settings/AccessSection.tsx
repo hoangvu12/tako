@@ -196,7 +196,6 @@ export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpS
   );
 }
 
-/** Exact actions per app, each app opening in place. */
 export function ConnectorToolsGrants({ bot, patch, slugs }: { bot: Bot; patch: ReturnType<typeof useBotSettingsDerived>["patch"]; slugs: string[] }) {
   const [openApp, setOpenApp] = useState<string | null>(null);
   const lost = useLostGrants(bot, slugs);

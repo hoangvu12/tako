@@ -14,12 +14,10 @@ import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 
 type Patch = ReturnType<typeof useBotSettingsDerived>["patch"];
 
-/** The prefix of a page that holds one app's actions, under the exact actions page. */
 export const GRANT_PAGE = "grant:";
 
 const SEARCH_FROM = 12;
 
-/** The apps whose saved actions all have names the app no longer knows. */
 export function useLostGrants(bot: Bot, apps: readonly string[]): ReadonlySet<string> {
   const deviceId = bot.device?.id ?? THIS_DEVICE;
   const record = bot.connectorTools;
@@ -46,7 +44,6 @@ export function grantLabel(record: Bot["connectorTools"], app: string, lost: Rea
   return t("botAccess.grants.toolCount", { count: access.count });
 }
 
-/** Exact actions as rows: each connected app with what it may do, a row opening its actions on a page of their own. */
 export function ConnectorGrantRows({ bot, patch, slugs }: { bot: Bot; patch: Patch; slugs: string[] }) {
   const { open } = useSubPage();
   const record = bot.connectorTools;
@@ -68,7 +65,6 @@ export function ConnectorGrantRows({ bot, patch, slugs }: { bot: Bot; patch: Pat
   );
 }
 
-/** One app's actions: all of them with one switch, or each checked on its own, reads, changes and deletes apart. */
 export function ConnectorGrantPage({ bot, patch, slug, slugs }: { bot: Bot; patch: Patch; slug: string; slugs: string[] }) {
   const grant = useAppGrant({ bot, patch, app: slug, apps: slugs });
   if (!grant.access.editable) return <Card><NoteRow>{t("botAccess.grants.uneditable")}</NoteRow></Card>;

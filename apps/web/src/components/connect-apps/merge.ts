@@ -29,9 +29,6 @@ export function matchKeys(entry: AppEntry): string[] {
 const OWN: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 const variant = (entry: AppEntry) => VARIANT.test(entry.id);
 
-/** One row per app across our own cards, the app list and the vendors' own servers. `entries` come in the order
- * they list; a merged row sits where its first member did. Our own card keeps its id, name, logo and description, then a
- * vendor's server (our table), then the app list. The other ways in are kept on the row: `app`, `remote`, `aliases`. */
 export function mergeEntries(entries: readonly AppEntry[]): AppEntry[] {
   const parent = entries.map((_, index) => index);
   const find = (index: number): number => {
@@ -80,7 +77,6 @@ export function mergeEntries(entries: readonly AppEntry[]): AppEntry[] {
   });
 }
 
-/** Every id a merged row answers to, its own first: the app list's ids and the vendor's id open its page too. */
 export function idsOf(entry: AppEntry): string[] {
   return [entry.id, ...(entry.app ? [entry.app] : []), ...(entry.remote ? [entry.remote] : []), ...(entry.aliases ?? [])];
 }

@@ -7,7 +7,6 @@ import { EMAIL_SLUG } from "../../../../packages/shared/email";
 let listings: AppListing[] | null = null;
 let request: Promise<AppListing[]> | null = null;
 
-/** The apps this build can connect. The list ships with the server, so one answer holds for the session. */
 export function loadAppListings(): Promise<AppListing[]> {
   if (listings) return Promise.resolve(listings);
   request ??= api<AppListing[]>("/api/connectors/apps")
@@ -24,7 +23,6 @@ export async function appListingsById(): Promise<ReadonlyMap<string, AppListing>
 
 const actionRequests = new Map<string, Promise<AppActionListing[]>>();
 
-/** What an app can do. The person's own mailbox is not in the app list; its tools come from the device that holds it. */
 export function loadAppActions(app: string, deviceId = THIS_DEVICE): Promise<AppActionListing[]> {
   const key = app === EMAIL_SLUG ? `${app} ${deviceId}` : app;
   const asked = actionRequests.get(key);
@@ -42,7 +40,6 @@ async function mailboxActions(deviceId: string): Promise<AppActionListing[]> {
   return (answer.services?.[EMAIL_SLUG] ?? []).map(({ name, description }) => ({ name, label: capitalsLabel(name) ?? name, about: description ?? "", effect: mailboxEffect(name) }));
 }
 
-/** "EMAIL_SEND_MESSAGE", as the own mailbox and the steps kept in older chats name an action, reads "Send message". */
 export function capitalsLabel(name: string): string | undefined {
   const words = /^[A-Z][A-Z0-9]*_([A-Z0-9_]+)$/.exec(name)?.[1]?.replace(/_+/g, " ").trim().toLowerCase();
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : undefined;

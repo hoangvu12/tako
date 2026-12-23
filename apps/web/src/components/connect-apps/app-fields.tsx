@@ -7,7 +7,6 @@ import { Switch } from "../SettingsPrimitives";
 
 export type FieldValues = Record<string, string | boolean>;
 
-/** What the server gets: numbers as numbers, an optional field left empty not at all, secrets exactly as typed. */
 export function fieldValues(fields: readonly AppField[], typed: FieldValues): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const field of fields) {
@@ -20,7 +19,6 @@ export function fieldValues(fields: readonly AppField[], typed: FieldValues): Re
   return values;
 }
 
-/** The fields that can't be sent as they are, each with what to do about it. */
 export function fieldProblems(fields: readonly AppField[], typed: FieldValues): Record<string, string> {
   const problems: Record<string, string> = {};
   for (const field of fields) {
@@ -32,13 +30,11 @@ export function fieldProblems(fields: readonly AppField[], typed: FieldValues): 
   return problems;
 }
 
-/** An app's own fields as a form. The first press checks them all and goes to the first one to fix. */
 export function AppFieldsForm({ fields, submitLabel, busyLabel, busy, problem, onSubmit, onCancel }: {
   fields: readonly AppField[];
   submitLabel: string;
   busyLabel: string;
   busy: boolean;
-  /** Why the app or the server turned the last try down. */
   problem?: string | null;
   onSubmit: (values: Record<string, unknown>) => void;
   onCancel?: () => void;

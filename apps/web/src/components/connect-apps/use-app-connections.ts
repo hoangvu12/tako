@@ -5,7 +5,6 @@ import { cancelAppSignIn, startAppSignIn, useAppSignIn, type AppSignInFlow, type
 import { preloadConnectedApps, useConnectedApps, type ConnectedAppsState } from "@/lib/connected-apps";
 import type { AppListing, ConnectedAccount } from "../../../../../packages/shared/connected-apps";
 
-/** What an app's row and page show. */
 export type AppPhase =
   | { kind: "checking" }
   | { kind: "unchecked" }
@@ -21,13 +20,11 @@ export interface AppConnections {
   listings: AppListing[] | null;
   listFailed: boolean;
   state: ConnectedAppsState;
-  /** Both the list and the accounts have answered or failed: the rows keep their places from here on. */
   ready: boolean;
   flow: AppSignInFlow | null;
   accountsOf: (app: string) => ConnectedAccount[];
   isConnected: (app: string) => boolean;
   phaseOf: (listing: AppListing) => AppPhase;
-  /** Call it from the click itself: a browser opens the sign-in window only then. */
   signIn: (request: AppSignInRequest) => void;
   cancel: () => void;
   reload: () => void;
@@ -36,7 +33,6 @@ export interface AppConnections {
 export const signInWay = (listing: AppListing) => listing.ways.find((way) => way.kind === "sign-in");
 export const keyWay = (listing: AppListing) => listing.ways.find((way) => way.kind === "key");
 export const needsNothing = (listing: AppListing) => listing.ways.some((way) => way.kind === "none");
-/** One click is enough: a sign-in that asks nothing first. */
 export const connectsInOneClick = (listing: AppListing) => signInWay(listing)?.fields.length === 0;
 
 export function appPhase(listing: AppListing, accounts: readonly ConnectedAccount[], state: ConnectedAppsState, flow: AppSignInFlow | null): AppPhase {

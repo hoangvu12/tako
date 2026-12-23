@@ -11,7 +11,6 @@ import { defaultAccount, useAccountChoices, workingAccounts } from "./account-ch
 
 export interface AppBot { id: string; name: string; offline?: boolean }
 
-/** An app's accounts: who each one is, which one bots use, signing in again and disconnecting. */
 export function AppAccounts({ listing, accounts, bots, busy, onReconnect, onAdd }: {
   listing: AppListing;
   accounts: ConnectedAccount[];

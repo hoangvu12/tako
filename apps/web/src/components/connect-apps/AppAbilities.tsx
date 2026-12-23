@@ -13,7 +13,6 @@ export const EFFECT_LABEL: Record<AppEffect, LocaleKey> = {
 
 const SHOWN = 12;
 
-/** What an app can do, in its own words, with reads, changes and deletes apart. A long list opens on its first rows. */
 export function AppAbilities({ listing }: { listing: AppListing }) {
   const [actions, setActions] = useState<AppActionListing[] | null>(null);
   const [failed, setFailed] = useState(false);

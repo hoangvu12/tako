@@ -11,7 +11,6 @@ export function appLabel(app: string): string {
   return appListingsNow()?.find((listing) => listing.id === app)?.label ?? sentence(app.replace(/[_-]+/g, " "));
 }
 
-/** "gmail_send_email" in Gmail reads "Send email". */
 export function actionWords(action: string, app = ""): string {
   const flat = (text: string) => text.replace(/[^a-z0-9]/gi, "").toLowerCase();
   const words = action.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_\-.\s]+/g, " ").trim().toLowerCase().split(" ");
@@ -22,7 +21,6 @@ export function actionWords(action: string, app = ""): string {
   return sentence(words.join(" "));
 }
 
-/** A call to one of the app tools, by whichever name an engine gives it; null for any other tool. */
 export function appToolCall(name: string, input?: string): AppToolCall | null {
   const tool = /^(?:mcp__apps__|apps[_./:])([a-z_]+)$/.exec(name)?.[1] ?? name;
   if (!ACTION_TOOLS.has(tool) && tool !== "find_app_actions" && tool !== "connect_apps") return null;
@@ -34,7 +32,6 @@ export function appToolCall(name: string, input?: string): AppToolCall | null {
   }
 }
 
-/** What a call to an app tool does, in a few plain words. */
 export function appToolWords(name: string, input?: string): string | undefined {
   const call = appToolCall(name, input);
   if (!call) return capitalsLabel(name.replace(/^mcp__[^_]+__/, ""));

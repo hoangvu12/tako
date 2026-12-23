@@ -16,7 +16,6 @@ export function isConnectorToolsRecordShape(value: unknown): value is Record<str
   return Object.values(value).every((grant) => isConnectorToolGrantShape(grant));
 }
 
-/** Saved action names this app no longer has. A list of only these gives the bot nothing until someone picks again. */
 export function unknownGrantActions(grants: unknown, slug: string, actions: readonly AppActionListing[]): string[] {
   if (!isConnectorToolsRecordShape(grants)) return [];
   const tools = grants[slug]?.tools;

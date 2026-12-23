@@ -16,8 +16,6 @@ import type { Primary } from "./PrimaryButton";
 import { signInWay, type AppConnections } from "./use-app-connections";
 import type { RemoteAccount } from "./use-remote-apps";
 
-/** `own`: the card this app has in Tako itself. `token`: that card's second way. `remote`: the vendor's own server. The rest
- * are the app list's ways. */
 export type WayKey = "own" | "token" | "remote" | "sign-in" | "key" | "none";
 
 export interface Way {
@@ -30,12 +28,10 @@ export interface Way {
 export interface AppPageModel {
   entry: AppEntry;
   listing?: AppListing;
-  /** Every way in, the page's main one first. */
   ways: Way[];
   connection: Connection;
   connections: AppConnections;
   usedBy: string[];
-  /** The bots that may use this app, for picking which of its accounts each one uses. */
   bots: AppBot[];
   /** A vendor's own MCP server: connect signs in there, managing it is the MCP servers page. */
   remote?: {
@@ -62,10 +58,8 @@ function remotePrimary(remote: NonNullable<AppPageModel["remote"]>, connection: 
   return { label: t(remote.stalled ? "connectors.action.retry" : "connectors.action.connect"), busy: remote.busy, disabled: connection === "unknown", onClick: remote.onConnect, onCancel: remote.onCancel };
 }
 
-/** Everything the app list connects for one app: the accounts, and the way in the person is on. */
 function ListApp({ listing, lead, picked, onPicked, model }: {
   listing: AppListing;
-  /** The page's main way, when it is one of the list's. */
   lead: ListWay | null;
   picked: { way: ListWay; target: ConnectTarget } | null;
   onPicked: (next: { way: ListWay; target: ConnectTarget } | null) => void;
@@ -109,8 +103,6 @@ function ListApp({ listing, lead, picked, onPicked, model }: {
   );
 }
 
-/** One app's page, top down: its tile, name and what it does, then the one way to connect, its accounts, what it can do, the
- * other ways folded behind one toggle, and a quiet line of facts. */
 export function AppPage({ model }: { model: AppPageModel }) {
   const { entry, listing, connections, remote } = model;
   const [picked, setPicked] = useState<{ way: ListWay; target: ConnectTarget } | null>(null);

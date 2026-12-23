@@ -34,7 +34,6 @@ export function useAccountChoices() {
 export const workingAccounts = (accounts: readonly ConnectedAccount[]): ConnectedAccount[] =>
   accounts.filter((account) => !account.needsReconnect);
 
-/** The account an app uses when a bot has no pick: the one set as default, else the first one connected. */
 export function defaultAccount(accounts: readonly ConnectedAccount[], stored: string | undefined): ConnectedAccount | undefined {
   const working = workingAccounts(accounts);
   return working.find((account) => account.id === stored) ?? [...working].sort((a, b) => a.connectedAt - b.connectedAt)[0];

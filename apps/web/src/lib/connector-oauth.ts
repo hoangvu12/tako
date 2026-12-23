@@ -5,7 +5,6 @@ export interface PendingAuthorization {
   createdAt: number;
 }
 
-/** A sign-in link's life; reopening the page must not renew the clock. */
 export const AUTHORIZATION_LINK_MS = 10 * 60 * 1_000;
 
 export function reusableConnectionUrl(page: PendingAuthorization | null | undefined, now = Date.now()): string | null {
