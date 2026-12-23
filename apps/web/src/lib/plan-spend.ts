@@ -1,4 +1,4 @@
-import type { PlanSpend } from "../../../../packages/shared/limit-reset";
+import type { EngineLimit, PlanSpend } from "../../../../packages/shared/limit-reset";
 import { activeLocale, t } from "./i18n";
 
 function money(minor: number, { currency, exponent }: PlanSpend): string {
@@ -10,7 +10,6 @@ function money(minor: number, { currency, exponent }: PlanSpend): string {
   }
 }
 
-/** "$46.31 of $500.00 extra", or "… spent" for a plan that is itself a budget. */
-export function formatPlanSpend(spend: PlanSpend & { extra: boolean }): string {
-  return t(spend.extra ? "planUsage.extraAmounts" : "planUsage.spendAmounts", { used: money(spend.usedMinor, spend), limit: money(spend.limitMinor, spend) });
+export function formatPlanSpend(spend: NonNullable<EngineLimit["spend"]>): string {
+  return t(spend.kind === "onTop" ? "planUsage.extraAmounts" : "planUsage.spendAmounts", { used: money(spend.usedMinor, spend), limit: money(spend.limitMinor, spend) });
 }

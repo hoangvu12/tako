@@ -35,7 +35,6 @@ export interface LimitWindowUsage {
   resetsAt: number | null;
 }
 
-/** One model's own share of a plan. */
 export interface ModelLimitUsage extends LimitWindowUsage {
   name: string;
 }
@@ -67,8 +66,8 @@ export interface EngineLimit {
   windows?: LimitWindowUsage[];
   /** For showing only: a full model says nothing about `blocked`. */
   models?: ModelLimitUsage[];
-  /** For showing only. `extra`: money on top of the windows, and not the budget a window is counted from. */
-  spend?: PlanSpend & { extra: boolean };
+  /** For showing only. */
+  spend?: PlanSpend & { kind: "onTop" | "budget" };
 }
 
 export interface EngineLimitsReport {

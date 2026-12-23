@@ -77,7 +77,7 @@ describe("engineLimitFromUsage", () => {
       engine: "claude", name: "Claude", driver: "claude", window: "5-hour", usedPercent: 38, resetsAt: NOW + 2 * HOUR, blocked: false,
       windows: [{ window: "5-hour", usedPercent: 38, resetsAt: NOW + 2 * HOUR }, { window: "weekly", usedPercent: 18, resetsAt: NOW + 50 * HOUR }],
       models: [{ name: "Opus", window: "weekly", usedPercent: 100, resetsAt: NOW + 50 * HOUR }],
-      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, extra: true },
+      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, kind: "onTop" },
     });
   });
 
@@ -111,7 +111,7 @@ describe("engineLimitFromUsage", () => {
       spend: { enabled: true, used: { amount_minor: 10_000, currency: "USD", exponent: 2 }, limit: { amount_minor: 50_000, currency: "USD", exponent: 2 } },
     }));
     expect(engineLimitFromUsage(enterpriseRow)).toMatchObject({
-      engine: "claude", window: "monthly", usedPercent: 20, spend: { usedMinor: 10_000, limitMinor: 50_000, extra: false },
+      engine: "claude", window: "monthly", usedPercent: 20, spend: { usedMinor: 10_000, limitMinor: 50_000, kind: "budget" },
     });
 
     const goRow: PlanProviderRow = {

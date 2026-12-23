@@ -52,7 +52,7 @@ export function engineLimitFromUsage(row: PlanProviderRow): EngineLimit | null {
   return limitFromWindows({
     engine: row.id, name: row.name, driver: row.driver as Driver,
     ...(models.length ? { models } : {}),
-    ...(money?.spend ? { spend: { ...money.spend, extra: money !== budget } } : {}),
+    ...(money?.spend ? { spend: { ...money.spend, kind: money === budget ? "budget" : "onTop" } } : {}),
   }, windows);
 }
 

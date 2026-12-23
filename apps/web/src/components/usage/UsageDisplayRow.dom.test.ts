@@ -98,7 +98,7 @@ describe("show usage as", () => {
     document.body.innerHTML = "";
     const page = mount({ ...engine(38, 12),
       models: [{ name: "Opus", window: "weekly", usedPercent: 30, resetsAt: NOW + 72 * HOUR }, { name: "Fable", window: "other", usedPercent: 100, resetsAt: null }],
-      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, extra: true } });
+      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2, kind: "onTop" } });
     const card = () => page.querySelector("[data-usage-provider='claude']")!.textContent;
     expect(card()).toContain("Opus weekly 30%");
     expect(card()).toContain("Fable At its limit");
