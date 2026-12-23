@@ -1,10 +1,8 @@
-// Two made-up bots that work for each other, in every state the chat, their DM, the list and the strip can show.
 import type { Bot, Message, Task } from "../../../apps/web/src/state/store";
 import type { BotJobState, StoppedBy, WireBotJob, WireCommand, WireEvent, WireJobPart, WireOpenBotJob, WireOpenedThread } from "../../../packages/shared/bot-work";
 
 const MINUTE = 60_000;
-/** In minutes. */
-const DAY = 24 * 60;
+const DAY_IN_MINUTES = 24 * 60;
 const OTTO = { botId: "otto", name: "Otto" };
 const JUNO = { botId: "juno", name: "Juno" };
 const BY_PERSON: StoppedBy = { kind: "person" };
@@ -42,8 +40,6 @@ const eventsAt = (now: number): WireEvent[] => [
   { kind: "wait", for: "browser", state: "done", ms: 40_000 },
   { kind: "wait", for: "browser", state: "stopped", ms: 10 * MINUTE },
   { kind: "wait", for: "cloud", state: "waiting" },
-  { kind: "wait", for: "cloud", state: "done", ms: 2 * MINUTE },
-  { kind: "wait", for: "cloud", state: "stopped", ms: 5 * MINUTE },
   { kind: "ai", state: "switched", name: "Codex", until: now + 90 * MINUTE, why: "Claude reached its limit for these 5 hours." },
   { kind: "ai", state: "switched", name: "Claude Opus 5.6", pickModel: true, why: "The model this bot used isn't offered anymore." },
   { kind: "ai", state: "answered-instead", name: "Codex" },
@@ -119,7 +115,7 @@ export function botWork(now = Date.now()): { bots: Bot[]; transcripts: Record<st
     half("juno-dm-outside", OTTO, 90, { updatedAt: ago(80) }),
     task("juno-links", "Check the links on the start page", 4, { openedBy: { ...JUNO, threadId: "juno-dm", delegationId: "job-3", at: ago(4) }, background: true, ...running }),
     task("juno-drafts", "Clear out the old drafts", 3, { openedBy: { ...JUNO, threadId: "juno-dm", delegationId: "job-6", at: ago(3) }, background: true, busy: true, activity: "waiting-on-you", turnStartedAt: ago(3) }),
-    task("juno-before", "@Otto · work", 3 * DAY, { openedBy: { ...OTTO, kind: "work", threadId: "otto-chat", at: ago(3 * DAY) }, updatedAt: ago(3 * DAY - 9), closedBy: { ...OTTO, at: ago(3 * DAY - 9) } }),
+    task("juno-before", "@Otto · work", 3 * DAY_IN_MINUTES, { openedBy: { ...OTTO, kind: "work", threadId: "otto-chat", at: ago(3 * DAY_IN_MINUTES) }, updatedAt: ago(3 * DAY_IN_MINUTES - 9), closedBy: { ...OTTO, at: ago(3 * DAY_IN_MINUTES - 9) } }),
   ]);
 
   const transcript = (threadId: string, minutesAgo: number, rows: Array<Partial<Message>>): Message[] =>
@@ -163,7 +159,7 @@ export function botWork(now = Date.now()): { bots: Bot[]; transcripts: Record<st
       asked(OTTO, "A form came in through the website. Is the date in it free?"),
       said("bot", "Yes, that Friday is free."),
     ]),
-    "juno-before": transcript("juno-before", 3 * DAY, [
+    "juno-before": transcript("juno-before", 3 * DAY_IN_MINUTES, [
       asked(OTTO, "Which shops around here sell the blue paint?"),
       said("bot", "Two have it: one by the station, one on the market square."),
       said("user", "Only the one by the station, please. The other one is closed on Mondays."),

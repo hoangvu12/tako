@@ -324,10 +324,10 @@ export interface FrameContext {
  * server alias: a member learns the default VPS alias only as configured-or-not, and a bot's own alias the same way.
  * On a Team Cloud an admin gets the bot whole but, like a member, only the conversations they may read. */
 export function memberBot<T extends object>(bot: T, visible: VisibleSet): T {
-  if (visible.everything) return visible.member ? withoutServerAlias(bot) : bot;
+  if (visible.everything) return visible.member ? withoutAdminOnly(bot) : bot;
   const shown = visible.filtersThreads ? withLevel(shownConversations(bot, visible), visible) : bot;
   if (!visible.member) return shown;
-  const { visibility: _visibility, vpsAlias: _vpsAlias, ...rest } = shown as T & { visibility?: unknown; peers?: unknown; vpsAlias?: unknown };
+  const { visibility: _visibility, ...rest } = withoutAdminOnly(shown) as T & { visibility?: unknown; peers?: unknown };
   const peers = Array.isArray(rest.peers) ? (rest.peers as unknown[]).filter((id): id is string => typeof id === "string" && visible.bot(id)) : undefined;
   return { ...rest, ...(peers ? { peers } : {}) } as T;
 }
@@ -387,17 +387,26 @@ function teamConversation(tasks: readonly unknown[]): string | undefined {
   return (shared.find((task) => task.archivedAt === undefined) ?? shared[0])?.threadId;
 }
 
-/** The SSH alias of the server a bot's VPS computer lives on: an admin's, like the default alias in config. */
-export function withoutServerAlias<T extends object>(bot: T): T {
-  if (!("vpsAlias" in bot)) return bot;
-  const { vpsAlias: _vpsAlias, ...rest } = bot as T & { vpsAlias?: unknown };
+function withoutCommands<T>(task: T): T {
+  if (!task || typeof task !== "object" || !("commands" in task)) return task;
+  const { commands: _commands, ...rest } = task;
   return rest as T;
+}
+
+function withoutAdminOnly<T extends object>(bot: T): T {
+  const { vpsAlias: _vpsAlias, ...rest } = bot as T & { vpsAlias?: unknown; tasks?: unknown };
+  const tasks = Array.isArray(rest.tasks) ? rest.tasks as unknown[] : [];
+  const shown = tasks.map(withoutCommands);
+  if (shown.some((task, index) => task !== tasks[index])) return { ...rest, tasks: shown } as T;
+  return "vpsAlias" in bot ? rest as T : bot;
 }
 
 /** A broadcast as every member receives it before any audience narrowing; the same object when nothing changes. */
 export function memberFramePayload(payload: Record<string, unknown>): Record<string, unknown> {
   const bot = payload.kind === "bot" ? payload.bot : undefined;
-  return bot && typeof bot === "object" && "vpsAlias" in bot ? { ...payload, bot: withoutServerAlias(bot) } : payload;
+  if (!bot || typeof bot !== "object") return payload;
+  const shown = withoutAdminOnly(bot);
+  return shown === bot ? payload : { ...payload, bot: shown };
 }
 
 export function memberBody(body: unknown, visible: VisibleSet): unknown {
@@ -412,7 +421,8 @@ export function memberBody(body: unknown, visible: VisibleSet): unknown {
       else if (key === "bots" && Array.isArray(child)) {
         const shown = child.map((bot) => (bot && typeof bot === "object" ? memberBot(bot as object, visible) : bot));
         if (shown.some((bot, index) => bot !== child[index])) next = shown;
-      } else if (depth > 0 && key !== "messages" && child && typeof child === "object" && !Array.isArray(child)) next = narrow(child, depth - 1);
+      } else if (key === "task" && visible.member) next = withoutCommands(child);
+      else if (depth > 0 && key !== "messages" && child && typeof child === "object" && !Array.isArray(child)) next = narrow(child, depth - 1);
       if (next !== child) (out ??= { ...record })[key] = next;
     }
     return out ?? record;

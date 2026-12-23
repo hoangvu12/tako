@@ -258,6 +258,16 @@ describe("live frames for a member", () => {
     const config = { kind: "config", vpsAlias: "not a bot" };
     expect(memberFramePayload(config)).toBe(config);
   });
+
+  it("keeps what a bot runs in the owner's shell from every member, in lists, answers and live frames", () => {
+    const task = { threadId: "t-pub", title: "Site", commands: [{ id: "c1", label: "Deploy", command: "deploy --key hunter2" }] };
+    const bot = { id: "pub", tasks: [task] };
+    for (const member of [new VisibleSet(bots.map(({ visibility: _v, ...open }) => open), BOB), new VisibleSet(bots, ADA)]) {
+      expect(memberBody({ bots: [bot], bot, task }, member)).toEqual({ bots: [{ id: "pub", tasks: [{ threadId: "t-pub", title: "Site" }] }], bot: { id: "pub", tasks: [{ threadId: "t-pub", title: "Site" }] }, task: { threadId: "t-pub", title: "Site" } });
+    }
+    expect(memberFramePayload({ kind: "bot", bot })).toEqual({ kind: "bot", bot: { id: "pub", tasks: [{ threadId: "t-pub", title: "Site" }] } });
+    expect(memberBody({ bots: [bot], task }, new VisibleSet(bots, SEES_EVERYTHING))).toEqual({ bots: [bot], task });
+  });
 });
 
 describe("a Team Cloud's audiences", () => {

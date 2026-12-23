@@ -4,19 +4,19 @@ import { assertBotHere, botMoveRefusal } from "../bot-moves.ts";
 import { MOVE_SESSION_LABEL } from "../device-move/self-api.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { RouteContext } from "../routes/table.ts";
-import type { BotRecord } from "../store.ts";
+import { sectionKey, type BotRecord } from "../store.ts";
 import { bodyOf } from "./answers.ts";
 import { isRead } from "./places.ts";
 import { policyFor, type Named, type Subject } from "./policy.ts";
 
 const NAMED_BODY_BYTES = 8 * 1024 * 1024;
-const CHANGES_BOTS_IT_DOES_NOT_NAME = /^\/api\/(?:sidebar-sections|skills-library\/|connectors\/[^/]+\/accounts\/|workspace-backup\/restore)/;
+const CHANGES_BOTS_IT_DOES_NOT_NAME = /^\/api\/(?:skills-library\/|connectors\/[^/]+\/accounts\/|workspace-backup\/restore)/;
 const MOVES_A_BOT = /^\/api\/device-moves\//;
 
 type Write = Pick<RouteContext, "req" | "url" | "method" | "path" | "auth">;
 const madeByTheMove = (auth: RequestAuth) => auth.kind === "session" && auth.session.label === MOVE_SESSION_LABEL;
 
-export type MovingBot = Pick<BotRecord, "id" | "name" | "movedTo"> & { things: readonly string[] };
+export type MovingBot = Pick<BotRecord, "id" | "name" | "movedTo" | "section"> & { things: readonly string[] };
 
 export function createMovingBots(deps: {
   bots(): readonly BotRecord[];
@@ -75,6 +75,12 @@ export function createMovingBots(deps: {
     return candidates.filter((bot) => [bot.id, ...(byName ? [bot.name] : []), ...bot.things].some((name) => said.has(name))).map((bot) => bot.id);
   }
 
+  function movingInSection({ url, method, path }: Write): string[] {
+    if (path !== "/api/sidebar-sections" || (method !== "PATCH" && method !== "DELETE")) return [];
+    const section = sectionKey(url.searchParams.get("section"));
+    return all().filter((bot) => sectionKey(bot.section) === section).map((bot) => bot.id);
+  }
+
   return {
     holds: (botId: string) => all().some((bot) => bot.id === botId),
     refusalFor: (ids: readonly string[]) => ids.map((id) => botMoveRefusal(moving(id))).find((refusal) => refusal !== null) ?? null,
@@ -89,7 +95,8 @@ export function createMovingBots(deps: {
       const { method, path, auth } = write;
       if (isRead(method) || madeByTheMove(auth) || !path.startsWith("/api/") || MOVES_A_BOT.test(path)) return () => {};
       const named = await namedByPolicy(write) ?? await movingInBody(write.req);
-      return begin(CHANGES_BOTS_IT_DOES_NOT_NAME.test(path) ? [...named, ...all().map((bot) => bot.id)] : named);
+      const unnamed = CHANGES_BOTS_IT_DOES_NOT_NAME.test(path) ? all().map((bot) => bot.id) : movingInSection(write);
+      return begin([...named, ...unnamed]);
     },
     async beginTurnRequest(botId: string, { req, method }: Pick<Write, "req" | "method">): Promise<() => void> {
       return begin(isRead(method) ? [] : [botId, ...await movingInBody(req, true)]);

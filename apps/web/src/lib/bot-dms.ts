@@ -2,10 +2,8 @@ import type { Bot } from "@/state/store";
 import type { BotRef } from "../../../../packages/shared/bot-work";
 import { betweenBots } from "../../../../packages/shared/wire";
 
-/** Everything one bot and another have said to each other. A person reads it as one conversation. */
 export interface BotDm {
   withBot: BotRef;
-  /** Newest first, from both bots. */
   threads: { botId: string; threadId: string; updatedAt: number }[];
   working: boolean;
   at: number;

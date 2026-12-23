@@ -1,6 +1,7 @@
 // Ported from upstream's provider contracts with Promises for Effect and listeners for Stream; shapes and names are kept.
 
 import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import type { WireCommand } from "../../packages/shared/bot-work.ts";
 import type { ToolIdentity, ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { EffortLevel } from "../../packages/shared/wire.ts";
 import type { ModelsProblem } from "../../packages/shared/models-problem.ts";
@@ -242,6 +243,15 @@ export interface TurnStartResult {
 
 export interface ProviderAdapter {
   readonly provider: DriverKind;
+  /** What the engine runs in its own shell. Absent: it doesn't report its commands. */
+  commands?: {
+    /** Ended ones included, with their state and end time. */
+    list(threadId: ThreadId): readonly WireCommand[];
+    /** What a command of the list printed, newest last; null for any other. */
+    output(threadId: ThreadId, id: string): Promise<{ text: string; truncated: boolean } | null>;
+    stop(threadId: ThreadId, id: string): Promise<boolean>;
+    onChange(listener: (threadId: ThreadId) => void): () => void;
+  };
   readonly capabilities: {
     sessionModelSwitch: "in-session" | "unsupported";
     /** The driver mounts integrations.agents. Every *Mcp flag guards one rule: never tell a bot about tools its driver cannot mount. */
