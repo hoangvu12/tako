@@ -63,10 +63,12 @@ describe("the skills a bot can find", () => {
     const found = await skills.readSkillTool(bot, "main", { query: "commit and push a branch" });
     expect(found.isError).toBeUndefined();
     expect(found.text.split("\n")[1]).toBe("- git-commit (off): Writes commit messages and pushes branches the way this person does.");
+    expect(found.text).toContain("off is only for when the person asked for that skill");
     const read = await skills.readSkillTool(bot, "main", { name: "git-commit" });
     expect(read.text).toContain("Steps for git-commit.");
-    expect(read.text).toContain("This skill is off for you");
+    expect(read.text).toContain("This skill is off for you: follow it for this job only if the person asked for this skill.");
     expect(skills.turnSkills(bot)).toEqual([]);
+    for (const engine of ENGINES) expect(skills.skillsIndex(newBot({}, ["weekly-report"]), "main", engine), engine.driverKind).not.toMatch(/git-commit|\boff\b|query/);
   });
 
   it("keeps a skill the scan flagged from every bot until a person has read it, and then its switch counts", async () => {
@@ -109,10 +111,11 @@ it("a skill only the person starts reaches no bot by itself on any AI, and /name
   expect((await skills.readSkillTool(bot, bot.threadId, { name: "deploy" })).text).toContain("Ship it.");
 });
 
-it("a thread opened with named skills has them, and its parent conversation still does not", () => {
+it("a thread opened with named skills has them, and its parent conversation still does not", async () => {
   skillInApp("run-tests", { skillMd: skillMd("run-tests", "Runs the test suite the way this person does.") });
   const bot = newBot();
   setThreadSkills(bot.id, "coding", ["run-tests"]);
   expect(skills.skillsIndex(bot, "coding", CLAUDE)).toContain("Skills for this thread:\n- run-tests: Runs the test suite the way this person does.\n");
+  expect((await skills.readSkillTool(bot, "coding", { name: "run-tests" })).text).not.toContain("off for you");
   expect(skills.skillsIndex(bot, "main", CLAUDE)).not.toContain("run-tests");
 });

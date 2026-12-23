@@ -3238,7 +3238,7 @@
     },
     {
       "name": "read_skill",
-      "description": "Find and read any skill you can use, on for you or not. query returns the best matches and whether each is on; name returns its SKILL.md, folder and other files (file reads one of them), or an error pointing you to query. You follow it for this job without switching it on.",
+      "description": "Find and read skills. query returns the best matches and whether each is on for you; name returns its SKILL.md, folder and other files (file reads one of them), or an error pointing you to query. One that is off is only for when the person asked for that skill: follow it for this job without switching it on.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

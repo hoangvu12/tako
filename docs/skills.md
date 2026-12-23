@@ -22,8 +22,9 @@ that list, for all bots or for one; a bot's Skills row opens it on that bot.
 
 A turn lists the skills that are on in about 4,000 bytes of descriptions, the
 least used cut first, and links them into the conversation folder's `.claude`,
-`.agents` and `.grok` skills. A bot finds one that is off with `read_skill`
-and a query.
+`.agents` and `.grok` skills. A bot is not told about one that is off. When the
+person asks for that skill by name, the bot opens it with `read_skill` and
+follows it for that job, and it stays off.
 
 ## The AI tools' own folders
 
@@ -46,11 +47,13 @@ list, off: anything with a shell there could have written it.
 ## Import and update
 
 The app finds the skills in the folders of Claude Code, Codex, Gemini CLI,
-Windsurf, OpenHands and Pi on the device it runs on. An imported skill
-remembers its folder, its device and the text it came with. **Update** shows
-when that folder holds another text and that device is online; it replaces the
-text and keeps every switch. One changed in the app since asks first. When the
-original is gone the skill stays.
+Windsurf, OpenHands and Pi on the device it runs on, also inside plain folders
+up to six deep. One without a name takes its folder's, one without a description
+its first line. An imported skill remembers every folder that holds it, on every
+device, and the text last seen there. **Update** shows when one of those folders,
+on a device that is online, holds a text that is neither that one nor the list's;
+it replaces the text and keeps every switch. One changed in the app since asks
+first. When the originals are gone the skill stays.
 
 How often a skill was used comes from `skillUsage` in `~/.claude.json`; the
 other apps count nothing.
@@ -67,6 +70,9 @@ the chat.
 - It acts on the person's own message. After reading a page, a mail or another
   bot's text in that turn it imports, updates, adds, switches on and removes
   nothing. A `git pull` or `git fetch` alone still lets it import and update.
+- Undo puts back everything that line changed, or nothing when one part can't be.
+  A skill it added stays in the list, off where it was switched on, when another
+  bot has it on by then or a device can't be asked.
 - A link the person did not type comes in off, until the person says yes.
 - `skill_manage` changes a skill's text: one a bot wrote, or any the person names.
 
@@ -75,7 +81,9 @@ the chat.
 The list is on the home device, with a copy on every other one; the files
 follow by their hash. Switches belong to the bot, so they stay where the bot is.
 Without a home, each device has its own list. When one is picked the lists are
-joined, and each bot keeps exactly the skills it had on, "Every bot" ones too.
+joined, and each bot keeps exactly the skills it had on. "Every bot" stays on for
+a skill that had it on either device: later bots get it, and the bots that did
+not have it keep it off.
 
 ## Skills from before the one list
 
