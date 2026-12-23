@@ -100,7 +100,7 @@ describe("child threads", () => {
   it("opens the conversation with the other bot from its row, and shows no such group to a bot that has none", () => {
     show(createElement(BotDmsCard, { bot: helper }));
     click(host.querySelector('[data-bot-dm="ada"] button'));
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openTab", tab: expect.objectContaining({ botId: "ada", threadId: "ada-work" }) });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openDm", botId: "helper", withBotId: "ada" });
     show(createElement(BotDmsCard, { bot: elsewhere }));
     expect(host.innerHTML).toBe("");
   });

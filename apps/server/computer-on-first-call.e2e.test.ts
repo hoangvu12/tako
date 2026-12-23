@@ -102,7 +102,7 @@ afterAll(async () => {
 describe("a turn on a server the desktop app did not start", () => {
   it("does not offer This PC, and a bot already set to it answers as on Auto", async () => {
     expect((await api("GET", "/api/config")).offersThisComputer).toBe(false);
-    const bot = await botOn("Gigi fixture", "local");
+    const bot = await botOn("Pepper fixture", "local");
     await turn(bot, "what is 2 + 2");
     const lines = await messages(bot.threadId);
     expect(lines.some((line) => line.role === "bot" && line.kind === "text")).toBe(true);

@@ -63,7 +63,8 @@ export function ConversationSwitcher({ bot, open, onClose, anchor }: {
     window.addEventListener("pointerdown", onPointerDown);
     // with a pointer the search takes the typing at once; a touch screen keeps its keyboard down until asked
     const search = window.matchMedia?.("(pointer: fine)").matches ? menuRef.current?.querySelector<HTMLElement>("[data-conversation-search]") : null;
-    (search ?? menuRef.current?.querySelector<HTMLElement>("[aria-current=true]"))?.focus({ preventScroll: true });
+    const current = menuRef.current?.querySelector<HTMLElement>("[aria-current=true]");
+    (search ?? current ?? menuRef.current?.querySelector<HTMLElement>("[role=menuitem]"))?.focus({ preventScroll: true });
     return () => window.removeEventListener("pointerdown", onPointerDown);
   }, [open, anchor, onClose]);
 
