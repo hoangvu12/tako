@@ -42,6 +42,7 @@ const startedSchema = z.object({
   startedAt: z.number(),
   state: remoteThreadState,
   heardAt: z.number().optional(),
+  handedBack: z.string().optional(),
 });
 
 const taskSchema = z.custom<TaskRecord>((value) => typeof value === "object" && value !== null && typeof (value as TaskRecord).threadId === "string");
@@ -227,7 +228,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (!reported || reported.delivered || sending.has(reported)) return;
     sending.add(reported);
     try {
-      await link.call(record.parentDeviceId, reportRemoteThread, { threadId: record.threadId, parentThreadId: record.parent.threadId, ok: reported.ok, result: reported.result });
+      await link.call(record.parentDeviceId, reportRemoteThread, { threadId: record.threadId, parentThreadId: record.parent.threadId, messageId: reported.messageId, ok: reported.ok, result: reported.result });
     } catch (error) {
       if (!(error instanceof DeviceLinkError) || error.status >= 500) return;
       if (error.status === 409 && record.reported === reported && !reported.delivered) {
@@ -325,9 +326,11 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return { threadId: task.threadId, botId: input.botId, title: task.title, state: opened.state, ...(opened.state === "queued" ? { position: opened.position } : {}), warning };
   });
 
+  const handingBack = new Map<string, Promise<void>>();
   link.handle(reportRemoteThread, async (input, caller) => {
     const record = saved.started.find((started) => started.threadId === input.threadId && started.deviceId === caller.id && started.parent.threadId === input.parentThreadId);
     if (!record) throw new DeviceLinkError(404, "No thread was started from here with that id.");
+    if (input.messageId !== undefined && record.handedBack === input.messageId) return { delivered: true };
     const parent = store.bot(record.parent.botId);
     const gone = parent ? null : deps.movedOut.get(record.parent.botId);
     const moved = gone ? livesOn(gone, deviceName(gone.to)) : botMoveRefusal(parent);
@@ -338,10 +341,19 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (!parent || (!store.taskByThread(parent.id, record.parent.threadId) && parent.threadId !== record.parent.threadId)) return { delivered: true };
     const where = `#${record.title} on ${deviceName(record.deviceId)}`;
     const text = `${input.ok ? `${where} finished` : `${where} failed`} [thread id: ${record.threadId}]:\n\n${clippedReport(input.result)}`;
-    deps.results.deliver(parent.id, record.parent.threadId, {
-      text, peerAsk: { botId: parent.id, name: parent.name }, origin: record.origin, accepted: () => {},
+    const report = `${record.threadId}:${input.messageId ?? newId()}`;
+    const handing = handingBack.get(report) ?? new Promise<void>((resolve) => deps.results.deliver(parent.id, record.parent.threadId, {
+      text, peerAsk: { botId: parent.id, name: parent.name }, origin: record.origin,
       prompt: `${text}\n\n${THREAD_RESULT_NOTE}`,
-    });
+      accepted: () => {
+        record.handedBack = input.messageId;
+        save();
+        handingBack.delete(report);
+        resolve();
+      },
+    }));
+    handingBack.set(report, handing);
+    await handing;
     return { delivered: true };
   });
 

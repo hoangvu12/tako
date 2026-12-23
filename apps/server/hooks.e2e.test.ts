@@ -165,6 +165,23 @@ posixOnly("engine hooks e2e: compaction", () => {
     expect(replies.at(-1)!.text).toContain("Before you rely on an older detail, read the original message with session_search.");
     expect(replies.at(-1)!.text).toContain("check list_threads and list_waits before you start it again or say it is done.");
   }, 90_000);
+
+  it("hands back nothing from before a Reset", async () => {
+    const bot = await h.runTurn();
+    const settled = (texts: string[]) => h.waitFor(async () => {
+      const b = await h.getBot(bot.id);
+      return !b.busy && texts.every((text) => b.messages.some((m: Msg) => m.role === "user" && m.text === text)) && b.messages.at(-1)?.kind === "digest";
+    }, `a digest after ${texts.at(-1)}`);
+    expect((await h.api("POST", `/api/bots/${bot.id}/clear`)).status).toBe(200);
+    expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "plan the garden" })).status).toBe(202);
+    await settled(["plan the garden"]);
+    expect((await h.api("POST", `/api/bots/${bot.id}/messages`, { text: "add a pond" })).status).toBe(202);
+    await settled(["plan the garden", "add a pond"]);
+    const reply = (await h.getBot(bot.id)).messages.findLast((m: Msg) => m.role === "bot" && m.kind === "text" && m.text)!.text!;
+    expect(reply).toContain("plan the garden");
+    expect(reply.match(/did in an earlier turn/g)).toHaveLength(1);
+    expect(reply).not.toContain("read the big log");
+  }, 90_000);
 });
 
 posixOnly("engine hooks e2e: a shell call that hit its time limit", () => {

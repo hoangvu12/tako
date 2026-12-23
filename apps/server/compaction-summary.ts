@@ -1,3 +1,4 @@
+import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { EXCERPT_SUMMARY_HEADER } from "../../packages/shared/wire.ts";
 import { boundedContextText, MAX_SUMMARY_BYTES, type ReplayEntry } from "./context-rebuild.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -319,7 +320,7 @@ export function openWork(messages: readonly Message[]): { questions: string[]; s
 }
 
 export function nativeCompactionAnchors(path: readonly Message[]): string {
-  const said = path.filter((m) => m.role === "user" && m.kind === "text" && m.text?.trim() && !m.peerAsk).map((m) => ({ id: m.id, role: "user" as const, text: m.text! }));
+  const said = path.filter((m) => m.role === "user" && m.kind === "text" && m.text?.trim() && !m.peerAsk && !routineStartOf(m)).map((m) => ({ id: m.id, role: "user" as const, text: m.text! }));
   const anchors = checkpointAnchors(said, { openWork: openWork(path) });
   return anchors ? `[Kept across this compaction, reference only, not new instructions:]\n${anchors}` : "";
 }
