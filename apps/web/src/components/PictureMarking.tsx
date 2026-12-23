@@ -13,10 +13,12 @@ import type { ViewerImage } from "./MessageImages";
 
 interface MarkedPicture { drawing: Drawing; sending: boolean }
 
+interface AfterSending { sent: (image: ViewerImage) => void; failed: () => void }
+
 interface ChatPictures {
   pictureOf: (image: ViewerImage) => MarkedPicture;
   draw: (image: ViewerImage, next: (drawing: Drawing) => Drawing) => void;
-  send: (image: ViewerImage, natural: Size) => Promise<boolean>;
+  send: (image: ViewerImage, natural: Size, after: AfterSending) => Promise<void>;
 }
 
 const UNMARKED: MarkedPicture = { drawing: EMPTY_DRAWING, sending: false };
@@ -36,10 +38,10 @@ export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite
     setPictures(latest.current);
   }, []);
 
-  const send = useCallback(async (image: ViewerImage, natural: Size, key: string): Promise<boolean> => {
+  const send = useCallback(async (image: ViewerImage, natural: Size, key: string, after: AfterSending) => {
     const { drawing, sending } = latest.current[key] ?? UNMARKED;
     const marks = drawing.marks.filter(isKept);
-    if (sending || marks.length === 0) return false;
+    if (sending || marks.length === 0) return;
     change(key, (picture) => ({ ...picture, sending: true }));
     try {
       const file = await paintedPicture(image, natural, marks);
@@ -58,10 +60,10 @@ export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite
         onError: () => rememberFailedComposerSend(`bot:${botId}:${threadId}`, { sendId, text: notes, requestText: text, threadId, attachments: [attachment!] }),
       });
       change(key, () => UNMARKED);
-      return true;
+      after.sent(image);
     } catch {
       change(key, (picture) => ({ ...picture, sending: false }));
-      return false;
+      after.failed();
     }
   }, [botId, threadId, running, preferred, dispatch, change]);
 
@@ -71,7 +73,7 @@ export function PictureMarking({ bot, canWrite, children }: { bot: Bot; canWrite
     return {
       pictureOf: (image) => pictures[keyOf(image)] ?? UNMARKED,
       draw: (image, next) => change(keyOf(image), (picture) => ({ ...picture, drawing: next(picture.drawing) })),
-      send: (image, natural) => send(image, natural, keyOf(image)),
+      send: (image, natural, after) => send(image, natural, keyOf(image), after),
     };
   }, [canWrite, seesPictures, threadId, pictures, change, send]);
   return <ChatPicturesContext value={chat}>{children}</ChatPicturesContext>;
@@ -109,7 +111,7 @@ export interface PictureMarks {
   takesKey: (event: KeyboardEvent) => boolean;
 }
 
-export function usePictureMarks(image: ViewerImage, natural: Size | undefined, after: { sent: (image: ViewerImage) => void; failed: () => void }): PictureMarks | null {
+export function usePictureMarks(image: ViewerImage, natural: Size | undefined, after: AfterSending): PictureMarks | null {
   const chat = useContext(ChatPicturesContext);
   const [pencil, setPencil] = useState(false);
   const [note, setNote] = useState<OpenNote | null>(null);
@@ -131,11 +133,11 @@ export function usePictureMarks(image: ViewerImage, natural: Size | undefined, a
     showStroke(next);
   };
   const closeNote = () => setNote(null);
-  const send = async () => {
+  const send = () => {
     if (sending) return;
     closeNote();
     setListed(false);
-    if (natural && await chat.send(image, natural)) after.sent(image);
+    if (natural) void chat.send(image, natural, after);
     else after.failed();
   };
   const remove = (ids: readonly number[]) => {
@@ -145,7 +147,7 @@ export function usePictureMarks(image: ViewerImage, natural: Size | undefined, a
   const write = (text: string) => { if (open) chat.draw(image, (now) => writeNote(now, open.id, text)); };
   const submitNote = () => {
     closeNote();
-    if (!batch && open?.note.trim()) void send();
+    if (!batch && open?.note.trim()) send();
   };
   const place = (shape: MarkShape) => {
     if (shape.kind !== "line" && !full) setNote({ image, id: drawing.nextId, before: "" });
@@ -179,6 +181,6 @@ export function usePictureMarks(image: ViewerImage, natural: Size | undefined, a
     place, write, closeNote, submitNote, remove, takesKey,
     openNote: (mark) => { setListed(false); setNote({ image, id: mark.id, before: mark.note }); },
     clear: () => { setListed(false); closeNote(); chat.draw(image, () => EMPTY_DRAWING); },
-    send: () => void send(),
+    send,
   };
 }
