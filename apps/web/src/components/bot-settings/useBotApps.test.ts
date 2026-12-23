@@ -43,6 +43,12 @@ describe("the connected apps as one bot sees them", () => {
     expect(app).toMatchObject({ slug: "google_calendar", label: "Google calendar", blurb: "", card: { logo: null, domain: null } });
   });
 
+  it("counts an app that needs no sign-in as ready, marked as included, with the bot's own limit on it", () => {
+    const { apps, connectedSlugs } = botAppsFrom({ connectorScopes: { apps: { rss: "read" } } }, inventory({ gmail: true }), cards, null, ["rss"]);
+    expect(connectedSlugs).toEqual(["gmail", "rss"]);
+    expect(apps.map((app) => [app.slug, app.scope, app.included])).toEqual([["gmail", null, undefined], ["rss", "read", true]]);
+  });
+
   it("reads each app's switch from the bot: scoped, read-only, or all off", () => {
     const connected = inventory({ gmail: true, slack: true });
     const scoped = botAppsFrom({ connectorScopes: { apps: { gmail: "read" } } }, connected, cards).apps;
