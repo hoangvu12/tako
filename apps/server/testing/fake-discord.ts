@@ -10,6 +10,7 @@ export async function startFakeDiscord(options: { token: string; bot?: { id: str
   const calls: FakeDiscordCall[] = [];
   const identifies: Array<Record<string, unknown>> = [];
   const sockets = new Set<WebSocket>();
+  const directChats = new Map<string, string>();
   let seq = 0, nextId = 1000n;
 
   async function read(req: IncomingMessage): Promise<{ body: Record<string, unknown>; file?: FakeDiscordCall["file"] }> {
@@ -33,6 +34,7 @@ export async function startFakeDiscord(options: { token: string; bot?: { id: str
     const { body, file } = await read(req);
     calls.push({ method: req.method ?? "GET", path, body, ...(file ? { file } : {}) });
     if (path === "/users/@me") return reply(200, { id: bot.id, username: bot.username, bot: true });
+    if (path === "/users/@me/channels") return reply(200, { id: directChats.get(String(body.recipient_id)) ?? String(nextId++), type: 1 });
     if (path === "/oauth2/applications/@me") return reply(200, { id: bot.id });
     if (path === "/gateway/bot") return reply(200, { url: `ws://127.0.0.1:${(server.address() as AddressInfo).port}/gateway` });
     if (/^\/channels\/\d+\/typing$/.test(path)) return reply(204);
@@ -67,6 +69,7 @@ export async function startFakeDiscord(options: { token: string; bot?: { id: str
     connected: () => sockets.size > 0,
     message(input: { author: { id: string; username: string }; channelId: string; guildId?: string; content: string; mentionsBot?: boolean; attachments?: Array<{ filename: string; content_type: string; size: number }> }) {
       const id = String(nextId++);
+      if (!input.guildId) directChats.set(input.author.id, input.channelId);
       const d = {
         id, type: 0, channel_id: input.channelId, ...(input.guildId ? { guild_id: input.guildId } : {}), author: { ...input.author, bot: false },
         content: input.content, mentions: input.mentionsBot ? [{ id: bot.id }] : [],

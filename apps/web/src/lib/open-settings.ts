@@ -59,7 +59,7 @@ export function modelsPageHere(): boolean {
   return !phoneApp() && globalThis.window?.duskDesktop?.remoteClient?.active !== true;
 }
 
-export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "folder" | "where" | "backups";
+export type BotSettingsRow = "instructions" | "memory" | "skills" | "identity" | "tools" | "permissions" | "chatApps" | "folder" | "where" | "backups";
 
 export type SettingsBotTarget = { id: string; row: BotSettingsRow; nonce: number };
 

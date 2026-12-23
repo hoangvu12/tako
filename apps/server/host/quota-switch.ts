@@ -1,4 +1,4 @@
-import type { ResolvedSender } from "../../../packages/shared/wire.ts";
+import type { LineVia, ResolvedSender } from "../../../packages/shared/wire.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import type { DataContext } from "../data-context.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -22,7 +22,7 @@ export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "co
   ownCards?(requestId: string, behavior: "allow" | "deny" | "answer"): boolean;
   startOrQueueDirectMessage(
     botId: string, threadId: string, text: string, replyTo?: Message, sendId?: string, sender?: ResolvedSender,
-    trigger?: UsageTrigger, via?: "call", callId?: string, dataContext?: DataContext,
+    trigger?: UsageTrigger, via?: LineVia, callId?: string, dataContext?: DataContext,
     app?: undefined, mentions?: undefined, relayed?: undefined, recorded?: Message,
   ): Promise<unknown>;
 }

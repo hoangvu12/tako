@@ -1,16 +1,20 @@
-import { createHash, randomBytes } from "node:crypto";
-import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
-import { isErrorDump } from "../../../packages/shared/failed-turn.ts";
+import { randomBytes } from "node:crypto";
 import { parseChatCommand } from "../../../packages/shared/chat-commands.ts";
+import { failedTurnCause, isErrorDump } from "../../../packages/shared/failed-turn.ts";
+import { emailProblemText } from "../../../packages/shared/email-review.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
+import { MESSENGER_LABELS, MESSENGER_PLATFORMS, isMessengerPlatform, type MessengerPlatform } from "../../../packages/shared/messengers.ts";
 import { requestNeedsInput } from "../guarded-requests.ts";
+import { needsInputQuestion } from "../runtime-coordinator.ts";
+import { isStopCommand } from "../stop-command.ts";
 import type { Message } from "../store.ts";
-import type { MessengerLink } from "./secrets.ts";
-import { cardChoices, cardText, type CardChoice } from "./cards.ts";
+import { cardChoices, cardText, questionText, type CardChoice } from "./cards.ts";
 import { GroupContext, withGroupContext, withQuoted } from "./group-context.ts";
-import type { MessengerOffer, MessengerPending, MessengerState } from "./state.ts";
+import type { MessengerLink } from "./secrets.ts";
+import type { MessengerState } from "./state.ts";
+import { splitMessage } from "./text.ts";
 
-export interface MessengerPerson { id: string; name: string; handle?: string }
+export interface MessengerPerson { id: string; name: string }
 export interface InboundFile { name: string; mime?: string; size?: number; fetch(): Promise<{ bytes: Buffer; mime: string }> }
 export interface InboundMessage {
   platform: MessengerPlatform;
@@ -34,51 +38,57 @@ export interface ChoiceAck { id: string; token?: string; appId?: string }
 export interface InboundReaction { platform: MessengerPlatform; botId: string; chatId: string; senderId: string; messageId: string; emoji: string }
 export interface InboundChoice { platform: MessengerPlatform; botId: string; chatId: string; senderId: string; data: string; sentId?: string; ack: ChoiceAck }
 export interface MessengerTransport {
-  sendText(botId: string, chatId: string, text: string, replyTo?: string): Promise<void>;
+  maxText: number;
+  sendText(botId: string, chatId: string, text: string, options?: { replyTo?: string; plain?: boolean }): Promise<void>;
   /** A message with one button per choice; resolves to the sent message's id. */
   sendChoices(botId: string, chatId: string, text: string, buttons: Array<{ label: string; data: string }>): Promise<string | null>;
   /** Takes the buttons off a sent card and says what happened; with `ack`, also answers the tap (a short toast on Telegram). */
   settleChoices(botId: string, chatId: string, sentId: string | undefined, note: string, ack?: ChoiceAck & { toast?: string }): Promise<void>;
-  sendFile(botId: string, chatId: string, file: OutboundFile, replyTo?: string): Promise<void>;
+  sendFile(botId: string, chatId: string, file: OutboundFile): Promise<void>;
   typing(botId: string, chatId: string): Promise<void>;
-  /** Puts one emoji on a message; a chat app that cannot leaves it out. */
-  react?(botId: string, chatId: string, messageId: string, emoji: string): Promise<void>;
+  react(botId: string, chatId: string, messageId: string, emoji: string): Promise<void>;
+  refusedForGood(error: unknown): boolean;
   typingEveryMs: number;
 }
 
 export interface MessengerBridgeDeps {
   state: MessengerState;
-  transport(platform: MessengerPlatform): MessengerTransport | null;
+  transport(platform: MessengerPlatform): MessengerTransport;
   link(botId: string, platform: MessengerPlatform): MessengerLink | null;
   /** The pairing code was right: this person owns the bot's chat-app account from now on. */
   claim(botId: string, platform: MessengerPlatform, owner: MessengerPerson): void;
   /** A wrong pairing code; the code is dropped after too many. */
   pairMiss(botId: string, platform: MessengerPlatform): void;
+  ownerChat(botId: string, platform: MessengerPlatform): Promise<string>;
   bot(botId: string): { id: string; name: string } | null;
-  createThread(botId: string, title: string): string | null;
-  threadExists(botId: string, threadId: string): boolean;
-  clear?(botId: string, threadId: string): "cleared" | "busy" | "missing";
-  /** Resolves once the message is accepted (started, steered or queued). `outside`: anyone but the owner in a direct
-   * chat, so the turn runs as outside work. */
-  send(input: { botId: string; threadId: string; text: string; sendId: string; person: MessengerPerson; outside: boolean; platform: MessengerPlatform }): Promise<void>;
+  botOf(threadId: string): string | undefined;
+  mainThread(botId: string): string | null;
+  findGroupThread(botId: string, platform: MessengerPlatform, chatId: string): string | null;
+  openGroupThread(botId: string, platform: MessengerPlatform, chatId: string, title: string): string | null;
+  groupOf(threadId: string): { app: MessengerPlatform; chatId: string } | undefined;
+  busy(threadId: string): boolean;
+  clear(botId: string, threadId: string): "cleared" | "busy" | "missing";
+  send(input: { botId: string; threadId: string; text: string; words?: string; sendId: string; from?: string; platform: MessengerPlatform }): Promise<void>;
   messages(threadId: string): readonly Message[];
-  /** Answers a card the way the owner's 👍 or a Live call does (the app's own checks on the card still apply). */
-  answerCard(threadId: string, requestId: string, reply: CardChoice["reply"]): Promise<{ ok: true } | { ok: false; error: string }>;
+  mark(threadId: string, messageId: string, patch: Pick<Message, "via" | "notSent">): void;
+  answerCard(threadId: string, requestId: string, reply: CardChoice["reply"], platform: MessengerPlatform, emailRevision?: number): Promise<{ ok: true } | { ok: false; error: string }>;
   onChange(listener: (change: { type: string; threadId?: string }) => void): () => void;
   saveAttachment(bytes: Buffer, name: string, mime: string): Promise<{ path: string; kind: "image" | "file"; name: string } | null>;
   readAttachment(path: string): { bytes: Buffer; mime: string; name: string } | null;
   now?: () => number;
-  setTimer?: (fn: () => void, ms: number) => { cancel(): void };
   log?: (line: string) => void;
-  maxFileBytes?: number;
-  settleMs?: number;
-  pendingTimeoutMs?: number;
+  retryAfterMs?: readonly number[];
 }
 
 const START_FAILED = "I couldn't start on that. Check Takodachi for details.";
 const TURN_FAILED = "I couldn't finish that. Check Takodachi for details.";
 const NEEDS_INPUT = "I need you in Takodachi to continue: an approval or a question is waiting there.";
-const TELL_STRANGER_EVERY_MS = 6 * 60 * 60_000;
+const SHOWN_IN_APP = "There is something for you to look at in Takodachi.";
+const GROUP_NEEDS_INPUT = "I can't go on with that here: my owner has to look at something in Takodachi first.";
+const TELL_AGAIN_MS = 6 * 60 * 60_000;
+const RESET_CONFIRM_MS = 2 * 60_000;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const RETRY_AFTER_MS = [2_000, 10_000, 30_000, 120_000];
 const THANKS = /^(?:thanks?|thank (?:you|u)|thx|ty|tysm|thanks (?:a lot|so much)|many thanks|cheers)(?: (?:so much|a lot|again|mate|man))?[\s!.]*(?:🙏|❤️|👍)?[\s!.]*$/iu;
 const YES_REACTIONS = new Set(["👍", "❤", "❤️", "✅", "👌"]);
 const YES_CHOICE = /^\s*(?:yes|yep|yeah|sure|ok|okay|go ahead|do it|confirm|approve)\b/i;
@@ -95,262 +105,245 @@ function escapeAttribute(value: string): string {
     .replaceAll("\t", "&#9;").replaceAll("\r", "&#13;").replaceAll("\n", "&#10;");
 }
 
-export function messengerSendId(platform: MessengerPlatform, botId: string, chatId: string, messageId: string): string {
-  const prefix = platform === "telegram" ? "tg" : platform === "discord" ? "dc" : "sms";
-  return `${prefix}-${createHash("sha256").update(`${botId}|${chatId}|${messageId}`).digest("hex").slice(0, 40)}`;
+const sendIdOf = (message: InboundMessage): string => `${message.platform}:${message.chatId}:${message.messageId}`;
+const messageIdIn = (sendId: string | undefined): string | undefined => sendId?.split(":")[2];
+const groupKey = (platform: MessengerPlatform, botId: string, chatId: string): string => `${platform}:${botId}:${chatId}`;
+
+const fromPerson = (line: Message): boolean => line.role === "user" && line.kind === "text" && !line.peerAsk && !line.aside && !line.routineStart && line.via !== "api";
+
+const letIn = (link: MessengerLink, chatId: string): boolean => link.allowed.some((one) => one.kind === "chat" && one.id === chatId);
+
+export function lastWroteFrom(messages: readonly Message[]): MessengerPlatform | undefined {
+  const via = messages.findLast(fromPerson)?.via;
+  return isMessengerPlatform(via) ? via : undefined;
 }
 
-export function conversationKey(platform: MessengerPlatform, botId: string, chatId: string): string {
-  return `${platform}:${botId}:${chatId}`;
+type Owed = "card" | "text" | "failed";
+const isShownInApp = (row: Message): boolean => row.kind === "widget" || row.kind === "ui" || row.kind === "app";
+const failure = (row: Message): boolean => row.kind === "activity" && Boolean(row.tool && failedTurnCause(row.tool.name) !== null && !row.tool.partial && !row.tool.limitHold);
+function owedAs(row: Message): Owed | null {
+  if (row.role !== "bot" || row.via || row.notSent || row.setupSuggestion) return null;
+  if (cardChoices(row.card) || liveCardKind(row.card) === "question" || requestNeedsInput(row)) return "card";
+  if (isShownInApp(row) || (row.kind === "text" && !row.handoff && !row.forModel && !row.autoSummary && !row.sideReply && (row.text?.trim() || row.attachments?.length))) return "text";
+  return failure(row) ? "failed" : null;
 }
-
-const answersStrangers = (platform: MessengerPlatform) => platform !== "sms";
-
-export function personLetIn(link: Pick<MessengerLink, "owner" | "allowed">, personId: string): boolean {
-  return link.owner?.id === personId || link.allowed.some((one) => one.kind === "person" && one.id === personId);
-}
-
-const RESET_CONFIRM_MS = 2 * 60_000;
 
 export function createMessengerBridge(deps: MessengerBridgeDeps) {
   const now = deps.now ?? Date.now;
-  const resetAsked = new Map<string, number>();
-  const setTimer = deps.setTimer ?? ((fn, ms) => { const timer = setTimeout(fn, ms); timer.unref(); return { cancel: () => clearTimeout(timer) }; });
   const log = deps.log ?? (() => {});
+  const retryAfterMs = deps.retryAfterMs ?? RETRY_AFTER_MS;
+  const { state } = deps;
   const seen = new Set<string>();
-  const posted = new Set<string>();
-  const relayed = new Set<string>();
-  const sending = new Map<string, Promise<void>>();
-  const settling = new Map<string, { cancel(): void }>();
-  const typing = new Map<string, { cancel(): void }>();
+  const resetAsked = new Map<string, number>();
+  const told = new Map<string, number>();
   const inbound = new Map<string, Promise<void>>();
-  const offering = new Set<string>();
-  const generations = new Map<string, number>();
+  const lanes = new Map<string, Promise<void>>();
+  const settledFrom = new Map<string, string>();
+  const typing = new Map<string, ReturnType<typeof setTimeout>>();
   const groupContext = new GroupContext();
-  let sweep: { cancel(): void } | undefined;
+  const waits = new Set<() => void>();
   let stopped = false;
 
-  const generationKey = (botId: string, platform: MessengerPlatform) => `${platform}:${botId}`;
-  const generation = (botId: string, platform: MessengerPlatform) => generations.get(generationKey(botId, platform)) ?? 0;
+  const pause = (ms: number) => new Promise<void>((resolve) => {
+    const done = () => { clearTimeout(timer); waits.delete(done); resolve(); };
+    const timer = setTimeout(done, ms);
+    waits.add(done);
+  });
 
   async function say(platform: MessengerPlatform, botId: string, chatId: string, text: string, replyTo?: string): Promise<void> {
-    const transport = deps.transport(platform);
-    if (!transport) return;
-    try { await transport.sendText(botId, chatId, text, replyTo); } catch { log(`${MESSENGER_LABELS[platform]} message could not be sent.`); }
+    try { await deps.transport(platform).sendText(botId, chatId, text, { replyTo }); } catch { log(`${MESSENGER_LABELS[platform]} message could not be sent.`); }
   }
 
-  function typingKey(p: Pick<MessengerPending, "platform" | "botId" | "chatId">) { return `${p.platform}:${p.botId}:${p.chatId}`; }
-  function keepTyping(p: MessengerPending): void {
-    const key = typingKey(p);
-    if (typing.has(key) || stopped) return;
-    const transport = deps.transport(p.platform);
-    if (!transport || transport.typingEveryMs <= 0) return;
-    const tick = () => {
-      if (stopped || !deps.state.pending().some((one) => typingKey(one) === key)) { typing.delete(key); return; }
-      void transport.typing(p.botId, p.chatId).catch(() => {});
-      typing.set(key, setTimer(tick, transport.typingEveryMs));
-    };
-    tick();
-  }
-  function stopTyping(p: MessengerPending): void {
-    const key = typingKey(p);
-    if (deps.state.pending().some((one) => typingKey(one) === key)) return;
-    typing.get(key)?.cancel();
-    typing.delete(key);
-  }
-
-  function drop(entries: readonly MessengerPending[]): void {
-    deps.state.dropPending(entries.map((p) => p.sendId));
-    for (const p of entries) stopTyping(p);
-    if (!deps.state.pending().length) { sweep?.cancel(); sweep = undefined; }
-  }
-
-  function armSweep(): void {
-    if (sweep || stopped || !deps.state.pending().length) return;
-    sweep = setTimer(() => {
-      sweep = undefined;
-      drop(deps.state.pending().filter((p) => now() - p.startedAt >= (deps.pendingTimeoutMs ?? 30 * 60_000)));
-      armSweep();
-    }, 60_000);
-  }
-
-  async function post(p: MessengerPending, text: string, attachments: NonNullable<Message["attachments"]>): Promise<void> {
-    const transport = deps.transport(p.platform);
-    const started = generation(p.botId, p.platform);
-    const active = () => !stopped && started === generation(p.botId, p.platform) && deps.link(p.botId, p.platform) !== null;
-    if (!transport || !active()) return;
-    const words = isErrorDump(text) ? TURN_FAILED : text.trim();
-    if (words) {
-      try { await transport.sendText(p.botId, p.chatId, words, p.replyTo); } catch { log(`${MESSENGER_LABELS[p.platform]} reply could not be posted.`); }
-    }
-    for (const attachment of attachments) {
-      if (!active()) return;
-      const file = deps.readAttachment(attachment.path);
-      if (!file) continue;
-      try {
-        await transport.sendFile(p.botId, p.chatId, { bytes: file.bytes, mime: attachment.mime || file.mime, name: ("name" in attachment && attachment.name) || file.name,
-          kind: attachment.kind === "image" ? "image" : attachment.kind === "audio" ? "audio" : "file" }, p.replyTo);
-      } catch { log(`${MESSENGER_LABELS[p.platform]} file could not be posted.`); }
+  async function sendWithRetries(platform: MessengerPlatform, send: () => Promise<unknown>): Promise<boolean> {
+    for (let attempt = 0; ; attempt++) {
+      try { await send(); return true; }
+      catch (error) {
+        if (stopped || attempt >= retryAfterMs.length || deps.transport(platform).refusedForGood(error)) return false;
+        await pause(retryAfterMs[attempt]!);
+        if (stopped) return false;
+      }
     }
   }
 
-  function relay(p: MessengerPending, messages: readonly Message[]): void {
-    for (const message of messages) {
-      if (message.role !== "bot" || message.kind !== "text" || !message.text?.trim() || relayed.has(message.id)) continue;
-      relayed.add(message.id);
-      if (relayed.size > 2000) relayed.delete(relayed.values().next().value!);
-      const key = typingKey(p);
-      const next = (sending.get(key) ?? Promise.resolve()).then(() => post(p, message.text!, []));
-      sending.set(key, next);
-      void next.finally(() => { if (sending.get(key) === next) sending.delete(key); });
+  interface OwedRow { threadId: string; botId: string; row: Message; as: Owed; line: Message; platform: MessengerPlatform }
+
+  function failureStands(threadId: string, since: readonly Message[]): boolean {
+    const next = since.findIndex(fromPerson);
+    return !deps.busy(threadId) && !since.slice(0, next < 0 ? undefined : next).some((row) => row.role === "bot" && row.kind === "text");
+  }
+
+  function nextOwed(threadId: string): OwedRow | null {
+    const botId = deps.botOf(threadId);
+    if (!botId || !MESSENGER_PLATFORMS.some((platform) => deps.link(botId, platform))) return null;
+    const all = deps.messages(threadId), settled = settledFrom.get(threadId);
+    const messages = all.slice(Math.max(0, settled ? all.findIndex((one) => one.id === settled) : 0));
+    let line: Message | undefined, waiting = false;
+    for (const [index, row] of messages.entries()) {
+      if (fromPerson(row)) { line = row; continue; }
+      const platform = line?.via, as = owedAs(row);
+      if (!line || !as || !isMessengerPlatform(platform)) continue;
+      const link = deps.link(botId, platform);
+      if (!link || row.at < link.connectedAt) continue;
+      if (as === "failed" && !failureStands(threadId, messages.slice(index + 1))) { waiting = true; continue; }
+      const becomesCardAtTurnEnd = row.kind === "text" && needsInputQuestion(row.text ?? "") !== undefined && deps.busy(threadId);
+      if (becomesCardAtTurnEnd) return null;
+      return { threadId, botId, row, as, line, platform };
+    }
+    if (line && !waiting) settledFrom.set(threadId, line.id);
+    return null;
+  }
+
+  async function chatOf(threadId: string, botId: string, platform: MessengerPlatform): Promise<string | null> {
+    const link = deps.link(botId, platform), group = deps.groupOf(threadId);
+    if (group) return link && letIn(link, group.chatId) ? group.chatId : null;
+    return link?.owner ? deps.ownerChat(botId, platform) : null;
+  }
+
+  async function sendWords({ threadId, botId, line, platform }: OwedRow, chatId: string, words: string, plain = false): Promise<boolean> {
+    const transport = deps.transport(platform), replyTo = deps.groupOf(threadId) ? messageIdIn(line.sendId) : undefined;
+    for (const [index, piece] of splitMessage(words, transport.maxText).entries()) {
+      if (!await sendWithRetries(platform, () => transport.sendText(botId, chatId, piece, { plain, ...(index === 0 ? { replyTo } : {}) }))) return false;
+    }
+    return true;
+  }
+
+  async function sendFiles(owed: OwedRow, chatId: string): Promise<void> {
+    for (const attachment of owed.row.attachments ?? []) {
+      const file = deps.readAttachment(attachment.path), name = ("name" in attachment && attachment.name) || file?.name || "a file";
+      const took = file && await sendWithRetries(owed.platform, () => deps.transport(owed.platform).sendFile(owed.botId, chatId, { bytes: file.bytes, mime: attachment.mime || file.mime, name, kind: attachment.kind }));
+      if (!took && !stopped) await sendWords(owed, chatId, `I couldn't send ${name} here. It's in Takodachi.`);
     }
   }
 
-  function result(p: MessengerPending) {
-    const messages = deps.messages(p.threadId);
-    const index = messages.findIndex((m) => m.role === "user" && m.sendId === p.sendId);
-    if (index < 0) return null;
-    const user = messages[index]!;
-    const later = messages.slice(index + 1);
-    const terminal = later.filter((m) => m.role === "bot").findLast((m) => m.turnTerminal === true);
-    const outcome = later.findLast((m) => m.turnSucceeded !== undefined);
-    return { user, later, terminal, outcome, done: Boolean(terminal || outcome) };
+  async function offer(owed: OwedRow, chatId: string): Promise<boolean> {
+    const { threadId, botId, row, platform } = owed, card = row.card!, choices = cardChoices(card)!, transport = deps.transport(platform);
+    const problem = card.emailProblem ? `${emailProblemText(card.emailProblem)}\n\n` : "";
+    const id = randomBytes(8).toString("base64url"), pieces = splitMessage(`${problem}${cardText(card)}`, transport.maxText);
+    for (const piece of pieces.slice(0, -1)) if (!await sendWithRetries(platform, () => transport.sendText(botId, chatId, piece, { plain: true }))) return false;
+    let sentId: string | null = null;
+    const took = await sendWithRetries(platform, async () => {
+      sentId = await transport.sendChoices(botId, chatId, pieces.at(-1)!, choices.map((choice, index) => ({ label: choice.label, data: `dk:${id}:${index}` })));
+    });
+    if (!took) return !stopped && sendWords(owed, chatId, NEEDS_INPUT);
+    state.addOffer({ id, botId, platform, chatId, threadId, requestId: card.requestId!, cardMessageId: row.id, labels: choices.map((choice) => choice.label), at: now(),
+      ...(sentId ? { sentId } : {}), ...(card.revision !== undefined ? { revision: card.revision } : {}) });
+    return true;
   }
 
-  async function finalize(threadId: string): Promise<void> {
-    const groups = new Map<string, { p: MessengerPending; terminal?: Message; outcome?: Message; later: readonly Message[] }[]>();
-    for (const p of deps.state.pending()) {
-      if (p.threadId !== threadId) continue;
-      const r = result(p);
-      if (!r) continue;
-      if (r.user.requestCancelled) { drop([p]); continue; }
-      if (!r.done) continue;
-      const key = `${p.platform}:${p.botId}:${threadId}:${r.terminal?.id ?? r.outcome!.id}`;
-      groups.set(key, [...(groups.get(key) ?? []), { p, ...r }]);
+  async function sendRow(owed: OwedRow, chatId: string): Promise<boolean> {
+    const { row, as, threadId } = owed;
+    if (as === "failed") return sendWords(owed, chatId, TURN_FAILED);
+    if (as === "card") {
+      if (deps.groupOf(threadId)) return sendWords(owed, chatId, GROUP_NEEDS_INPUT);
+      if (cardChoices(row.card)) return offer(owed, chatId);
+      return liveCardKind(row.card) === "question" ? sendWords(owed, chatId, questionText(row.card!), true) : sendWords(owed, chatId, NEEDS_INPUT);
     }
-    for (const [key, group] of groups) {
-      const newest = group.at(-1)!;
-      drop(group.map((entry) => entry.p));
-      if (posted.has(key)) continue;
-      posted.add(key);
-      if (posted.size > 2000) posted.delete(posted.values().next().value!);
-      const { p, terminal, later } = newest;
-      const end = terminal ? later.findIndex((m) => m.id === terminal.id) + 1 : later.length;
-      relay(p, later.slice(0, end));
-      await sending.get(typingKey(p));
-      const attachments = later.slice(0, end).filter((m) => m.role === "bot").flatMap((m) => m.attachments ?? []);
-      const text = !terminal && later.some((m) => m.turnSucceeded === false) ? TURN_FAILED : "";
-      await post(p, text, attachments);
-    }
+    const words = row.text?.trim() || (isShownInApp(row) ? SHOWN_IN_APP : "");
+    if (words && !await sendWords(owed, chatId, isErrorDump(words) ? TURN_FAILED : words)) return false;
+    await sendFiles(owed, chatId);
+    return true;
+  }
+
+  async function deliver(owed: OwedRow): Promise<void> {
+    let chatId: string | null = null;
+    await sendWithRetries(owed.platform, async () => { chatId = await chatOf(owed.threadId, owed.botId, owed.platform); });
+    const took = chatId !== null && !stopped && await sendRow(owed, chatId);
+    if (stopped && !took) return;
+    if (!took) log(`A ${MESSENGER_LABELS[owed.platform]} reply was given up on.`);
+    deps.mark(owed.threadId, owed.row.id, took ? { via: owed.platform } : { notSent: owed.platform });
+  }
+
+  function inLane(threadId: string, work: () => Promise<void>): void {
+    const next = (lanes.get(threadId) ?? Promise.resolve()).then(work).catch(() => log("A chat app reply could not be completed."));
+    lanes.set(threadId, next);
+    void next.then(() => { if (lanes.get(threadId) === next) lanes.delete(threadId); });
   }
 
   function evaluate(threadId: string): void {
     if (stopped) return;
-    for (const p of deps.state.pending()) {
-      if (p.threadId !== threadId) continue;
-      const r = result(p);
-      if (!r) continue;
-      if (r.user.requestCancelled) { drop([p]); continue; }
-      relay(p, r.later);
-      // a question card outlives its turn, so cards are offered whether or not the turn is still running
-      const offerable = p.owner ? r.later.filter((m) => cardChoices(m.card)) : [];
-      for (const m of offerable) void offer(p, m);
-      if (r.done) {
-        if (!settling.has(threadId)) settling.set(threadId, setTimer(() => {
-          settling.delete(threadId);
-          void finalize(threadId).catch(() => log("A chat app reply could not be completed."));
-        }, deps.settleMs ?? 300));
-      } else {
-        if (!p.notifiedInput && r.later.some((m) => requestNeedsInput(m) && !offerable.includes(m))) {
-          deps.state.patchPending(p.sendId, { notifiedInput: true });
-          void say(p.platform, p.botId, p.chatId, NEEDS_INPUT, p.replyTo);
-        }
-      }
-    }
+    settleStale(threadId);
+    keepTyping(threadId);
+    if (!nextOwed(threadId)) return;
+    inLane(threadId, async () => {
+      for (let owed = nextOwed(threadId); owed && !stopped; owed = nextOwed(threadId)) await deliver(owed);
+    });
   }
-  const unsubscribe = deps.onChange((change) => { if (change.threadId) { evaluate(change.threadId); settleStale(change.threadId); } });
+  const unsubscribe = deps.onChange((change) => { if (change.threadId) evaluate(change.threadId); });
 
-  async function offer(p: MessengerPending, message: Message): Promise<void> {
-    const key = `${p.threadId}:${message.id}`;
-    const transport = deps.transport(p.platform), choices = cardChoices(message.card);
-    if (!transport || !choices || offering.has(key) || deps.state.offers().some((one) => one.threadId === p.threadId && one.cardMessageId === message.id)) return;
-    offering.add(key);
-    const id = randomBytes(8).toString("base64url");
-    const record: MessengerOffer = { id, botId: p.botId, platform: p.platform, chatId: p.chatId, threadId: p.threadId, requestId: message.card!.requestId!,
-      cardMessageId: message.id, labels: choices.map((choice) => choice.label), at: now() };
-    deps.state.addOffer(record);
-    try {
-      const sentId = await transport.sendChoices(p.botId, p.chatId, cardText(message.card!), choices.map((choice, index) => ({ label: choice.label, data: `dk:${id}:${index}` })));
-      if (sentId) deps.state.patchOffer(id, { sentId });
-    } catch {
-      log(`${MESSENGER_LABELS[p.platform]} approval buttons could not be sent.`);
-      deps.state.patchOffer(id, { settled: true });
-      await say(p.platform, p.botId, p.chatId, NEEDS_INPUT);
-    } finally { offering.delete(key); }
+  function keepTyping(threadId: string): void {
+    const botId = deps.botOf(threadId);
+    if (typing.has(threadId) || !botId || !deps.busy(threadId)) return;
+    const platform = lastWroteFrom(deps.messages(threadId));
+    if (!platform || !deps.link(botId, platform)) return;
+    const transport = deps.transport(platform);
+    const tick = () => {
+      if (!deps.busy(threadId)) { typing.delete(threadId); evaluate(threadId); return; }
+      typing.set(threadId, setTimeout(tick, transport.typingEveryMs));
+      if (lastWroteFrom(deps.messages(threadId)) !== platform) return;
+      void chatOf(threadId, botId, platform).then((chatId) => chatId === null ? undefined : transport.typing(botId, chatId)).catch(() => {});
+    };
+    tick();
   }
 
-  /** A card answered, dismissed or expired anywhere loses its buttons. */
   function settleStale(threadId: string): void {
-    for (const one of deps.state.offers()) {
-      if (one.threadId !== threadId || one.settled) continue;
-      const card = deps.messages(threadId).find((m) => m.id === one.cardMessageId)?.card;
-      if (card && cardChoices(card)) continue;
-      deps.state.patchOffer(one.id, { settled: true });
-      const words = card?.answered ? `Answered in Takodachi: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
-      void deps.transport(one.platform)?.settleChoices(one.botId, one.chatId, one.sentId, words).catch(() => {});
+    const newest = new Map(state.offers().filter((one) => one.threadId === threadId).map((one) => [one.cardMessageId, one]));
+    for (const one of newest.values()) {
+      const row = deps.messages(threadId).find((m) => m.id === one.cardMessageId), card = row?.card, open = cardChoices(card) !== null;
+      if (open ? card!.revision === one.revision : one.settled) continue;
+      state.settleOffer(one.id, card?.revision);
+      const words = open ? "This email changed. Here is how it reads now:" : card?.answered ? `Answered in Takodachi: ${card.answeredText ?? card.answered}.` : "This is no longer waiting.";
+      inLane(threadId, async () => {
+        if (!one.settled) await deps.transport(one.platform).settleChoices(one.botId, one.chatId, one.sentId, words).catch(() => {});
+        if (open) await offer({ threadId, botId: one.botId, row: row!, as: "card", line: row!, platform: one.platform }, one.chatId);
+      });
     }
   }
 
   async function choose(choice: InboundChoice, tap = true): Promise<void> {
     const transport = deps.transport(choice.platform);
-    if (!transport) return;
     const [, id, index] = /^dk:([\w-]{6,20}):(\d{1,2})$/.exec(choice.data) ?? [];
-    const one = deps.state.offers().find((offer) => offer.id === id);
+    const one = state.offers().find((offer) => offer.id === id);
     const ack = (toast: string) => tap ? transport.settleChoices(choice.botId, choice.chatId, undefined, "", { ...choice.ack, toast }).catch(() => {}) : undefined;
     if (!one || one.botId !== choice.botId || one.platform !== choice.platform || one.chatId !== choice.chatId) { await ack("That choice is no longer open."); return; }
     const link = deps.link(choice.botId, choice.platform);
     if (!link?.owner || link.owner.id !== choice.senderId) { await ack("Only the bot's owner can answer this."); return; }
     const card = deps.messages(one.threadId).find((m) => m.id === one.cardMessageId)?.card;
-    const choices = cardChoices(card);
-    const picked = choices?.[Number(index)];
-    if (one.settled || !choices || !picked || picked.label !== one.labels[Number(index)]) {
-      deps.state.patchOffer(one.id, { settled: true });
+    const picked = cardChoices(card)?.[Number(index)];
+    if (one.settled || !card || !picked || picked.label !== one.labels[Number(index)]) {
+      state.settleOffer(one.id);
       if (tap) await transport.settleChoices(choice.botId, choice.chatId, one.sentId ?? choice.sentId, "This was already answered.", { ...choice.ack, toast: "Already answered." }).catch(() => {});
       return;
     }
-    deps.state.patchOffer(one.id, { settled: true });
+    state.settleOffer(one.id);
     let result: Awaited<ReturnType<MessengerBridgeDeps["answerCard"]>>;
-    try { result = await deps.answerCard(one.threadId, one.requestId, picked.reply); }
+    try { result = await deps.answerCard(one.threadId, one.requestId, picked.reply, one.platform, one.revision); }
     catch { result = { ok: false, error: "It could not be answered." }; }
-    const text = card ? cardText(card) : "";
+    const text = splitMessage(cardText(card), transport.maxText).at(-1)!;
     await transport.settleChoices(choice.botId, choice.chatId, one.sentId ?? choice.sentId,
-      result.ok ? `${text}\n\nYou chose: ${picked.label}` : `${text}\n\n${result.error}`, tap ? { ...choice.ack, toast: result.ok ? picked.label : result.error } : undefined).catch(() => {});
+      `${text}\n\n${result.ok ? `You chose: ${picked.label}` : result.error}`, tap ? { ...choice.ack, toast: result.ok ? picked.label : result.error } : undefined).catch(() => {});
   }
 
   /** Security: a 👍 answers only a question card with exactly one yes-like choice among at most three, never an approval,
    * a review or a send to others, and only from the owner (choose checks that). */
   async function reacted(reaction: InboundReaction): Promise<void> {
     if (!YES_REACTIONS.has(reaction.emoji)) return;
-    const one = deps.state.offers().find((offer) => !offer.settled && offer.sentId === reaction.messageId && offer.platform === reaction.platform
+    const one = state.offers().find((offer) => !offer.settled && offer.sentId === reaction.messageId && offer.platform === reaction.platform
       && offer.botId === reaction.botId && offer.chatId === reaction.chatId);
     const card = one && deps.messages(one.threadId).find((m) => m.id === one.cardMessageId)?.card;
     if (!one || !card || liveCardKind(card) !== "question" || card.outboundRequest) return;
     const choices = cardChoices(card) ?? [];
     const yes = choices.flatMap((choice, index) => YES_CHOICE.test(choice.label) ? [index] : []);
     if (yes.length !== 1 || choices.length > 3) return;
-    await choose({ platform: reaction.platform, botId: reaction.botId, chatId: reaction.chatId, senderId: reaction.senderId, data: `dk:${one.id}:${yes[0]}`,
-      ...(one.sentId ? { sentId: one.sentId } : {}), ack: { id: "" } }, false);
+    await choose({ platform: reaction.platform, botId: reaction.botId, chatId: reaction.chatId, senderId: reaction.senderId, data: `dk:${one.id}:${yes[0]}`, ack: { id: "" } }, false);
   }
 
   async function files(message: InboundMessage): Promise<string[]> {
     const notes: string[] = [], tags: string[] = [];
-    const max = deps.maxFileBytes ?? 20 * 1024 * 1024;
     for (const file of message.files.slice(0, 10)) {
       const name = defuse(file.name.replace(/[\r\n]+/g, " ").slice(0, 200)) || "file";
-      if (file.size !== undefined && file.size > max) { notes.push(`(${name} was too large to bring over, over ${Math.round(max / 1024 / 1024)} MB)`); continue; }
+      if (file.size !== undefined && file.size > MAX_FILE_BYTES) { notes.push(`(${name} was too large to bring over, over 20 MB)`); continue; }
       try {
         const downloaded = await file.fetch();
-        if (downloaded.bytes.byteLength > max) { notes.push(`(${name} was too large to bring over)`); continue; }
         const saved = await deps.saveAttachment(downloaded.bytes, name, file.mime || downloaded.mime);
         if (!saved) notes.push(`(${name} is a file type the bot can't open)`);
         else tags.push(`<attached-${saved.kind} path="${escapeAttribute(saved.path)}" name="${escapeAttribute(saved.name)}" />`);
@@ -359,11 +352,17 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     return [notes.join("\n"), tags.join("\n")].filter(Boolean);
   }
 
-  /** A bare thanks once the bot has answered and is idle in that chat gets a 👍 instead of a turn. */
-  async function thanked(message: InboundMessage, key: string): Promise<boolean> {
-    const transport = deps.transport(message.platform);
-    if (!transport?.react || !deps.state.conversation(key) || deps.state.pending().some((p) => conversationKey(p.platform, p.botId, p.chatId) === key)) return false;
-    try { await transport.react(message.botId, message.chatId, message.messageId, "👍"); return true; } catch { return false; }
+  async function turnAway(platform: MessengerPlatform, botId: string, chatId: string, words: string): Promise<void> {
+    const key = groupKey(platform, botId, chatId), last = told.get(key);
+    if (last !== undefined && now() - last < TELL_AGAIN_MS) return;
+    told.set(key, now());
+    if (told.size > 2000) told.delete(told.keys().next().value!);
+    await say(platform, botId, chatId, words);
+  }
+
+  async function holdGroupForOwner(platform: MessengerPlatform, botId: string, chatId: string, title: string): Promise<void> {
+    state.knock({ botId, platform, id: chatId, kind: "chat", name: title, at: now() });
+    await turnAway(platform, botId, chatId, `${deps.bot(botId)?.name ?? "This bot"} only answers here once its owner lets this group in from Takodachi.`);
   }
 
   function pairCodeIn(text: string): string | null {
@@ -371,132 +370,98 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     return match ? match[1]!.toUpperCase() : null;
   }
 
+  async function answeredPairing(message: InboundMessage, link: MessengerLink, botName: string): Promise<boolean> {
+    const { platform, botId, chatId, text } = message;
+    if (!link.pairCode || link.owner) return false;
+    const code = pairCodeIn(text);
+    if (code === link.pairCode.toUpperCase()) {
+      deps.claim(botId, platform, message.sender);
+      await say(platform, botId, chatId, `Connected. This is the same chat with ${botName} as in Takodachi, and only you can write to it here. Add ${botName} to a group to talk to it there with others.`);
+      return true;
+    }
+    if (!code && !/^\s*\/start\b/.test(text)) return false;
+    deps.pairMiss(botId, platform);
+    await say(platform, botId, chatId, code
+      ? `That code doesn't match ${botName}'s. Ask ${botName} in Takodachi for its ${MESSENGER_LABELS[platform]} link and open it again.`
+      : `${botName} isn't claimed yet. Open the link ${botName} gave you in Takodachi, or send its pairing code here.`);
+    return true;
+  }
+
+  async function reset(message: InboundMessage, threadId: string | null, botName: string): Promise<void> {
+    const { platform, botId, chatId } = message, key = groupKey(platform, botId, chatId), answer = (words: string) => say(platform, botId, chatId, words);
+    if (!threadId) return answer("There's nothing to reset yet.");
+    const asked = resetAsked.get(key);
+    if (asked === undefined || now() - asked > RESET_CONFIRM_MS) {
+      resetAsked.set(key, now());
+      const which = message.chatKind === "dm" ? "This is the same chat as in the Takodachi app, so it starts over there too." : "This starts this group's conversation over.";
+      return answer(`Reset? ${which} ${botName} stops seeing the earlier messages; its memory, files, routines and settings stay. Send ${message.text.trim()} again to reset.`);
+    }
+    const outcome = deps.clear(botId, threadId);
+    if (outcome !== "busy") resetAsked.delete(key);
+    return answer(outcome === "cleared" ? "Done: this conversation starts over."
+      : outcome === "busy" ? "I'm in the middle of a reply. Send it again once it's done." : "I couldn't reset this conversation. Check Takodachi for details.");
+  }
+
   async function handle(message: InboundMessage): Promise<void> {
-    const { platform, botId, chatId } = message;
-    const link = deps.link(botId, platform);
-    if (stopped || !link) return;
-    const started = generation(botId, platform);
-    const active = () => !stopped && started === generation(botId, platform);
-    const sendId = messengerSendId(platform, botId, chatId, message.messageId);
-    if (seen.has(sendId)) return;
-    seen.add(sendId);
+    const { platform, botId, chatId } = message, group = message.chatKind === "group";
+    const link = deps.link(botId, platform), sendId = sendIdOf(message);
+    if (stopped || !link || seen.has(`${botId}:${sendId}`)) return;
+    seen.add(`${botId}:${sendId}`);
     if (seen.size > 4000) seen.delete(seen.values().next().value!);
-    const botName = deps.bot(botId)?.name ?? "this bot";
-    const text = message.text.trim();
+    const botName = deps.bot(botId)?.name ?? "this bot", text = message.text.trim(), key = groupKey(platform, botId, chatId);
+    const owner = link.owner?.id === message.sender.id;
 
-    let pairingAnswered = false;
-    if (message.chatKind === "dm" && link.pairCode && !link.owner) {
-      const code = pairCodeIn(text);
-      if (code && code === link.pairCode.toUpperCase()) {
-        deps.claim(botId, platform, message.sender);
-        await say(platform, botId, chatId, `Connected. This chat now goes to ${botName} in Takodachi, and only you can talk to it here until you let others in.`);
-        return;
-      }
-      if (code || /^\/start\b/.test(text)) {
-        deps.pairMiss(botId, platform);
-        if (answersStrangers(platform) && !personLetIn(link, message.sender.id)) {
-          await say(platform, botId, chatId, code
-            ? `That code doesn't match ${botName}'s. Ask ${botName} in Takodachi for its ${MESSENGER_LABELS[platform]} link and open it again.`
-            : `${botName} isn't claimed yet. Open the link ${botName} gave you in Takodachi, or send its pairing code here.`);
-          pairingAnswered = true;
-        }
-      }
-    }
-
-    const personIn = personLetIn(link, message.sender.id);
-    const chatIn = message.chatKind === "group" && link.allowed.some((one) => one.kind === "chat" && one.id === chatId);
-    const key = conversationKey(platform, botId, chatId);
-    if (message.chatKind === "group" && !message.addressed) {
-      if (chatIn && text && deps.state.listens(key)) groupContext.add(key, { name: message.sender.name, text: defuse(text), at: now() });
+    if (group && !message.addressed) {
+      if (text && letIn(link, chatId) && state.listens(key)) groupContext.add(key, { name: message.sender.name, text: defuse(text), at: now() });
       return;
     }
-    if (!personIn && !chatIn) {
-      const group = message.chatKind === "group";
-      const quiet = !answersStrangers(platform);
-      const told = deps.state.knock(
-        { botId, platform, id: group ? chatId : message.sender.id, kind: group ? "chat" : "person", name: (group ? message.chatTitle : message.sender.name) || (group ? chatId : message.sender.id), at: now() },
-        (last) => !quiet && !pairingAnswered && (last === undefined || now() - last >= TELL_STRANGER_EVERY_MS),
-      );
-      if (told) await say(platform, botId, chatId, group
-        ? `${botName} only answers here once its owner lets this group in from Takodachi.`
-        : `${botName} is private. Its owner can let you in from Takodachi.`);
+    if (group && !letIn(link, chatId)) return holdGroupForOwner(platform, botId, chatId, message.chatTitle || chatId);
+    if (!group && !owner) {
+      if (!await answeredPairing(message, link, botName)) await turnAway(platform, botId, chatId, `${botName} is private: only its owner can write to it here.`);
       return;
     }
 
-    const command = /^\/(\w+)(?:@\w+)?\s*$/.exec(text)?.[1]?.toLowerCase();
-    const chatCommand = message.files.length ? null : parseChatCommand(text);
-    if (chatCommand) {
-      const mapping = deps.state.conversation(key);
-      if (!mapping || !deps.threadExists(botId, mapping.threadId) || !deps.clear) {
-        await say(platform, botId, chatId, "There's nothing to reset yet.");
-        return;
-      }
-      const asked = resetAsked.get(key);
-      if (asked === undefined || now() - asked > RESET_CONFIRM_MS) {
-        resetAsked.set(key, now());
-        await say(platform, botId, chatId, `Reset this conversation? ${botName} stops seeing the earlier messages here. Its memory, files, routines and settings stay. Send ${text.trim()} again to reset.`);
-        return;
-      }
-      const outcome = deps.clear(botId, mapping.threadId);
-      if (outcome !== "busy") resetAsked.delete(key);
-      await say(platform, botId, chatId, outcome === "cleared" ? "Done: this conversation starts over."
-        : outcome === "busy" ? "I'm in the middle of a reply. Send it again once it's done." : "I couldn't reset this conversation. Check Takodachi for details.");
-      return;
-    }
-    if ((command === "listen" || command === "unlisten") && message.chatKind === "group") {
-      if (link.owner?.id !== message.sender.id) { await say(platform, botId, chatId, "Only the bot's owner can change that.", message.messageId); return; }
+    const existing = group ? deps.findGroupThread(botId, platform, chatId) : deps.mainThread(botId);
+    const command = message.files.length ? undefined : /^\/(\w+)(?:@\w+)?\s*$/.exec(text)?.[1]?.toLowerCase();
+    const resets = command !== undefined && parseChatCommand(text) !== null, listens = group && (command === "listen" || command === "unlisten");
+    if ((resets || listens) && !owner) return say(platform, botId, chatId, "Only the bot's owner can do that.", message.messageId);
+    if (resets) return reset(message, existing, botName);
+    if (listens) {
       const on = command === "listen" && platform === "telegram";
-      deps.state.setListening(key, on);
+      state.setListening(key, on);
       if (!on) groupContext.drop(key);
-      await say(platform, botId, chatId, command === "unlisten" ? LISTEN_OFF : on ? LISTEN_ON : LISTEN_DISCORD, message.messageId);
-      return;
+      return say(platform, botId, chatId, command === "unlisten" ? LISTEN_OFF : on ? LISTEN_ON : LISTEN_DISCORD, message.messageId);
     }
-    if (THANKS.test(text) && !message.files.length && await thanked(message, key)) return;
-    if (command === "start" && !message.files.length) {
-      await say(platform, botId, chatId, `Hi, this is ${botName}. Message me here any time. Send /reset to start this conversation over.`);
-      return;
+    if (command === "start") return say(platform, botId, chatId, group ? `Hi, this is ${botName}. Mention me or reply to me to talk to me here.` : `Hi, this is ${botName}, the same chat as in Takodachi. Send /reset to start it over.`);
+    if (THANKS.test(text) && !message.files.length && existing && !deps.busy(existing) && deps.messages(existing).at(-1)?.role === "bot") {
+      try { return await deps.transport(platform).react(botId, chatId, message.messageId, "👍"); } catch {}
     }
 
-    const said = withQuoted(message.quoted && { ...message.quoted, text: defuse(message.quoted.text) }, [defuse(text), ...await files(message)].filter(Boolean).join("\n\n"));
-    const body = said && message.chatKind === "group" && deps.state.listens(key) ? withGroupContext(groupContext.take(key, now()), said) : said;
-    if (!body || !active()) return;
-    let mapping = deps.state.conversation(key);
-    if (!mapping || !deps.threadExists(botId, mapping.threadId)) {
-      const label = MESSENGER_LABELS[platform];
-      const where = message.chatKind === "dm" ? (message.sender.handle ? `@${message.sender.handle}` : message.sender.name) : message.chatTitle || "group";
-      const threadId = deps.createThread(botId, `${label} · ${where}`);
-      if (!threadId) { log(`${label} conversation could not be created.`); return; }
-      mapping = { botId, platform, chatId, threadId, createdAt: now() };
-      deps.state.setConversation(key, mapping);
-    } else if (deps.messages(mapping.threadId).some((m) => m.role === "user" && m.sendId === sendId)) return;
-    const p: MessengerPending = {
-      botId, platform, chatId, threadId: mapping.threadId, sendId, ...(message.chatKind === "group" ? { replyTo: message.messageId } : {}),
-      startedAt: now(), notifiedInput: false,
-    };
-    const owner = message.chatKind === "dm" && link.owner?.id === message.sender.id;
-    if (owner) p.owner = true;
-    deps.state.addPending(p);
-    keepTyping(p);
+    const stops = !message.files.length && isStopCommand(text, botName);
+    const said = stops ? defuse(text) : withQuoted(message.quoted && { ...message.quoted, text: defuse(message.quoted.text) }, [defuse(text), ...await files(message)].filter(Boolean).join("\n\n"));
+    const body = said && !stops && group && state.listens(key) ? withGroupContext(groupContext.take(key, now()), said) : said;
+    if (!body || stopped || deps.link(botId, platform)?.account.id !== link.account.id) return;
+    const threadId = existing ?? (group ? deps.openGroupThread(botId, platform, chatId, message.chatTitle || "Group") : null);
+    if (!threadId) { log(`${MESSENGER_LABELS[platform]} message has no conversation to go to.`); return; }
+    if (deps.messages(threadId).some((m) => m.role === "user" && m.sendId === sendId)) return;
     try {
-      await deps.send({ botId, threadId: p.threadId, text: body, sendId, person: message.sender, outside: !owner, platform });
-    } catch {
-      drop([p]);
-      if (active()) await say(platform, botId, chatId, START_FAILED, p.replyTo);
+      await deps.send({ botId, threadId, text: body, sendId, platform, ...(group ? { from: message.sender.name } : message.files.length ? {} : { words: defuse(text) }) });
+    } catch (error) {
+      const { code, message: reason } = error as Error & { code?: unknown };
+      await say(platform, botId, chatId, code === "guest_engine" || code === "unfit_answer" ? reason : START_FAILED, group ? message.messageId : undefined);
       log(`${MESSENGER_LABELS[platform]} request could not be started.`);
       return;
     }
-    if (!active()) { drop([p]); return; }
-    if (message.chatKind === "group") void deps.transport(platform)?.react?.(botId, chatId, message.messageId, "👀").catch(() => {});
-    armSweep();
-    evaluate(p.threadId);
+    if (group) void deps.transport(platform).react(botId, chatId, message.messageId, "👀").catch(() => {});
+    evaluate(threadId);
   }
 
   return {
     /** Messages from one bot's account are handled one at a time, in order. */
     receive(message: InboundMessage): Promise<void> {
-      const lane = generationKey(message.botId, message.platform);
+      const lane = `${message.platform}:${message.botId}`;
       const task = (inbound.get(lane) ?? Promise.resolve()).then(() => handle(message)).catch((error: unknown) => {
-        seen.delete(messengerSendId(message.platform, message.botId, message.chatId, message.messageId));
+        seen.delete(`${message.botId}:${sendIdOf(message)}`);
         throw error;
       });
       const tail = task.catch(() => log("A chat app message could not be handled."));
@@ -512,31 +477,27 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
     react(reaction: InboundReaction): Promise<void> {
       return reacted(reaction).catch(() => log("A chat app reaction could not be handled."));
     },
-    /** Replies still owed from before a restart. */
-    resume(): void {
-      const threads = new Set(deps.state.pending().map((p) => p.threadId));
-      for (const p of deps.state.pending()) keepTyping(p);
-      armSweep();
-      for (const threadId of threads) evaluate(threadId);
+    holdGroupForOwner,
+    resume(threadIds: Iterable<string>): void {
+      for (const threadId of threadIds) evaluate(threadId);
     },
-    forgetBot(botId: string, platform?: MessengerPlatform): void {
-      for (const one of platform ? [platform] : MESSENGER_PLATFORMS) generations.set(generationKey(botId, one), generation(botId, one) + 1);
-      const gone = deps.state.pending().filter((p) => p.botId === botId && (!platform || p.platform === platform));
-      drop(gone);
-      deps.state.removeBot(botId, platform);
-      for (const one of platform ? [platform] : MESSENGER_PLATFORMS) groupContext.drop(`${one}:${botId}:`);
+    forgetBot(botId: string, platform: MessengerPlatform): void {
+      state.removeBot(botId, platform);
+      groupContext.drop(`${platform}:${botId}:`);
+    },
+    forgetOwner(botId: string, platform: MessengerPlatform): void {
+      state.removeOffers(botId, platform);
     },
     forgetThread(threadId: string): void {
-      drop(deps.state.pending().filter((p) => p.threadId === threadId));
-      deps.state.removeThread(threadId);
+      settledFrom.delete(threadId);
+      state.removeThread(threadId);
     },
-    stop(): void {
+    async stop(): Promise<void> {
       stopped = true;
       unsubscribe();
-      sweep?.cancel();
-      for (const timer of [...settling.values(), ...typing.values()]) timer.cancel();
-      settling.clear();
-      typing.clear();
+      for (const timer of typing.values()) clearTimeout(timer);
+      for (const done of Array.from(waits)) done();
+      await Promise.all(lanes.values());
     },
   };
 }

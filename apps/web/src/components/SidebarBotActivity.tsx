@@ -1,6 +1,7 @@
 import { BellDot, CircleAlert, Clock3, Loader2, type GlyphIcon } from "../icons";
 import type { Bot, Task } from "@/state/store";
 import { cn } from "@/lib/cn";
+import { busyOnRow } from "@/lib/bot-row";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
 import { isArchived, orderedSidebarThreads } from "./SidebarThreadRow";
@@ -19,9 +20,9 @@ export function sidebarBotActivityTasks(bot: Bot, queued: Record<string, unknown
 }
 
 export function sidebarBotStatus(bot: Bot, queued: Record<string, unknown[]>) {
-  const tasks = sidebarBotActivityTasks(bot, queued);
+  const tasks = sidebarBotActivityTasks(bot, queued).filter((task) => !task.chatGroup);
   const waiting = bot.activity === "waiting-on-you" || tasks.some((task) => task.activity === "waiting-on-you");
-  const working = !waiting && (Boolean(bot.busy) || tasks.some((task) => task.busy || task.activity === "working"));
+  const working = !waiting && (busyOnRow(bot) || tasks.some((task) => task.busy || task.activity === "working"));
   const teammateWait = !waiting && !working && (Boolean(bot.waitingForTeammates) || tasks.some((task) => Boolean(task.waitingForTeammates)));
   const onTeammate = Boolean(bot.waitingForTeammates && !bot.waitingOnStarted) || tasks.some((task) => task.waitingForTeammates && !task.waitingOnStarted);
   return { waiting, working, teammateWait, teammateWaitLabel: t(onTeammate ? "sidebar.preview.waitingOnTeammate" : "ambient.status.waiting"), queued: tasks.some((task) => task.queued) };

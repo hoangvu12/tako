@@ -1,6 +1,6 @@
 // What a one-to-one send carries into acceptDirectSend (apps/server/index.ts), and the receipt it answers with.
 import type { FollowUp } from "../../packages/shared/follow-up.ts";
-import type { ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
+import type { LineVia, ResolvedSender, SteerQueueReason } from "../../packages/shared/wire.ts";
 import type { DataContext } from "./data-context.ts";
 import type { Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
@@ -13,7 +13,7 @@ export interface DirectSendInput {
   replyTo?: Message;
   sender?: ResolvedSender;
   trigger: UsageTrigger;
-  via?: "call";
+  via?: LineVia;
   callId?: string;
   dataContext?: DataContext;
   personPresent: boolean;
@@ -24,7 +24,6 @@ export interface DirectSendInput {
   followUp?: FollowUp;
   /** Bot ids the person picked from the @ list. */
   mentions?: string[];
-  /** An external interface (the Slack bridge) relayed it: nobody typed it in one of this workspace's clients. */
   relayed?: boolean;
 }
 
