@@ -83,6 +83,7 @@ export function createAppsHost(deps: AppsHostDeps) {
   return {
     runAppMail: door.runAppMail,
     runRead: door.runRead,
+    mayRead: door.mayRead,
     connectedApps,
     markCardsConnected: cards.connected,
     available: () => actions.apps().length > 0,

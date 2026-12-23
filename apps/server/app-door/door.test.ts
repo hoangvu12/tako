@@ -449,6 +449,19 @@ describe("a read by Tako itself for a bot", () => {
     expect([...given.ran(), ...limited.ran()]).toEqual([]);
   });
 
+  it("gets a path for a bot that may run the reading action, only ever with GET, within the same limits", async () => {
+    const get = (given: ReturnType<typeof world>, path: unknown, action = "gmail_search_email", app = "gmail") => given.door.runRead({ botId: "b1", app, account: `${app}-1`, action, get: path as string });
+    const runs: AppRun[] = [];
+    const given = world({ bot: { connectorTools: { gmail: { tools: ["gmail_search_email"] } } }, answer: (run) => { runs.push(run); return { ok: true, output: { body: {} }, files: [] }; } });
+    expect(await get(given, "/users/me/messages?method=DELETE")).toEqual({ body: {} });
+    await get(given, { path: "/users/me/messages/1", method: "DELETE" });
+    expect(runs.map((run) => [run.action, run.input.method])).toEqual([["custom_api_call", "GET"], ["custom_api_call", "GET"]]);
+    await expect(get(given, "/users/me/threads/1", "gmail_get_thread")).rejects.toMatchObject({ why: "refused" });
+    await expect(get(given, "/users/me/messages/1", "gmail_send_email")).rejects.toMatchObject({ why: "refused" });
+    expect(runs).toHaveLength(2);
+    await expect(get(world({ answer: () => ({ ok: false, why: "wrong-input", message: "Not found", status: 404 }) }), "/users/me/messages/1")).rejects.toMatchObject({ why: "failed", status: 404 });
+  });
+
   it("says whether the account or the Home device is what's missing", async () => {
     await expect(read(world({ accounts: [] }))).rejects.toMatchObject({ why: "signed-out" });
     const offline = world();

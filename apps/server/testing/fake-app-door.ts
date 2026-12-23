@@ -8,12 +8,13 @@ const action = (name: string, effect: AppActionListing["effect"], label = name.r
 
 const CATALOG: Record<string, { label: string; categories?: string[]; actions: AppActionListing[] }> = {
   gmail: { label: "Gmail", actions: [
-    action("gmail_search_email", "read"), action("gmail_list_threads", "read"), action("gmail_get_message", "read"), action("gmail_get_thread", "read"),
+    action("gmail_search_email", "read"), action("gmail_list_threads", "read"), action("gmail_get_message", "read"), action("gmail_get_thread", "read"), action("gmail_get_profile", "read"),
     action("gmail_list_drafts", "read"), action("gmail_get_draft", "read"), action("gmail_create_draft", "write"), action("gmail_update_draft", "write"),
     action("gmail_send_draft", "write"), action("gmail_send_email", "write"), action("gmail_add_label", "write"), action("custom_api_call", "write", "Custom API Call", true),
   ] },
   googlecalendar: { label: "Google Calendar", actions: [
     action("google_calendar_list_events", "read"), action("google_calendar_list_calendars", "read"), action("google_calendar_create_event", "write"), action("google_calendar_delete_event", "delete"),
+    action("custom_api_call", "write", "Custom API Call", true),
   ] },
   slack: { label: "Slack", actions: [action("get_channels", "read", "List Channels"), action("send_channel_message", "write", "Send Message To A Channel"), action("custom_api_call", "write", "Custom API Call", true)] },
   notes: { label: "Notes", actions: [
