@@ -1,7 +1,6 @@
 import { t } from "@/lib/i18n";
 import { rowCls } from "../ListRows";
 
-/** A usage card that couldn't load: one calm line and try again. */
 export function LoadFailedRow({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <div className={rowCls}>

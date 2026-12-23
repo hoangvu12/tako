@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 
-/** `rows` in the order they were first shown. A row named in `staying` keeps its place after it has left `rows`. */
 export function useSteadyRows<T>(rows: readonly T[], idOf: (row: T) => string, staying: ReadonlySet<string>): T[] {
   const last = useRef<readonly T[]>([]);
   const fresh = new Map(rows.map((row) => [idOf(row), row]));

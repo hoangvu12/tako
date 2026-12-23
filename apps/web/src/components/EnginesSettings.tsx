@@ -496,8 +496,6 @@ const NONE: ReadonlySet<string> = new Set();
 
 type HiddenEngine = { instanceId: string; displayName: string; removable?: boolean };
 
-/** Providers someone disconnected: listed apart, each one click from coming back, and one they added can be removed.
- * One that came back keeps its row here until the page closes; `onReconnected` names those rows. */
 export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: ReadonlySet<string>) => void }) {
   const { state, refreshInstances } = useStore();
   const [hidden, setHidden] = useState<HiddenEngine[]>([]);

@@ -704,7 +704,6 @@
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) > :is(button, a, div, label):not(.contents, [hidden], [data-settings-rows], :has(.list-row)) { background-color: var(--color-menu); }
   :root .settings-dialog .settings-pane :is([data-panel-card-surface], [data-settings-rows]) :is(button, a).list-row:enabled:active { background-color: color-mix(in srgb, var(--color-ink) 4%, var(--color-menu)); }
 
-  /* phone type: 16/22 names, 15/20 values and buttons, 14/20 secondary lines */
   .settings-dialog .settings-pane .text-\[13px\] { font-size: 15px; line-height: 20px; }
   .settings-dialog .settings-pane .text-\[12px\] { font-size: 14px; line-height: 20px; }
   :root .settings-dialog .settings-pane .ui-button { font-size: 15px; line-height: 20px; }
