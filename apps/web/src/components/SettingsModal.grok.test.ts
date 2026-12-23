@@ -114,8 +114,12 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(html).not.toContain("data-settings-back");
     expect(markers(html)).toEqual(["engines"]);
     expect([...html.matchAll(/data-panel-page="(companies|own-server|keys)"/g)].map((match) => match[1])).toEqual(["companies", "own-server", "keys"]);
-    expect(title(open("companies"))).toBe("More AI companies");
-    expect(title(open("ownServer"))).toBe("Add your own server");
+    const companies = open("companies");
+    expect(title(companies)).toBe("More AI companies");
+    expect(markers(companies)).toEqual([]);
+    const ownServer = open("ownServer");
+    expect(title(ownServer)).toBe("Add your own server");
+    expect(markers(ownServer)).toEqual(["keyRow"]);
     expect(html).not.toContain('data-panel-page="decision"');
     expect(html).not.toContain('data-panel-page="recovery"');
     expect(markers(open("connections"))).toEqual(["apiKeys"]);
